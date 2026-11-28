@@ -181,7 +181,7 @@ describe("formatMatchReasonTip", () => {
       "Similar in meaning to the title and description."
     );
     expect(formatMatchReasonTip({ source: "youtube" }, "paint")).toBe(
-      "Found on YouTube (not in the local catalog)."
+      "Found on YouTube (not in Horde’s video lists)."
     );
   });
 
@@ -200,7 +200,7 @@ describe("formatMatchReasonTip", () => {
     ).toBe("Matched “wifi” in the description: “wifi hotspot”");
     expect(visibleMatchReasonTip(null, "wifi")).toBeNull();
     expect(visibleMatchReasonTip({ source: "youtube" }, "paint")).toBe(
-      "Found on YouTube (not in the local catalog)."
+      "Found on YouTube (not in Horde’s video lists)."
     );
   });
 });

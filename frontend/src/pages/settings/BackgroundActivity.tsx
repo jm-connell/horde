@@ -8,14 +8,14 @@ const GROUP_LABELS: Record<string, string> = {
   media: "Media",
   download: "Download",
   ai: "AI",
-  index: "Index",
+  index: "Channels",
   library: "Library",
 };
 
 const QUEUED_LABELS: Record<string, string> = {
   sprites: "seek previews",
   ai: "AI jobs",
-  catalog: "channel catalogs",
+  catalog: "channel video lists",
   download: "downloads",
 };
 

@@ -28,7 +28,7 @@ export default function MemberWelcome() {
           <Link to="/subscriptions" className="text-accent hover:underline">
             Subscribe to channels
           </Link>{" "}
-          to see when they go live and get their new uploads in Recommended+.
+          to see when they go live and get their new uploads in Recommended.
         </li>
         {can("download") && (
           <li>

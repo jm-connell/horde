@@ -49,7 +49,7 @@ test("members see only their own preferences and what their permissions allow", 
 }) => {
   await page.goto("/settings?tab=library");
   await expect(
-    page.getByRole("heading", { name: "Metadata and catalog" })
+    page.getByRole("heading", { name: "Metadata and video lists" })
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Progress expiry" })
@@ -237,7 +237,7 @@ test("a promotion or demotion reaches an open page without a reload", async ({
   );
   await expect(tabs.getByRole("tab")).toHaveCount(5);
   await expect(
-    member.getByRole("heading", { name: "Metadata and catalog" })
+    member.getByRole("heading", { name: "Metadata and video lists" })
   ).toBeVisible();
   // The provider setup is the real one, not the member's trimmed copy.
   await tabs.getByRole("tab", { name: "AI" }).click();

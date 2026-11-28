@@ -2067,7 +2067,7 @@ class SubscriptionRead(BaseModel):
 
     channel_url: str
     channel_name: str | None = None
-    #: The signed-in user follows it (live list, new uploads in Recommended+).
+    #: The signed-in user follows it (live list, new uploads in Recommended).
     following: bool = False
     #: New uploads download by themselves (server-wide).
     autodownload: bool = False

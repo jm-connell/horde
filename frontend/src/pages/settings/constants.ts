@@ -35,7 +35,7 @@ export const INPUT_KEY =
   "ui-panel w-48 max-w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-gray-100 outline-hidden focus:border-accent";
 
 export const CATALOG_INDEX_TIP =
-  "YouTube channels only. When you download from a channel or open its feed, Horde lists that channel’s uploads in the background (titles, then descriptions for the newest 200) so feed search works across the library without loading every page from YouTube. Non-YouTube sources are skipped. Settings → System → Refresh catalogs catches new channels and new uploads on ready catalogs; Full relist re-walks every channel. What Ask indexes (what channels say in their videos) is separate: Settings → Library → Ask.";
+  "YouTube channels only. When you download from a channel or open its feed, Horde lists that channel’s uploads in the background (titles, then descriptions for the newest 200) so feed search works across the library without loading every page from YouTube. Non-YouTube sources are skipped. Settings → System → Refresh video lists catches new channels and new uploads on ready lists; Full relist re-walks every channel. What Ask indexes (what channels say in their videos) is separate: Settings → Library → Ask.";
 export const STORAGE_LIMIT_TIP =
   "Downloads wait, and start again by themselves, while the library is at this size. A download that has already started is allowed to finish, so the library can pass the limit by about one video per download slot. Imports are not held. Downloads also wait when the disk is nearly full (less than HORDE_MIN_FREE_GB free, 2 GB by default).";
 export const CATALOG_MAX_TIP =
@@ -45,12 +45,12 @@ export const DIRECT_YOUTUBE_SEARCH_TIP =
 export const DIRECT_YOUTUBE_SEARCH_CHANNEL_TIP =
   "Search this channel on YouTube. Search text is sent to YouTube.";
 export const YOUTUBE_VIDEO_SEARCH_TIP =
-  "When on, the main search bar also shows videos from all of YouTube that are not already in your library or catalogs. Search text is sent to YouTube. Results load after you pause typing, or immediately if you press Enter. The YT control in the search bar toggles the same setting.";
+  "When on, the main search bar also shows videos from all of YouTube that are not already in your library or channel video lists. Search text is sent to YouTube. Results load after you pause typing, or immediately if you press Enter. The YT control in the search bar toggles the same setting.";
 export const YOUTUBE_VIDEO_SEARCH_HEADER_TIP = "Toggle YouTube search results";
 export const DISCOVERY_TIP =
   "Every few hours, for people who opened Recommended lately, Horde makes a few YouTube searches built from their interests and reads the up next list of videos they liked (at most 7 calls a person, 20 seconds apart and 30 an hour in all, behind anything you are doing). The search words are sent to YouTube. If YouTube pushes back, Horde waits before asking again.";
 export const METADATA_INTERVAL_TIP =
-  "How often Horde refreshes library video metadata and lists stale channel catalogs again in full.";
+  "How often Horde refreshes library video metadata and relists stale channel video lists in full.";
 
 export const STATUS_TIPS = {
   horde:
