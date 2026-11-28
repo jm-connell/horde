@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import config
 from .api import (
     ai,
     app_settings,
@@ -310,6 +311,15 @@ async def lifespan(app: FastAPI):
         host_warning = host_policy_warning(app.state.host_policy, app.state.auth.config)
         if host_warning:
             logger.warning(host_warning)
+        cookie_file = config.YTDLP_COOKIE_FILE
+        if cookie_file is not None and not cookie_file.is_file():
+            logger.warning(
+                "YTDLP_COOKIE_FILE is set to %s, but there is no such file, so no "
+                "cookies are used. In Docker this is a path inside the container: "
+                "save the file in your DATA_PATH folder and set "
+                "YTDLP_COOKIE_FILE=/app/data/cookies.txt.",
+                cookie_file,
+            )
         restore_signals = _install_shutdown_signals(ctx.shutdown_event)
         if HORDE_RUNTIME == "desktop":
             # Before the boot branch: it runs under HORDE_E2E too, and stopping
