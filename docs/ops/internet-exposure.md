@@ -10,7 +10,7 @@ Prefer **a VPN** ([Tailscale or WireGuard](remote-access.md#tailscale)) when you
 
 1. **Create the administrator account first.** A fresh install lets whoever reaches it first create the administrator, so make the account on your own network (or through the proxy, before you tell anyone the name) and only then publish the port.
 2. **TLS in front** ([HTTPS](#tls)). Never send passwords over plain HTTP across the internet.
-3. **Trust the proxy, and only the proxy** ([`HORDE_TRUST_PROXY=1`](#proxy)), with Horde reachable only through it.
+3. **Trust the proxy, and only the proxy** ([`HORDE_TRUST_PROXY=1`](#proxy), plus `HORDE_TRUSTED_PROXIES` with your proxy's address), with Horde reachable only through it.
 4. **List your public name** ([`HORDE_ALLOWED_HOSTS`](#hosts)).
 5. **Two-step sign-in set up by every account, then required of everyone** (*Settings → System → Security → Require two-step sign-in → Everyone*, see [below](#two-step)). Have each person enroll **before** you open the port.
 6. **Strong, unique passwords.** Horde accepts any non-empty password and only shows a strength meter: before exposing it, use a password manager and 16 characters or more.
@@ -122,6 +122,8 @@ or run [fail2ban](https://www.fail2ban.org) on the access log and ban addresses 
 
 Without it every visitor looks like the proxy's own address, so all sign-in attempts share one throttle, and Horde cannot tell the request was HTTPS. With it, Horde takes the client address from `X-Forwarded-For` (counted from the right; `HORDE_TRUSTED_PROXY_HOPS` if there are several proxies) and HTTPS from `X-Forwarded-Proto`. Set it **only** when a proxy you control is the only way to reach the port, and that proxy sets or appends these headers. See [Behind a reverse proxy](authentication.md#behind-a-reverse-proxy).
 
+Also set `HORDE_TRUSTED_PROXIES` to your proxy's IP address or CIDR range (comma separated for several). Horde then believes the forwarded headers, and `HORDE_TRUSTED_USER_HEADER` if you use it, only from those addresses and ignores them from anyone else. It is strongly advised with `HORDE_AUTH_DISABLED=1`: without it, anyone who can reach port 8686 directly can send the user header.
+
 ## Allowed hosts: `HORDE_ALLOWED_HOSTS` {#hosts}
 
 ```text
@@ -165,7 +167,7 @@ Add a [notification](notifications.md) target. **Failed sign-ins** (on for new t
 
 Be honest with yourself about what this does **not** fix:
 
-- **A signed-in user can make the server fetch URLs.** Downloads, previews and playlist imports go through yt-dlp. Horde checks each URL before the call, but yt-dlp then resolves names and follows redirects itself, so a hostile redirect can still reach an internal address ([details](security.md#private-urls)). Do not create accounts for people you would not trust with a shell-like tool on that host.
+- **A signed-in user can make the server fetch URLs.** Downloads, previews and playlist imports go through yt-dlp. Horde checks the address that was typed before the call, but yt-dlp then resolves names and follows redirects itself, so a public address that redirects to an internal one is still fetched ([details](security.md#private-urls)). That includes stream previews, which any signed-in member can use, and it is a known limitation. Do not create accounts for people you would not trust with a shell-like tool on that host.
 - **Members are trusted not to be hostile.** They share the library and can see every video; a member with the `download` permission uses your bandwidth and disk, one with `use_ai` can spend your AI provider budget.
 - **Cast links are bearer URLs.** A signed `?mt=` media link works without a login for 12 hours for one video; anyone who gets the URL can fetch that video.
 - **The wiki is public.** `/wiki` and the interface files carry no data but are served without signing in.
@@ -183,5 +185,5 @@ Be honest with yourself about what this does **not** fix:
 - [Remote access](remote-access.md)
 - [Security](security.md)
 - [Accounts and sign-in](authentication.md)
-- [Security model](../design/no-auth.md)
+- [Security model](../design/security-model.md)
 - [Ports & networking](ports-networking.md)

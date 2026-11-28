@@ -12,7 +12,7 @@
 
 ## Precondition
 
-The uncommitted work in the `claude/stream-warmup-quality-cap` worktree (`/home/jon/horde/.claude/worktrees/horde-audio-desync-bb8e91`) is finished, merged to `main` as its own change, and this branch is rebased onto it. Every frontend task below edits names that work introduces (`streamLoadLimits`, `StreamQualityState`, `StreamDowngrade`, `qualitiesOnlyInAv1`, `maxVp9Efficient`). Do not start Task 3 before it is in. Tasks 1 and 2 touch only code that work leaves alone, apart from a `priority` parameter on `_extract_preview_info`.
+The uncommitted work in the `claude/stream-warmup-quality-cap` worktree (`<repo>/.claude/worktrees/horde-audio-desync-bb8e91`) is finished, merged to `main` as its own change, and this branch is rebased onto it. Every frontend task below edits names that work introduces (`streamLoadLimits`, `StreamQualityState`, `StreamDowngrade`, `qualitiesOnlyInAv1`, `maxVp9Efficient`). Do not start Task 3 before it is in. Tasks 1 and 2 touch only code that work leaves alone, apart from a `priority` parameter on `_extract_preview_info`.
 
 ## Global Constraints
 

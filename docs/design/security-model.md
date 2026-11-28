@@ -3,8 +3,8 @@
 Horde is a self-hosted archive for one household or small group. Its security model is:
 
 1. **Sign-in.** Every API route requires an account, except a short, explicit list ([accounts and sign-in](../ops/authentication.md#public-routes)). New routes are protected by default.
-2. **One administrator, optional members.** The first account is the admin. Members share the library and get only the permissions the admin grants; server-wide settings, AI provider keys and user management are admin-only.
-3. **Per-user history.** Watch progress, "continue watching", the history page, AI chats and the look of the app belong to the signed-in user. Library data (videos, tags, notes, playlists, AI summaries, downloads) is shared.
+2. **One administrator, optional members.** The first account is the admin. Members share one library and get only the permissions the admin grants; server-wide settings, AI provider keys and user management are admin-only.
+3. **Per-user history.** Watch progress, "continue watching", the history page, AI chats and the look of the app belong to the signed-in user. Library data (videos, tags, notes, App-wide playlists, AI summaries, downloads) is shared, except that a playlist can be made private to its owner.
 4. **Request-level hardening** that holds regardless of accounts: a Host allowlist (DNS rebinding), CSRF header, media-only CORS, size limits and URL validation. See [Security](../ops/security.md).
 5. **A trusted network is the default.** Accounts keep housemates apart and stop casual access. Prefer a VPN ([Remote access](../ops/remote-access.md)). To publish Horde, follow the [internet exposure checklist](../ops/internet-exposure.md): TLS, a trusted proxy, an allowed host name, required two-step sign-in, strong passwords and updates, and read its list of remaining risks.
 
@@ -20,12 +20,13 @@ The original design assumed a single operator on a private network. Sharing a li
 | Shared | Per user |
 |--------|----------|
 | Videos, channels, tags, notes | Resume position and last watched time |
-| Playlists | Continue watching and History |
+| App-wide playlists | Continue watching and History |
 | AI summaries, tags, chapters | AI chat conversations |
 | Downloads and the queue | Appearance and layout preferences |
+| | Private playlists |
 | Server settings (admin) | Password and sessions |
 
-Recommended is ranked from the signed-in user's history; indexing and category sampling use the latest watch by anyone, because their output is shared.
+Recommended is ranked from the signed-in user's history; embedding and category sampling use the latest watch by anyone, because their output is shared.
 
 ## CORS is limited to the media routes
 

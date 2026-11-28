@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-A video that isn't downloaded should start smoothly on every device and still reach 1440p or 4K where the device can decode it without dropping frames. Streams could use only H.264 (YouTube stops it at 1080p) and AV1, which is smooth above 1080p only with a hardware decoder. Software decoding of AV1 or VP9 drops frames at the start of every high-quality video. The design is in the [VP9 stream tier design](../superpowers/specs/2026-11-24-vp9-stream-tier-design.md). Measured on 34 varied videos:
+A video that isn't downloaded should start smoothly on every device and still reach 1440p or 4K where the device can decode it without dropping frames. Streams could use only H.264 (YouTube stops it at 1080p) and AV1, which is smooth above 1080p only with a hardware decoder. Software decoding of AV1 or VP9 drops frames at the start of every high-quality video. The design is in the [VP9 stream tier design](https://github.com/jm-connell/horde/blob/main/docs/superpowers/specs/2026-11-24-vp9-stream-tier-design.md). Measured on 34 varied videos:
 
 - All 16 videos above 1080p had a full VP9 ladder; 6 of those had no AV1, so they streamed at 1080p at most.
 - On 8 videos, all at 1080p or below, VP9 stops at 360p while H.264 reaches 720p or 1080p, so VP9 cannot stand in for H.264 at 1080p and below.

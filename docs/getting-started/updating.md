@@ -82,6 +82,9 @@ On **other Linux hosts**, add this line to root’s crontab (`sudo crontab -e`) 
 !!! note "Why root?"
     Rebuilding and recreating containers needs Docker access, which only the host has. When the checkout belongs to another user, the job lets git work for that run and afterwards hands the git folder, `.local`, `.env`, the tracked files and their folders back to the checkout’s owner, so running `bash update.sh` by hand later still works.
 
+!!! warning "The job runs your checkout's scripts as root"
+    The cron job runs scripts from the Horde checkout as root, so anyone who can write to that folder can run commands as root on the host. Keep the checkout writable only by root or your own admin user, and never put it on a network share that other people can write to.
+
 !!! note "Settings for the button’s updates"
     The job runs `update.sh` without any of the variables you might type in front of it in the shell. Settings it should use go in the stack’s `.env` (`update.sh` reads `HORDE_UPDATE_CHANNEL`, `HORDE_ALLOW_DOWNGRADE`, `HORDE_IMAGE`, `COMPOSE_FILE` and `YTDLP_AUTO_UPDATE` from there), or in front of the cron command, for example `HORDE_COMPOSE_PROFILES=ai bash /mnt/tank/dockge/stacks/horde/scripts/update_watch.sh`. The `ai` profile is also picked up automatically while the `horde-ollama` container runs.
 
@@ -100,7 +103,7 @@ Delete or disable the cron job. After about 5 minutes Horde notices the job is g
 | “Could not run” or **Failed** | Open **details** for the tail of the log, or read `DATA_PATH/update/update.log` on the server. A common cause is a hand-edited `docker-compose.yml` ([Local compose edits](#local-compose-edits)); another is the guard that refuses to recreate Horde with different library or data folders (see [AI profile and health URL](#ai-profile-and-health-url)). Fix it, then press the button again, or run `bash update.sh` in the shell to see the messages live. |
 | **Rolled back** | The new version did not become healthy. Your old version and database are back. Read `failed-container.log` in `.local/update-backups/<timestamp>/` inside the stack folder to see why, and see [Rollback](#rollback). |
 
-The shell way (`bash update.sh`, `bash update.sh --rollback`) keeps working at any time and is how you [roll back by hand](#rollback).
+The shell way (`bash update.sh`, `bash update.sh --rollback`) keeps working at any time and is how you [roll back by hand](#rollback). (If the update ran a database migration, `--rollback` refuses unless you add `--restore-db`.)
 
 ## Update from the shell { #update-from-the-shell }
 
@@ -134,6 +137,8 @@ On hosts that need elevated Docker access, the script uses `sudo` when invoking 
 
 Keep `DOWNLOADS_PATH` and `DATA_PATH` in `.env` (not hardcoded in `docker-compose.yml`). Extra compose tweaks belong in gitignored `docker-compose.override.yml`.
 
+`update.sh` keeps `DOWNLOADS_PATH`, `DATA_PATH`, `PUID` and `PGID` at the values the running container uses. If `.env` holds a different value, the update keeps the running one, prints a warning naming both values, and leaves your edit in `.env` as a comment. To change them on purpose, edit `.env` and apply it with `docker compose up -d` before updating, or run the update once with `HORDE_FORCE_VOLUME_CHANGE=1 bash update.sh`.
+
 After it finishes, hard-refresh the browser (`Ctrl+Shift+R`) if the UI still looks old.
 
 ### AI profile and health URL
@@ -144,7 +149,7 @@ After it finishes, hard-refresh the browser (`Ctrl+Shift+R`) if the UI still loo
 | *(auto)* | If the `horde-ollama` container is already running, the script includes `--profile ai` automatically |
 | `HORDE_HEALTH_URL` | Override the readiness URL (default `http://127.0.0.1:8686/api/health`, or the live host port when the container is already mapped elsewhere) |
 | `HORDE_HEALTH_TIMEOUT_SEC` | Seconds to wait for health (default `90`) |
-| `HORDE_FORCE_VOLUME_CHANGE` | Set to `1` only if you **intend** to move `DOWNLOADS_PATH` / `DATA_PATH`. Otherwise `update.sh` aborts when a recreate would remount empty defaults |
+| `HORDE_FORCE_VOLUME_CHANGE` | Set to `1` only if you **intend** to move `DOWNLOADS_PATH` / `DATA_PATH` (or change `PUID` / `PGID`). Otherwise `update.sh` keeps the values the running container uses (see below) |
 | `HORDE_KEEP_BACKUPS` | How many `.local/update-backups/<timestamp>/` folders to keep (default `5`) |
 | `HORDE_KEEP_IMAGES` | How many `horde:<shortsha>` image tags to keep (default `3`; the current and previous are always kept) |
 | `HORDE_FORCE_REBUILD` | `1` pulls (or rebuilds) and recreates even when the checkout is already at the running commit |
@@ -267,7 +272,7 @@ sudo docker compose --profile ai up -d
 |---------|--------|
 | `bgutil-pot` | Always part of the default stack; recreated with `up -d` |
 | `ollama` | Only if started with `--profile ai` (or preserved by `update.sh` as above) |
-| Host volumes | `DOWNLOADS_PATH` → `/downloads`, `DATA_PATH` → `/app/data` untouched (script aborts if those host paths would change) |
+| Host volumes | `DOWNLOADS_PATH` → `/downloads`, `DATA_PATH` → `/app/data` untouched (a different value in `.env` is ignored with a warning unless `HORDE_FORCE_VOLUME_CHANGE=1`) |
 | `.env` | Seeded from the running container before pull; gitignored so `git pull` cannot reset paths |
 
 ## Update notices in the UI

@@ -26,11 +26,11 @@ A background sync worker refreshes stale source metadata (titles, descriptions, 
 - Custom titles/descriptions (`title_is_custom` / `description_is_custom`) are respected so user edits are not overwritten.
 - Redownload / replace-in-place also preserves custom title, description, notes, and locked tags while refreshing `source_title` / `source_description`.
 
-You can trigger related catalog freshness via channel catalog settings; the sync loop also refreshes stale catalogs when enabled.
+You can refresh a channel's video list from its channel settings; the sync loop also refreshes stale lists when enabled.
 
-## Catalog relist
+## Video list relist
 
-Channel catalogs index YouTube channels in phases (`flat` → `descriptions` → `embed`), one catalog at a time. Opening a channel feed queues listing automatically. The **List videos** button (channel page → **Channel settings → Manage**) is only for a missing, incomplete, or failed catalog. To catch new uploads or re-walk everything, use Settings → System → **Refresh catalogs** / **Full relist** (including after raising the max-video cap).
+Horde lists a YouTube channel's videos in phases (`flat` → `descriptions` → `embed`), one channel at a time. Opening a channel feed queues listing automatically. The **List videos** button (channel page → **Channel settings → Manage**) is only for a missing, incomplete, or failed video list. To catch new uploads or re-walk everything, use Settings → System → **Refresh video lists** / **Full relist** (including after raising the max-video cap).
 
 See [Channels](../guides/channels.md) and [Workers](../architecture/workers.md).
 
@@ -42,7 +42,7 @@ The downloads-tree [scanner](../architecture/workers.md) continues to pick up ne
 
 ## Bumping yt-dlp
 
-Horde pins an exact yt-dlp version in `backend/requirements.txt` (for example `yt-dlp==2026.8.19`). The Docker image installs that pin at build time — the container does **not** auto-upgrade yt-dlp on start unless you set `YTDLP_AUTO_UPDATE=1` ([Environment variables](environment.md#runtime-yt-dlp-updater)). The repository also opens a pull request automatically (`ytdlp-bump.yml`) when PyPI has a newer release, with the lock file regenerated and tests passing; maintainers can merge it instead of editing the pin by hand.
+Horde pins an exact yt-dlp version in `backend/requirements.txt` (for example `yt-dlp==2026.8.19`). The Docker image installs that pin at build time — the container does **not** auto-upgrade yt-dlp on start unless you set `YTDLP_AUTO_UPDATE=1` ([Environment variables](environment.md#runtime-yt-dlp-updater)). The repository also opens a pull request automatically (`ytdlp-bump.yml`) when PyPI has a newer release, with the lock file regenerated and tests passing, and merges it once the full checks pass. The new yt-dlp ships with the next Horde release.
 
 When YouTube breaks extractors (format errors, bot checks that a newer yt-dlp already fixed, etc.):
 

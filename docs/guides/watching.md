@@ -7,7 +7,7 @@ Horde plays library videos and remote stream previews in the same player shell. 
 | URL | Mode |
 |-----|------|
 | `/watch/:id` | Play a **library** video by id |
-| `/watch?url=…` | **Stream preview** a remote URL (catalog / paste) without downloading first |
+| `/watch?url=…` | **Stream preview** a remote URL (video list / paste) without downloading first |
 
 Library playback uses local files (progressive). Stream preview uses adaptive **DASH** when available (see [Player](player.md)).
 
@@ -81,7 +81,7 @@ If **Autoplay related** is on and the play queue is empty when a video ends, Hor
 
 With **Autoplay related** on (Settings → Playback or the player controls, on by default), a video that ends with an empty queue first looks for the channel's **next part** of the series. If there is one, the up-next countdown plays it, downloaded or not ("Next part · not downloaded" on the card); otherwise a library video falls back to a related video as above, and a stream preview stops.
 
-"Next part" is strict, because a wrong guess plays something unrelated. Shorts, live streams and premieres are skipped. Among the channel's next 50 uploads, the first whose title is the next numbered part wins, even past unrelated uploads in between: either the same title with a number one higher ("Day 12" → "Day 13", "Part 3" → "Part 4"), or the same series name of 2+ words or 5+ letters right before a number one higher, whatever the episode is called ("I Created A City Full Of Intersections | Cities: Skylines #2" → "The Biggest Roundabout of All Time | Cities Skylines #3"). Failing that, the very next upload still counts when it shares the same series tag set off by `|`, `:`, `-` or brackets ("GTA RP | …"). A tag that names the channel, or one the channel puts on more than 40% of its recent uploads (a format such as "| xQc Reacts"), does not count. The uploads are read from the channel's index when the channel is indexed, otherwise (library videos only) from its downloaded videos in publish order. A stream preview needs its channel indexed. The API is `GET /api/videos/{id}/next-part`, and `GET /api/preview/next-part?url=…` for a stream.
+"Next part" is strict, because a wrong guess plays something unrelated. Shorts, live streams and premieres are skipped. Among the channel's next 50 uploads, the first whose title is the next numbered part wins, even past unrelated uploads in between: either the same title with a number one higher ("Day 12" → "Day 13", "Part 3" → "Part 4"), or the same series name of 2+ words or 5+ letters right before a number one higher, whatever the episode is called ("I Created A City Full Of Intersections | Cities: Skylines #2" → "The Biggest Roundabout of All Time | Cities Skylines #3"). Failing that, the very next upload still counts when it shares the same series tag set off by `|`, `:`, `-` or brackets ("GTA RP | …"). A tag that names the channel, or one the channel puts on more than 40% of its recent uploads (a format such as "| xQc Reacts"), does not count. The uploads are read from the channel's video list when it has been listed, otherwise (library videos only) from its downloaded videos in publish order. A stream preview needs its channel's video list. The API is `GET /api/videos/{id}/next-part`, and `GET /api/preview/next-part?url=…` for a stream.
 ## Title / description drift
 
 If you customized a library video’s title and a metadata resync finds that the **source (YouTube) title** now differs, the watch page shows a banner:

@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-With Deno in the image for live 1440p/2160p ([ADR 0038](0038-live-1440p-and-2160p-need-deno.md)), Horde could run every yt-dlp extraction with it, which is yt-dlp's recommended setup. An A/B test on 37 varied videos ([evaluation](../superpowers/specs/2026-11-24-deno-for-all-ytdlp-evaluation.md)) compared today's JS-less setup with Deno for everything:
+With Deno in the image for live 1440p/2160p ([ADR 0038](0038-live-1440p-and-2160p-need-deno.md)), Horde could run every yt-dlp extraction with it, which is yt-dlp's recommended setup. An A/B test on 37 varied videos ([evaluation](https://github.com/jm-connell/horde/blob/main/docs/superpowers/specs/2026-11-24-deno-for-all-ytdlp-evaluation.md)) compared today's JS-less setup with Deno for everything:
 
 - The formats, Horde's picks and download speeds were the same, except on two videos where Deno chose YouTube's "stable volume" audio track.
 - Every Deno extraction took about 1.3 s longer, through the single extract gate.

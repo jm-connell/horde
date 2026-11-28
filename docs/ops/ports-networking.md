@@ -41,7 +41,7 @@ Only the video stream, subtitle and thumbnail routes send CORS headers (`Access-
 !!! warning "LAN by default"
     Horde has accounts ([details](authentication.md)). Anyone who can reach the port can try passwords, and any signed-in user can read the library.
 
-    Keep it on a trusted LAN or VPN. To expose it to the internet, follow the [internet exposure checklist](internet-exposure.md) (TLS, trusted proxy, allowed hosts, required two-step sign-in). Recipes: [Remote access](remote-access.md). Design: [Security model](../design/no-auth.md).
+    Keep it on a trusted LAN or VPN. To expose it to the internet, follow the [internet exposure checklist](internet-exposure.md) (TLS, trusted proxy, allowed hosts, required two-step sign-in). Recipes: [Remote access](remote-access.md). Design: [Security model](../design/security-model.md).
 
 ## Local development
 

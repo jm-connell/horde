@@ -528,7 +528,7 @@ so no conditionals are needed.
 Run: `cd frontend && npx playwright test e2e/stream-watch.spec.ts e2e/stream-warmup.spec.ts e2e/watch-features.spec.ts --trace off && npm run lint && npm run typecheck && npx prettier --check src e2e`
 Expected: PASS and clean.
 
-Run: `cd /home/user/horde && mkdocs build --strict` (or the docs step of
+Run: `cd <repo> && mkdocs build --strict` (or the docs step of
 `scripts/check.sh`).
 Expected: clean.
 
@@ -545,7 +545,7 @@ git commit  # "Warm related, playlist, live and Takeout stream links"
 
 - [ ] **Step 1: Run the whole gate**
 
-Run: `cd /home/user/horde && E2E_SHARDS=4 scripts/check.sh --e2e`
+Run: `cd <repo> && E2E_SHARDS=4 scripts/check.sh --e2e`
 Expected: every step passes. A failure is fixed in the code, not by editing a
 test, unless the test itself is wrong.
 

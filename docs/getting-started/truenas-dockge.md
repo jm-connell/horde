@@ -1,6 +1,6 @@
 # TrueNAS / Dockge
 
-Horde is designed to run on TrueNAS SCALE with [Dockge](https://dockge.kuma.pet/) managing the Compose stack. This page is a **from-zero** path: create two datasets, download Horde into Dockge's stacks folder, fill in four settings, and deploy. No Docker experience needed; each step says how to check it worked. Not on TrueNAS? Use [Install with Docker](install-docker.md).
+Horde is designed to run on TrueNAS SCALE with [Dockge](https://dockge.kuma.pet/) managing the Compose stack. This page is a **from-zero** path: create two datasets, download Horde into Dockge's stacks folder, fill in five settings, and deploy. No Docker experience needed; each step says how to check it worked. Not on TrueNAS? Use [Install with Docker](install-docker.md).
 
 **The short version:** a shell on the NAS → `git clone` Horde into Dockge's stacks folder → `cp .env.example .env` and set `PUID`, `PGID`, `DOWNLOADS_PATH`, `DATA_PATH` → Dockge **Scan Stacks Folder** → **Deploy** → open `http://<truenas-ip>:8686`.
 

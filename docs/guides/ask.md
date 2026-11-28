@@ -1,6 +1,6 @@
 # Ask
 
-**Ask** is the chat at the bottom of every page (in the installed app on a phone, the **Ask** tab). It answers from one of three places:
+**Ask** is the chat you open from the button in the top bar, on every page. It opens as a panel docked at the bottom right that you can drag and resize (in the installed app on a phone, it is the **Ask** tab). It answers from one of three places:
 
 - **Horde**: how to use, set up or fix Horde, its settings, and your own downloads, library and playlists. What it can do there is in [AI features](ai-features.md#ask).
 - **A video**: what one video covers, what was said in it and what viewers commented ([below](#asking-about-a-video)).

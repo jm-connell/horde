@@ -37,13 +37,21 @@ A download that fails with "ffmpeg is not installed on the server, so the video 
 
 The [desktop app](../getting-started/install-desktop.md) writes one rotating log, `horde.log`, with the shell's and the server's output. **Open logs** in the tray menu opens it; the folder is listed under [Where things are kept](../getting-started/install-desktop.md#where-things-are-kept). If the server crashes, Horde restarts it up to three times in five minutes and then shows an error with **Open logs** and **Quit**. Attach the end of the log to a bug report.
 
+## Horde stops at start and names `DATA_PATH` { #data-path-refused }
+
+**Symptoms:** the container exits right away and `docker compose logs horde` says the folder behind `DATA_PATH` contains other files and is not a Horde data folder.
+
+At start Horde takes ownership of everything in the data folder. If `DATA_PATH` points at a folder that already holds other files (a parent folder, or by mistake the media folder), Horde stops without touching it.
+
+**Fix:** point `DATA_PATH` in `.env` at an empty folder used only by Horde, then `docker compose up -d`. If the folder really is the one you mean, set `HORDE_DATA_ADOPT=1` in `.env` once, start Horde, then remove the line.
+
 ## Restart recovery
 
 On process start Horde:
 
 1. Requeues download jobs left in `downloading` (from scratch; partials are not resumed).
 2. Restores **download queue pause** from `download_queue_paused` in app settings (pause survives restart).
-3. Requeues AI jobs left in `running` and channel catalogs left in `indexing`.
+3. Requeues AI jobs left in `running` and channel video lists left in `indexing`.
 
 A cancel that crashes before the DB write can requeue once — rare and acceptable.
 
@@ -76,7 +84,7 @@ Horde is installed from a **git clone** of this repo: the stack needs its `docke
 1. Clone into Dockge’s stacks directory (or any host folder for plain Compose): `git clone https://github.com/jm-connell/horde.git horde`. Do not use Dockge **Add Stack** with only pasted YAML, and do not use a GitHub ZIP if you want later pulls.
 2. In Dockge, **Scan Stacks Folder**. The stack name is the folder name.
 3. Confirm Dockge’s stacks host path equals the path inside the Dockge container ([TrueNAS / Dockge](../getting-started/truenas-dockge.md)).
-4. Set `DOWNLOADS_PATH` / `DATA_PATH` in `.env` to directories you created — do not leave the TrueNAS example paths on a machine where they do not exist.
+4. Set `DOWNLOADS_PATH` / `DATA_PATH` in `.env` to directories you created. Both start out empty in `.env.example`, and Horde will not start until they are set.
 
 Full from-zero steps: [Install with Docker](../getting-started/install-docker.md).
 
@@ -119,7 +127,7 @@ In-app watch-before-download preview resolves progressive or adaptive formats vi
 - Some sources simply lack a usable progressive format under the preview height cap.
 - Preview API errors include a structured `error_kind` when classification succeeds.
 
-**Streamed videos take a long time to start, or the download menu shows HTTP 429:** every YouTube lookup (stream previews, feed resolution badges, metadata fills, channel indexing, Recommended) goes through one queue, one request at a time, with the video you open first in line. A request that waited more than 10 s for that queue, or ran more than 15 s, logs `Slow YouTube request (<priority>): waited …s for the queue, ran …s: <url>` (background requests such as channel indexing log this at debug, since they wait behind everything else by design). A stream preview or download still waiting after 10 s logs `YouTube queue busy: … the queue is held by a <priority> request running …s: <url>`, naming what it is stuck behind even if that request never finishes. A slow first request right after a restart usually means the `bgutil-pot` sidecar is still warming up.
+**Streamed videos take a long time to start, or the download menu shows HTTP 429:** every YouTube lookup (stream previews, feed resolution badges, metadata fills, channel video lists, Recommended) goes through one queue, one request at a time, with the video you open first in line. A request that waited more than 10 s for that queue, or ran more than 15 s, logs `Slow YouTube request (<priority>): waited …s for the queue, ran …s: <url>` (background requests such as listing a channel's videos log this at debug, since they wait behind everything else by design). A stream preview or download still waiting after 10 s logs `YouTube queue busy: … the queue is held by a <priority> request running …s: <url>`, naming what it is stuck behind even if that request never finishes. A slow first request right after a restart usually means the `bgutil-pot` sidecar is still warming up.
 
 **Preview plays ~40–60s then Shaka error 1001 / “Compatibility-mode preview failed”, and downloads say “Download produced no file”:** YouTube started rejecting `android_vr` googlevideo URLs after the first minute of Range requests (`Upstream returned 403`). Horde no longer forces that client; yt-dlp 2026.8.19+ uses `visionos` instead. Rebuild so the yt-dlp pin updates (`yt_dlp_version` on Settings → System / `/api/health` should be `2026.08.19` or newer), then retry. If 403s continue, treat it as a [bot check / POT](#bot-checks-youtube-blocks) problem.
 
@@ -155,13 +163,13 @@ The interface needs Safari 16.4 / iOS 16.4, Chrome or Edge 111, or Firefox 128 o
 
 ## Settings or library empty after update
 
-**Symptoms:** theme/AI/catalog settings back to defaults, library looks empty, or downloads land in a different folder after `bash update.sh`.
+**Symptoms:** theme/AI/video-list settings back to defaults, library looks empty, or downloads land in a different folder after `bash update.sh`.
 
-That happens when the recreated container bind-mounts **different host paths** than before. `app_settings.json` and `horde.db` live on `DATA_PATH`; media lives on `DOWNLOADS_PATH`. Pointing those at empty defaults (`/opt/dockge/horde/data`, `/mnt/tank/media/youtube_archive`) looks like a reset.
+That happens when the recreated container bind-mounts **different host paths** than before. `app_settings.json` and `horde.db` live on `DATA_PATH`; media lives on `DOWNLOADS_PATH`. Pointing those at different, empty folders looks like a reset.
 
 Typical causes:
 
-1. Volume paths were edited in **Dockge / `docker-compose.yml`** instead of `.env`. `git pull` refreshes the tracked compose file and interpolation falls back to those defaults.
+1. Volume paths were edited in **Dockge / `docker-compose.yml`** instead of `.env`. `git pull` refreshes the tracked compose file and discards those edits, so the stack no longer points at your folders. (The compose file has no fallback paths: with `.env` empty it refuses to start rather than mount a default.)
 2. `git reset --hard` (or discarding local compose edits) to make `git pull` succeed.
 3. Clicking **Deploy** in Dockge after `update.sh` with an older compose still in the editor.
 

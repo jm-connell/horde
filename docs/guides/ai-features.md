@@ -19,7 +19,7 @@ Configure under [Settings → AI](../settings/ai.md) and follow [AI setup](../op
 | Feature | What it does | Needs |
 |---------|----------------|--------|
 | **Hybrid search** | Keyword + embedding ranking; no UI semantic toggle | Embeddings |
-| **Use subtitles in search indexes** | Include VTT/caption text in corpora (`use_subtitles`) | Embed rebuild after change |
+| **Use subtitles in embeddings** | Include VTT/caption text in corpora (`use_subtitles`) | Embed rebuild after change |
 | **Related videos** | Neighbors on the watch page | Embeddings |
 | **Summaries** | Generate a synopsis for a video | Chat LLM |
 | **Chapters** | Generate Watch markers from captions when the description has none | Chat LLM |

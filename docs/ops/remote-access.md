@@ -2,7 +2,7 @@
 
 Horde is for a LAN by default. Its own [sign-in](authentication.md) has throttled passwords and optional [two-step sign-in](authentication.md#two-step-sign-in), but no email recovery, and an administrator can use any configured OpenRouter key. Do not publish host port **8686** raw: to reach Horde from outside either use a VPN (below) or follow the [internet exposure checklist](internet-exposure.md).
 
-See [Security model](../design/no-auth.md) and [Ports & networking](ports-networking.md).
+See [Security model](../design/security-model.md) and [Ports & networking](ports-networking.md).
 
 ```text
 Preferred:  Client ──► Tailscale/VPN ──► Horde on LAN :8686
@@ -93,7 +93,7 @@ Horde’s default threat model is “trusted network or trusted gateway.” To g
 ## Related
 
 - [Internet exposure checklist](internet-exposure.md)
-- [Security model](../design/no-auth.md)
+- [Security model](../design/security-model.md)
 - [Accounts and sign-in](authentication.md) (including `HORDE_AUTH_DISABLED` for an authenticating proxy)
 - [Ports & networking](ports-networking.md)
 - [Updating](../getting-started/updating.md)

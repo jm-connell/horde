@@ -2,7 +2,7 @@
 
 Horde stores downloads as `Channel/Year/Title [id].ext` (see [Storage layout](../ops/storage-layout.md)). A media server pointed at the same folder reads that as a TV library: the **channel is the show** and the **year is the season**. By default it would then guess titles from file names and find no artwork. With **media-server files** turned on, Horde writes the standard metadata files that Jellyfin, Kodi and Plex (with a plugin) read instead, so they show Horde's titles, descriptions, upload dates, tags and thumbnails.
 
-It is off by default and administrators only: **Settings → Library → Metadata and catalog → Media-server files** (`media_server_sidecars` in `app_settings.json`, see [All settings](../settings/all-settings.md)).
+It is off by default and administrators only: **Settings → Library → Metadata and video lists → Media-server files** (`media_server_sidecars` in `app_settings.json`, see [All settings](../settings/all-settings.md)).
 
 ## What Horde writes
 

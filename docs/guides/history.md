@@ -87,7 +87,7 @@ After those, also on **Recommended** only, come up to five videos you watched on
 
 | Rule | Value |
 |------|--------|
-| Field | `last_position_sec` on the video |
+| Field | `position_sec` in your `user_video_state` row for the video (shown as `last_position_sec` in the API) |
 | Save cadence | About every **5 seconds** while playing; the position you paused or sought to within 5 seconds; at once when the page is hidden or closed |
 | Finished | At **≥ 90%** of duration, progress is **cleared** (next open starts at 0) and the time is recorded as `finished_at` (watching it again clears it); a channel's [retention rule](channels.md#retention) uses it |
 | History stamp | `last_watched_at` updates as you watch |
@@ -110,7 +110,7 @@ These are easy to confuse — they do different jobs:
 ### Practical effect
 
 - After **~7 days** without qualifying activity, a video may drop off the continue-watching row even if a position still exists.
-- After **`progress_expiry_days`** (default 14), Horde clears old `last_position_sec` values entirely during expiry maintenance.
+- After **`progress_expiry_days`** (default 14), Horde clears old saved positions entirely during expiry maintenance.
 
 Set expiry under [Settings → Library](../settings/library.md) (or the app settings field wired there).
 

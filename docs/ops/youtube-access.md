@@ -28,26 +28,36 @@ If the sidecar is down, downloads and previews may fail with bot-check style err
 
 ## Cookie fallbacks
 
-Cookies identify a signed-in YouTube account, so Horde **does not send them on ordinary requests** (channel feeds, search, public downloads, public index extracts). When cookies are configured they are a **per-video fallback**:
+Cookies identify a signed-in YouTube account, so Horde **does not send them on ordinary requests** (channel feeds, search, public downloads, public video-list extracts). When cookies are configured they are a **per-video fallback**:
 
-1. Try the download or per-video index extract anonymously (PO token still applies).
+1. Try the download or per-video extract anonymously (PO token still applies).
 2. If YouTube blocks that one video as **age-restricted**, **members-only**, or similar login-required, retry **that action only** with cookies.
 3. Bot checks still go through the POT sidecar — cookies are not attached to clear a bot challenge.
 
 | Variable | Behavior |
 |----------|----------|
-| `YTDLP_COOKIE_FILE` | Netscape cookie file path. Used when the file exists. |
-| `YTDLP_COOKIES_FROM_BROWSER` | yt-dlp browser cookies (`chrome`, `firefox`, or `browser:profile`). Used only if the cookie file is unset or missing. |
+| `YTDLP_COOKIE_FILE` | Netscape cookie file path, as the Horde process sees it. Used when the file exists. |
+| `YTDLP_COOKIES_FROM_BROWSER` | yt-dlp browser cookies (`chrome`, `firefox`, or `browser:profile`). Used only if the cookie file is unset or missing. Works only where Horde runs on the same machine as the browser (the desktop app or a local run), not in Docker. |
 
-Cookie file takes precedence over browser cookies. Browser cookies typically require host-network / local runs (harder inside a locked-down container).
+Cookie file takes precedence over browser cookies.
+
+### Cookies in Docker
+
+The container cannot see files elsewhere on the host, and `YTDLP_COOKIE_FILE` is passed in as a path inside the container. The data folder is already mounted at `/app/data`, so put the cookies there:
+
+1. Export your cookies in Netscape format and save the file as `cookies.txt` inside your `DATA_PATH` folder.
+2. Add `YTDLP_COOKIE_FILE=/app/data/cookies.txt` to `.env`.
+3. Run `docker compose up -d` to recreate the container with the new setting.
+
+The cookie file is as sensitive as a password for that Google account, so keep the data folder private.
 
 ## Gated videos
 
-Channel **listings** (feeds, search, playlist pages) stay anonymous. Members-only / age-restricted entries are skipped on those lists unless cookies are configured (so you can try a download). A **full catalog index** keeps gated rows when cookies exist so the per-video description pass can retry with cookies after an anonymous block. Casual feed-head sync still skips them so browsing a channel does not attach cookies.
+Channel **listings** (feeds, search, playlist pages) stay anonymous. Members-only / age-restricted entries are skipped on those lists unless cookies are configured (so you can try a download). A **full video list** keeps gated rows when cookies exist so the per-video description pass can retry with cookies after an anonymous block. Casual feed-head sync still skips them so browsing a channel does not attach cookies.
 
-Downloads, stream preview, metadata refresh, and that description pass try anonymously first, then retry **that video** once with cookies. If the account still cannot watch it, the video is skipped (`channel_catalog_skips`) and indexing continues; the channel page shows a toast (and the catalog `last_error`) instead of failing the whole job.
+Downloads, stream preview, metadata refresh, and that description pass try anonymously first, then retry **that video** once with cookies. If the account still cannot watch it, the video is skipped (`channel_catalog_skips`) and listing continues; the channel page shows a toast (and the video list's `last_error`) instead of failing the whole job.
 
-You will not get those videos without valid cookies for an entitled account. After an anonymous block, Horde retries **that video** once with cookies (if configured) and then records a skip so indexing does not hammer YouTube.
+You will not get those videos without valid cookies for an entitled account. After an anonymous block, Horde retries **that video** once with cookies (if configured) and then records a skip so listing does not hammer YouTube.
 
 ## Made-for-kids videos
 
@@ -59,7 +69,7 @@ Subtitles of a made-for-kids video are not fetched yet: that path does not retry
 
 ## Extract gate (bot-check hygiene)
 
-All metadata `extract_info` calls (feed cards, download preview, stream preview, catalog) share a global gate:
+All metadata `extract_info` calls (feed cards, download preview, stream preview, video lists) share a global gate:
 
 | Control | Value | Purpose |
 |---------|-------|---------|

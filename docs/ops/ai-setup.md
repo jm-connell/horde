@@ -74,7 +74,7 @@ For AMD (ROCm), use Ollama's ROCm image and pass both devices. Use the same vers
 ```yaml
 services:
   ollama:
-    image: ollama/ollama:0.40.5-rocm
+    image: ollama/ollama:0.40.17-rocm
     devices:
       - /dev/kfd:/dev/kfd
       - /dev/dri:/dev/dri
