@@ -117,6 +117,18 @@ def test_guides_outrank_contributor_notes_on_how_to_questions(docs_root, tmp_dir
     ]
 
 
+def test_internal_agent_plans_are_not_in_the_corpus(docs_root, tmp_dirs):
+    plans = docs_root / "docs" / "superpowers" / "plans"
+    plans.mkdir(parents=True)
+    (plans / "grimbleshelf.md").write_text(
+        "# Grimbleshelf plan\n\nStep 1: build the grimbleshelf.\n"
+    )
+    index = help_chat.HelpIndex(docs_root)
+    index.ensure_built()
+    assert not any(c.path.startswith("docs/superpowers/") for c in index.chunks)
+    assert "docs/guides/downloads.md" in {c.path for c in index.chunks}
+
+
 def test_follow_up_questions_use_the_previous_question(index):
     history = [
         {"role": "user", "content": "tell me about disk limits"},

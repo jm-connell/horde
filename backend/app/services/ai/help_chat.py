@@ -247,7 +247,11 @@ def _source_files(root: Path) -> Iterator[tuple[str, Path]]:
     docs = root / "docs"
     if docs.is_dir():
         for path in sorted(docs.rglob("*.md")):
-            yield f"docs/{path.relative_to(docs).as_posix()}", path
+            rel = path.relative_to(docs).as_posix()
+            # Specs and plans written for AI coding agents, not documentation.
+            if rel.startswith("superpowers/"):
+                continue
+            yield f"docs/{rel}", path
     backend = _backend_dir()
     for path in sorted(backend.rglob("*.py")):
         rel = path.relative_to(backend).as_posix()
