@@ -16,6 +16,12 @@ name: Dependabot auto-merge
 # dependabot-lock.yml, so a push by anyone else to a Dependabot branch still
 # needs a review.
 #
+# It merges the yt-dlp bump the same way (branches `bot/yt-dlp-<version>` opened
+# by ytdlp-bump.yml, which starts the four workflows on the branch): every
+# commit must be the workflow's own, and the pull request may change nothing but
+# backend/requirements.txt and backend/requirements.lock. A YouTube fix then
+# reaches main without waiting for a person; shipping it still takes a release.
+#
 # A merge made with the default GITHUB_TOKEN starts no workflows, so after
 # merging it dispatches the push-to-main workflows on main itself (Release
 # needs a green CI, Image and Desktop run on the tagged commit, and Trivy only
@@ -38,8 +44,13 @@ jobs:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      startsWith(github.event.workflow_run.head_branch, 'dependabot/') &&
-      contains(github.event.workflow_run.head_branch, '-minor-patch-')
+      (
+        (
+          startsWith(github.event.workflow_run.head_branch, 'dependabot/') &&
+          contains(github.event.workflow_run.head_branch, '-minor-patch-')
+        ) ||
+        startsWith(github.event.workflow_run.head_branch, 'bot/yt-dlp-')
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,17 +65,37 @@ jobs:
     steps:
       - name: Merge when every check on the head commit passed
         run: |
-          pr="$(gh pr list --head "${BRANCH}" --state open --author app/dependabot \
+          case "${BRANCH}" in
+            bot/yt-dlp-*)
+              # Opened by ytdlp-bump.yml (as the Actions app, or as the owner of
+              # BOT_TOKEN), so the commits and the changed files decide.
+              author_filter=()
+              allowed_authors='github-actions\[bot\]'
+              ;;
+            *)
+              author_filter=(--author app/dependabot)
+              allowed_authors='dependabot\[bot\]|github-actions\[bot\]'
+              ;;
+          esac
+          pr="$(gh pr list --head "${BRANCH}" --state open "${author_filter[@]}" \
             --json number,headRefOid --jq ".[] | select(.headRefOid == \"${SHA}\") | .number")"
           if [ -z "${pr}" ]; then
-            echo "No open Dependabot pull request has ${SHA} as its head."
+            echo "No open bot pull request has ${SHA} as its head."
             exit 0
           fi
           authors="$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/commits?per_page=100" \
             --jq '.[] | .author.login // "unknown"' | sort -u)"
-          if grep -vqxE 'dependabot\[bot\]|github-actions\[bot\]' <<<"${authors}"; then
+          if grep -vqxE "${allowed_authors}" <<<"${authors}"; then
             printf 'Not merging: the branch has commits from someone else:\n%s\n' "${authors}"
             exit 0
+          fi
+          if [[ "${BRANCH}" == bot/yt-dlp-* ]]; then
+            files="$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/files?per_page=100" \
+              --jq '.[].filename' | sort -u)"
+            if [ "${files}" != "$(printf 'backend/requirements.lock\nbackend/requirements.txt')" ]; then
+              printf 'Not merging: a yt-dlp bump may only change the pin and the lock, got:\n%s\n' "${files}"
+              exit 0
+            fi
           fi
           checks="$(gh api --paginate "repos/${GH_REPO}/commits/${SHA}/check-runs?per_page=100" \
             --jq '.check_runs[] | select(.app.slug == "github-actions") | "\(.status) \(.conclusion) \(.name)"')"
