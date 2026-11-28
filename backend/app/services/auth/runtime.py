@@ -144,43 +144,43 @@ class AuthConfig:
         return config
 
     def log_proxy_trust(self) -> None:
-        """Say at start-up which peers may speak for the client."""
+        """Say at start-up which peers may speak for the client.
+
+        The messages spell the setting names out and leave their values to the
+        operator's own configuration: code scanning treats anything named
+        "trusted" as a secret and reports logging it.
+        """
         if not self.trust_proxy:
             if self.trusted_proxies:
                 logger.warning(
-                    "%s is set but %s is not: forwarded headers are ignored from "
-                    "every client.",
-                    TRUSTED_PROXIES_ENV,
-                    TRUST_PROXY_ENV,
+                    "HORDE_TRUSTED_PROXIES is set but HORDE_TRUST_PROXY is not: "
+                    "forwarded headers are ignored from every client."
                 )
             return
         header_auth = self.disabled and bool(self.trusted_user_header)
         honoured = "X-Forwarded-For and X-Forwarded-Proto" + (
-            f" and the {self.trusted_user_header} user header" if header_auth else ""
+            " and the HORDE_TRUSTED_USER_HEADER header" if header_auth else ""
         )
         source = (
-            "the trusted proxies " + ", ".join(map(str, self.trusted_proxies))
+            "the addresses in HORDE_TRUSTED_PROXIES"
             if self.trusted_proxies
-            else f"any client ({TRUSTED_PROXIES_ENV} is not set)"
+            else "any client (HORDE_TRUSTED_PROXIES is not set)"
         )
         logger.info(
-            "%s is set: %s are honoured from %s; the client address is the entry "
-            "%s from the right of X-Forwarded-For (%s).",
-            TRUST_PROXY_ENV,
+            "HORDE_TRUST_PROXY is set: %s are honoured from %s; the client address "
+            "is the entry %s from the right of X-Forwarded-For "
+            "(HORDE_TRUSTED_PROXY_HOPS).",
             honoured,
             source,
             self.proxy_hops,
-            PROXY_HOPS_ENV,
         )
         if header_auth and not self.trusted_proxies:
             logger.warning(
-                "%s (%s) is accepted from any client that can reach this port: "
-                "anyone who reaches Horde without going through the proxy can act "
-                "as any user, including the administrator. Set %s to the proxy's "
-                "address to accept it only from there.",
-                TRUSTED_USER_HEADER_ENV,
-                self.trusted_user_header,
-                TRUSTED_PROXIES_ENV,
+                "The HORDE_TRUSTED_USER_HEADER header is accepted from any client "
+                "that can reach this port: anyone who reaches Horde without going "
+                "through the proxy can act as any user, including the "
+                "administrator. Set HORDE_TRUSTED_PROXIES to the proxy's address "
+                "to accept it only from there."
             )
 
 

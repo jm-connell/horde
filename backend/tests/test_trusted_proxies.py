@@ -165,7 +165,7 @@ def test_header_auth_without_a_list_warns_once(monkeypatch, caplog):
     assert any("from any client" in m for m in infos)
 
 
-def test_header_auth_with_a_list_logs_the_ranges_without_warning(monkeypatch, caplog):
+def test_header_auth_with_a_list_logs_no_warning(monkeypatch, caplog):
     monkeypatch.setenv("HORDE_AUTH_DISABLED", "1")
     monkeypatch.setenv("HORDE_TRUST_PROXY", "1")
     monkeypatch.setenv("HORDE_TRUSTED_USER_HEADER", "X-Remote-User")
@@ -173,4 +173,7 @@ def test_header_auth_with_a_list_logs_the_ranges_without_warning(monkeypatch, ca
     with caplog.at_level(logging.INFO, logger="app.services.auth.runtime"):
         AuthConfig.from_env()
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
-    assert any("172.18.0.0/16" in r.getMessage() for r in caplog.records)
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("the addresses in HORDE_TRUSTED_PROXIES" in m for m in messages)
+    # Setting values stay out of the log (code scanning reads them as secrets).
+    assert not any("172.18.0.0/16" in m or "X-Remote-User" in m for m in messages)
