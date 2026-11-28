@@ -47,8 +47,15 @@ export interface VideoList {
   loading: boolean;
   /** Pages after the first failed to load; `videos` holds what did load. */
   partial: boolean;
-  /** Nothing could be loaded at all. */
+  /**
+   * Nothing could be loaded at all. Not announced here: the consumer shows it
+   * (an empty list would read as an empty library).
+   */
   failed: boolean;
+  /** A retry of a failed load is in flight. */
+  retrying: boolean;
+  /** Load the list again after a failure. */
+  retry: () => void;
   /** Every page of these filters is loaded (not the previous filters' rows). */
   settled: boolean;
 }
@@ -84,15 +91,15 @@ export function useVideoList(filters: VideoFilters, enabled = true): VideoList {
   const failed = enabled && query.isLoadingError;
   const partial = isFetchNextPageError;
   useEffect(() => {
-    if (failed) {
-      showError("Could not load videos.", { key: "video-list-error" });
-    } else if (partial) {
+    if (partial) {
       showError(
         "Some videos could not be loaded. Showing the ones that did; reload to try again.",
         { key: "video-list-error" }
       );
     }
-  }, [failed, partial, showError]);
+  }, [partial, showError]);
+  const { refetch } = query;
+  const retry = useCallback(() => void refetch(), [refetch]);
 
   const settled =
     !enabled ||
@@ -104,6 +111,8 @@ export function useVideoList(filters: VideoFilters, enabled = true): VideoList {
     loading: enabled && query.isPending,
     partial,
     failed,
+    retrying: failed && query.isFetching,
+    retry,
     settled,
   };
 }

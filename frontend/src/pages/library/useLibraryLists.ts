@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { useToast } from "../../context/ToastContext";
 import {
   useChannels,
   useTagStats,
@@ -39,7 +40,26 @@ export function useLibraryLists(input: {
     return restList.videos.filter((v) => !matchIds.has(v.id));
   }, [debouncedSearch, videos, restList.videos]);
   // Shown on Recommended too, beside the streams left part-way.
-  const continueWatching = useVideoList({ continue_watching: true }).videos;
+  const continueList = useVideoList({ continue_watching: true });
+  const continueWatching = continueList.videos;
+  // The page shows a failed main list itself; a side list that failed while
+  // the main one loaded gets a toast instead.
+  const { showError } = useToast();
+  const sideFailed =
+    !matchList.failed && (restList.failed || continueList.failed);
+  useEffect(() => {
+    if (sideFailed) {
+      showError("Could not load videos.", { key: "video-list-error" });
+    }
+  }, [sideFailed, showError]);
+  const { retry: retryMatch } = matchList;
+  const { failed: restFailed, retry: retryRest } = restList;
+  const { failed: continueFailed, retry: retryContinue } = continueList;
+  const retry = useCallback(() => {
+    retryMatch();
+    if (restFailed) retryRest();
+    if (continueFailed) retryContinue();
+  }, [retryMatch, restFailed, retryRest, continueFailed, retryContinue]);
   const channels =
     useChannels(input.channelSort, input.channelOrder).data ?? NO_CHANNELS;
   const tags =
@@ -48,6 +68,10 @@ export function useLibraryLists(input: {
   return {
     videos,
     loading: matchList.loading,
+    /** The main list could not be loaded at all (not an empty library). */
+    failed: matchList.failed,
+    retrying: matchList.retrying,
+    retry,
     /** The matches and the rest of the library are both for this search. */
     searchSettled: matchList.settled && restList.settled,
     otherVideos,
