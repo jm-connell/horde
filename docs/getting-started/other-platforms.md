@@ -8,7 +8,7 @@
 | TrueNAS SCALE | [TrueNAS / Dockge](truenas-dockge.md) |
 | Raspberry Pi or another ARM board | [Raspberry Pi](#raspberry-pi), then Install with Docker |
 | Proxmox | [Proxmox](#proxmox), then Install with Docker |
-| A Windows PC, a Mac with Apple silicon, or a Linux desktop, for your own use | [Install the desktop app](install-desktop.md) |
+| A Windows PC, a Mac with Apple silicon, or a Linux desktop, for your own use | [Install the desktop app](install-desktop.md) (beta) |
 | Windows, as a server | [Windows](#windows) |
 | macOS, as a server | [macOS](#macos) |
 | Unraid, Synology, Portainer | The sections below |
@@ -43,7 +43,7 @@ Run Horde in a Debian or Ubuntu **VM** (simplest), or in an **LXC container** wi
 
 ## Windows { #windows }
 
-For a Windows PC you use yourself, the [desktop app](install-desktop.md) is the simple way: one installer, no Docker. The rest of this section is for running Horde as a server on Windows with Docker.
+For a Windows PC you use yourself, the [desktop app](install-desktop.md) (beta) is the simple way: one installer, no Docker. The rest of this section is for running Horde as a server on Windows with Docker.
 
 Horde runs on Windows through **WSL 2**, the Linux that Windows includes. Less tested than Linux; please report problems.
 
@@ -55,7 +55,7 @@ Keep both folders inside Ubuntu's own disk (such as `/home/<you>/horde-data`), n
 
 ## macOS { #macos }
 
-For a Mac you use yourself, the [desktop app](install-desktop.md) is the simple way (Apple silicon only; it is a preview). The rest of this section is for running Horde as a server on a Mac with Docker.
+For a Mac you use yourself, the [desktop app](install-desktop.md) (beta) is the simple way (Apple silicon only; it does not update itself yet). The rest of this section is for running Horde as a server on a Mac with Docker.
 
 Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) (or OrbStack), then follow [Install with Docker](install-docker.md) from step 1 in Terminal (Git comes with the Xcode command line tools: `xcode-select --install`). Less tested than Linux; please report problems.
 

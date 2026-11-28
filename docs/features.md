@@ -183,7 +183,7 @@ Details: [Appearance](settings/appearance.md), [Custom CSS](settings/custom-css.
 ## Running it
 
 - **One container**: API, React UI, and this wiki ship in a single image, for x86 and ARM. Host port **8686** maps to container **8080**
-- **Desktop app**: the same Horde as a single installer for your own computer, with no Docker. Builds for Windows and Linux (64-bit) and a preview for Macs with Apple silicon. The apps are unsigned, so your system warns you the first time you open one ([Install the desktop app](getting-started/install-desktop.md))
+- **Desktop app (beta)**: the same Horde as a single installer for your own computer, with no Docker. Builds for Windows and Linux (64-bit) and for Macs with Apple silicon (the Mac app does not update itself yet). The apps are unsigned, so your system warns you the first time you open one ([Install the desktop app](getting-started/install-desktop.md))
 - **Updates**: **Settings → System → Updates → Update now**, or `bash update.sh`. Each update backs up the database and rolls back if the new version does not start ([Updating](getting-started/updating.md))
 - **Notifications** to ntfy, Discord or any webhook when a download fails, the queue pauses or an update rolls back ([Notifications](ops/notifications.md))
 - **Backups**, storage and background activity on **Settings → System** ([System](settings/system.md), [Backup & restore](ops/backup-restore.md))
