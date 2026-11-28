@@ -20,8 +20,8 @@ Horde uses [Semantic Versioning](https://semver.org/). A release is a git tag
    - **Preflight** checks that the tag points at a commit on `main`, that the `CI`, `Image`, `Desktop` and `Security` workflows are green on that commit, and that the tag's `CHANGELOG.md` section exists (a stable tag without a `## [X.Y.Z]` section stops here, before any build).
    - **Desktop** builds and starts the Windows, macOS and Linux installers through [`desktop-build.yml`](#desktop-builds), with the tag as the version.
    - **Image** (only if every installer passed) builds `linux/amd64` and `linux/arm64`, pushes `ghcr.io/jm-connell/horde:X.Y.Z`, `:X.Y`, `:sha-<commit>` and `:latest`, and bakes `HORDE_VERSION=X.Y.Z` into the image (environment, `/app/BUILD_INFO`, OCI labels).
-   - **Publish** writes `SHA256SUMS`, runs `scripts/check_release_assets.py` on the installers, attests them, creates the GitHub Release as a **draft** (the tag's `CHANGELOG.md` section with wrapped lines joined and repository links pointed at the tag, the image name, a pointer to the install page, then GitHub's generated list of merged pull requests), uploads every desktop file, and only then publishes it. A pre-release tag makes a pre-release.
-5. Check that the release page shows the CHANGELOG notes and carries the installers (`Horde-windows-x64-setup.exe`, `Horde-mac-arm64.dmg`, `Horde-mac-arm64.zip`, `Horde-linux-x64.AppImage`, the `latest*.yml` files, the blockmaps and `SHA256SUMS`), that the package appears under *Packages*, and that `docker run --rm ghcr.io/jm-connell/horde:X.Y.Z cat /app/BUILD_INFO` shows the version. The first push creates the package as private; make it public (*Package settings → Change visibility*) so users can pull without logging in.
+   - **Publish** writes `SHA256SUMS`, runs `scripts/check_release_assets.py` on the installers, attests them, creates the GitHub Release as a **draft** (the tag's `CHANGELOG.md` section with wrapped lines joined and repository links pointed at the tag, the image name, direct links to the three desktop installers and the install page, then GitHub's generated list of merged pull requests), uploads every desktop file, and only then publishes it. A pre-release tag makes a pre-release.
+5. Check that the release page shows the CHANGELOG notes and carries the installers (`Horde-windows-x64-setup.exe`, `Horde-mac-arm64.dmg`, `Horde-mac-arm64.zip`, `Horde-linux-x64.AppImage`, the `latest*.yml` files, the blockmaps of the exe and the zip, and `SHA256SUMS`), that the package appears under *Packages*, and that `docker run --rm ghcr.io/jm-connell/horde:X.Y.Z cat /app/BUILD_INFO` shows the version. The first push creates the package as private; make it public (*Package settings → Change visibility*) so users can pull without logging in.
 
 !!! note "Mistakes"
     Never move or reuse a published tag. Fix forward with a new patch release. If a release is broken, publish the fix and mark the broken GitHub Release as a pre-release or delete it; the image tag `latest` moves with the next release.
@@ -57,11 +57,11 @@ CI proves the apps start, not that a person gets through the first-open warnings
 
 ## Switching on signing later { #switching-on-signing-later }
 
-Signing is **not set up**. The apps are unsigned and the macOS app is labelled a preview. Nothing in the workflow signs yet; what exists is the place to add it:
+Signing is **not set up**. The apps are unsigned, the desktop app as a whole is labelled beta, and the macOS app cannot update itself. Nothing in the workflow signs yet; what exists is the place to add it:
 
 - The "Build the installer" step in `desktop-build.yml` sets `CSC_IDENTITY_AUTO_DISCOVERY: "false"`, so a certificate that happens to be on a runner is never used, and a comment there says where signing goes. Switching it on means adding the certificate as repository secrets (`CSC_LINK` and `CSC_KEY_PASSWORD`), passing them to that step's environment, and removing the line that turns discovery off. macOS also needs Apple's notarization settings, which are not wired.
 - `desktop/electron-builder.yml` gives the macOS app an ad-hoc signature (`identity: "-"`), which Apple silicon needs to run it at all. Replace it with the real identity.
-- Then drop the "preview" wording for macOS and the first-open steps from the [install page](../getting-started/install-desktop.md), and let the Mac update itself (electron-updater needs a signed app for that).
+- Then drop the note that the Mac app cannot update itself and the first-open steps from the [install page](../getting-started/install-desktop.md), and let the Mac update itself (electron-updater needs a signed app for that).
 
 ## Rolling back a release
 
