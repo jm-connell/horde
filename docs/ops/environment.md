@@ -20,7 +20,7 @@ Horde is configured primarily through environment variables. Most values have se
 | `HORDE_LOG_FORMAT` | `text` | `json` writes one JSON object per log line (for Loki, Vector and similar). See [Logging](logging.md). |
 | `HORDE_YTDLP_REQUEST_THREADS` | `8` | How many requests may be inside yt-dlp work (link checks, previews, feeds, searches) at once. Extra requests wait up to 15 s without using a worker thread, then get HTTP 429, so slow YouTube calls can never freeze the rest of the API. |
 | `HORDE_EXTRACT_QUEUE_TIMEOUT_SEC` | `180` | How long one yt-dlp call waits its turn on the global extract queue before giving up with an error. |
-| `HORDE_EXTRACT_QUEUE_TIMEOUT_BACKGROUND_SEC` | `540` (3x the above) | The same wait for background work (catalog indexing, metadata fills), which always queues behind interactive requests. |
+| `HORDE_EXTRACT_QUEUE_TIMEOUT_BACKGROUND_SEC` | `540` (3x the above) | The same wait for background work (listing a channel's videos, metadata fills), which always queues behind interactive requests. |
 | `HORDE_LIVE_POLL_SEC` | `300` | How often each subscribed channel is checked for a live broadcast (seconds). `0` turns the checks off. See [Live streams](../design/live-streams.md). |
 | `HORDE_LIVE_POLL_SPACING_SEC` | `2` | Pause between two live checks, so a long subscription list never bursts requests at YouTube. |
 | `HORDE_LIVE_DVR_HOURS` | `24` | How far back the player can scrub in a live stream: the whole broadcast, up to this many hours (YouTube serves the segments that long and longer). |
@@ -31,6 +31,7 @@ Horde is configured primarily through environment variables. Most values have se
 | `PORT` | `8080` | Listen port **inside** the process/container. |
 | `MAX_DOWNLOAD_CONCURRENCY` | `2` | Max simultaneous yt-dlp download workers (FIFO queue). |
 | `HORDE_MIN_FREE_GB` | `2` | Downloads wait while the downloads volume has less than this much free space (GB). `0` turns the check off. The library size limit is a setting, not an environment variable: see [Disk limits](../guides/downloads.md#disk-limits). |
+| `SPRITE_CONCURRENCY` | `1` | Threads generating seek-preview sprite sheets at once (CPU-heavy full-video decode). |
 | `MAX_FFMPEG_CONCURRENCY` | *(empty)* → **2** if a GPU encoder is available, else **1** | Max simultaneous remux/transcode/loudnorm/H.264-copy workers. |
 
 In Compose, Horde maps host **8686** → container **8080**. See [Ports & networking](ports-networking.md).
@@ -40,8 +41,8 @@ In Compose, Horde maps host **8686** → container **8080**. See [Ports & networ
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `YTDLP_POT_BASE_URL` | *(empty)*; Compose: `http://bgutil-pot:4416` | Base URL for the [bgutil POT](youtube-access.md) HTTP provider. |
-| `YTDLP_COOKIE_FILE` | *(empty)* | Path to a Netscape cookie file. Attached only after a per-video age-restricted or members-only block. |
-| `YTDLP_COOKIES_FROM_BROWSER` | *(empty)* | Browser cookies via yt-dlp (`browser` or `browser:profile`). Used only if `YTDLP_COOKIE_FILE` is unset or missing. Same per-video fallback as the cookie file. |
+| `YTDLP_COOKIE_FILE` | *(empty)* | Path to a Netscape cookie file, as the container sees it. In Docker, save the file as `cookies.txt` in your `DATA_PATH` folder and set `/app/data/cookies.txt`; a path elsewhere on the host is not mounted. Attached only after a per-video age-restricted or members-only block ([Cookies in Docker](youtube-access.md#cookies-in-docker)). |
+| `YTDLP_COOKIES_FROM_BROWSER` | *(empty)* | Browser cookies via yt-dlp (`browser` or `browser:profile`). Used only if `YTDLP_COOKIE_FILE` is unset or missing. Same per-video fallback as the cookie file. Works only where Horde runs on the same machine as the browser (the desktop app or a local run), not in Docker. |
 | `YTDLP_JS_RUNTIME` | *(empty)*; image: `deno:/opt/deno/deno` | JavaScript runtime for yt-dlp, in its `--js-runtimes` syntax (`deno` or `deno:/path/to/deno`). Used only to find a live stream's 1440p and 2160p formats ([Live streams](../design/live-streams.md#1440p-and-2160p)) and to retry [made-for-kids videos](youtube-access.md#made-for-kids-videos); unset, live streams go up to 1080p and those videos cannot be opened. |
 
 Cookie file wins over browser cookies when the file exists. Details: [YouTube access](youtube-access.md).
@@ -61,6 +62,7 @@ Cookie file wins over browser cookies when the file exists. Details: [YouTube ac
 | `HORDE_TRUST_PROXY` | *(off)* | `1` = believe `X-Forwarded-For` / `X-Forwarded-Proto` from a proxy you control (login rate limiting, `Secure` cookie). See [Accounts](authentication.md#behind-a-reverse-proxy). |
 | `HORDE_AUTH_DISABLED` | *(off)* | `1` = no sign-in; every request acts as the first admin. Only behind a proxy that authenticates. See [Accounts](authentication.md#behind-a-reverse-proxy). |
 | `HORDE_TRUSTED_PROXY_HOPS` | `1` | Proxies appending to `X-Forwarded-For`; the client address is counted from the right. |
+| `HORDE_TRUSTED_PROXIES` | *(empty)* | Comma-separated IP addresses or CIDR ranges of your reverse proxy (`172.18.0.0/16`). When set, Horde believes the `X-Forwarded-*` headers and `HORDE_TRUSTED_USER_HEADER` only from those addresses and ignores them from anyone else. When unset, behaviour is as before. Set it whenever you use `HORDE_TRUST_PROXY=1`, and it is strongly advised with `HORDE_AUTH_DISABLED=1`: otherwise anyone who can reach port 8686 directly can send the user header. See [Accounts](authentication.md#behind-a-reverse-proxy). |
 | `HORDE_TRUSTED_USER_HEADER` | *(empty)* | With the two above: the header naming the existing Horde user to act as. Requires `HORDE_TRUST_PROXY=1`, otherwise Horde refuses to start. |
 | `HORDE_ALLOW_PRIVATE_URLS` | *(empty)* | `1` lets server-side fetches and link checks target private / loopback addresses (LAN download sources). See [Security](security.md#private-urls). |
 | `HORDE_MAX_UPLOAD_GB` | `50` | Largest video accepted by Import → upload. |
@@ -97,7 +99,7 @@ The image also contains `/app/BUILD_INFO` (version, commit, ffmpeg flavor and `f
 
 ### Runtime yt-dlp updater
 
-YouTube changes its player regularly and yt-dlp ships fixes within days, faster than Horde cuts releases. With `YTDLP_AUTO_UPDATE=1` the entrypoint runs `pip install --upgrade --target $DATA_DIR/pylib yt-dlp` as the unprivileged runtime user on every start (120 s timeout) and puts that folder first on `PYTHONPATH`, so the newer yt-dlp wins.
+YouTube changes its player regularly and yt-dlp ships fixes within days, faster than Horde cuts releases. With `YTDLP_AUTO_UPDATE=1` the entrypoint runs `pip install --upgrade --target $DATA_DIR/pylib yt-dlp` as the unprivileged runtime user on every start (45 s timeout, `YTDLP_UPDATE_TIMEOUT_SEC`) and puts that folder first on `PYTHONPATH`, so the newer yt-dlp wins.
 
 - **Failure is never fatal.** Offline or PyPI down: a warning is logged and the yt-dlp baked into the image is used. A leftover copy older than the baked one is discarded.
 - **Trade-off.** You run a yt-dlp that was not tested with this Horde release, and the container needs outbound access to PyPI at start. That is why it is off by default.
@@ -113,7 +115,8 @@ These are **Compose / host** variables used when mounting volumes — not read b
 | `PUID` | `1000` | UID the entrypoint runs as (file ownership on the data volume). |
 | `PGID` | `1000` | GID for the same. |
 | `DOWNLOADS_PATH` | host media dataset | → `/downloads` (`DOWNLOADS_DIR`) |
-| `DATA_PATH` | host data dir | → `/app/data` (`DATA_DIR`) |
+| `DATA_PATH` | host data dir | → `/app/data` (`DATA_DIR`). Use a folder only Horde uses: at start Horde takes ownership of everything in it, and refuses to start if it holds other files ([troubleshooting](troubleshooting.md#data-path-refused)) |
+| `HORDE_DATA_ADOPT` | *(empty)* | `1` lets Horde take ownership of a non-empty `DATA_PATH` folder that is not a Horde data folder. Set it once, only if that folder really is the one you mean. |
 | `OLLAMA_DATA_PATH` | `./ollama` | Ollama model store when using `--profile ai` |
 
 !!! warning "Permissions"
@@ -198,7 +201,7 @@ The `ollama` service's GPU is separate: add an `ollama:` entry with the same `de
 
 ### Playback compatibility encoding { #horde-encode-gpu }
 
-H.264 encodes (copies, and `h264_convert` conversions) run **inside the Horde container** when a download finishes or a copy is requested — not while someone is watching, and not on the Ollama machine if that GPU lives elsewhere. The image installs **jellyfin-ffmpeg** when the Jellyfin repo is available so NVENC/QSV/VAAPI encoders exist; Debian ffmpeg is the fallback (software `libx264` only). Horde tries NVENC, QSV, VAAPI, AMF, VideoToolbox, then `libx264`.
+H.264 encodes (copies, and `h264_convert` conversions) run **inside the Horde container** when a download finishes or a copy is requested — not while someone is watching, and not on the Ollama machine if that GPU lives elsewhere. The image installs **jellyfin-ffmpeg** when the Jellyfin repo is available so NVENC/QSV/VAAPI encoders exist; there is no silent fallback: if the Jellyfin repository cannot be reached the image build fails, and the Debian ffmpeg (software `libx264` only) is used only when you build with `FFMPEG_FLAVOR=debian`. Horde tries NVENC, QSV, VAAPI, AMF, VideoToolbox, then `libx264`.
 
 What you should see after passthrough:
 

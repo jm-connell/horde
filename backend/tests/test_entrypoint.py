@@ -35,7 +35,7 @@ def tmp_path():
     shutil.rmtree(path, ignore_errors=True)
 
 
-def _run(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
+def _run(tmp_path: Path, *command: str, **env: str) -> subprocess.CompletedProcess[str]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     # The image provides gosu; here it just runs the command. getent says the
@@ -54,7 +54,7 @@ def _run(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
     data.mkdir(exist_ok=True)
     downloads.mkdir(exist_ok=True)
     return subprocess.run(
-        ["bash", str(ENTRYPOINT), "true"],
+        ["bash", str(ENTRYPOINT), *(command or ("true",))],
         capture_output=True,
         text=True,
         check=False,
@@ -103,6 +103,106 @@ def test_root_owned_file_in_an_owned_dir_is_repaired(tmp_path):
     assert result.returncode == 0, result.stderr + result.stdout
     assert "chown -R" in result.stdout
     assert _owner(restored) == (1234, 1234)
+
+
+def _foreign_data_dir(tmp_path: Path) -> Path:
+    """DATA_PATH pointed at someone else's folder: root-owned files, no Horde marker."""
+    data = tmp_path / "data"
+    data.mkdir()
+    foreign = data / "holiday.jpg"
+    foreign.write_text("photo")
+    os.chown(foreign, 0, 0)
+    return foreign
+
+
+def test_foreign_non_empty_data_dir_stops_without_chown(tmp_path):
+    foreign = _foreign_data_dir(tmp_path)
+
+    result = _run(tmp_path)
+
+    assert result.returncode == 1, result.stderr + result.stdout
+    assert "chown -R" not in result.stdout
+    assert _owner(foreign) == (0, 0)
+    assert _owner(tmp_path / "data") == (0, 0)
+    assert "DATA_PATH" in result.stderr
+    assert "is not a Horde data folder" in result.stderr
+    assert "HORDE_DATA_ADOPT=1" in result.stderr
+
+
+def test_foreign_data_dir_is_adopted_with_horde_data_adopt(tmp_path):
+    foreign = _foreign_data_dir(tmp_path)
+
+    result = _run(tmp_path, HORDE_DATA_ADOPT="1")
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "chown -R 1234:1234" in result.stdout
+    assert _owner(foreign) == (1234, 1234)
+
+
+def test_data_dir_with_only_os_droppings_counts_as_empty(tmp_path):
+    data = tmp_path / "data"
+    (data / "lost+found").mkdir(parents=True)
+    (data / ".DS_Store").write_text("")
+
+    result = _run(tmp_path)
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert _owner(data) == (1234, 1234)
+
+
+def test_a_cookie_file_saved_before_the_first_start_is_not_foreign(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    cookies = data / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File")
+    os.chown(cookies, 0, 0)
+
+    result = _run(tmp_path)
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert _owner(cookies) == (1234, 1234)
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({"HORDE_TRUSTED_PROXIES": "127.0.0.1"}, "false"),
+        ({}, "unset"),
+        (
+            {"HORDE_TRUSTED_PROXIES": "127.0.0.1", "UVICORN_PROXY_HEADERS": "true"},
+            "true",
+        ),
+    ],
+)
+def test_trusted_proxies_stop_uvicorn_rewriting_the_peer_address(
+    tmp_path, env, expected
+):
+    # uvicorn swaps a 127.0.0.1 peer for the forwarded address before the app
+    # runs, which would make the app compare the wrong address with the list.
+    result = _run(
+        tmp_path,
+        "sh",
+        "-c",
+        'echo "proxy_headers=${UVICORN_PROXY_HEADERS:-unset}"',
+        **env,
+    )
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert f"proxy_headers={expected}" in result.stdout
+
+
+def test_data_dir_with_a_database_is_owned_as_before(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    db = data / "horde.db"
+    db.write_text("db")
+    os.chown(db, 0, 0)
+
+    result = _run(tmp_path)
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "chown -R 1234:1234" in result.stdout
+    assert _owner(db) == (1234, 1234)
 
 
 def test_root_is_refused_unless_explicitly_allowed(tmp_path):

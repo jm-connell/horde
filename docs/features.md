@@ -74,15 +74,15 @@ Details: [Library and Recommended](guides/library.md#library-and-recommended).
 
 ## Channels and subscriptions
 
-Open a channel from the sidebar to see its **feed**: videos already in your library, plus optional **undownloaded** catalog entries from YouTube.
+Open a channel from the sidebar to see its **feed**: videos already in your library, plus optional **undownloaded** videos listed from YouTube.
 
-![Channel feed with downloaded videos and undownloaded catalog rows](assets/screenshots/channel-feed.webp)
+![Channel feed with downloaded videos and undownloaded listed videos](assets/screenshots/channel-feed.webp)
 
 ![Subscriptions page listing subscribed channels](assets/screenshots/subscriptions.webp)
 
 - **Subscribe** to a channel (by name, URL or `@handle`, or automatically when you download from it) and choose whether its new uploads download by themselves
 - **Retention rules** per channel: keep the newest N, remove videos older than D days; removals go to the trash first
-- **Catalogs** are **YouTube-only**. Browse, stream and queue downloads without leaving the feed. Non-YouTube yt-dlp URLs still download; they just do not get a remote catalog
+- **Video lists** are **YouTube-only**. Browse, stream and queue downloads without leaving the feed. Non-YouTube yt-dlp URLs still download; they just do not get a remote video list
 
 Full guide: [Channels](guides/channels.md).
 
@@ -155,7 +155,7 @@ Full guide: [Offline & installed app](guides/offline.md).
 
 Turn the archive into something you can actually ask questions of. Use any OpenAI-compatible provider: a cloud one such as **OpenRouter** (often cheaper and lower maintenance for this app), a server you run such as **Ollama** or LM Studio, or a cloud model for chat with local embeddings.
 
-![Settings → AI → Features toggles](assets/screenshots/settings-ai.webp)
+![Settings → AI with the provider status and job counters](assets/screenshots/settings-ai.webp)
 
 | Feature | Needs |
 |---------|--------|
@@ -183,10 +183,11 @@ Details: [Appearance](settings/appearance.md), [Custom CSS](settings/custom-css.
 ## Running it
 
 - **One container**: API, React UI, and this wiki ship in a single image, for x86 and ARM. Host port **8686** maps to container **8080**
+- **Desktop app**: the same Horde as a single installer for your own computer, with no Docker. Builds for Windows and Linux (64-bit) and a preview for Macs with Apple silicon. The apps are unsigned, so your system warns you the first time you open one ([Install the desktop app](getting-started/install-desktop.md))
 - **Updates**: **Settings → System → Updates → Update now**, or `bash update.sh`. Each update backs up the database and rolls back if the new version does not start ([Updating](getting-started/updating.md))
 - **Notifications** to ntfy, Discord or any webhook when a download fails, the queue pauses or an update rolls back ([Notifications](ops/notifications.md))
 - **Backups**, storage and background activity on **Settings → System** ([System](settings/system.md), [Backup & restore](ops/backup-restore.md))
 
 Full docs in a running instance: **Settings → System → Documentation**, or `/wiki/`. Interactive API: `/docs`.
 
-Next: clone and [install with Docker](getting-started/install-docker.md), or [TrueNAS / Dockge](getting-started/truenas-dockge.md) from zero.
+Next: clone and [install with Docker](getting-started/install-docker.md), the [desktop app](getting-started/install-desktop.md), or [TrueNAS / Dockge](getting-started/truenas-dockge.md) from zero.

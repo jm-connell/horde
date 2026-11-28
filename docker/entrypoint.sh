@@ -16,6 +16,23 @@ log() {
   echo "horde-entrypoint: $*"
 }
 
+# True when $1 is empty (ignoring what an OS leaves on a fresh disk or share) or
+# holds an entry Horde creates there: the database, app_settings.json, the
+# signing key, or the folders made on first start (this script's thumbnails/,
+# Paths.ensure()'s sprites/ and avatars/). Generic names such as backups/ or
+# fonts/ are left out: a parent folder could hold those by chance.
+looks_like_horde_data() {
+  local name
+  for name in horde.db horde.db-wal horde.db-shm app_settings.json secret_key \
+    thumbnails sprites avatars; do
+    [[ -e "$1/$name" ]] && return 0
+  done
+  # cookies.txt: the docs say to save the yt-dlp cookie file here, and some do
+  # that before the first start.
+  [[ -z "$(find "$1" -mindepth 1 -maxdepth 1 ! -name lost+found ! -name .DS_Store \
+    ! -name Thumbs.db ! -name @eaDir ! -name cookies.txt -print -quit 2>/dev/null || true)" ]]
+}
+
 # Started as a non-root user (`docker run --user`, TrueNAS Apps): there is no
 # privilege to create accounts, chown or switch users, so the app runs as the
 # user the container was started as and PUID/PGID are ignored. Whoever started
@@ -72,6 +89,15 @@ if [[ "$root_start" -eq 1 ]]; then
   # then simply means "nothing found" and must not abort the start.
   stray="$(find "$DATA_DIR" -xdev \( ! -user "$PUID" -o ! -group "$PGID" \) -print -quit 2>/dev/null || true)"
   if [[ "$current_owner" != "$PUID:$PGID" || -n "$stray" ]]; then
+    # A DATA_PATH swapped with the media path, or set to a parent folder, would
+    # hand everything in it to PUID:PGID. Only re-own a folder that is empty
+    # (OS droppings aside) or holds something Horde itself creates there.
+    if [[ "${HORDE_DATA_ADOPT:-}" != "1" ]] && ! looks_like_horde_data "$DATA_DIR"; then
+      log "$DATA_DIR (DATA_PATH on the host) contains other files and is not a Horde data folder." >&2
+      log "Starting would change the owner of everything in it to $PUID:$PGID, so Horde stopped without touching it." >&2
+      log "Point DATA_PATH in .env at an empty folder used only by Horde, or, if this really is the intended folder, set HORDE_DATA_ADOPT=1 once." >&2
+      exit 1
+    fi
     log "chown -R $PUID:$PGID $DATA_DIR (top level was $current_owner${stray:+, e.g. $stray})"
     if ! chown -R "$PUID:$PGID" "$DATA_DIR"; then
       log "WARNING: could not chown $DATA_DIR; the app may be unable to write there." >&2
@@ -163,6 +189,14 @@ if [[ "${YTDLP_AUTO_UPDATE:-}" == "1" ]]; then
   if [[ -d "$YTDLP_PYLIB" ]]; then
     export PYTHONPATH="$YTDLP_PYLIB${PYTHONPATH:+:$PYTHONPATH}"
   fi
+fi
+
+# HORDE_TRUSTED_PROXIES is matched against the address a connection really comes
+# from. uvicorn replaces that address with the forwarded one for a proxy on
+# 127.0.0.1 before the app sees it, so it is told to leave the headers alone;
+# the app reads them itself.
+if [[ -n "${HORDE_TRUSTED_PROXIES:-}" ]]; then
+  export UVICORN_PROXY_HEADERS="${UVICORN_PROXY_HEADERS:-false}"
 fi
 
 log "uid=$PUID gid=$PGID data=$DATA_DIR downloads=$DOWNLOADS_DIR"

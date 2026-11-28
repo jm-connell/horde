@@ -445,7 +445,7 @@ function run(): void {
       title: "About Horde",
       message: `Horde ${app.getVersion()}`,
       detail:
-        `Your video library.\nLicence: PolyForm Noncommercial 1.0.0\n\n` +
+        `Your video library.\nLicence: GNU AGPL v3.0\n\n` +
         `Videos: ${config.mediaDir}\nData: ${paths.dataDir}\n` +
         `Logs: ${paths.logsDir}`,
       buttons: ["OK", "Open the Horde website"],

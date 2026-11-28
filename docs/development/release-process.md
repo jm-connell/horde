@@ -17,7 +17,7 @@ Horde uses [Semantic Versioning](https://semver.org/). A release is a git tag
 
    Pre-releases use a suffix (`v1.3.0-rc.1`): they get a GitHub pre-release and are never tagged `latest`.
 4. The **Release** workflow then runs four jobs in order (`preflight → desktop → image → publish`):
-   - **Preflight** checks that the tag points at a commit on `main`, that the `CI`, `Image` and `Desktop` workflows are green on that commit, and that the tag's `CHANGELOG.md` section exists (a stable tag without a `## [X.Y.Z]` section stops here, before any build).
+   - **Preflight** checks that the tag points at a commit on `main`, that the `CI`, `Image`, `Desktop` and `Security` workflows are green on that commit, and that the tag's `CHANGELOG.md` section exists (a stable tag without a `## [X.Y.Z]` section stops here, before any build).
    - **Desktop** builds and starts the Windows, macOS and Linux installers through [`desktop-build.yml`](#desktop-builds), with the tag as the version.
    - **Image** (only if every installer passed) builds `linux/amd64` and `linux/arm64`, pushes `ghcr.io/jm-connell/horde:X.Y.Z`, `:X.Y`, `:sha-<commit>` and `:latest`, and bakes `HORDE_VERSION=X.Y.Z` into the image (environment, `/app/BUILD_INFO`, OCI labels).
    - **Publish** writes `SHA256SUMS`, runs `scripts/check_release_assets.py` on the installers, attests them, creates the GitHub Release as a **draft** (the tag's `CHANGELOG.md` section with wrapped lines joined and repository links pointed at the tag, the image name, a pointer to the install page, then GitHub's generated list of merged pull requests), uploads every desktop file, and only then publishes it. A pre-release tag makes a pre-release.
@@ -85,7 +85,7 @@ Also recommended:
 
 - **Tags**: add a tag ruleset for `v*` that blocks deletion and updates (published tags must be immutable) and restricts creation to maintainers.
 - **Actions → General → Workflow permissions**: *Read repository contents* by default, and enable *Allow GitHub Actions to create and approve pull requests* (needed by the yt-dlp bump workflow).
-- **Secrets**: `TRAFFIC_TOKEN` (fine-grained PAT, Administration: read) for the clone-stats workflow; optional `BOT_TOKEN` (PAT with contents and pull-requests write) so pull requests opened by the yt-dlp bump workflow trigger CI.
+- **Secrets**: `TRAFFIC_TOKEN` (fine-grained PAT, Administration: read) for the clone-stats workflow; optional `BOT_TOKEN` (PAT with contents and pull-requests write) so pull requests opened by the yt-dlp bump workflow trigger CI the usual way (without it the workflow starts the checks on its branch itself).
 - **Security**: enable Dependabot alerts and security updates, secret scanning with push protection, and private vulnerability reporting.
 - **Packages**: make the `horde` package public after the first release.
 - **Pages**: *Settings → Pages → Source: GitHub Actions*.
@@ -102,5 +102,5 @@ The Trivy image scan (`Security` workflow) fails on CRITICAL findings that have 
 - `dependabot-automerge.yml` squash-merges a grouped minor/patch pull request once CI, Security, Image and Desktop have all passed on its head commit, then runs those workflows on `main` (a merge by the Actions token starts none by itself). Major updates, anything with a failing check, and any branch with a commit not made by Dependabot or `dependabot-lock.yml` wait for review.
 - `dependabot-lock.yml` regenerates `backend/requirements.lock` on Dependabot's Python pull requests, which Dependabot cannot do itself, and reruns the checks there. Those reruns are not `pull_request` events, so the Trivy scan blocks on them as it does on `main`.
 - Once the lock commit is on its branch, Dependabot stops rebasing that pull request. If it conflicts or goes stale, comment `@dependabot recreate`; the lock is regenerated on the fresh branch.
-- `ytdlp-bump.yml` opens a pull request within a day of a new yt-dlp release, after the backend tests and `pip-audit` pass on the regenerated lock. Merge it and cut a patch release when YouTube extraction is broken.
+- `ytdlp-bump.yml` opens a pull request within a day of a new yt-dlp release, after the backend tests and `pip-audit` pass on the regenerated lock, and starts CI, Security, Image and Desktop on its branch. When all four pass, `dependabot-automerge.yml` merges it, provided every commit is the workflow's own and nothing but `backend/requirements.txt` and `backend/requirements.lock` changed; a failing check, or a `main` that moved on in the meantime, leaves it for you. The fix is then on `main`, not yet with users: cut a patch release when YouTube extraction is broken.
 - Regenerate the Python lock by hand with the command in [Dependencies](dependencies.md).

@@ -297,6 +297,14 @@ def smoke_test(out: Path, target: str, lock: dict[str, dict[str, str]]) -> None:
     backend = out / "backend"
     port = _free_port()
     with tempfile.TemporaryDirectory(prefix="horde smoke ") as tmp:
+        # HORDE_E2E empties these folders, so the server only accepts ones marked
+        # as a throwaway test runtime (RUNTIME_MARKER in backend/app/e2e_mode.py).
+        for folder in ("data", "media"):
+            (Path(tmp) / folder).mkdir()
+            (Path(tmp) / folder / ".horde-e2e-runtime").write_text(
+                "Throwaway folder of the desktop build's smoke test.\n",
+                encoding="utf-8",
+            )
         env = {
             **os.environ,
             "HOST": "127.0.0.1",

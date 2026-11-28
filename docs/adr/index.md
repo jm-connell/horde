@@ -50,6 +50,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0042](0042-desktop-apps.md) | Desktop apps: an Electron shell around the same server, with a real bundled Python | Accepted |
 | [0043](0043-related-lists-adapt-to-the-topic.md) | A related list mixes in other interests by how crowded the topic is, as far as the viewer's algorithm says | Accepted |
 | [0044](0044-personal-categories.md) | Recommended's categories are each user's own interests, listed from everything Horde knows and topped up in the background | Accepted |
+| [0045](0045-agpl-license.md) | Horde is licensed under the AGPL-3.0, from the next release | Accepted |
 
 ## Writing a new record
 

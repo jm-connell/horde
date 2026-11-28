@@ -109,13 +109,16 @@ DATA_PATH=/home/alex/horde-data
 
 In `nano`: move with the arrow keys, save with **Ctrl+O** then **Enter**, quit with **Ctrl+X**.
 
+!!! warning "DATA_PATH is for Horde only"
+    `DATA_PATH` must be a folder used only by Horde, never a parent folder or your media folder, because Horde takes ownership of everything inside it when it starts. If it points at a non-empty folder that is not a Horde data folder, Horde refuses to start ([details](../ops/troubleshooting.md#data-path-refused)).
+
 !!! warning "Point both paths at folders you created"
     If a path does not exist, Docker creates it **owned by root**, and Horde then cannot save downloads there. Create the folders first (step 2), then use their full paths.
 
 Make sure that user owns both folders (use the numbers from `id -u` and `id -g`):
 
 ```bash
-sudo chown -R 1000:1000 ~/horde-media ~/horde-data
+sudo chown -R "$(id -u):$(id -g)" ~/horde-media ~/horde-data
 ```
 
 Horde fixes the ownership of the data folder by itself on start; the media folder is left exactly as you set it, so this step matters for it.
@@ -126,7 +129,7 @@ Horde fixes the ownership of the data folder by itself on start; the media folde
 docker compose up -d
 ```
 
-What this does: downloads the Horde image and the small `bgutil-pot` helper (it lets YouTube downloads work without a Google login), and starts both in the background (`-d`). The first start downloads about 300 MB, so give it a few minutes on a slow connection. It is finished when you get your prompt back with lines like `Container horde  Started`.
+What this does: downloads the Horde image and the small `bgutil-pot` helper (it lets YouTube downloads work without a Google login), and starts both in the background (`-d`). The first start downloads about 400 MB, so give it a few minutes on a slow connection. It is finished when you get your prompt back with lines like `Container horde  Started`.
 
 If it stops at once with `required variable DOWNLOADS_PATH is missing a value`, the path is still empty in `.env`: go back to step 3.
 
@@ -194,7 +197,10 @@ Start with the log: `docker compose logs --tail=50 horde`. The cause is usually 
 |---------|-----|
 | `permission denied while trying to connect to the Docker daemon socket` (newer Docker: `… to the docker API at unix:///var/run/docker.sock`) | Put `sudo` in front of the command (see the note under [Install Docker and Git](#install-docker-and-git)). |
 | `docker: 'compose' is not a docker command` | Install the Docker Compose plugin (step [Install Docker and Git](#install-docker-and-git)). |
-| `unable to prepare context` / `Dockerfile not found` | You are not in the `horde` folder. `cd ~/horde` (or wherever you cloned it) and run the command again. |
+| `no configuration file provided: not found` | You are not in the `horde` folder, the one that holds `docker-compose.yml`. `cd ~/horde` (or wherever you cloned it) and run the command again. |
+| `port is already allocated` (or `address already in use`) | Something else on this machine already uses port 8686. Pick another host port: [Change the port](../ops/ports-networking.md#change-the-port). |
+| `no matching manifest for linux/arm/v7` | The operating system is 32-bit (common on a Raspberry Pi installed with an older image). Horde's image is built for 64-bit x86 and ARM only, so install a 64-bit OS (`uname -m` should print `x86_64` or `aarch64`). |
+| `unable to prepare context` / `Dockerfile not found` | Only when you build from source: you are not in the `horde` folder. `cd ~/horde` and run the command again. |
 | `required variable DOWNLOADS_PATH is missing a value` (or `DATA_PATH`) | You are not in the `horde` folder, there is no `.env` there, or the path in it is empty. Fill in both paths (step 3). |
 | `horde` keeps restarting, log says `refusing to run as root` | `PUID` or `PGID` in `.env` is `0`. Set them to your own `id -u` / `id -g`. |
 | Downloads fail with *permission denied*, or the log says `/downloads ... is not writable` | The media folder is not owned by `PUID`:`PGID`. Rerun the `chown` from step 3 with the right numbers, then `docker compose up -d`. Check that both paths in `.env` are folders you created. |

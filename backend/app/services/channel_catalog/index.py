@@ -570,8 +570,8 @@ def index_catalog(catalog_id: int) -> None:
 
     act = activity.start(
         "catalog",
-        "Indexing channel catalog",
-        reason="Channel catalog indexing queued",
+        "Listing channel videos",
+        reason="Channel video list queued",
         engine="yt-dlp",
         detail=channel_name or channel_url,
         total=max_videos,
@@ -656,7 +656,7 @@ def index_catalog(catalog_id: int) -> None:
                     done=position,
                     total=channel_total or max_videos,
                     detail=f"{channel_name or channel_url} · listing videos",
-                    label="Indexing channel catalog",
+                    label="Listing channel videos",
                 )
                 if fetched <= 0 or not data.get("has_more"):
                     reached_end = True
@@ -695,7 +695,7 @@ def index_catalog(catalog_id: int) -> None:
             _set_runtime(current_phase="descriptions")
             act.update(
                 detail=f"{channel_name or channel_url} · fetching descriptions",
-                label="Enriching channel catalog",
+                label="Adding details to the channel video list",
             )
             _run_description_pass(session, catalog)
             catalog = session.get(ChannelCatalog, catalog_id)
@@ -727,7 +727,7 @@ def index_catalog(catalog_id: int) -> None:
         _set_runtime(current_phase="embed")
         act.update(
             detail=f"{channel_name or channel_url} · queueing embeddings",
-            label="Queueing catalog embeddings",
+            label="Queueing video list embeddings",
             engine="ai",
         )
         _enqueue_catalog_embeds(catalog_id)

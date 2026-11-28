@@ -1,6 +1,27 @@
 # Contributing to Horde
 
-Thanks for helping. The short version:
+Thanks for helping. Horde is maintained by one person, and outside help is welcome.
+
+## Ways to help
+
+- **Bugs and ideas**: open an [issue](https://github.com/jm-connell/horde/issues/new/choose). The templates ask for what is needed to reproduce a bug.
+- **Questions**: ask in [Discussions](https://github.com/jm-connell/horde/discussions). The [FAQ](docs/reference/faq.md) and [troubleshooting](docs/ops/troubleshooting.md) may already answer it.
+- **Security problems**: do not open a public issue. Follow [SECURITY.md](SECURITY.md).
+- **Pull requests**: welcome. For anything bigger than a small fix, open an issue first so we agree on the approach and your effort is not wasted. The maintainer decides what is merged and may decline a change that does not fit the direction of the project, however well it is made.
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+AI-assisted contributions are fine; Horde is itself built that way ([how Horde is built](docs/design/vibecoded.md)). They are held to the same tests and review as any other change, and you are responsible for what you submit.
+
+## Licensing of contributions
+
+Horde is released under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). By submitting a contribution (a pull request, a patch or anything else sent to the project), you confirm that:
+
+1. You wrote it, or you otherwise have the right to submit it.
+2. You license it to the project under the project's licence, the AGPL-3.0.
+3. You grant the maintainer (jm-connell) a perpetual, worldwide, non-exclusive, royalty-free, irrevocable licence to use, modify, sublicense and relicense your contribution under any licence terms, including a future change of the project's licence.
+
+You keep the copyright in your contribution. The reason for the last point is practical: it lets the project change its licence later without having to track down every contributor to ask for permission.
 
 ## Quality gates are mandatory
 
@@ -9,7 +30,7 @@ scripts/check.sh          # ruff, mypy, lock check, pytest, eslint, prettier, ts
 scripts/check.sh --e2e    # ...plus the Playwright browser suite
 ```
 
-Run it before every commit. CI runs the same checks and a red gate blocks the merge. Setup and per-gate commands are in [docs/getting-started/testing.md](docs/getting-started/testing.md); the local environment is described in [docs/getting-started/local-dev.md](docs/getting-started/local-dev.md).
+While you work, run only the checks that cover what you changed (the affected `pytest` files, the touched files' lint and types, the affected Playwright specs). Run the full `scripts/check.sh` once before you push. CI runs the same checks and a red gate blocks the merge. Setup and per-gate commands are in [docs/getting-started/testing.md](docs/getting-started/testing.md); the local environment is described in [docs/getting-started/local-dev.md](docs/getting-started/local-dev.md).
 
 Auto-fix helpers: `ruff check --fix . && ruff format .` (in `backend/`) and `npm run lint:fix && npm run format` (in `frontend/`).
 

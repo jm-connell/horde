@@ -35,6 +35,7 @@ import {
 import HomeControls from "./library/HomeControls";
 import LibraryGrid, { type LibraryGridOptions } from "./library/LibraryGrid";
 import LibraryHeader from "./library/LibraryHeader";
+import LibraryLoadError from "./library/LibraryLoadError";
 import LibrarySidebar from "./library/LibrarySidebar";
 import { QueueBottomDock, QueueSidePanel } from "./library/QueueDock";
 import SearchResults from "./library/SearchResults";
@@ -100,6 +101,9 @@ function OnlineLibrary() {
   const {
     videos,
     loading,
+    failed: libraryFailed,
+    retrying: libraryRetrying,
+    retry: retryLibrary,
     searchSettled,
     otherVideos,
     continueWatching,
@@ -462,6 +466,11 @@ function OnlineLibrary() {
             />
           ) : loading ? (
             <LoadingIndicator />
+          ) : libraryFailed ? (
+            <LibraryLoadError
+              retrying={libraryRetrying}
+              onRetry={retryLibrary}
+            />
           ) : !debouncedSearch && videos.length === 0 && !activeTag ? (
             <GettingStarted />
           ) : !debouncedSearch && videos.length === 0 ? (

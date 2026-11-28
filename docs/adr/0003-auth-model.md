@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-Horde began as a no-login app for a trusted LAN ([history](../design/no-auth.md)). Sharing it with family showed the cost: one "continue watching" row, one theme, and anyone on the network able to delete the library. The goal is to separate people's history and preferences and to hold back destructive actions, **not** to become a multi-tenant service: the library stays shared, it is still one container with one SQLite file, and the network is still assumed to be trusted. Many homelab users also run an authenticating reverse proxy (Authelia, Authentik, Tailscale serve) and do not want a second login.
+Horde began as a no-login app for a trusted LAN ([history](../design/security-model.md)). Sharing it with family showed the cost: one "continue watching" row, one theme, and anyone on the network able to delete the library. The goal is to separate people's history and preferences and to hold back destructive actions, **not** to become a multi-tenant service: the library stays shared, it is still one container with one SQLite file, and the network is still assumed to be trusted. Many homelab users also run an authenticating reverse proxy (Authelia, Authentik, Tailscale serve) and do not want a second login.
 
 ## Decision
 
@@ -26,4 +26,4 @@ Horde began as a no-login app for a trusted LAN ([history](../design/no-auth.md)
 - Adding a permission means appending to the table and the docs, never renaming.
 - `HORDE_AUTH_DISABLED` moves the whole trust decision to the proxy: if the port can be reached around it, every protection here is void. This is documented loudly and logged at startup.
 
-Detail: [Accounts and sign-in](../ops/authentication.md), [Security model](../design/no-auth.md), [Security](../ops/security.md).
+Detail: [Accounts and sign-in](../ops/authentication.md), [Security model](../design/security-model.md), [Security](../ops/security.md).

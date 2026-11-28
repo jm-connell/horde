@@ -2,15 +2,16 @@ import logging
 import re
 import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
 from ..config import SCAN_INTERVAL_SEC, VIDEO_EXTENSIONS
-from ..context import get_engine, get_paths
+from ..context import current, get_engine, get_paths
 from ..logging_config import FailureLog
 from ..models import Video, VideoStatus, utcnow
 from . import activity, library
@@ -138,17 +139,96 @@ def _is_stable(path: Path) -> bool:
     return first > 0 and first == second
 
 
+UNPLAYABLE_CACHE_KEY = "scanner_unplayable"
+
+
+class UnplayableFiles:
+    """Files a folder scan probed and found unplayable, so unchanged ones are skipped.
+
+    Keyed on the relative path; an entry only matches while the file's size and
+    mtime are what they were at the probe, so a file that is replaced or still
+    growing is probed again. ``probe_is_playable`` cannot tell "not media" from a
+    timeout or a permission error, so a verdict also expires after ``ttl_sec``.
+    At most ``max_entries`` are kept; the oldest goes first. Only ``scan_once``
+    uses it, under ``_scan_lock``, so it needs no lock of its own.
+    """
+
+    def __init__(self, *, max_entries: int = 4096, ttl_sec: float = 6 * 3600) -> None:
+        self.max_entries = max_entries
+        self.ttl_sec = ttl_sec
+        self._entries: OrderedDict[str, tuple[int, int, float]] = OrderedDict()
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def contains(self, rel_path: str, path: Path) -> bool:
+        entry = self._entries.get(rel_path)
+        if entry is None:
+            return False
+        size, mtime_ns, recorded = entry
+        try:
+            stat = path.stat()
+        except OSError:
+            return False
+        if (
+            stat.st_size == size
+            and stat.st_mtime_ns == mtime_ns
+            and time.monotonic() - recorded < self.ttl_sec
+        ):
+            return True
+        del self._entries[rel_path]
+        return False
+
+    def add(self, rel_path: str, path: Path) -> None:
+        try:
+            stat = path.stat()
+        except OSError:
+            return
+        self._entries.pop(rel_path, None)
+        self._entries[rel_path] = (stat.st_size, stat.st_mtime_ns, time.monotonic())
+        while len(self._entries) > self.max_entries:
+            self._entries.popitem(last=False)
+
+    def clear(self) -> None:
+        self._entries.clear()
+
+
+def _unplayable_files() -> UnplayableFiles:
+    found: UnplayableFiles = current().caches.setdefault(
+        UNPLAYABLE_CACHE_KEY, UnplayableFiles()
+    )
+    return found
+
+
+def _known_file_paths(session: Session) -> set[str]:
+    """Every ``Video.file_path`` (library and review queue), read once per pass."""
+    return set(session.exec(select(col(Video.file_path))).all())
+
+
+def _is_known(known: set[str], rel_path: str) -> bool:
+    """``find_video_by_path(session, rel_path) is not None`` against ``known``.
+
+    The same three spellings, compared exactly (SQLite's default BINARY collation
+    is what the ``=`` in ``find_video_by_path`` uses on ``file_path``).
+    """
+    posix = rel_path.replace("\\", "/")
+    return posix in known or rel_path in known or posix.replace("/", "\\") in known
+
+
 def ingest_media_file(
     session: Session,
     path: Path,
     *,
     require_stable: bool = True,
     cancel_event: threading.Event | None = None,
+    unplayable: UnplayableFiles | None = None,
 ) -> Video | None:
     """Insert a newly discovered file as a review-needed video.
 
     Returns the Video row if added, otherwise None. ``cancel_event`` ends the
     thumbnail grab early (the row is already committed without a thumbnail).
+    With ``unplayable``, an unchanged file it remembers is skipped before the
+    settle wait and the probe, and a file the probe rejects is remembered.
     """
     try:
         rel_path = to_rel_path(path)
@@ -170,6 +250,9 @@ def ingest_media_file(
     if existing is not None:
         return None
 
+    if unplayable is not None and unplayable.contains(rel_path, path):
+        return None
+
     if require_stable and not _is_stable(path):
         return None
 
@@ -182,6 +265,8 @@ def ingest_media_file(
     ) as handle:
         if not probe_is_playable(path):
             handle.discard()
+            if unplayable is not None:
+                unplayable.add(rel_path, path)
             return None
 
         try:
@@ -291,10 +376,14 @@ def scan_once(
     record_empty: bool = False,
     reason: str = "Looking for new or dropped media files",
     stop_event: threading.Event | None = None,
+    reprobe_unplayable: bool = False,
 ) -> tuple[int, int]:
     """Walk the downloads tree once, ingesting any unseen media files.
 
-    ``stop_event`` ends the walk and any thumbnail grab in progress.
+    ``stop_event`` ends the walk and any thumbnail grab in progress. The known
+    paths are read once up front; a file not among them still goes through the
+    per-file checks of ``ingest_media_file``. Files the probe rejected are skipped
+    while unchanged (``UnplayableFiles``); ``reprobe_unplayable`` forgets them.
 
     Returns ``(added, requeued)``. When the scan lock is already held and
     ``blocking`` is false, returns ``(0, 0)`` without walking the tree.
@@ -312,11 +401,29 @@ def scan_once(
             reason=reason,
         )
         try:
+            unplayable = _unplayable_files()
+            if reprobe_unplayable:
+                unplayable.clear()
             with Session(get_engine()) as session:
+                known = _known_file_paths(session)
                 for path in get_paths().downloads.rglob("*"):
                     if _suspended.is_set() or (stop_event and stop_event.is_set()):
                         break
-                    if _is_media(path) and _ingest_file(session, path, stop_event):
+                    if not _is_media(path):
+                        continue
+                    try:
+                        rel_path = to_rel_path(path)
+                    except ValueError:
+                        continue
+                    if _is_known(known, rel_path):
+                        continue
+                    video = ingest_media_file(
+                        session,
+                        path,
+                        cancel_event=stop_event,
+                        unplayable=unplayable,
+                    )
+                    if video is not None:
                         added += 1
                         handle.update(done=added, detail=f"{added} new file(s)")
                 if requeue_skipped:
@@ -349,6 +456,7 @@ def scan_for_new_files() -> tuple[int, int]:
         requeue_skipped=True,
         record_empty=True,
         reason="Manual scan from the Import page",
+        reprobe_unplayable=True,
     )
 
 

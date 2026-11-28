@@ -74,7 +74,7 @@ export function formatMatchReasonTip(
     return "Similar in meaning to the title and description.";
   }
   if (reason.source === "youtube") {
-    return "Found on YouTube (not in the local catalog).";
+    return "Found on YouTube (not in Horde’s video lists).";
   }
   const field = MATCH_SOURCE_LABEL[reason.source] ?? reason.source;
   const term = matchedQueryLabel(query, snippet);

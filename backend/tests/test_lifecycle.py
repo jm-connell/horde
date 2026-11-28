@@ -171,6 +171,21 @@ def test_startup_warns_about_a_proxy_without_allowed_hosts(
     assert mentioned is warns
 
 
+@pytest.mark.parametrize(("exists", "warns"), [(False, True), (True, False)])
+def test_startup_warns_about_a_cookie_file_that_is_not_there(
+    lifespan_env, monkeypatch, caplog, tmp_path, exists, warns
+):
+    cookies = tmp_path / "cookies.txt"
+    if exists:
+        cookies.write_text("# Netscape HTTP Cookie File", encoding="utf-8")
+    monkeypatch.setattr("app.config.YTDLP_COOKIE_FILE", cookies)
+
+    with caplog.at_level(logging.WARNING, logger="app.main"), TestClient(main.app):
+        pass
+
+    assert ("YTDLP_COOKIE_FILE is set to" in caplog.text) is warns
+
+
 def test_event_streams_end_when_shutdown_starts(lifespan_env):
     with TestClient(main.app) as client:
         # The stream is for signed-in users: an anonymous request ends at once.

@@ -45,3 +45,7 @@ site/
 !DESIGN.md
 !CHANGELOG.md
 !CONTRIBUTING.md
+!THIRD-PARTY-NOTICES.md
+
+# Internal plans for coding agents: not documentation, kept out of the image.
+docs/superpowers

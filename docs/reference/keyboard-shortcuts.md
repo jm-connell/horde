@@ -16,8 +16,8 @@ Player shortcuts are handled globally while the full player is active. They mirr
 | ++arrow-left++ | Seek backward 5 seconds |
 | ++arrow-up++ | Volume up (~5%) |
 | ++arrow-down++ | Volume down (~5%) |
-| `&gt;` or `.` | Increase playback speed one step |
-| `&lt;` or `,` | Decrease playback speed one step |
+| `>` or `.` | Increase playback speed one step |
+| `<` or `,` | Decrease playback speed one step |
 | ++n++ | Seek to next chapter (when chapters exist) |
 
 !!! note "Mini player"

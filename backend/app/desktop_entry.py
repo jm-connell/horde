@@ -193,12 +193,23 @@ def _stdin_fd() -> int | None:
         return None
 
 
+def _uvicorn_proxy_headers() -> bool:
+    """Whether uvicorn itself applies ``X-Forwarded-*`` (its default).
+
+    Off with ``HORDE_TRUSTED_PROXIES``, as in ``docker/entrypoint.sh``: the app
+    matches that list against the address a connection really comes from, and
+    uvicorn would replace it with the forwarded one for a proxy on 127.0.0.1.
+    """
+    return not os.environ.get("HORDE_TRUSTED_PROXIES", "").strip()
+
+
 def main() -> int:
     config = uvicorn.Config(
         "app.main:app",
         host=HOST,
         port=PORT,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SEC,
+        proxy_headers=_uvicorn_proxy_headers(),
     )
     server = uvicorn.Server(config)
 

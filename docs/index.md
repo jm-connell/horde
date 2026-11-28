@@ -12,7 +12,7 @@ hide:
 
 <h1 class="horde-hero__title">Self-hosted media archive, downloader, and player</h1>
 
-<p class="horde-hero__lede">Deploy with Docker and watch anywhere</p>
+<p class="horde-hero__lede">Download from YouTube and other yt-dlp sites, subscribe to channels, and watch on any device. Your videos stay as plain files on your own disk.</p>
 
 <div class="horde-hero__actions" markdown>
 [Install with Docker](getting-started/install-docker.md){ .md-button .md-button--primary }
@@ -39,7 +39,7 @@ hide:
   </div>
   <div class="horde-screens__stage">
     <figure class="horde-screens__shot horde-screens__shot--library">
-      <img src="assets/screenshots/library.webp" width="1440" height="900" alt="Library home in Horde: a Continue watching row above the video grid, cyan on near-black with the constellation background">
+      <img src="assets/screenshots/library.webp" width="1440" height="900" alt="Library home in Horde: a Continue watching row above the video grid, with the channel sidebar on the left">
       <figcaption>Your library, with the videos you left part-way at the top.</figcaption>
     </figure>
     <figure class="horde-screens__shot horde-screens__shot--recommended">
@@ -59,7 +59,7 @@ hide:
       <figcaption>Subscribe to a channel and its new uploads download by themselves.</figcaption>
     </figure>
     <figure class="horde-screens__shot horde-screens__shot--downloads">
-      <img src="assets/screenshots/downloads.webp" width="1440" height="776" loading="lazy" alt="Download page with a link field, quality choice and destination">
+      <img src="assets/screenshots/downloads.webp" width="1440" height="900" loading="lazy" alt="Download page with a link field, quality choice and destination, above a download in progress">
       <figcaption>Paste a link, pick a quality, and follow the queue.</figcaption>
     </figure>
   </div>
@@ -67,29 +67,9 @@ hide:
 
 <section class="horde-section" markdown>
 
-## Just ask { #ask }
-
-**Ask** is a chat box on every page, and the quickest way to do most things in Horde. Say what you want in plain words:
-
-- *"Make the video cards rounder and hide the channel sidebar."* It writes the CSS, previews it on the page, and keeps it only if you like it.
-- *"Turn on SponsorBlock."* *"Make the text bigger."* It finds the setting and changes it once you confirm.
-- *"What does The Car Care Nut say about the 2004 4Runner?"* It answers from what the channel said in its videos, with a link to the moment for every point.
-- *"What is this video about?"* *"Why did my last download fail?"* *"Make a playlist of the cooking videos."*
-
-Asking needs an AI model, from a cloud provider or one you run yourself. Without one, Ask still shows the documentation page that answers your question, and search still finds every moment a channel mentioned your words. [Ask](guides/ask.md), [what it can do](guides/ai-features.md#ask)
-
-</section>
-
-<section class="horde-section" markdown>
-
 ## What Horde does { #what-horde-does }
 
 <div class="horde-features" markdown>
-
-<div class="horde-feature" markdown>
-### Ask, and optional AI
-One chat on every page that changes settings for you, restyles the app, and answers "what did this channel say about…" with links to the moment. Plus summaries and chapters. Use a cloud provider or your own Ollama, or leave it off. [Ask](guides/ask.md), [AI features](guides/ai-features.md)
-</div>
 
 <div class="horde-feature" markdown>
 ### Download
@@ -99,6 +79,11 @@ Paste a link from YouTube or any other [yt-dlp](https://github.com/yt-dlp/yt-dlp
 <div class="horde-feature" markdown>
 ### Subscribe
 Subscribe to channels and their new uploads arrive on their own. Keep everything, or only the newest few. [Channels](guides/channels.md#subscriptions)
+</div>
+
+<div class="horde-feature" markdown>
+### Ask, and optional AI
+One chat on every page that changes settings for you, restyles the app, and answers "what did this channel say about…" with links to the moment. Plus summaries and chapters. Use a cloud provider or your own Ollama, or leave it off. [Ask](guides/ask.md), [AI features](guides/ai-features.md)
 </div>
 
 <div class="horde-feature" markdown>
@@ -154,6 +139,21 @@ Update from a button in the app. Each update backs up the database first and rol
 
 <section class="horde-section" markdown>
 
+## Just ask { #ask }
+
+**Ask** is a chat box on every page, and the quickest way to do most things in Horde. Say what you want in plain words:
+
+- *"Make the video cards rounder and hide the channel sidebar."* It writes the CSS, previews it on the page, and keeps it only if you like it.
+- *"Turn on SponsorBlock."* *"Make the text bigger."* It finds the setting and changes it once you confirm.
+- *"What does The Car Care Nut say about the 2004 4Runner?"* It answers from what the channel said in its videos, with a link to the moment for every point.
+- *"What is this video about?"* *"Why did my last download fail?"* *"Make a playlist of the cooking videos."*
+
+Asking needs an AI model, from a cloud provider or one you run yourself. Without one, Ask still shows the documentation page that answers your question, and search still finds every moment a channel mentioned your words. [Ask](guides/ask.md), [what it can do](guides/ai-features.md#ask)
+
+</section>
+
+<section class="horde-section" markdown>
+
 ## Install { #install }
 
 Horde is one Docker container. On a Linux host with Docker and Git:
@@ -200,6 +200,7 @@ Everything is documented here, and the same pages ship inside every Horde at `/w
 - [Install with Docker](getting-started/install-docker.md)
 - [TrueNAS / Dockge](getting-started/truenas-dockge.md)
 - [Other platforms](getting-started/other-platforms.md)
+- [Desktop app](getting-started/install-desktop.md)
 - [First run](getting-started/first-run.md)
 - [Updating](getting-started/updating.md)
 </div>
@@ -289,7 +290,7 @@ It was written with AI coding assistants, and most of this documentation was too
 - **Ask**, in the top bar of every Horde, answers from this documentation. With AI it writes the answer; without, it shows the matching pages.
 - [Troubleshooting](ops/troubleshooting.md) and the [FAQ](reference/faq.md) cover the common problems.
 - Bugs and ideas go to [GitHub issues](https://github.com/jm-connell/horde/issues); security problems, [privately](https://github.com/jm-connell/horde/security/advisories/new).
-- Horde is free and source-available under the **PolyForm Noncommercial License 1.0.0**: personal and other noncommercial use is allowed, selling it is not ([FAQ](reference/faq.md#what-license-is-horde-under)). If you enjoy it, you can [sponsor its development](https://github.com/sponsors/jm-connell).
+- Horde is free and open source under the **GNU Affero General Public License v3.0**: you may use, change and share it for any purpose, and a modified version you share or host for others stays open ([FAQ](reference/faq.md#what-license-is-horde-under)). If you enjoy it, you can [sponsor its development](https://github.com/sponsors/jm-connell).
 </div>
 
 </section>

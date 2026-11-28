@@ -161,9 +161,18 @@ if cmd == "compose":
             f"  horde:\n    depends_on: [vpn]\n    image: {horde_ref()}\n{build}"
         )
     if verb == "config":
+        def env_path(key, default):
+            # Compose interpolates the bind sources from .env, as the real file does.
+            env = Path(".env")
+            value = ""
+            if env.exists():
+                for line in env.read_text().splitlines():
+                    if line.startswith(key + "="):
+                        value = line.split("=", 1)[1].strip('"')
+            return value or default
         out(json.dumps({"services": {"horde": {"volumes": [
-            {"type": "bind", "source": f"{d}/dl", "target": "/downloads"},
-            {"type": "bind", "source": f"{d}/data", "target": "/app/data"}]}}}))
+            {"type": "bind", "source": env_path("DOWNLOADS_PATH", f"{d}/dl"), "target": "/downloads"},
+            {"type": "bind", "source": env_path("DATA_PATH", f"{d}/data"), "target": "/app/data"}]}}}))
     if verb == "build":
         if state.get("build_fails"):
             sys.exit(1)
@@ -986,6 +995,65 @@ def test_rollback_after_a_pull_restarts_the_previous_image(harness):
     state = harness.read_state()
     assert state["tags"]["ghcr.io/example/horde:latest"] == "sha256:old"
     assert state["running_image"] == "sha256:old"
+
+
+def test_edited_data_path_is_kept_on_the_running_value_with_a_warning(harness):
+    harness.publish()
+    env = harness.work / ".env"
+    moved = harness.dir / "moved-data"
+    moved.mkdir()
+    env.write_text(f"DOWNLOADS_PATH={harness.dir}/dl\nDATA_PATH={moved}\n")
+
+    result = harness.run()
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stderr.count(f"Warning: .env sets DATA_PATH={moved}") == 1
+    assert "HORDE_FORCE_VOLUME_CHANGE=1" in result.stderr
+    assert "Volume paths unchanged" in result.stdout
+    text = env.read_text()
+    assert (
+        f"# update.sh kept the running value; your edit was: DATA_PATH={moved}\n"
+        f"DATA_PATH={harness.dir}/data\n"
+    ) in text
+
+    harness.publish()
+    again = harness.run()
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "Warning: .env sets" not in again.stderr
+    assert env.read_text() == text
+
+
+def test_force_volume_change_applies_the_data_path_set_in_env(harness):
+    harness.publish()
+    env = harness.work / ".env"
+    moved = harness.dir / "moved-data"
+    moved.mkdir()
+    env.write_text(f"DOWNLOADS_PATH={harness.dir}/dl\nDATA_PATH={moved}\n")
+
+    result = harness.run(HORDE_FORCE_VOLUME_CHANGE="1")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Warning: .env sets" not in result.stderr
+    assert f"DATA_PATH would change: {harness.dir}/data -> {moved}" in result.stderr
+    assert "HORDE_FORCE_VOLUME_CHANGE=1 set" in result.stderr
+    assert f"\nDATA_PATH={moved}\n" in env.read_text()
+    assert "# update.sh kept" not in env.read_text()
+    assert harness.read_state()["running_image"] == "sha256:new"
+
+
+def test_missing_env_paths_are_seeded_from_the_running_container(harness):
+    harness.publish()
+    env = harness.work / ".env"
+    env.write_text("DATA_PATH=\n")
+
+    result = harness.run()
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Warning: .env sets" not in result.stderr
+    text = env.read_text()
+    assert f"DATA_PATH={harness.dir}/data\n" in text
+    assert f"DOWNLOADS_PATH={harness.dir}/dl\n" in text
+    assert "PUID=1000\n" in text
 
 
 # --- scripts/update_watch.sh: the "Update now" button's host side ------------

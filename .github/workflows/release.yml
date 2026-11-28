@@ -67,13 +67,13 @@ jobs:
         id: version
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
-      - name: CI, Image and Desktop workflows must be green on the tagged commit
+      - name: CI, Image, Desktop and Security workflows must be green on the tagged commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Tag only commits that passed: wait for runs that are still going
           # (up to 40 minutes), fail if a workflow has no successful run.
-          for wf in ci.yml image.yml desktop.yml; do
+          for wf in ci.yml image.yml desktop.yml security.yml; do
             for _ in $(seq 1 80); do
               runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${wf}/runs?head_sha=${GITHUB_SHA}&per_page=50" --jq '.workflow_runs')"
               ok="$(jq '[.[] | select(.conclusion == "success")] | length' <<<"${runs}")"

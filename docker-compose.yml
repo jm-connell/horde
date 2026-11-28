@@ -74,6 +74,11 @@ services:
       - DOWNLOADS_DIR=/downloads
       - DATA_DIR=/app/data
       - SCAN_INTERVAL_SEC=${SCAN_INTERVAL_SEC:-60}
+      # Downloads, ffmpeg jobs and seek-preview sprite jobs running at once.
+      # Empty ffmpeg value = 2 with a GPU encoder, else 1.
+      - MAX_DOWNLOAD_CONCURRENCY=${MAX_DOWNLOAD_CONCURRENCY:-2}
+      - MAX_FFMPEG_CONCURRENCY=${MAX_FFMPEG_CONCURRENCY:-}
+      - SPRITE_CONCURRENCY=${SPRITE_CONCURRENCY:-1}
       - YTDLP_POT_BASE_URL=${YTDLP_POT_BASE_URL:-http://bgutil-pot:4416}
       - YTDLP_COOKIE_FILE=${YTDLP_COOKIE_FILE:-}
       - YTDLP_COOKIES_FROM_BROWSER=${YTDLP_COOKIES_FROM_BROWSER:-}
@@ -93,6 +98,7 @@ services:
       # Accounts behind a reverse proxy (see docs/ops/authentication.md). All optional.
       - HORDE_TRUST_PROXY=${HORDE_TRUST_PROXY:-}
       - HORDE_TRUSTED_PROXY_HOPS=${HORDE_TRUSTED_PROXY_HOPS:-1}
+      - HORDE_TRUSTED_PROXIES=${HORDE_TRUSTED_PROXIES:-}
       - HORDE_AUTH_DISABLED=${HORDE_AUTH_DISABLED:-}
       - HORDE_TRUSTED_USER_HEADER=${HORDE_TRUSTED_USER_HEADER:-}
       # Optional OpenRouter key; overrides the one in Settings → AI while the
@@ -112,7 +118,11 @@ services:
       - HORDE_TRASH_DAYS=${HORDE_TRASH_DAYS:-7}
       # Opt-in: on every start, install the newest yt-dlp into the data volume.
       - YTDLP_AUTO_UPDATE=${YTDLP_AUTO_UPDATE:-0}
+      - YTDLP_UPDATE_TIMEOUT_SEC=${YTDLP_UPDATE_TIMEOUT_SEC:-45}
       - HORDE_ALLOW_ROOT=${HORDE_ALLOW_ROOT:-0}
+      # Set to 1 once to let Horde take ownership of a DATA_PATH folder that
+      # already holds other files (it refuses by default; see docs/ops/troubleshooting.md).
+      - HORDE_DATA_ADOPT=${HORDE_DATA_ADOPT:-}
       # Live streams of followed channels (docs/design/live-streams.md).
       - HORDE_LIVE_POLL_SEC=${HORDE_LIVE_POLL_SEC:-300}
       - HORDE_LIVE_POLL_SPACING_SEC=${HORDE_LIVE_POLL_SPACING_SEC:-2}

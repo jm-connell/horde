@@ -52,11 +52,11 @@ ffmpeg **loudness normalization** (`loudnorm` filter) optionally applied after d
 
 ## bgutil
 
-Companion **POT provider** (bgutil HTTP) used with yt-dlp for YouTube. Horde does not bundle it; you run it separately and set `YTDLP_POT_BASE_URL`. See [YouTube access](../ops/youtube-access.md).
+Companion **POT provider** (bgutil HTTP) used with yt-dlp for YouTube. The Docker Compose file starts it for you as the `bgutil-pot` service and points `YTDLP_POT_BASE_URL` at it; set that variable only to use a provider you run elsewhere. See [YouTube access](../ops/youtube-access.md).
 
 ## Continue watching
 
-Home-row (and related UI) of videos with saved playback position that are not finished. Progress lives on the video row (`last_position_sec`, `last_watched_at`); dismissals can be local. Toggle visibility in Settings.
+Home-row (and related UI) of videos with saved playback position that are not finished. Progress is stored per user (`user_video_state`), so each account has its own; dismissals can be local. Toggle visibility in Settings.
 
 ## Hybrid search
 

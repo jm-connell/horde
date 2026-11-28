@@ -6,7 +6,7 @@ Clone [the git repo](https://github.com/jm-connell/horde) onto the Docker host, 
 
 ## Is there authentication?
 
-**Yes.** The first visit creates the administrator account, who adds other people; everyone has their own watch history. Keep it on a **trusted LAN** (or behind your own VPN / SSO gateway). Details: [Accounts and sign-in](../ops/authentication.md), [Security model](../design/no-auth.md).
+**Yes.** The first visit creates the administrator account, who adds other people; everyone has their own watch history. Keep it on a **trusted LAN** (or behind your own VPN / SSO gateway). Details: [Accounts and sign-in](../ops/authentication.md), [Security model](../design/security-model.md).
 
 ## What ports does it use?
 
@@ -46,7 +46,7 @@ YouTube challenged the extract. Check Settings → System → Status (POT provid
 
 ## Can I expose this to the internet?
 
-Prefer a VPN (Tailscale / WireGuard): nothing is published. If you do want a public name, it can be done properly with TLS, a trusted proxy, `HORDE_ALLOWED_HOSTS` and required two-step sign-in; follow the [internet exposure checklist](../ops/internet-exposure.md) and read its remaining risks. See also [Remote access](../ops/remote-access.md) and [Security model](../design/no-auth.md).
+Prefer a VPN (Tailscale / WireGuard): nothing is published. If you do want a public name, it can be done properly with TLS, a trusted proxy, `HORDE_ALLOWED_HOSTS` and required two-step sign-in; follow the [internet exposure checklist](../ops/internet-exposure.md) and read its remaining risks. See also [Remote access](../ops/remote-access.md) and [Security model](../design/security-model.md).
 
 ## Can I restyle the UI with custom CSS?
 
@@ -54,10 +54,16 @@ Yes. Turn on **Enable custom CSS** under **Settings → Appearance → Custom CS
 
 ## What license is Horde under?
 
-**[PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0).** You may run, modify, and share Horde for personal and other noncommercial purposes (homelab, hobby, private entertainment; also schools, charities, and similar noncommercial organizations). You may **not** sell it, wrap it as a paid product or hosted service, or otherwise use it commercially.
+**[GNU Affero General Public License v3.0](https://www.gnu.org/licenses/agpl-3.0.html)** (AGPL-3.0-only), an OSI-approved open source licence. You may run, study, change and share Horde for any purpose. If you distribute Horde, or let other people use a modified version over a network, you must offer them the source of your version under the same licence. The **Source on GitHub** link in the app's footer covers an unmodified Horde; if you change it, point people at your own source. The full terms are in `LICENSE` at the repository root. Releases before the switch keep the PolyForm Noncommercial licence they shipped with.
 
-This is **not** an OSI-approved “open source” license (MIT/Apache/GPL all allow commercial use). The full terms, including a required copyright notice, are in `LICENSE` at the repository root.
+## Can I use Horde commercially or at work?
+
+Yes, under the AGPL's terms. Running it for your business, your office or paying customers is allowed. What the licence asks in return is openness: if you hand out copies, or offer a modified Horde to other people over a network (a hosted service, say), they must be able to get the source of that version under the AGPL too.
+
+## Why AGPL?
+
+Its network clause keeps modified versions open: someone who changes Horde and runs it as a service for others has to share those changes, just like someone who distributes copies. It is also compatible with the GPL-3.0 code Horde runs alongside, such as the yt-dlp plugin for PO tokens. The reasoning is in [ADR 0045](../adr/0045-agpl-license.md).
 
 ## Who wrote this?
 
-One person, with AI coding assistants writing most of the code. Every change has to pass the same automated test suite before it can ship, and installs follow tagged releases that roll back by themselves if they fail to start: [how Horde is built](../design/vibecoded.md). Questions and bugs: **Ask** at the bottom of every page answers from this documentation, and **Report a bug or idea** in Horde's footer opens a [GitHub issue](https://github.com/jm-connell/horde/issues).
+One person, with AI coding assistants writing most of the code. Every change has to pass the same automated test suite before it can ship, and installs follow tagged releases that roll back by themselves if they fail to start: [how Horde is built](../design/vibecoded.md). Questions and bugs: **Ask** in the top bar answers from this documentation, and **Report a bug or idea** in Horde's footer opens a [GitHub issue](https://github.com/jm-connell/horde/issues).

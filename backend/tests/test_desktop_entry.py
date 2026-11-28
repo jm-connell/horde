@@ -20,6 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from app import desktop_entry
+from app.e2e_mode import mark_test_runtime
 
 BACKEND = Path(__file__).resolve().parent.parent
 
@@ -60,6 +61,8 @@ def _wait_for(check, timeout: float) -> bool:
 def test_serves_then_stops_when_stdin_closes(tmp_path):
     root = tmp_path / "hörde data"
     data = root / "data"
+    # HORDE_E2E (below) only runs on folders marked as a throwaway test runtime.
+    mark_test_runtime(data, root / "downloads")
     port = _free_port()
     env = {
         **os.environ,
@@ -148,3 +151,10 @@ def test_lifeline_read_error_stops_the_server_and_says_why(caplog):
         desktop_entry._watch_lifeline(server, read_end)
     assert server.should_exit is True
     assert "reading standard input failed (OSError(" in caplog.text
+
+
+def test_trusted_proxies_stop_uvicorn_rewriting_the_peer_address(monkeypatch):
+    monkeypatch.delenv("HORDE_TRUSTED_PROXIES", raising=False)
+    assert desktop_entry._uvicorn_proxy_headers() is True
+    monkeypatch.setenv("HORDE_TRUSTED_PROXIES", "127.0.0.1")
+    assert desktop_entry._uvicorn_proxy_headers() is False

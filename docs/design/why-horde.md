@@ -24,7 +24,7 @@ Horde is built for that archive. The product metaphor is closer to a **personal 
 | Scope | YouTube-first, but any [yt-dlp](https://github.com/yt-dlp/yt-dlp)-supported URL |
 | Disk layout | [Channel / year / title](channel-year-layout.md) so SMB browsing matches the UI |
 | Watching | Custom player with mini player, theater, cast, SponsorBlock, chapters |
-| Ops | [One container](single-container.md), TrueNAS / Dockge friendly, [simple accounts](no-auth.md) on a trusted LAN |
+| Ops | [One container](single-container.md), TrueNAS / Dockge friendly, [simple accounts](security-model.md) on a trusted LAN |
 | Intelligence | Optional [local or cloud AI](local-vs-cloud-ai.md) for search, tags, summaries, recommendations |
 
 If TubeArchivist already fits your habits, use it. Horde exists for people who wanted the UI, layout, and AI layer shaped a particular way — and who were willing to [build it with AI assistants](vibecoded.md) to get that shape.
@@ -38,7 +38,7 @@ Horde assumes you are **keeping** video:
 - Metadata, subtitles, thumbnails, and optional embeddings make the archive searchable years later
 - Playback progress and history are first-class so “where was I?” survives browser sessions
 
-It is not primarily a live YouTube client. Stream preview exists so you can check a video before committing disk space; the durable path is still download → library → watch from your server.
+Horde can stream a YouTube video, or a live broadcast of a channel you follow, without downloading it first, so you can check a video before committing disk space. It is still not a YouTube client: the durable path is download → library → watch from your server, and streaming is the way in to it.
 
 !!! tip "Name origin"
     **Horde** as in *hoard*: collect the videos you care about, keep them on your hardware, and still be able to find and watch them.
@@ -47,4 +47,4 @@ It is not primarily a live YouTube client. Stream preview exists so you can chec
 
 - Day-to-day use: [Library](../guides/library.md), [Downloads](../guides/downloads.md), [Watching](../guides/watching.md)
 - Install: [Docker](../getting-started/install-docker.md), [TrueNAS / Dockge](../getting-started/truenas-dockge.md)
-- Design siblings: [security model](no-auth.md), [single container](single-container.md), [how Horde is built](vibecoded.md)
+- Design siblings: [security model](security-model.md), [single container](single-container.md), [how Horde is built](vibecoded.md)

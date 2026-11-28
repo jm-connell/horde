@@ -301,7 +301,7 @@ export default function Subscriptions() {
       </div>
       <p className="mb-5 max-w-2xl text-sm text-gray-400">
         Your channels: they show when they go live, and their new uploads land
-        in Recommended+. Settings on each one add automatic downloads, cleanup
+        in Recommended. Settings on each one add automatic downloads, cleanup
         and Ask indexing, which apply for everyone on this server.
       </p>
       {can("manage_subscriptions") && (

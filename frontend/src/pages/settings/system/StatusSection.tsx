@@ -189,7 +189,10 @@ export default function StatusSection({ system }: { system: SystemState }) {
                   </span>
                 ) : null}
               </StatusRow>
-              <StatusRow label="Catalog queue" tip={STATUS_TIPS.catalogQueue}>
+              <StatusRow
+                label="Video list queue"
+                tip={STATUS_TIPS.catalogQueue}
+              >
                 {health.workers.catalog_queue_depth}
                 {health.workers.catalog_indexing ? " · listing" : ""}
               </StatusRow>

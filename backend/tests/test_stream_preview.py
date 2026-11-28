@@ -310,3 +310,105 @@ def test_meta_background_lookups_wait_behind_interactive_ones(client, monkeypatc
         ytdlp_common.EXTRACT_PRIORITY_INTERACTIVE,
         ytdlp_common.EXTRACT_PRIORITY_DOWNLOAD,
     ]
+
+
+@pytest.mark.parametrize(
+    "fmt",
+    [
+        # yt-dlp's labels for manifest-backed formats (an HLS or DASH playlist on
+        # any host): the "url" is a playlist, not a media file.
+        _progressive(protocol="m3u8_native", url="https://other.example/x.m3u8"),
+        _progressive(protocol="m3u8"),
+        _progressive(protocol="http_dash_segments"),
+        _progressive(protocol="f4m"),
+        _progressive(protocol="ism"),
+        _progressive(protocol="rtmp", url="rtmp://cdn.example/live"),
+        # No protocol: judged by the URL itself.
+        _progressive(url="https://other.example/master.m3u8"),
+        _progressive(url="https://other.example/manifest.mpd?x=1"),
+        _progressive(url="ftp://cdn.example/v.mp4"),
+        _progressive(ext="m3u8"),
+    ],
+)
+def test_progressive_pick_refuses_manifest_formats(fmt):
+    assert stream_preview._pick_progressive_format({"formats": [fmt]}) is None
+
+
+@pytest.mark.parametrize("protocol", ["https", "http", None])
+def test_progressive_pick_accepts_a_plain_http_file(protocol):
+    fmt = _progressive() if protocol is None else _progressive(protocol=protocol)
+    assert stream_preview._pick_progressive_format({"formats": [fmt]}) is fmt
+
+
+def test_progressive_pick_skips_manifests_for_a_real_file():
+    hls = _progressive(protocol="m3u8_native", height=720, tbr=9000)
+    mp4 = _progressive(protocol="https")
+    assert stream_preview._pick_progressive_format({"formats": [hls, mp4]}) is mp4
+
+
+def _adaptive_video(**extra):
+    return {
+        "url": "https://cdn.example/v.mp4",
+        "format_id": "137",
+        "ext": "mp4",
+        "vcodec": "avc1.640028",
+        "acodec": "none",
+        "height": 1080,
+        "protocol": "https",
+        **extra,
+    }
+
+
+@pytest.mark.parametrize("protocol", ["ism", "f4m", "rtmp", "dash", "m3u8_native"])
+def test_adaptive_pick_refuses_non_http_protocols(protocol):
+    videos, _audios = stream_preview._pick_adaptive_formats(
+        {"formats": [_adaptive_video(protocol=protocol)]}
+    )
+    assert videos == []
+
+
+def test_adaptive_pick_keeps_an_https_file():
+    videos, _audios = stream_preview._pick_adaptive_formats(
+        {"formats": [_adaptive_video()]}
+    )
+    assert [v["format_id"] for v in videos] == ["137"]
+
+
+def test_dash_manifest_escapes_attribute_values():
+    import xml.etree.ElementTree as ET
+
+    odd = "a\"b<c>&d'"
+    rep = {
+        "kind": "video",
+        "itag": odd,
+        "codecs": odd,
+        "codec_family": "avc1",
+        "mime_type": odd,
+        "bandwidth": 1,
+        "init_range": odd,
+        "index_range": "1-2",
+    }
+    audio = {
+        "kind": "audio",
+        "itag": "140",
+        "codecs": "mp4a.40.2",
+        "lang": odd,
+        "init_range": "0-1",
+        "index_range": "1-2",
+    }
+    xml = stream_preview.build_dash_manifest(
+        {"token": odd, "duration": 1.0, "formats": {"v": rep, "a": audio}}
+    )
+
+    root = ET.fromstring(xml)  # noqa: S314 - parsing our own generated manifest
+    ns = {"m": "urn:mpeg:dash:schema:mpd:2011"}
+    video_set, audio_set = root.findall("m:Period/m:AdaptationSet", ns)
+    assert video_set.get("mimeType") == odd
+    video_rep = video_set.find("m:Representation", ns)
+    assert video_rep is not None
+    assert video_rep.get("id") == odd
+    assert video_rep.get("codecs") == odd
+    base = video_rep.find("m:BaseURL", ns)
+    assert base is not None and base.text is not None
+    assert "itag=" in base.text
+    assert audio_set.get("lang") == odd

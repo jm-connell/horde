@@ -31,8 +31,24 @@ All notable changes to Horde are documented here. The format follows
   it. Not there yet: pausing background work, waiting on battery, Intel Macs
   and Windows on ARM.
 
+- **Only trust your reverse proxy.** The new `HORDE_TRUSTED_PROXIES` setting
+  lists your proxy's addresses (IPs or CIDR ranges). When it is set, Horde
+  believes the forwarded headers, and the user header of `HORDE_AUTH_DISABLED`,
+  only from those addresses. Without it nothing changes, but anyone who can
+  reach Horde's port directly can send those headers, so set it whenever you
+  use `HORDE_TRUST_PROXY`.
+- **Project files for contributors.** A code of conduct, a pull request
+  template, `THIRD-PARTY-NOTICES.md` (also in the image), and `CONTRIBUTING.md`
+  now says how to propose a change and how contributions are licensed.
+
 ### Changed
 
+- **Horde is open source.** From this release Horde is licensed under the GNU
+  Affero General Public License v3.0 instead of the PolyForm Noncommercial
+  License. You may use, change and share it for any purpose, including
+  commercially; a modified version that you distribute or let others use over
+  a network must be shared under the same licence. Releases before this one
+  keep the licence they shipped with.
 - **Setup ends on Home.** After the wizard an empty library opens on Home,
   where **Get started** lists what to do first, instead of on the Download
   page.
@@ -90,6 +106,36 @@ All notable changes to Horde are documented here. The format follows
   close to the video come first and each of your interests takes a turn. The
   first three places stay on topic, so autoplay normally does too.
 
+- **Horde stops instead of taking over the wrong folder.** If `DATA_PATH`
+  points at a folder that already holds other files and is not a Horde data
+  folder, the container stops with a message naming it instead of changing the
+  owner of everything inside. Point it at an empty folder, or set
+  `HORDE_DATA_ADOPT=1` once if that folder is the one you mean.
+- **An update tells you when it keeps your old paths.** `update.sh` still keeps
+  `DOWNLOADS_PATH`, `DATA_PATH`, `PUID` and `PGID` on what the running container
+  uses, but it now says so, and leaves your edit in `.env` as a comment.
+  `HORDE_FORCE_VOLUME_CHANGE=1` now applies paths edited in `.env`.
+- **The folder scan is lighter on large libraries.** A scan pass asks the
+  database once instead of once or twice per file, and a file that could not be
+  read as video is not probed again for six hours unless it changes or you
+  press **Scan for new files**.
+- **A long library scrolls with less work.** Cards that are off screen skip
+  layout and painting.
+- **"Video list" everywhere.** The last labels that still said "catalog" now
+  say video list (**Metadata and video lists**, **Refresh video lists**,
+  **Video list queue**), and the old name "Recommended+" is gone from the
+  interface.
+- **yt-dlp updates merge themselves.** The daily yt-dlp bump now runs the
+  full checks on its own pull request and is merged once they pass, as long
+  as it changes nothing but the yt-dlp pin and the lock file. A YouTube fix
+  reaches `main` without waiting for a person; it still ships with the next
+  release.
+- **A release needs the Security checks too.** The release workflow now also
+  waits for the Security workflow on the tagged commit.
+- **Docs.** The design notes for coding agents are no longer published on the
+  docs site or read by Ask, the Security model page moved to
+  `design/security-model/`, and the home page says what Horde downloads from.
+
 ### Fixed
 
 - **Missing thumbnails on Recommended.** A card for a video that is not
@@ -115,6 +161,27 @@ All notable changes to Horde are documented here. The format follows
   starts loading ahead of the click only once the mouse rests on its card
   for a moment, so cards the mouse crosses on the way are left alone, and
   those early lookups now wait behind the video you click.
+
+- **Settings in `.env` that did nothing in Docker.** `MAX_DOWNLOAD_CONCURRENCY`,
+  `MAX_FFMPEG_CONCURRENCY`, `SPRITE_CONCURRENCY` and `YTDLP_UPDATE_TIMEOUT_SEC`
+  were documented but never reached the container.
+- **Cookies in Docker.** `YTDLP_COOKIE_FILE` is a path inside the container, so
+  a path on the host was silently ignored. The docs and `.env.example` now give
+  the working setup (save the file in your data folder and use
+  `/app/data/cookies.txt`), and Horde warns at start when the file is missing.
+- **"Your library is empty" after a failed load.** When the library could not be
+  loaded, Home showed the getting-started page. It now says the library could
+  not be loaded and offers **Retry**.
+
+### Security
+
+- **A stream preview can no longer be served as a web page.** Media proxied for
+  a video that is not downloaded is now always sent as audio, video or plain
+  binary data, with a sandboxing policy, whatever the remote site claims it is.
+  Only plain media files are proxied, never playlists or manifests.
+- **`HORDE_E2E` cannot erase a real library.** The test-only switch empties the
+  media and data folders; Horde now refuses it unless both folders carry the
+  marker the test launcher writes.
 
 ## [1.4.2] - 2026-11-24
 

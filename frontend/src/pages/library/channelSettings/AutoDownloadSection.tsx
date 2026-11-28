@@ -194,10 +194,10 @@ function AutoDownloadForm({
 
           <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
             {previousMode === "all"
-              ? `All listed videos can use a lot of storage. It is limited to the channel catalog cap (${policy.catalog_max_videos} videos).`
+              ? `All listed videos can use a lot of storage. It is limited to the max listed videos per channel (${policy.catalog_max_videos}).`
               : "Automatic downloads can use a lot of storage over time."}
             {policy.pending_estimate > 0 &&
-              ` About ${policy.pending_estimate} catalog video${
+              ` About ${policy.pending_estimate} listed video${
                 policy.pending_estimate === 1 ? "" : "s"
               } not in your library would be queued now.`}
           </p>

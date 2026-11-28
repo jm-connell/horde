@@ -78,7 +78,7 @@ export default function SystemTab() {
       <Section
         anchor="background-activity"
         title="Background activity"
-        description="Live and recent jobs — ffmpeg, downloads, AI, channel video lists, folder scans — with why each started. Refresh catalogs lists new channels and checks ready ones for new uploads; Full relist re-walks every channel."
+        description="Live and recent jobs — ffmpeg, downloads, AI, channel video lists, folder scans — with why each started. Refresh video lists picks up new channels and checks ready ones for new uploads; Full relist re-walks every channel."
         hidden={
           !match(
             "background tasks",
@@ -99,6 +99,7 @@ export default function SystemTab() {
             "ai process",
             "metadata sync",
             "refresh catalogs",
+            "refresh video lists",
             "full relist",
             "gpu jobs",
             "embed missing"
@@ -114,7 +115,7 @@ export default function SystemTab() {
             <div className="rounded-lg border border-ink-700 bg-ink-950/60 px-3 py-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted">
-                  Channel catalog
+                  Channel video lists
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -128,14 +129,14 @@ export default function SystemTab() {
                           mode: "incremental",
                         });
                         showToast(
-                          result.detail || "Channel catalogs refreshed"
+                          result.detail || "Channel video lists refreshed"
                         );
                         refreshCatalogStatus();
                       } catch (err) {
                         showToast(
                           err instanceof Error && err.message
                             ? err.message
-                            : "Could not refresh channel catalogs"
+                            : "Could not refresh channel video lists"
                         );
                       } finally {
                         setCatalogIndexing(false);
@@ -143,7 +144,7 @@ export default function SystemTab() {
                     }}
                     className={PANEL_BTN + " px-2.5! py-1! text-xs!"}
                   >
-                    {catalogIndexing ? "Working…" : "Refresh catalogs"}
+                    {catalogIndexing ? "Working…" : "Refresh video lists"}
                   </button>
                   <button
                     type="button"

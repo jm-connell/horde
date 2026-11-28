@@ -37,6 +37,11 @@ def main() -> None:
     downloads = runtime / "downloads"
     data.mkdir(parents=True)
     downloads.mkdir(parents=True)
+    sys.path.insert(0, str(BACKEND))
+    from app.e2e_mode import mark_test_runtime
+
+    # HORDE_E2E empties these folders; the app refuses unless they carry this mark.
+    mark_test_runtime(data, downloads)
 
     os.environ["HORDE_E2E"] = "1"
     os.environ["HORDE_E2E_MODE"] = args.mode
@@ -49,7 +54,6 @@ def main() -> None:
     os.environ.pop("OLLAMA_BASE_URL", None)
     os.environ.pop("OPENROUTER_API_KEY", None)
 
-    sys.path.insert(0, str(BACKEND))
     import uvicorn
 
     uvicorn.run(

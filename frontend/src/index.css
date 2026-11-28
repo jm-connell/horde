@@ -2243,6 +2243,18 @@ html[data-button-press="on"] .ui-panel-toggle:active .ui-panel-toggle-press {
   }
 }
 
+/* Library cards off screen skip layout and paint (a large library puts every
+   card in the DOM, LibraryGrid). They stay in the tab order, find-in-page and
+   the accessibility tree, and render when focused or scrolled near. The card
+   already clips its content (overflow-hidden), so the paint containment this
+   implies clips nothing new; its ring, hover lift, glow and drop shadow are
+   its own box effects and still draw outside it. The height is a first guess
+   for a card never rendered; "auto" keeps each card's real size once seen. */
+.video-grid > [data-horde="video-card"] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 20rem auto 15rem;
+}
+
 /* The chat docked at the side (HelpChatPanel): the page and footer make room
    for it below the full-width nav. Outside the layers, so it beats w-full and
    mx-auto on those elements. */

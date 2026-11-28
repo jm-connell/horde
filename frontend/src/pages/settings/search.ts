@@ -72,7 +72,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "library",
     access: "admin",
     keywords:
-      "library metadata resync thumbnails captions view counts channel catalog video list max videos refresh interval youtube only youtube direct youtube search youtube video search youtube results channel search library search listed save top comments replies",
+      "library metadata resync thumbnails captions view counts channel catalog video list video lists max videos refresh interval youtube only youtube direct youtube search youtube video search youtube results channel search library search listed save top comments replies",
   },
   {
     tab: "library",
@@ -210,12 +210,12 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "system",
     keywords:
-      "background tasks background activity channel catalog video list queue ai process metadata sync ffmpeg sprites seek previews thumbnails cpu usage scanner loudness normalization yt-dlp activity refresh catalogs full relist gpu jobs embedded idle embed missing",
+      "background tasks background activity channel catalog video list queue ai process metadata sync ffmpeg sprites seek previews thumbnails cpu usage scanner loudness normalization yt-dlp activity refresh catalogs refresh video lists full relist gpu jobs embedded idle embed missing",
   },
   {
     tab: "system",
     keywords:
-      "health yt-dlp ollama disk import review downloads gpu system status horde version po token cookies openrouter catalog queue ai queue",
+      "health yt-dlp ollama disk import review downloads gpu system status horde version po token cookies openrouter catalog queue video list queue ai queue",
   },
   {
     tab: "system",

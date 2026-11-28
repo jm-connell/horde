@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import config
 from .api import (
     ai,
     app_settings,
@@ -113,6 +114,12 @@ WIKI_DIR = FRONTEND_DIR / "wiki"
 #: This is the only place the environment decides: the mounted routes and the
 #: public-route list follow it, everything below reads ``ctx.e2e``.
 E2E = e2e_enabled()
+if E2E:
+    # Before any e2e route is mounted or anything is seeded (e2e_mode explains).
+    from .context import Paths
+    from .e2e_mode import require_test_runtime
+
+    require_test_runtime(Paths.from_env().data, Paths.from_env().downloads)
 
 
 def _install_shutdown_signals(event: threading.Event) -> Callable[[], None]:
@@ -304,6 +311,15 @@ async def lifespan(app: FastAPI):
         host_warning = host_policy_warning(app.state.host_policy, app.state.auth.config)
         if host_warning:
             logger.warning(host_warning)
+        cookie_file = config.YTDLP_COOKIE_FILE
+        if cookie_file is not None and not cookie_file.is_file():
+            logger.warning(
+                "YTDLP_COOKIE_FILE is set to %s, but there is no such file, so no "
+                "cookies are used. In Docker this is a path inside the container: "
+                "save the file in your DATA_PATH folder and set "
+                "YTDLP_COOKIE_FILE=/app/data/cookies.txt.",
+                cookie_file,
+            )
         restore_signals = _install_shutdown_signals(ctx.shutdown_event)
         if HORDE_RUNTIME == "desktop":
             # Before the boot branch: it runs under HORDE_E2E too, and stopping

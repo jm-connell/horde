@@ -43,7 +43,7 @@ Health snapshot from `GET /api/health`:
 | Pending import | Review queue depth |
 | Active downloads | Count + **paused** when the download queue is paused, and the reason while downloads wait for disk space |
 | AI queue | Depth (+ running / failed counts, blocked reason) from `workers` |
-| Catalog queue | Depth (+ indexing) from `workers` |
+| Video list queue | Depth (+ listing) from `workers` |
 | Last extract failure | Kind + video/channel + message from `youtube.last_extract_failure` (when set) |
 | Disk free | Free / total bytes on the media volume |
 
@@ -80,13 +80,13 @@ Live and recent jobs (ffmpeg, downloads, AI, channel video lists, folder scans).
 
 Also shown:
 
-1. **Channel catalog** — each channel's list of uploads (not what [Ask](../guides/ask.md) has indexed: that is under [Library → Ask](library.md#channels-ask-can-answer-from)): queue depth, current channel/phase, errors, and how many lists are ready. Actions:
-    - **Refresh catalogs** — incremental: new channels + new uploads on ready catalogs
+1. **Channel video lists** — each channel's list of uploads (not what [Ask](../guides/ask.md) has indexed: that is under [Library → Ask](library.md#channels-ask-can-answer-from)): queue depth, current channel/phase, errors, and how many lists are ready. Actions:
+    - **Refresh video lists** — incremental: new channels + new uploads on ready lists
     - **Full relist…** — re-walk every channel up to `channel_catalog_max_videos` (can take a long time)
 2. **AI** — compact queue status with pause/resume (`ai.paused`). **Embed missing** appears when some library videos have no embeddings and the queue is idle. **Provider** shows the provider kind and chat model. **Ollama GPU** (and host GPU util/temp) only appear when an Ollama server is in use. **Spend** (24h / 7-day totals, weekly budget if set, 24h call count) appears when the provider reports cost (OpenRouter).
 3. **Metadata sync** — shown while a Library resync is running (done/failed/total + current title)
 
-The channel catalog only appears when `channel_catalog_enabled` is on ([Library](library.md#channel-catalog)).
+The channel video list section only appears when `channel_catalog_enabled` is on ([Library](library.md#channel-catalog)).
 
 ## Reset Horde
 
@@ -95,7 +95,7 @@ Last section on the System tab. **Reset Horde…** restores factory settings and
 | Option | Effect |
 |--------|--------|
 | Reset (default) | Rewrite `app_settings.json` to defaults (`setup_completed: false`). Clear download job history, the AI job queue, OpenRouter usage ledger, and uploaded fonts/backgrounds. **Keep** library files, videos, playlists, catalogs, and watch progress. |
-| **Erase all media** | Also delete every library file under the downloads volume, plus playlists, catalogs, embeddings, AI meta/chat, thumbs, sprites, and the feed meta cache. Type `RESET` to confirm. |
+| **Erase all media** | Also delete every library file under the downloads volume, plus playlists, channel video lists, embeddings, AI meta/chat, thumbs, sprites, and the feed meta cache. Type `RESET` to confirm. |
 
 Docker/env paths (`DOWNLOADS_PATH`, cookies, `OPENROUTER_API_KEY`, `OLLAMA_BASE_URL`) are **not** changed. This is not a substitute for deleting host volumes; see [Backup & restore](../ops/backup-restore.md).
 

@@ -30,7 +30,7 @@ Pick a remote result to open that channel’s page and start catalog work / down
 
 ## Subscriptions
 
-Subscribing is the one way to keep up with a channel. A subscription is yours alone: the channel shows in the sidebar's **Live** list while it streams, and its new uploads land in Recommended+. Everything else about a channel is an option on it, set in its **Settings**: automatic downloads, cleanup and Ask indexing (those apply for everyone on the server).
+Subscribing is the one way to keep up with a channel. A subscription is yours alone: the channel shows in the sidebar's **Live** list while it streams, and its new uploads land in Recommended. Everything else about a channel is an option on it, set in its **Settings**: automatic downloads, cleanup and Ask indexing (those apply for everyone on the server).
 
 **Subscriptions** in the top bar shows your subscriptions as a grid of cards: the channel's picture and name with its YouTube subscriber count (when a downloaded video of it carries one), how many of its videos are downloaded and when Horde last read its uploads, and chips for what is turned on (**Auto 1080p**, **Ask**, a cleanup rule such as **Keeps latest 20**). The **⋯** button on a card opens the channel's settings sheet over the page. Under the grid, **Downloading for everyone** lists channels with automatic downloads or a cleanup rule that you do not subscribe to, each with **Subscribe** and **⋯**.
 

@@ -62,7 +62,7 @@ Backend-only: `connection_version` (settings shape, for the one-time upgrade) an
 
 | Setting | Key | Default | Range / values |
 |---------|-----|---------|----------------|
-| Use subtitles in search indexes | `use_subtitles` | `true` | Include captions in embeds: search matches single passages; related videos and categories weigh them below the metadata |
+| Use subtitles in embeddings | `use_subtitles` | `true` | Include captions in embeds: search matches single passages; related videos and categories weigh them below the metadata |
 | AI video summaries | `ai_summaries` | `true` | After download when captions exist; regenerate on Watch |
 | AI video chapters | `ai_chapters` | `true` | Enable caption-based chapter markers |
 | Generate chapters | `ai_chapters_mode` | `"on_download"` | `on_download` queues after download; `on_watch` is a Watch-page button |

@@ -13,9 +13,13 @@ name: yt-dlp bump
 #         itself with uv, which only resolves, then commits and opens the PR.
 #         The lock built by the other job is not trusted.
 #
-# Pull requests created with the default GITHUB_TOKEN do not start other
-# workflows. Add a fine-grained PAT (contents + pull requests: write) as the
-# BOT_TOKEN secret if you want CI/security/image checks to run on the PR too.
+# A pull request created with the default GITHUB_TOKEN starts no workflows, so
+# the pr job starts CI, Security, Image and Desktop on the new branch itself
+# (workflow_dispatch is the one event that token may trigger). When all four
+# pass, dependabot-automerge.yml merges the pull request; a red or missing
+# check, or a main that moved on meanwhile, leaves it for a person. With a
+# fine-grained PAT (contents + pull requests: write) as the BOT_TOKEN secret the
+# pull request starts those workflows the usual way and nothing is dispatched.
 # The repo setting "Allow GitHub Actions to create and approve pull requests"
 # must be enabled.
 
@@ -112,8 +116,10 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write
     env:
       GH_TOKEN: ${{ secrets.BOT_TOKEN || secrets.GITHUB_TOKEN }}
+      HAS_BOT_TOKEN: ${{ secrets.BOT_TOKEN != '' }}
       LATEST: ${{ needs.bump.outputs.latest }}
       CURRENT: ${{ needs.bump.outputs.current }}
     steps:
@@ -159,3 +165,12 @@ jobs:
           gh pr create --base main --head "bot/yt-dlp-${LATEST}" \
             --title "Bump yt-dlp from ${CURRENT} to ${LATEST}" \
             --body "Automated yt-dlp bump. Backend tests and pip-audit passed on the regenerated lock. See [yt-dlp releases](https://github.com/yt-dlp/yt-dlp/releases/tag/${LATEST})."
+      - name: Run the checks on the new branch
+        # Only without BOT_TOKEN: a pull request opened with a PAT starts them itself.
+        if: env.HAS_BOT_TOKEN != 'true'
+        env:
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for wf in ci.yml security.yml image.yml desktop.yml; do
+            gh workflow run "$wf" --ref "bot/yt-dlp-${LATEST}"
+          done

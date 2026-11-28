@@ -7,7 +7,7 @@ import SettingsSection from "./SettingsSection";
 
 /**
  * Whether this account subscribes to the channel (which drives the sidebar's
- * Live list and Recommended+), and whether its live streams show.
+ * Live list and Recommended), and whether its live streams show.
  */
 export default function FollowSection({
   channel,
@@ -24,7 +24,7 @@ export default function FollowSection({
     <SettingsSection
       id="following"
       title="Subscription"
-      description="Subscribed channels show in the sidebar’s Live list while they stream, and their new uploads in Recommended+. Your subscriptions are just for your account."
+      description="Subscribed channels show in the sidebar’s Live list while they stream, and their new uploads in Recommended. Your subscriptions are just for your account."
       readOnlyNote={
         allowed ? null : "Changing subscriptions needs a permission."
       }

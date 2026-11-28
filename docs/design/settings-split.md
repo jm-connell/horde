@@ -49,4 +49,4 @@ SQLite                   →  library, jobs, progress, embeddings metadata
 
 - [Settings overview](../settings/index.md)
 - [All settings appendix](../settings/all-settings.md)
-- [Security model](no-auth.md) — server settings need an administrator
+- [Security model](security-model.md) — server settings need an administrator

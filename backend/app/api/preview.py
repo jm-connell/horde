@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import AsyncIterator
 from urllib.parse import parse_qs, urljoin, urlparse
@@ -63,6 +64,40 @@ logger = logging.getLogger(__name__)
 
 _CHUNK = 512 * 1024
 _CACHE_CONTROL = "private, max-age=1800, immutable"
+
+#: Proxied media is whatever host yt-dlp pointed at, served from Horde's own
+#: origin. These keep a browser from ever running it as a page or a script: no
+#: sniffing, and a sandboxed document with nothing allowed if one is opened
+#: directly. The security-headers middleware keeps a header a route already set.
+_PROXY_SECURITY_HEADERS = {
+    "Content-Security-Policy": "sandbox; default-src 'none'",
+    "X-Content-Type-Options": "nosniff",
+}
+_MEDIA_SUBTYPE = re.compile(r"[a-z0-9][a-z0-9.+-]*")
+
+
+def _audio_video_type(value: str | None) -> str | None:
+    """``value``'s bare media type when it is ``audio/*`` or ``video/*``."""
+    if not value:
+        return None
+    major, _, minor = value.split(";", 1)[0].strip().lower().partition("/")
+    if major in ("audio", "video") and _MEDIA_SUBTYPE.fullmatch(minor):
+        return f"{major}/{minor}"
+    return None
+
+
+def _media_content_type(upstream: str | None, resolved: str | None) -> str:
+    """The Content-Type for proxied media: never the upstream's, unless it is media.
+
+    The upstream's type when it is audio or video, else the type Horde resolved
+    for the format, else ``application/octet-stream``. Parameters are dropped.
+    """
+    return (
+        _audio_video_type(upstream)
+        or _audio_video_type(resolved)
+        or "application/octet-stream"
+    )
+
 
 #: A stream's caption track is fetched from YouTube once for the player and
 #: the AI features alike: its caption endpoint rate-limits quickly.
@@ -391,9 +426,10 @@ async def _proxy_upstream(
     out_headers = {
         "Accept-Ranges": "bytes",
         "Cache-Control": _CACHE_CONTROL,
-        "Content-Type": upstream.headers.get(
-            "content-type", resolved.get("content_type") or "video/mp4"
+        "Content-Type": _media_content_type(
+            upstream.headers.get("content-type"), resolved.get("content_type")
         ),
+        **_PROXY_SECURITY_HEADERS,
     }
     # Intentionally omit Content-Length: a mid-stream upstream failure should
     # produce a truncated connection rather than a length-violating response.
@@ -466,9 +502,10 @@ async def _head_upstream(
     out_headers = {
         "Accept-Ranges": "bytes",
         "Cache-Control": _CACHE_CONTROL,
-        "Content-Type": resp.headers.get(
-            "content-type", resolved.get("content_type") or "video/mp4"
+        "Content-Type": _media_content_type(
+            resp.headers.get("content-type"), resolved.get("content_type")
         ),
+        **_PROXY_SECURITY_HEADERS,
     }
     content_length = resp.headers.get("content-length")
     if content_length:
@@ -767,7 +804,7 @@ async def preview_subtitles(
     return Response(
         content=body,
         media_type="text/vtt",
-        headers={"Cache-Control": _CACHE_CONTROL},
+        headers={"Cache-Control": _CACHE_CONTROL, **_PROXY_SECURITY_HEADERS},
     )
 
 

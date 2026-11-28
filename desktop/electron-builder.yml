@@ -6,7 +6,7 @@
 # exactly these.
 appId: io.github.jm-connell.horde
 productName: Horde
-copyright: Horde contributors
+copyright: Copyright (C) 2026 jm-connell
 directories:
   output: release
   buildResources: assets

@@ -492,7 +492,7 @@ export default function LibraryTab() {
 
       <Section
         anchor="metadata"
-        title="Metadata and catalog"
+        title="Metadata and video lists"
         hidden={
           !isAdmin ||
           !match(
@@ -502,6 +502,7 @@ export default function LibraryTab() {
             "captions",
             "view counts",
             "channel catalog",
+            "video lists",
             "index",
             "refresh interval",
             "youtube only",

@@ -7,7 +7,8 @@ edit_uri: edit/main/docs/
 docs_dir: docs
 exclude_docs: |
   requirements.txt
-copyright: Source-available under the PolyForm Noncommercial License 1.0.0
+  superpowers/
+copyright: Copyright (C) 2026 jm-connell. Open source under the GNU AGPL v3.0
 
 theme:
   name: material
@@ -158,12 +159,13 @@ nav:
       - 0042 Desktop apps: adr/0042-desktop-apps.md
       - 0043 Related lists adapt to the topic: adr/0043-related-lists-adapt-to-the-topic.md
       - 0044 Personal categories: adr/0044-personal-categories.md
+      - 0045 AGPL licence: adr/0045-agpl-license.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md
   - Design decisions:
       - Why Horde: design/why-horde.md
-      - Security model: design/no-auth.md
+      - Security model: design/security-model.md
       - Channel/year layout: design/channel-year-layout.md
       - Review queue: design/review-queue.md
       - SQLite & migrations: design/sqlite-and-migrations.md

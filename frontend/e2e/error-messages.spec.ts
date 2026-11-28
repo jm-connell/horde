@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, test, videoCard } from "./fixtures";
 
 // A refused request carries the server's own sentence; the page has to show it
 // instead of a generic failure.
@@ -47,4 +47,32 @@ test("queueing a link that is already queued says so instead of failing silently
   await expect(download).toBeEnabled();
   await download.click();
   await expect(page.getByText("Already queued")).toBeVisible();
+});
+
+test("a library that fails to load says so and offers a retry, not an empty library", async ({
+  page,
+}) => {
+  const videoList = /\/api\/videos(\?.*)?$/;
+  await page.route(videoList, (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "Internal error", code: "internal" }),
+    })
+  );
+  await page.goto("/");
+  const failure = page
+    .getByRole("alert")
+    .filter({ hasText: "Your library could not be loaded" });
+  await expect(failure).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Get started" })).toHaveCount(
+    0
+  );
+  // Said once, in place: no toast repeating it.
+  await expect(page.getByText("Could not load videos.")).toHaveCount(0);
+
+  await page.unroute(videoList);
+  await failure.getByRole("button", { name: "Retry" }).click();
+  await expect(videoCard(page, "Aurora Drift").first()).toBeVisible();
+  await expect(failure).toHaveCount(0);
 });

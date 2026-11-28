@@ -15,7 +15,9 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
+from urllib.parse import quote, urlparse
 from xml.sax.saxutils import escape as xml_escape
+from xml.sax.saxutils import quoteattr
 
 from .media_info import vp9_level
 from .url_safety import UnsafeUrlError, fetch_bytes
@@ -114,6 +116,32 @@ def _wait_until_available(fmt: dict[str, Any]) -> None:
         time.sleep(delay)
 
 
+#: Extensions of playlists and manifests: a format whose URL is one of these is
+#: not a single media file the proxy can pass through.
+_MANIFEST_EXTS = frozenset({"m3u8", "m3u", "mpd", "f4m", "ism", "ismc", "isml"})
+
+
+def _is_plain_http_file(fmt: dict[str, Any]) -> bool:
+    """True for a format that is one media file fetched over HTTP(S).
+
+    yt-dlp labels every processed format's ``protocol`` (``determine_protocol``):
+    ``http``/``https`` for a plain file, and ``m3u8``, ``m3u8_native``,
+    ``http_dash_segments``, ``f4m``, ``ism``, ``rtmp``, ``mhtml`` and others for
+    playlists, fragments and streams, whose ``url`` the proxy must not serve. A
+    format with no label is judged by its URL the way yt-dlp would label it.
+    """
+    url = str(fmt.get("url") or "")
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        return False
+    protocol = fmt.get("protocol")
+    if protocol is not None:
+        return protocol in ("http", "https")
+    path_ext = parsed.path.rsplit(".", 1)[-1].lower() if "." in parsed.path else ""
+    ext = str(fmt.get("ext") or "").lower()
+    return path_ext not in _MANIFEST_EXTS and ext not in _MANIFEST_EXTS
+
+
 def _pick_progressive_format(info: dict[str, Any]) -> dict[str, Any] | None:
     """Best muxed progressive format at or below preview height cap."""
     formats = info.get("formats") or []
@@ -121,7 +149,7 @@ def _pick_progressive_format(info: dict[str, Any]) -> dict[str, Any] | None:
     for fmt in formats:
         if not isinstance(fmt, dict):
             continue
-        if not fmt.get("url"):
+        if not fmt.get("url") or not _is_plain_http_file(fmt):
             continue
         vcodec = str(fmt.get("vcodec") or "none")
         acodec = str(fmt.get("acodec") or "none")
@@ -206,12 +234,7 @@ def _pick_adaptive_formats(
         # Skip storyboard / image formats.
         if str(fmt.get("format_note") or "").lower().startswith("storyboard"):
             continue
-        if fmt.get("protocol") in (
-            "mhtml",
-            "m3u8",
-            "m3u8_native",
-            "http_dash_segments",
-        ):
+        if not _is_plain_http_file(fmt):
             continue
         # SegmentBase DASH needs a single-file URL with sidx, not a fragment list.
         if fmt.get("fragments"):
@@ -258,7 +281,9 @@ def _pick_adaptive_formats(
         v.pop("_score", None)
 
     audio = pick_original_audio_format(info, require_mp4=True)
-    audios: list[dict[str, Any]] = [audio] if audio else []
+    audios: list[dict[str, Any]] = (
+        [audio] if audio and _is_plain_http_file(audio) else []
+    )
     return videos, audios
 
 
@@ -819,10 +844,22 @@ def _boundaries_aligned(
     return True
 
 
+def _attr(value: Any) -> str:
+    """``value`` as a quoted XML attribute value (quotes escaped too)."""
+    return quoteattr(str(value))
+
+
+def _media_base_url(token: str, itag: str) -> str:
+    """The proxied BaseURL for one representation, as XML element text."""
+    return xml_escape(
+        f"/api/preview/media?token={quote(token, safe='')}&itag={quote(itag, safe='')}"
+    )
+
+
 def _segment_base_xml(rep: dict[str, Any]) -> list[str]:
-    init_r = xml_escape(str(rep["init_range"]))
-    index_r = xml_escape(str(rep["index_range"]))
-    attrs = [f'indexRange="{index_r}"', 'indexRangeExact="true"']
+    init_r = _attr(rep["init_range"])
+    index_r = _attr(rep["index_range"])
+    attrs = [f"indexRange={index_r}", 'indexRangeExact="true"']
     timescale = int(rep.get("timescale") or 0)
     ept = int(rep.get("earliest_presentation_time") or 0)
     if timescale > 0 and ept > 0:
@@ -830,7 +867,7 @@ def _segment_base_xml(rep: dict[str, Any]) -> list[str]:
         attrs.append(f'presentationTimeOffset="{ept}"')
     return [
         f"<SegmentBase {' '.join(attrs)}>",
-        f'<Initialization range="{init_r}"/>',
+        f"<Initialization range={init_r}/>",
         "</SegmentBase>",
     ]
 
@@ -1302,21 +1339,21 @@ def build_dash_manifest(session: dict[str, Any]) -> str:
             extra += f' maxFrameRate="{max_fps}"'
         lines.append(
             f'<AdaptationSet id="{set_id}" contentType="video" '
-            f'mimeType="{mime}" startWithSAP="1" '
+            f'mimeType={_attr(mime)} startWithSAP="1" '
             f'subsegmentStartsWithSAP="1"{align_attrs}{extra}>'
         )
         lines.append('<Role schemeIdUri="urn:mpeg:dash:role:2011" value="main"/>')
         for rep in family_reps:
-            itag = xml_escape(str(rep["itag"]))
-            codecs = xml_escape(str(rep.get("codecs") or "avc1.4D401F"))
+            itag = str(rep["itag"])
+            codecs = str(rep.get("codecs") or "avc1.4D401F")
             bandwidth = int(rep.get("bandwidth") or 1_000_000)
             width = int(rep.get("width") or 0)
             height = int(rep.get("height") or 0)
             fps = rep.get("fps")
             attrs = [
-                f'id="{itag}"',
+                f"id={_attr(itag)}",
                 f'bandwidth="{bandwidth}"',
-                f'codecs="{codecs}"',
+                f"codecs={_attr(codecs)}",
             ]
             if width > 0:
                 attrs.append(f'width="{width}"')
@@ -1324,9 +1361,8 @@ def build_dash_manifest(session: dict[str, Any]) -> str:
                 attrs.append(f'height="{height}"')
             if fps:
                 attrs.append(f'frameRate="{int(fps)}"')
-            base = f"/api/preview/media?token={xml_escape(token)}&amp;itag={itag}"
             lines.append(f"<Representation {' '.join(attrs)}>")
-            lines.append(f"<BaseURL>{base}</BaseURL>")
+            lines.append(f"<BaseURL>{_media_base_url(token, itag)}</BaseURL>")
             lines.extend(_segment_base_xml(rep))
             lines.append("</Representation>")
         lines.append("</AdaptationSet>")
@@ -1337,21 +1373,21 @@ def build_dash_manifest(session: dict[str, Any]) -> str:
         align_attrs = ""
         if aligned_a:
             align_attrs = ' segmentAlignment="true" subsegmentAlignment="true"'
-        lang = xml_escape(str(audios[0].get("lang") or "und"))
+        lang = _attr(audios[0].get("lang") or "und")
         lines.append(
             f'<AdaptationSet id="{set_id}" contentType="audio" '
             f'mimeType="audio/mp4" startWithSAP="1" '
-            f'subsegmentStartsWithSAP="1"{align_attrs} lang="{lang}">'
+            f'subsegmentStartsWithSAP="1"{align_attrs} lang={lang}>'
         )
         for rep in audios:
-            itag = xml_escape(str(rep["itag"]))
-            codecs = xml_escape(str(rep.get("codecs") or "mp4a.40.2"))
+            itag = str(rep["itag"])
+            codecs = str(rep.get("codecs") or "mp4a.40.2")
             bandwidth = int(rep.get("bandwidth") or 128_000)
             channels = int(rep.get("audio_channels") or 2)
-            base = f"/api/preview/media?token={xml_escape(token)}&amp;itag={itag}"
+            base = _media_base_url(token, itag)
             lines.append(
-                f'<Representation id="{itag}" bandwidth="{bandwidth}" '
-                f'codecs="{codecs}">'
+                f'<Representation id={_attr(itag)} bandwidth="{bandwidth}" '
+                f"codecs={_attr(codecs)}>"
             )
             lines.append(
                 "<AudioChannelConfiguration "

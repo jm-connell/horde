@@ -126,7 +126,7 @@ export default function ResetHordePanel({
                         {storage?.total_bytes
                           ? ` (${formatSize(storage.total_bytes)})`
                           : ""}{" "}
-                        plus playlists and channel catalogs. Files on the
+                        plus playlists and channel video lists. Files on the
                         downloads volume are removed.
                       </span>
                     </span>
