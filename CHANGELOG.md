@@ -7,6 +7,8 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-28
+
 ### Added
 
 - **1440p and 4K for videos that have no AV1.** Every video above 1080p has a
@@ -17,7 +19,7 @@ All notable changes to Horde are documented here. The format follows
   Apple M1 and later). When the browser drops frames in AV1 or VP9, Horde
   switches that video to the next codec down. Qualities your browser cannot
   decode at all are no longer listed.
-- **A desktop app for Windows, macOS and Linux.** Download one file, open it,
+- **A desktop app for Windows, macOS and Linux (beta).** Download one file, open it,
   and Horde runs on your own computer with no Docker: a window of its own, an
   icon in the tray, and downloads that carry on after you close the window.
   It is the same server and web pages, with its own Python, ffmpeg and deno
@@ -26,7 +28,8 @@ All notable changes to Horde are documented here. The format follows
   themselves (when you quit, or when Horde is idle) and **Update now** works;
   a Mac only says a new version exists. The apps are not signed yet, so each
   system shows a warning the first time ([the steps are on the install
-  page](docs/getting-started/install-desktop.md)); the Mac app is a preview.
+  page](docs/getting-started/install-desktop.md)). It is a beta: new, and far
+  less used than the Docker install, which stays the choice for a server.
   The helper that keeps YouTube downloads from hitting bot checks comes with
   it. Not there yet: pausing background work, waiting on battery, Intel Macs
   and Windows on ARM.
@@ -1729,7 +1732,8 @@ level. Detailed per-area entries are added by the maintainer at release time.
 - The committed `backend/static` build output and the empty root
   `package-lock.json`.
 
-[Unreleased]: https://github.com/jm-connell/horde/compare/v1.4.2...main
+[Unreleased]: https://github.com/jm-connell/horde/compare/v1.5.0...main
+[1.5.0]: https://github.com/jm-connell/horde/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/jm-connell/horde/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/jm-connell/horde/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/jm-connell/horde/compare/v1.3.1...v1.4.0
