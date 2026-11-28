@@ -52,7 +52,7 @@ nav:
   - Home: index.md
   - Features: features.md
   - Getting started:
-      - Install the desktop app: getting-started/install-desktop.md
+      - Install the desktop app (beta): getting-started/install-desktop.md
       - Install with Docker: getting-started/install-docker.md
       - TrueNAS / Dockge: getting-started/truenas-dockge.md
       - Other platforms (Windows, macOS, Pi, Unraid, Synology, Portainer, Proxmox): getting-started/other-platforms.md

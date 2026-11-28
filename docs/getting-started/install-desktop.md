@@ -4,12 +4,15 @@ The desktop app is the simple way to run Horde on your own computer. You downloa
 
 It is the same Horde as the [Docker install](install-docker.md): the same server, the same web pages, the same accounts. Closing its window leaves it running in the background so downloads can finish. Docker is still the better choice for a home server or a NAS that is always on.
 
+!!! note "The desktop app is in beta"
+    It is new in Horde 1.5 and has had far less use than the Docker install. Expect some rough edges: the apps are not signed, the Mac app cannot update itself yet, and a few things are not built ([what is missing](#what-the-desktop-app-does-not-do-yet)). If something goes wrong, please [open an issue](https://github.com/jm-connell/horde/issues).
+
 ## Download
 
 | Your computer | Download | Notes |
 |---------------|----------|-------|
 | Windows 10 or 11, 64-bit | [Horde-windows-x64-setup.exe](https://github.com/jm-connell/horde/releases/latest/download/Horde-windows-x64-setup.exe) | |
-| Mac with Apple silicon (M1 or newer) | [Horde-mac-arm64.dmg](https://github.com/jm-connell/horde/releases/latest/download/Horde-mac-arm64.dmg) | A preview: it does not update itself yet. |
+| Mac with Apple silicon (M1 or newer) | [Horde-mac-arm64.dmg](https://github.com/jm-connell/horde/releases/latest/download/Horde-mac-arm64.dmg) | It does not update itself yet. |
 | Linux, 64-bit | [Horde-linux-x64.AppImage](https://github.com/jm-connell/horde/releases/latest/download/Horde-linux-x64.AppImage) | Docker is still the recommended Linux install. |
 
 The file is about 300 MB. There is no build for Intel Macs or for Windows on ARM yet.
@@ -35,7 +38,7 @@ Horde's apps are **not signed**: signing costs money every year, and the project
 
     Right-click **Open** no longer works for this on recent versions of macOS; the **Open Anyway** button is the way. You only do this once.
 
-    The Mac app is a **preview**. It has no signature Apple knows, so it cannot update itself, and starting it at sign-in may not take effect.
+    The Mac app is further behind than the others. It has no signature Apple knows, so it cannot update itself, and starting it at sign-in may not take effect.
 
 === "Linux"
 

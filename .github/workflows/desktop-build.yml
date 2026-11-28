@@ -152,6 +152,8 @@ jobs:
           mkdir -p out
           cd desktop/release
           for f in Horde-* latest*.yml; do
+            # The dmg's blockmap is a by-product: a Mac updates from the zip.
+            case "$f" in *.dmg.blockmap) continue ;; esac
             [ -f "$f" ] && cp "$f" ../../out/
           done
           ls -l ../../out

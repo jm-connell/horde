@@ -54,7 +54,8 @@ jobs:
           {
             python3 scripts/release_notes.py "${GITHUB_REF_NAME}" "${GITHUB_REPOSITORY}"
             printf '\n**Image:** `%s:%s`\n' "${IMAGE}" "${GITHUB_REF_NAME#v}"
-            printf '\n**Desktop apps:** the files below. [How to install](https://jm-connell.github.io/horde/getting-started/install-desktop/)\n'
+            files="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+            printf '\n**Desktop app (beta):** [Windows](%s/Horde-windows-x64-setup.exe), [macOS (Apple silicon)](%s/Horde-mac-arm64.dmg), [Linux](%s/Horde-linux-x64.AppImage). [How to install](https://jm-connell.github.io/horde/getting-started/install-desktop/). The other files below are for the app'"'"'s own updates and for checking a download.\n' "${files}" "${files}" "${files}"
           } > notes.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
