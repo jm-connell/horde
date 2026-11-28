@@ -4,7 +4,7 @@
   "private": true,
   "version": "0.0.0-dev",
   "description": "Horde desktop app: a window, a tray and the Horde server",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "AGPL-3.0-only",
   "main": "dist/main.js",
   "desktopName": "horde.desktop",
   "author": "Horde contributors",

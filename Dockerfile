@@ -111,6 +111,8 @@ COPY --from=docs /docs-out ./static/wiki
 COPY docs/ ./source/docs/
 COPY README.md PRODUCT.md DESIGN.md CHANGELOG.md CONTRIBUTING.md .env.example docker-compose.yml ./source/
 COPY frontend/src ./source/frontend/src
+# Horde's licence and the notices for the third-party software in this image.
+COPY LICENSE THIRD-PARTY-NOTICES.md ./
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
@@ -132,7 +134,7 @@ LABEL org.opencontainers.image.title="Horde" \
       org.opencontainers.image.description="Self-hosted YouTube archive and media library" \
       org.opencontainers.image.source="https://github.com/jm-connell/horde" \
       org.opencontainers.image.url="https://jm-connell.github.io/horde/" \
-      org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.version="${HORDE_VERSION}" \
       org.opencontainers.image.revision="${HORDE_GIT_SHA}"
 
