@@ -20,6 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from app import desktop_entry
+from app.e2e_mode import mark_test_runtime
 
 BACKEND = Path(__file__).resolve().parent.parent
 
@@ -60,6 +61,8 @@ def _wait_for(check, timeout: float) -> bool:
 def test_serves_then_stops_when_stdin_closes(tmp_path):
     root = tmp_path / "hörde data"
     data = root / "data"
+    # HORDE_E2E (below) only runs on folders marked as a throwaway test runtime.
+    mark_test_runtime(data, root / "downloads")
     port = _free_port()
     env = {
         **os.environ,

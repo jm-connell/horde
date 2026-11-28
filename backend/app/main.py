@@ -113,6 +113,12 @@ WIKI_DIR = FRONTEND_DIR / "wiki"
 #: This is the only place the environment decides: the mounted routes and the
 #: public-route list follow it, everything below reads ``ctx.e2e``.
 E2E = e2e_enabled()
+if E2E:
+    # Before any e2e route is mounted or anything is seeded (e2e_mode explains).
+    from .context import Paths
+    from .e2e_mode import require_test_runtime
+
+    require_test_runtime(Paths.from_env().data, Paths.from_env().downloads)
 
 
 def _install_shutdown_signals(event: threading.Event) -> Callable[[], None]:

@@ -18,6 +18,7 @@ from sqlalchemy.engine import Engine
 from sqlmodel import SQLModel
 
 from .context import AppContext
+from .e2e_mode import RUNTIME_MARKER, require_test_runtime
 
 # Short silent clip so the watch page mounts player chrome without a decode error.
 # Long enough (20 s) that autoplay does not finish and start the up-next countdown.
@@ -44,7 +45,8 @@ def prepare(ctx: AppContext, mode: str) -> None:
 
     engine = ctx.engine
     paths = ctx.paths
-    paths.data.mkdir(parents=True, exist_ok=True)
+    # Before anything is deleted: only folders a test launcher made are emptied.
+    require_test_runtime(paths.data, paths.downloads)
     _empty_dir(paths.downloads)
     for extra in (
         paths.thumbnails,
@@ -334,6 +336,8 @@ def age_sessions(engine) -> None:
 def _empty_dir(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
     for child in path.iterdir():
+        if child.name == RUNTIME_MARKER:
+            continue  # the next reset checks it again
         if child.is_dir():
             shutil.rmtree(child)
         else:

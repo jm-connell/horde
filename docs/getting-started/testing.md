@@ -99,6 +99,8 @@ Two Playwright projects run the app specs: `app` (desktop Chrome, every spec) an
 
 `custom-css-network.spec.ts` checks the custom CSS policy in the browser: every vector in `src/customCssSanitize.vectors.json` and the 3000 seeded inputs built from `src/customCssSanitize.corpus.json` (`src/customCssCorpus.ts`, shared with the Vitest property test) are sanitized by the frontend sanitizer and, through `E2E_PYTHON`, the backend one, then applied in iframes as a whole stylesheet, a background image, generated content and a web font. The page comes from a stub origin without the app's CSP and a catch-all route answers every request, so a request to any other host fails the test and names the input; each page of frames also loads an unsanitized canary that must be caught, and a positive-control test feeds raw `url(https://evil.example/...)` through the same harness. When you add a sanitizer vector, it is covered here automatically.
 
+`HORDE_E2E=1` erases the data and media folders at start and on every reset, so Horde only accepts it when both folders hold a `.horde-e2e-runtime` marker file. `e2e/serve.py` writes it into the throwaway folders it creates (a launcher of your own calls `app.e2e_mode.mark_test_runtime(data, downloads)`); without the markers Horde refuses to start and deletes nothing.
+
 Two e2e-only endpoints exist while `HORDE_E2E=1`: `POST /api/e2e/reset` restores the seeded library before every test, and `POST /api/e2e/bulk-videos?count=N` adds filler videos so a spec can cross the library's cursor page boundary (`library-paging.spec.ts`). Specs that sign in or out should do so from a fresh context: the seeded accounts' sessions are shared by every spec and survive resets.
 
 Wiki (from the repo root):

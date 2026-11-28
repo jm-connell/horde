@@ -213,6 +213,15 @@ async function helperPort(): Promise<number> {
 
 test.beforeAll(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "horde desktop "));
+  // HORDE_E2E empties these folders, so the server only accepts ones marked as
+  // a throwaway test runtime (RUNTIME_MARKER in backend/app/e2e_mode.py).
+  for (const folder of ["data", "media"]) {
+    fs.mkdirSync(path.join(home, folder), { recursive: true });
+    fs.writeFileSync(
+      path.join(home, folder, ".horde-e2e-runtime"),
+      "Throwaway folder of the desktop e2e suite.\n"
+    );
+  }
   port = await freePort();
   // A port well away from 8686 and the web suite's, and no welcome step.
   fs.writeFileSync(
