@@ -208,7 +208,7 @@ Everything under `/api` (and `/docs`, `/redoc`, `/openapi.json`) requires a sess
 
 `HORDE_TRUSTED_PROXIES` compares against the address the connection really comes from, so list the address your proxy connects from: for a proxy container, its Docker network (`docker network inspect <network>` shows the subnet, such as `172.18.0.0/16`). A request from any other address keeps its own address for the sign-in lockout, and in header mode it is not signed in at all. An entry that is not an IP address or CIDR range stops Horde at start with a message naming it.
 
-Outside Docker, a proxy on the same machine connects from `127.0.0.1`, and the web server (uvicorn) already replaces that address with the forwarded one before Horde sees it. To use `HORDE_TRUSTED_PROXIES=127.0.0.1` there, start Horde with `UVICORN_PROXY_HEADERS=false`.
+A proxy on the same machine (the desktop app, or a container with host networking) connects from `127.0.0.1`, so list `127.0.0.1`. The image and the desktop app handle one detail for you: the web server (uvicorn) would otherwise replace that address with the forwarded one before Horde sees it, so they turn that off whenever `HORDE_TRUSTED_PROXIES` is set. If you start uvicorn yourself, pass `--no-proxy-headers`.
 
 !!! danger "HORDE_AUTH_DISABLED"
     With sign-in disabled, anyone who can reach the port is an administrator. If the proxy can be bypassed, so can every protection described on this page.

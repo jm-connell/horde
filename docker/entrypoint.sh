@@ -27,8 +27,10 @@ looks_like_horde_data() {
     thumbnails sprites avatars; do
     [[ -e "$1/$name" ]] && return 0
   done
+  # cookies.txt: the docs say to save the yt-dlp cookie file here, and some do
+  # that before the first start.
   [[ -z "$(find "$1" -mindepth 1 -maxdepth 1 ! -name lost+found ! -name .DS_Store \
-    ! -name Thumbs.db ! -name @eaDir -print -quit 2>/dev/null || true)" ]]
+    ! -name Thumbs.db ! -name @eaDir ! -name cookies.txt -print -quit 2>/dev/null || true)" ]]
 }
 
 # Started as a non-root user (`docker run --user`, TrueNAS Apps): there is no
@@ -187,6 +189,14 @@ if [[ "${YTDLP_AUTO_UPDATE:-}" == "1" ]]; then
   if [[ -d "$YTDLP_PYLIB" ]]; then
     export PYTHONPATH="$YTDLP_PYLIB${PYTHONPATH:+:$PYTHONPATH}"
   fi
+fi
+
+# HORDE_TRUSTED_PROXIES is matched against the address a connection really comes
+# from. uvicorn replaces that address with the forwarded one for a proxy on
+# 127.0.0.1 before the app sees it, so it is told to leave the headers alone;
+# the app reads them itself.
+if [[ -n "${HORDE_TRUSTED_PROXIES:-}" ]]; then
+  export UVICORN_PROXY_HEADERS="${UVICORN_PROXY_HEADERS:-false}"
 fi
 
 log "uid=$PUID gid=$PGID data=$DATA_DIR downloads=$DOWNLOADS_DIR"

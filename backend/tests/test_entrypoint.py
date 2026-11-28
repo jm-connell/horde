@@ -35,7 +35,7 @@ def tmp_path():
     shutil.rmtree(path, ignore_errors=True)
 
 
-def _run(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
+def _run(tmp_path: Path, *command: str, **env: str) -> subprocess.CompletedProcess[str]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     # The image provides gosu; here it just runs the command. getent says the
@@ -54,7 +54,7 @@ def _run(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
     data.mkdir(exist_ok=True)
     downloads.mkdir(exist_ok=True)
     return subprocess.run(
-        ["bash", str(ENTRYPOINT), "true"],
+        ["bash", str(ENTRYPOINT), *(command or ("true",))],
         capture_output=True,
         text=True,
         check=False,
@@ -148,6 +148,47 @@ def test_data_dir_with_only_os_droppings_counts_as_empty(tmp_path):
 
     assert result.returncode == 0, result.stderr + result.stdout
     assert _owner(data) == (1234, 1234)
+
+
+def test_a_cookie_file_saved_before_the_first_start_is_not_foreign(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    cookies = data / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File")
+    os.chown(cookies, 0, 0)
+
+    result = _run(tmp_path)
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert _owner(cookies) == (1234, 1234)
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({"HORDE_TRUSTED_PROXIES": "127.0.0.1"}, "false"),
+        ({}, "unset"),
+        (
+            {"HORDE_TRUSTED_PROXIES": "127.0.0.1", "UVICORN_PROXY_HEADERS": "true"},
+            "true",
+        ),
+    ],
+)
+def test_trusted_proxies_stop_uvicorn_rewriting_the_peer_address(
+    tmp_path, env, expected
+):
+    # uvicorn swaps a 127.0.0.1 peer for the forwarded address before the app
+    # runs, which would make the app compare the wrong address with the list.
+    result = _run(
+        tmp_path,
+        "sh",
+        "-c",
+        'echo "proxy_headers=${UVICORN_PROXY_HEADERS:-unset}"',
+        **env,
+    )
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert f"proxy_headers={expected}" in result.stdout
 
 
 def test_data_dir_with_a_database_is_owned_as_before(tmp_path):

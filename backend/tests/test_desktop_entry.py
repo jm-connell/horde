@@ -151,3 +151,10 @@ def test_lifeline_read_error_stops_the_server_and_says_why(caplog):
         desktop_entry._watch_lifeline(server, read_end)
     assert server.should_exit is True
     assert "reading standard input failed (OSError(" in caplog.text
+
+
+def test_trusted_proxies_stop_uvicorn_rewriting_the_peer_address(monkeypatch):
+    monkeypatch.delenv("HORDE_TRUSTED_PROXIES", raising=False)
+    assert desktop_entry._uvicorn_proxy_headers() is True
+    monkeypatch.setenv("HORDE_TRUSTED_PROXIES", "127.0.0.1")
+    assert desktop_entry._uvicorn_proxy_headers() is False
