@@ -7,8 +7,10 @@ CLI) gets its own limiter and key cache.
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
+import re
 import threading
 from dataclasses import dataclass, field
 
@@ -28,6 +30,9 @@ AUTH_DISABLED_ENV = "HORDE_AUTH_DISABLED"
 TRUST_PROXY_ENV = "HORDE_TRUST_PROXY"
 TRUSTED_USER_HEADER_ENV = "HORDE_TRUSTED_USER_HEADER"
 PROXY_HOPS_ENV = "HORDE_TRUSTED_PROXY_HOPS"
+TRUSTED_PROXIES_ENV = "HORDE_TRUSTED_PROXIES"
+
+Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 
 class ConfigError(RuntimeError):
@@ -36,6 +41,35 @@ class ConfigError(RuntimeError):
 
 def _truthy(raw: str | None) -> bool:
     return (raw or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def parse_trusted_proxies(raw: str) -> tuple[Network, ...]:
+    """Comma- or space-separated addresses and CIDR ranges, IPv4 or IPv6."""
+    networks: list[Network] = []
+    for entry in re.split(r"[\s,]+", raw.strip()):
+        if not entry:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(entry, strict=False))
+        except ValueError as exc:
+            raise ConfigError(
+                f"{TRUSTED_PROXIES_ENV}: {entry!r} is not an IP address or CIDR "
+                "range. List your reverse proxy's address, for example "
+                f"{TRUSTED_PROXIES_ENV}=172.18.0.0/16 or 10.0.0.2."
+            ) from exc
+    return tuple(networks)
+
+
+def _peer_ip(
+    host: str | None,
+) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        ip = ipaddress.ip_address(host or "")
+    except ValueError:
+        return None  # "unknown", a Unix socket, the test client's name
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return ip.ipv4_mapped  # a dual-stack socket reports ::ffff:10.0.0.2
+    return ip
 
 
 def _without_port(entry: str) -> str:
@@ -64,6 +98,18 @@ class AuthConfig:
     #: address is the entry that many places from the right (the left is whatever
     #: the client claimed).
     proxy_hops: int = 1
+    #: The proxies whose forwarded headers (and user header) count. Empty: any
+    #: peer, which is how Horde behaved before the setting existed.
+    trusted_proxies: tuple[Network, ...] = ()
+
+    def trusts_peer(self, host: str | None) -> bool:
+        """Whether the direct TCP peer ``host`` may speak for the client."""
+        if not self.trust_proxy:
+            return False
+        if not self.trusted_proxies:
+            return True
+        ip = _peer_ip(host)
+        return ip is not None and any(ip in net for net in self.trusted_proxies)
 
     def __post_init__(self) -> None:
         if self.disabled and self.trusted_user_header and not self.trust_proxy:
@@ -83,14 +129,59 @@ class AuthConfig:
             hops = int(os.environ.get(PROXY_HOPS_ENV, "1") or "1")
         except ValueError as exc:
             raise ConfigError(f"{PROXY_HOPS_ENV} must be a whole number") from exc
-        return cls(
+        config = cls(
             disabled=_truthy(os.environ.get(AUTH_DISABLED_ENV)),
             trust_proxy=_truthy(os.environ.get(TRUST_PROXY_ENV)),
             trusted_user_header=os.environ.get(TRUSTED_USER_HEADER_ENV, "")
             .strip()
             .lower(),
             proxy_hops=hops,
+            trusted_proxies=parse_trusted_proxies(
+                os.environ.get(TRUSTED_PROXIES_ENV, "")
+            ),
         )
+        config.log_proxy_trust()
+        return config
+
+    def log_proxy_trust(self) -> None:
+        """Say at start-up which peers may speak for the client."""
+        if not self.trust_proxy:
+            if self.trusted_proxies:
+                logger.warning(
+                    "%s is set but %s is not: forwarded headers are ignored from "
+                    "every client.",
+                    TRUSTED_PROXIES_ENV,
+                    TRUST_PROXY_ENV,
+                )
+            return
+        header_auth = self.disabled and bool(self.trusted_user_header)
+        honoured = "X-Forwarded-For and X-Forwarded-Proto" + (
+            f" and the {self.trusted_user_header} user header" if header_auth else ""
+        )
+        source = (
+            "the trusted proxies " + ", ".join(map(str, self.trusted_proxies))
+            if self.trusted_proxies
+            else f"any client ({TRUSTED_PROXIES_ENV} is not set)"
+        )
+        logger.info(
+            "%s is set: %s are honoured from %s; the client address is the entry "
+            "%s from the right of X-Forwarded-For (%s).",
+            TRUST_PROXY_ENV,
+            honoured,
+            source,
+            self.proxy_hops,
+            PROXY_HOPS_ENV,
+        )
+        if header_auth and not self.trusted_proxies:
+            logger.warning(
+                "%s (%s) is accepted from any client that can reach this port: "
+                "anyone who reaches Horde without going through the proxy can act "
+                "as any user, including the administrator. Set %s to the proxy's "
+                "address to accept it only from there.",
+                TRUSTED_USER_HEADER_ENV,
+                self.trusted_user_header,
+                TRUSTED_PROXIES_ENV,
+            )
 
 
 @dataclass
@@ -135,9 +226,14 @@ class AuthRuntime:
 
     # --- Request helpers --------------------------------------------------
 
+    def trusts_forwarding(self, request: Request) -> bool:
+        """Whether this request came straight from a proxy whose headers count."""
+        return self.config.trusts_peer(request.client.host if request.client else None)
+
     def client_address(self, request: Request) -> str:
-        """The caller's IP; X-Forwarded-For only when a trusted proxy is declared."""
-        if self.config.trust_proxy:
+        """The caller's IP; X-Forwarded-For only from a trusted proxy."""
+        if self.trusts_forwarding(request):
+            # Hops count only once the peer is known to be the (last) proxy.
             # Our own proxy appends the address it saw; everything left of that is
             # client-controlled and must not decide who gets rate limited. A proxy
             # that adds its own header line (HAProxy ``option forwardfor``) leaves
@@ -153,7 +249,7 @@ class AuthRuntime:
         return request.client.host if request.client else "unknown"
 
     def is_https(self, request: Request) -> bool:
-        if self.config.trust_proxy:
+        if self.trusts_forwarding(request):
             proto = request.headers.get("x-forwarded-proto", "")
             if proto:
                 return proto.split(",")[0].strip().lower() == "https"

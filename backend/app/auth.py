@@ -248,7 +248,9 @@ class AuthMiddleware:
         """Sign-in disabled: the proxy vouches for the caller."""
         header = runtime.config.trusted_user_header
         if header and runtime.config.trust_proxy:
-            name = request.headers.get(header, "").strip()
+            # From a peer outside HORDE_TRUSTED_PROXIES the header counts as absent.
+            trusted = runtime.trusts_forwarding(request)
+            name = request.headers.get(header, "").strip() if trusted else ""
             user = accounts.get_by_username(session, name) if name else None
             if user is None or user.disabled:
                 # The proxy is expected to always send a known name; anything else
