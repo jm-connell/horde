@@ -105,6 +105,65 @@ def test_root_owned_file_in_an_owned_dir_is_repaired(tmp_path):
     assert _owner(restored) == (1234, 1234)
 
 
+def _foreign_data_dir(tmp_path: Path) -> Path:
+    """DATA_PATH pointed at someone else's folder: root-owned files, no Horde marker."""
+    data = tmp_path / "data"
+    data.mkdir()
+    foreign = data / "holiday.jpg"
+    foreign.write_text("photo")
+    os.chown(foreign, 0, 0)
+    return foreign
+
+
+def test_foreign_non_empty_data_dir_stops_without_chown(tmp_path):
+    foreign = _foreign_data_dir(tmp_path)
+
+    result = _run(tmp_path)
+
+    assert result.returncode == 1, result.stderr + result.stdout
+    assert "chown -R" not in result.stdout
+    assert _owner(foreign) == (0, 0)
+    assert _owner(tmp_path / "data") == (0, 0)
+    assert "DATA_PATH" in result.stderr
+    assert "is not a Horde data folder" in result.stderr
+    assert "HORDE_DATA_ADOPT=1" in result.stderr
+
+
+def test_foreign_data_dir_is_adopted_with_horde_data_adopt(tmp_path):
+    foreign = _foreign_data_dir(tmp_path)
+
+    result = _run(tmp_path, HORDE_DATA_ADOPT="1")
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "chown -R 1234:1234" in result.stdout
+    assert _owner(foreign) == (1234, 1234)
+
+
+def test_data_dir_with_only_os_droppings_counts_as_empty(tmp_path):
+    data = tmp_path / "data"
+    (data / "lost+found").mkdir(parents=True)
+    (data / ".DS_Store").write_text("")
+
+    result = _run(tmp_path)
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert _owner(data) == (1234, 1234)
+
+
+def test_data_dir_with_a_database_is_owned_as_before(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    db = data / "horde.db"
+    db.write_text("db")
+    os.chown(db, 0, 0)
+
+    result = _run(tmp_path)
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "chown -R 1234:1234" in result.stdout
+    assert _owner(db) == (1234, 1234)
+
+
 def test_root_is_refused_unless_explicitly_allowed(tmp_path):
     refused = _run(tmp_path, PUID="0", PGID="0")
     assert refused.returncode == 1

@@ -108,10 +108,97 @@ def test_seed_env_prefers_live_container_paths_over_stale_env(tmp_path):
     )
     _check(f"horde_seed_env_from_snapshot '{env}' '{snap}'")
     text = env.read_text(encoding="utf-8")
-    assert "DOWNLOADS_PATH=/mnt/tank/media/actual_library" in text
-    assert "DATA_PATH=/mnt/tank/apps/horde-data" in text
+    assert "\nDOWNLOADS_PATH=/mnt/tank/media/actual_library\n" in text
+    assert "\nDATA_PATH=/mnt/tank/apps/horde-data\n" in text
     assert "PUID=568" in text
-    assert "/opt/dockge/horde/data" not in text
+    # The stale value survives only as a comment, never as an assignment.
+    assert "\nDATA_PATH=/opt/dockge/horde/data" not in "\n" + text
+
+
+def _seed(env: Path, snap: Path, **extra_env: str) -> subprocess.CompletedProcess[str]:
+    exports = "".join(f"export {k}={v}\n" for k, v in extra_env.items())
+    result = _run(f"{exports}horde_seed_env_from_snapshot '{env}' '{snap}'")
+    assert result.returncode == 0, result.stdout + "\n" + result.stderr
+    return result
+
+
+def test_seed_env_fills_missing_and_empty_keys_quietly(tmp_path):
+    env = tmp_path / ".env"
+    snap = tmp_path / "live.env"
+    env.write_text("DOWNLOADS_PATH=\nHOST_PORT=8686\n", encoding="utf-8")
+    snap.write_text(
+        "DOWNLOADS_PATH=/mnt/live/media\nDATA_PATH=/mnt/live/data\nPUID=568\n",
+        encoding="utf-8",
+    )
+
+    result = _seed(env, snap)
+
+    assert result.stderr == ""
+    text = env.read_text(encoding="utf-8")
+    assert "DOWNLOADS_PATH=/mnt/live/media\n" in text
+    assert "DATA_PATH=/mnt/live/data\n" in text
+    assert "PUID=568\n" in text
+    assert "#" not in text
+
+
+def test_seed_env_keeps_running_value_warns_and_saves_the_edit(tmp_path):
+    env = tmp_path / ".env"
+    snap = tmp_path / "live.env"
+    env.write_text(
+        "# my install\nDOWNLOADS_PATH=/mnt/live/media\nDATA_PATH=/mnt/new/data\n",
+        encoding="utf-8",
+    )
+    snap.write_text(
+        "DOWNLOADS_PATH=/mnt/live/media\nDATA_PATH=/mnt/live/data\n", encoding="utf-8"
+    )
+
+    first = _seed(env, snap)
+
+    assert (
+        "Warning: .env sets DATA_PATH=/mnt/new/data, but the running container "
+        "uses /mnt/live/data." in first.stderr
+    )
+    assert "Kept the running value /mnt/live/data" in first.stderr
+    assert "HORDE_FORCE_VOLUME_CHANGE=1" in first.stderr
+    assert "docker compose up -d" in first.stderr
+    assert "DOWNLOADS_PATH" not in first.stderr
+    expected = (
+        "# my install\n"
+        "DOWNLOADS_PATH=/mnt/live/media\n"
+        "# update.sh kept the running value; your edit was: DATA_PATH=/mnt/new/data\n"
+        "DATA_PATH=/mnt/live/data\n"
+    )
+    assert env.read_text(encoding="utf-8") == expected
+
+    # update.sh seeds twice per run, and runs again later: nothing stacks.
+    second = _seed(env, snap)
+    assert second.stderr == ""
+    assert env.read_text(encoding="utf-8") == expected
+
+    # The same edit made again is warned about again, without a second comment.
+    env.write_text(
+        expected.replace("DATA_PATH=/mnt/live/data", "DATA_PATH=/mnt/new/data")
+    )
+    third = _seed(env, snap)
+    assert "Warning: .env sets DATA_PATH=/mnt/new/data" in third.stderr
+    assert env.read_text(encoding="utf-8") == expected
+
+
+def test_seed_env_with_force_volume_change_leaves_the_edit_alone(tmp_path):
+    env = tmp_path / ".env"
+    snap = tmp_path / "live.env"
+    original = "DOWNLOADS_PATH=/mnt/live/media\nDATA_PATH=/mnt/new/data\nPUID=1001\n"
+    env.write_text(original, encoding="utf-8")
+    snap.write_text(
+        "DOWNLOADS_PATH=/mnt/live/media\nDATA_PATH=/mnt/live/data\nPUID=568\nPGID=568\n",
+        encoding="utf-8",
+    )
+
+    result = _seed(env, snap, HORDE_FORCE_VOLUME_CHANGE="1")
+
+    assert "Warning" not in result.stderr
+    # Differing values stay; a missing key is still filled in from the container.
+    assert env.read_text(encoding="utf-8") == original + "PGID=568\n"
 
 
 def test_guard_blocks_volume_path_change():

@@ -48,11 +48,14 @@ horde_env_get() {
 }
 
 # Replace or append KEY=value. Empty VALUE is ignored (does not clear).
+# An optional NOTE line is written just above the assignment, unless the line
+# already there is that same note.
 horde_env_upsert() {
   local file="$1"
   local key="$2"
   local value="$3"
-  local quoted tmp line stripped k found=0 dir
+  local note="${4:-}"
+  local quoted tmp line stripped k found=0 dir prev=""
   [[ -n "$value" ]] || return 0
   quoted="$(horde_env_quote "$value")"
   dir="$(dirname "$file")"
@@ -78,14 +81,21 @@ horde_env_upsert() {
     fi
     if [[ "$k" == "$key" ]]; then
       if [[ "$found" -eq 0 ]]; then
+        if [[ -n "$note" && "$prev" != "$note" ]]; then
+          printf '%s\n' "$note" >> "$tmp"
+        fi
         printf '%s=%s\n' "$key" "$quoted" >> "$tmp"
         found=1
       fi
       continue
     fi
     printf '%s\n' "$line" >> "$tmp"
+    prev="$line"
   done < "$file"
   if [[ "$found" -eq 0 ]]; then
+    if [[ -n "$note" && "$prev" != "$note" ]]; then
+      printf '%s\n' "$note" >> "$tmp"
+    fi
     printf '%s=%s\n' "$key" "$quoted" >> "$tmp"
   fi
   mv "$tmp" "$file"
@@ -142,17 +152,35 @@ horde_mount_source() {
   return 0
 }
 
-# Copy live DOWNLOADS_PATH / DATA_PATH / PUID / PGID / OLLAMA_DATA_PATH into .env.
+# Keep .env's DOWNLOADS_PATH / DATA_PATH / PUID / PGID / OLLAMA_DATA_PATH on what
+# the running container uses, so a lost or reset .env cannot recreate Horde on
+# other (empty) folders. A missing or empty key is filled in quietly. A key set
+# to another value is put back to the running one with a warning, and the edit
+# stays in .env as a comment above it; with HORDE_FORCE_VOLUME_CHANGE=1 the .env
+# value is left alone so the update applies it.
 horde_seed_env_from_snapshot() {
   local envfile="$1"
   local snap="$2"
-  local key val
+  local key val cur changed=0
   for key in DOWNLOADS_PATH DATA_PATH PUID PGID OLLAMA_DATA_PATH; do
     val="$(horde_env_get "$snap" "$key")"
-    if [[ -n "$val" ]]; then
+    [[ -n "$val" ]] || continue
+    cur="$(horde_env_get "$envfile" "$key")"
+    if [[ -z "$cur" ]]; then
       horde_env_upsert "$envfile" "$key" "$val"
+    elif [[ "$cur" != "$val" ]] && ! horde_paths_equal "$cur" "$val" \
+      && [[ "${HORDE_FORCE_VOLUME_CHANGE:-}" != "1" ]]; then
+      echo "Warning: .env sets ${key}=${cur}, but the running container uses ${val}." >&2
+      echo "  Kept the running value ${val} in .env; your edit is saved as a comment above it." >&2
+      horde_env_upsert "$envfile" "$key" "$val" \
+        "# update.sh kept the running value; your edit was: ${key}=$(horde_env_quote "$cur")"
+      changed=1
     fi
   done
+  if [[ "$changed" -eq 1 ]]; then
+    echo "  To apply an edit on purpose, put it back in .env and run 'docker compose up -d'," >&2
+    echo "  or re-run with HORDE_FORCE_VOLUME_CHANGE=1 bash update.sh." >&2
+  fi
 }
 
 # Return 0 if recreating is safe; 1 if a live mount would move.
