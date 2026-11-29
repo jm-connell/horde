@@ -1,6 +1,11 @@
 # Other platforms
 
-[Install with Docker](install-docker.md) and [TrueNAS / Dockge](truenas-dockge.md) are the tested paths. Horde is one container plus a small helper, so any Docker host or container manager can run it. This page has recipes for the common ones. They all use the published image `ghcr.io/jm-connell/horde` (64-bit `amd64` and `arm64`), so nothing is built on your machine.
+Horde installs in two different ways:
+
+- **In a container** (Docker): the main way, and the right one for a home server or NAS that is always on. [Install with Docker](install-docker.md) and [TrueNAS / Dockge](truenas-dockge.md) are the tested paths. Horde is one container plus a small helper, so any Docker host or container manager can run it; this page has recipes for the common ones. They all use the published image `ghcr.io/jm-connell/horde` (64-bit `amd64` and `arm64`), so nothing is built on your machine.
+- **As a standalone app** (beta): one installer for Windows, macOS or Linux, no Docker. Simplest on a computer you use yourself. See [Install the desktop app](install-desktop.md).
+
+**Container installs**
 
 | You have | Follow |
 |----------|--------|
@@ -8,11 +13,20 @@
 | TrueNAS SCALE | [TrueNAS / Dockge](truenas-dockge.md) |
 | Raspberry Pi or another ARM board | [Raspberry Pi](#raspberry-pi), then Install with Docker |
 | Proxmox | [Proxmox](#proxmox), then Install with Docker |
-| A Windows PC, a Mac with Apple silicon, or a Linux desktop, for your own use | [Install the desktop app](install-desktop.md) (beta) |
-| Windows, as a server | [Windows](#windows) |
-| macOS, as a server | [macOS](#macos) |
+| Windows with Docker Desktop | [Windows](#windows-docker) |
+| macOS with Docker Desktop | [macOS](#macos-docker-desktop) |
 | Unraid, Synology, Portainer | The sections below |
 | Anything else that runs containers | [Plain `docker run`](#plain-docker-run) |
+
+**Standalone app (beta, no Docker)**
+
+| You have | Follow |
+|----------|--------|
+| Windows 10 or 11, 64-bit | [Install the desktop app](install-desktop.md) |
+| A Mac with Apple silicon | [Install the desktop app](install-desktop.md) |
+| A 64-bit Linux desktop | [Install the desktop app](install-desktop.md) |
+
+The rest of this page is about container installs.
 
 Whatever the platform, Horde needs the same four things:
 
@@ -43,9 +57,14 @@ Run Horde in a Debian or Ubuntu **VM** (simplest), or in an **LXC container** wi
 
 ## Windows { #windows }
 
-For a Windows PC you use yourself, the [desktop app](install-desktop.md) (beta) is the simple way: one installer, no Docker. The rest of this section is for running Horde as a server on Windows with Docker.
+There are two ways to run Horde on Windows:
 
-Horde runs on Windows through **WSL 2**, the Linux that Windows includes. Less tested than Linux; please report problems.
+- **Standalone app (beta):** one installer, no Docker. The simple way on a PC you use yourself. See [Install the desktop app](install-desktop.md).
+- **Container, with Docker Desktop:** for running Horde as a server. The steps are below.
+
+### Docker Desktop with WSL 2 { #windows-docker }
+
+Horde runs in a container on Windows through **WSL 2**, the Linux that Windows includes. Less tested than Linux; please report problems.
 
 1. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL 2 backend (the default), and Ubuntu from the Microsoft Store (or `wsl --install -d Ubuntu` in PowerShell).
 2. In Docker Desktop, **Settings → Resources → WSL integration**, turn on Ubuntu.
@@ -55,9 +74,47 @@ Keep both folders inside Ubuntu's own disk (such as `/home/<you>/horde-data`), n
 
 ## macOS { #macos }
 
-For a Mac you use yourself, the [desktop app](install-desktop.md) (beta) is the simple way (Apple silicon only; it does not update itself yet). The rest of this section is for running Horde as a server on a Mac with Docker.
+There are three ways to run Horde on a Mac:
 
-Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) (or OrbStack), then follow [Install with Docker](install-docker.md) from step 1 in Terminal (Git comes with the Xcode command line tools: `xcode-select --install`). Less tested than Linux; please report problems.
+| Way | What you get | Follow |
+|-----|--------------|--------|
+| **Standalone app** (beta) | One `.dmg`, no Docker. Apple silicon only, and it does not update itself yet. Simplest on a Mac you use yourself. | [Install the desktop app](install-desktop.md) |
+| **Container, Docker Desktop** | Horde in Docker Desktop, set up with one paste into Terminal. No Git. You update with two Terminal commands. | [Docker Desktop](#macos-docker-desktop) below |
+| **Container, Docker with Git** | The same as a Linux server: a clone of the repository, `update.sh` and the **Update now** button. | [Docker with Git](#macos-docker-git) below |
+
+The container installs are less tested on a Mac than on Linux; please report problems.
+
+### Docker Desktop { #macos-docker-desktop }
+
+This runs Horde in [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) (OrbStack works too), with no Git and no clone.
+
+1. Install Docker Desktop and open it. Wait until it says it is running.
+2. Open **Terminal** and paste this whole block:
+
+    ```bash
+    mkdir -p ~/horde ~/horde-media ~/horde-data && cd ~/horde && \
+    curl -fsSLO https://raw.githubusercontent.com/jm-connell/horde/main/docker-compose.yml && \
+    printf 'DOWNLOADS_PATH=%s\nDATA_PATH=%s\nPUID=%s\nPGID=%s\n' "$HOME/horde-media" "$HOME/horde-data" "$(id -u)" "$(id -g)" > .env && \
+    docker compose up -d && sleep 20 && open http://localhost:8686
+    ```
+
+    It creates `~/horde` (the compose file and its `.env`), `~/horde-media` (your videos) and `~/horde-data` (database and settings), downloads the images and opens Horde in your browser. The first start takes a minute or two.
+
+3. Create the administrator account, then follow [First run](first-run.md).
+
+Horde then appears in Docker Desktop's **Containers** tab as a group named `horde`, where you can stop, start and read its logs. Docker Desktop must be running for Horde to run, and the Mac must stay awake for downloads. Open it at `http://localhost:8686`; other devices on your network use the Mac's address.
+
+To update, run this in Terminal (the **Update now** button and `update.sh` need a clone of the repository, which this install skips):
+
+```bash
+cd ~/horde && docker compose pull && docker compose up -d
+```
+
+To keep the media folder somewhere else, such as an external drive, change `DOWNLOADS_PATH` in `~/horde/.env` before the first start. Keep `DATA_PATH` on the Mac's own disk.
+
+### Docker with Git { #macos-docker-git }
+
+Install Docker Desktop (or OrbStack), then follow [Install with Docker](install-docker.md) from step 1 in Terminal. Git comes with the Xcode command line tools: `xcode-select --install`.
 
 - Create the two folders under your home folder (`/Users/<you>/horde-media`, `/Users/<you>/horde-data`), which Docker Desktop shares by default.
 - `id -u` / `id -g` print something like `501` / `20`: use those for `PUID` / `PGID`. If Horde's log says the media folder is not writable, run the `chown` from step 3 of the guide.

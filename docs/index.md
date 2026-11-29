@@ -175,7 +175,6 @@ docker compose up -d
 Open `http://<server-ip>:8686`, create the administrator account, and the setup wizard does the rest. Compose downloads the published image for x86 or ARM; nothing is built on your machine.
 
 <div class="horde-platforms" markdown>
-[Desktop app, beta (Windows, macOS, Linux)](getting-started/install-desktop.md)
 [Step by step with Docker](getting-started/install-docker.md)
 [TrueNAS / Dockge](getting-started/truenas-dockge.md)
 [Windows](getting-started/other-platforms.md#windows)
@@ -185,6 +184,7 @@ Open `http://<server-ip>:8686`, create the administrator account, and the setup 
 [Synology](getting-started/other-platforms.md#synology-container-manager)
 [Portainer](getting-started/other-platforms.md#portainer)
 [Proxmox](getting-started/other-platforms.md#proxmox)
+[Desktop app, beta (Windows, macOS, Linux)](getting-started/install-desktop.md)
 </div>
 
 !!! warning "Built for a trusted network"
