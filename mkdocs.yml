@@ -30,7 +30,6 @@ extra_css:
 
 extra_javascript:
   - javascripts/constellation.js
-  - javascripts/repo-clones.js
 
 markdown_extensions:
   - admonition
