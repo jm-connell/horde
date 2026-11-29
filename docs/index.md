@@ -23,28 +23,28 @@ hide:
 </section>
 
 <div class="horde-screens">
-  <input class="horde-screens__pick" type="radio" name="horde-screen" id="screen-library" checked>
-  <input class="horde-screens__pick" type="radio" name="horde-screen" id="screen-recommended">
+  <input class="horde-screens__pick" type="radio" name="horde-screen" id="screen-recommended" checked>
+  <input class="horde-screens__pick" type="radio" name="horde-screen" id="screen-ask">
   <input class="horde-screens__pick" type="radio" name="horde-screen" id="screen-player">
   <input class="horde-screens__pick" type="radio" name="horde-screen" id="screen-channel">
   <input class="horde-screens__pick" type="radio" name="horde-screen" id="screen-subscriptions">
   <input class="horde-screens__pick" type="radio" name="horde-screen" id="screen-downloads">
   <div class="horde-screens__tabs">
-    <label for="screen-library">Library</label>
     <label for="screen-recommended">Recommended</label>
+    <label for="screen-ask">Ask</label>
     <label for="screen-player">Player</label>
     <label for="screen-channel">Channel</label>
     <label for="screen-subscriptions">Subscriptions</label>
     <label for="screen-downloads">Download</label>
   </div>
   <div class="horde-screens__stage">
-    <figure class="horde-screens__shot horde-screens__shot--library">
-      <img src="assets/screenshots/library.webp" width="1440" height="900" alt="Library home in Horde: a Continue watching row above the video grid, with the channel sidebar on the left">
-      <figcaption>Your library, with the videos you left part-way at the top.</figcaption>
-    </figure>
     <figure class="horde-screens__shot horde-screens__shot--recommended">
-      <img src="assets/screenshots/recommended.webp" width="1440" height="900" loading="lazy" alt="Recommended feed with new uploads, category shelves and channels you might like">
-      <figcaption>Recommended mixes new uploads, more of what you watch and channels new to you. Every setting behind it is yours to tune.</figcaption>
+      <img src="assets/screenshots/recommended.webp" width="1440" height="900" alt="Home in Horde: a Continue watching row above the Recommended feed, with a row of categories to pick from">
+      <figcaption>Home, with the videos you left part-way at the top. Recommended mixes new uploads, more of what you watch and channels new to you, and every setting behind it is yours to tune.</figcaption>
+    </figure>
+    <figure class="horde-screens__shot horde-screens__shot--ask">
+      <img src="assets/screenshots/ask.webp" width="1440" height="900" loading="lazy" alt="Ask docked beside the library, answering what a channel said about an engine, with numbered references to the videos and timestamps">
+      <figcaption>Ask a channel a question. The answer comes only from what was said in its videos, and every point links to the moment.</figcaption>
     </figure>
     <figure class="horde-screens__shot horde-screens__shot--player">
       <img src="assets/screenshots/player.webp" width="1440" height="900" loading="lazy" alt="Watch page with the Horde player, chapter markers, an AI summary and related videos">
@@ -64,6 +64,13 @@ hide:
     </figure>
   </div>
 </div>
+
+<section class="horde-section" id="tour">
+<h2>A one-minute tour</h2>
+<video class="horde-tour" controls muted playsinline preload="metadata" width="1280" height="800" poster="assets/screenshots/recommended.webp" aria-label="A one-minute walkthrough of Horde: the library, Recommended, a channel, Ask, a download, themes and the player">
+  <source src="assets/video/horde-tour.mp4" type="video/mp4">
+</video>
+</section>
 
 <section class="horde-section" markdown>
 

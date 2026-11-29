@@ -615,7 +615,7 @@ body:has(.horde-home) .md-grid {
   color: rgb(243 244 246);
 }
 
-#screen-library:checked ~ .horde-screens__tabs label[for="screen-library"],
+#screen-ask:checked ~ .horde-screens__tabs label[for="screen-ask"],
 #screen-recommended:checked ~ .horde-screens__tabs label[for="screen-recommended"],
 #screen-player:checked ~ .horde-screens__tabs label[for="screen-player"],
 #screen-channel:checked ~ .horde-screens__tabs label[for="screen-channel"],
@@ -626,7 +626,7 @@ body:has(.horde-home) .md-grid {
   border-color: rgb(var(--horde-accent) / 0.3);
 }
 
-#screen-library:focus-visible ~ .horde-screens__tabs label[for="screen-library"],
+#screen-ask:focus-visible ~ .horde-screens__tabs label[for="screen-ask"],
 #screen-recommended:focus-visible ~ .horde-screens__tabs label[for="screen-recommended"],
 #screen-player:focus-visible ~ .horde-screens__tabs label[for="screen-player"],
 #screen-channel:focus-visible ~ .horde-screens__tabs label[for="screen-channel"],
@@ -651,7 +651,7 @@ body:has(.horde-home) .md-grid {
   margin: 0;
 }
 
-#screen-library:checked ~ .horde-screens__stage .horde-screens__shot--library,
+#screen-ask:checked ~ .horde-screens__stage .horde-screens__shot--ask,
 #screen-recommended:checked ~ .horde-screens__stage .horde-screens__shot--recommended,
 #screen-player:checked ~ .horde-screens__stage .horde-screens__shot--player,
 #screen-channel:checked ~ .horde-screens__stage .horde-screens__shot--channel,
@@ -797,4 +797,13 @@ body:has(.horde-home) .md-grid {
   .horde-screens__tabs label {
     transition: none;
   }
+}
+
+/* The walkthrough video on the home page. */
+.horde-tour {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
 }

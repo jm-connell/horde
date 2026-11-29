@@ -155,6 +155,8 @@ Full guide: [Offline & installed app](guides/offline.md).
 
 Turn the archive into something you can actually ask questions of. Use any OpenAI-compatible provider: a cloud one such as **OpenRouter** (often cheaper and lower maintenance for this app), a server you run such as **Ollama** or LM Studio, or a cloud model for chat with local embeddings.
 
+![Ask answering what a channel said, with numbered references to the videos and timestamps](assets/screenshots/ask.webp)
+
 ![Settings → AI with the provider status and job counters](assets/screenshots/settings-ai.webp)
 
 | Feature | Needs |

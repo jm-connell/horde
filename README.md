@@ -18,7 +18,9 @@ is adjustable in Settings, and for anything else you describe the look you
 want to **Ask**, the built-in assistant, and it writes the custom CSS for you
 and previews it before you keep it.
 
-![Library home with Continue watching and the video grid](docs/assets/screenshots/library.webp)
+![Home with Continue watching above the Recommended feed and its categories](docs/assets/screenshots/recommended.webp)
+
+**[▶ Watch the one-minute tour](https://jm-connell.github.io/horde/#tour)**
 
 It's built for a household, not just one person: one administrator plus member
 accounts, each with their own watch history, recommendations, AI chats and
@@ -129,7 +131,9 @@ including how to reset a lost admin password.
 
 ![Watch page with the Horde player, AI summary, and related videos](docs/assets/screenshots/player.webp)
 
-![Recommended feed with category shelves and live and new-to-you videos](docs/assets/screenshots/recommended.webp)
+[![Ask answering what a channel said, with numbered references to the videos and timestamps](docs/assets/screenshots/ask.webp)](https://jm-connell.github.io/horde/#tour)
+
+![Channel page listing downloaded videos next to uploads that are not downloaded yet](docs/assets/screenshots/channel-feed.webp)
 
 ![Subscriptions page listing followed channels](docs/assets/screenshots/subscriptions.webp)
 
