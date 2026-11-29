@@ -27,7 +27,7 @@ Horde's apps are **not signed**: signing costs money every year, and the project
     2. Windows shows **Windows protected your PC**. Click **More info**, then **Run anyway**.
     3. The installer runs without asking for an administrator password and installs Horde for your account only. Horde opens when it is done.
 
-    If **Run anyway** does not appear, Windows' Smart App Control is on and blocks apps that are not signed. Horde cannot get past that; use the [Docker install](other-platforms.md#windows) instead, or turn Smart App Control off in Windows Security.
+    If **Run anyway** does not appear, Windows' Smart App Control is on and blocks apps that are not signed. Horde cannot get past that; use the [Docker install](other-platforms.md#windows-docker) instead, or turn Smart App Control off in Windows Security.
 
 === "macOS"
 
