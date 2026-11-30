@@ -137,6 +137,9 @@ class DownloadRun:
         self.marked: set[str] = set()
         self.info: dict[str, Any] = {}
         self.metadata_info: dict[str, Any] = {}
+        #: The download's info as yt-dlp returned it, title included: the file
+        #: is named after it (a live stream's title carries a time stamp).
+        self.named_info: dict[str, Any] = {}
         self.prepared: Path | None = None
         self.final_path: Path | None = None
         self.last_exc: Exception | None = None
@@ -546,9 +549,10 @@ class DownloadRun:
         self._absorb(downloaded)
 
     def _absorb(self, downloaded: Any) -> None:
-        self.info = merge_info(self.metadata_info, downloaded)
+        self.named_info = merge_info(self.metadata_info, downloaded)
+        self.info = self.named_info
         if "title" in self.info:
-            self.info["title"] = plain_title(self.info)
+            self.info = {**self.info, "title": plain_title(self.info)}
         self.metadata_info = self.info
 
     def _handle_download_error(self, exc: Exception, ydl_opts: dict[str, Any]) -> None:
@@ -611,7 +615,9 @@ class DownloadRun:
                 self.prepared, self.active_paths, audio_ok=self._audio_ok()
             )
         if self.final_path is None and self.metadata_info:
-            candidate = Path(ydl.prepare_filename(self.metadata_info))
+            candidate = Path(
+                ydl.prepare_filename(self.named_info or self.metadata_info)
+            )
             self.final_path = candidate.with_suffix(".mp4")
             if not self.final_path.exists():
                 self.final_path = candidate if candidate.exists() else None
