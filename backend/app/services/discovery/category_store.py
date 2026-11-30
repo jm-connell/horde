@@ -162,6 +162,17 @@ def _renames(row: RecCategory, name: str, group: Interest) -> bool:
     return group.share(name) >= max(NAME_SHARE, 2 * fit)
 
 
+def _free_name(group: Interest, taken: set[str]) -> tuple[str, str] | None:
+    """(name, named_by): the group's best name no other chip has, if any."""
+    names = [(group.name, group.named_by)] + [
+        (other, "keywords") for other in group.other_names
+    ]
+    return next(
+        ((name, by) for name, by in names if name and name.casefold() not in taken),
+        None,
+    )
+
+
 def rows(session: Session, user_id: int) -> list[RecCategory]:
     """The user's categories: what they are into now first, heaviest first."""
     found = session.exec(
@@ -193,6 +204,8 @@ def sync(
     stored = [r for r in stored if not dims or r.dim in dims]
     free = {r.id: r for r in stored}
     taken: list[np.ndarray] = []
+    # Names of the chips filed so far, folded: no two chips share one.
+    used: set[str] = set()
     for g in named:
         assert g.centroid is not None  # noqa: S101 - filtered above
         match: RecCategory | None = None
@@ -207,14 +220,29 @@ def sync(
                 (r for r in free.values() if r.name.casefold() == g.name.casefold()),
                 None,
             )
+        # Names of other chips: filed in this pass, or still listed.
+        others = used | {r.name.casefold() for r in free.values() if r is not match}
         if match is None:
-            if not g.name:
+            fresh = _free_name(g, others)
+            if fresh is None:
                 continue
-            match = RecCategory(user_id=user_id, name=g.name, named_by=g.named_by)
+            match = RecCategory(user_id=user_id, name=fresh[0], named_by=fresh[1])
         else:
             free.pop(match.id, None)
-            if g.name and _renames(match, g.name, g):
+            if (
+                g.name
+                and g.name.casefold() not in others
+                and _renames(match, g.name, g)
+            ):
                 match.name, match.named_by = g.name, g.named_by
+            elif match.name.casefold() in used:
+                # A chip filed before it took its name: it needs one of its own.
+                fresh = _free_name(g, others)
+                if fresh is None:
+                    session.delete(match)
+                    continue
+                match.name, match.named_by = fresh
+        used.add(match.name.casefold())
         match.era = g.era
         match.centroid = embeddings.pack_vector(g.centroid.tolist())
         match.dim = int(g.centroid.shape[0])
@@ -233,12 +261,15 @@ def sync(
         taken.append(g.centroid)
     for row in free.values():
         # A second row for an interest that has one (two refreshes at once
-        # each made it), or an interest long gone.
+        # each made it), an interest long gone, or a name another chip has
+        # (saved before names were kept apart).
         twin = any(float(centre(row) @ c) >= DORMANT_SIMILARITY for c in taken)
-        if twin or now - as_utc(row.seen_at) > FORGET_AFTER:
+        old = now - as_utc(row.seen_at) > FORGET_AFTER
+        if twin or old or row.name.casefold() in used:
             session.delete(row)
         else:
             # Still listed, and not looked at again until the next refresh.
+            used.add(row.name.casefold())
             row.updated_at = now
             session.add(row)
     session.commit()
