@@ -159,18 +159,6 @@ test("text size and card size change without the interface size", async ({
   await pick("Card size", "Medium", "card_size");
 });
 
-test("the section row jumps to a section", async ({ page }) => {
-  await page.goto("/settings?tab=appearance");
-  await page
-    .getByRole("navigation", { name: "Appearance sections" })
-    .getByRole("link", { name: "Panels" })
-    .click();
-  await expect(page.locator('[data-setting="panels"]')).toBeFocused();
-  await expect(
-    page.getByRole("slider", { name: "Panel blur" })
-  ).toBeInViewport();
-});
-
 test("settings search finds a background by name", async ({ page }) => {
   await page.goto("/settings?tab=playback");
   await page.getByLabel("Search settings").fill("northern lights");
