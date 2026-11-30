@@ -306,6 +306,43 @@ def test_worker_rate_limit_blocks_everyone(session, init_db, monkeypatch):
     assert init_db["ctx"].timedtext.seconds_blocked() > 0
 
 
+def test_a_video_youtube_keeps_refusing_does_not_hold_up_the_rest(
+    session, init_db, monkeypatch
+):
+    """Each retry of one video YouTube answered with 429 every time blocked
+    every caption fetch for that video's growing back-off, up to an hour, and
+    it came first again when the block ended: about three hours per video."""
+    from app.services.subtitle_retry import BACKOFF_SECONDS
+
+    channel = _channel(session)
+    refused = _video(session, channel, "refusedxxxx", position=0, attempts=4)
+    monkeypatch.setattr(worker, "next_due_video", lambda s: None)
+    calls: list[str] = []
+
+    def fetch(yt_id: str) -> captions.CaptionResult:
+        calls.append(yt_id)
+        if yt_id == "refusedxxxx":
+            return captions.CaptionResult(captions.RETRY)
+        return captions.CaptionResult(captions.NO_CAPTIONS)
+
+    monkeypatch.setattr(captions, "fetch_remote", fetch)
+    pacer = init_db["ctx"].timedtext
+    assert worker.fetch_next_video()
+    assert calls == ["refusedxxxx"]
+    assert 0 < pacer.seconds_blocked() <= BACKOFF_SECONDS[0]
+
+    # Later, both its own back-off and everyone's block are over, and an
+    # older upload is waiting behind it.
+    _video(session, channel, "freshxxxxxx", position=1)
+    session.refresh(refused)
+    refused.next_attempt_at = None
+    session.add(refused)
+    session.commit()
+    pacer._blocked_until = pacer._background_next = None
+    assert worker.fetch_next_video()
+    assert calls == ["refusedxxxx", "freshxxxxxx"]
+
+
 def test_paused_channels_are_not_fetched(session, monkeypatch):
     channel = _channel(session, status=KbChannelStatus.paused)
     _video(session, channel, "abcdefghijk")
