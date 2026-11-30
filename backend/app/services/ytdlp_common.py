@@ -762,6 +762,30 @@ def should_retry_with_cookies(
     return error_kind_for_cookie_retry(exc) is not None
 
 
+#: What yt-dlp appends to a live stream's title: the time it was extracted.
+_LIVE_TITLE_STAMP = re.compile(r" \d{4}-\d{2}-\d{2} \d{2}:\d{2}")
+
+
+def plain_title(info: dict[str, Any]) -> Any:
+    """``info``'s title without the date and time yt-dlp stamps on live streams.
+
+    yt-dlp appends the current ``YYYY-MM-DD HH:MM`` to the title of a live stream
+    it does not take from the start, and keeps the title as published in
+    ``fulltitle``. Anything else is returned as it is.
+    """
+    title = info.get("title")
+    full = info.get("fulltitle")
+    if (
+        isinstance(title, str)
+        and isinstance(full, str)
+        and full
+        and title.startswith(full)
+        and _LIVE_TITLE_STAMP.fullmatch(title[len(full) :])
+    ):
+        return full
+    return title
+
+
 def extract_has_media(info: dict[str, Any] | None) -> bool:
     """True when yt-dlp returned downloadable media (not a gated stub)."""
     if not info or not isinstance(info, dict):
@@ -1069,7 +1093,11 @@ def _ytdlp_extract(url: str, opts: dict[str, Any]) -> dict[str, Any]:
 
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False)
-    return info if isinstance(info, dict) else {}
+    if not isinstance(info, dict):
+        return {}
+    if "title" in info:
+        info["title"] = plain_title(info)
+    return info
 
 
 def extract_info_gated(

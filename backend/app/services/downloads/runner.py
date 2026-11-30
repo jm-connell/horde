@@ -40,6 +40,7 @@ from ..ytdlp_common import (
     is_disk_full_error,
     is_members_only_entry,
     is_members_only_error,
+    plain_title,
     record_extract_failure,
     remember_cookie_required,
     should_retry_with_cookies,
@@ -546,6 +547,8 @@ class DownloadRun:
 
     def _absorb(self, downloaded: Any) -> None:
         self.info = merge_info(self.metadata_info, downloaded)
+        if "title" in self.info:
+            self.info["title"] = plain_title(self.info)
         self.metadata_info = self.info
 
     def _handle_download_error(self, exc: Exception, ydl_opts: dict[str, Any]) -> None:

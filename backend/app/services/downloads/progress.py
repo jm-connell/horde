@@ -8,6 +8,7 @@ from typing import Any
 
 from .. import activity
 from ..mp4_compat import CompatPlan
+from ..ytdlp_common import plain_title
 from .artifacts import is_intermediate_media
 from .errors import DownloadCancelled
 from .infodict import as_info
@@ -201,7 +202,7 @@ class DownloadProgress:
         snap: dict[str, Any] = {
             "status": "downloading",
             "progress": round(self._ratio(), 1),
-            "title": info.get("title"),
+            "title": plain_title(info),
             "channel": info.get("uploader") or info.get("channel"),
             "downloaded_bytes": self.max_displayed_bytes,
         }
@@ -247,7 +248,7 @@ class DownloadProgress:
             total = self._combined_total()
             if total:
                 snap["total_bytes"] = total
-            title = info.get("title")
+            title = plain_title(info)
             if title:
                 snap["title"] = title
             return snap
