@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+import types
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
@@ -10,9 +12,12 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-from app.services import follows
+from app.services import follows, ytdlp_extract
 from app.services.live.directory import STALE_LIVE_SEC
 from app.services.live.page import LiveBroadcast
+
+#: The real channel feed read; the ``live_tab`` fixture replaces it in each test.
+REAL_FETCH_CHANNEL_FEED = ytdlp_extract.fetch_channel_feed
 
 VID = "abcdefghijk"
 ADMIN_CHAN = "https://youtube.com/@adminchan"
@@ -313,6 +318,55 @@ def test_youtube_pushing_back_on_the_live_tab_pauses_live_checks(
     assert directory.paused_until > 0
     client.get("/api/live/channel", params={"url": OTHER_CHAN})
     assert len(reads) == 1  # not asked again while paused
+
+
+def _ytdlp_logging(message: str):
+    """A yt-dlp that, like the real one under ``ignoreerrors``, reports a failed
+    tab read to its logger and returns nothing."""
+
+    class LoggingYDL:
+        def __init__(self, opts):
+            self.opts = opts
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc):
+            return False
+
+        def extract_info(self, _url, download=False):
+            assert self.opts["ignoreerrors"]
+            self.opts["logger"].error(message)
+            return None
+
+    return types.SimpleNamespace(YoutubeDL=LoggingYDL)
+
+
+@pytest.mark.parametrize(
+    ("error", "paused"),
+    [
+        ("ERROR: [youtube:tab] @otherchan: HTTP Error 429: Too Many Requests", True),
+        ("ERROR: [youtube:tab] @otherchan: Sign in to confirm you're not a bot", True),
+        (
+            "ERROR: [youtube:tab] @otherchan: This channel does not have a streams tab",
+            False,
+        ),
+    ],
+)
+def test_youtube_refusing_the_real_live_tab_read_pauses_live_checks(
+    client, directory, monkeypatch, error, paused
+):
+    """yt-dlp reads channel tabs with ``ignoreerrors``: a 429 or bot check was
+    logged, not raised, and came back as an empty tab, so live checks never
+    paused and the empty tab was cached as the channel's Live tab."""
+    monkeypatch.setattr(ytdlp_extract, "fetch_channel_feed", REAL_FETCH_CHANNEL_FEED)
+    monkeypatch.setattr(ytdlp_extract, "_feed_cache", {})
+    monkeypatch.setitem(sys.modules, "yt_dlp", _ytdlp_logging(error))
+    monkeypatch.setattr("app.api.live.check_channel", lambda url: _broadcast())
+    body = client.get("/api/live/channel", params={"url": OTHER_CHAN}).json()
+    assert [b["video_id"] for b in body["broadcasts"]] == [VID]
+    assert (directory.paused_until > 0) is paused
+    assert bool(ytdlp_extract._feed_cache) is not paused
 
 
 def test_a_flat_listing_keeps_a_broadcasts_viewer_count():

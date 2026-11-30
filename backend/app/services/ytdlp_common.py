@@ -628,6 +628,8 @@ class QuietYtdlpLogger:
     def __init__(self) -> None:
         self.members_only = False
         self.last_members_only_msg: str | None = None
+        #: The last other error, which yt-dlp only logs under ``ignoreerrors``.
+        self.last_error: str | None = None
 
     def debug(self, msg: str) -> None:
         pass
@@ -644,6 +646,7 @@ class QuietYtdlpLogger:
             self.last_members_only_msg = msg
             return
         # Leave non-members errors to yt-dlp's raised exceptions; avoid stderr spam.
+        self.last_error = msg
 
 
 def youtube_extractor_args() -> dict[str, Any]:
