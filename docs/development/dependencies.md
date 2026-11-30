@@ -99,6 +99,12 @@ To bump one, change the `version` and, for **all three targets**, the `url` and 
 
 The Desktop workflow then builds and starts the app with the new files, which is the real test of a bump.
 
+### What the installer leaves out
+
+`build_runtime.py` deletes what nothing loads at run time: the standard library's tests, IDLE and Tk, pip, headers, the test suites and type stubs inside installed packages (`tests` folders, `*.pyi`), and the YouTube helper's build and lint tools, source maps and TypeScript declarations. Licence files and READMEs stay. It compiles the Python files at build time, so nothing is compiled on install or first start.
+
+On Windows the number of files, more than their size, sets how long the install takes: the installer unpacks every file to a temporary folder, copies it into place, and antivirus scans the new files. A dependency that brings thousands of small files makes every install and update slower.
+
 ### `desktop/package.json`
 
 Dependabot opens a weekly grouped minor and patch pull request for `/desktop`, and separate pull requests for majors. Electron has a new major about every eight weeks and the latest three are supported, so a major is a review, not a project: the packaged-app test plays AV1, VP9 and H.264.
