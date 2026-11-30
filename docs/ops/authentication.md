@@ -71,6 +71,8 @@ Changes apply on the person's next request; they do not need to sign in again. A
 
 Click your name or picture at the top right: the menu has **Account settings** and **Sign out**. *Account settings* (`/account`) is where everyone sets a **profile picture** (any image, cropped to a 256 px square JPEG and kept in `DATA_DIR/avatars/`; other signed-in users see it next to your name) and **changes their password**, which signs out your other browsers. The old link `/settings?tab=users` opens this page.
 
+After you sign out, the sign-in page on that browser keeps your theme and background (a custom image too) until another account signs in there; nothing else of yours stays. See [Sign-in page](../settings/appearance.md#sign-in-page).
+
 Under **Downloads on shared devices** you choose whether other accounts on a device may see the videos you save there for offline viewing (*share*, on by default). Turning it off asks for your password: it is checked on the server like the change-password form (same throttle), and if this browser already holds downloads of yours it keeps a check value so you can unlock them with no connection (otherwise it asks when you save the first one, and confirms the password with `POST /api/auth/verify-password`, which answers `204` or `400 wrong_password` under the same throttle and changes nothing). `PATCH /api/auth/me` sets it (`{share_downloads, current_password}`; the password is required to turn it off, `400 password_required` / `wrong_password`). See [Sharing downloads between accounts](../guides/offline.md#sharing).
 
 ## Managing users (admins)

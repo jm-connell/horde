@@ -264,6 +264,15 @@ Prefer CSS variables (`--accent`, `--ink-950` …) and stable hooks (`html[data-
 
 A generated “HTML element wiki” is intentionally **not** shipped — component markup changes often, so DevTools is the source of truth for one-off selectors.
 
+## Sign-in page
+
+The sign-in page (with its two-step code and **Forgot password?** screens) wears the look of the last account that signed in on this browser: its theme or custom colors, its background (the animation with its sliders, or its custom image with blur and tint) and its panel transparency, blur and tint. It follows that account's changes as they are made, so it is the same after signing out and when a session runs out. Until someone has signed in on the browser, or after a factory reset, the page has the default look. Creating the first administrator, accepting an invite and setting up a required two-step sign-in keep the default look: they belong to an account that is not the last one here, or to none yet.
+
+Only the look is kept, under its own `localStorage` key `horde.login-look`, apart from the [preferences cache](index.md#three-layer-persistence) that is wiped at every sign-in and sign-out: no username, custom CSS, font, history or other preference. A custom image is copied into this browser's IndexedDB (`horde-login-look`) while you are signed in, because the server only hands background images to a signed-in browser; an image over 10 MB is not copied, and the page then shows the look without it. Choosing another background replaces or drops the copy.
+
+!!! note "Shared computers"
+    Anyone who opens Horde on that browser sees this look, a custom background image included, before signing in. The next account to sign in there replaces it with its own.
+
 ## See also
 
 - [Settings overview](index.md)

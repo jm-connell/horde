@@ -487,6 +487,13 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   controls that choice uses, sliders two to a row with the value on the
   right. Loaders are 80 px looping chips; nav indicators sit above a sample
   nav to try them on.
+- **Sign-in page.** One centred `ui-panel` card (`AuthCard`, `max-w-md`)
+  over the theme, background and panel settings of the last account signed
+  in on the browser (`LastUserLook`, which draws `BackgroundLayer` with
+  that look), so the panel is glass over that account's background; the
+  default look until anyone has. Only sign-in and its two-step and
+  forgot-password screens wear it; creating the admin, joining and
+  required two-step setup keep the default.
 - **Found setting.** A link that points at one setting (`?find=`) scrolls it
   to the middle of the screen, focuses it and rings it with a 2px accent
   outline and an 8% accent wash for 1.6s, fading in and out over 300ms.

@@ -8,6 +8,7 @@ import {
   FormError,
 } from "../components/auth/AuthForm";
 import ForgotPassword from "../components/auth/ForgotPassword";
+import { LastUserLook } from "../components/auth/LoginLook";
 import { safeNextPath } from "../utils/authPaths";
 import { clearLocalSettings } from "../hooks/useSettings";
 import { deviceAccounts } from "../offline/accounts";
@@ -24,7 +25,17 @@ function ticketOf(err: unknown): string | null {
   return typeof token === "string" ? token : null;
 }
 
+/** Sign-in, its second step and Forgot password, in the last account's look. */
 export default function LoginPage() {
+  return (
+    <>
+      <LastUserLook />
+      <SignInForms />
+    </>
+  );
+}
+
+function SignInForms() {
   const [params] = useSearchParams();
   // "Switch account" links here with the name filled in.
   const [username, setUsername] = useState(params.get("username") ?? "");

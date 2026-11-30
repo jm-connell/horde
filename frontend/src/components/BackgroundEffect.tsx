@@ -10,6 +10,7 @@ import { parseHexColor, type EffectController } from "../effects/shared";
 import {
   useSettings,
   type BackgroundEffect as EffectId,
+  type Settings,
 } from "../hooks/useSettings";
 
 function prefersReducedMotion(): boolean {
@@ -47,8 +48,48 @@ function hexToRgb(hex: string): string {
   return `${r} ${g} ${b}`;
 }
 
+/** The settings the background layer draws from. */
+export type BackgroundLook = Pick<
+  Settings,
+  | "backgroundEffect"
+  | "backgroundOpacity"
+  | "backgroundEffectSpeed"
+  | "backgroundEffectSize"
+  | "backgroundEffectColorMode"
+  | "backgroundEffectColor"
+  | "backgroundEffectOptions"
+  | "flowingGradientPreset"
+  | "customBackgroundMime"
+  | "customBackgroundBlur"
+  | "customBackgroundTint"
+  | "customBackgroundTintOpacity"
+  | "pauseBackgroundWhileWatching"
+>;
+
+/** The signed-in user's background. */
 export default function BackgroundEffect() {
   const [settings] = useSettings();
+  const id = settings.customBackgroundId;
+  return (
+    <BackgroundLayer
+      look={settings}
+      imageUrl={id ? `/api/backgrounds/${id}` : null}
+    />
+  );
+}
+
+/**
+ * The animated or image background behind the page, drawn from `look`.
+ * `imageUrl` is the custom image; a custom-image look without one draws
+ * nothing.
+ */
+export function BackgroundLayer({
+  look,
+  imageUrl,
+}: {
+  look: BackgroundLook;
+  imageUrl: string | null;
+}) {
   const location = useLocation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<EffectController | null>(null);
@@ -61,22 +102,22 @@ export default function BackgroundEffect() {
   // its 2D stand-in runs instead, on a fresh canvas (see the key below).
   const [shaderFailed, setShaderFailed] = useState<EffectId | null>(null);
 
-  const effect = settings.backgroundEffect;
+  const effect = look.backgroundEffect;
   const shaders = shaderFailed !== effect;
-  const opacity = settings.backgroundOpacity;
-  const speed = settings.backgroundEffectSpeed;
-  const size = settings.backgroundEffectSize;
-  const colorMode = settings.backgroundEffectColorMode;
-  const customColor = settings.backgroundEffectColor;
+  const opacity = look.backgroundOpacity;
+  const speed = look.backgroundEffectSpeed;
+  const size = look.backgroundEffectSize;
+  const colorMode = look.backgroundEffectColorMode;
+  const customColor = look.backgroundEffectColor;
   // This effect's own sliders (rain angle, snowfall wind, ...).
   const options = useMemo(
     () =>
       effect === "none" || effect === "custom-image"
         ? {}
-        : effectOptions(effect, settings.backgroundEffectOptions[effect]),
-    [effect, settings.backgroundEffectOptions]
+        : effectOptions(effect, look.backgroundEffectOptions[effect]),
+    [effect, look.backgroundEffectOptions]
   );
-  const pauseWhileWatching = settings.pauseBackgroundWhileWatching;
+  const pauseWhileWatching = look.pauseBackgroundWhileWatching;
   const onWatchPage = location.pathname.startsWith("/watch/");
   // A full-size player that is playing makes the effect pure overhead.
   // Fullscreen and playing fit-window mode always pause (the effect is hidden
@@ -87,7 +128,7 @@ export default function BackgroundEffect() {
     playerFullscreen ||
     playerCovering ||
     (pauseWhileWatching && (videoPlaying || onWatchPage));
-  const isCustom = effect === "custom-image" && !!settings.customBackgroundId;
+  const isCustom = effect === "custom-image" && !!imageUrl;
   const active =
     effect !== "none" &&
     !reducedMotion &&
@@ -128,9 +169,9 @@ export default function BackgroundEffect() {
   }, []);
 
   useEffect(() => {
-    setFlowingGradientPresetGetter(() => settings.flowingGradientPreset);
+    setFlowingGradientPresetGetter(() => look.flowingGradientPreset);
     return () => setFlowingGradientPresetGetter(null);
-  }, [settings.flowingGradientPreset]);
+  }, [look.flowingGradientPreset]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -168,7 +209,7 @@ export default function BackgroundEffect() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- opacity/speed/size/options/color/pause are pushed to the live controller by their own effects; rebuilding the canvas effect on them would restart the animation
-  }, [active, effect, isCustom, settings.flowingGradientPreset, shaders]);
+  }, [active, effect, isCustom, look.flowingGradientPreset, shaders]);
 
   useEffect(() => {
     controllerRef.current?.setOpacity(opacity);
@@ -198,13 +239,13 @@ export default function BackgroundEffect() {
 
   if (!active) return null;
 
-  if (isCustom && settings.customBackgroundId) {
-    const url = `/api/backgrounds/${settings.customBackgroundId}`;
-    const mime = settings.customBackgroundMime || "";
+  if (isCustom && imageUrl) {
+    const url = imageUrl;
+    const mime = look.customBackgroundMime || "";
     const isVideo = mime.includes("webm") || mime.includes("video");
-    const blur = settings.customBackgroundBlur;
-    const tintOpacity = settings.customBackgroundTintOpacity;
-    const tintRgb = hexToRgb(settings.customBackgroundTint);
+    const blur = look.customBackgroundBlur;
+    const tintOpacity = look.customBackgroundTintOpacity;
+    const tintRgb = hexToRgb(look.customBackgroundTint);
     return (
       <div
         aria-hidden
@@ -252,7 +293,7 @@ export default function BackgroundEffect() {
       // A new canvas for each effect: one that has had a 2D context can
       // never give a WebGL one, and a stopped WebGL effect gives its
       // context back for good. The same for a failed shader's stand-in.
-      key={`${effect}:${settings.flowingGradientPreset}:${shaders ? "gl" : "2d"}`}
+      key={`${effect}:${look.flowingGradientPreset}:${shaders ? "gl" : "2d"}`}
       ref={canvasRef}
       aria-hidden
       data-horde="background"
