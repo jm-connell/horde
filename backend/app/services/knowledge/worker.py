@@ -5,7 +5,9 @@ Each pass does one unit of work, in this order:
 1. list a channel that is new, failed listing an hour ago, or was last listed a
    day ago (new uploads join this way);
 2. fetch the next video's captions, newest uploads first and channels in
-   turn (each channel's newest, then each one's next). A library copy is
+   turn (each channel's newest, then each one's next), videos that failed
+   before after all the others. A rate limit pauses every caption fetch for
+   five minutes and backs the video off further on its own. A library copy is
    read straight away; a YouTube fetch waits until no
    library caption retry is due and the pacer's background slot is free
    (``services/timedtext.py``), so library caption work always goes first;
@@ -26,7 +28,7 @@ from ...context import current, get_engine
 from ...models import KbChannel, KbChannelStatus, KbVideo, as_utc, require_id, utcnow
 from .. import activity
 from ..follows import normalize_channel_url
-from ..subtitle_retry import next_due_video
+from ..subtitle_retry import BACKOFF_SECONDS, next_due_video
 from ..workers import BackgroundWorker
 from ..ytdlp_common import classify_ytdlp_error
 from . import captions, embed, indexing, listing, sponsorblock, subscriptions
@@ -38,6 +40,8 @@ STARTUP_DELAY_SEC = 30
 IDLE_POLL_SEC = 60
 # Spacing between YouTube caption fetches (the library retry worker uses the same).
 FETCH_SPACING_SEC = 15
+# How long a caption 429 makes every caption fetch wait.
+RATE_LIMIT_PAUSE_SEC = BACKOFF_SECONDS[0]
 RELIST_AFTER = timedelta(days=1)
 RETRY_LISTING_AFTER = timedelta(hours=1)
 _ACTIVE = (KbChannelStatus.indexing, KbChannelStatus.ready)
@@ -156,10 +160,14 @@ def _next_video(session: Session) -> KbVideo | None:
                 col(KbVideo.next_attempt_at) <= now,
             ),
         )
-        # Channels in turn, newest uploads first: each channel's newest
-        # video, then each one's next. One at a time, the last channel added
-        # waited hours for its first answer.
-        .order_by(col(KbVideo.position), col(KbChannel.created_at))
+        # Videos that failed before go after the rest, so one YouTube keeps
+        # refusing never holds up the queue and a rate limit uses up no
+        # video's tries. Then channels in turn, newest uploads first: each
+        # channel's newest video, then each one's next. One at a time, the
+        # last channel added waited hours for its first answer.
+        .order_by(
+            col(KbVideo.attempts), col(KbVideo.position), col(KbChannel.created_at)
+        )
         .limit(1)
     ).first()
 
@@ -198,8 +206,14 @@ def fetch_next_video() -> bool:
         # Committed above: the request holds no database lock.
         _refresh_sponsor_segments(video_id, yt_id)
     if backoff:
-        current().timedtext.block(backoff)
-        logger.info("Ask: captions rate limited; everyone waits %ss", backoff)
+        # The 429 may be this video's alone (a caption track YouTube always
+        # refuses): everyone waits the first step, the video its own back-off.
+        current().timedtext.block(RATE_LIMIT_PAUSE_SEC)
+        logger.info(
+            "Ask: captions rate limited; everyone waits %ss, this video %ss",
+            RATE_LIMIT_PAUSE_SEC,
+            backoff,
+        )
     return True
 
 
