@@ -336,36 +336,37 @@ export default function Watch() {
             onVideoUpdated={setVideo}
             chatInline={chatPlace === "inline" ? chatNode : undefined}
             chatToggle={chatPlace === "sidebar" ? null : showChatButton}
-            commentsRow={
-              relatedBeside
-                ? (comments) => (
-                    <TheaterRelated
-                      main={
-                        <>
-                          {comments}
-                          {actionsNode}
-                        </>
-                      }
-                      cards={
-                        video
-                          ? related.videos.map((v) => (
-                              <VideoCard key={v.id} video={v} />
-                            ))
-                          : relatedItems.map((v) => (
-                              <StreamRelatedCard key={v.key} item={v} />
-                            ))
-                      }
-                      footer={
-                        video ? (
-                          <>
-                            <div ref={related.sentinelRef} className="h-4" />
-                            {related.loadingMore && <LoadingIndicator />}
-                          </>
-                        ) : null
-                      }
-                    />
-                  )
-                : undefined
+            commentsRow={(comments) =>
+              !comments && !relatedBeside ? null : (
+                <TheaterRelated
+                  columns={relatedBeside}
+                  main={
+                    <>
+                      {comments}
+                      {relatedBeside ? actionsNode : null}
+                    </>
+                  }
+                  cards={
+                    !relatedBeside
+                      ? []
+                      : video
+                        ? related.videos.map((v) => (
+                            <VideoCard key={v.id} video={v} />
+                          ))
+                        : relatedItems.map((v) => (
+                            <StreamRelatedCard key={v.key} item={v} />
+                          ))
+                  }
+                  footer={
+                    relatedBeside && video ? (
+                      <>
+                        <div ref={related.sentinelRef} className="h-4" />
+                        {related.loadingMore && <LoadingIndicator />}
+                      </>
+                    ) : null
+                  }
+                />
+              )
             }
           />
           {!relatedBeside && actionsNode}

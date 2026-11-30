@@ -10,12 +10,19 @@ const HEADING = "text-xs font-semibold uppercase tracking-wide text-gray-400";
  * column, "More like this" beside them in the chapters' column for as far as
  * the comments reach, and the rest of it across the whole width under them.
  * Under `lg` there is one column and every card goes under the comments.
+ *
+ * Every layout of the watch page renders the comments through this, with
+ * `columns` off outside theater, so they keep their place (and what they
+ * loaded) when theater or the queue comes and goes.
  */
 export default function TheaterRelated({
+  columns,
   main,
   cards,
   footer,
 }: {
+  /** Theater's two columns; off, just `main`. */
+  columns: boolean;
   main: ReactNode;
   /** The cards, keyed, in order. */
   cards: ReactNode[];
@@ -28,9 +35,14 @@ export default function TheaterRelated({
   const listRef = useRef<HTMLDivElement>(null);
   const [beside, setBeside] = useState(0);
   const total = cards.length;
-  // How many fitted the last time one too many was tried, and at what height
-  // of the comments: cards of uneven height must not flip back and forth.
-  const capRef = useRef<{ height: number; count: number } | null>(null);
+  // How many fitted the last time one too many was tried, at what height of
+  // the comments and width of the column: cards of uneven height must not
+  // flip back and forth.
+  const capRef = useRef<{
+    height: number;
+    width: number;
+    count: number;
+  } | null>(null);
 
   useLayoutEffect(() => {
     const mainEl = mainRef.current;
@@ -57,10 +69,17 @@ export default function TheaterRelated({
           height: r.height,
         })),
         total,
-        cap: cap && cap.height === mainBox.height ? cap.count : null,
+        cap:
+          cap && cap.height === mainBox.height && cap.width === listBox.width
+            ? cap.count
+            : null,
       });
       if (next < shown.length) {
-        capRef.current = { height: mainBox.height, count: next };
+        capRef.current = {
+          height: mainBox.height,
+          width: listBox.width,
+          count: next,
+        };
       }
       setBeside(next);
     };
@@ -69,20 +88,27 @@ export default function TheaterRelated({
     ro.observe(mainEl);
     ro.observe(side);
     return () => ro.disconnect();
-  }, [total]);
+  }, [total, columns]);
 
   const rest = cards.slice(beside);
   return (
     <>
       <div
         style={metaSplitStyle(split)}
-        className={`grid items-start gap-4 ${META_SPLIT_COLUMNS} lg:gap-x-0`}
+        className={
+          columns
+            ? `grid items-start gap-4 ${META_SPLIT_COLUMNS} lg:gap-x-0`
+            : "grid"
+        }
       >
         <div ref={mainRef} className="min-w-0">
           {main}
         </div>
-        <div className="hidden lg:block" aria-hidden />
-        <div ref={sideRef} className="hidden min-w-0 lg:block">
+        <div className={columns ? "hidden lg:block" : "hidden"} aria-hidden />
+        <div
+          ref={sideRef}
+          className={columns ? "hidden min-w-0 lg:block" : "hidden"}
+        >
           {/* Kept while empty (invisible) so the room for cards is known. */}
           <h3
             aria-hidden={beside === 0 ? true : undefined}

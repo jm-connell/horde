@@ -45,7 +45,8 @@ export default function WatchInfoPanels({
   chatInline?: ReactNode;
   /** Brings back a hidden live chat, in the Description row. */
   chatToggle?: ReactNode;
-  /** Lays the comments out with what follows them (theater's related column). */
+  /** Lays the comments out with what follows them (theater's related
+   * column); given in every layout, so the comments keep their place. */
   commentsRow?: (comments: ReactNode) => ReactNode;
 }) {
   const { can } = useAuth();
