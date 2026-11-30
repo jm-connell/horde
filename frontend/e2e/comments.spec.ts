@@ -600,3 +600,39 @@ test("theater: related videos sit beside the comments, then across the width", a
   // The comments no longer span the page.
   expect(comments.width).toBeLessThan(1440 * 0.75);
 });
+
+test("related videos keep loading more after the page switches to theater", async ({
+  page,
+}) => {
+  // Review finding: the list's "load more" watched the element it first saw,
+  // and the theater layout puts the end of the list somewhere else.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const id = await videoId(page, "Cedar Notes");
+  const list = await (await page.request.get("/api/videos?limit=500")).json();
+  const base = list.items[0];
+  const offsets: number[] = [];
+  await page.route(new RegExp(`/api/videos/${id}/related\\?`), (route) => {
+    const offset = Number(
+      new URL(route.request().url()).searchParams.get("offset")
+    );
+    offsets.push(offset);
+    route.fulfill({
+      json: Array.from({ length: 8 }, (_, i) => ({
+        ...base,
+        id: 90_000 + offset + i,
+        title: `Related ${offset + i}`,
+      })),
+    });
+  });
+  await page.goto(`/watch/${id}`);
+  await expect(
+    page.getByText("Related 0", { exact: true }).first()
+  ).toBeVisible();
+  await page.waitForTimeout(500);
+  const before = offsets.length;
+  await page.locator("body").press("t");
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight)
+  );
+  await expect.poll(() => offsets.length).toBeGreaterThan(before);
+});
