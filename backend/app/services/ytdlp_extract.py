@@ -559,6 +559,13 @@ def entry_live_status(entry: dict[str, Any]) -> str | None:
     return None
 
 
+def _count_or_none(value: Any) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except TypeError, ValueError:
+        return None
+
+
 def _map_flat_video_entry(entry: dict[str, Any]) -> dict[str, Any] | None:
     """Normalize a flat yt-dlp playlist entry into catalog/feed fields."""
     if not isinstance(entry, dict):
@@ -607,6 +614,8 @@ def _map_flat_video_entry(entry: dict[str, Any]) -> dict[str, Any] | None:
         "channel": str(channel) if channel else None,
         "channel_url": str(channel_url) if channel_url else None,
         "live_status": entry_live_status(entry),
+        # "1,234 watching" on a broadcast live now.
+        "concurrent_view_count": _count_or_none(entry.get("concurrent_view_count")),
     }
 
 

@@ -22,6 +22,14 @@ const liveNow = {
   in_library: false,
   live_status: "is_live",
 };
+/** A second broadcast at the same time (a tournament's other stage). */
+const liveToo = {
+  id: "livenow0002",
+  url: "https://www.youtube.com/watch?v=livenow0002",
+  title: "Second kiln, same night",
+  in_library: false,
+  live_status: "is_live",
+};
 const pastStream = {
   id: "paststream1",
   url: "https://www.youtube.com/watch?v=paststream1",
@@ -49,23 +57,30 @@ async function stubYoutubeChannel(page: Page) {
       json: {
         channel: "Kiln",
         channel_url: CHANNEL_URL,
-        entries: tab === "streams" ? [liveNow, pastStream] : [upload],
+        // The second broadcast is listed after the past stream, and the
+        // uploads catalog has a stale row of it: both must still lead, once.
+        entries:
+          tab === "streams"
+            ? [liveNow, pastStream, liveToo]
+            : [upload, { ...liveToo, live_status: null }],
         has_more: false,
       },
     });
   });
+  const broadcast = (entry: typeof liveNow, viewers: number) => ({
+    channel_url: "https://youtube.com/@kiln",
+    channel_name: "Kiln",
+    video_id: entry.id,
+    title: entry.title,
+    thumbnail_url: `https://i.ytimg.com/vi/${entry.id}/hqdefault_live.jpg`,
+    watch_url: entry.url,
+    viewers,
+  });
   await page.route(/\/api\/live\/channel\?/, async (route) => {
     await route.fulfill({
       json: {
-        live: {
-          channel_url: "https://youtube.com/@kiln",
-          channel_name: "Kiln",
-          video_id: liveNow.id,
-          title: liveNow.title,
-          thumbnail_url: `https://i.ytimg.com/vi/${liveNow.id}/hqdefault_live.jpg`,
-          watch_url: liveNow.url,
-          viewers: 1234,
-        },
+        live: broadcast(liveNow, 1234),
+        broadcasts: [broadcast(liveNow, 1234), broadcast(liveToo, 567)],
       },
     });
   });
@@ -74,7 +89,7 @@ async function stubYoutubeChannel(page: Page) {
   );
 }
 
-test("a live channel leads with its broadcast and lists its streams", async ({
+test("a live channel leads with its broadcasts and lists its streams", async ({
   page,
 }) => {
   await stubYoutubeChannel(page);
@@ -88,6 +103,11 @@ test("a live channel leads with its broadcast and lists its streams", async ({
   await expect(
     cards.first().getByRole("button", { name: "Download" })
   ).toHaveCount(0);
+  // Both broadcasts lead the uploads, each with its own viewers, once each.
+  await expect(cards.nth(1)).toContainText(liveToo.title);
+  await expect(cards.nth(1)).toContainText("Live now");
+  await expect(cards.nth(1)).toContainText("567 watching");
+  await expect(feedCard(page, liveToo.title)).toHaveCount(1);
   await expect(feedCard(page, upload.title)).toBeVisible();
 
   await page.getByRole("button", { name: "Live", exact: true }).click();
@@ -96,6 +116,8 @@ test("a live channel leads with its broadcast and lists its streams", async ({
   ).toHaveAttribute("aria-pressed", "true");
   await expect(cards.first()).toContainText(liveNow.title);
   await expect(cards.first()).toContainText("1.2K watching");
+  await expect(cards.nth(1)).toContainText(liveToo.title);
+  await expect(cards.nth(1)).toContainText("567 watching");
   await expect(feedCard(page, upload.title)).toHaveCount(0);
   const past = feedCard(page, pastStream.title);
   await expect(past).toContainText("3:05:00");

@@ -4218,8 +4218,16 @@
         "type": "object"
       },
       "ChannelLiveResponse": {
-        "description": "The broadcast a channel is live with right now, or ``live: null``.",
+        "description": "The broadcasts a channel is live with right now (``live: null`` when none).\n\n``live`` is the one its ``/live`` page plays; ``broadcasts`` lists every one\nlive at the same time (a tournament on several stages), that one first.",
         "properties": {
+          "broadcasts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LiveChannelRead"
+            },
+            "title": "Broadcasts",
+            "type": "array"
+          },
           "live": {
             "anyOf": [
               {
@@ -23157,7 +23165,7 @@
     },
     "/api/live/channel": {
       "get": {
-        "description": "Whether one channel is live right now (for its channel page).\n\nAnswered from the background checks when they are recent (followed\nchannels), otherwise by reading the channel's ``/live`` page once. Nothing\nis fetched while live checks are off (``HORDE_LIVE_POLL_SEC=0``) or paused\nafter YouTube rate-limited them.",
+        "description": "Whether one channel is live right now, and with which broadcasts (for its\nchannel page).\n\nAnswered from the background checks when they are recent (followed\nchannels), otherwise by reading the channel's ``/live`` page once. A live\nchannel's other broadcasts come from its Live tab, the cached read the\nchannel page's own Live tab makes. Nothing is fetched while live checks are\noff (``HORDE_LIVE_POLL_SEC=0``) or paused after YouTube pushed back.",
         "operationId": "channel_live_api_live_channel_get",
         "parameters": [
           {
