@@ -1063,7 +1063,8 @@ class RecCategory(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True, ondelete="CASCADE")
     name: str
-    #: llm | keywords (a chat model's name replaces one made from title words).
+    #: llm | keywords (a chat model's name replaces one made from tags and
+    #: title words; ``category_store._renames`` says when a name changes).
     named_by: str = "keywords"
     #: recent | throwback
     era: str = "recent"
