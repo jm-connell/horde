@@ -1,14 +1,9 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type Ref,
-} from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { Link } from "react-router-dom";
 import ChaptersList from "./ChaptersList";
 import Collapse from "./Collapse";
 import LinkifiedText from "./LinkifiedText";
+import { META_SPLIT_COLUMNS, metaSplitStyle } from "./metaSplit";
 import OverlayScrollThumb from "./OverlayScrollThumb";
 import ResizeHandle from "./ResizeHandle";
 import { remPx, useAnimatedClipHeight } from "../hooks/useAnimatedClipHeight";
@@ -233,13 +228,7 @@ export default function WatchMeta({
     const next = (start * total + delta) / total;
     return Math.round(Math.min(Math.max(next, min), max) * 1000) / 1000;
   };
-  const splitStyle =
-    split != null && !isMobile
-      ? ({
-          "--meta-desc": `${split}fr`,
-          "--meta-ch": `${1 - split}fr`,
-        } as CSSProperties)
-      : undefined;
+  const splitStyle = isMobile ? undefined : metaSplitStyle(split);
 
   useAnimatedClipHeight(clipRef, boxExpanded, collapsedRem, descriptionBody);
 
@@ -465,7 +454,7 @@ export default function WatchMeta({
       className={
         metaSideBySide
           ? // The middle 1rem column is the gutter, holding the split handle.
-            "grid items-start gap-4 lg:grid-cols-[minmax(0,var(--meta-desc,1.75fr))_1rem_minmax(12rem,var(--meta-ch,0.85fr))] lg:gap-x-0"
+            `grid items-start gap-4 ${META_SPLIT_COLUMNS} lg:gap-x-0`
           : undefined
       }
     >

@@ -207,7 +207,11 @@ the player first with metadata and a related-videos sidebar beside it on wide
 screens and below it on narrow ones. Spacing is a 4px rhythm, mostly 8px
 (`gap-2`) inside components and 12–16px between them; panels pad 16–20px.
 
-Theater mode widens the player to the viewport; the mini player docks bottom
+Theater mode widens the player to the viewport. Under it, "More like this"
+fills the chapters' column beside the comments (same split as description and
+chapters) for as far down as the comments reach, then runs across the full
+width under them. The description, chapters and comments boxes all scroll
+with the overlay accent thumb, never a native scrollbar. The mini player docks bottom
 right and the play queue docks beside it. A quiet footer (centred
 `text-muted` links) closes every
 page: pinned to the bottom of short pages, set off by an `ink-800` hairline. Respect `env(safe-area-inset-*)` for

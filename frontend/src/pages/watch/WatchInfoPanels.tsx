@@ -31,6 +31,7 @@ export default function WatchInfoPanels({
   columnBounded,
   onVideoUpdated,
   chatInline,
+  commentsRow,
 }: {
   source: WatchSource;
   ai: WatchAi;
@@ -41,6 +42,8 @@ export default function WatchInfoPanels({
   onVideoUpdated: (video: Video) => void;
   /** Live chat first in the column, above the AI panel (phones, narrow windows). */
   chatInline?: ReactNode;
+  /** Lays the comments out with what follows them (theater's related column). */
+  commentsRow?: (comments: ReactNode) => ReactNode;
 }) {
   const { can } = useAuth();
   // Comments are one switch (Settings → Library → Comments) for everyone.
@@ -60,6 +63,23 @@ export default function WatchInfoPanels({
   // the description side by side there instead of one narrow column hugging
   // the left edge. Narrower screens keep one column at a readable width.
   const sideBySide = !columnBounded && !queueBeside && showAi;
+  const comments = !commentsOn ? null : video ? (
+    <CommentsPanel
+      key={`video-${video.id}`}
+      videoId={video.id}
+      streamYoutubeId={null}
+    />
+  ) : (
+    // A broadcast's talk is in YouTube's live chat, not its comments.
+    source.kind === "stream" &&
+    !source.meta.is_live && (
+      <CommentsPanel
+        key={`stream-${source.url}`}
+        videoId={null}
+        streamYoutubeId={youtubeVideoIdFromUrl(source.url)}
+      />
+    )
+  );
 
   return (
     <div
@@ -130,23 +150,7 @@ export default function WatchInfoPanels({
           onTagError={(msg) => showToast(msg)}
         />
 
-        {!commentsOn ? null : video ? (
-          <CommentsPanel
-            key={`video-${video.id}`}
-            videoId={video.id}
-            streamYoutubeId={null}
-          />
-        ) : (
-          // A broadcast's talk is in YouTube's live chat, not its comments.
-          source.kind === "stream" &&
-          !source.meta.is_live && (
-            <CommentsPanel
-              key={`stream-${source.url}`}
-              videoId={null}
-              streamYoutubeId={youtubeVideoIdFromUrl(source.url)}
-            />
-          )
-        )}
+        {commentsRow ? commentsRow(comments) : comments}
       </div>
 
       {queueBeside && (

@@ -7,6 +7,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import LoadingIndicator from "../components/LoadingIndicator";
+import VideoCard from "../components/VideoCard";
 import {
   usePlaybackActions,
   usePlaybackLayout,
@@ -35,8 +36,10 @@ import StreamActions from "./watch/StreamActions";
 import WatchActions from "./watch/WatchActions";
 import WatchInfoPanels from "./watch/WatchInfoPanels";
 import WatchPlayerSection from "./watch/WatchPlayerSection";
+import TheaterRelated from "./watch/TheaterRelated";
 import {
   RelatedGrid,
+  StreamRelatedCard,
   StreamRelatedGrid,
   WatchSidebar,
 } from "./watch/WatchSidebar";
@@ -234,6 +237,9 @@ export default function Watch() {
     settings.showRelatedVideos &&
     relatedItems.length > 0;
   const queueVisible = queue.length > 0;
+  // Theater: "More like this" beside the comments, under the chapters, then
+  // across the width (the queue, when there is one, has that column).
+  const relatedBeside = isWide && !queueVisible && relatedItems.length > 0;
   // Shown once it has something to show; a library video not yet known to be
   // a stream waits for the server's answer, so other videos never shift.
   const chatShown =
@@ -243,6 +249,17 @@ export default function Watch() {
       ((chat.status === "error" || chat.status === "loading") &&
         chatFor.known));
   const hideChat = () => updateSettings({ showChatReplay: false });
+  const actionsNode = video ? (
+    <WatchActions
+      video={video}
+      actions={actions}
+      isMobile={isMobile}
+      onVideoUpdated={setVideo}
+      onSaveClip={openClip}
+    />
+  ) : openClip ? (
+    <StreamActions onSaveClip={openClip} />
+  ) : null;
   const sideways = chatPlace === "sideways" && (chatShown || chatHidden);
   // Beside the picture the shown chat lives in the player (the portal below),
   // not on the page; hidden, the bar that brings it back leads the column.
@@ -317,18 +334,41 @@ export default function Watch() {
             chatInline={
               chatPlace === "inline" || besidePlayer ? chatNode : undefined
             }
+            commentsRow={
+              relatedBeside
+                ? (comments) => (
+                    <TheaterRelated
+                      main={
+                        <>
+                          {comments}
+                          {actionsNode}
+                        </>
+                      }
+                      cards={
+                        video
+                          ? related.videos.map((v) => (
+                              <VideoCard key={v.id} video={v} />
+                            ))
+                          : relatedItems.map((v) => (
+                              <StreamRelatedCard key={v.key} item={v} />
+                            ))
+                      }
+                      footer={
+                        video ? (
+                          <>
+                            <div ref={related.sentinelRef} className="h-4" />
+                            {related.loadingMore && <LoadingIndicator />}
+                          </>
+                        ) : null
+                      }
+                    />
+                  )
+                : undefined
+            }
           />
-          {video && (
-            <WatchActions
-              video={video}
-              actions={actions}
-              isMobile={isMobile}
-              onVideoUpdated={setVideo}
-              onSaveClip={openClip}
-            />
-          )}
-          {!video && openClip && <StreamActions onSaveClip={openClip} />}
+          {!relatedBeside && actionsNode}
           {!showRelatedRight &&
+            !relatedBeside &&
             relatedItems.length > 0 &&
             (video ? (
               <RelatedGrid related={related} />

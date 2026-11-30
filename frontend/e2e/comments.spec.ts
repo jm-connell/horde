@@ -569,3 +569,34 @@ test("saved comments are kept when comments go off, and can then be deleted", as
   ).json();
   expect(saved.items).toEqual([]);
 });
+
+test("theater: related videos sit beside the comments, then across the width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("horde-e2e-theater")) return;
+    sessionStorage.setItem("horde-e2e-theater", "1");
+    localStorage.setItem(
+      "horde.settings",
+      JSON.stringify({ playbackMode: "theater" })
+    );
+  });
+  await page.goto(`/watch/${await videoId(page, "Cedar Notes")}`);
+  const panel = page.getByRole("region", { name: /Comments/ });
+  await expect(threadsOf(panel)).toHaveCount(10);
+  const beside = page.locator("[data-horde='related-beside'] > *");
+  await expect(beside.first()).toBeVisible();
+  const comments = (await panel.boundingBox())!;
+  const count = await beside.count();
+  for (let i = 0; i < count; i++) {
+    const card = (await beside.nth(i).boundingBox())!;
+    // In the column to the right of the comments, never reaching past them.
+    expect(card.x).toBeGreaterThan(comments.x + comments.width);
+    expect(card.y + card.height).toBeLessThanOrEqual(
+      comments.y + comments.height + 80
+    );
+  }
+  // The comments no longer span the page.
+  expect(comments.width).toBeLessThan(1440 * 0.75);
+});

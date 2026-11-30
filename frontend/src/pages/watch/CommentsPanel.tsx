@@ -5,6 +5,7 @@ import Collapse from "../../components/Collapse";
 import { ChevronIcon, HeartIcon, RefreshIcon } from "../../components/icons";
 import LinkifiedText from "../../components/LinkifiedText";
 import LoadingIndicator from "../../components/LoadingIndicator";
+import OverlayScrollThumb from "../../components/OverlayScrollThumb";
 import { useAuth } from "../../context/AuthContext";
 import { useSettings } from "../../hooks/useSettings";
 import {
@@ -220,6 +221,7 @@ export default function CommentsPanel({
   const [shown, setShown] = useState(PAGE);
   const { can } = useAuth();
   const refresh = useRefreshVideoComments(videoId);
+  const threadsRef = useRef<HTMLDivElement>(null);
 
   // Shown once the server says the video has comments to show (not for a file
   // that never came from YouTube), so the panel never flashes in and out.
@@ -378,33 +380,41 @@ export default function CommentsPanel({
           {note && <p className="mt-2 text-sm text-muted">{note}</p>}
 
           {items.length > 0 && youtubeId && (
-            <div
-              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
-              tabIndex={0}
-              aria-label="Comment threads"
-              className="horde-scrollbar mt-3 max-h-[min(36rem,70vh)] overflow-y-auto rounded-md pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              <ol data-horde="comment-threads" className="space-y-4">
-                {items.slice(0, shown).map((c) => (
-                  <Comment key={c.id} comment={c} youtubeId={youtubeId} />
-                ))}
-              </ol>
-              {expanded &&
-                (canShowMore || canReadMore) &&
-                !loadingLive &&
-                !liveFailed &&
-                !refresh.isPending && (
-                  <MoreOnScroll
-                    onMore={more}
-                    armKey={`${shown}:${items.length}:${limits.length}`}
+            // The same overlay thumb as the description and chapters.
+            <div className="group relative mt-3">
+              <div
+                ref={threadsRef}
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
+                tabIndex={0}
+                aria-label="Comment threads"
+                className="horde-meta-scrollbar max-h-[min(36rem,70vh)] overflow-y-auto rounded-md pr-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                <ol data-horde="comment-threads" className="space-y-4">
+                  {items.slice(0, shown).map((c) => (
+                    <Comment key={c.id} comment={c} youtubeId={youtubeId} />
+                  ))}
+                </ol>
+                {expanded &&
+                  (canShowMore || canReadMore) &&
+                  !loadingLive &&
+                  !liveFailed &&
+                  !refresh.isPending && (
+                    <MoreOnScroll
+                      onMore={more}
+                      armKey={`${shown}:${items.length}:${limits.length}`}
+                    />
+                  )}
+                {loadingLive && (
+                  <LoadingIndicator
+                    label="Loading more comments"
+                    className="py-3"
                   />
                 )}
-              {loadingLive && (
-                <LoadingIndicator
-                  label="Loading more comments"
-                  className="py-3"
-                />
-              )}
+              </div>
+              <OverlayScrollThumb
+                scrollRef={threadsRef}
+                revision={`${expanded}-${shown}-${items.length}`}
+              />
             </div>
           )}
 
