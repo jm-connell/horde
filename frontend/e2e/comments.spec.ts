@@ -636,3 +636,36 @@ test("related videos keep loading more after the page switches to theater", asyn
   );
   await expect.poll(() => offsets.length).toBeGreaterThan(before);
 });
+
+test("a half-typed edit survives turning theater on and off", async ({
+  page,
+}) => {
+  // Review finding: theater moved the actions beside the related videos, a
+  // new place in the page, so an open edit started over from the saved title.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const list = await (await page.request.get("/api/videos?limit=500")).json();
+  const base = list.items[0];
+  await page.route(/\/api\/videos\/\d+\/related\?/, (route) =>
+    route.fulfill({
+      json: Array.from({ length: 4 }, (_, i) => ({
+        ...base,
+        id: 90_000 + i,
+        title: `Related ${i}`,
+      })),
+    })
+  );
+  await page.goto(`/watch/${await videoId(page, "Cedar Notes")}`);
+  await page.getByTitle("More actions").click();
+  await page.getByRole("menuitem", { name: "Edit details" }).click();
+  const title = page.getByLabel("Title", { exact: true });
+  await title.fill("Cedar Notes, retitled");
+  await title.blur();
+
+  const beside = page.locator("[data-horde='related-beside']");
+  await page.locator("body").press("t");
+  await expect(beside).toBeVisible();
+  await expect(title).toHaveValue("Cedar Notes, retitled");
+  await page.locator("body").press("t");
+  await expect(beside).toBeHidden();
+  await expect(title).toHaveValue("Cedar Notes, retitled");
+});

@@ -337,13 +337,15 @@ export default function Watch() {
             chatInline={chatPlace === "inline" ? chatNode : undefined}
             chatToggle={chatPlace === "sidebar" ? null : showChatButton}
             commentsRow={(comments) =>
-              !comments && !relatedBeside ? null : (
+              !comments && !relatedBeside && !actionsNode ? null : (
                 <TheaterRelated
                   columns={relatedBeside}
                   main={
                     <>
                       {comments}
-                      {relatedBeside ? actionsNode : null}
+                      {/* Here in every layout: moved, an open edit would
+                          start over. */}
+                      {actionsNode}
                     </>
                   }
                   cards={
@@ -369,7 +371,6 @@ export default function Watch() {
               )
             }
           />
-          {!relatedBeside && actionsNode}
           {!showRelatedRight &&
             !relatedBeside &&
             relatedItems.length > 0 &&
