@@ -109,22 +109,26 @@ def _is_translated(track: Any) -> bool:
 
 
 def drop_translated_captions(info: dict[str, Any]) -> None:
-    """Keep a language's own automatic captions over machine translations of it.
+    """Keep only a language's own automatic captions, never machine translations.
 
     A video with dubbed audio tracks has speech-recognition captions for each
     dub, and YouTube offers every one of them translated into every language.
     yt-dlp takes the last track listed for a language, so "en" for an English
     video became its Spanish dub translated back to English: wrong words, and
-    a request YouTube rate limits (429) almost at once.
+    a request YouTube rate limits (429) almost at once. Some English videos
+    have captions for every dub and none for their own audio; their "en" is
+    translations only, which YouTube refuses every time, so the language goes.
     """
     captions = info.get("automatic_captions")
     if not isinstance(captions, dict):
         return
-    for lang, tracks in captions.items():
+    for lang, tracks in list(captions.items()):
         if not isinstance(tracks, list):
             continue
         own = [t for t in tracks if not _is_translated(t)]
-        if own and len(own) != len(tracks):
+        if not own:
+            del captions[lang]
+        elif len(own) != len(tracks):
             captions[lang] = own
 
 

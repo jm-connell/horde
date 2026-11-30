@@ -220,13 +220,10 @@ def test_a_dubbed_video_keeps_its_own_captions_not_a_translated_dub():
     info = {
         "automatic_captions": {
             "en": [_track("en"), _track("fr", "en"), _track("es", "en")],
-            # No captions of its own: the translations are all there is.
-            "de": [_track("en", "de"), _track("es", "de")],
         }
     }
     drop_translated_captions(info)
     assert info["automatic_captions"]["en"] == [_track("en")]
-    assert len(info["automatic_captions"]["de"]) == 2
 
     class FakeYdl:
         def extract_info(self, url, download, process):
@@ -239,3 +236,33 @@ def test_a_dubbed_video_keeps_its_own_captions_not_a_translated_dub():
 
     picked = download_with_subtitles(FakeYdl(), "https://youtu.be/x")["picked"]
     assert "tlang" not in picked
+
+
+def test_a_language_with_only_translated_captions_is_dropped():
+    """An English video whose 19 dubs have captions and its own audio none
+    (YouTube's player lists no English track) offers "en" only as the dubs
+    translated back, which YouTube answers with 429 every time: Ask paused
+    every channel for hours on each such video. It has no English captions."""
+    from app.services.downloads.subtitles import (
+        download_with_subtitles,
+        drop_translated_captions,
+    )
+
+    info = {
+        "automatic_captions": {
+            "en": [_track("es-US", "en"), _track("hi", "en")],
+            "es-US-orig": [_track("es-US")],
+            "de": [_track("es-US", "de")],
+        }
+    }
+    drop_translated_captions(info)
+    assert info["automatic_captions"] == {"es-US-orig": [_track("es-US")]}
+
+    class FakeYdl:
+        def extract_info(self, url, download, process):
+            return {"automatic_captions": {"en": [_track("es-US", "en")]}}
+
+        def process_ie_result(self, info, download):
+            return {"langs": sorted(info["automatic_captions"])}
+
+    assert download_with_subtitles(FakeYdl(), "https://youtu.be/x")["langs"] == []
