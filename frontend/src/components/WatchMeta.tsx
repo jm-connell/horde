@@ -253,19 +253,26 @@ export default function WatchMeta({
   const showAiChapterChrome = chapters.length > 0 && chaptersSource === "ai";
 
   if (!showDescriptionPanel && chapters.length === 0 && !showGenerateHeader) {
+    // Nothing to describe, but the row may still hold a control (Show live chat).
+    const extraRow = headerExtra ? (
+      <div className="flex justify-end py-2">{headerExtra}</div>
+    ) : null;
     if (!settings.showDescription && notes) {
       return (
-        <div className="ui-panel rounded-xl border border-accent/30 bg-accent/5 p-4 ring-1 ring-ink-700">
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-accent">
-            Your notes
-          </h3>
-          <p className="whitespace-pre-wrap text-sm text-gray-300">
-            <LinkifiedText text={notes} />
-          </p>
-        </div>
+        <>
+          {extraRow}
+          <div className="ui-panel rounded-xl border border-accent/30 bg-accent/5 p-4 ring-1 ring-ink-700">
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-accent">
+              Your notes
+            </h3>
+            <p className="whitespace-pre-wrap text-sm text-gray-300">
+              <LinkifiedText text={notes} />
+            </p>
+          </div>
+        </>
       );
     }
-    return null;
+    return extraRow;
   }
 
   const tagItems = [

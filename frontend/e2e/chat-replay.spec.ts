@@ -465,6 +465,41 @@ test("theater: a hidden chat's button sits small under the video", async ({
   await expect(chatRegion(page)).toBeVisible();
 });
 
+test("narrow window: a hidden chat comes back on a video with nothing to describe", async ({
+  page,
+}) => {
+  // Review finding: the button lived in the Description row, which a video
+  // with no description, tags, notes or chapters does not draw.
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const id = await libraryId(page, "Cedar Notes");
+  await page.route(new RegExp(`/api/videos/${id}$`), async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        live_status: "was_live",
+        description: null,
+        tags: [],
+        ai_tags: [],
+        user_tags: [],
+        notes: null,
+      },
+    });
+  });
+  await mockChat(page);
+  await page.goto(`/watch/${id}`);
+  await chatRegion(page).getByRole("button", { name: "Hide" }).click();
+  await expect(chatRegion(page)).toHaveCount(0);
+  const show = page
+    .getByRole("button", { name: "Show live chat" })
+    .filter({ hasText: "Show live chat" });
+  await expect(show).toBeVisible();
+  await show.click();
+  await expect(chatRegion(page)).toBeVisible();
+});
+
 test("the mini player has no chat arrow", async ({ page }) => {
   await theater(page);
   await openCedar(page);
