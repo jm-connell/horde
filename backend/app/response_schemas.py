@@ -369,6 +369,13 @@ class ExtractFailure(BaseModel):
     at: str
     target: str | None = None
     url: str | None = None
+    #: The video's title and channel: what Horde has stored for its YouTube id
+    #: (library, Ask, channel video lists, Recommended), else what the caller passed.
+    title: str | None = None
+    channel: str | None = None
+    #: ISO UTC time the paused YouTube work resumes, for a rate limit, bot check or
+    #: PO token failure; None when nothing is paused.
+    retry_at: str | None = None
 
 
 class HealthYoutube(BaseModel):

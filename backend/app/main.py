@@ -391,7 +391,8 @@ def ready(request: Request):
 
 
 def build_health_payload(app_: FastAPI) -> dict[str, Any]:
-    """Everything ``GET /api/health`` returns, built from memory plus three COUNTs.
+    """Everything ``GET /api/health`` returns, built from memory plus three COUNTs
+    (and, after a failed YouTube request, a few indexed lookups of that video).
 
     Kept in one function so a caller can trim or wrap it (the unauthenticated view
     shows less than the signed-in one).
@@ -466,6 +467,7 @@ def build_health_payload(app_: FastAPI) -> dict[str, Any]:
             queue_depth,
         )
         from .services.channel_catalog import get_runtime_status
+        from .services.extract_failure import describe as describe_extract_failure
         from .services.ytdlp_common import (
             cookie_configured,
             get_last_extract_failure,
@@ -485,6 +487,8 @@ def build_health_payload(app_: FastAPI) -> dict[str, Any]:
         cat = get_runtime_status()
         catalog_queue_depth = int(cat.get("queue_depth") or 0)
         catalog_indexing = bool(cat.get("running"))
+        if last_extract:
+            last_extract = describe_extract_failure(ctx, last_extract)
     except Exception:
         logger.debug("worker status unavailable for health", exc_info=True)
 

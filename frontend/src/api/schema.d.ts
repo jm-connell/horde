@@ -7028,12 +7028,18 @@ export interface components {
         ExtractFailure: {
             /** At */
             at: string;
+            /** Channel */
+            channel?: string | null;
             /** Kind */
             kind: string;
             /** Message */
             message: string;
+            /** Retry At */
+            retry_at?: string | null;
             /** Target */
             target?: string | null;
+            /** Title */
+            title?: string | null;
             /** Url */
             url?: string | null;
         };

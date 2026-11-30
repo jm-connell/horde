@@ -587,6 +587,11 @@ def record_extract_failure(
         payload["target"] = target
     if url:
         payload["url"] = str(url).strip()[:500]
+    # What the caller knew; /api/health prefers what the library knows by then.
+    if title:
+        payload["title"] = str(title).strip()[:300]
+    if channel:
+        payload["channel"] = str(channel).strip()[:200]
     with _last_extract_failure_lock:
         _last_extract_failure = payload
 

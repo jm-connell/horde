@@ -6866,6 +6866,17 @@
             "title": "At",
             "type": "string"
           },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -6873,6 +6884,17 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
           },
           "target": {
             "anyOf": [
@@ -6884,6 +6906,17 @@
               }
             ],
             "title": "Target"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           },
           "url": {
             "anyOf": [

@@ -155,6 +155,7 @@ export type AiProcessResult = S["AiProcessResult"];
 export type DuplicateGroup = S["DuplicateGroupRead"];
 export type ImportScanResult = S["ScanResult"];
 export type HealthStats = S["HealthFull"];
+export type ExtractFailure = S["ExtractFailure"];
 export type UpdateCheck = S["UpdateCheckRead"];
 export type NotificationsConfig = S["NotificationsRead"];
 export type NotificationTarget = S["NotificationTargetRead"];

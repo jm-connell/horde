@@ -108,6 +108,8 @@ def health(payload: dict[str, Any]) -> dict[str, Any]:
                 "message": EXTRACT_ERROR,
                 "target": None,
                 "url": None,
+                "title": None,
+                "channel": None,
             },
         }
     if trimmed.get("storage_warning"):
