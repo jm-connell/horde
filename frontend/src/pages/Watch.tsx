@@ -262,16 +262,19 @@ export default function Watch() {
   ) : null;
   const sideways = chatPlace === "sideways" && (chatShown || chatHidden);
   // Beside the picture the shown chat lives in the player (the portal below),
-  // not on the page; hidden, the bar that brings it back leads the column.
+  // not on the page.
   const besidePlayer = chatPlace === "beside-player";
-  const chatNode = sideways ? null : chatShown ? (
-    besidePlayer ? null : (
+  const chatNode =
+    chatShown && !sideways && !besidePlayer ? (
       <ChatReplayPanel chat={chat} variant={chatPlace} onHide={hideChat} />
-    )
-  ) : chatHidden ? (
-    <ShowChatBar onShow={showChat} />
-  ) : null;
-  const chatInSidebar = chatPlace === "sidebar" && chatNode != null;
+    ) : null;
+  // Hidden, a small button brings it back: at the top of the sidebar where
+  // the chat sits there, else in the Description row under the video.
+  const showChatButton =
+    chatHidden && !sideways ? <ShowChatBar onShow={showChat} /> : null;
+  const sidebarChat =
+    chatPlace === "sidebar" ? (chatNode ?? showChatButton) : null;
+  const chatInSidebar = sidebarChat != null;
   const sidebarShown = showRelatedRight || chatInSidebar;
   // Theater puts the player full-bleed, so the column only holds the details
   // under it: keep it at a readable width, centred under the video.
@@ -331,9 +334,8 @@ export default function Watch() {
             sidebarShown={sidebarShown}
             columnBounded={sidebarShown || isWide}
             onVideoUpdated={setVideo}
-            chatInline={
-              chatPlace === "inline" || besidePlayer ? chatNode : undefined
-            }
+            chatInline={chatPlace === "inline" ? chatNode : undefined}
+            chatToggle={chatPlace === "sidebar" ? null : showChatButton}
             commentsRow={
               relatedBeside
                 ? (comments) => (
@@ -379,7 +381,7 @@ export default function Watch() {
 
         {sidebarShown && (
           <WatchSidebar
-            chat={chatInSidebar ? chatNode : undefined}
+            chat={sidebarChat ?? undefined}
             items={showRelatedRight ? relatedItems : []}
             sentinelRef={video ? related.sentinelRef : undefined}
             loadingMore={video ? related.loadingMore : false}

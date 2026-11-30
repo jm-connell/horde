@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
 import ChaptersList from "./ChaptersList";
 import Collapse from "./Collapse";
@@ -68,6 +68,8 @@ export type WatchMetaProps = {
     /** When false, hide the header Generate control (auto-on-download). */
     showGenerate?: boolean;
   } | null;
+  /** At the end of the Description row (the button that brings back a hidden live chat). */
+  headerExtra?: ReactNode;
 };
 
 function DescriptionBoxToggle({
@@ -155,6 +157,7 @@ export default function WatchMeta({
   onTagError,
   chaptersSource = null,
   chapterGenerate = null,
+  headerExtra = null,
 }: WatchMetaProps) {
   const [settings, updateSettings] = useSettings();
   const [extrasOpen, setExtrasOpen] = useState(false);
@@ -566,7 +569,9 @@ export default function WatchMeta({
   );
 
   const headerRow =
-    showDescriptionText || (showChapterActions && !actionsOverList) ? (
+    showDescriptionText ||
+    (showChapterActions && !actionsOverList) ||
+    headerExtra ? (
       <div>
         <div
           className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 ${
@@ -591,6 +596,7 @@ export default function WatchMeta({
               </span>
             </button>
           )}
+          {headerExtra}
           {!actionsOverList && chapterActions}
         </div>
         {!actionsOverList && chapterError}

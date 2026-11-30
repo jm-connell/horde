@@ -31,6 +31,7 @@ export default function WatchInfoPanels({
   columnBounded,
   onVideoUpdated,
   chatInline,
+  chatToggle,
   commentsRow,
 }: {
   source: WatchSource;
@@ -42,6 +43,8 @@ export default function WatchInfoPanels({
   onVideoUpdated: (video: Video) => void;
   /** Live chat first in the column, above the AI panel (phones, narrow windows). */
   chatInline?: ReactNode;
+  /** Brings back a hidden live chat, in the Description row. */
+  chatToggle?: ReactNode;
   /** Lays the comments out with what follows them (theater's related column). */
   commentsRow?: (comments: ReactNode) => ReactNode;
 }) {
@@ -148,6 +151,7 @@ export default function WatchInfoPanels({
               : undefined
           }
           onTagError={(msg) => showToast(msg)}
+          headerExtra={chatToggle}
         />
 
         {commentsRow ? commentsRow(comments) : comments}
