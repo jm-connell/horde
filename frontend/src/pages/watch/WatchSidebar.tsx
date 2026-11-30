@@ -144,9 +144,53 @@ export function RelatedGrid({ related }: { related: RelatedFeed }) {
   );
 }
 
+/** One "More like this" card for a stream, as the grids under the video show it. */
+export function StreamRelatedCard({ item: v }: { item: RelatedItem }) {
+  const warmup = useStreamWarmup();
+  return (
+    <Link
+      to={v.href}
+      {...warmup(v.href)}
+      data-horde="related-item"
+      className="group block min-w-0 rounded-lg transition-colors hover:bg-ink-800"
+    >
+      <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-ink-800">
+        {v.queueEntry && <QueueButton entry={v.queueEntry} />}
+        {v.thumb ? (
+          <img
+            decoding="async"
+            src={v.thumb}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-muted">
+            <PlayIcon className="text-xl" />
+          </div>
+        )}
+      </div>
+      <div className="min-w-0 px-0.5 py-1.5">
+        <p className="line-clamp-2 text-sm font-medium text-gray-200 group-hover:text-accent">
+          {v.title}
+        </p>
+        {v.channel && (
+          <p className="mt-0.5 truncate text-xs text-muted">{v.channel}</p>
+        )}
+        <p className="mt-0.5 flex items-center gap-2 text-xs text-muted">
+          {v.durationSec != null && (
+            <span>{formatDuration(v.durationSec)}</span>
+          )}
+          {v.live && <LiveNowLabel />}
+          {v.downloaded && <DownloadedBadge />}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
 /** "More like this" for a stream, as a grid under the video when there is no sidebar. */
 export function StreamRelatedGrid({ items }: { items: RelatedItem[] }) {
-  const warmup = useStreamWarmup();
   return (
     <div className="mt-6">
       <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
@@ -154,47 +198,7 @@ export function StreamRelatedGrid({ items }: { items: RelatedItem[] }) {
       </h3>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
         {items.map((v) => (
-          <Link
-            key={v.key}
-            to={v.href}
-            {...warmup(v.href)}
-            data-horde="related-item"
-            className="group block min-w-0 rounded-lg transition-colors hover:bg-ink-800"
-          >
-            <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-ink-800">
-              {v.queueEntry && <QueueButton entry={v.queueEntry} />}
-              {v.thumb ? (
-                <img
-                  decoding="async"
-                  src={v.thumb}
-                  alt=""
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-muted">
-                  <PlayIcon className="text-xl" />
-                </div>
-              )}
-            </div>
-            <div className="min-w-0 px-0.5 py-1.5">
-              <p className="line-clamp-2 text-sm font-medium text-gray-200 group-hover:text-accent">
-                {v.title}
-              </p>
-              {v.channel && (
-                <p className="mt-0.5 truncate text-xs text-muted">
-                  {v.channel}
-                </p>
-              )}
-              <p className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-                {v.durationSec != null && (
-                  <span>{formatDuration(v.durationSec)}</span>
-                )}
-                {v.live && <LiveNowLabel />}
-                {v.downloaded && <DownloadedBadge />}
-              </p>
-            </div>
-          </Link>
+          <StreamRelatedCard key={v.key} item={v} />
         ))}
       </div>
     </div>

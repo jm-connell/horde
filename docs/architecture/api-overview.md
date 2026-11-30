@@ -134,7 +134,7 @@ The web UI asks for 500 rows at a time and keeps following the cursor, painting 
 | `wiki_available`                                                  | MkDocs static tree present                                                                                                      |
 | `downloads`                                                       | `{ active, paused, held_code, held_reason }` — pause from in-memory queue + `download_queue_paused`; the hold is set while jobs wait for disk space, and `status` is then `warning` |
 | `workers`                                                         | `{ ai_queue_depth, ai_running, catalog_queue_depth, catalog_indexing }`                                                         |
-| `youtube`                                                         | `{ cookies_configured, last_extract_failure }` — last classified extract error (kind, message, optional video/channel `target`) |
+| `youtube`                                                         | `{ cookies_configured, last_extract_failure }` — last classified extract error (kind, message, optional video/channel `target` and `url`, the video's `title` and `channel` from what Horde has stored for it, and `retry_at`: when paused YouTube work resumes after a rate limit, bot check or PO token failure, else null) |
 
 Settings → System → Status renders this snapshot. Full AI model detail remains on `GET /api/ai/status`.
 

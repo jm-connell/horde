@@ -2296,12 +2296,14 @@ export interface paths {
         };
         /**
          * Channel Live
-         * @description Whether one channel is live right now (for its channel page).
+         * @description Whether one channel is live right now, and with which broadcasts (for its
+         *     channel page).
          *
          *     Answered from the background checks when they are recent (followed
-         *     channels), otherwise by reading the channel's ``/live`` page once. Nothing
-         *     is fetched while live checks are off (``HORDE_LIVE_POLL_SEC=0``) or paused
-         *     after YouTube rate-limited them.
+         *     channels), otherwise by reading the channel's ``/live`` page once. A live
+         *     channel's other broadcasts come from its Live tab, the cached read the
+         *     channel page's own Live tab makes. Nothing is fetched while live checks are
+         *     off (``HORDE_LIVE_POLL_SEC=0``) or paused after YouTube pushed back.
          */
         get: operations["channel_live_api_live_channel_get"];
         put?: never;
@@ -6140,9 +6142,17 @@ export interface components {
         };
         /**
          * ChannelLiveResponse
-         * @description The broadcast a channel is live with right now, or ``live: null``.
+         * @description The broadcasts a channel is live with right now (``live: null`` when none).
+         *
+         *     ``live`` is the one its ``/live`` page plays; ``broadcasts`` lists every one
+         *     live at the same time (a tournament on several stages), that one first.
          */
         ChannelLiveResponse: {
+            /**
+             * Broadcasts
+             * @default []
+             */
+            broadcasts: components["schemas"]["LiveChannelRead"][];
             live?: components["schemas"]["LiveChannelRead"] | null;
         };
         /** ChannelRename */
@@ -7028,12 +7038,18 @@ export interface components {
         ExtractFailure: {
             /** At */
             at: string;
+            /** Channel */
+            channel?: string | null;
             /** Kind */
             kind: string;
             /** Message */
             message: string;
+            /** Retry At */
+            retry_at?: string | null;
             /** Target */
             target?: string | null;
+            /** Title */
+            title?: string | null;
             /** Url */
             url?: string | null;
         };

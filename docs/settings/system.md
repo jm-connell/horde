@@ -44,7 +44,7 @@ Health snapshot from `GET /api/health`:
 | Active downloads | Count + **paused** when the download queue is paused, and the reason while downloads wait for disk space |
 | AI queue | Depth (+ running / failed counts, blocked reason) from `workers` |
 | Video list queue | Depth (+ listing) from `workers` |
-| Last extract failure | Kind + video/channel + message from `youtube.last_extract_failure` (when set) |
+| Last extract failure | Kind, the video or channel it targeted (a link, with the video's title and channel under it when Horde knows them) and the message, from `youtube.last_extract_failure` (when set). For a rate limit the message is replaced by a countdown to when Horde's paused YouTube work (comments, chat replay, captions, Recommended, live checks) resumes, then "Retrying now"; with nothing paused it says how long ago it happened. A bot check or PO token failure keeps its message and adds the countdown. Members see the kind and the countdown, not the video |
 | Disk free | Free / total bytes on the media volume |
 
 See [Troubleshooting](../ops/troubleshooting.md) for `error_kind` values and restart recovery.

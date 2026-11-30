@@ -113,6 +113,43 @@ def test_queue_runs_a_new_download_to_a_library_video(init_db, fake):
     assert snap["title"] == "Clip"
 
 
+def test_a_live_broadcast_is_found_under_its_stamped_file_name(
+    init_db, fake, monkeypatch
+):
+    """yt-dlp stamps a live stream's title with the time it reads it and names
+    the file after that title; the gated metadata read gives the runner the
+    title without the stamp. Looking for the file under the plain title found
+    nothing, so the recording ended in "Download produced no file"."""
+    yt_id = "livestream1"
+    url = f"https://www.youtube.com/watch?v={yt_id}"
+    fake.add(
+        url,
+        make_info(
+            yt_id,
+            "CS2 Major Day 3 2026-11-30 12:34",
+            fulltitle="CS2 Major Day 3",
+            uploader="ESL",
+        ),
+    )
+    monkeypatch.setattr(
+        runner,
+        "extract_info_gated",
+        lambda u, *_a, **_k: {**fake.fetch(u), "title": "CS2 Major Day 3"},
+    )
+    job_id = _add_job(init_db, url=url)
+    download_queue.enqueue(job_id)
+    _wait(
+        lambda: _job(init_db, job_id).status in (JobStatus.completed, JobStatus.error),
+        "download to end",
+    )
+    _wait_idle(job_id)
+
+    assert _job(init_db, job_id).status == JobStatus.completed
+    (video,) = _videos(init_db)
+    assert video.title == "CS2 Major Day 3"
+    assert (init_db["downloads"] / video.file_path).is_file()
+
+
 def test_cookie_gate_retries_once_with_cookies(init_db, fake, monkeypatch, tmp_path):
     cookies = tmp_path / "cookies.txt"
     cookies.write_text("# Netscape HTTP Cookie File\n")

@@ -451,8 +451,8 @@ function OnlineLibrary() {
               feedLayout={feed.feedLayout}
               showUndownloaded={settings.showUndownloadedOnChannel}
               tab={feed.channelTab}
-              liveEntry={channelLive.entry}
-              liveViewers={channelLive.live?.viewers}
+              liveEntries={channelLive.entries}
+              liveViewers={channelLive.viewers}
               catalogIndexing={Boolean(catalog.catalogProgress?.indexing)}
               queueDockedBottom={queueDock.dockedBottom}
               directYoutubeSearch={

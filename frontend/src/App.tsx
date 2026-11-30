@@ -46,6 +46,7 @@ import { useSetupGate } from "./hooks/useSettings";
 import { useOfflineQuotaToast } from "./hooks/useOfflineQuotaToast";
 import { useServiceWorkerUpdate } from "./hooks/useServiceWorkerUpdate";
 import RequirePermission from "./components/auth/RequirePermission";
+import { KeepLoginLook } from "./components/auth/LoginLook";
 import CustomCssOffNotice from "./components/CustomCssOffNotice";
 import { AuthGate, AuthProvider, useAuth } from "./context/AuthContext";
 import { createQueryClient } from "./queries/client";
@@ -151,7 +152,7 @@ function AppShell() {
   useServiceWorkerUpdate();
   useOfflineQuotaToast();
   const { ready, completed } = useSetupGate();
-  const { isAdmin } = useAuth();
+  const { isAdmin, offlineAs } = useAuth();
 
   if (!ready) {
     return (
@@ -203,6 +204,9 @@ function AppShell() {
   return (
     <div className="relative flex min-h-full flex-col overflow-x-hidden">
       <BackgroundEffect />
+      {/* An account unlocked with no connection shows preferences the
+          server has not confirmed as its own: not a sign-in to remember. */}
+      {offlineAs === null && <KeepLoginLook />}
       <TopNav />
       <AppRoutes />
       <AppFooter />

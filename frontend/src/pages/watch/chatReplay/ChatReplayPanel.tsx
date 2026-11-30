@@ -360,7 +360,10 @@ export default function ChatReplayPanel({
   );
 }
 
-/** Where the chat would be, while it is hidden: one click brings it back. */
+/**
+ * Brings a hidden chat back: a small button at the top of the sidebar or in
+ * the Description row, or (`vertical`) a strip beside a sideways video.
+ */
 export function ShowChatBar({
   onShow,
   vertical = false,
@@ -372,9 +375,11 @@ export function ShowChatBar({
     <button
       type="button"
       onClick={onShow}
-      className={`${button("secondary", "sm")} ${
-        vertical ? "h-full w-10 [writing-mode:vertical-rl]" : "w-full"
-      } justify-center`}
+      className={
+        vertical
+          ? `${button("secondary", "sm")} h-full w-10 justify-center [writing-mode:vertical-rl]`
+          : `${button("secondary", "xs")} shrink-0`
+      }
     >
       Show live chat
     </button>

@@ -53,6 +53,26 @@ SOURCE_FILES = (
 )
 #: Standard-library parts the server never imports.
 UNUSED_STDLIB = ("test", "idlelib", "turtledemo", "ensurepip", "tkinter")
+#: Files nothing loads at run time. Each one still costs install time: the
+#: Windows installer writes every file twice and antivirus scans each copy
+#: (docs/development/dependencies.md#desktop-app). In site-packages: the test
+#: suites packages carry inside themselves (numpy's is about 700 files) and
+#: type stubs. In the helper's node_modules: source maps and TypeScript
+#: declarations (about 2,500 files). Licence files and READMEs stay.
+SITE_PACKAGES_UNUSED_DIRS = ("tests",)
+SITE_PACKAGES_UNUSED_SUFFIXES = (".pyi",)
+POT_UNUSED_SUFFIXES = (
+    ".js.map",
+    ".cjs.map",
+    ".mjs.map",
+    ".ts.map",
+    ".cts.map",
+    ".mts.map",
+    ".d.ts",
+    ".d.cts",
+    ".d.mts",
+    ".tsbuildinfo",
+)
 #: The helper's build and lint tools. ``deno install`` fetches them with the
 #: rest (about 120 MB), and the helper never loads them at run time.
 POT_DEV_PACKAGES = (
@@ -101,6 +121,17 @@ def run(cmd: list[str | Path]) -> None:
     subprocess.run([str(part) for part in cmd], check=True)
 
 
+def prune(root: Path, dirs: tuple[str, ...], suffixes: tuple[str, ...]) -> None:
+    """Delete the folders named ``dirs`` and the files ending in ``suffixes``."""
+    # Listed before anything is deleted; what was inside a deleted folder is
+    # gone by its turn, so neither test matches it.
+    for path in list(root.rglob("*")):
+        if path.is_dir() and path.name in dirs:
+            shutil.rmtree(path)
+        elif path.is_file() and path.name.endswith(suffixes):
+            path.unlink()
+
+
 def stdlib_dir(root: Path, target: str) -> Path:
     if target.startswith("win32"):
         return root / "Lib"
@@ -129,6 +160,7 @@ def assemble_python(vendor: Path, out: Path, target: str) -> Path:
     site = stdlib / "site-packages"
     for leftover in [site / "pip", *site.glob("pip-*.dist-info")]:
         shutil.rmtree(leftover, ignore_errors=True)
+    prune(site, SITE_PACKAGES_UNUSED_DIRS, SITE_PACKAGES_UNUSED_SUFFIXES)
     for cache in list(root.rglob("__pycache__")):
         shutil.rmtree(cache, ignore_errors=True)
     # Headers, man pages and Tcl/Tk: nothing the server runs.
@@ -201,6 +233,7 @@ def assemble_pot(vendor: Path, out: Path, bin_dir: Path, target: str) -> Path:
     modules = server / "node_modules"
     for name in POT_DEV_PACKAGES:
         shutil.rmtree(modules / name, ignore_errors=True)
+    prune(modules, (), POT_UNUSED_SUFFIXES)
     return server
 
 

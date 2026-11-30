@@ -1,24 +1,24 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useRelatedVideos } from "../../queries/videos";
 
 /** "More like this" for a video, loading the next page when the sentinel scrolls into view. */
 export function useRelatedFeed(videoId: number | undefined) {
-  const sentinelRef = useRef<HTMLDivElement>(null);
+  // The sentinel moves between layouts (sidebar, theater, the grid under the
+  // video): held as state, so the observer follows it to its new element.
+  const [sentinel, sentinelRef] = useState<HTMLDivElement | null>(null);
   const { videos, hasMore, loadingMore, loadMore } = useRelatedVideos(videoId);
 
   useEffect(() => {
-    if (!hasMore) return;
-    const el = sentinelRef.current;
-    if (!el) return;
+    if (!hasMore || !sentinel) return;
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) loadMore();
       },
       { rootMargin: "200px" }
     );
-    io.observe(el);
+    io.observe(sentinel);
     return () => io.disconnect();
-  }, [hasMore, loadMore]);
+  }, [hasMore, loadMore, sentinel]);
 
   return { videos, loadingMore, sentinelRef };
 }

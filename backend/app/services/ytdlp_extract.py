@@ -15,6 +15,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .ytdlp_common import (
+    ERROR_KIND_BOT,
+    ERROR_KIND_POT,
+    ERROR_KIND_RATE_LIMIT,
     EXTRACT_PRIORITY_BACKGROUND,
     EXTRACT_PRIORITY_INTERACTIVE,
     MembersOnlyError,
@@ -559,6 +562,13 @@ def entry_live_status(entry: dict[str, Any]) -> str | None:
     return None
 
 
+def _count_or_none(value: Any) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except TypeError, ValueError:
+        return None
+
+
 def _map_flat_video_entry(entry: dict[str, Any]) -> dict[str, Any] | None:
     """Normalize a flat yt-dlp playlist entry into catalog/feed fields."""
     if not isinstance(entry, dict):
@@ -607,6 +617,8 @@ def _map_flat_video_entry(entry: dict[str, Any]) -> dict[str, Any] | None:
         "channel": str(channel) if channel else None,
         "channel_url": str(channel_url) if channel_url else None,
         "live_status": entry_live_status(entry),
+        # "1,234 watching" on a broadcast live now.
+        "concurrent_view_count": _count_or_none(entry.get("concurrent_view_count")),
     }
 
 
@@ -679,6 +691,7 @@ def fetch_channel_feed(
         if cached and now - cached[0] < _FEED_CACHE_TTL_SEC:
             return cached[1]
 
+    ytdlp_logger = QuietYtdlpLogger()
     opts = {
         "quiet": True,
         "no_warnings": True,
@@ -687,7 +700,7 @@ def fetch_channel_feed(
         "ignoreerrors": True,
         "playliststart": offset + 1,
         "playlistend": offset + limit,
-        "logger": QuietYtdlpLogger(),
+        "logger": ytdlp_logger,
         "extractor_args": youtube_extractor_args(),
     }
     try:
@@ -699,6 +712,14 @@ def fetch_channel_feed(
         raise
 
     raw_entries = list(info.get("entries") or [])
+    if not raw_entries and ytdlp_logger.last_error:
+        # ``ignoreerrors`` logs a refused read instead of raising it. A rate limit
+        # or bot check reaches the caller rather than being cached as an empty
+        # tab; anything else (a channel without a Live tab) stays an empty page.
+        kind, message = classify_ytdlp_error(ytdlp_logger.last_error, url=channel_url)
+        if kind in (ERROR_KIND_RATE_LIMIT, ERROR_KIND_BOT, ERROR_KIND_POT):
+            record_extract_failure(kind, message, url=channel_url)
+            raise RuntimeError(ytdlp_logger.last_error)
     entries: list[dict[str, Any]] = []
     for entry in raw_entries:
         mapped = _map_flat_video_entry(entry)

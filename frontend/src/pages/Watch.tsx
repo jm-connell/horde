@@ -7,6 +7,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import LoadingIndicator from "../components/LoadingIndicator";
+import VideoCard from "../components/VideoCard";
 import {
   usePlaybackActions,
   usePlaybackLayout,
@@ -35,8 +36,10 @@ import StreamActions from "./watch/StreamActions";
 import WatchActions from "./watch/WatchActions";
 import WatchInfoPanels from "./watch/WatchInfoPanels";
 import WatchPlayerSection from "./watch/WatchPlayerSection";
+import TheaterRelated from "./watch/TheaterRelated";
 import {
   RelatedGrid,
+  StreamRelatedCard,
   StreamRelatedGrid,
   WatchSidebar,
 } from "./watch/WatchSidebar";
@@ -234,6 +237,9 @@ export default function Watch() {
     settings.showRelatedVideos &&
     relatedItems.length > 0;
   const queueVisible = queue.length > 0;
+  // Theater: "More like this" beside the comments, under the chapters, then
+  // across the width (the queue, when there is one, has that column).
+  const relatedBeside = isWide && !queueVisible && relatedItems.length > 0;
   // Shown once it has something to show; a library video not yet known to be
   // a stream waits for the server's answer, so other videos never shift.
   const chatShown =
@@ -243,18 +249,32 @@ export default function Watch() {
       ((chat.status === "error" || chat.status === "loading") &&
         chatFor.known));
   const hideChat = () => updateSettings({ showChatReplay: false });
+  const actionsNode = video ? (
+    <WatchActions
+      video={video}
+      actions={actions}
+      isMobile={isMobile}
+      onVideoUpdated={setVideo}
+      onSaveClip={openClip}
+    />
+  ) : openClip ? (
+    <StreamActions onSaveClip={openClip} />
+  ) : null;
   const sideways = chatPlace === "sideways" && (chatShown || chatHidden);
   // Beside the picture the shown chat lives in the player (the portal below),
-  // not on the page; hidden, the bar that brings it back leads the column.
+  // not on the page.
   const besidePlayer = chatPlace === "beside-player";
-  const chatNode = sideways ? null : chatShown ? (
-    besidePlayer ? null : (
+  const chatNode =
+    chatShown && !sideways && !besidePlayer ? (
       <ChatReplayPanel chat={chat} variant={chatPlace} onHide={hideChat} />
-    )
-  ) : chatHidden ? (
-    <ShowChatBar onShow={showChat} />
-  ) : null;
-  const chatInSidebar = chatPlace === "sidebar" && chatNode != null;
+    ) : null;
+  // Hidden, a small button brings it back: at the top of the sidebar where
+  // the chat sits there, else in the Description row under the video.
+  const showChatButton =
+    chatHidden && !sideways ? <ShowChatBar onShow={showChat} /> : null;
+  const sidebarChat =
+    chatPlace === "sidebar" ? (chatNode ?? showChatButton) : null;
+  const chatInSidebar = sidebarChat != null;
   const sidebarShown = showRelatedRight || chatInSidebar;
   // Theater puts the player full-bleed, so the column only holds the details
   // under it: keep it at a readable width, centred under the video.
@@ -314,21 +334,45 @@ export default function Watch() {
             sidebarShown={sidebarShown}
             columnBounded={sidebarShown || isWide}
             onVideoUpdated={setVideo}
-            chatInline={
-              chatPlace === "inline" || besidePlayer ? chatNode : undefined
+            chatInline={chatPlace === "inline" ? chatNode : undefined}
+            chatToggle={chatPlace === "sidebar" ? null : showChatButton}
+            commentsRow={(comments) =>
+              !comments && !relatedBeside && !actionsNode ? null : (
+                <TheaterRelated
+                  columns={relatedBeside}
+                  main={
+                    <>
+                      {comments}
+                      {/* Here in every layout: moved, an open edit would
+                          start over. */}
+                      {actionsNode}
+                    </>
+                  }
+                  cards={
+                    !relatedBeside
+                      ? []
+                      : video
+                        ? related.videos.map((v) => (
+                            <VideoCard key={v.id} video={v} />
+                          ))
+                        : relatedItems.map((v) => (
+                            <StreamRelatedCard key={v.key} item={v} />
+                          ))
+                  }
+                  footer={
+                    relatedBeside && video ? (
+                      <>
+                        <div ref={related.sentinelRef} className="h-4" />
+                        {related.loadingMore && <LoadingIndicator />}
+                      </>
+                    ) : null
+                  }
+                />
+              )
             }
           />
-          {video && (
-            <WatchActions
-              video={video}
-              actions={actions}
-              isMobile={isMobile}
-              onVideoUpdated={setVideo}
-              onSaveClip={openClip}
-            />
-          )}
-          {!video && openClip && <StreamActions onSaveClip={openClip} />}
           {!showRelatedRight &&
+            !relatedBeside &&
             relatedItems.length > 0 &&
             (video ? (
               <RelatedGrid related={related} />
@@ -339,7 +383,7 @@ export default function Watch() {
 
         {sidebarShown && (
           <WatchSidebar
-            chat={chatInSidebar ? chatNode : undefined}
+            chat={sidebarChat ?? undefined}
             items={showRelatedRight ? relatedItems : []}
             sentinelRef={video ? related.sentinelRef : undefined}
             loadingMore={video ? related.loadingMore : false}

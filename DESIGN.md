@@ -207,7 +207,11 @@ the player first with metadata and a related-videos sidebar beside it on wide
 screens and below it on narrow ones. Spacing is a 4px rhythm, mostly 8px
 (`gap-2`) inside components and 12–16px between them; panels pad 16–20px.
 
-Theater mode widens the player to the viewport; the mini player docks bottom
+Theater mode widens the player to the viewport. Under it, "More like this"
+fills the chapters' column beside the comments (same split as description and
+chapters) for as far down as the comments reach, then runs across the full
+width under them. The description, chapters and comments boxes all scroll
+with the overlay accent thumb, never a native scrollbar. The mini player docks bottom
 right and the play queue docks beside it. A quiet footer (centred
 `text-muted` links) closes every
 page: pinned to the bottom of short pages, set off by an `ink-800` hairline. Respect `env(safe-area-inset-*)` for
@@ -378,14 +382,16 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   data; membership and gift notices are one `text-muted` 12px line. Scrolling up
   pauses following; a round `ink-800` "Jump to latest" button (down arrow) floats
   at the bottom centre until it is pressed or the list is back at the bottom.
-  Hidden, the panel's place holds a secondary "Show live chat" button.
+  Hidden, a small secondary (`xs`) "Show live chat" button brings it back:
+  at the top of the sidebar where the chat sits there, otherwise at the end of
+  the Description row under the video; never a bar across the column.
   In theater and fit window (window of 1024px or more), and in fullscreen on a
   touch screen, the chat is inside the player instead, to the right of the picture: a flush column as tall as the
   player and `min(24rem, 33%)` of it wide, with a left border and no card
   frame, whose header starts with a quiet right-arrow button (named "Hide").
   Hidden in theater or fit window, a 32px round `black/55` button with a left arrow sits at the
   picture's top right ("Show live chat"), shown and hidden with the control
-  bar; theater also keeps the "Show live chat" button first under the title.
+  bar; theater also keeps the small "Show live chat" button in the Description row.
 - **Rows and lists.** 4–8px padding, `hover:bg-ink-800`, drag handle on the left
   when reorderable, quiet remove button on the right.
 - **Inputs and selects.** `ink-800` fill, `ink-700` ring, accent focus ring;
@@ -481,6 +487,13 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   controls that choice uses, sliders two to a row with the value on the
   right. Loaders are 80 px looping chips; nav indicators sit above a sample
   nav to try them on.
+- **Sign-in page.** One centred `ui-panel` card (`AuthCard`, `max-w-md`)
+  over the theme, background and panel settings of the last account signed
+  in on the browser (`LastUserLook`, which draws `BackgroundLayer` with
+  that look), so the panel is glass over that account's background; the
+  default look until anyone has. Only sign-in and its two-step and
+  forgot-password screens wear it; creating the admin, joining and
+  required two-step setup keep the default.
 - **Found setting.** A link that points at one setting (`?find=`) scrolls it
   to the middle of the screen, focuses it and rings it with a 2px accent
   outline and an 8% accent wash for 1.6s, fading in and out over 300ms.

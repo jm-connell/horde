@@ -440,6 +440,66 @@ test("theater: a video with no chat has no arrow and the whole width", async ({
   expect((await video.boundingBox())!.width).toBe(1440);
 });
 
+test("theater: a hidden chat's button sits small under the video", async ({
+  page,
+}) => {
+  await theater(page);
+  await openCedar(page);
+  await playerAside(page).getByRole("button", { name: "Hide" }).click();
+  // The page's button (the arrow on the picture has no text).
+  const show = page
+    .getByRole("button", { name: "Show live chat" })
+    .filter({ hasText: "Show live chat" });
+  await expect(show).toBeVisible();
+  // Not a bar across the page: a button in the Description row, between the
+  // video and the comments.
+  const showBox = (await show.boundingBox())!;
+  const video = (await page.locator("video").first().boundingBox())!;
+  const comments = (await page
+    .getByRole("region", { name: /Comments/ })
+    .boundingBox())!;
+  expect(showBox.width).toBeLessThan(200);
+  expect(showBox.y).toBeGreaterThan(video.y + video.height);
+  expect(showBox.y + showBox.height).toBeLessThan(comments.y);
+  await show.click();
+  await expect(chatRegion(page)).toBeVisible();
+});
+
+test("narrow window: a hidden chat comes back on a video with nothing to describe", async ({
+  page,
+}) => {
+  // Review finding: the button lived in the Description row, which a video
+  // with no description, tags, notes or chapters does not draw.
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const id = await libraryId(page, "Cedar Notes");
+  await page.route(new RegExp(`/api/videos/${id}$`), async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        live_status: "was_live",
+        description: null,
+        tags: [],
+        ai_tags: [],
+        user_tags: [],
+        notes: null,
+      },
+    });
+  });
+  await mockChat(page);
+  await page.goto(`/watch/${id}`);
+  await chatRegion(page).getByRole("button", { name: "Hide" }).click();
+  await expect(chatRegion(page)).toHaveCount(0);
+  const show = page
+    .getByRole("button", { name: "Show live chat" })
+    .filter({ hasText: "Show live chat" });
+  await expect(show).toBeVisible();
+  await show.click();
+  await expect(chatRegion(page)).toBeVisible();
+});
+
 test("the mini player has no chat arrow", async ({ page }) => {
   await theater(page);
   await openCedar(page);
@@ -484,6 +544,11 @@ test("hide is remembered and the bar brings it back", async ({ page }) => {
   await expect(chat).toHaveCount(0);
   const bar = page.getByRole("button", { name: "Show live chat" });
   await expect(bar).toBeVisible();
+  // A small button at the top of the sidebar, where the chat was.
+  await expect(
+    page.locator("aside").getByRole("button", { name: "Show live chat" })
+  ).toBeVisible();
+  expect((await bar.boundingBox())!.width).toBeLessThan(200);
   // Related videos are back at the top of the column.
   await expect(
     page.locator("aside").getByRole("heading", { name: "More like this" })

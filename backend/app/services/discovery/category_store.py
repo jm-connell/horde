@@ -4,8 +4,9 @@
 groups have no identity: the same interest comes back with a slightly different
 centre and, from a chat model, maybe another name. ``sync`` files the groups
 under stored rows (``rec_categories``) instead: a group close to a row's centre
-is that row, which keeps its id and name and takes the group's new centre,
-weight, searches and seeds. A chip therefore stays put while the history moves.
+is that row, which keeps its id and, until the group moves on from it, its
+name (``_renames``), and takes the group's new centre, weight, searches and
+seeds. A chip therefore stays put while the history moves.
 
 Each row also learns how much a video's age counts in it (``half_life``), from
 how old the videos in the group were when the user watched them.
@@ -35,6 +36,7 @@ from .feedback import exclusions
 from .history import Watch, counts_as_taste, watches
 from .interests import (
     DORMANT_SIMILARITY,
+    NAME_SHARE,
     Interest,
     interests,
     keyword_queries,
@@ -55,6 +57,9 @@ MIN_HALF_LIFE_DAYS = 90.0
 MAX_HALF_LIFE_DAYS = 5 * 365.0
 #: Watches kept per category whose up next lists a top-up may read.
 MAX_SEEDS = 10
+#: A name fewer than this share of its group's watches mention is one the
+#: group has moved on from (see ``_renames``).
+STALE_SHARE = 1 / 3
 
 
 def half_life(ages_days: list[float]) -> float | None:
@@ -137,6 +142,26 @@ def seeds(row: RecCategory) -> list[tuple[str, str]]:
     ]
 
 
+def _renames(row: RecCategory, name: str, group: Interest) -> bool:
+    """Whether the group's ``name`` replaces the row's.
+
+    A chat model's name replaces one made from tags and title words, never the
+    reverse. Otherwise a chip keeps its name unless the group has moved on from
+    it: fewer than ``STALE_SHARE`` of its watches mention it ("Alexander
+    Volkanovski" on what became fights of all kinds) and the new name is
+    mentioned by most, and twice as many. A chat model's name that none
+    mention is abstract ("Home servers"), not left behind, and stays.
+    """
+    if name.casefold() == row.name.casefold():
+        return False
+    if group.named_by != row.named_by:
+        return group.named_by == "llm"
+    fit = group.share(row.name)
+    if fit >= STALE_SHARE or (fit == 0 and row.named_by == "llm"):
+        return False
+    return group.share(name) >= max(NAME_SHARE, 2 * fit)
+
+
 def rows(session: Session, user_id: int) -> list[RecCategory]:
     """The user's categories: what they are into now first, heaviest first."""
     found = session.exec(
@@ -188,9 +213,8 @@ def sync(
             match = RecCategory(user_id=user_id, name=g.name, named_by=g.named_by)
         else:
             free.pop(match.id, None)
-            # A chat model's name replaces one made from title words, once.
-            if g.name and g.named_by == "llm" and match.named_by != "llm":
-                match.name, match.named_by = g.name, "llm"
+            if g.name and _renames(match, g.name, g):
+                match.name, match.named_by = g.name, g.named_by
         match.era = g.era
         match.centroid = embeddings.pack_vector(g.centroid.tolist())
         match.dim = int(g.centroid.shape[0])

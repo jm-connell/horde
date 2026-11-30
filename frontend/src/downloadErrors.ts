@@ -1,5 +1,7 @@
 /** Shared copy for classified download / yt-dlp failures. */
 
+import { formatTimestamp, parseApiDate } from "./utils";
+
 export type DownloadErrorKind =
   | "members"
   | "bot"
@@ -74,7 +76,9 @@ export function downloadErrorToast(
 export function extractFailureCopy(failure: {
   message: string;
   target?: string | null;
-}): { target: string | null; message: string } {
+  title?: string | null;
+  channel?: string | null;
+}): { target: string | null; message: string; details: string | null } {
   const target = (failure.target || "").trim() || null;
   let message = failure.message || "";
   if (target) {
@@ -83,5 +87,19 @@ export function extractFailureCopy(failure: {
       message = message.slice(0, -suffix.length).trimEnd();
     }
   }
-  return { target, message };
+  // Title and channel, unless the target already names them.
+  const details =
+    [failure.title, failure.channel]
+      .map((part) => (part || "").trim())
+      .filter((part) => part && !target?.includes(part))
+      .join(" · ") || null;
+  return { target, message, details };
+}
+
+/** "Retrying in 41:52" until `retryAt` (an API timestamp), then "Retrying now". */
+export function retryCountdown(retryAt: string, nowMs: number): string | null {
+  const end = parseApiDate(retryAt).getTime();
+  if (Number.isNaN(end)) return null;
+  const left = Math.ceil((end - nowMs) / 1000);
+  return left > 0 ? `Retrying in ${formatTimestamp(left)}` : "Retrying now";
 }

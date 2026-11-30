@@ -15,7 +15,7 @@ from sqlmodel import select
 
 from app.models import RecCategory
 from app.services.ai import embeddings
-from app.services.discovery import category_feed, category_store
+from app.services.discovery import category_feed, category_store, interests
 from app.services.discovery.candidates import Candidate
 from app.services.discovery.history import Watch
 from app.services.discovery.interests import Interest
@@ -372,3 +372,149 @@ def test_searches_from_a_chat_model_are_kept_by_a_keyword_refresh(session, admin
         session, admin_user.id, [words], NOW, keep_searches=True
     )
     assert category_store.queries(row) == ["rack mount home server build"]
+
+
+# --- names --------------------------------------------------------------------
+
+
+def _watch(title, channel="Octagon Archive", video=None):
+    return Watch(
+        key=title,
+        yt_id=None,
+        video_id=video.id if video else None,
+        title=title,
+        channel=channel,
+        channel_url="",
+        watched_at=NOW,
+        engagement=1.0,
+        finished=True,
+    )
+
+
+def _named(session, members, **fields):
+    """A group of (watch, weight), strongest first, after the keyword pass
+    (which names it unless ``fields`` give it a name and searches)."""
+    g = Interest(
+        era="recent",
+        watches=[w for w, _ in members],
+        weights=[weight for _, weight in members],
+        centroid=np.asarray(_vec(0.0), dtype=np.float32),
+        **fields,
+    )
+    interests.keyword_queries(session, [g], g.watches)
+    return g
+
+
+def test_a_group_is_named_for_its_sport_not_the_fighter_watched_most(
+    session, add_video
+):
+    """His downloaded fights were watched most and carry his name; every
+    fight says UFC, most of them streamed (no tags) or without him."""
+    members = []
+    for n in range(4):
+        video = add_video(
+            title=f"Alexander Volkanovski vs Max Holloway {n} | UFC 25{n}",
+            channel="Octagon Archive",
+            tags=["Alexander Volkanovski"],
+        )
+        members.append((_watch(video.title, video=video), 1.0))
+    for n in range(4):
+        video = add_video(
+            title=f"Islam Makhachev vs Dustin Poirier {n} | UFC 30{n}",
+            channel="Cage Replays",
+            tags=["UFC", "Islam Makhachev"],
+        )
+        members.append((_watch(video.title, "Cage Replays", video), 0.3))
+    for n in range(4):
+        members.append((_watch(f"Jon Jones vs Stipe Miocic {n} | UFC 309"), 0.3))
+    # The tag as its uploader wrote it ("UFC", not "Ufc").
+    assert _named(session, members).name == "UFC"
+
+
+def test_a_sport_in_a_channels_name_is_still_the_subject(session, add_video):
+    """Both channels' videos carry MMA, so it is the sport, not one channel;
+    UFC is a channel's own name, never a chip."""
+    members = []
+    for n, channel in enumerate(["UFC", "UFC", "ESPN MMA", "ESPN MMA"]):
+        tags = ["UFC", "MMA"] + (["Alexander Volkanovski"] if n == 0 else [])
+        video = add_video(title=f"Main event {n}", channel=channel, tags=tags)
+        members.append((_watch(video.title, channel, video), 1.0 if n == 0 else 0.5))
+    assert _named(session, members).name == "MMA"
+
+
+def test_without_tags_a_group_is_named_for_what_most_titles_say(session):
+    members = [
+        (_watch(f"Alexander Volkanovski vs Max Holloway {n} cage fight"), 1.0)
+        for n in range(4)
+    ] + [
+        (_watch(f"{a} vs {b} cage fight"), 0.3)
+        for a, b in [
+            ("Jones", "Miocic"),
+            ("Makhachev", "Poirier"),
+            ("Adesanya", "Pereira"),
+            ("Topuria", "Ortega"),
+            ("Edwards", "Usman"),
+            ("Pantoja", "Moreno"),
+        ]
+    ]
+    assert _named(session, members).name == "Cage Fight"
+
+
+def _fights(session, his, others, *, name, named_by="keywords"):
+    titles = [
+        f"Alexander Volkanovski vs Max Holloway {n} | UFC full fight"
+        for n in range(his)
+    ] + [f"Jon Jones vs Stipe Miocic {n} | UFC full fight" for n in range(others)]
+    return _named(
+        session,
+        [(_watch(t), 1.0) for t in titles],
+        name=name,
+        named_by=named_by,
+        queries=["a search"],
+    )
+
+
+def test_a_name_the_group_has_moved_on_from_gives_way(session, admin_user):
+    def sync(group):
+        [row] = category_store.sync(session, admin_user.id, [group], NOW)
+        return row
+
+    first = sync(_fights(session, 5, 1, name="Alexander Volkanovski"))
+    # Still his fights in good part: the chip keeps its name.
+    kept = sync(_fights(session, 5, 7, name="UFC"))
+    assert (kept.id, kept.name) == (first.id, "Alexander Volkanovski")
+    # Fights of all kinds since, few of them his.
+    moved = sync(_fights(session, 2, 10, name="UFC"))
+    assert (moved.id, moved.name, moved.named_by) == (first.id, "UFC", "keywords")
+
+
+def test_a_chat_models_name_gives_way_only_when_narrow(session, admin_user):
+    def sync(group):
+        [row] = category_store.sync(session, admin_user.id, [group], NOW)
+        return row
+
+    llm = {"named_by": "llm"}
+    first = sync(_fights(session, 6, 0, name="Alexander Volkanovski", **llm))
+    # A chat model's narrow name, left behind, takes a broad one that fits.
+    moved = sync(_fights(session, 2, 10, name="UFC fights", **llm))
+    assert (moved.id, moved.name) == (first.id, "UFC fights")
+    # A name no title says is abstract, not left behind: it stays.
+    session.delete(moved)
+    session.commit()
+    sync(_fights(session, 2, 10, name="Combat sports", **llm))
+    assert sync(_fights(session, 2, 10, name="UFC fights", **llm)).name == (
+        "Combat sports"
+    )
+
+
+def test_the_chat_model_names_the_topic_from_across_the_group():
+    his = [_watch(f"Alexander Volkanovski vs Max Holloway {n}") for n in range(6)]
+    group = Interest(
+        era="recent",
+        watches=his + [_watch(f"Jon Jones vs Stipe Miocic {n}") for n in range(6)],
+        weights=[1.0] * 6 + [0.3] * 6,
+    )
+    prompt = interests._query_prompt([group])
+    assert "not a person, team or single event within it" in prompt
+    # Not only the strongest six, all of them his.
+    assert "Jon Jones vs Stipe Miocic 5" in prompt

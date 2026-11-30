@@ -9,6 +9,12 @@ dropped, so "throwback" means something the user has not been watching lately.
 Searches come from the chat model when one is set up (two per group, aimed at
 other creators), else from the words that set each group's titles apart from
 the rest of the history, else from its tags.
+
+Names (category chips) say a group's broad topic, the sport, game or field,
+not one person or event in it: the chat model is told so and shown titles from
+across the group, and without one a group is named for the tag most of its
+watches mention (``NAME_SHARE``), else for the distinctive words most of its
+titles say.
 """
 
 from __future__ import annotations
@@ -52,6 +58,12 @@ MAX_RECENT_INTERESTS = 6
 MAX_THROWBACK_INTERESTS = 3
 #: Watches that barely say anything (opened, left) do not seed a group alone.
 MIN_GROUP_WEIGHT = 0.3
+#: A tag names a group only when at least this share of its watches mention it
+#: (carry it, or say it in the title): one fighter's tag on his few downloaded
+#: fights does not name a group of fights, most of them without him.
+NAME_SHARE = 0.5
+#: Titles of each group the chat model sees.
+PROMPT_TITLES = 6
 
 
 @dataclass(frozen=True)
@@ -74,6 +86,8 @@ class TasteWindow:
 DEFAULT_WINDOW = TasteWindow()
 
 _WORD_RE = re.compile(r"[^\W\d_]{3,}", re.UNICODE)
+#: Every word and number, for telling whether a watch mentions a phrase.
+_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 _STOPWORDS = frozenset(
     """
     the and for with you your this that from into about what why how when who
@@ -95,14 +109,26 @@ class Interest:
     weights: list[float]
     centroid: np.ndarray | None = None
     queries: list[str] = field(default_factory=list)
-    #: A word or three on what it is about (a category chip); see ``name_from``.
+    #: A word or three on what it is about (a category chip); see
+    #: ``llm_queries`` and ``keyword_queries``.
     name: str | None = None
     #: llm | keywords
     named_by: str = "keywords"
+    #: Each watch's words (title and tags), for ``share``; ``keyword_queries``
+    #: fills it.
+    vocab: list[frozenset[str]] = field(default_factory=list)
 
     @property
     def weight(self) -> float:
         return float(sum(self.weights))
+
+    def share(self, phrase: str) -> float:
+        """How many of the watches mention ``phrase`` (each of its words, or
+        its plural or singular, in the title or a tag), as a share of them."""
+        words = _tokens(phrase)
+        if not words or not self.vocab:
+            return 0.0
+        return sum(_mentions(v, words) for v in self.vocab) / len(self.vocab)
 
     @property
     def channels(self) -> list[str]:
@@ -111,6 +137,23 @@ class Interest:
             if w.channel:
                 counts[w.channel] += weight
         return _top(counts)
+
+
+def _tokens(text: str) -> list[str]:
+    return _TOKEN_RE.findall((text or "").lower())
+
+
+def _mentions(vocab: frozenset[str], words: list[str]) -> bool:
+    """Whether every word, or its plural or singular, is in ``vocab``."""
+    for word in words:
+        forms = {word, word + "s", word + "es"}
+        if word.endswith("s"):
+            forms.add(word[:-1])
+        if word.endswith("es"):
+            forms.add(word[:-2])
+        if not forms & vocab:
+            return False
+    return True
 
 
 def _top(weights: dict[str, float], n: int | None = None) -> list[str]:
@@ -331,20 +374,31 @@ def _query_prompt(groups: list[Interest]) -> str:
         "Rules: 2 to 6 words each; specific to the group's topic, never generic "
         '(not "funny videos" or "tutorial"); no channel names; in the language '
         "of the titles.",
-        "Also give each group a name of 1 to 3 words for its topic, as a "
-        'browse category would be called ("Home servers", "Formula 1"): no '
-        "channel names, no two groups alike.",
+        "Also give each group a name of 1 to 3 words for the general topic "
+        'its videos share, as a browse category would be called ("Home '
+        'servers", "Formula 1"): the sport, league, game, field or hobby, not '
+        "a person, team or single event within it unless every video is about "
+        "that one; no channel names, no two groups alike.",
         'Return {"groups": [{"group": 1, "name": "...", "queries": ["...", '
         '"..."]}]} with one entry per group.',
         "",
     ]
     for n, g in enumerate(groups, start=1):
         lines.append(f"Group {n}:")
-        for w in g.watches[:6]:
+        for w in _spread(g.watches, PROMPT_TITLES):
             title = " ".join(w.title.split())[:120]
             lines.append(f"- {title} ({w.channel})" if w.channel else f"- {title}")
         lines.append("")
     return "\n".join(lines)
+
+
+def _spread(watches: list[Watch], n: int) -> list[Watch]:
+    """``n`` watches from the strongest to the weakest, so a name sees the whole
+    group (its strongest few may all be one person's videos)."""
+    if len(watches) <= n:
+        return watches
+    step = (len(watches) - 1) / (n - 1)
+    return [watches[round(i * step)] for i in range(n)]
 
 
 def clean_query(text: str, channels: list[str]) -> str | None:
@@ -427,24 +481,76 @@ def _words(text: str) -> list[str]:
     return [w.lower() for w in _WORD_RE.findall(text or "")]
 
 
+def _subject(g: Interest, tag: str) -> bool:
+    """Whether watches of two or more channels mention ``tag``: a word of a
+    channel's name that other creators use too ("UFC", "MMA") is the subject."""
+    words = _tokens(tag)
+    channels = {
+        w.channel
+        for w, vocab in zip(g.watches, g.vocab, strict=True)
+        if w.channel and _mentions(vocab, words)
+    }
+    return len(channels) >= 2
+
+
+def _tag_name(
+    g: Interest, weights: dict[str, float], spelling: dict[str, str]
+) -> str | None:
+    """The tag most of the group mentions, as its uploaders wrote it; None when
+    no tag is mentioned by ``NAME_SHARE`` of it. A broad tag ("UFC") is on more
+    of a group's videos than one person's or event's, however often those were
+    watched, so it comes first; weight only breaks ties."""
+    shares = {tag: g.share(tag) for tag in weights}
+    for tag in sorted(weights, key=lambda t: (-shares[t], -weights[t])):
+        if shares[tag] < NAME_SHARE:
+            break
+        # A format or a year ("highlights", "2024") is not a topic.
+        if all(t.isdigit() or t in _STOPWORDS for t in _tokens(tag)):
+            continue
+        spelled = " ".join(
+            word if word != word.lower() else word.capitalize()
+            for word in spelling[tag].split()
+        )
+        name = clean_name(spelled, g.channels)
+        if name:
+            return name
+    return None
+
+
 def keyword_queries(
     session: Session, groups: list[Interest], history: list[Watch]
 ) -> None:
-    """Without a chat model: each group's distinctive title words, and its tags."""
+    """Without a chat model: each group's distinctive title words, and its tags.
+
+    Also notes what each watch says (``Interest.vocab``), which names are
+    measured by.
+    """
     df: Counter[str] = Counter()
     for w in history:
         df.update(set(_words(w.title)))
     total = max(1, len(history))
     library_ids = [w.video_id for g in groups for w in g.watches if w.video_id]
-    tags_of: dict[int, list[str]] = defaultdict(list)
+    # Each video's tags as written, by lower case: once each, so the uploader's
+    # "UFC" and tag enrichment's "ufc" count as one tag.
+    tags_of: dict[int, dict[str, str]] = defaultdict(dict)
     if library_ids:
         for vid, tag in session.exec(
             select(VideoTag.video_id, VideoTag.tag).where(
                 col(VideoTag.video_id).in_(library_ids)
             )
         ).all():
-            tags_of[vid].append(tag.lower().strip())
+            spelled = " ".join(tag.split())
+            if spelled:
+                tags_of[vid].setdefault(spelled.lower(), spelled)
+
+    def tags(w: Watch) -> dict[str, str]:
+        return tags_of.get(w.video_id, {}) if w.video_id is not None else {}
+
     for g in groups:
+        g.vocab = [
+            frozenset(_tokens(w.title)).union(*(_tokens(t) for t in tags(w)))
+            for w in g.watches
+        ]
         if g.queries and g.name:
             continue
         banned = {part for name in g.channels for part in _words(name)}
@@ -458,22 +564,29 @@ def keyword_queries(
                 scores[word] += weight * math.log(1 + total / df[word])
         top = _top(scores, 3)
         tag_weight: dict[str, float] = defaultdict(float)
+        spelling: dict[str, str] = {}
         for w, weight in zip(g.watches, g.weights, strict=True):
-            if w.video_id is None:
-                continue
-            for tag in tags_of.get(w.video_id, []):
-                if tag and not set(_words(tag)) & banned:
-                    tag_weight[tag] += weight
-        tags = _top(tag_weight, 2)
+            for key, spelled in tags(w).items():
+                tag_weight[key] += weight
+                spelling.setdefault(key, spelled)
+        # A tag in a channel's name is that channel, unless it is the subject.
+        for key in [k for k in tag_weight if set(_words(k)) & banned]:
+            if not _subject(g, key):
+                del tag_weight[key]
+        heaviest = _top(tag_weight, 2)
         if not g.name:
-            # A tag people wrote reads better than two title words.
-            label = tags[0] if tags else " ".join(top[:2])
-            g.name = clean_name(label.title(), g.channels)
+            # A tag people wrote reads better than two title words, and those
+            # most of the titles say beat a name the most watched ones say.
+            common = [w for w in _top(scores) if g.share(w) >= NAME_SHARE]
+            words = common[:2] or top[:2]
+            g.name = _tag_name(g, tag_weight, spelling) or clean_name(
+                " ".join(words).title(), g.channels
+            )
         if g.queries:
             continue
         if len(top) >= 2:
             g.queries.append(" ".join(top))
-        if len(tags) == 2:
-            q = clean_query(" ".join(tags), g.channels)
+        if len(heaviest) == 2:
+            q = clean_query(" ".join(heaviest), g.channels)
             if q and q.lower() not in {x.lower() for x in g.queries}:
                 g.queries.append(q)

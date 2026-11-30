@@ -45,8 +45,10 @@ from ..services.live.directory import (
     RATE_LIMIT_BACKOFF_SEC,
     STALE_LIVE_SEC,
     ChannelLiveState,
+    also_live,
     check_channel,
 )
+from ..services.live.page import LiveBroadcast
 from ..services.live.sessions import (
     LiveNotAvailable,
     LiveSegmentMissing,
@@ -55,6 +57,12 @@ from ..services.live.sessions import (
     is_live_info,
 )
 from ..services.url_safety import UnsafeUrlError, UrlFetchError
+from ..services.ytdlp_common import (
+    ERROR_KIND_BOT,
+    ERROR_KIND_POT,
+    ERROR_KIND_RATE_LIMIT,
+    classify_ytdlp_error,
+)
 from ..services.ytdlp_extract import is_youtube_url
 from .preview import _send_validated, get_preview_client
 
@@ -71,6 +79,8 @@ AAC_SEGMENT = media_response("audio/aac", description="Packed AAC audio segment"
 WEBM_SEGMENT = media_response("video/webm", description="WebM (VP9) media segment")
 _PLAYLIST_TYPE = "application/vnd.apple.mpegurl"
 _CHUNK = 256 * 1024
+#: Failures that pause live checks, as a 429 on a ``/live`` page does.
+_PUSHBACK_KINDS = frozenset({ERROR_KIND_RATE_LIMIT, ERROR_KIND_BOT, ERROR_KIND_POT})
 
 VideoId = Path(..., pattern=r"^[A-Za-z0-9_-]{11}$")
 #: A channel page re-checks its ``/live`` page at most this often.
@@ -103,9 +113,12 @@ def live_now(
 
 
 def _live_read(state: ChannelLiveState) -> LiveChannelRead | None:
-    b = state.broadcast
-    if b is None:
+    if state.broadcast is None:
         return None
+    return _broadcast_read(state, state.broadcast)
+
+
+def _broadcast_read(state: ChannelLiveState, b: LiveBroadcast) -> LiveChannelRead:
     return LiveChannelRead(
         channel_url=state.channel_url,
         channel_name=state.channel_name,
@@ -125,12 +138,14 @@ async def channel_live(
     url: str = Query(..., max_length=2048, description="The channel's URL"),
     user: AuthUser = Depends(current_user),
 ):
-    """Whether one channel is live right now (for its channel page).
+    """Whether one channel is live right now, and with which broadcasts (for its
+    channel page).
 
     Answered from the background checks when they are recent (followed
-    channels), otherwise by reading the channel's ``/live`` page once. Nothing
-    is fetched while live checks are off (``HORDE_LIVE_POLL_SEC=0``) or paused
-    after YouTube rate-limited them.
+    channels), otherwise by reading the channel's ``/live`` page once. A live
+    channel's other broadcasts come from its Live tab, the cached read the
+    channel page's own Live tab makes. Nothing is fetched while live checks are
+    off (``HORDE_LIVE_POLL_SEC=0``) or paused after YouTube pushed back.
     """
     channel_url = follows.normalize_channel_url(url)
     if not channel_url or not is_youtube_url(channel_url):
@@ -175,7 +190,35 @@ async def channel_live(
     if state is None or time.time() - state.confirmed_at > STALE_LIVE_SEC:
         # Never confirmed, or failed checks kept an old answer too long.
         return ChannelLiveResponse(live=None)
-    return ChannelLiveResponse(live=_live_read(state))
+    if state.broadcast is None:
+        return ChannelLiveResponse(live=None)
+    live = _broadcast_read(state, state.broadcast)
+    others: tuple[LiveBroadcast, ...] = ()
+    if may_fetch and time.time() >= directory.paused_until:
+        try:
+            async with request.app.state.ytdlp_slots.slot():
+                others = await run_in_threadpool(
+                    also_live, channel_url, state.broadcast
+                )
+        except Exception as exc:
+            # Only the other stages are lost; the main broadcast stands.
+            kind, _ = classify_ytdlp_error(exc, url=channel_url)
+            if kind in _PUSHBACK_KINDS:
+                directory.paused_until = time.time() + RATE_LIMIT_BACKOFF_SEC
+                logger.warning(
+                    "YouTube pushed back on a Live tab read (%s); pausing live "
+                    "checks for %s minutes",
+                    kind,
+                    RATE_LIMIT_BACKOFF_SEC // 60,
+                )
+            else:
+                logger.warning(
+                    "could not read the Live tab of %s", channel_url, exc_info=True
+                )
+    return ChannelLiveResponse(
+        live=live,
+        broadcasts=[live, *(_broadcast_read(state, b) for b in others)],
+    )
 
 
 # --- HLS proxy -----------------------------------------------------------------

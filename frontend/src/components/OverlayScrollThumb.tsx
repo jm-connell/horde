@@ -66,7 +66,18 @@ export default function OverlayScrollThumb({
 
     if (viewport) {
       const update = () => apply(viewportMetrics());
-      const onScroll = () => {
+      const onScroll = (e: Event) => {
+        // Captured, so the scrolls of boxes inside the page arrive here too
+        // (a live chat following new messages): only the page's own counts.
+        const t = e.target;
+        if (
+          t !== document &&
+          t !== window &&
+          t !== document.documentElement &&
+          t !== document.body
+        ) {
+          return;
+        }
         update();
         bumpReveal();
       };

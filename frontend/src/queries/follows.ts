@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { ApiError } from "../api/client";
@@ -143,9 +144,24 @@ export function useChannelAvatar(url: string | null) {
   return query.data?.url ?? null;
 }
 
+function liveFeedEntry(live: LiveChannel): ChannelFeedEntry {
+  return {
+    id: live.video_id,
+    url: live.watch_url,
+    title: live.title ?? null,
+    thumbnail_url: live.thumbnail_url,
+    view_count: null,
+    in_library: false,
+    live_status: "is_live",
+    youtube_watched: false,
+  };
+}
+
 /**
- * The broadcast a channel is live with right now, as a feed entry (null when
- * it is not live). Re-checked every two minutes while the page is open.
+ * The broadcasts a channel is live with right now, as feed entries (empty when
+ * it is not live; several when it runs more than one at once), and how many
+ * watch each, by YouTube id. Re-checked every two minutes while the page is
+ * open.
  */
 export function useChannelLive(url: string | null) {
   const query = useQuery({
@@ -156,20 +172,18 @@ export function useChannelLive(url: string | null) {
     refetchInterval: 120_000,
     refetchIntervalInBackground: false,
   });
-  const live = query.data?.live ?? null;
-  const entry: ChannelFeedEntry | null = live
-    ? {
-        id: live.video_id,
-        url: live.watch_url,
-        title: live.title ?? null,
-        thumbnail_url: live.thumbnail_url,
-        view_count: null,
-        in_library: false,
-        live_status: "is_live",
-        youtube_watched: false,
-      }
-    : null;
-  return { ...query, live, entry };
+  const broadcasts = query.data?.broadcasts;
+  const live = query.data?.live;
+  const { entries, viewers } = useMemo(() => {
+    // An older server answers with `live` only.
+    const list = broadcasts ?? (live ? [live] : NO_LIVE);
+    const watching: Record<string, number> = {};
+    for (const b of list) {
+      if (b.viewers != null) watching[b.video_id] = b.viewers;
+    }
+    return { entries: list.map(liveFeedEntry), viewers: watching };
+  }, [broadcasts, live]);
+  return { ...query, entries, viewers };
 }
 
 /**

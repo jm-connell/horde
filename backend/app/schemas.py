@@ -1387,9 +1387,14 @@ class LiveChannelRead(BaseModel):
 
 
 class ChannelLiveResponse(BaseModel):
-    """The broadcast a channel is live with right now, or ``live: null``."""
+    """The broadcasts a channel is live with right now (``live: null`` when none).
+
+    ``live`` is the one its ``/live`` page plays; ``broadcasts`` lists every one
+    live at the same time (a tournament on several stages), that one first.
+    """
 
     live: LiveChannelRead | None = None
+    broadcasts: list[LiveChannelRead] = []
 
 
 class LiveListResponse(BaseModel):

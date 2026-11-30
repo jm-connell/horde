@@ -33,6 +33,8 @@ type FeedSort = "recent" | "popular";
 type FeedLayout = "grid" | "list";
 
 const PAGE_SIZE = 30;
+const NO_LIVE_ENTRIES: ChannelFeedEntry[] = [];
+const NO_VIEWERS: Record<string, number> = {};
 
 function isAbortError(err: unknown): boolean {
   return err instanceof DOMException && err.name === "AbortError";
@@ -146,8 +148,8 @@ export default function ChannelFeed({
   feedLayout,
   showUndownloaded,
   tab = "videos",
-  liveEntry = null,
-  liveViewers = null,
+  liveEntries = NO_LIVE_ENTRIES,
+  liveViewers = NO_VIEWERS,
   catalogIndexing = false,
   queueDockedBottom = false,
   directYoutubeSearch = false,
@@ -162,10 +164,10 @@ export default function ChannelFeed({
   showUndownloaded: boolean;
   /** Uploads, or the channel's live streams (past and current). */
   tab?: ChannelTab;
-  /** The channel's current broadcast, shown first on the uploads tab. */
-  liveEntry?: ChannelFeedEntry | null;
-  /** How many are watching that broadcast right now, when known. */
-  liveViewers?: number | null;
+  /** The channel's current broadcasts (several at once), first on the uploads tab. */
+  liveEntries?: ChannelFeedEntry[];
+  /** How many are watching each broadcast right now, by YouTube id, when known. */
+  liveViewers?: Record<string, number>;
   catalogIndexing?: boolean;
   queueDockedBottom?: boolean;
   directYoutubeSearch?: boolean;
@@ -583,19 +585,26 @@ export default function ChannelFeed({
       feedOrder,
       q && !streamsTab ? "search" : "browse"
     );
-    // A channel that is live now leads with its broadcast, whatever the sort.
-    // The uploads tab trusts only the live check (catalog rows can keep an
-    // old "is_live"); the streams tab comes fresh from YouTube.
+    // A channel that is live now leads with its broadcasts (a tournament can
+    // run several at once), whatever the sort. The uploads tab trusts only the
+    // live check (catalog rows can keep an old "is_live"); the streams tab
+    // comes fresh from YouTube.
     const live = streamsTab
-      ? (sorted.find((e) => e.live_status === "is_live") ?? null)
+      ? sorted.filter((e) => e.live_status === "is_live")
       : q
-        ? null
-        : liveEntry;
-    if (!live) return sorted;
-    return [live, ...sorted.filter((e) => e !== live && e.id !== live.id)];
+        ? NO_LIVE_ENTRIES
+        : liveEntries;
+    if (live.length === 0) return sorted;
+    const liveIds = new Set(live.map((e) => e.id).filter(Boolean));
+    return [
+      ...live,
+      ...sorted.filter(
+        (e) => !live.includes(e) && !(e.id && liveIds.has(e.id))
+      ),
+    ];
   }, [
     streamsTab,
-    liveEntry,
+    liveEntries,
     entries,
     libraryEntries,
     librarySearchEntries,
@@ -746,9 +755,7 @@ export default function ChannelFeed({
                     fromCatalog || entry.live_status === "is_live"
                   }
                   searchQuery={feedSearch}
-                  viewers={
-                    liveEntry && entry.id === liveEntry.id ? liveViewers : null
-                  }
+                  viewers={entry.id ? liveViewers[entry.id] : null}
                 />
               );
             })}

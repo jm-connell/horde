@@ -587,6 +587,11 @@ def record_extract_failure(
         payload["target"] = target
     if url:
         payload["url"] = str(url).strip()[:500]
+    # What the caller knew; /api/health prefers what the library knows by then.
+    if title:
+        payload["title"] = str(title).strip()[:300]
+    if channel:
+        payload["channel"] = str(channel).strip()[:200]
     with _last_extract_failure_lock:
         _last_extract_failure = payload
 
@@ -623,6 +628,8 @@ class QuietYtdlpLogger:
     def __init__(self) -> None:
         self.members_only = False
         self.last_members_only_msg: str | None = None
+        #: The last other error, which yt-dlp only logs under ``ignoreerrors``.
+        self.last_error: str | None = None
 
     def debug(self, msg: str) -> None:
         pass
@@ -639,6 +646,7 @@ class QuietYtdlpLogger:
             self.last_members_only_msg = msg
             return
         # Leave non-members errors to yt-dlp's raised exceptions; avoid stderr spam.
+        self.last_error = msg
 
 
 def youtube_extractor_args() -> dict[str, Any]:
@@ -760,6 +768,30 @@ def should_retry_with_cookies(
     if exc is None:
         return False
     return error_kind_for_cookie_retry(exc) is not None
+
+
+#: What yt-dlp appends to a live stream's title: the time it was extracted.
+_LIVE_TITLE_STAMP = re.compile(r" \d{4}-\d{2}-\d{2} \d{2}:\d{2}")
+
+
+def plain_title(info: dict[str, Any]) -> Any:
+    """``info``'s title without the date and time yt-dlp stamps on live streams.
+
+    yt-dlp appends the current ``YYYY-MM-DD HH:MM`` to the title of a live stream
+    it does not take from the start, and keeps the title as published in
+    ``fulltitle``. Anything else is returned as it is.
+    """
+    title = info.get("title")
+    full = info.get("fulltitle")
+    if (
+        isinstance(title, str)
+        and isinstance(full, str)
+        and full
+        and title.startswith(full)
+        and _LIVE_TITLE_STAMP.fullmatch(title[len(full) :])
+    ):
+        return full
+    return title
 
 
 def extract_has_media(info: dict[str, Any] | None) -> bool:
@@ -1069,7 +1101,11 @@ def _ytdlp_extract(url: str, opts: dict[str, Any]) -> dict[str, Any]:
 
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False)
-    return info if isinstance(info, dict) else {}
+    if not isinstance(info, dict):
+        return {}
+    if "title" in info:
+        info["title"] = plain_title(info)
+    return info
 
 
 def extract_info_gated(

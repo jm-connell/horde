@@ -24,7 +24,13 @@ from ...context import current, get_engine
 from .. import notifications
 from ..url_safety import UnsafeUrlError, UrlFetchError
 from ..workers import BackgroundWorker
-from .page import LiveBroadcast, LivePageUnreadable, fetch_live_page, parse_live_page
+from .page import (
+    VIDEO_ID_RE,
+    LiveBroadcast,
+    LivePageUnreadable,
+    fetch_live_page,
+    parse_live_page,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -179,6 +185,46 @@ def check_channel(channel_url: str) -> LiveBroadcast | None:
             "live page of %s was unreadable; confirming with yt-dlp", channel_url
         )
         return _confirm_with_ytdlp(exc.video_id)
+
+
+#: Entries of a channel's Live tab read for the broadcasts it runs at the same
+#: time: the first page, as the channel page's Live tab asks for it (one cache).
+LIVE_TAB_ENTRIES = 30
+
+
+def also_live(channel_url: str, broadcast: LiveBroadcast) -> tuple[LiveBroadcast, ...]:
+    """The channel's other broadcasts live at the same time as ``broadcast``.
+
+    The ``/live`` page plays one broadcast; a channel live on several stages at
+    once (a tournament) lists them all on its Live tab. Read through the channel
+    feed, cached for a few minutes and shared with the channel page's own Live
+    tab, so a page open on a live channel reads it at most that often. Raises
+    when the read fails.
+    """
+    from ..ytdlp_extract import fetch_channel_feed
+
+    feed = fetch_channel_feed(channel_url, 0, LIVE_TAB_ENTRIES, tab="streams")
+    seen = {broadcast.video_id}
+    others: list[LiveBroadcast] = []
+    for entry in feed.get("entries") or []:
+        video_id = str(entry.get("id") or "")
+        if entry.get("live_status") != "is_live" or not VIDEO_ID_RE.match(video_id):
+            continue
+        if video_id in seen:
+            continue
+        seen.add(video_id)
+        viewers = entry.get("concurrent_view_count")
+        others.append(
+            LiveBroadcast(
+                video_id=video_id,
+                title=entry.get("title") or None,
+                channel_name=entry.get("channel") or broadcast.channel_name,
+                game=None,
+                viewers=int(viewers) if isinstance(viewers, int | float) else None,
+                started_at=None,
+            )
+        )
+    return tuple(others)
 
 
 def _announce_if_new(

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getJson, setJson } from "../storage";
 import { remPx } from "./useAnimatedClipHeight";
 
@@ -25,11 +25,15 @@ function loadSize(name: PanelSizeName): number | null {
   return getJson(PANEL_SIZES_KEY, isPanelSizes, {})[name] ?? null;
 }
 
+/** Sent when a size is saved, so other panels that follow it update. */
+const SAVED_EVENT = "horde:panel-size";
+
 function saveSize(name: PanelSizeName, value: number | null) {
   const next = { ...getJson(PANEL_SIZES_KEY, isPanelSizes, {}) };
   if (value == null) delete next[name];
   else next[name] = value;
   setJson(PANEL_SIZES_KEY, next);
+  window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: name }));
 }
 
 /** The pixel range a dragged height can take: `minRem` to most of the viewport. */
@@ -52,6 +56,17 @@ export function clampPanelHeight(px: number, minRem: number): number {
  */
 export function usePanelSize(name: PanelSizeName) {
   const [size, setSize] = useState<number | null>(() => loadSize(name));
+  // Another panel on the page saved it (theater's related column follows
+  // the description/chapters split).
+  useEffect(() => {
+    const onSaved = (e: Event) => {
+      if ((e as CustomEvent<PanelSizeName>).detail === name) {
+        setSize(loadSize(name));
+      }
+    };
+    window.addEventListener(SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(SAVED_EVENT, onSaved);
+  }, [name]);
   const commit = useCallback(
     (value: number | null) => {
       setSize(value);

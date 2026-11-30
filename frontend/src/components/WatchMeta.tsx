@@ -1,14 +1,9 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type Ref,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
 import ChaptersList from "./ChaptersList";
 import Collapse from "./Collapse";
 import LinkifiedText from "./LinkifiedText";
+import { META_SPLIT_COLUMNS, metaSplitStyle } from "./metaSplit";
 import OverlayScrollThumb from "./OverlayScrollThumb";
 import ResizeHandle from "./ResizeHandle";
 import { remPx, useAnimatedClipHeight } from "../hooks/useAnimatedClipHeight";
@@ -73,6 +68,8 @@ export type WatchMetaProps = {
     /** When false, hide the header Generate control (auto-on-download). */
     showGenerate?: boolean;
   } | null;
+  /** At the end of the Description row (the button that brings back a hidden live chat). */
+  headerExtra?: ReactNode;
 };
 
 function DescriptionBoxToggle({
@@ -160,6 +157,7 @@ export default function WatchMeta({
   onTagError,
   chaptersSource = null,
   chapterGenerate = null,
+  headerExtra = null,
 }: WatchMetaProps) {
   const [settings, updateSettings] = useSettings();
   const [extrasOpen, setExtrasOpen] = useState(false);
@@ -233,13 +231,7 @@ export default function WatchMeta({
     const next = (start * total + delta) / total;
     return Math.round(Math.min(Math.max(next, min), max) * 1000) / 1000;
   };
-  const splitStyle =
-    split != null && !isMobile
-      ? ({
-          "--meta-desc": `${split}fr`,
-          "--meta-ch": `${1 - split}fr`,
-        } as CSSProperties)
-      : undefined;
+  const splitStyle = isMobile ? undefined : metaSplitStyle(split);
 
   useAnimatedClipHeight(clipRef, boxExpanded, collapsedRem, descriptionBody);
 
@@ -261,19 +253,26 @@ export default function WatchMeta({
   const showAiChapterChrome = chapters.length > 0 && chaptersSource === "ai";
 
   if (!showDescriptionPanel && chapters.length === 0 && !showGenerateHeader) {
+    // Nothing to describe, but the row may still hold a control (Show live chat).
+    const extraRow = headerExtra ? (
+      <div className="flex justify-end py-2">{headerExtra}</div>
+    ) : null;
     if (!settings.showDescription && notes) {
       return (
-        <div className="ui-panel rounded-xl border border-accent/30 bg-accent/5 p-4 ring-1 ring-ink-700">
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-accent">
-            Your notes
-          </h3>
-          <p className="whitespace-pre-wrap text-sm text-gray-300">
-            <LinkifiedText text={notes} />
-          </p>
-        </div>
+        <>
+          {extraRow}
+          <div className="ui-panel rounded-xl border border-accent/30 bg-accent/5 p-4 ring-1 ring-ink-700">
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-accent">
+              Your notes
+            </h3>
+            <p className="whitespace-pre-wrap text-sm text-gray-300">
+              <LinkifiedText text={notes} />
+            </p>
+          </div>
+        </>
       );
     }
-    return null;
+    return extraRow;
   }
 
   const tagItems = [
@@ -465,7 +464,7 @@ export default function WatchMeta({
       className={
         metaSideBySide
           ? // The middle 1rem column is the gutter, holding the split handle.
-            "grid items-start gap-4 lg:grid-cols-[minmax(0,var(--meta-desc,1.75fr))_1rem_minmax(12rem,var(--meta-ch,0.85fr))] lg:gap-x-0"
+            `grid items-start gap-4 ${META_SPLIT_COLUMNS} lg:gap-x-0`
           : undefined
       }
     >
@@ -577,7 +576,9 @@ export default function WatchMeta({
   );
 
   const headerRow =
-    showDescriptionText || (showChapterActions && !actionsOverList) ? (
+    showDescriptionText ||
+    (showChapterActions && !actionsOverList) ||
+    headerExtra ? (
       <div>
         <div
           className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 ${
@@ -602,6 +603,7 @@ export default function WatchMeta({
               </span>
             </button>
           )}
+          {headerExtra}
           {!actionsOverList && chapterActions}
         </div>
         {!actionsOverList && chapterError}

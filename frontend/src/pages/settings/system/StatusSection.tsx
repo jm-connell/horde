@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSettingsPage } from "../context";
 import { Section } from "../ui";
 import { providerKindLabel } from "../aiProviderUsage";
@@ -6,25 +6,81 @@ import { STATUS_TIPS } from "../constants";
 import {
   downloadErrorLabel,
   extractFailureCopy,
+  retryCountdown,
 } from "../../../downloadErrors";
-import { formatSize } from "../../../utils";
+import {
+  formatRelative,
+  formatSize,
+  parseApiDate,
+  safeHref,
+} from "../../../utils";
 import LoadingIndicator from "../../../components/LoadingIndicator";
 import HelpTip from "../../../components/HelpTip";
+import type { ExtractFailure } from "../../../types";
 import type { SystemState } from "../useSystemState";
 
-function LastExtractFailure({
-  failure,
-}: {
-  failure: { kind: string; message: string; target?: string | null };
-}) {
+/** `retryCountdown` for `retryAt`, re-rendered every second until it is reached. */
+function useRetryCountdown(retryAt: string | null): string | null {
+  const [now, setNow] = useState(() => Date.now());
+  const end = retryAt ? parseApiDate(retryAt).getTime() : Number.NaN;
+  useEffect(() => {
+    if (!(end > Date.now())) return;
+    // A retry time that arrives later starts from now, not from the mount.
+    setNow(Date.now());
+    const id = window.setInterval(() => {
+      const tick = Date.now();
+      setNow(tick);
+      if (tick >= end) window.clearInterval(id);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [end]);
+  return retryAt ? retryCountdown(retryAt, now) : null;
+}
+
+function LastExtractFailure({ failure }: { failure: ExtractFailure }) {
   const copy = extractFailureCopy(failure);
+  const href = safeHref(failure.url);
+  const countdown = useRetryCountdown(failure.retry_at ?? null);
+  const rateLimited = failure.kind === "rate_limit";
   return (
     <>
       <span className="text-danger">{downloadErrorLabel(failure.kind)}</span>
       {copy.target ? (
-        <div className="mt-0.5 text-xs text-gray-200">{copy.target}</div>
+        <div className="mt-0.5 text-xs text-gray-200">
+          {href ? (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent underline underline-offset-2"
+              // The row's HelpTip takes clicks to show its tip and would cancel this one.
+              onClick={(e) => e.stopPropagation()}
+            >
+              {copy.target}
+            </a>
+          ) : (
+            copy.target
+          )}
+        </div>
       ) : null}
-      <div className="mt-0.5 text-xs text-muted">{copy.message}</div>
+      {copy.details ? (
+        <div className="mt-0.5 text-xs text-gray-300">{copy.details}</div>
+      ) : null}
+      {rateLimited ? (
+        // Instead of the canned "wait and retry": when work resumes, else when it happened.
+        <div className="mt-0.5 text-xs text-muted tabular-nums">
+          {countdown ?? formatRelative(failure.at)}
+        </div>
+      ) : (
+        <>
+          <div className="mt-0.5 text-xs text-muted">{copy.message}</div>
+          {countdown ? (
+            <div className="mt-0.5 text-xs text-muted tabular-nums">
+              {countdown}
+            </div>
+          ) : null}
+        </>
+      )}
     </>
   );
 }
