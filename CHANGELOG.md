@@ -7,6 +7,46 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Every broadcast a channel is live with.** A channel live on several
+  stages at once (a tournament) leads its Videos and Live tabs with all of
+  them, each with its own viewer count, not just the one its `/live` page
+  plays.
+- **The sign-in page wears the last account's look.** It shows the theme,
+  panels and background of the last account signed in on that browser.
+  Preferences themselves are still never shared between accounts.
+- **A countdown on a rate-limited extract.** Settings → System → Status
+  shows when Horde tries YouTube again ("Retrying in 41:52"), links the
+  video, and names it and its channel.
+
+### Changed
+
+- **Theater view lays out around the comments.** The comments take the
+  description's width, and "More like this" fills the column beside them
+  under the chapters, then runs across the full width under them. The
+  comments box scrolls like the description and chapters.
+- **A hidden live chat comes back from a small button**, at the top of the
+  sidebar or at the end of the Description row, instead of a bar across
+  the page.
+- **Recommended categories are named for their topic** (the sport, game or
+  field), not one person in it, and a chip whose name no longer fits its
+  videos is renamed.
+- **A faster Windows install.** The desktop app ships about 3,400 fewer
+  files (test suites and type stubs inside Python packages, source maps and
+  type declarations of the YouTube helper); install time follows the file
+  count.
+- Settings → Appearance no longer has the row of section links at the top.
+
+### Fixed
+
+- Live stream titles no longer end with the date and time yt-dlp stamps
+  on them.
+- The page's scroll bar no longer flashes each time a live chat message
+  arrives.
+- "More like this" keeps loading more after the page switches between the
+  normal view and theater, and the comments keep their place.
+
 ## [1.5.0] - 2026-11-28
 
 ### Added
