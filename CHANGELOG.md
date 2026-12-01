@@ -7,6 +7,8 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-11-30
+
 ### Added
 
 - **Every broadcast a channel is live with.** A channel live on several
@@ -47,6 +49,16 @@ All notable changes to Horde are documented here. The format follows
   arrives.
 - "More like this" keeps loading more after the page switches between the
   normal view and theater, and the comments keep their place.
+- An open "Edit details" form, playlist menu or actions menu stays open
+  when theater view or the queue comes or goes.
+- Recording a live stream in full no longer fails at the end with
+  "Download produced no file".
+- A channel's Live tab no longer shows up empty when YouTube rate-limits
+  the read: Horde pauses and retries, and Status shows it.
+- Ask indexes much faster: a video whose captions YouTube keeps refusing
+  no longer pauses caption fetching for every other video for hours, and
+  English captions that exist only as translations of dubbed audio are
+  skipped instead of retried.
 
 ## [1.5.0] - 2026-11-28
 
@@ -1773,7 +1785,8 @@ level. Detailed per-area entries are added by the maintainer at release time.
 - The committed `backend/static` build output and the empty root
   `package-lock.json`.
 
-[Unreleased]: https://github.com/jm-connell/horde/compare/v1.5.0...main
+[Unreleased]: https://github.com/jm-connell/horde/compare/v1.5.1...main
+[1.5.1]: https://github.com/jm-connell/horde/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/jm-connell/horde/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/jm-connell/horde/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/jm-connell/horde/compare/v1.4.0...v1.4.1
