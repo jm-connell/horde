@@ -518,3 +518,76 @@ def test_the_chat_model_names_the_topic_from_across_the_group():
     assert "not a person, team or single event within it" in prompt
     # Not only the strongest six, all of them his.
     assert "Jon Jones vs Stipe Miocic 5" in prompt
+
+
+# --- one name per chip ----------------------------------------------------------
+
+
+def _tagged_group(session, add_video, titles, tags_of, axis):
+    """A keyword-named group of library videos, its centre on ``axis``."""
+    members = []
+    for title, tags in zip(titles, tags_of, strict=True):
+        video = add_video(title=title, channel="Octagon Archive", tags=tags)
+        members.append((_watch(title, video=video), 1.0))
+    g = _named(session, members)
+    g.centroid = np.asarray(_vec(0.0, axis), dtype=np.float32)
+    return g
+
+
+def test_two_interests_named_alike_get_names_of_their_own(
+    session, admin_user, add_video
+):
+    """Both groups' videos are mostly tagged UFC, so both were named "UFC"."""
+    fights = _tagged_group(
+        session,
+        add_video,
+        [f"Makhachev vs Poirier {n} main card" for n in range(4)],
+        [["UFC", "MMA"]] * 3 + [["UFC"]],
+        axis=0,
+    )
+    pressers = _tagged_group(
+        session,
+        add_video,
+        [f"Fight night {n} media day" for n in range(4)],
+        [["UFC", "Press Conference"]] * 3 + [["UFC"]],
+        axis=2,
+    )
+    assert fights.name == pressers.name == "UFC"
+    rows = category_store.sync(session, admin_user.id, [fights, pressers], NOW)
+    assert sorted(r.name for r in rows) == ["Press Conference", "UFC"]
+
+
+def test_a_chip_never_takes_another_chips_name(session, admin_user):
+    other = _group(1.5, axis=2, name="UFC")
+    first, _ = sorted(
+        category_store.sync(
+            session,
+            admin_user.id,
+            [_fights(session, 5, 1, name="Alexander Volkanovski"), other],
+            NOW,
+        ),
+        key=lambda r: r.id,
+    )
+    # His chip has moved on to fights of all kinds, and "UFC" is taken.
+    rows = category_store.sync(
+        session, admin_user.id, [_fights(session, 2, 10, name="UFC"), other], NOW
+    )
+    names = {r.id: r.name for r in rows}
+    assert names[first.id] == "Alexander Volkanovski"
+    assert sorted(names.values()) == ["Alexander Volkanovski", "UFC"]
+
+
+def test_chips_stored_under_one_name_keep_only_one(session, admin_user):
+    for angle in (0.0, 1.5):  # two interests, saved before names were unique
+        session.add(
+            RecCategory(
+                user_id=admin_user.id,
+                name="UFC",
+                dim=6,
+                centroid=embeddings.pack_vector(_vec(angle)),
+                seen_at=NOW,
+            )
+        )
+    session.commit()
+    rows = category_store.sync(session, admin_user.id, [_group(0.0, name="UFC")], NOW)
+    assert [r.name for r in rows] == ["UFC"]

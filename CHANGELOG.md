@@ -31,7 +31,8 @@ All notable changes to Horde are documented here. The format follows
   the page.
 - **Recommended categories are named for their topic** (the sport, game or
   field), not one person in it, and a chip whose name no longer fits its
-  videos is renamed.
+  videos is renamed. No two chips share a name: when two interests would
+  both be "UFC", the second takes its next best name.
 - **A faster Windows install.** The desktop app ships about 3,400 fewer
   files (test suites and type stubs inside Python packages, source maps and
   type declarations of the YouTube helper); install time follows the file

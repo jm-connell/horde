@@ -114,6 +114,9 @@ class Interest:
     name: str | None = None
     #: llm | keywords
     named_by: str = "keywords"
+    #: Its other names, best first, for when another chip has ``name``
+    #: (``category_store.sync``); ``keyword_queries`` fills it.
+    other_names: list[str] = field(default_factory=list)
     #: Each watch's words (title and tags), for ``share``; ``keyword_queries``
     #: fills it.
     vocab: list[frozenset[str]] = field(default_factory=list)
@@ -493,14 +496,15 @@ def _subject(g: Interest, tag: str) -> bool:
     return len(channels) >= 2
 
 
-def _tag_name(
+def _tag_names(
     g: Interest, weights: dict[str, float], spelling: dict[str, str]
-) -> str | None:
-    """The tag most of the group mentions, as its uploaders wrote it; None when
-    no tag is mentioned by ``NAME_SHARE`` of it. A broad tag ("UFC") is on more
-    of a group's videos than one person's or event's, however often those were
-    watched, so it comes first; weight only breaks ties."""
+) -> list[str]:
+    """The tags most of the group mentions, as its uploaders wrote them, best
+    first; only those ``NAME_SHARE`` of it mention. A broad tag ("UFC") is on
+    more of a group's videos than one person's or event's, however often those
+    were watched, so it comes first; weight only breaks ties."""
     shares = {tag: g.share(tag) for tag in weights}
+    names: list[str] = []
     for tag in sorted(weights, key=lambda t: (-shares[t], -weights[t])):
         if shares[tag] < NAME_SHARE:
             break
@@ -513,8 +517,8 @@ def _tag_name(
         )
         name = clean_name(spelled, g.channels)
         if name:
-            return name
-    return None
+            names.append(name)
+    return names
 
 
 def keyword_queries(
@@ -551,8 +555,6 @@ def keyword_queries(
             frozenset(_tokens(w.title)).union(*(_tokens(t) for t in tags(w)))
             for w in g.watches
         ]
-        if g.queries and g.name:
-            continue
         banned = {part for name in g.channels for part in _words(name)}
         scores: dict[str, float] = defaultdict(float)
         for w, weight in zip(g.watches, g.weights, strict=True):
@@ -574,14 +576,17 @@ def keyword_queries(
             if not _subject(g, key):
                 del tag_weight[key]
         heaviest = _top(tag_weight, 2)
-        if not g.name:
-            # A tag people wrote reads better than two title words, and those
-            # most of the titles say beat a name the most watched ones say.
-            common = [w for w in _top(scores) if g.share(w) >= NAME_SHARE]
-            words = common[:2] or top[:2]
-            g.name = _tag_name(g, tag_weight, spelling) or clean_name(
-                " ".join(words).title(), g.channels
-            )
+        # A tag people wrote reads better than two title words, and those
+        # most of the titles say beat a name the most watched ones say.
+        common = [w for w in _top(scores) if g.share(w) >= NAME_SHARE]
+        words = common[:2] or top[:2]
+        names = _tag_names(g, tag_weight, spelling)
+        from_titles = clean_name(" ".join(words).title(), g.channels)
+        if from_titles:
+            names.append(from_titles)
+        if not g.name and names:
+            g.name = names.pop(0)
+        g.other_names = names
         if g.queries:
             continue
         if len(top) >= 2:
