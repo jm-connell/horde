@@ -125,6 +125,10 @@ jobs:
       - name: Image tags and labels
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        env:
+          # The ghcr.io package page reads a multi-arch image's description
+          # from the index, not from each platform's labels.
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
           images: ${{ env.IMAGE }}
           tags: |
@@ -143,6 +147,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
           build-args: |
             HORDE_VERSION=${{ steps.meta.outputs.version }}
             HORDE_GIT_SHA=${{ github.sha }}
