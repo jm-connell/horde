@@ -153,31 +153,40 @@ test("new messages glide in: rows on screen never jump a whole line", async ({
   ]);
   const log = chatLog(page);
   await expect(log).toContainText("earlier 299");
-  // Follow one row on screen frame by frame while the new ones arrive.
+  // Follow one row on screen frame by frame while the new ones arrive, and
+  // how far the list is from the newest message.
   const watch = log.evaluate((el) => {
     const row = el.querySelector("[data-id='f299']") as HTMLElement;
     const lineHeight = row.getBoundingClientRect().height;
-    const tops: number[] = [];
-    return new Promise<{ lineHeight: number; tops: number[] }>((done) => {
+    const frames: { top: number; gap: number }[] = [];
+    return new Promise<{
+      lineHeight: number;
+      frames: { top: number; gap: number }[];
+    }>((done) => {
       const frame = () => {
-        tops.push(row.getBoundingClientRect().top);
-        if (el.querySelector("[data-id='n7']") && tops.length > 30) {
-          done({ lineHeight, tops });
+        frames.push({
+          top: row.getBoundingClientRect().top,
+          gap: el.scrollHeight - el.scrollTop - el.clientHeight,
+        });
+        if (el.querySelector("[data-id='n7']") && frames.length > 30) {
+          done({ lineHeight, frames });
         } else requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
     });
   });
-  const { lineHeight, tops } = await watch;
-  const moves = tops.slice(1).map((t, i) => Math.abs(t - tops[i]));
-  expect(tops[0] - tops[tops.length - 1]).toBeGreaterThan(lineHeight * 4);
-  // Most of the way in steps smaller than a line: snapping moves only in
-  // whole lines. (A slow frame may still move a line at once.)
-  const total = moves.reduce((a, b) => a + b, 0);
-  const inLeaps = moves
-    .filter((m) => m >= lineHeight * 0.9)
-    .reduce((a, b) => a + b, 0);
-  expect(inLeaps / total).toBeLessThan(0.5);
+  const { lineHeight, frames } = await watch;
+  expect(frames[0].top - frames[frames.length - 1].top).toBeGreaterThan(
+    lineHeight * 4
+  );
+  // A snap moves a whole line and lands on the newest message in one frame.
+  // The glide never does: each frame covers part of the way, however slow
+  // the machine (which only makes the parts bigger).
+  const snaps = frames.filter(
+    (f, i) =>
+      i > 0 && frames[i - 1].top - f.top >= lineHeight * 0.9 && f.gap < 1
+  );
+  expect(snaps).toHaveLength(0);
   // And it settles at the newest message.
   await expect
     .poll(() =>

@@ -702,6 +702,13 @@ test("theater: a hidden chat's button sits small under the video", async ({
     .getByRole("button", { name: "Show live chat" })
     .filter({ hasText: "Show live chat" });
   await expect(show).toBeVisible();
+  // Once the picture has taken the width back (it glides there).
+  await expect
+    .poll(
+      async () => (await page.locator("video").first().boundingBox())!.width
+    )
+    .toBe(1440);
+  await page.waitForTimeout(100);
   // Not a bar across the page: a button in the Description row, between the
   // video and the comments.
   const showBox = (await show.boundingBox())!;
