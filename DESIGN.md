@@ -394,6 +394,15 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   bar; theater also keeps the small "Show live chat" button in the Description row.
 - **Rows and lists.** 4–8px padding, `hover:bg-ink-800`, drag handle on the left
   when reorderable, quiet remove button on the right.
+- **Server log.** A full-width page (`max-w-6xl`): level chips (Everything,
+  Info, Warnings, Errors), a filter box and a removable "Request …" chip,
+  then one `ui-panel` list of `font-mono` `text-xs` rows divided by `ink-800`
+  hairlines: muted `tabular-nums` time, the level (muted DEBUG, `gray-300`
+  INFO, `warning`, `danger`), the muted short logger name, the message in
+  `gray-200`, and quiet muted `req …` / job / Traceback buttons that turn
+  accent on hover. Error rows take a `danger/5` wash; a traceback opens under
+  its row on `ink-950`. Scrolled away from the top while following, new lines
+  wait above and an accent pill near the top says how many.
 - **Inputs and selects.** `ink-800` fill, `ink-700` ring, accent focus ring;
   `ThemedSelect` for custom option lists.
 - **Menus and dialogs.** `ui-menu` / `MenuFlyout` drop from their trigger in

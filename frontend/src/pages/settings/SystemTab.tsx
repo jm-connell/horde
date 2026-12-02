@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { describeError } from "../../apiErrors";
 import { useSettingsPage } from "./context";
 import { useAiCore } from "./ai/useAiCore";
@@ -74,6 +75,30 @@ export default function SystemTab() {
       </Section>
 
       <StatusSection system={system} />
+
+      <Section
+        anchor="server-log"
+        title="Server log"
+        description="Everything Horde logs, with its debug detail and how long each request took, kept across restarts. Read and follow it here instead of docker logs."
+        action={
+          <Link to="/logs" className={PANEL_BTN}>
+            Open server log
+          </Link>
+        }
+        hidden={
+          !match(
+            "server log",
+            "logs",
+            "log",
+            "debug",
+            "errors",
+            "warnings",
+            "requests",
+            "troubleshooting",
+            "docker logs"
+          )
+        }
+      />
 
       <Section
         anchor="background-activity"

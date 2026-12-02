@@ -40,6 +40,10 @@ export const queryKeys = {
     update: ["system", "update"] as const,
     storage: ["system", "storage"] as const,
     securityChecklist: ["system", "security-checklist"] as const,
+    /** `filters`: the level, text, request and job a reader asked for. */
+    serverLog: (filters: string) => ["system", "server-log", filters] as const,
+    serverLogTail: (filters: string, after: number) =>
+      ["system", "server-log-tail", filters, after] as const,
   },
   compat: {
     summary: ["compat", "summary"] as const,
