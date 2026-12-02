@@ -51,6 +51,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0043](0043-related-lists-adapt-to-the-topic.md) | A related list mixes in other interests by how crowded the topic is, as far as the viewer's algorithm says | Accepted |
 | [0044](0044-personal-categories.md) | Recommended's categories are each user's own interests, listed from everything Horde knows and topped up in the background | Accepted |
 | [0045](0045-agpl-license.md) | Horde is licensed under the AGPL-3.0, from the next release | Accepted |
+| [0046](0046-server-log-in-the-app.md) | The server log is kept in a file and read in the app; reset codes stay on the console | Accepted |
 
 ## Writing a new record
 

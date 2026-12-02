@@ -49,6 +49,10 @@ Health snapshot from `GET /api/health`:
 
 See [Troubleshooting](../ops/troubleshooting.md) for `error_kind` values and restart recovery.
 
+## Server log
+
+**Open server log** opens the `/logs` page: everything Horde logged, newest first, including its debug detail and one line per request with how long it took, kept across restarts (about the last 50 MB). Filter it by level, text or one request, follow new lines as they come, or download the whole log as text. Details: [Logging](../ops/logging.md#the-server-log-in-the-app).
+
 ## Storage
 
 Library footprint: total bytes used by videos, their H.264 copies, thumbnails and the [trash](../guides/library.md#trash), plus the video count. When the trash holds anything, its size is shown next to the count (linking to [Library → Trash](library.md#trash)), and in the limit bar below as a lighter segment.

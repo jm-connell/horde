@@ -159,6 +159,7 @@ nav:
       - 0043 Related lists adapt to the topic: adr/0043-related-lists-adapt-to-the-topic.md
       - 0044 Personal categories: adr/0044-personal-categories.md
       - 0045 AGPL licence: adr/0045-agpl-license.md
+      - 0046 Server log in the app: adr/0046-server-log-in-the-app.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md
