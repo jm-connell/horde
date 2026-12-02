@@ -21,7 +21,8 @@ const TONE_CLASS: Record<UpdateTone, string> = {
 
 const PRIMARY_BTN = button("primary", "sm");
 
-const SHELL_PATH = "/mnt/tank/dockge/stacks/horde";
+/** Stands for the folder Horde was cloned into, which differs on every server. */
+const SHELL_PATH = "/path/to/horde";
 
 function Code({ children }: { children: string }) {
   return (
@@ -44,25 +45,34 @@ export function UpdateSetupHelp() {
           How to set it up
         </summary>
         <div className="mt-2 space-y-2 text-xs text-gray-400">
+          <p className="rounded-md border border-ink-700 bg-ink-900/80 px-2 py-1.5 text-gray-300">
+            These are examples, not commands to paste as they are:{" "}
+            <span className="font-mono text-gray-100">{SHELL_PATH}</span> stands
+            for the folder you cloned Horde into, which is different on every
+            server. Put your own folder in its place each time.
+          </p>
           <ol className="list-decimal space-y-2 pl-5">
             <li>
               Open the TrueNAS shell (System → Shell) or SSH to the Docker host.
               Not Dockge’s Bash button: that shell is inside the container.
             </li>
             <li>
-              Run this, replacing the folder with the one you cloned Horde into.
-              It checks the connection and prints the exact command to use:
+              Run this with your Horde folder in place of {SHELL_PATH}. It
+              checks the connection and prints the exact command for your
+              server:
               <Code>{`sudo bash ${SHELL_PATH}/scripts/update_watch.sh --setup`}</Code>
             </li>
             <li>
               In TrueNAS go to System → Advanced Settings → Cron Jobs → Add.
               Description:{" "}
-              <span className="font-mono">Horde update button</span>. Command:{" "}
+              <span className="font-mono">Horde update button</span>. Command:
+              the one step 2 printed (
               <span className="font-mono">
                 bash {SHELL_PATH}/scripts/update_watch.sh
-              </span>
-              . Run As User: <span className="font-mono">root</span>. Schedule:
-              Custom, every minute (<span className="font-mono">* * * * *</span>
+              </span>{" "}
+              with your folder). Run As User:{" "}
+              <span className="font-mono">root</span>. Schedule: Custom, every
+              minute (<span className="font-mono">* * * * *</span>
               ). Leave “Hide Standard Output” checked and save.
               <br />
               Not on TrueNAS? Run{" "}
@@ -77,7 +87,7 @@ export function UpdateSetupHelp() {
               Update from the shell instead
             </summary>
             <div className="mt-2">
-              <Code>{`cd ${SHELL_PATH}   # adjust to your path
+              <Code>{`cd ${SHELL_PATH}   # your Horde folder
 bash update.sh`}</Code>
             </div>
           </details>

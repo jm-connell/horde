@@ -24,6 +24,8 @@ All notable changes to Horde are documented here. The format follows
 - **Settings shows the release you run** (`v1.5.1`) instead of a commit
   number; hover it for the commit. A build from source without a release
   tag still shows its commit.
+- **The update button's setup steps say plainly that their commands are
+  examples:** `/path/to/horde` stands for your own Horde folder.
 
 ## [1.5.1] - 2026-11-30
 
