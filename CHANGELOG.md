@@ -7,6 +7,13 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A live stream no longer stalls for a long time when YouTube's stream
+  addresses expire or are refused. Horde fetches new ones once for every
+  viewer and keeps serving the last playlist meanwhile, instead of
+  making each waiting request fetch them again in turn.
+
 ## [1.5.1] - 2026-11-30
 
 ### Added
