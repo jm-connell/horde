@@ -19,8 +19,8 @@ NOW = 1_763_740_900_000
 def reads(monkeypatch):
     seen: list[tuple] = []
 
-    def read(self, yt_id, cutoff_ms, after, limit=300):
-        seen.append((yt_id, cutoff_ms, after))
+    def read(self, yt_id, cutoff_ms, after, limit=300, ahead_ms=0):
+        seen.append((yt_id, cutoff_ms, after, ahead_ms))
         item = ChatItem(id="a", offset_ms=NOW - 5000, kind="text", author="Ada")
         return LiveChatPage("ok", [item], ["gone"], 7, NOW - 60_000)
 
@@ -48,14 +48,14 @@ def test_reads_at_the_viewers_moment(client, reads):
         NOW - 60_000,
         NOW - 60_000,
     )
-    assert reads == [(VID, NOW - 60_000, 3)]
+    assert reads == [(VID, NOW - 60_000, 3, 0)]
 
 
 def test_the_players_edge_lag_is_allowed_for(client, reads, monkeypatch):
     monkeypatch.setattr(live_api, "_live_session", lambda video_id: _Session())
     body = client.get(URL).json()
     assert body["cutoff_ms"] == NOW - 6000
-    assert reads == [(VID, NOW - 6000, 0)]
+    assert reads == [(VID, NOW - 6000, 0, 0)]
 
 
 @pytest.mark.parametrize(
@@ -81,7 +81,7 @@ def test_ahead_reads_past_the_moment_but_reports_the_moment(client, reads):
     # for what is due soon; cutoff_ms stays the moment being watched.
     body = client.get(URL, params={"behind_ms": 60_000, "ahead_ms": 20_000}).json()
     assert body["cutoff_ms"] == NOW - 60_000
-    assert reads == [(VID, NOW - 40_000, 0)]
+    assert reads == [(VID, NOW - 60_000, 0, 20_000)]
 
 
 def test_bad_parameters(client, reads):

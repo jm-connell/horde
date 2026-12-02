@@ -441,7 +441,7 @@ def live_chat(
     ended_at = session.ended_at_ms if session is not None else None
     cutoff_ms = (ended_at or now_ms()) - behind_ms - int((lag or 0) * 1000)
     try:
-        page = current().live_chat.read(video_id, cutoff_ms + ahead_ms, after)
+        page = current().live_chat.read(video_id, cutoff_ms, after, ahead_ms=ahead_ms)
     except ChatReplayError as exc:
         if exc.status == RETRY:
             raise CodedHTTPException(
