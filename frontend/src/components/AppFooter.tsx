@@ -4,10 +4,14 @@ import { bugReportUrl, REPO_URL } from "./bugReport";
 const LINK =
   "rounded-sm text-muted underline-offset-2 hover:text-accent hover:underline";
 
-/** The quiet strip under every page: docs and where to report bugs. */
+/** A release (`v1.5.1`) has notes to link to; a commit or a dev build does not. */
+const RELEASE = /^v\d+\.\d+\.\d+$/;
+
+/** The quiet strip under every page: docs, where to report bugs, the version. */
 export default function AppFooter() {
-  // Read once per visit, for the bug report link.
+  // Read once per visit, for the bug report link and the version.
   const version = useHealth().data?.horde_version ?? null;
+  const known = version && version !== "unknown" ? version : null;
   return (
     // No z-index: above the background (earlier, z-0) but below <main>'s
     // layer, which holds fixed bars such as the library's bulk actions.
@@ -29,6 +33,19 @@ export default function AppFooter() {
       <a href={REPO_URL} target="_blank" rel="noreferrer" className={LINK}>
         Source on GitHub
       </a>
+      {known &&
+        (RELEASE.test(known) ? (
+          <a
+            href={`${REPO_URL}/releases/tag/${known}`}
+            target="_blank"
+            rel="noreferrer"
+            className={`${LINK} tabular-nums`}
+          >
+            Horde {known}
+          </a>
+        ) : (
+          <span className="text-muted tabular-nums">Horde {known}</span>
+        ))}
     </footer>
   );
 }

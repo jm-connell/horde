@@ -23,7 +23,8 @@ All notable changes to Horde are documented here. The format follows
   chat slides in and the video resizes smoothly.
 - **Settings shows the release you run** (`v1.5.1`) instead of a commit
   number; hover it for the commit. A build from source without a release
-  tag still shows its commit.
+  tag still shows its commit. The footer names it too, linked to its
+  release notes.
 - **The update button's setup steps say plainly that their commands are
   examples:** `/path/to/horde` stands for your own Horde folder.
 

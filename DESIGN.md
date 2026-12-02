@@ -215,7 +215,8 @@ chapters) for as far down as the comments reach, then runs across the full
 width under them. The description, chapters and comments boxes all scroll
 with the overlay accent thumb, never a native scrollbar. The mini player docks bottom
 right and the play queue docks beside it. A quiet footer (centred
-`text-muted` links) closes every
+`text-muted` links: Docs, Report a bug or idea, Source on GitHub, then the
+version, "Horde v1.5.1", linked to its release notes) closes every
 page: pinned to the bottom of short pages, set off by an `ink-800` hairline. Respect `env(safe-area-inset-*)` for
 the header and anything fixed to an edge.
 
