@@ -12,9 +12,9 @@ name: Dependabot auto-merge
 # apps (CodeQL default setup) finish on their own schedule and would never
 # wake this workflow up again.
 #
-# Every commit on the branch must come from Dependabot or from
-# dependabot-lock.yml, so a push by anyone else to a Dependabot branch still
-# needs a review.
+# Every commit on the branch must be one Dependabot made (signed by GitHub) or
+# one dependabot-lock.yml made, so a push by anyone else to a Dependabot branch,
+# including a rebase that keeps Dependabot as the author, still needs a review.
 #
 # It merges the yt-dlp bump the same way (branches `bot/yt-dlp-<version>` opened
 # by ytdlp-bump.yml, which starts the four workflows on the branch): every
@@ -70,11 +70,14 @@ jobs:
               # Opened by ytdlp-bump.yml (as the Actions app, or as the owner of
               # BOT_TOKEN), so the commits and the changed files decide.
               author_filter=()
-              allowed_authors='github-actions\[bot\]'
+              allowed='github-actions\[bot\] github-actions\[bot\] (true|false)'
               ;;
             *)
+              # "author committer verified" for each commit: Dependabot's own
+              # are committed and signed by GitHub (web-flow), the lock
+              # workflow's are committed by github-actions[bot].
               author_filter=(--author app/dependabot)
-              allowed_authors='dependabot\[bot\]|github-actions\[bot\]'
+              allowed='dependabot\[bot\] web-flow true|github-actions\[bot\] github-actions\[bot\] (true|false)'
               ;;
           esac
           pr="$(gh pr list --head "${BRANCH}" --state open "${author_filter[@]}" \
@@ -83,10 +86,12 @@ jobs:
             echo "No open bot pull request has ${SHA} as its head."
             exit 0
           fi
-          authors="$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/commits?per_page=100" \
-            --jq '.[] | .author.login // "unknown"' | sort -u)"
-          if grep -vqxE "${allowed_authors}" <<<"${authors}"; then
-            printf 'Not merging: the branch has commits from someone else:\n%s\n' "${authors}"
+          commits="$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/commits?per_page=100" \
+            --jq '.[] | "\(.author.login // "unknown") \(.committer.login // "unknown") \(.commit.verification.verified)"' \
+            | sort -u)"
+          if grep -vqxE "${allowed}" <<<"${commits}"; then
+            printf 'Not merging: a commit was made by someone else (author committer signed):\n%s\n' \
+              "${commits}"
             exit 0
           fi
           if [[ "${BRANCH}" == bot/yt-dlp-* ]]; then
