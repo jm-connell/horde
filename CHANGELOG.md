@@ -7,6 +7,21 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Live chat under the video.** A new **Live chat position** setting, and
+  a button in the chat's header, put the chat under the video instead of
+  beside it, in standard view and in theater. Fit window keeps it beside
+  the picture.
+
+### Changed
+
+- **Live chat flows one message at a time.** Messages show as the picture
+  reaches the moment they were sent instead of arriving in two-second
+  clumps, and the list glides up to each new one instead of jumping.
+  Showing, hiding and moving the chat animate too: beside the picture the
+  chat slides in and the video resizes smoothly.
+
 ## [1.5.1] - 2026-11-30
 
 ### Added

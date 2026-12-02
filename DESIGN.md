@@ -379,9 +379,18 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   `accent-soft`, members `success`), then the message; no avatars. Super Chats
   and Super Stickers sit on `ink-800` with the amount in `gray-100` and a 4px
   left stripe in YouTube's tier colour, the only place a colour comes from the
-  data; membership and gift notices are one `text-muted` 12px line. Scrolling up
+  data; membership and gift notices are one `text-muted` 12px line. New
+  messages fade in and the list glides up to them (~200ms ease-out) while what
+  is on screen stays put, even as old messages drop off the top. Scrolling up
   pauses following; a round `ink-800` "Jump to latest" button (down arrow) floats
   at the bottom centre until it is pressed or the list is back at the bottom.
+  A quiet icon button left of **Hide** (a picture with a panel beside or under
+  it, named "Move under the video" / "Move beside the video") switches the chat
+  between beside the video and under it, where that differs in the layout.
+  On the page the chat unfolds and folds (grid rows 0fr↔1fr with a fade,
+  250ms `ease-fluid`); beside the picture it slides in from the right edge
+  while the player's room for it widens in step. A move folds one place as the
+  other unfolds.
   Hidden, a small secondary (`xs`) "Show live chat" button brings it back:
   at the top of the sidebar where the chat sits there, otherwise at the end of
   the Description row under the video; never a bar across the column.
@@ -392,6 +401,8 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   Hidden in theater or fit window, a 32px round `black/55` button with a left arrow sits at the
   picture's top right ("Show live chat"), shown and hidden with the control
   bar; theater also keeps the small "Show live chat" button in the Description row.
+  Under the video (standard view or theater) it is an `h-96` card first in
+  the column under the player, above the AI panel and description.
 - **Rows and lists.** 4–8px padding, `hover:bg-ink-800`, drag handle on the left
   when reorderable, quiet remove button on the right.
 - **Inputs and selects.** `ink-800` fill, `ink-700` ring, accent focus ring;

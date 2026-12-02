@@ -159,6 +159,7 @@ nav:
       - 0043 Related lists adapt to the topic: adr/0043-related-lists-adapt-to-the-topic.md
       - 0044 Personal categories: adr/0044-personal-categories.md
       - 0045 AGPL licence: adr/0045-agpl-license.md
+      - 0046 Live chat is paced in the browser: adr/0046-live-chat-is-paced-in-the-browser.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md
