@@ -61,6 +61,8 @@ _REFRESH_WAIT_SEC = 10.0
 _EXPIRY_MARGIN_SEC = 20 * 60
 _REPROBE_SEC = 30 * 60
 _STALE_PLAYLIST_GRACE_SEC = 30.0
+#: Playlist answers that mean the URL is no longer good: re-extract it.
+_REFUSED_PLAYLIST = (401, 403, 404, 410)
 _MAX_PLAYLIST_BYTES = 4 * 1024 * 1024
 _FIRST_PROBE_SEC = 10.0
 #: A full DVR window slides in steps of this many segments, not one per
@@ -496,6 +498,10 @@ class LiveSession:
         if variant.upstream.adaptive:
             return await self._adaptive_media(variant)
         self.touch()
+        # One wait for fresh URLs per request, counted from its arrival: the
+        # requests queued on the lock behind it must not each wait in turn.
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _REFRESH_WAIT_SEC
         async with variant.lock:
             now = self._clock()
             fresh_for = max(1.0, min(variant.target_duration or 2.0, 6.0) / 2)
@@ -509,13 +515,19 @@ class LiveSession:
             )
             try:
                 playlist = await self._fetch_playlist(
-                    variant, wait_for_refresh=not recent
+                    variant, refresh_wait=0.0 if recent else deadline - loop.time()
                 )
-            except LiveUpstreamError, httpx.HTTPError:
+            except (LiveUpstreamError, httpx.HTTPError) as exc:
                 # Checked again: a refresh that finished meanwhile cleared it.
                 if recent and variant.rendered is not None:
                     # Serve the last good one; the player retries the refresh.
-                    logger.warning(
+                    # A refused URL is routine: a refresh is under way.
+                    refused = (
+                        isinstance(exc, LiveUpstreamError)
+                        and exc.status in _REFUSED_PLAYLIST
+                    )
+                    logger.log(
+                        logging.DEBUG if refused else logging.WARNING,
                         "live playlist refresh failed for %s/%s; serving the last one",
                         self.video_id,
                         key,
@@ -570,30 +582,32 @@ class LiveSession:
         return variant.rendered
 
     async def _fetch_playlist(
-        self, variant: _Variant, *, wait_for_refresh: bool
+        self, variant: _Variant, *, refresh_wait: float
     ) -> hls.MediaPlaylist | None:
         """Fetch and parse the upstream playlist; None once the broadcast ended.
 
-        A refused URL starts a refresh. Only with ``wait_for_refresh`` (the
-        caller has no recent playlist to serve meanwhile) does this wait for it
-        and try again; otherwise it raises LiveUpstreamError at once.
+        A refused URL starts a refresh. With a positive ``refresh_wait`` (the
+        caller has no recent playlist to serve meanwhile) this waits that long
+        for it and tries again; otherwise it raises LiveUpstreamError at once.
         """
         for attempt in range(2):
-            resp = await self._fetch(
-                variant.upstream.url, variant.upstream.headers, False
-            )
+            upstream = variant.upstream
+            resp = await self._fetch(upstream.url, upstream.headers, False)
             status = resp.status_code
             if status < 400:
                 body = resp.content[:_MAX_PLAYLIST_BYTES]
                 return hls.parse_media_playlist(
                     body.decode("utf-8", errors="replace"), str(resp.url)
                 )
-            if status in (401, 403, 404, 410) and attempt == 0:
+            if status in _REFUSED_PLAYLIST and attempt == 0:
+                # A refresh may have finished while this fetch ran.
+                if self.ended:
+                    return None
+                if variant.upstream is not upstream:
+                    continue
                 reason = f"playlist {status}"
-                if wait_for_refresh:
-                    if not await self.reresolve(
-                        reason=reason, wait_sec=_REFRESH_WAIT_SEC
-                    ):
+                if refresh_wait > 0:
+                    if not await self.reresolve(reason=reason, wait_sec=refresh_wait):
                         return None
                     continue
                 self._start_refresh(reason)
@@ -761,7 +775,7 @@ class LiveSession:
     async def _refresh_playlist(self, variant: _Variant) -> None:
         async with variant.lock:
             try:
-                playlist = await self._fetch_playlist(variant, wait_for_refresh=False)
+                playlist = await self._fetch_playlist(variant, refresh_wait=0.0)
             except LiveUpstreamError, httpx.HTTPError:
                 logger.warning(
                     "live playlist refresh after a segment 403 failed for %s",
