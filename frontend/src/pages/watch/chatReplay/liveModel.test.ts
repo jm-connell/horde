@@ -143,6 +143,12 @@ describe("the moment being watched", () => {
     expect(momentAt(anchor, 103, 1_500)).toBe(T0 + 3_000); // 2x
   });
 
+  it("a slow read still anchors: position and time are both taken when asked", () => {
+    // Asked at 0 ms with the picture at 100 s; the answer took 2 s to come.
+    const slow = nextAnchor(null, T0, 100, 0);
+    expect(momentAt(slow, 102, 2_000)).toBe(T0 + 2_000);
+  });
+
   it("is unknown after a jump until a read anchors it", () => {
     expect(momentAt(anchor, 40, 1_000)).toBeNull(); // seek back, or a reload
     expect(momentAt(anchor, 160, 1_000)).toBeNull(); // seek ahead

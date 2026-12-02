@@ -21,6 +21,10 @@ const SHOW_MS = 100;
 /** Read this far past the moment being watched, so messages are at hand
  * before the picture reaches them. */
 const AHEAD_MS = 30_000;
+/** After a seek, wait this long for the player's figures to settle, and read
+ * at most this often while it keeps jumping (a drag along the seek bar). */
+const JUMP_SETTLE_MS = 200;
+const JUMP_READ_MS = 500;
 /** Failed reads in a row (each waiting a little longer) before giving up. */
 const MAX_FAILURES = 3;
 
@@ -79,6 +83,9 @@ export function useLiveChat(
     let feed: LiveFeed = EMPTY_FEED;
     let anchor: MomentAnchor | null = null;
     let lastShow = performance.now();
+    // When the moment was first unknown (a seek), and the last read for one.
+    let jumpSeenAt: number | null = null;
+    let jumpReadAt = -Infinity;
     const controller = new AbortController();
 
     const stop = () => {
@@ -95,7 +102,10 @@ export function useLiveChat(
     const read = () => {
       if (cancelled || inFlight) return;
       const behindMs = Math.max(0, (getBehind.current() ?? 0) * 1000);
+      // Position and time together: the answer's moment is where the
+      // picture was when it was asked, however long it takes to come back.
       const positionSec = getPosition.current();
+      const askedAt = Date.now();
       const reset = needsLiveReset(previousBehindMs, behindMs);
       if (reset) after = 0;
       previousBehindMs = behindMs;
@@ -116,12 +126,7 @@ export function useLiveChat(
             failures = 0;
             const fresh = reset || after === 0;
             after = page.next_after ?? after;
-            anchor = nextAnchor(
-              anchor,
-              page.cutoff_ms,
-              positionSec,
-              Date.now()
-            );
+            anchor = nextAnchor(anchor, page.cutoff_ms, positionSec, askedAt);
             let next = ingestLive(feed, page, fresh);
             if (fresh) {
               // A first read or a scrub back: what was already said shows at
@@ -169,10 +174,21 @@ export function useLiveChat(
       lastShow = now;
       const moment = momentAt(anchor, getPosition.current(), Date.now());
       if (moment === null) {
-        // A seek or reload: ask where the picture is now rather than guess.
-        if (skip === 0) read();
+        // A seek or reload: ask where the picture is now rather than guess,
+        // once the player's figures have settled, and not on every step of a
+        // drag along the seek bar.
+        jumpSeenAt ??= now;
+        if (
+          skip === 0 &&
+          now - jumpSeenAt >= JUMP_SETTLE_MS &&
+          now - jumpReadAt >= JUMP_READ_MS
+        ) {
+          jumpReadAt = now;
+          read();
+        }
         return;
       }
+      jumpSeenAt = null;
       publish(releaseDue(feed, moment, elapsed));
     };
 
