@@ -307,6 +307,8 @@ test("theater: desktop fullscreen is video only, and chat returns after it", asy
   await openCedar(page);
   const chat = playerAside(page).getByRole("region", { name: "Live chat" });
   await expect(chat).toBeVisible();
+  // Paused: the 20 s clip must not end (and autoplay another video) meanwhile.
+  await pauseAt(page, 5);
   const box = (await page.locator("video").first().boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
