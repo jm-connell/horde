@@ -16,7 +16,8 @@ name: yt-dlp bump
 # A pull request created with the default GITHUB_TOKEN starts no workflows, so
 # the pr job starts CI, Security, Image and Desktop on the new branch itself
 # (workflow_dispatch is the one event that token may trigger). When all four
-# pass, dependabot-automerge.yml merges the pull request; a red or missing
+# pass, dependabot-automerge.yml's hourly sweep merges the pull request (runs
+# dispatched with that token start no workflow_run); a red or missing
 # check, or a main that moved on meanwhile, leaves it for a person. With a
 # fine-grained PAT (contents + pull requests: write) as the BOT_TOKEN secret the
 # pull request starts those workflows the usual way and nothing is dispatched.

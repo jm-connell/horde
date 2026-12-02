@@ -1,8 +1,8 @@
 # Dependency update PRs. Minor and patch updates arrive as one grouped PR per
-# ecosystem each week, and .github/workflows/dependabot-automerge.yml merges
-# each one once all its checks pass. Major updates get their own PR so they are
-# reviewed alone. The group names must keep ending in "-minor-patch": that is
-# how the auto-merge workflow recognises them.
+# ecosystem each week; security updates and a few others arrive on their own.
+# .github/workflows/dependabot-automerge.yml merges any of them that keeps every
+# dependency on its major version once all its checks pass. Major updates get
+# their own PR so they are reviewed alone.
 # yt-dlp is handled by .github/workflows/ytdlp-bump.yml (daily), because
 # Dependabot allows only one schedule per ecosystem and directory.
 version: 2
