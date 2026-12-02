@@ -26,6 +26,7 @@ import { useAskPageChannel, useAskPageVideo } from "../context/HelpChatContext";
 import { extractYouTubeId } from "../hooks/useSponsorBlock";
 import ClipPanel from "./watch/ClipPanel";
 import ChatReplayPanel, {
+  type ChatMove,
   ShowChatBar,
   Unfold,
 } from "./watch/chatReplay/ChatReplayPanel";
@@ -58,6 +59,12 @@ import { ArrowIcon } from "../components/icons";
  * stream (`/watch?url=`). The player itself lives in PlaybackContext and is
  * docked into this page; the pieces around it are in `./watch/`.
  */
+/** The keyboard focus is on an element matching `selector`. */
+function hasFocus(selector: string): boolean {
+  const el = document.activeElement;
+  return el instanceof HTMLElement && el.matches(selector);
+}
+
 /** `?t=` in whole seconds (Ask references link straight to a moment). */
 function parseStartParam(raw: string | null): number | null {
   if (raw == null || raw === "") return null;
@@ -187,13 +194,21 @@ export default function Watch() {
   const chatPlace = chatPlacement({ ...chatLayout, below: chatBelow });
   // The panel can switch beside / under where the other choice puts it
   // somewhere else in this layout.
-  const chatMove =
+  // Moving or hiding the chat takes its button away: the button that
+  // appears in its place (the moved chat's Move, Show live chat) takes the
+  // keyboard focus when the pressed one had it.
+  const focusAfterMove = useRef(false);
+  const focusAfterHide = useRef(false);
+  const chatMove: ChatMove | undefined =
     chatPlacement({ ...chatLayout, below: !chatBelow }) === chatPlace
       ? undefined
       : {
           below: chatBelow,
-          onMove: () =>
-            updateSettings({ chatPosition: chatBelow ? "beside" : "below" }),
+          focus: focusAfterMove,
+          onMove: () => {
+            focusAfterMove.current = hasFocus("[data-chat-move]");
+            updateSettings({ chatPosition: chatBelow ? "beside" : "below" });
+          },
         };
   const chatHidden =
     chatFor != null && chatFor.known && !settings.showChatReplay;
@@ -217,13 +232,22 @@ export default function Watch() {
       ? chatPlace
       : null;
   const pageChatLeaving = useLeaving(pageChatAt);
+  // Fullscreen hides the page: chat can only be beside the picture then.
+  const [fullscreen, setFullscreen] = useState(
+    () => document.fullscreenElement != null
+  );
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement != null);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
   // Theater, fit window, and fullscreen on a touch screen: the chat beside
   // the picture, in the room the player keeps for it (in theater only when
   // the viewer wants it beside the video).
   const asideChatOpen =
     playerAside != null &&
     chatShown &&
-    (chatPlace === "beside-player" || !chatLayout.besidePlayer);
+    (chatPlace === "beside-player" || !chatLayout.besidePlayer || fullscreen);
   const asideChatLeaving = useLeaving(asideChatOpen ? "aside" : null) != null;
   // The sidebar's "Show live chat" button unfolds as the chat folds away and
   // folds as it comes back, so what is under them glides instead of jumping.
@@ -287,7 +311,10 @@ export default function Watch() {
   // Theater: "More like this" beside the comments, under the chapters, then
   // across the width (the queue, when there is one, has that column).
   const relatedBeside = isWide && !queueVisible && relatedItems.length > 0;
-  const hideChat = () => updateSettings({ showChatReplay: false });
+  const hideChat = () => {
+    focusAfterHide.current = hasFocus("[data-chat-hide]");
+    updateSettings({ showChatReplay: false });
+  };
   const actionsNode = video ? (
     <WatchActions
       video={video}
@@ -302,8 +329,13 @@ export default function Watch() {
   const sideways = chatPlace === "sideways" && (chatShown || chatHidden);
   // On the page: open where it belongs, folding away where it was. (Beside
   // the picture the chat lives in the player: the portal below.)
+  // (Not in a sidebar that is going away with it: its column would hold
+  // the page apart until the chat had folded, then snap shut.)
+  const leavesHere = (place: "sidebar" | "inline") =>
+    pageChatLeaving === place &&
+    (place === "inline" || showRelatedRight || chatPlace === "sidebar");
   const pageChat = (place: "sidebar" | "inline") =>
-    chatReady && (pageChatAt === place || pageChatLeaving === place) ? (
+    chatReady && (pageChatAt === place || leavesHere(place)) ? (
       <ChatReplayPanel
         chat={chat}
         variant={place}
@@ -315,12 +347,14 @@ export default function Watch() {
   // Hidden, a small button brings it back: at the top of the sidebar where
   // the chat sits there, else in the Description row under the video.
   const showChatButton =
-    chatHidden && !sideways ? <ShowChatBar onShow={showChat} /> : null;
+    chatHidden && !sideways ? (
+      <ShowChatBar onShow={showChat} focus={focusAfterHide} />
+    ) : null;
   const sidebarPanel = pageChat("sidebar");
   const sidebarButton =
     (sidebarButtonAt && showChatButton) || sidebarButtonLeaving ? (
       <Unfold open={sidebarButtonAt}>
-        <ShowChatBar onShow={showChat} />
+        <ShowChatBar onShow={showChat} focus={focusAfterHide} />
       </Unfold>
     ) : null;
   const sidebarChat =

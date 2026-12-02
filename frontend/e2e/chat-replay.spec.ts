@@ -517,6 +517,30 @@ test("the chat's header moves it under the video and back", async ({
   await expectUnderVideo(page);
 });
 
+test("moving or hiding the chat by keyboard keeps the focus on the chat's controls", async ({
+  page,
+}) => {
+  await openCedar(page);
+  await expect(chatRegion(page)).toBeVisible();
+  await chatRegion(page)
+    .getByRole("button", { name: "Move under the video" })
+    .press("Enter");
+  await expect(
+    chatRegion(page).getByRole("button", { name: "Move beside the video" })
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.locator("aside").getByRole("button", { name: "Move under the video" })
+  ).toBeFocused();
+  await page
+    .locator("aside")
+    .getByRole("button", { name: "Hide", exact: true })
+    .press("Enter");
+  await expect(
+    page.locator("aside").getByRole("button", { name: "Show live chat" })
+  ).toBeFocused();
+});
+
 test("a narrow window has one place for the chat and no move button", async ({
   page,
 }) => {
@@ -985,6 +1009,24 @@ test.describe("touch screen fullscreen", () => {
     ).toBeVisible();
     await page.evaluate(() => document.exitFullscreen());
     await expect(aside).toHaveCount(0);
+  });
+
+  test("chat chosen under the video still comes along in theater", async ({
+    page,
+  }) => {
+    await startWith(page, { playbackMode: "theater", chatPosition: "below" });
+    await openCedar(page);
+    await expectUnderVideo(page);
+    await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement !== null))
+      .toBe(true);
+    await expect(
+      playerAside(page).getByRole("region", { name: "Live chat" })
+    ).toBeVisible();
+    await page.evaluate(() => document.exitFullscreen());
+    await expect(playerAside(page).getByRole("region")).toHaveCount(0);
+    await expectUnderVideo(page);
   });
 });
 

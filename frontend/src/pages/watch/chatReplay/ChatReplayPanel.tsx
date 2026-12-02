@@ -1,4 +1,10 @@
-import { useId, useRef, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { button } from "../../../components/buttons";
 import { ArrowIcon, PanelIcon } from "../../../components/icons";
 import LoadingIndicator from "../../../components/LoadingIndicator";
@@ -48,11 +54,45 @@ function errorNote(code: string | null): string {
 }
 
 /** Moves the chat between beside the video and under it. */
-function MoveButton({ below, onMove }: { below: boolean; onMove: () => void }) {
+/**
+ * Takes the focus when `pending` is set: the button pressed to get here
+ * (Move, Hide) went away with its panel, and the keyboard should not drop to
+ * the top of the page. Checked on every render, since the panel arrived at
+ * may be one still folding away from a moment ago, opening again.
+ */
+function useFocusOnArrival(
+  ref: RefObject<HTMLButtonElement | null>,
+  pending: RefObject<boolean> | undefined
+) {
+  useLayoutEffect(() => {
+    if (!pending?.current) return;
+    pending.current = false;
+    ref.current?.focus({ preventScroll: true });
+  });
+}
+
+/** What moves the chat between beside the video and under it. */
+export type ChatMove = {
+  below: boolean;
+  onMove: () => void;
+  /** Set when Move was pressed with the keyboard focus on it. */
+  focus?: RefObject<boolean>;
+};
+
+function MoveButton({
+  below,
+  onMove,
+  focus,
+  open,
+}: ChatMove & { open: boolean }) {
   const label = below ? "Move beside the video" : "Move under the video";
+  const ref = useRef<HTMLButtonElement>(null);
+  useFocusOnArrival(ref, open ? focus : undefined);
   return (
     <button
+      ref={ref}
       type="button"
+      data-chat-move=""
       aria-label={label}
       title={label}
       className={button("quiet", "xs")}
@@ -204,7 +244,7 @@ export default function ChatReplayPanel({
   onHide: () => void;
   /** Where the viewer chose to have it, and the switch to the other place
    * (only where that place differs in this layout). */
-  move?: { below: boolean; onMove: () => void };
+  move?: ChatMove;
   /** False while it animates away (closed, or moved elsewhere). */
   open?: boolean;
 }) {
@@ -243,6 +283,7 @@ export default function ChatReplayPanel({
           <button
             type="button"
             aria-label="Hide"
+            data-chat-hide=""
             title="Hide live chat"
             className={button("quiet", "xs")}
             onClick={onHide}
@@ -255,7 +296,7 @@ export default function ChatReplayPanel({
           >
             Live chat
           </h2>
-          {move && <MoveButton {...move} />}
+          {move && <MoveButton {...move} open={open} />}
         </div>
       ) : (
         <div className="flex items-center gap-2 border-b border-ink-700 px-4 py-2">
@@ -265,9 +306,10 @@ export default function ChatReplayPanel({
           >
             Live chat
           </h2>
-          {move && <MoveButton {...move} />}
+          {move && <MoveButton {...move} open={open} />}
           <button
             type="button"
+            data-chat-hide=""
             className={button("quiet", "xs")}
             onClick={onHide}
           >
@@ -365,12 +407,18 @@ export function Unfold({
 export function ShowChatBar({
   onShow,
   vertical = false,
+  focus,
 }: {
   onShow: () => void;
   vertical?: boolean;
+  /** Set when Hide was pressed with the focus on it. */
+  focus?: RefObject<boolean>;
 }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useFocusOnArrival(ref, focus);
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onShow}
       className={
