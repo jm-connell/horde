@@ -76,9 +76,19 @@ def test_failures_use_the_envelope(client, monkeypatch, status, http, code):
     assert resp.json()["code"] == code
 
 
+def test_ahead_reads_past_the_moment_but_reports_the_moment(client, reads):
+    # The browser shows each message when the picture reaches it, so it asks
+    # for what is due soon; cutoff_ms stays the moment being watched.
+    body = client.get(URL, params={"behind_ms": 60_000, "ahead_ms": 20_000}).json()
+    assert body["cutoff_ms"] == NOW - 60_000
+    assert reads == [(VID, NOW - 40_000, 0)]
+
+
 def test_bad_parameters(client, reads):
     assert client.get(URL, params={"behind_ms": -1}).status_code == 422
     assert client.get(URL, params={"after": -1}).status_code == 422
+    assert client.get(URL, params={"ahead_ms": -1}).status_code == 422
+    assert client.get(URL, params={"ahead_ms": 60_001}).status_code == 422
     assert reads == []
 
 

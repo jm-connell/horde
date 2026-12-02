@@ -2012,7 +2012,8 @@ class LiveChatRead(BaseModel):
     """A live broadcast's chat at the viewer's moment, read from Horde's buffer.
 
     ``items`` were sent at or before ``cutoff_ms`` (the moment being watched,
-    epoch ms) and arrived after ``after``; pass ``next_after`` back as ``after``.
+    epoch ms) plus the ``ahead_ms`` asked for, and arrived after ``after``; pass
+    ``next_after`` back as ``after``.
     ``removed`` lists messages YouTube deleted since ``after``. ``earliest_ms``
     is the send time of the oldest message Horde holds: chat from before it is
     not available. ``status``: ``ok``; ``none`` (no chat, or not live);

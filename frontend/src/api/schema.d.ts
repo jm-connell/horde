@@ -2324,8 +2324,10 @@ export interface paths {
         /**
          * Live Chat
          * @description A live broadcast's chat at the moment being watched (``behind_ms`` behind
-         *     the player's live edge), after ``after``. Read from YouTube once per
-         *     broadcast for every viewer; kept in memory, never saved.
+         *     the player's live edge), after ``after``. ``ahead_ms`` also returns what is
+         *     due that much later, so the page can show each message when the picture
+         *     reaches it; ``cutoff_ms`` stays the moment being watched. Read from YouTube
+         *     once per broadcast for every viewer; kept in memory, never saved.
          */
         get: operations["live_chat_api_live__video_id__chat_get"];
         put?: never;
@@ -7706,7 +7708,8 @@ export interface components {
          * @description A live broadcast's chat at the viewer's moment, read from Horde's buffer.
          *
          *     ``items`` were sent at or before ``cutoff_ms`` (the moment being watched,
-         *     epoch ms) and arrived after ``after``; pass ``next_after`` back as ``after``.
+         *     epoch ms) plus the ``ahead_ms`` asked for, and arrived after ``after``; pass
+         *     ``next_after`` back as ``after``.
          *     ``removed`` lists messages YouTube deleted since ``after``. ``earliest_ms``
          *     is the send time of the oldest message Horde holds: chat from before it is
          *     not available. ``status``: ``ok``; ``none`` (no chat, or not live);
@@ -15880,6 +15883,7 @@ export interface operations {
             query?: {
                 behind_ms?: number;
                 after?: number;
+                ahead_ms?: number;
             };
             header?: never;
             path: {

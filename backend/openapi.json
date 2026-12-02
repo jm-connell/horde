@@ -8842,7 +8842,7 @@
         "type": "object"
       },
       "LiveChatRead": {
-        "description": "A live broadcast's chat at the viewer's moment, read from Horde's buffer.\n\n``items`` were sent at or before ``cutoff_ms`` (the moment being watched,\nepoch ms) and arrived after ``after``; pass ``next_after`` back as ``after``.\n``removed`` lists messages YouTube deleted since ``after``. ``earliest_ms``\nis the send time of the oldest message Horde holds: chat from before it is\nnot available. ``status``: ``ok``; ``none`` (no chat, or not live);\n``unavailable`` (private, members-only or age-restricted without cookies).",
+        "description": "A live broadcast's chat at the viewer's moment, read from Horde's buffer.\n\n``items`` were sent at or before ``cutoff_ms`` (the moment being watched,\nepoch ms) plus the ``ahead_ms`` asked for, and arrived after ``after``; pass\n``next_after`` back as ``after``.\n``removed`` lists messages YouTube deleted since ``after``. ``earliest_ms``\nis the send time of the oldest message Horde holds: chat from before it is\nnot available. ``status``: ``ok``; ``none`` (no chat, or not live);\n``unavailable`` (private, members-only or age-restricted without cookies).",
         "properties": {
           "cutoff_ms": {
             "title": "Cutoff Ms",
@@ -23221,7 +23221,7 @@
     },
     "/api/live/{video_id}/chat": {
       "get": {
-        "description": "A live broadcast's chat at the moment being watched (``behind_ms`` behind\nthe player's live edge), after ``after``. Read from YouTube once per\nbroadcast for every viewer; kept in memory, never saved.",
+        "description": "A live broadcast's chat at the moment being watched (``behind_ms`` behind\nthe player's live edge), after ``after``. ``ahead_ms`` also returns what is\ndue that much later, so the page can show each message when the picture\nreaches it; ``cutoff_ms`` stays the moment being watched. Read from YouTube\nonce per broadcast for every viewer; kept in memory, never saved.",
         "operationId": "live_chat_api_live__video_id__chat_get",
         "parameters": [
           {
@@ -23254,6 +23254,18 @@
               "default": 0,
               "minimum": 0,
               "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ahead_ms",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 60000,
+              "minimum": 0,
+              "title": "Ahead Ms",
               "type": "integer"
             }
           }
