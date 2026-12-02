@@ -117,6 +117,9 @@ export interface CustomThemePreset {
 
 export type StreamQuality = "auto" | "2160" | "1440" | "1080" | "720" | "480";
 
+/** Live chat beside the video, or under it. */
+export type ChatPosition = "beside" | "below";
+
 /**
  * Playback-compatibility mode (persisted as `download_video_codec`):
  * - av1: AV1/VP9 originals only (smallest; newest devices).
@@ -251,6 +254,9 @@ export interface Settings {
   showRelatedVideos: boolean;
   /** Live chat replay beside past livestreams (Hide turns it off). */
   showChatReplay: boolean;
+  /** Where the live chat sits in standard view and theater (fit window and
+   * phones keep their own place for it). */
+  chatPosition: ChatPosition;
   /**
    * When true, show an up-next countdown after a video ends (the queue still
    * advances immediately): the channel's next upload when it clearly continues

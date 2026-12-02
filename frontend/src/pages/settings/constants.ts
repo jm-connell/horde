@@ -1,5 +1,6 @@
 import type {
   ChannelSort,
+  ChatPosition,
   FontSize,
   HoverMotion,
   NavIndicator,
@@ -82,6 +83,14 @@ export const FONT_SIZE_OPTIONS: { value: FontSize; label: string }[] = [
   { value: "medium", label: "Medium" },
   { value: "large", label: "Large" },
   { value: "xl", label: "XL" },
+];
+
+export const CHAT_POSITION_OPTIONS: {
+  value: ChatPosition;
+  label: string;
+}[] = [
+  { value: "beside", label: "Beside the video" },
+  { value: "below", label: "Under the video" },
 ];
 
 export const STREAM_QUALITY_OPTIONS: {

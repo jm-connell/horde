@@ -1,6 +1,6 @@
 import { useId, useRef } from "react";
 import { button } from "../../../components/buttons";
-import { ArrowIcon } from "../../../components/icons";
+import { ArrowIcon, PanelIcon } from "../../../components/icons";
 import LoadingIndicator from "../../../components/LoadingIndicator";
 import type { ChatReplayItem } from "../../../types";
 import type { ChatReplayState } from "./useChatReplay";
@@ -36,6 +36,22 @@ function errorNote(code: string | null): string {
   }
   if (code === "youtube_unreachable") return "Could not reach YouTube.";
   return "Could not load the live chat.";
+}
+
+/** Moves the chat between beside the video and under it. */
+function MoveButton({ below, onMove }: { below: boolean; onMove: () => void }) {
+  const label = below ? "Move beside the video" : "Move under the video";
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={button("quiet", "xs")}
+      onClick={onMove}
+    >
+      <PanelIcon className={`h-4 w-4${below ? "" : " rotate-90"}`} />
+    </button>
+  );
 }
 
 function AuthorName({ item }: { item: ChatReplayItem }) {
@@ -171,10 +187,14 @@ export default function ChatReplayPanel({
   chat,
   variant,
   onHide,
+  move,
 }: {
   chat: ChatReplayState & { note?: string | null };
   variant: ChatPanelVariant;
   onHide: () => void;
+  /** Where the viewer chose to have it, and the switch to the other place
+   * (only where that place differs in this layout). */
+  move?: { below: boolean; onMove: () => void };
 }) {
   const headingId = useId();
   const listRef = useRef<HTMLDivElement>(null);
@@ -209,15 +229,23 @@ export default function ChatReplayPanel({
           >
             <ArrowIcon className="h-4 w-4 rotate-180" />
           </button>
-          <h2 id={headingId} className="text-sm font-semibold text-gray-100">
+          <h2
+            id={headingId}
+            className="flex-1 text-sm font-semibold text-gray-100"
+          >
             Live chat
           </h2>
+          {move && <MoveButton {...move} />}
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3 border-b border-ink-700 px-4 py-2">
-          <h2 id={headingId} className="text-sm font-semibold text-gray-100">
+        <div className="flex items-center gap-2 border-b border-ink-700 px-4 py-2">
+          <h2
+            id={headingId}
+            className="flex-1 text-sm font-semibold text-gray-100"
+          >
             Live chat
           </h2>
+          {move && <MoveButton {...move} />}
           <button
             type="button"
             className={button("quiet", "xs")}

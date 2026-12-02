@@ -171,13 +171,26 @@ export default function Watch() {
   const landscape = useMediaQuery("(orientation: landscape)");
   const wideScreen = useMediaQuery("(min-width: 1280px)");
   const asideWide = useMediaQuery(PLAYER_ASIDE_QUERY);
-  const chatPlace = chatPlacement({
+  const chatLayout = {
     isMobile,
     landscape,
     // Theater and fit window: the player keeps room beside the picture.
     besidePlayer: !isMobile && besidePictureOnDesktop(mode, asideWide),
     wide: wideScreen && mode === "standard",
-  });
+    fitWindow: mode === "windowed",
+  };
+  const chatBelow = settings.chatPosition === "below";
+  const chatPlace = chatPlacement({ ...chatLayout, below: chatBelow });
+  // The panel can switch beside / under where the other choice puts it
+  // somewhere else in this layout.
+  const chatMove =
+    chatPlacement({ ...chatLayout, below: !chatBelow }) === chatPlace
+      ? undefined
+      : {
+          below: chatBelow,
+          onMove: () =>
+            updateSettings({ chatPosition: chatBelow ? "beside" : "below" }),
+        };
   const chatHidden =
     chatFor != null && chatFor.known && !settings.showChatReplay;
   const showChat = useCallback(
@@ -267,7 +280,12 @@ export default function Watch() {
   const besidePlayer = chatPlace === "beside-player";
   const chatNode =
     chatShown && !sideways && !besidePlayer ? (
-      <ChatReplayPanel chat={chat} variant={chatPlace} onHide={hideChat} />
+      <ChatReplayPanel
+        chat={chat}
+        variant={chatPlace}
+        onHide={hideChat}
+        move={chatMove}
+      />
     ) : null;
   // Hidden, a small button brings it back: at the top of the sidebar where
   // the chat sits there, else in the Description row under the video.
@@ -394,14 +412,17 @@ export default function Watch() {
       </div>
 
       {/* Theater, fit window, and fullscreen on a touch screen: the chat
-          beside the picture, in the room the player keeps for it. */}
+          beside the picture, in the room the player keeps for it (in
+          theater only when the viewer wants it beside the video). */}
       {playerAside &&
         chatShown &&
+        (chatPlace === "beside-player" || !chatLayout.besidePlayer) &&
         createPortal(
           <ChatReplayPanel
             chat={chat}
             variant="beside-player"
             onHide={hideChat}
+            move={chatMove}
           />,
           playerAside
         )}

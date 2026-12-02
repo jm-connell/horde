@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import ThemedSelect from "../../components/ThemedSelect";
-import type { StreamQuality } from "../../hooks/useSettings";
+import type { ChatPosition, StreamQuality } from "../../hooks/useSettings";
 import {
+  CHAT_POSITION_OPTIONS,
   INPUT_COMPACT,
   SPEED_STEPS,
   STREAM_QUALITY_OPTIONS,
@@ -46,6 +47,7 @@ export default function PlaybackTab() {
             "related videos",
             "live chat",
             "chat replay",
+            "chat position",
             "autoplay"
           )
         }
@@ -91,6 +93,26 @@ export default function PlaybackTab() {
                     showChatReplay: !settings.showChatReplay,
                   })
                 }
+              />
+            }
+          />
+          <SettingRow
+            anchor="chat-position"
+            title="Live chat position"
+            description="Beside the video or under it, in standard view and theater. Fit window keeps it beside the picture; on a phone it stays under the video."
+            hidden={
+              !!q &&
+              !match("live chat", "chat position", "under the video", "beside")
+            }
+            control={
+              <ThemedSelect
+                aria-label="Live chat position"
+                value={settings.chatPosition}
+                options={CHAT_POSITION_OPTIONS}
+                onChange={(value) =>
+                  update({ chatPosition: value as ChatPosition })
+                }
+                className="w-full min-w-40 max-w-56"
               />
             }
           />

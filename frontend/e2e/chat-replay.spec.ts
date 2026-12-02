@@ -425,6 +425,101 @@ test("fit window: the arrow opens a hidden chat", async ({ page }) => {
   ).toBeVisible();
 });
 
+/** Open with these settings (once: later reloads keep what the test chose). */
+async function startWith(page: Page, settings: Record<string, unknown>) {
+  await page.addInitScript((initial) => {
+    if (sessionStorage.getItem("horde-e2e-settings")) return;
+    sessionStorage.setItem("horde-e2e-settings", "1");
+    localStorage.setItem("horde.settings", JSON.stringify(initial));
+  }, settings);
+}
+
+/** The chat sits under the picture, across the page column. */
+async function expectUnderVideo(page: Page) {
+  const chat = chatRegion(page);
+  await expect(chat).toBeVisible();
+  await expect(playerAside(page).getByRole("region")).toHaveCount(0);
+  await expect(
+    page.locator("aside").getByRole("region", { name: "Live chat" })
+  ).toHaveCount(0);
+  const video = (await page.locator("video").first().boundingBox())!;
+  const box = (await chat.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(video.y + video.height - 1);
+}
+
+test("under the video: standard view keeps related videos in the column", async ({
+  page,
+}) => {
+  await startWith(page, { chatPosition: "below" });
+  await openCedar(page);
+  await expectUnderVideo(page);
+  await expect(
+    page.locator("aside").getByRole("heading", { name: "More like this" })
+  ).toBeVisible();
+  // Above the comments, like on a narrow window.
+  const chatBox = (await chatRegion(page).boundingBox())!;
+  const comments = (await page
+    .getByRole("region", { name: /Comments/ })
+    .boundingBox())!;
+  expect(comments.y).toBeGreaterThan(chatBox.y + chatBox.height - 1);
+});
+
+test("under the video: theater gives the picture the whole width", async ({
+  page,
+}) => {
+  await startWith(page, { playbackMode: "theater", chatPosition: "below" });
+  await openCedar(page);
+  await expectUnderVideo(page);
+  await expect
+    .poll(
+      async () => (await page.locator("video").first().boundingBox())!.width
+    )
+    .toBe(1440);
+  // Fit window has no room under the picture: the chat stays beside it.
+  await page.keyboard.press("f");
+  await expect(
+    playerAside(page).getByRole("region", { name: "Live chat" })
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expectUnderVideo(page);
+});
+
+test("the chat's header moves it under the video and back", async ({
+  page,
+}) => {
+  await openCedar(page);
+  const chat = chatRegion(page);
+  await expect(page.locator("aside").getByRole("region")).toBeVisible();
+  await chat.getByRole("button", { name: "Move under the video" }).click();
+  await expectUnderVideo(page);
+  // Remembered.
+  await page.reload();
+  await expectUnderVideo(page);
+  await chatRegion(page)
+    .getByRole("button", { name: "Move beside the video" })
+    .click();
+  await expect(
+    page.locator("aside").getByRole("region", { name: "Live chat" })
+  ).toBeVisible();
+  // Theater: from beside the picture to under it.
+  await page.keyboard.press("t");
+  const beside = playerAside(page).getByRole("region", { name: "Live chat" });
+  await expect(beside).toBeVisible();
+  await beside.getByRole("button", { name: "Move under the video" }).click();
+  await expectUnderVideo(page);
+});
+
+test("a narrow window has one place for the chat and no move button", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await openCedar(page);
+  await expect(chatRegion(page)).toBeVisible();
+  await expect(
+    chatRegion(page).getByRole("button", { name: /^Move / })
+  ).toHaveCount(0);
+});
+
 test("theater: a video with no chat has no arrow and the whole width", async ({
   page,
 }) => {
