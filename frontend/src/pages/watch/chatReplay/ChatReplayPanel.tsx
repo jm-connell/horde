@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { button } from "../../../components/buttons";
 import { ArrowIcon, PanelIcon } from "../../../components/icons";
 import LoadingIndicator from "../../../components/LoadingIndicator";
@@ -21,6 +21,15 @@ const HEIGHT: Record<ChatPanelVariant, string> = {
 
 /** A card on the page; a flush column inside the player. */
 const CARD = "rounded-xl border border-ink-700 ring-1 ring-ink-700";
+/**
+ * Opening and closing: on the page the panel unfolds and folds (taking the
+ * space under it along: the margin below goes with it); beside the picture it
+ * slides in from the edge while the player's room for it widens in step.
+ */
+const MOTION = "duration-250 ease-fluid motion-reduce:transition-none";
+const UNFOLD = `grid transition-[grid-template-rows,opacity,margin] ${MOTION} starting:grid-rows-[0fr] starting:opacity-0 starting:mb-0`;
+const SLIDE = `pointer-events-auto transition-[translate] ${MOTION} starting:translate-x-full`;
+
 /** A new message fades in as the list glides up to it. */
 const ENTER = "transition-opacity duration-200 ease-fluid starting:opacity-0";
 const FRAME: Record<ChatPanelVariant, string> = {
@@ -188,6 +197,7 @@ export default function ChatReplayPanel({
   variant,
   onHide,
   move,
+  open = true,
 }: {
   chat: ChatReplayState & { note?: string | null };
   variant: ChatPanelVariant;
@@ -195,6 +205,8 @@ export default function ChatReplayPanel({
   /** Where the viewer chose to have it, and the switch to the other place
    * (only where that place differs in this layout). */
   move?: { below: boolean; onMove: () => void };
+  /** False while it animates away (closed, or moved elsewhere). */
+  open?: boolean;
 }) {
   const headingId = useId();
   const listRef = useRef<HTMLDivElement>(null);
@@ -210,12 +222,20 @@ export default function ChatReplayPanel({
     return null;
   }
 
-  return (
+  const beside = variant === "beside-player";
+  const panel = (
     <section
       aria-labelledby={headingId}
       data-horde="chat-replay"
       data-variant={variant}
-      className={`ui-panel flex min-h-0 flex-col bg-ink-900 ${FRAME[variant]} ${HEIGHT[variant]}`}
+      // The player sizes its room beside the picture by this.
+      data-aside-open={beside && open ? "" : undefined}
+      // On its way out: out of reach and out of the accessibility tree.
+      inert={!open}
+      aria-hidden={open ? undefined : true}
+      className={`ui-panel flex min-h-0 flex-col bg-ink-900 ${FRAME[variant]} ${HEIGHT[variant]}${
+        beside ? ` ${SLIDE}${open ? "" : " translate-x-full"}` : ""
+      }`}
     >
       {variant === "beside-player" ? (
         // Collapses toward the edge it sits on: an arrow at the picture's side.
@@ -310,6 +330,31 @@ export default function ChatReplayPanel({
         )}
       </div>
     </section>
+  );
+  if (variant !== "sidebar" && variant !== "inline") return panel;
+  return <Unfold open={open}>{panel}</Unfold>;
+}
+
+/**
+ * Unfolds when it appears and folds away while `open` is false (taking the
+ * space after it along), out of reach meanwhile.
+ */
+export function Unfold({
+  open = true,
+  children,
+}: {
+  open?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      inert={!open}
+      aria-hidden={open ? undefined : true}
+      className={`${UNFOLD} ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0 mb-0"}`}
+    >
+      {/* A pixel of room all round for a card's outer ring. */}
+      <div className="-m-px min-h-0 overflow-hidden p-px">{children}</div>
+    </div>
   );
 }
 

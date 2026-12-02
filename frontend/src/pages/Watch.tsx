@@ -27,10 +27,12 @@ import { extractYouTubeId } from "../hooks/useSponsorBlock";
 import ClipPanel from "./watch/ClipPanel";
 import ChatReplayPanel, {
   ShowChatBar,
+  Unfold,
 } from "./watch/chatReplay/ChatReplayPanel";
 import { chatPlacement, chatTarget } from "./watch/chatReplay/model";
 import { useChatReplay } from "./watch/chatReplay/useChatReplay";
 import { useLiveChat } from "./watch/chatReplay/useLiveChat";
+import { useHeldOn, useLeaving } from "./watch/chatReplay/usePresence";
 import RedownloadDialog from "./watch/RedownloadDialog";
 import StreamActions from "./watch/StreamActions";
 import WatchActions from "./watch/WatchActions";
@@ -156,7 +158,9 @@ export default function Watch() {
     usePlaybackActions();
   const { playerAside } = usePlaybackLayout();
   const chatFor = source ? chatTarget(source) : null;
-  const chatId = settings.showChatReplay && chatFor ? chatFor.youtubeId : null;
+  // Read on while the panel closes, so it leaves with its messages.
+  const chatKept = useHeldOn(settings.showChatReplay);
+  const chatId = chatKept && chatFor ? chatFor.youtubeId : null;
   const replayChat = useChatReplay(
     chatFor?.live ? null : chatId,
     source?.kind === "library" ? getCurrentPosition : getStreamPosition
@@ -197,6 +201,35 @@ export default function Watch() {
     () => updateSettings({ showChatReplay: true }),
     [updateSettings]
   );
+  // Shown once it has something to show; a library video not yet known to be
+  // a stream waits for the server's answer, so other videos never shift.
+  const chatReady =
+    chatFor != null &&
+    chatKept &&
+    (chat.status === "ok" ||
+      ((chat.status === "error" || chat.status === "loading") &&
+        chatFor.known));
+  const chatShown = chatReady && settings.showChatReplay;
+  // Where on the page the chat is open, and where one is leaving (hidden, or
+  // moved: beside / under, theater, a resize), so it can fold away.
+  const pageChatAt =
+    chatShown && (chatPlace === "sidebar" || chatPlace === "inline")
+      ? chatPlace
+      : null;
+  const pageChatLeaving = useLeaving(pageChatAt);
+  // Theater, fit window, and fullscreen on a touch screen: the chat beside
+  // the picture, in the room the player keeps for it (in theater only when
+  // the viewer wants it beside the video).
+  const asideChatOpen =
+    playerAside != null &&
+    chatShown &&
+    (chatPlace === "beside-player" || !chatLayout.besidePlayer);
+  const asideChatLeaving = useLeaving(asideChatOpen ? "aside" : null) != null;
+  // The sidebar's "Show live chat" button unfolds as the chat folds away and
+  // folds as it comes back, so what is under them glides instead of jumping.
+  const sidebarButtonAt = chatHidden && chatPlace === "sidebar";
+  const sidebarButtonLeaving =
+    useLeaving(sidebarButtonAt ? "button" : null) != null;
 
   // Registered here, above the early returns: the loading and error views must
   // not unregister the dock, or the player would jump to the mini player.
@@ -254,14 +287,6 @@ export default function Watch() {
   // Theater: "More like this" beside the comments, under the chapters, then
   // across the width (the queue, when there is one, has that column).
   const relatedBeside = isWide && !queueVisible && relatedItems.length > 0;
-  // Shown once it has something to show; a library video not yet known to be
-  // a stream waits for the server's answer, so other videos never shift.
-  const chatShown =
-    chatFor != null &&
-    settings.showChatReplay &&
-    (chat.status === "ok" ||
-      ((chat.status === "error" || chat.status === "loading") &&
-        chatFor.known));
   const hideChat = () => updateSettings({ showChatReplay: false });
   const actionsNode = video ? (
     <WatchActions
@@ -275,24 +300,36 @@ export default function Watch() {
     <StreamActions onSaveClip={openClip} />
   ) : null;
   const sideways = chatPlace === "sideways" && (chatShown || chatHidden);
-  // Beside the picture the shown chat lives in the player (the portal below),
-  // not on the page.
-  const besidePlayer = chatPlace === "beside-player";
-  const chatNode =
-    chatShown && !sideways && !besidePlayer ? (
+  // On the page: open where it belongs, folding away where it was. (Beside
+  // the picture the chat lives in the player: the portal below.)
+  const pageChat = (place: "sidebar" | "inline") =>
+    chatReady && (pageChatAt === place || pageChatLeaving === place) ? (
       <ChatReplayPanel
         chat={chat}
-        variant={chatPlace}
+        variant={place}
         onHide={hideChat}
         move={chatMove}
+        open={pageChatAt === place}
       />
     ) : null;
   // Hidden, a small button brings it back: at the top of the sidebar where
   // the chat sits there, else in the Description row under the video.
   const showChatButton =
     chatHidden && !sideways ? <ShowChatBar onShow={showChat} /> : null;
+  const sidebarPanel = pageChat("sidebar");
+  const sidebarButton =
+    (sidebarButtonAt && showChatButton) || sidebarButtonLeaving ? (
+      <Unfold open={sidebarButtonAt}>
+        <ShowChatBar onShow={showChat} />
+      </Unfold>
+    ) : null;
   const sidebarChat =
-    chatPlace === "sidebar" ? (chatNode ?? showChatButton) : null;
+    sidebarPanel || sidebarButton ? (
+      <>
+        {sidebarPanel}
+        {sidebarButton}
+      </>
+    ) : null;
   const chatInSidebar = sidebarChat != null;
   const sidebarShown = showRelatedRight || chatInSidebar;
   // Theater puts the player full-bleed, so the column only holds the details
@@ -353,7 +390,7 @@ export default function Watch() {
             sidebarShown={sidebarShown}
             columnBounded={sidebarShown || isWide}
             onVideoUpdated={setVideo}
-            chatInline={chatPlace === "inline" ? chatNode : undefined}
+            chatInline={pageChat("inline") ?? undefined}
             chatToggle={chatPlace === "sidebar" ? null : showChatButton}
             commentsRow={(comments) =>
               !comments && !relatedBeside && !actionsNode ? null : (
@@ -411,18 +448,16 @@ export default function Watch() {
         )}
       </div>
 
-      {/* Theater, fit window, and fullscreen on a touch screen: the chat
-          beside the picture, in the room the player keeps for it (in
-          theater only when the viewer wants it beside the video). */}
       {playerAside &&
-        chatShown &&
-        (chatPlace === "beside-player" || !chatLayout.besidePlayer) &&
+        chatReady &&
+        (asideChatOpen || asideChatLeaving) &&
         createPortal(
           <ChatReplayPanel
             chat={chat}
             variant="beside-player"
             onHide={hideChat}
             move={chatMove}
+            open={asideChatOpen}
           />,
           playerAside
         )}

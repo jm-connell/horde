@@ -339,7 +339,11 @@ test("theater to fit window and back keeps following the newest message", async 
     .poll(async () => (await chat.boundingBox())!.height)
     .toBeGreaterThan(890);
   await page.waitForTimeout(500);
-  expect((await scrollState(page)).fromBottom).toBeLessThan(30);
+  // Still following: back at the newest message once its glide there ends
+  // (the clip may play on, so messages can be arriving).
+  await expect
+    .poll(() => scrollState(page).then((s) => s.fromBottom))
+    .toBeLessThan(30);
   await expect(jump).toHaveCount(0);
 
   await page.keyboard.press("Escape");
@@ -347,7 +351,11 @@ test("theater to fit window and back keeps following the newest message", async 
     .poll(async () => (await chat.boundingBox())!.height)
     .toBeLessThan(800);
   await page.waitForTimeout(500);
-  expect((await scrollState(page)).fromBottom).toBeLessThan(30);
+  // Still following: back at the newest message once its glide there ends
+  // (the clip may play on, so messages can be arriving).
+  await expect
+    .poll(() => scrollState(page).then((s) => s.fromBottom))
+    .toBeLessThan(30);
   await expect(jump).toHaveCount(0);
 });
 
@@ -518,6 +526,127 @@ test("a narrow window has one place for the chat and no move button", async ({
   await expect(
     chatRegion(page).getByRole("button", { name: /^Move / })
   ).toHaveCount(0);
+});
+
+/**
+ * Run `act`, then read `measure` every frame for `ms`: what a change looks
+ * like on screen. Distinct values between the first and last mean it moved
+ * there smoothly; two values mean it jumped.
+ */
+async function framesOf(
+  page: Page,
+  selector: string,
+  side: "width" | "top",
+  act: () => Promise<void>,
+  ms = 600
+): Promise<number[]> {
+  const sampling = page.evaluate(
+    ({ selector, side, ms }) =>
+      new Promise<number[]>((done) => {
+        const values: number[] = [];
+        const end = performance.now() + ms;
+        const frame = () => {
+          const el = document.querySelector(selector);
+          values.push(el ? Math.round(el.getBoundingClientRect()[side]) : -1);
+          if (performance.now() < end) requestAnimationFrame(frame);
+          else done(values);
+        };
+        requestAnimationFrame(frame);
+      }),
+    { selector, side, ms }
+  );
+  await act();
+  return sampling;
+}
+
+/** How many times the change turned back (a bounce, or a jump at the end). */
+function reversals(values: number[]): number {
+  let turns = 0;
+  let direction = 0;
+  for (let i = 1; i < values.length; i++) {
+    const d = Math.sign(values[i] - values[i - 1]);
+    if (d !== 0 && direction !== 0 && d !== direction) turns += 1;
+    if (d !== 0) direction = d;
+  }
+  return turns;
+}
+
+/** How many different values the change passed through. */
+function stepsBetween(values: number[]): number {
+  const first = values[0];
+  const last = values[values.length - 1];
+  const lo = Math.min(first, last);
+  const hi = Math.max(first, last);
+  return new Set(values.filter((v) => v > lo && v < hi)).size;
+}
+
+test("theater: hiding and showing the chat resizes the picture smoothly", async ({
+  page,
+}) => {
+  await theater(page);
+  await openCedar(page);
+  await pauseAt(page, 5);
+  const chat = playerAside(page).getByRole("region", { name: "Live chat" });
+  await expect(chat).toBeVisible();
+  await page.waitForTimeout(400); // its own opening is over
+  const hiding = await framesOf(page, "video", "width", () =>
+    chat.getByRole("button", { name: "Hide" }).click()
+  );
+  expect(hiding[hiding.length - 1]).toBe(1440);
+  expect(stepsBetween(hiding)).toBeGreaterThanOrEqual(4);
+  expect(reversals(hiding)).toBe(0);
+  await expect(chatRegion(page)).toHaveCount(0);
+
+  await overVideo(page);
+  const showing = await framesOf(page, "video", "width", () =>
+    opener(page).click()
+  );
+  expect(showing[showing.length - 1]).toBeLessThan(1440);
+  expect(stepsBetween(showing)).toBeGreaterThanOrEqual(4);
+  expect(reversals(showing)).toBe(0);
+  await expect(chat).toBeVisible();
+});
+
+test("standard view: hiding folds the chat away under the related videos", async ({
+  page,
+}) => {
+  await openCedar(page);
+  await pauseAt(page, 5);
+  const chat = chatRegion(page);
+  await expect(chat).toBeVisible();
+  await page.waitForTimeout(400);
+  const related = "aside h3";
+  const folding = await framesOf(page, related, "top", () =>
+    chat.getByRole("button", { name: "Hide" }).click()
+  );
+  expect(stepsBetween(folding)).toBeGreaterThanOrEqual(4);
+  expect(reversals(folding)).toBe(0);
+  // Moving beside / under folds one place and unfolds the other.
+  await page.getByRole("button", { name: "Show live chat" }).click();
+  await expect(chat).toBeVisible();
+  await page.waitForTimeout(400);
+  const moving = await framesOf(page, related, "top", () =>
+    chat.getByRole("button", { name: "Move under the video" }).click()
+  );
+  expect(stepsBetween(moving)).toBeGreaterThanOrEqual(4);
+  expect(reversals(moving)).toBe(0);
+  await expect(chatRegion(page)).toHaveCount(1);
+});
+
+test("with reduced motion the chat opens and closes at once", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await theater(page);
+  await openCedar(page);
+  await pauseAt(page, 5);
+  const chat = playerAside(page).getByRole("region", { name: "Live chat" });
+  await expect(chat).toBeVisible();
+  const hiding = await framesOf(page, "video", "width", () =>
+    chat.getByRole("button", { name: "Hide" }).click()
+  );
+  expect(hiding[hiding.length - 1]).toBe(1440);
+  expect(stepsBetween(hiding)).toBe(0);
 });
 
 test("theater: a video with no chat has no arrow and the whole width", async ({
