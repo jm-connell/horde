@@ -1,15 +1,13 @@
-import { useId, useLayoutEffect, useRef, useState, type UIEvent } from "react";
+import { useId, useRef } from "react";
 import { button } from "../../../components/buttons";
 import { ArrowIcon } from "../../../components/icons";
 import LoadingIndicator from "../../../components/LoadingIndicator";
 import type { ChatReplayItem } from "../../../types";
 import type { ChatReplayState } from "./useChatReplay";
+import { useChatScroll } from "./useChatScroll";
 
 export type ChatPanelVariant =
   "sidebar" | "inline" | "sideways" | "beside-player";
-
-/** Within this many pixels of the bottom counts as "at the newest message". */
-const BOTTOM_SLACK_PX = 24;
 
 const HEIGHT: Record<ChatPanelVariant, string> = {
   // About the player's height beside it.
@@ -23,6 +21,8 @@ const HEIGHT: Record<ChatPanelVariant, string> = {
 
 /** A card on the page; a flush column inside the player. */
 const CARD = "rounded-xl border border-ink-700 ring-1 ring-ink-700";
+/** A new message fades in as the list glides up to it. */
+const ENTER = "transition-opacity duration-200 ease-fluid starting:opacity-0";
 const FRAME: Record<ChatPanelVariant, string> = {
   sidebar: CARD,
   inline: CARD,
@@ -104,7 +104,7 @@ function ChatMessage({ item }: { item: ChatReplayItem }) {
       <div
         data-id={item.id}
         data-kind={item.kind}
-        className="rounded-r-md border-l-4 border-accent bg-ink-800 px-2 py-1.5"
+        className={`rounded-r-md border-l-4 border-accent bg-ink-800 px-2 py-1.5 ${ENTER}`}
         // YouTube's tier colour as the accent stripe only.
         style={item.color ? { borderLeftColor: item.color } : undefined}
       >
@@ -134,7 +134,7 @@ function ChatMessage({ item }: { item: ChatReplayItem }) {
       <div
         data-id={item.id}
         data-kind={item.kind}
-        className="text-xs text-muted"
+        className={`text-xs text-muted ${ENTER}`}
       >
         <AuthorName item={item} />
         {item.header && <span className="ml-1.5">{item.header}</span>}
@@ -150,7 +150,7 @@ function ChatMessage({ item }: { item: ChatReplayItem }) {
     <div
       data-id={item.id}
       data-kind="text"
-      className="break-words leading-snug"
+      className={`break-words leading-snug ${ENTER}`}
     >
       <span className="mr-1.5 text-xs">
         <AuthorName item={item} />
@@ -160,24 +160,6 @@ function ChatMessage({ item }: { item: ChatReplayItem }) {
       </span>
     </div>
   );
-}
-
-type Anchor = { id: string; top: number };
-
-/**
- * Put the list where it belongs: at the newest message, or, while the reader
- * has scrolled up, with the message they were at where it was.
- */
-function settle(el: HTMLDivElement, paused: boolean, anchor: Anchor | null) {
-  if (!paused) {
-    el.scrollTop = el.scrollHeight;
-    return;
-  }
-  if (!anchor) return;
-  const node = Array.from(el.children).find(
-    (child) => (child as HTMLElement).dataset.id === anchor.id
-  ) as HTMLElement | undefined;
-  if (node) el.scrollTop = node.offsetTop - anchor.top;
 }
 
 /**
@@ -196,71 +178,13 @@ export default function ChatReplayPanel({
 }) {
   const headingId = useId();
   const listRef = useRef<HTMLDivElement>(null);
-  const [paused, setPaused] = useState(false);
-  const pausedRef = useRef(false);
-  // The first message in view and its distance from the top, so the list can
-  // stay put while paused even as old messages drop off the top.
-  const anchorRef = useRef<Anchor | null>(null);
-  // The list's height at the last look. A scroll that comes with a new height
-  // is the layout's doing (the player moved or resized the panel, which also
-  // resets the scroll offset), not the reader scrolling up.
-  const heightRef = useRef(0);
   const { items, status } = chat;
   const listShown = status === "ok" || status === "loading";
-
-  const captureAnchor = (el: HTMLDivElement) => {
-    for (const child of Array.from(el.children) as HTMLElement[]) {
-      if (child.offsetTop + child.offsetHeight > el.scrollTop) {
-        const id = child.dataset.id;
-        anchorRef.current = id
-          ? { id, top: child.offsetTop - el.scrollTop }
-          : null;
-        return;
-      }
-    }
-    anchorRef.current = null;
-  };
-
-  const setPausedBoth = (value: boolean) => {
-    pausedRef.current = value;
-    setPaused(value);
-  };
-
-  const onScroll = (e: UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    if (el.clientHeight !== heightRef.current) {
-      heightRef.current = el.clientHeight;
-      settle(el, pausedRef.current, anchorRef.current);
-      return;
-    }
-    const atBottom =
-      el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SLACK_PX;
-    if (atBottom !== !pausedRef.current) setPausedBoth(!atBottom);
-    captureAnchor(el);
-  };
-
-  useLayoutEffect(() => {
-    const el = listRef.current;
-    if (el) settle(el, pausedRef.current, anchorRef.current);
-  }, [items]);
-
-  useLayoutEffect(() => {
-    const el = listRef.current;
-    if (!listShown || !el) return;
-    heightRef.current = el.clientHeight;
-    const observer = new ResizeObserver(() => {
-      heightRef.current = el.clientHeight;
-      settle(el, pausedRef.current, anchorRef.current);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [listShown]);
-
-  const jumpToLatest = () => {
-    setPausedBoth(false);
-    const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  };
+  const { paused, jumpToLatest, listProps } = useChatScroll(
+    listRef,
+    items,
+    listShown
+  );
 
   if (status === "idle" || status === "none" || status === "unavailable") {
     return null;
@@ -330,8 +254,9 @@ export default function ChatReplayPanel({
             data-horde="chat-replay-messages"
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
             tabIndex={0}
-            onScroll={onScroll}
-            className="horde-scrollbar relative h-full space-y-1.5 overflow-y-auto px-4 py-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            {...listProps}
+            // Kept in place by hand as old messages drop off the top.
+            className="horde-scrollbar relative h-full space-y-1.5 overflow-y-auto px-4 py-2 text-sm [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
           >
             {items.map((item) => (
               <ChatMessage key={item.id} item={item} />

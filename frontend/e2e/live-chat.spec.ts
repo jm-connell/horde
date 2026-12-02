@@ -134,6 +134,50 @@ test("messages that arrive together come in a few at a time, not in one jump", a
   expect(steps.filter((s) => s > 0).length).toBeGreaterThanOrEqual(10);
 });
 
+test("new messages glide in: rows on screen never jump a whole line", async ({
+  page,
+}) => {
+  // A full list (old messages drop off the top as new ones come), then more.
+  const full = Array.from({ length: 300 }, (_, n) =>
+    message(`f${n}`, `earlier ${n}`)
+  );
+  const more = Array.from({ length: 8 }, (_, n) =>
+    message(`n${n}`, `newer ${n}`)
+  );
+  await openLive(page, [
+    json({ ...chatPage(full), next_after: 300 }),
+    json({ ...chatPage(more), next_after: 308 }),
+    json({ ...chatPage([]), next_after: 308 }),
+  ]);
+  const log = chatLog(page);
+  await expect(log).toContainText("earlier 299");
+  // Follow one row on screen frame by frame while the new ones arrive.
+  const watch = log.evaluate((el) => {
+    const row = el.querySelector("[data-id='f299']") as HTMLElement;
+    const lineHeight = row.getBoundingClientRect().height;
+    const tops: number[] = [];
+    return new Promise<{ lineHeight: number; tops: number[] }>((done) => {
+      const frame = () => {
+        tops.push(row.getBoundingClientRect().top);
+        if (el.querySelector("[data-id='n7']") && tops.length > 30) {
+          done({ lineHeight, tops });
+        } else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+  });
+  const { lineHeight, tops } = await watch;
+  const moves = tops.slice(1).map((t, i) => Math.abs(t - tops[i]));
+  expect(tops[0] - tops[tops.length - 1]).toBeGreaterThan(lineHeight * 4);
+  expect(Math.max(...moves)).toBeLessThan(lineHeight * 0.75);
+  // And it settles at the newest message.
+  await expect
+    .poll(() =>
+      log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)
+    )
+    .toBeLessThan(2);
+});
+
 test("a message deleted on YouTube disappears", async ({ page }) => {
   await openLive(page, [
     json(chatPage([message("a", "spam spam"), message("b", "nice")])),
