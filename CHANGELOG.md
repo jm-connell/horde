@@ -27,6 +27,12 @@ All notable changes to Horde are documented here. The format follows
 - **The update button's setup steps say plainly that their commands are
   examples:** `/path/to/horde` stands for your own Horde folder.
 
+### Fixed
+
+- **Related videos beside the player line up.** Every row is the same
+  height, and thumbnails keep their shape instead of stretching and
+  losing their sides when a row had more lines of text.
+
 ## [1.5.1] - 2026-11-30
 
 ### Added

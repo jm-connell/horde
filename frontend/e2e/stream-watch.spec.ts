@@ -477,6 +477,67 @@ test("related videos of a stream mark downloaded ones and link to the right page
   await expect(page).toHaveURL(new RegExp(`/watch/${library.id}$`));
 });
 
+test("related videos beside the player are rows of one height with 16:9 thumbnails", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "phones show related videos as cards under the video");
+  const list = await page.request.get("/api/videos?limit=500");
+  const library = (await list.json()).items.find(
+    (v: { title: string }) => v.title === "Harbor Lights"
+  );
+  const entry = (id: string, title: string, extra = {}) => ({
+    id,
+    url: `https://video.example.test/watch?v=${id}`,
+    title,
+    duration: 75,
+    thumbnail_url: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+    channel: "A channel with a fairly long name",
+    in_library: false,
+    video_id: null,
+    ...extra,
+  });
+  const long =
+    "A very long related video title that wraps over many lines in the narrow sidebar column";
+  await mockStream(page, [
+    entry("short001", "Short"),
+    entry("long0001", long),
+    // The most lines a row can have: long title, channel, live and downloaded.
+    entry("both0001", long, {
+      live_status: "is_live",
+      in_library: true,
+      video_id: library.id,
+    }),
+    entry("nochan01", long, { channel: null, duration: null }),
+  ]);
+  await page.goto(WATCH);
+  const rows = page.locator("aside [data-horde='related-item']");
+  await expect(rows).toHaveCount(4);
+  const boxes = await rows.evaluateAll((els) =>
+    els.map((el) => {
+      const thumb = el.firstElementChild!.getBoundingClientRect();
+      return {
+        height: el.getBoundingClientRect().height,
+        ratio: thumb.width / thumb.height,
+        textFits: Array.from(el.querySelectorAll("a, p, span")).every(
+          (t) =>
+            t.getBoundingClientRect().bottom <=
+            el.getBoundingClientRect().bottom + 0.5
+        ),
+      };
+    })
+  );
+  for (const box of boxes) {
+    expect(box.height).toBeCloseTo(boxes[0].height, 0);
+    expect(box.ratio).toBeCloseTo(16 / 9, 1);
+    expect(box.textFits).toBe(true);
+  }
+  // The live and downloaded marks still show, on the duration's line.
+  const both = rows.nth(2);
+  await expect(both.getByText("Live now")).toBeVisible();
+  await expect(both.getByText("Downloaded", { exact: true })).toBeVisible();
+});
+
 test("hovering a not-downloaded related video warms it", async ({
   page,
   isMobile,
