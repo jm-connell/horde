@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from .services.live.runtime import LiveRuntime
     from .services.media_sidecars import SidecarJobs
     from .services.notifications.notifier import Notifier
+    from .services.server_log import ServerLog
     from .services.timedtext import TimedtextPacer
     from .services.watch_stats import WatchRefs
     from .services.workers import WorkerRegistry
@@ -91,6 +92,10 @@ class Paths:
     @property
     def avatars(self) -> Path:
         return self.data / "avatars"
+
+    @property
+    def logs(self) -> Path:
+        return self.data / "logs"
 
     @property
     def db_path(self) -> Path:
@@ -152,6 +157,8 @@ class AppContext:
     desktop: DesktopRuntime = field(default_factory=lambda: _new_desktop())
     #: The app's ``AuthRuntime`` (``install_context`` copies it from ``app.state``).
     auth: AuthRuntime | None = None
+    #: The server log file handler while ``lifespan`` runs (services/server_log).
+    server_log: ServerLog | None = None
     #: Request-path caches (search results, duplicate groups); filled by whoever
     #: builds them so tests start from empty ones.
     caches: dict[str, Any] = field(default_factory=dict)

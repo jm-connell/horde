@@ -49,6 +49,9 @@ GATES: dict[tuple[str, str], str] = {
             ("GET", "/api/ai/jobs"),
             ("GET", "/api/system/update"),
             ("GET", "/api/system/security-checklist"),
+            # The server log names users, addresses and every request.
+            ("GET", "/api/system/logs"),
+            ("GET", "/api/system/logs/download"),
             ("POST", "/api/system/update"),
             ("POST", "/api/system/update/cancel"),
             ("POST", "/api/ai/jobs/retry-failed"),
