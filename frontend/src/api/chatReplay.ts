@@ -29,15 +29,19 @@ export const chatReplayApi = {
     );
   },
 
-  /** A live broadcast's chat at the moment being watched, after `after`. */
+  /**
+   * A live broadcast's chat at the moment being watched, after `after`, and
+   * what is due up to `aheadMs` later.
+   */
   liveChat(
     videoId: string,
     behindMs: number,
     after: number,
+    aheadMs: number,
     opts?: ReadOptions
   ): Promise<LiveChatPage> {
     return request<LiveChatPage>(
-      `/api/live/${encodeURIComponent(videoId)}/chat?behind_ms=${Math.max(0, Math.floor(behindMs))}&after=${after}`,
+      `/api/live/${encodeURIComponent(videoId)}/chat?behind_ms=${Math.max(0, Math.floor(behindMs))}&after=${after}&ahead_ms=${Math.floor(aheadMs)}`,
       opts
     );
   },

@@ -164,7 +164,8 @@ export default function Watch() {
   // A broadcast that is live now: its live chat, at the moment being watched.
   const liveChat = useLiveChat(
     chatFor?.live ? chatId : null,
-    getStreamBehindLive
+    getStreamBehindLive,
+    getStreamPosition
   );
   const chat = chatFor?.live ? liveChat : replayChat;
   const landscape = useMediaQuery("(orientation: landscape)");

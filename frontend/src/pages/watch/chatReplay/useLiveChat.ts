@@ -1,11 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../../../api";
 import type { ChatReplayItem } from "../../../types";
-import { mergeLive, needsLiveReset, unavailableNote } from "./liveModel";
+import {
+  EMPTY_FEED,
+  type LiveFeed,
+  type MomentAnchor,
+  ingestLive,
+  momentAt,
+  needsLiveReset,
+  nextAnchor,
+  releaseDue,
+  unavailableNote,
+} from "./liveModel";
 import type { ChatReplayState, ChatReplayStatus } from "./useChatReplay";
 
 /** How often the server's buffer is read. */
 const TICK_MS = 2_000;
+/** How often queued messages are checked against the picture. */
+const SHOW_MS = 100;
+/** Read this far past the moment being watched, so messages are at hand
+ * before the picture reaches them. */
+const AHEAD_MS = 30_000;
 /** Failed reads in a row (each waiting a little longer) before giving up. */
 const MAX_FAILURES = 3;
 
@@ -15,15 +30,19 @@ export type LiveChatState = ChatReplayState & {
 };
 
 /**
- * A live broadcast's chat at the moment being watched: every 2 s, read what
- * the server holds up to `getBehindLiveSec()` behind the live edge, after the
- * last message read; a scrub back reads afresh from that moment. One request
- * at a time; a failed read is tried again a little later, and only three in a
- * row stop reading until `retry`. `null` stops.
+ * A live broadcast's chat at the moment being watched. Every 2 s it reads what
+ * the server holds up to a little past the viewer (`getBehindLiveSec()` behind
+ * the live edge), after the last message read; a scrub back reads afresh from
+ * that moment. Messages wait in a queue and show one by one as the picture
+ * (`getPositionSec()`) reaches their send time, so the list moves steadily
+ * instead of in clumps. One request at a time; a failed read is tried again a
+ * little later, and only three in a row stop reading until `retry`. `null`
+ * stops.
  */
 export function useLiveChat(
   videoId: string | null,
-  getBehindLiveSec: () => number | null
+  getBehindLiveSec: () => number | null,
+  getPositionSec: () => number
 ): LiveChatState {
   const [status, setStatus] = useState<ChatReplayStatus>("idle");
   const [items, setItems] = useState<ChatReplayItem[]>([]);
@@ -31,12 +50,14 @@ export function useLiveChat(
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const getBehind = useRef(getBehindLiveSec);
+  const getPosition = useRef(getPositionSec);
   // The video the state below was read for.
   const stateFor = useRef<string | null>(null);
 
   useEffect(() => {
     getBehind.current = getBehindLiveSec;
-  }, [getBehindLiveSec]);
+    getPosition.current = getPositionSec;
+  }, [getBehindLiveSec, getPositionSec]);
 
   useEffect(() => {
     stateFor.current = videoId;
@@ -55,36 +76,62 @@ export function useLiveChat(
     let skip = 0;
     let after = 0;
     let previousBehindMs: number | null = null;
-    let list: ChatReplayItem[] = [];
+    let feed: LiveFeed = EMPTY_FEED;
+    let anchor: MomentAnchor | null = null;
+    let lastShow = performance.now();
     const controller = new AbortController();
 
-    const tick = () => {
+    const stop = () => {
+      cancelled = true;
+      window.clearInterval(readTimer);
+      window.clearInterval(showTimer);
+    };
+
+    const publish = (next: LiveFeed) => {
+      if (next.shown !== feed.shown) setItems(next.shown);
+      feed = next;
+    };
+
+    const read = () => {
       if (cancelled || inFlight) return;
-      if (skip > 0) {
-        skip -= 1;
-        return;
-      }
       const behindMs = Math.max(0, (getBehind.current() ?? 0) * 1000);
+      const positionSec = getPosition.current();
       const reset = needsLiveReset(previousBehindMs, behindMs);
       if (reset) after = 0;
       previousBehindMs = behindMs;
       inFlight = true;
       api
-        .liveChat(videoId, behindMs, after, { signal: controller.signal })
+        .liveChat(videoId, behindMs, after, AHEAD_MS, {
+          signal: controller.signal,
+        })
         .then(
           (page) => {
             if (cancelled) return;
             inFlight = false;
             if (page.status !== "ok") {
-              cancelled = true;
-              window.clearInterval(timer);
+              stop();
               setStatus(page.status);
               return;
             }
             failures = 0;
-            list = mergeLive(list, page, reset || after === 0);
+            const fresh = reset || after === 0;
             after = page.next_after ?? after;
-            setItems(list);
+            anchor = nextAnchor(
+              anchor,
+              page.cutoff_ms,
+              positionSec,
+              Date.now()
+            );
+            let next = ingestLive(feed, page, fresh);
+            if (fresh) {
+              // A first read or a scrub back: what was already said shows at
+              // once; only what follows is paced.
+              const moment =
+                momentAt(anchor, getPosition.current(), Date.now()) ??
+                page.cutoff_ms;
+              next = releaseDue(next, moment, 0, true);
+            }
+            publish(next);
             setNote(unavailableNote(page.earliest_ms, page.cutoff_ms));
             setStatus("ok");
           },
@@ -98,8 +145,7 @@ export function useLiveChat(
               skip = failures;
               return;
             }
-            cancelled = true;
-            window.clearInterval(timer);
+            stop();
             setErrorCode(
               error instanceof ApiError ? (error.code ?? null) : null
             );
@@ -108,11 +154,33 @@ export function useLiveChat(
         );
     };
 
-    const timer = window.setInterval(tick, TICK_MS);
-    tick();
+    const readTick = () => {
+      if (skip > 0) {
+        skip -= 1;
+        return;
+      }
+      read();
+    };
+
+    const show = () => {
+      if (cancelled || !anchor) return;
+      const now = performance.now();
+      const elapsed = now - lastShow;
+      lastShow = now;
+      const moment = momentAt(anchor, getPosition.current(), Date.now());
+      if (moment === null) {
+        // A seek or reload: ask where the picture is now rather than guess.
+        if (skip === 0) read();
+        return;
+      }
+      publish(releaseDue(feed, moment, elapsed));
+    };
+
+    const readTimer = window.setInterval(readTick, TICK_MS);
+    const showTimer = window.setInterval(show, SHOW_MS);
+    read();
     return () => {
-      cancelled = true;
-      window.clearInterval(timer);
+      stop();
       controller.abort();
     };
   }, [videoId, attempt]);

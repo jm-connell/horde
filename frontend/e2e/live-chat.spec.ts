@@ -105,6 +105,35 @@ test("a live stream shows its live chat, asked at the moment being watched", asy
   expect(reads[1]).toContain("after=1");
 });
 
+test("messages that arrive together come in a few at a time, not in one jump", async ({
+  page,
+}) => {
+  const burst = Array.from({ length: 20 }, (_, n) =>
+    message(`b${n}`, `burst ${n}`)
+  );
+  await openLive(page, [
+    json(chatPage([message("a", "first")])),
+    json({ ...chatPage(burst), next_after: 21 }),
+    json({ ...chatPage([]), next_after: 21 }),
+  ]);
+  await expect(chatLog(page)).toContainText("first");
+  // Count the rows each time the list changes.
+  await chatLog(page).evaluate((el) => {
+    const counts: number[] = [];
+    (window as unknown as { chatCounts: number[] }).chatCounts = counts;
+    new MutationObserver(() =>
+      counts.push(el.querySelectorAll("[data-id]").length)
+    ).observe(el, { childList: true, subtree: true });
+  });
+  await expect(chatLog(page).locator("[data-id]")).toHaveCount(21);
+  const counts = await page.evaluate(
+    () => (window as unknown as { chatCounts: number[] }).chatCounts
+  );
+  const steps = counts.map((c, i) => c - (i ? counts[i - 1] : 1));
+  expect(Math.max(...steps)).toBeLessThanOrEqual(2);
+  expect(steps.filter((s) => s > 0).length).toBeGreaterThanOrEqual(10);
+});
+
 test("a message deleted on YouTube disappears", async ({ page }) => {
   await openLive(page, [
     json(chatPage([message("a", "spam spam"), message("b", "nice")])),
