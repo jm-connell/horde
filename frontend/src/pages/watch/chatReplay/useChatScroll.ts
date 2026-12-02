@@ -174,35 +174,40 @@ export function useChatScroll(
   };
 
   // Scrolling back by wheel or keys stops following at once, so the list never
-  // pulls against the reader's own (smooth) scroll.
-  // (Only when there is somewhere to go back to.)
+  // pulls against the reader's own (smooth) scroll. (Only when there is
+  // somewhere to go back to, and the wheel goes further than the slack at the
+  // bottom: a trackpad's twitch is not reading back.)
   const onWheel = (e: WheelEvent<HTMLDivElement>) => {
-    if (e.deltaY < 0 && e.currentTarget.scrollTop > 0) pauseForReader();
+    const el = e.currentTarget;
+    if (e.deltaY >= 0 || el.scrollTop <= 0) return;
+    const unit =
+      e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
+    const fromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (fromBottom - e.deltaY * unit > BOTTOM_SLACK_PX) pauseForReader();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (BACK_KEYS.has(e.key) && e.currentTarget.scrollTop > 0) {
       pauseForReader();
     }
   };
-  const hold = () => {
+  /** Leave the list to the reader until `ends` fires on the window. A finger
+   * holds until it lifts (a pan cancels its pointer, not its touch). */
+  const hold = (ends: string[]) => {
     stopFollow();
     holdRef.current = true;
     const release = () => {
       holdRef.current = false;
-      window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", release);
-      window.removeEventListener("touchend", release);
-      window.removeEventListener("touchcancel", release);
+      for (const name of ends) window.removeEventListener(name, release);
     };
-    window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
-    window.addEventListener("touchend", release);
-    window.addEventListener("touchcancel", release);
+    for (const name of ends) window.addEventListener(name, release);
   };
-  // A press on the list itself (not a message) is its scrollbar.
+  // A mouse or pen press on the list itself (not a message) is its scrollbar.
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) hold();
+    if (e.pointerType !== "touch" && e.target === e.currentTarget) {
+      hold(["pointerup", "pointercancel"]);
+    }
   };
+  const onTouchStart = () => hold(["touchend", "touchcancel"]);
 
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -241,7 +246,7 @@ export function useChatScroll(
       onWheel,
       onKeyDown,
       onPointerDown,
-      onTouchStart: hold,
+      onTouchStart,
     },
   };
 }
