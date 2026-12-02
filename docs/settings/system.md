@@ -34,7 +34,7 @@ Health snapshot from `GET /api/health`:
 
 | Row | Source |
 |-----|--------|
-| Horde | `horde_version` (+ update available / up to date when the update check succeeds) |
+| Horde | The release it runs (`horde_version`, for example `v1.5.1`; a `main` follower shows commits past it, `v1.5.1-3-gabc1234`; a build from source without a release tag shows its short commit). Hover for the full commit. Plus update available / up to date when the update check succeeds |
 | yt-dlp | `yt_dlp_version` |
 | PO token provider | Connected / version, or error detail |
 | AI provider | Disabled / Not set up / Connected (with the kind: OpenRouter, Ollama, OpenAI-compatible) / Not reachable — shows `ai.last_error` when not reachable |

@@ -496,7 +496,8 @@ def build_health_payload(app_: FastAPI) -> dict[str, Any]:
         # "warning" while downloads wait for disk space; the rest of the payload says why.
         "status": "warning" if downloads_hold else "ok",
         "horde_sha": sha,
-        "horde_version": short_git_sha(sha),
+        # The release (v1.5.1); a build with none shows its commit.
+        "horde_version": cache.release or short_git_sha(sha),
         "yt_dlp_version": cache.ytdlp_version,
         "ffmpeg": cache.ffmpeg(),
         "pot_provider": cache.pot_status(),

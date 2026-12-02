@@ -21,6 +21,9 @@ All notable changes to Horde are documented here. The format follows
   clumps, and the list glides up to each new one instead of jumping.
   Showing, hiding and moving the chat animate too: beside the picture the
   chat slides in and the video resizes smoothly.
+- **Settings shows the release you run** (`v1.5.1`) instead of a commit
+  number; hover it for the commit. A build from source without a release
+  tag still shows its commit.
 
 ## [1.5.1] - 2026-11-30
 

@@ -124,7 +124,10 @@ export default function UpdatesSection({ system }: { system: SystemState }) {
     return () => window.clearTimeout(t);
   }, [showReload]);
 
-  const latest = updateCheck?.latest_version || updateCheck?.latest_short;
+  // Named like the installed version: v1.6.0 (or a commit when on main).
+  const latest = updateCheck?.latest_version
+    ? `v${updateCheck.latest_version}`
+    : updateCheck?.latest_short;
   const latestHref = available ? safeHref(updateCheck?.latest_html_url) : null;
   const when = control?.finished_at ? formatRelative(control.finished_at) : "";
 
@@ -150,7 +153,10 @@ export default function UpdatesSection({ system }: { system: SystemState }) {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="text-gray-400">Version</span>
-          <span className="font-mono text-gray-200">
+          <span
+            className="font-mono text-gray-200"
+            title={health?.horde_sha ? `Commit ${health.horde_sha}` : undefined}
+          >
             {health?.horde_version ?? "unknown"}
           </span>
           {updateCheck && !updateCheck.error ? (

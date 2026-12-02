@@ -388,6 +388,7 @@ class HealthFull(BaseModel):
 
     status: str
     horde_sha: str | None = None
+    #: The release (``v1.5.1``), or the short commit of a build with none.
     horde_version: str | None = None
     yt_dlp_version: str | None = None
     ffmpeg: FfmpegInfo | None = None

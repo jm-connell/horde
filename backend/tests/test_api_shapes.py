@@ -168,3 +168,23 @@ def test_sprite_generate_status(client, add_video, monkeypatch):
     )
     resp = client.post(f"/api/videos/{video.id}/sprites/generate")
     assert resp.json() == {"status": "generating"}
+
+
+def test_health_names_the_release(client, app, monkeypatch):
+    """Settings shows ``v1.5.1``, not a commit, when the install runs a release."""
+    from app.services.health import HealthCache
+
+    def version_shown(baked: str) -> str:
+        monkeypatch.setenv("HORDE_VERSION", baked)
+        monkeypatch.setenv("HORDE_GIT_SHA", "2734281abcdef")
+        app.state.health_cache = HealthCache()
+        return client.get("/api/health").json()["horde_version"]
+
+    assert version_shown("1.5.1") == "v1.5.1"
+    assert version_shown("v1.5.1") == "v1.5.1"
+    # update.sh following main passes `git describe`: commits since the release.
+    assert version_shown("1.5.1-3-g2734281") == "v1.5.1-3-g2734281"
+    # A build from source without a release tag falls back to the commit.
+    monkeypatch.setattr("app.config._describe_tags", lambda: None)
+    assert version_shown("dev") == "2734281"
+    assert version_shown("0.0.0-dev") == "2734281"

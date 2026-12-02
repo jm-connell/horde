@@ -146,7 +146,13 @@ export default function StatusSection({ system }: { system: SystemState }) {
             tip={STATUS_TIPS.horde}
             ddClassName="text-right font-mono text-gray-200"
           >
-            {health.horde_version ?? "unknown"}
+            <span
+              title={
+                health.horde_sha ? `Commit ${health.horde_sha}` : undefined
+              }
+            >
+              {health.horde_version ?? "unknown"}
+            </span>
             {updateCheck && !updateCheck.error ? (
               <span className="ml-2 font-sans text-muted">
                 {updateCheck.update_available
