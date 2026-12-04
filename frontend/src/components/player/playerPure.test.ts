@@ -7,6 +7,7 @@ import {
   isChapterActive,
   nextChapterStartAfter,
 } from "./useChapters";
+import { qualitiesToLoad } from "./useLiveLadder";
 import { liveResumeTime } from "./useLiveResume";
 import { noticeReducer, skipNoticeText } from "./useSkipSegments";
 
@@ -131,5 +132,39 @@ describe("besidePictureOnDesktop", () => {
     expect(besidePictureOnDesktop("windowed", true)).toBe(true);
     expect(besidePictureOnDesktop("standard", true)).toBe(false);
     expect(besidePictureOnDesktop("theater", false)).toBe(false);
+  });
+});
+
+describe("qualitiesToLoad", () => {
+  const hls = [
+    { width: 1280, height: 720 },
+    { width: 1920, height: 1080 },
+  ];
+  const taller = [
+    ...hls,
+    { width: 2560, height: 1440 },
+    { width: 3840, height: 2160 },
+  ];
+
+  it("is empty while the server lists what the player loaded", () => {
+    expect(qualitiesToLoad(hls, [1080, 720], "auto", 2160)).toEqual([]);
+    expect(
+      qualitiesToLoad(taller, [2160, 1440, 1080, 720], 1080, 1080)
+    ).toEqual([]);
+  });
+
+  it("on Auto counts only what the device decodes well", () => {
+    expect(qualitiesToLoad(taller, [1080, 720], "auto", 2160)).toEqual([
+      2160, 1440,
+    ]);
+    expect(qualitiesToLoad(taller, [1080, 720], "auto", 1440)).toEqual([1440]);
+    // Auto never goes above 1080p here, so there is nothing to load again for.
+    expect(qualitiesToLoad(taller, [1080, 720], "auto", 1080)).toEqual([]);
+  });
+
+  it("with a picked quality counts every new one, for the menu", () => {
+    expect(qualitiesToLoad(taller, [1080, 720], 720, 1080)).toEqual([
+      2160, 1440,
+    ]);
   });
 });

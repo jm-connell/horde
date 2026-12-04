@@ -9,6 +9,11 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **A live stream starts before its 1440p and 2160p qualities are found.** It
+  opens at up to 1080p at once, about a second and a half sooner, and the
+  taller qualities join the quality menu when YouTube has listed them. On Auto
+  the stream then moves up by itself where the device plays them well; a
+  quality setting above 1080p is honoured the same way.
 - **Live streams start over a second sooner.** The lookup of a broadcast's
   1440p and 2160p formats no longer waits out the 1.25 s pause Horde keeps
   between YouTube lookups; it follows the stream's own lookup directly. A cold
@@ -16,6 +21,11 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **A live stream set to 1440p or 4K plays.** With a default quality above
+  1080p (or on Auto with a fast connection, where the device decodes VP9 in
+  hardware) a broadcast that has those qualities buffered video and never
+  started. Every live stream now starts on H.264 and switches up once it
+  plays.
 - **A live stream no longer waits a minute or more to start when YouTube is
   slow to answer.** The lookup of a broadcast's 1440p and 2160p formats waited
   20 seconds for a stalled request and tried it four times, holding the stream

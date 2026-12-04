@@ -35,6 +35,8 @@ from ..schemas import (
     LiveChannelRead,
     LiveChatRead,
     LiveListResponse,
+    LiveVariantRead,
+    LiveVariantsRead,
 )
 from ..services import desktop_status, follows, stream_preview
 from ..services.auth.accounts import AuthUser
@@ -54,7 +56,6 @@ from ..services.live.sessions import (
     LiveSegmentMissing,
     LiveSession,
     LiveUpstreamError,
-    is_live_info,
 )
 from ..services.url_safety import UnsafeUrlError, UrlFetchError
 from ..services.ytdlp_common import (
@@ -85,6 +86,9 @@ _PUSHBACK_KINDS = frozenset({ERROR_KIND_RATE_LIMIT, ERROR_KIND_BOT, ERROR_KIND_P
 VideoId = Path(..., pattern=r"^[A-Za-z0-9_-]{11}$")
 #: A channel page re-checks its ``/live`` page at most this often.
 CHANNEL_CHECK_FRESH_SEC = 120.0
+#: How long a ``/variants`` request waits for the 1440p/2160p lookup: longer
+#: than that lookup runs when YouTube stalls it, not as long as a busy queue.
+VARIANTS_WAIT_SEC = 20.0
 VariantKey = Path(..., pattern=r"^[A-Za-z0-9_-]{1,40}$")
 
 
@@ -231,38 +235,41 @@ async def _fetch(url: str, headers: dict[str, str], stream: bool) -> httpx.Respo
 
 
 def _resolver(request: Request):
+    """The stream's own lookup, timed with its queueing: a viewer waits for it
+    before the first playlist, and nothing else says where a slow start went."""
     app = request.app
 
     async def resolve(url: str, force: bool) -> dict[str, Any]:
-        # Timed with their queueing: a viewer waits for both before the first
-        # playlist, and nothing else says where a slow start went.
         started = time.monotonic()
         async with app.state.ytdlp_slots.slot():
             info = await run_in_threadpool(
                 stream_preview._extract_preview_info, url, force=force
             )
-        looked_up = time.monotonic()
-        if not (live_extract.enabled() and is_live_info(info)):
-            logger.info("live stream lookup took %.1f s: %s", looked_up - started, url)
-            return info
-        try:
-            async with app.state.ytdlp_slots.slot():
-                tall = await run_in_threadpool(
-                    live_extract.extract_tall_formats, url, force=force
-                )
-        except Exception:
-            # A full yt-dlp slot queue (429) and the like: the stream plays on
-            # without its 1440p and 2160p variants.
-            logger.warning("live 1440p/2160p lookup skipped for %s", url, exc_info=True)
-            return info
         logger.info(
-            "live stream lookup took %.1f s and its 1440p/2160p lookup %.1f s: %s",
-            looked_up - started,
-            time.monotonic() - looked_up,
-            url,
+            "live stream lookup took %.1f s: %s", time.monotonic() - started, url
         )
-        # A copy: ``info`` is the preview cache's entry.
-        return {**info, "formats": [*(info.get("formats") or []), *tall]}
+        return info
+
+    return resolve
+
+
+def _taller_resolver(request: Request):
+    """The 1440p/2160p lookup, or None without a JavaScript runtime. The session
+    runs it behind the stream's start and on every URL refresh."""
+    if not live_extract.enabled():
+        return None
+    app = request.app
+
+    async def resolve(url: str, force: bool) -> list[dict[str, Any]]:
+        started = time.monotonic()
+        async with app.state.ytdlp_slots.slot():
+            taller = await run_in_threadpool(
+                live_extract.extract_tall_formats, url, force=force
+            )
+        logger.info(
+            "live 1440p/2160p lookup took %.1f s: %s", time.monotonic() - started, url
+        )
+        return taller
 
     return resolve
 
@@ -270,7 +277,12 @@ def _resolver(request: Request):
 async def _session(request: Request, video_id: str) -> LiveSession:
     manager = get_ctx(request).live.sessions
     try:
-        return await manager.open(video_id, fetcher=_fetch, resolver=_resolver(request))
+        return await manager.open(
+            video_id,
+            fetcher=_fetch,
+            resolver=_resolver(request),
+            taller_resolver=_taller_resolver(request),
+        )
     except LiveNotAvailable as exc:
         raise CodedHTTPException(409, str(exc), "not_live") from exc
     except CodedHTTPException:
@@ -304,6 +316,25 @@ async def _playlist(request: Request, body: str) -> Response:
 async def live_master(request: Request, video_id: str = VideoId):
     session = await _session(request, video_id)
     return await _playlist(request, session.master())
+
+
+@router.get("/{video_id}/variants", response_model=LiveVariantsRead)
+async def live_variants(request: Request, video_id: str = VideoId):
+    """The video qualities the master playlist lists, answered once the lookup of
+    the 1440p and 2160p ones is over (or after 20 seconds, with ``settled``
+    false). The stream itself does not wait for that lookup, so a player asks
+    here whether to load the playlist again.
+    """
+    session = await _session(request, video_id)
+    settled = await session.taller_settled(VARIANTS_WAIT_SEC)
+    return LiveVariantsRead(
+        settled=settled,
+        variants=[
+            LiveVariantRead(width=v.upstream.info.width, height=v.upstream.info.height)
+            for v in session.variants.values()
+            if not v.upstream.audio
+        ],
+    )
 
 
 @router.get("/{video_id}/v/{key}.m3u8", response_class=RAW, responses=HLS_PLAYLIST)

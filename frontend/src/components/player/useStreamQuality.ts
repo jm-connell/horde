@@ -27,12 +27,15 @@ import {
   type QualityChoice,
 } from "../videoPlayerQuality";
 import type { StreamType } from "../videoPlayerTypes";
+import { useLiveLadder } from "./useLiveLadder";
 
 interface Options {
   videoRef: RefObject<HTMLVideoElement | null>;
   shakaPlayerRef: MutableRefObject<ShakaPlayer | null>;
   src: string;
   streamType: StreamType;
+  /** A live broadcast: its ladder can grow after it starts (`useLiveLadder`). */
+  live: boolean;
   compatMode: boolean;
   shakaReady: boolean;
   dashReloadToken: number;
@@ -54,6 +57,7 @@ export function useStreamQuality({
   shakaPlayerRef,
   src,
   streamType: effectiveStreamType,
+  live,
   compatMode,
   shakaReady,
   dashReloadToken,
@@ -74,6 +78,12 @@ export function useStreamQuality({
   const [activeQuality, setActiveQuality] = useState<number | null>(null);
   const qualityChoiceRef = useRef(qualityChoice);
   qualityChoiceRef.current = qualityChoice;
+  /**
+   * What the viewer asked for (the setting, or a pick from the menu). A load
+   * relabels the choice to the best quality its ladder has; a live stream's
+   * ladder can grow afterwards, and then this is the choice again.
+   */
+  const wantedChoiceRef = useRef(qualityChoice);
   const variantTracksRef = useRef<
     {
       width?: number | null;
@@ -86,7 +96,8 @@ export function useStreamQuality({
     streamStateRef.current = freshStreamState();
     setAvailableHeights([]);
     setActiveQuality(null);
-    setQualityChoice(streamQualityToChoice(defaultStreamQuality));
+    wantedChoiceRef.current = streamQualityToChoice(defaultStreamQuality);
+    setQualityChoice(wantedChoiceRef.current);
   }, [defaultStreamQuality]);
 
   // Keep the quality chip honest: Auto often sits well below the ladder ceiling.
@@ -156,8 +167,33 @@ export function useStreamQuality({
     setDashReloadToken((n) => n + 1);
   }, [videoRef, pendingSeekRef, setDashReloadToken]);
 
+  /** The live ladder gained qualities: load it, at the quality asked for. */
+  const loadGrownLadder = useCallback(() => {
+    const wanted = wantedChoiceRef.current;
+    const now = qualityChoiceRef.current;
+    if (
+      typeof wanted === "number" &&
+      typeof now === "number" &&
+      wanted > now &&
+      !streamStateRef.current.downgrade
+    ) {
+      setQualityChoice(wanted);
+    }
+    reloadHere();
+  }, [reloadHere]);
+  useLiveLadder({
+    live,
+    src,
+    shakaReady,
+    availableHeights,
+    qualityChoiceRef,
+    capabilityMaxHeightRef,
+    reloadHere: loadGrownLadder,
+  });
+
   const pickQuality = useCallback(
     (choice: QualityChoice) => {
+      wantedChoiceRef.current = choice;
       const stream = streamStateRef.current;
       const next = stateAfterPick(stream, choice);
       if (next) {

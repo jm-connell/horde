@@ -32,7 +32,8 @@ YouTube serves live broadcasts as HLS. Older broadcasts come as MPEG-TS variants
 
 | URL | Served from |
 |---|---|
-| `/api/live/{id}/master.m3u8` | A master playlist Horde writes from yt-dlp's HLS formats, one variant per height, plus the 1440p and 2160p variants (below) |
+| `/api/live/{id}/master.m3u8` | A master playlist Horde writes from yt-dlp's HLS formats, one variant per height, plus the 1440p and 2160p variants once they are found (below) |
+| `/api/live/{id}/variants` | The video qualities the master playlist lists now, answered once the 1440p/2160p lookup is over |
 | `/api/live/{id}/v/{key}.m3u8` | YouTube's variant playlist, re-rendered with Horde segment URIs and the DVR window |
 | `/api/live/{id}/seg/{key}/{sq}.ts` | A video (or muxed) segment, streamed through from googlevideo |
 | `/api/live/{id}/seg/{key}/{sq}.aac` | A segment of the separate audio rendition (`audio/aac`) |
@@ -44,12 +45,15 @@ Every variant in the master playlist is declared `CLOSED-CAPTIONS=NONE`. Live pl
 
 ### 1440p and 2160p
 
-YouTube's live HLS ladder stops at 1080p (H.264). Taller live formats exist only as adaptive VP9 streams in WebM, and YouTube lists those only to clients that run its player JavaScript ([ADR 0038](../adr/0038-live-1440p-and-2160p-need-deno.md)). When `YTDLP_JS_RUNTIME` names a JavaScript runtime (the Docker image ships Deno for this), opening a session runs a second extraction with yt-dlp's `tv_samsung` client, which needs no PO token (`services/live/extract.py`, cached on its own). It takes its turn among the YouTube lookups but skips the 1.25 s pause they otherwise keep between each other: it follows the stream's own lookup, and the viewer is waiting for both. The session adds its VP9 formats taller than the HLS ladder as extra variants:
+YouTube's live HLS ladder stops at 1080p (H.264). Taller live formats exist only as adaptive VP9 streams in WebM, and YouTube lists those only to clients that run its player JavaScript ([ADR 0038](../adr/0038-live-1440p-and-2160p-need-deno.md)). When `YTDLP_JS_RUNTIME` names a JavaScript runtime (the Docker image ships Deno for this), opening a session runs a second extraction with yt-dlp's `tv_samsung` client, which needs no PO token (`services/live/extract.py`, cached on its own). It takes its turn among the YouTube lookups but skips the 1.25 s pause they otherwise keep between each other, since it follows the stream's own lookup. The session adds its VP9 formats taller than the HLS ladder as extra variants:
+
+- **Behind the start.** The stream does not wait for this lookup ([ADR 0046](../adr/0046-live-streams-start-before-the-1440p-lookup.md)). The session opens from the stream's own lookup, and the master playlist lists the HLS ladder until the taller variants are found. `GET /api/live/{id}/variants` answers when the lookup is over; a player whose playlist then lacks qualities it can use loads the stream again, once, at the playhead (`useLiveLadder`).
+- **H.264 first.** Shaka cannot read a WebM segment's timestamp, and in sequence mode it holds the audio back until it has the first video timestamp, so a stream whose first video segment is VP9 never starts. Until the first frame plays, Auto may pick nothing above the HLS ladder, and a picked VP9 quality starts on the best H.264 track and is switched to afterwards (`LIVE_START_ABR_RESTRICTIONS`, `liveStartTrack`).
 
 - **No playlist of their own.** Segment `n` of such a format is its signed URL plus `&sq=n`, numbered and timed like the HLS segments. So a VP9 variant's playlist lists the tallest HLS variant's segments (DVR window and discontinuities included) under `.webm` URIs, and the session fetches `url&sq=n`. Past the newest segment YouTube answers 204, which the session reports as a missing segment.
 - **Video only.** They play beside the HLS audio rendition, so only broadcasts with split audio get them; a muxed ladder stays as it is.
 - **The player.** HLS has no way to name WebM, so Shaka asks for the type with HEAD once. Shaka switches between the H.264 TS and VP9 WebM variants like any others. Live keeps Shaka's default codec preference, since preferring H.264 would drop the VP9 variants. A browser that cannot decode VP9 never sees them.
-- **Falling back.** If the extra extraction fails, the stream plays as before, up to 1080p. It gives up quickly: a YouTube request that has not answered in 5 seconds is not retried (yt-dlp's defaults wait 20 seconds and try four times, which held the first playlist for up to 80 seconds). A later URL refresh tries again, but the player reads the master playlist only once, so variants found then reach only viewers who open the stream afterwards. A VP9 variant that a refresh does not list keeps its old URLs, and a 403 on those no longer starts a refresh of its own. HDR formats are left out. Clips are cut from the HLS variants.
+- **Falling back.** If the extra extraction fails, the stream plays as before, up to 1080p. It gives up quickly: a YouTube request that has not answered in 5 seconds is not retried (yt-dlp's defaults wait 20 seconds and try four times, which held the first playlist for up to 80 seconds). A later URL refresh tries again, but variants found only then reach viewers who open the stream afterwards: a player asks `variants` once, after the first lookup. A VP9 variant that a refresh does not list keeps its old URLs, and a 403 on those no longer starts a refresh of its own. HDR formats are left out. Clips are cut from the HLS variants.
 
 ### What keeps it stable
 
@@ -96,9 +100,9 @@ docker compose exec horde python -m app.live_probe "https://www.youtube.com/watc
 
 Exit status 0 means every segment arrived.
 
-The server's log carries the same start-up times for every stream a viewer opens, at `INFO`: `live stream lookup took 2.1 s and its 1440p/2160p lookup 1.8 s` (each with the time it queued behind other YouTube requests) and `first playlist (270) took 0.4 s, 0.2 s of it waiting for the DVR probe`.
+The server's log carries the same start-up times for every stream a viewer opens, at `INFO`: `live stream lookup took 1.3 s`, `live 1440p/2160p lookup took 1.6 s` (each with the time it queued behind other YouTube requests) and `first playlist (270) took 0.4 s, 0.2 s of it waiting for the DVR probe`.
 
-Measured on four broadcasts on an idle server (2026-12-04): the stream lookup takes 1.1 to 1.8 s (the watch page has usually run it already, for the video's details), the 1440p/2160p lookup 1.5 to 1.7 s (about 3 s while it still waited out the pause between two YouTube lookups) and the first playlist 0.2 to 1.3 s (most of it the DVR probe). The first segments then take the player another 0.2 to 0.5 s.
+Measured on four broadcasts on an idle server (2026-12-04): the stream lookup takes 1.1 to 1.8 s (the watch page has usually run it already, for the video's details), the 1440p/2160p lookup 1.5 to 1.7 s (about 3 s while it still waited out the pause between two YouTube lookups) and the first playlist 0.2 to 1.3 s (most of it the DVR probe). The first segments then take the player another 0.2 to 0.5 s. Since the stream stopped waiting for the 1440p/2160p lookup, a cold start shows its first frame after 2.7 to 3.4 s.
 
 ## Turning it off
 

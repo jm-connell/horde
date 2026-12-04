@@ -1406,6 +1406,26 @@ class LiveListResponse(BaseModel):
     enabled: bool = True
 
 
+class LiveVariantRead(BaseModel):
+    """One video quality of a live broadcast."""
+
+    width: int | None = None
+    height: int | None = None
+
+
+class LiveVariantsRead(BaseModel):
+    """The video qualities a live broadcast's master playlist lists right now.
+
+    A stream starts from YouTube's HLS ladder (up to 1080p) while the 1440p and
+    2160p formats are still being looked up. ``settled`` is true once that
+    lookup is over; a player that loaded the playlist before then loads it
+    again to get the qualities it did not list yet.
+    """
+
+    settled: bool
+    variants: list[LiveVariantRead] = []
+
+
 class TrashItemRead(BaseModel):
     """A deleted video in the trash."""
 
