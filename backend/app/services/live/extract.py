@@ -42,6 +42,11 @@ def extract_tall_formats(url: str, *, force: bool = False) -> list[dict[str, Any
         "skip_download": True,
         "logger": QuietYtdlpLogger(),
         "js_runtimes": runtimes,
+        # The stream plays without these formats, so a YouTube request that
+        # stalls is given up on at once. yt-dlp's defaults (20 s, four tries)
+        # held the first playlist for up to 80 s.
+        "socket_timeout": 5,
+        "extractor_retries": 0,
         "extractor_args": {
             **youtube_extractor_args(),
             # "incomplete": yt-dlp hides live adaptive formats by default,

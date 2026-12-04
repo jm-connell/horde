@@ -16,6 +16,11 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **A live stream no longer waits a minute or more to start when YouTube is
+  slow to answer.** The lookup of a broadcast's 1440p and 2160p formats waited
+  20 seconds for a stalled request and tried it four times, holding the stream
+  for up to 80 seconds before playing it at 1080p anyway. It now gives up
+  after 5 seconds.
 - **Live streams start about half a second sooner.** Before playing, the
   player downloaded a whole video segment from the middle of the rewind window
   (about 0.9 MB at 1080p) to look for embedded captions, which live playback
