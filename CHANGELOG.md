@@ -7,6 +7,13 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Live streams start about half a second sooner.** Before playing, the
+  player downloaded a whole video segment from the middle of the rewind window
+  (about 0.9 MB at 1080p) to look for embedded captions, which live playback
+  never shows. The playlist now says there are none.
+
 ## [1.5.1] - 2026-11-30
 
 ### Added

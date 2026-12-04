@@ -174,6 +174,10 @@ def render_master(variants: list[VariantInfo], audio: VariantInfo | None = None)
             attrs.append(f"FRAME-RATE={v.fps:.3f}")
         if audio is not None:
             attrs.append('AUDIO="audio"')
+        # Live plays without captions. Left unsaid, Shaka downloads a whole
+        # segment from the middle of the DVR window before it starts, to look
+        # for captions embedded in the video.
+        attrs.append("CLOSED-CAPTIONS=NONE")
         lines.append("#EXT-X-STREAM-INF:" + ",".join(attrs))
         lines.append(f"v/{v.key}.m3u8")
     return "\n".join(lines) + "\n"
