@@ -490,6 +490,8 @@ class LiveSession:
                 return variant.rendered
             if self.ended and variant.rendered is not None:
                 return variant.rendered
+            started = time.monotonic()
+            probe_wait = 0.0
             try:
                 playlist = await self._fetch_playlist(variant)
             except LiveUpstreamError, httpx.HTTPError:
@@ -516,6 +518,7 @@ class LiveSession:
             if self._first_probe is not None and not self._first_probe.done():
                 # The first playlists must already carry the DVR window: adding
                 # earlier segments later would move MEDIA-SEQUENCE backwards.
+                waiting = time.monotonic()
                 try:
                     await asyncio.wait_for(
                         asyncio.shield(self._first_probe), _FIRST_PROBE_SEC
@@ -524,8 +527,18 @@ class LiveSession:
                     # Left running (other variants may be waiting on it too);
                     # the shared start floor keeps later playlists aligned.
                     logger.warning("live stream %s: DVR probe timed out", self.video_id)
+                probe_wait = time.monotonic() - waiting
             self._maybe_refresh_urls(variant, now)
             variant.rendered = self._render(variant)
+            if not variant.fetched_at:
+                logger.info(
+                    "live stream %s: first playlist (%s) took %.1f s, "
+                    "%.1f s of it waiting for the DVR probe",
+                    self.video_id,
+                    key,
+                    time.monotonic() - started,
+                    probe_wait,
+                )
             variant.fetched_at = now
             return variant.rendered
 

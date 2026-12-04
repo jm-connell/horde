@@ -86,13 +86,15 @@ The seek bar maps onto Shaka's seek range (`useLiveWindow`), so it grows as the 
 
 ## Checking a real broadcast
 
-`python -m app.live_probe` (`backend/app/live_probe.py`) runs the same session code against a broadcast that is live now, without a browser. It plays one variant the way a player does for as long as you ask, then reports failed segments, URL refreshes, the longest stall at the edge and how far back the DVR window reaches:
+`python -m app.live_probe` (`backend/app/live_probe.py`) runs the same session code against a broadcast that is live now, without a browser. It plays one variant the way a player does for as long as you ask. As it starts it prints how long each step took (the stream lookup, the 1440p/2160p lookup, the first playlist with its DVR probe, the first segment), and at the end it reports failed segments, URL refreshes, the longest stall at the edge and how far back the DVR window reaches:
 
 ```bash
 docker compose exec horde python -m app.live_probe "https://www.youtube.com/watch?v=VIDEO_ID" --minutes 60
 ```
 
 Exit status 0 means every segment arrived.
+
+The server's log carries the same start-up times for every stream a viewer opens, at `INFO`: `live stream lookup took 2.1 s and its 1440p/2160p lookup 1.8 s` (each with the time it queued behind other YouTube requests) and `first playlist (270) took 0.4 s, 0.2 s of it waiting for the DVR probe`.
 
 ## Turning it off
 
