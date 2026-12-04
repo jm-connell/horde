@@ -234,11 +234,16 @@ def _resolver(request: Request):
     app = request.app
 
     async def resolve(url: str, force: bool) -> dict[str, Any]:
+        # Timed with their queueing: a viewer waits for both before the first
+        # playlist, and nothing else says where a slow start went.
+        started = time.monotonic()
         async with app.state.ytdlp_slots.slot():
             info = await run_in_threadpool(
                 stream_preview._extract_preview_info, url, force=force
             )
+        looked_up = time.monotonic()
         if not (live_extract.enabled() and is_live_info(info)):
+            logger.info("live stream lookup took %.1f s: %s", looked_up - started, url)
             return info
         try:
             async with app.state.ytdlp_slots.slot():
@@ -250,6 +255,12 @@ def _resolver(request: Request):
             # without its 1440p and 2160p variants.
             logger.warning("live 1440p/2160p lookup skipped for %s", url, exc_info=True)
             return info
+        logger.info(
+            "live stream lookup took %.1f s and its 1440p/2160p lookup %.1f s: %s",
+            looked_up - started,
+            time.monotonic() - looked_up,
+            url,
+        )
         # A copy: ``info`` is the preview cache's entry.
         return {**info, "formats": [*(info.get("formats") or []), *tall]}
 
