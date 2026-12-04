@@ -14,6 +14,10 @@ All notable changes to Horde are documented here. The format follows
   taller qualities join the quality menu when YouTube has listed them. On Auto
   the stream then moves up by itself where the device plays them well; a
   quality setting above 1080p is honoured the same way.
+- **Resting the pointer on a live stream gets it ready.** The warm-up that
+  prepares a video before the click now opens a live broadcast too: its first
+  playlists and the check of how far back it rewinds are done by the time it is
+  opened.
 - **Live streams start over a second sooner.** The lookup of a broadcast's
   1440p and 2160p formats no longer waits out the 1.25 s pause Horde keeps
   between YouTube lookups; it follows the stream's own lookup directly. A cold

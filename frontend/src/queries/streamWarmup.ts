@@ -17,14 +17,17 @@ export interface WarmDeps {
   fetchMeta(
     url: string,
     background: boolean
-  ): Promise<Pick<StreamPreviewMeta, "is_live" | "library_video_id">>;
+  ): Promise<Pick<StreamPreviewMeta, "is_live" | "library_video_id" | "id">>;
   fetchManifest(url: string): Promise<void>;
+  /** Have the server open a live broadcast's session (by YouTube video id). */
+  warmLive(videoId: string): Promise<void>;
   now(): number;
 }
 
 /**
  * Loads a not-downloaded video's details and has the server build its manifest
- * before the click, so the watch page and the player find both ready.
+ * (or, for a live broadcast, open its session) before the click, so the watch
+ * page and the player find both ready.
  *
  * One warm-up runs at a time; while it runs, only the newest request waits and
  * older ones are dropped. A started warm-up is never cancelled: the server
@@ -110,7 +113,9 @@ export class StreamWarmer {
     this.recent.set(url, this.deps.now());
     try {
       const meta = await this.deps.fetchMeta(url, background);
-      if (!meta.is_live && meta.library_video_id == null) {
+      if (meta.is_live) {
+        if (meta.id) await this.deps.warmLive(meta.id);
+      } else if (meta.library_video_id == null) {
         await this.deps.fetchManifest(url);
       }
     } catch (err) {
@@ -166,6 +171,7 @@ export function streamWarmer(client: QueryClient): StreamWarmer {
               staleTime: WARM_REPEAT_MS,
             }),
       fetchManifest: (url) => api.warmPreviewManifest(url),
+      warmLive: (videoId) => api.warmLiveStream(videoId),
       now: () => Date.now(),
     });
     warmers.set(client, warmer);
