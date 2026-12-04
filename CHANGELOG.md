@@ -21,6 +21,11 @@ All notable changes to Horde are documented here. The format follows
   20 seconds for a stalled request and tried it four times, holding the stream
   for up to 80 seconds before playing it at 1080p anyway. It now gives up
   after 5 seconds.
+- **Opening a video or stream gives up sooner on a YouTube request that does
+  not answer.** The lookup behind the watch page waited 20 seconds and tried
+  four times, up to 80 seconds before the error; it now waits 8 seconds and
+  tries twice. A live stream's first playlist waits 3 seconds, not 10, for the
+  check of how far back it can rewind.
 - **Live streams start about half a second sooner.** Before playing, the
   player downloaded a whole video segment from the middle of the rewind window
   (about 0.9 MB at 1080p) to look for embedded captions, which live playback

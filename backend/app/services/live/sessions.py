@@ -52,7 +52,9 @@ _EXPIRY_MARGIN_SEC = 20 * 60
 _REPROBE_SEC = 30 * 60
 _STALE_PLAYLIST_GRACE_SEC = 30.0
 _MAX_PLAYLIST_BYTES = 4 * 1024 * 1024
-_FIRST_PROBE_SEC = 10.0
+#: How long a first playlist waits for the DVR probe. Past it the stream starts
+#: without the rewind window (for as long as the session stays open).
+_FIRST_PROBE_SEC = 3.0
 #: A full DVR window slides in steps of this many segments, not one per
 #: playlist, so variants rendered a segment apart still share their start.
 _WINDOW_SLACK_SEGMENTS = 30
