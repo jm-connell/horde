@@ -56,6 +56,9 @@ def extract_tall_formats(url: str, *, force: bool = False) -> list[dict[str, Any
             cache_key=f"{url}#live-tall",
             force=force,
             priority=EXTRACT_PRIORITY_INTERACTIVE,
+            # Straight after the stream's own lookup: the viewer waits for
+            # both before the first playlist.
+            spaced=False,
         )
     except Exception:
         logger.warning("live 1440p/2160p lookup failed for %s", url, exc_info=True)

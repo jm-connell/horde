@@ -55,6 +55,8 @@ def test_tall_formats_are_a_tv_client_extract_of_its_own(monkeypatch):
     }
     # Its own cache entry: the preview cache keeps the JS-less answer.
     assert seen["cache_key"] != URL and seen["force"] is True
+    # It follows the stream's own lookup at once: the viewer waits for both.
+    assert seen["spaced"] is False
 
 
 def test_a_failed_lookup_only_loses_the_tall_formats(monkeypatch, caplog):

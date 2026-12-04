@@ -7,6 +7,13 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Live streams start over a second sooner.** The lookup of a broadcast's
+  1440p and 2160p formats no longer waits out the 1.25 s pause Horde keeps
+  between YouTube lookups; it follows the stream's own lookup directly. A cold
+  start measured on real broadcasts went from 5.5 to 7 seconds down to about 4.
+
 ### Fixed
 
 - **Live streams start about half a second sooner.** Before playing, the

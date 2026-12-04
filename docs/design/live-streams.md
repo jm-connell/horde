@@ -44,7 +44,7 @@ Every variant in the master playlist is declared `CLOSED-CAPTIONS=NONE`. Live pl
 
 ### 1440p and 2160p
 
-YouTube's live HLS ladder stops at 1080p (H.264). Taller live formats exist only as adaptive VP9 streams in WebM, and YouTube lists those only to clients that run its player JavaScript ([ADR 0038](../adr/0038-live-1440p-and-2160p-need-deno.md)). When `YTDLP_JS_RUNTIME` names a JavaScript runtime (the Docker image ships Deno for this), opening a session runs a second extraction with yt-dlp's `tv_samsung` client, which needs no PO token (`services/live/extract.py`, cached on its own). The session adds its VP9 formats taller than the HLS ladder as extra variants:
+YouTube's live HLS ladder stops at 1080p (H.264). Taller live formats exist only as adaptive VP9 streams in WebM, and YouTube lists those only to clients that run its player JavaScript ([ADR 0038](../adr/0038-live-1440p-and-2160p-need-deno.md)). When `YTDLP_JS_RUNTIME` names a JavaScript runtime (the Docker image ships Deno for this), opening a session runs a second extraction with yt-dlp's `tv_samsung` client, which needs no PO token (`services/live/extract.py`, cached on its own). It takes its turn among the YouTube lookups but skips the 1.25 s pause they otherwise keep between each other: it follows the stream's own lookup, and the viewer is waiting for both. The session adds its VP9 formats taller than the HLS ladder as extra variants:
 
 - **No playlist of their own.** Segment `n` of such a format is its signed URL plus `&sq=n`, numbered and timed like the HLS segments. So a VP9 variant's playlist lists the tallest HLS variant's segments (DVR window and discontinuities included) under `.webm` URIs, and the session fetches `url&sq=n`. Past the newest segment YouTube answers 204, which the session reports as a missing segment.
 - **Video only.** They play beside the HLS audio rendition, so only broadcasts with split audio get them; a muxed ladder stays as it is.
@@ -98,7 +98,7 @@ Exit status 0 means every segment arrived.
 
 The server's log carries the same start-up times for every stream a viewer opens, at `INFO`: `live stream lookup took 2.1 s and its 1440p/2160p lookup 1.8 s` (each with the time it queued behind other YouTube requests) and `first playlist (270) took 0.4 s, 0.2 s of it waiting for the DVR probe`.
 
-Measured on four broadcasts on an idle server (2026-12-04): the stream lookup takes 1.1 to 1.8 s (the watch page has usually run it already, for the video's details), the 1440p/2160p lookup about 3 s (1.25 s of it the pause Horde keeps between two YouTube lookups) and the first playlist 0.2 to 1.3 s (most of it the DVR probe). The first segments then take the player another 0.2 to 0.5 s.
+Measured on four broadcasts on an idle server (2026-12-04): the stream lookup takes 1.1 to 1.8 s (the watch page has usually run it already, for the video's details), the 1440p/2160p lookup 1.5 to 1.7 s (about 3 s while it still waited out the pause between two YouTube lookups) and the first playlist 0.2 to 1.3 s (most of it the DVR probe). The first segments then take the player another 0.2 to 0.5 s.
 
 ## Turning it off
 
