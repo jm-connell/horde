@@ -427,4 +427,3 @@ def test_a_stalled_preview_lookup_is_given_up_on_sooner(monkeypatch):
     stream_preview._extract_preview_info("https://www.youtube.com/watch?v=stalledlook")
     assert seen["socket_timeout"] == 8
     assert seen["extractor_retries"] == 1
-
