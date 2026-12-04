@@ -52,6 +52,9 @@ def test_tall_formats_are_a_tv_client_extract_of_its_own(monkeypatch):
     assert opts["extractor_args"]["youtube"] == {
         "player_client": ["tv_samsung"],
         "formats": ["incomplete"],
+        # "incomplete" alone makes yt-dlp read the live DASH manifest too,
+        # which lists every segment of the last hours for every format.
+        "skip": ["dash", "hls"],
     }
     # Its own cache entry: the preview cache keeps the JS-less answer.
     assert seen["cache_key"] != URL and seen["force"] is True

@@ -45,8 +45,16 @@ def extract_tall_formats(url: str, *, force: bool = False) -> list[dict[str, Any
         "extractor_args": {
             **youtube_extractor_args(),
             # "incomplete": yt-dlp hides live adaptive formats by default,
-            # since it cannot download them from the start.
-            "youtube": {"player_client": ["tv_samsung"], "formats": ["incomplete"]},
+            # since it cannot download them from the start. It also stops
+            # skipping the live DASH manifest, which lists every segment of the
+            # last hours for every format: megabytes to fetch and parse, more
+            # the longer the broadcast has run. Only the adaptive formats are
+            # kept below, so neither manifest is read.
+            "youtube": {
+                "player_client": ["tv_samsung"],
+                "formats": ["incomplete"],
+                "skip": ["dash", "hls"],
+            },
         },
     }
     try:

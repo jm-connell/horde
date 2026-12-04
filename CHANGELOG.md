@@ -7,6 +7,14 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A long live broadcast opens as fast as a new one.** Looking up a
+  broadcast's 1440p and 2160p formats also downloaded YouTube's live DASH
+  manifest, which lists every segment of the last hours for every quality:
+  megabytes to fetch and parse before the stream could start, more the longer
+  the broadcast had run. The lookup now reads neither manifest.
+
 ## [1.5.1] - 2026-11-30
 
 ### Added
