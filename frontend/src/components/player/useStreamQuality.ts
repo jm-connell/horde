@@ -28,6 +28,10 @@ import {
 } from "../videoPlayerQuality";
 import type { StreamType } from "../videoPlayerTypes";
 import { useLiveLadder } from "./useLiveLadder";
+import { liveResumeTime } from "./useLiveResume";
+
+/** A viewer this close to the newest segment counts as watching live. */
+const LIVE_EDGE_SEC = 45;
 
 interface Options {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -167,8 +171,28 @@ export function useStreamQuality({
     setDashReloadToken((n) => n + 1);
   }, [videoRef, pendingSeekRef, setDashReloadToken]);
 
-  /** The live ladder gained qualities: load it, at the quality asked for. */
+  /** Where the viewer was when the grown ladder was loaded (see below). */
+  const ladderLeftRef = useRef<{ behind: number; paused: boolean } | null>(
+    null
+  );
+  /**
+   * The live ladder gained qualities: load it, at the quality asked for. A
+   * live load starts at the live edge and playing, so where the viewer was
+   * (behind live, paused) is put back once it is ready.
+   */
   const loadGrownLadder = useCallback(() => {
+    const video = videoRef.current;
+    const p = shakaPlayerRef.current;
+    if (video && p) {
+      try {
+        ladderLeftRef.current = {
+          behind: Math.max(0, p.seekRange().end - video.currentTime),
+          paused: video.paused,
+        };
+      } catch {
+        ladderLeftRef.current = null; // The player may be mid-destroy.
+      }
+    }
     const wanted = wantedChoiceRef.current;
     const now = qualityChoiceRef.current;
     if (
@@ -180,15 +204,44 @@ export function useStreamQuality({
       setQualityChoice(wanted);
     }
     reloadHere();
-  }, [reloadHere]);
+  }, [reloadHere, videoRef, shakaPlayerRef]);
+  useEffect(() => {
+    const left = ladderLeftRef.current;
+    const video = videoRef.current;
+    const p = shakaPlayerRef.current;
+    if (!shakaReady || !left || !video || !p) return;
+    ladderLeftRef.current = null;
+    const restore = () => {
+      try {
+        // At the live edge a load lands there by itself.
+        if (left.behind > LIVE_EDGE_SEC) {
+          video.currentTime = liveResumeTime(p.seekRange(), left.behind);
+        }
+      } catch (err) {
+        console.warn(
+          "[live] could not return to where the stream was left",
+          err
+        );
+      }
+      if (left.paused) video.pause();
+    };
+    // Not before the new load can play: Shaka moves the playhead to the live
+    // edge once it has the metadata, and the page starts it playing then.
+    if (video.readyState >= 3) {
+      restore();
+      return;
+    }
+    video.addEventListener("canplay", restore, { once: true });
+    return () => video.removeEventListener("canplay", restore);
+  }, [shakaReady, videoRef, shakaPlayerRef]);
   useLiveLadder({
     live,
     src,
     shakaReady,
-    availableHeights,
+    streamStateRef,
     qualityChoiceRef,
     capabilityMaxHeightRef,
-    reloadHere: loadGrownLadder,
+    loadGrownLadder,
   });
 
   const pickQuality = useCallback(

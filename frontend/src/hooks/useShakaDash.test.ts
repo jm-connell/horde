@@ -82,7 +82,8 @@ describe("how a live stream starts", () => {
     // Shaka cannot read a WebM segment's timestamp, and in sequence mode it
     // holds the audio back until it has the first video timestamp: a stream
     // whose first video segment is VP9 never starts.
-    expect(LIVE_START_ABR_RESTRICTIONS).toEqual({ maxHeight: 1080 });
+    // By pixels, not height: a portrait 1080x1920 H.264 variant may start.
+    expect(LIVE_START_ABR_RESTRICTIONS).toEqual({ maxPixels: 1920 * 1080 });
   });
 
   it("starts a VP9 quality on the best H.264 track", () => {

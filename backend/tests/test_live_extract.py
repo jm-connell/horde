@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.live import extract
-from app.services.ytdlp_common import js_runtimes_option
+from app.services.ytdlp_common import EXTRACT_PRIORITY_DOWNLOAD, js_runtimes_option
 
 URL = "https://www.youtube.com/watch?v=abcdefghijk"
 
@@ -55,8 +55,10 @@ def test_tall_formats_are_a_tv_client_extract_of_its_own(monkeypatch):
     }
     # Its own cache entry: the preview cache keeps the JS-less answer.
     assert seen["cache_key"] != URL and seen["force"] is True
-    # It follows the stream's own lookup at once: the viewer waits for both.
+    # It follows the stream's own lookup at once, but behind any video
+    # somebody is opening: the stream plays without it.
     assert seen["spaced"] is False
+    assert seen["priority"] == EXTRACT_PRIORITY_DOWNLOAD
 
 
 def test_a_stalled_lookup_gives_up_quickly(monkeypatch):

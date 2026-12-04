@@ -15,7 +15,7 @@ from typing import Any
 
 from ...config import YTDLP_JS_RUNTIME
 from ..ytdlp_common import (
-    EXTRACT_PRIORITY_INTERACTIVE,
+    EXTRACT_PRIORITY_DOWNLOAD,
     QuietYtdlpLogger,
     extract_info_gated,
     js_runtimes_option,
@@ -60,9 +60,13 @@ def extract_tall_formats(url: str, *, force: bool = False) -> list[dict[str, Any
             opts,
             cache_key=f"{url}#live-tall",
             force=force,
-            priority=EXTRACT_PRIORITY_INTERACTIVE,
-            # Straight after the stream's own lookup: the viewer waits for
-            # both before the first playlist.
+            # Nobody waits for it: the stream plays meanwhile, and it also
+            # runs for a card the pointer only rested on. A video somebody is
+            # opening goes first.
+            priority=EXTRACT_PRIORITY_DOWNLOAD,
+            # Straight after the stream's own lookup, so the taller qualities
+            # are usually there before the first frame and the reload that
+            # brings them is not seen.
             spaced=False,
         )
     except Exception:

@@ -1118,7 +1118,12 @@ def stop_stuck_js_runtimes(older_than: float) -> int:
     wanted = os.path.realpath(path) if path else ""
     now = time.time()
     killed = 0
-    for child in psutil.Process().children(recursive=True):
+    try:
+        children = psutil.Process().children(recursive=True)
+    except psutil.Error:
+        logger.warning("could not list child processes", exc_info=True)
+        return 0
+    for child in children:
         try:
             if wanted:
                 ours = os.path.realpath(child.exe()) == wanted
@@ -1194,7 +1199,7 @@ def extract_info_gated(
     Channel listings and search pass cookie_retry=False.
 
     spaced=False starts without waiting out the pause after the last extract.
-    It is for the second lookup of a video somebody is waiting to watch (a live
+    It is for the second lookup of a video that is being opened (a live
     broadcast's 1440p/2160p formats): two lookups of one video are not the
     burst the pause guards against. It still waits its turn, and the extract
     after it keeps its distance.

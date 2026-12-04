@@ -17,7 +17,7 @@ Testing the second also showed why some live streams never started. Shaka cannot
 
 - **The session opens from the stream's own lookup.** The master playlist lists the HLS ladder at once. The 1440p/2160p lookup runs behind it (`LiveSession.begin`) and adds its variants when it finds them; a URL refresh runs both lookups as before. Opening also fetches the first playlists and runs the DVR probe, before a player asks for them.
 - **`GET /api/live/{id}/variants` says when that lookup is over.** It answers once it is (or after 20 seconds, with `settled: false`) with the video qualities the master playlist now lists.
-- **The player loads the stream again, once, when the playlist gained qualities it can use** (`useLiveLadder`): on Auto only qualities the device decodes well, with a picked quality any. The reload keeps the playhead and the quality the viewer asked for.
+- **The player loads the stream again, once, when the playlist gained qualities it can use** (`useLiveLadder`): on Auto only qualities the device decodes well, with a picked quality any the browser can decode. It compares the server's list with what the master playlist listed when the player loaded it, not with the player's own tracks, so a quality the browser drops cannot ask for the reload again. The reload keeps the quality the viewer asked for, and puts a viewer who had gone back in the DVR window or paused back where they were.
 - **Every live stream starts on H.264.** Until the first frame plays, Auto may pick nothing above the HLS ladder, and a picked VP9 quality starts on the best H.264 track. After that Auto is free again and the picked quality is switched to.
 
 ## Consequences

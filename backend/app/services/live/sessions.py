@@ -525,7 +525,8 @@ class LiveSession:
         """
         heads = [
             (v.head_sq, v.target_duration)
-            for v in self.variants.values()
+            # A copy: read from a worker thread while the taller variants join.
+            for v in list(self.variants.values())
             if not v.upstream.audio and v.head_sq is not None and v.target_duration
         ]
         if not heads:

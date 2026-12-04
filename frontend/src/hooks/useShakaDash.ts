@@ -32,6 +32,7 @@ import {
   distinctQualities,
   type QualityChoice,
 } from "../components/videoPlayerQuality";
+import { masterPlaylistQualities } from "../components/player/useLiveLadder";
 import type { StreamType } from "../components/videoPlayerTypes";
 
 export type { CodecFamily };
@@ -144,6 +145,11 @@ export type StreamQualityState = {
   pickedCodec: CodecFamily | null;
   /** Qualities only another codec's ladder has, while this one is loaded. */
   otherCodecQualities: { quality: number; codec: CodecFamily }[];
+  /**
+   * Live: the qualities the master playlist listed when it was last loaded
+   * (absent until a live load has read one).
+   */
+  masterQualities?: number[];
 };
 
 /**
@@ -329,14 +335,15 @@ export function stateAfterDowngrade(
 
 /**
  * What Auto may pick for a live stream until its first frame plays: nothing
- * above the HLS ladder (H.264, up to 1080p). The 1440p and 2160p variants are
+ * above the HLS ladder (H.264, up to 1080p; by pixels, so that a portrait
+ * 1080x1920 variant counts). The 1440p and 2160p variants are
  * VP9 in WebM, and Shaka cannot read a WebM segment's timestamp. In sequence
  * mode it holds every audio segment back until it has the first video
  * timestamp, so a stream whose first video segment is VP9 buffers video and
  * never starts. Once a TS segment has given it that timestamp, switching to
  * VP9 works.
  */
-export const LIVE_START_ABR_RESTRICTIONS = { maxHeight: 1080 };
+export const LIVE_START_ABR_RESTRICTIONS = { maxPixels: 1920 * 1080 };
 
 /**
  * The H.264 track a live stream starts on when the quality wanted is
@@ -655,15 +662,15 @@ export function useShakaDashLoad({
             return;
           }
         }
-        // The manifest's text, for the qualities only another codec's ladder has.
+        // The manifest's text: for a video, the qualities only another codec's
+        // ladder has; for a live stream, what its master playlist listed (the
+        // first manifest response; the media playlists follow).
         let manifestText: string | null = null;
-        if (!live) {
-          p.getNetworkingEngine()?.registerResponseFilter((type, response) => {
-            if (type === SHAKA_MANIFEST_REQUEST) {
-              manifestText = new TextDecoder().decode(response.data);
-            }
-          });
-        }
+        p.getNetworkingEngine()?.registerResponseFilter((type, response) => {
+          if (type === SHAKA_MANIFEST_REQUEST && !(live && manifestText)) {
+            manifestText = new TextDecoder().decode(response.data);
+          }
+        });
         const startAt = startTimeRef.current;
         await p.load(src, !live && startAt > 1 ? startAt : undefined);
         if (cancelled) return;
@@ -672,10 +679,16 @@ export function useShakaDashLoad({
         const variants = p.getVariantTracks() ?? [];
         variantTracksRef.current = variants;
         const qualities = distinctQualities(variants);
-        const others = manifestText
-          ? qualitiesInOtherCodecs(manifestText, qualities[0] ?? 0, caps)
-          : [];
+        const others =
+          manifestText && !live
+            ? qualitiesInOtherCodecs(manifestText, qualities[0] ?? 0, caps)
+            : [];
         stream.otherCodecQualities = others;
+        if (live) {
+          stream.masterQualities = manifestText
+            ? masterPlaylistQualities(manifestText)
+            : [];
+        }
         setAvailableHeights([...others.map((o) => o.quality), ...qualities]);
         const ceiling = live
           ? maxHeight
@@ -709,9 +722,17 @@ export function useShakaDashLoad({
                 ? liveStartTrack(variants, candidates[0])
                 : undefined;
             if (start) {
-              // A VP9 quality: start on H.264, move to it once that plays.
+              // A VP9 quality: start on H.264, move to it once that plays,
+              // unless the viewer picked something else meanwhile. Only the
+              // track is selected: a codec preference set now would make
+              // Shaka drop what it has buffered.
+              const wanted = candidates[0];
               selectQualityTrack(p, start);
-              moveUp = () => applyQualityPick(p, target);
+              moveUp = () => {
+                if (qualityChoiceRef.current === target) {
+                  selectQualityTrack(p, wanted);
+                }
+              };
             } else if (candidates[0]) {
               const family = codecFamily(candidates[0].videoCodec);
               if (family && family !== "avc1") {
@@ -732,7 +753,7 @@ export function useShakaDashLoad({
             if (cancelled || shakaPlayerRef.current !== p) return;
             try {
               // Auto may go above the HLS ladder from here on.
-              p.configure({ abr: { restrictions: { maxHeight: Infinity } } });
+              p.configure({ abr: { restrictions: { maxPixels: Infinity } } });
               moveUp?.();
             } catch (err) {
               console.warn(
