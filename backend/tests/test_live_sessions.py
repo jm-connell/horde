@@ -10,6 +10,7 @@ broadcast can end.
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from typing import Any
 from urllib.parse import urlparse
@@ -494,6 +495,196 @@ def test_a_failed_refresh_keeps_the_session():
         assert not s.ended
 
     run(go())
+
+
+class SlowResolve:
+    """A yt-dlp run that takes ``sec`` seconds of the fake clock and finishes
+    (or fails) only once the test releases it."""
+
+    def __init__(
+        self, yt: FakeYouTube, clock: Clock, *, sec: float = 12.0, fail: bool = False
+    ) -> None:
+        self.yt, self.clock, self.sec, self.fail = yt, clock, sec, fail
+        self.calls = 0
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def __call__(self, url: str, force: bool) -> dict[str, Any]:
+        self.calls += 1
+        self.started.set()
+        await self.release.wait()
+        self.clock.now += self.sec
+        if self.fail:
+            raise RuntimeError("yt-dlp: rate limited")
+        return await self.yt.resolve(url, force)
+
+
+def _expire_urls(yt: FakeYouTube, s: LiveSession, clock: Clock, **kw) -> SlowResolve:
+    """YouTube revokes every URL (all 403) and re-extracting them is slow."""
+    slow = SlowResolve(yt, clock, **kw)
+    s._resolve = slow
+    yt.valid_generations = set()
+    return slow
+
+
+def test_a_slow_refresh_does_not_hold_up_playlist_requests():
+    async def go():
+        yt, clock = FakeYouTube(), Clock()
+        s = _session(yt, clock, dvr_sec=0)
+        good = await s.media("95")
+        slow = _expire_urls(yt, s, clock)
+        clock.now += 10  # the playlist is due for a refresh, and still recent
+        viewers = [asyncio.ensure_future(s.media("95")) for _ in range(3)]
+        await asyncio.wait_for(slow.started.wait(), 1)
+        # While yt-dlp runs, every viewer gets the last good playlist at once.
+        done, pending = await asyncio.wait(viewers, timeout=0.5)
+        assert not pending, "playlist requests waited for the whole refresh"
+        assert [v.result() for v in viewers] == [good] * 3
+        slow.release.set()
+        await _drain(s)
+        yt.head = 1001
+        clock.now += 3
+        assert _sqs(await s.media("95"))[-1] == 1001  # the fresh URLs play on
+        assert slow.calls == 1
+
+    run(go())
+
+
+def test_requests_refused_during_a_slow_refresh_share_it():
+    async def go():
+        yt, clock = FakeYouTube(), Clock()
+        s = _session(yt, clock, dvr_sec=0)
+        await s.media("95")
+        slow = _expire_urls(yt, s, clock, sec=12)  # longer than the debounce
+        clock.now += 30
+        segments = [asyncio.ensure_future(s.segment("95", sq)) for sq in (999, 1000)]
+        playlist = asyncio.ensure_future(s.media("95"))
+        await asyncio.wait_for(slow.started.wait(), 1)
+        slow.release.set()
+        resps = await asyncio.wait_for(asyncio.gather(*segments), 1)
+        assert [r.content for r in resps] == [b"seg-999", b"seg-1000"]
+        assert _sqs(await asyncio.wait_for(playlist, 1))[-1] == 1000
+        # One yt-dlp run for all of them, not one more per waiting request.
+        assert slow.calls == 1
+
+    run(go())
+
+
+def test_playlist_requests_queued_on_a_slow_refresh_share_one_wait(monkeypatch):
+    monkeypatch.setattr(live, "_REFRESH_WAIT_SEC", 0.3)
+
+    async def go():
+        yt, clock = FakeYouTube(), Clock()
+        s = _session(yt, clock, dvr_sec=0)
+        await s.media("95")
+        slow = _expire_urls(yt, s, clock)
+        clock.now += 60  # the last playlist is too old to serve
+        viewers = [asyncio.ensure_future(s.media("95")) for _ in range(3)]
+        # Each is answered (502) within its own wait, not one wait per viewer
+        # queued ahead of it on the playlist (0.3 s, 0.6 s, 0.9 s).
+        results = await asyncio.wait_for(
+            asyncio.gather(*viewers, return_exceptions=True), 0.5
+        )
+        assert all(isinstance(r, LiveUpstreamError) for r in results)
+        slow.release.set()
+        await _drain(s)
+        assert _sqs(await s.media("95"))[-1] == 1000
+        assert slow.calls == 1
+
+    run(go())
+
+
+@pytest.mark.parametrize("ended", [False, True])
+def test_a_refresh_finishing_during_a_playlist_fetch_is_used(ended):
+    async def go():
+        yt, clock = FakeYouTube(), Clock()
+        s = _session(yt, clock, dvr_sec=0)
+        await s.media("95")
+        yt.valid_generations = set()
+        gate, in_flight = asyncio.Event(), asyncio.Event()
+
+        async def fetch(url: str, headers: dict[str, str], stream: bool):
+            if "manifest.example/g1/" in url:
+                in_flight.set()
+                await gate.wait()  # held until the refresh has finished
+            return await yt.fetch(url, headers, stream)
+
+        s._fetch = fetch
+        clock.now += 10  # due for a refresh; the last playlist is recent
+        viewer = asyncio.ensure_future(s.media("95"))
+        await asyncio.wait_for(in_flight.wait(), 1)
+        yt.head = 1001
+        yt.live = not ended
+        assert await s.reresolve(reason="expiring") is not ended
+        gate.set()  # the old URL now answers 403
+        body = await asyncio.wait_for(viewer, 1)
+        if ended:
+            assert body.rstrip().endswith("#EXT-X-ENDLIST")
+            assert _sqs(body)[-1] == 1000
+        else:
+            assert _sqs(body)[-1] == 1001  # read again with the new URL
+
+    run(go())
+
+
+def test_a_segment_waits_for_a_slow_refresh_only_so_long(monkeypatch):
+    monkeypatch.setattr(live, "_REFRESH_WAIT_SEC", 0.05)
+
+    async def go():
+        yt, clock = FakeYouTube(), Clock()
+        s = _session(yt, clock, dvr_sec=0)
+        await s.media("95")
+        slow = _expire_urls(yt, s, clock)
+        clock.now += 30
+        # Answered (502) well before the player gives up on the request.
+        with pytest.raises(LiveUpstreamError):
+            await asyncio.wait_for(s.segment("95", 1000), 1)
+        # The refresh carries on, and the player's retry gets the segment.
+        slow.release.set()
+        await _drain(s)
+        resp = await s.segment("95", 1000)
+        assert resp.content == b"seg-1000"
+        assert slow.calls == 1
+
+    run(go())
+
+
+def test_a_failed_refresh_is_shared_logged_and_retried_with_backoff(caplog):
+    async def go():
+        yt, clock = FakeYouTube(), Clock()
+        s = _session(yt, clock, dvr_sec=0)
+        await s.media("95")
+        slow = _expire_urls(yt, s, clock, fail=True)
+        clock.now += 30
+        segments = [asyncio.ensure_future(s.segment("95", sq)) for sq in (999, 1000)]
+        await asyncio.wait_for(slow.started.wait(), 1)
+        slow.release.set()
+        results = await asyncio.gather(*segments, return_exceptions=True)
+        assert all(isinstance(r, LiveUpstreamError) for r in results)
+        assert slow.calls == 1
+        assert not s.ended
+        # Tried again 16 s after the first failure, 32 s after the second, then
+        # every 60 s.
+        for wait, calls in ((9, 1), (8, 2), (17, 2), (16, 3), (59, 3), (1, 4)):
+            clock.now += wait
+            with pytest.raises(LiveUpstreamError):
+                await s.segment("95", 1000)
+            await _drain(s)
+            assert slow.calls == calls, f"after {wait} s"
+        # YouTube answers again: the segment plays, and the backoff is over.
+        slow.fail = False
+        clock.now += 60
+        assert (await s.segment("95", 1000)).content == b"seg-1000"
+        yt.valid_generations = set()
+        clock.now += 9
+        assert (await s.segment("95", 1000)).content == b"seg-1000"
+        assert slow.calls == 6
+
+    with caplog.at_level(logging.WARNING, logger=live.__name__):
+        run(go())
+    failures = [r for r in caplog.records if "could not refresh" in r.getMessage()]
+    assert len(failures) == 4
+    assert all(r.exc_info for r in failures)
 
 
 def test_stalled_playlist_triggers_a_refresh():

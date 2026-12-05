@@ -88,6 +88,7 @@ from .services.metrics import CONTENT_TYPE as metrics_content_type
 from .services.metrics import render_metrics
 from .services.scanner import cleanup_orphans, create_scanner_workers
 from .services.search_cache import SearchCache
+from .services.server_log import ServerLog
 from .services.storage_check import network_storage_warning
 
 logger = logging.getLogger(__name__)
@@ -296,6 +297,10 @@ async def lifespan(app: FastAPI):
         install_context(app, ctx)
         install_caches(app, ctx)
         ctx.paths.ensure()
+        ctx.server_log = ServerLog(ctx.paths.logs)
+        ctx.server_log.install()
+        # Marks each start in the log; no "stopped" before it means a crash.
+        logger.info("Horde is starting")
         init_db(ctx.engine)
         app_settings_svc.sanitize_stored_ui()
         if app.state.auth.config.disabled:
@@ -346,6 +351,10 @@ async def lifespan(app: FastAPI):
         finally:
             if restore_signals is not None:
                 restore_signals()
+            if ctx.server_log is not None:
+                logger.info("Horde stopped")
+                ctx.server_log.uninstall()
+                ctx.server_log = None
             deactivate(previous)
             if injected is None:
                 if getattr(app.state, "ctx", None) is ctx:

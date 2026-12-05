@@ -52,6 +52,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0044](0044-personal-categories.md) | Recommended's categories are each user's own interests, listed from everything Horde knows and topped up in the background | Accepted |
 | [0045](0045-agpl-license.md) | Horde is licensed under the AGPL-3.0, from the next release | Accepted |
 | [0046](0046-live-streams-start-before-the-1440p-lookup.md) | A live stream starts from the HLS ladder and on H.264; 1440p and 2160p are added when found | Accepted |
+| [0047](0047-server-log-in-the-app.md) | The server log is kept in a file and read in the app; reset codes stay on the console | Accepted |
 
 ## Writing a new record
 

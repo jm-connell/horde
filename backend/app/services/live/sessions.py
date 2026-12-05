@@ -5,8 +5,11 @@ asks for is answered from here. What keeps a stream up for hours:
 
 * **Stable URLs.** The player only ever sees Horde URLs. When YouTube's URLs
   expire (about 6 hours) or start answering 403, the session re-extracts them
-  (``reresolve``, one at a time) and the next playlist refresh carries on. The
-  player never notices. URLs are also refreshed ahead of their ``expire`` time.
+  (``reresolve``) and the next playlist refresh carries on. One re-extraction
+  runs at a time, shared by every request that needs it; meanwhile playlist
+  requests get the last good playlist, and a request with nothing to serve
+  waits for it only up to ``_REFRESH_WAIT_SEC``. URLs are also refreshed ahead
+  of their ``expire`` time.
 * **Stall watchdog.** A playlist whose newest segment has not moved for a while
   (a dead CDN edge) triggers the same re-extraction.
 * **Shared upstream fetches.** A playlist is fetched from YouTube at most once
@@ -49,10 +52,19 @@ Clock = Callable[[], float]
 
 _KEY_RE = re.compile(r"[^A-Za-z0-9_-]")
 _EXPIRE_PATH_RE = re.compile(r"/expire/(\d+)(?=/|$)")
+#: The least time between the end of one re-extraction and the start of the next.
 _RERESOLVE_DEBOUNCE_SEC = 8.0
+#: Each failed re-extraction in a row doubles that, up to this.
+_MAX_REFRESH_BACKOFF_SEC = 60.0
+#: How long a request with nothing to serve waits for a re-extraction (one or
+#: two yt-dlp runs) before answering 502 for the player to retry. Under the
+#: player's request timeouts (15 s for playlists, 20 s for segments).
+_REFRESH_WAIT_SEC = 10.0
 _EXPIRY_MARGIN_SEC = 20 * 60
 _REPROBE_SEC = 30 * 60
 _STALE_PLAYLIST_GRACE_SEC = 30.0
+#: Playlist answers that mean the URL is no longer good: re-extract it.
+_REFUSED_PLAYLIST = (401, 403, 404, 410)
 _MAX_PLAYLIST_BYTES = 4 * 1024 * 1024
 #: How long a first playlist waits for the DVR probe. Past it the stream starts
 #: without the rewind window (for as long as the session stays open).
@@ -386,8 +398,11 @@ class LiveSession:
         self._taller_lookup: asyncio.Future[None] | None = None
         self._clock = clock
         self._dvr_window_sec = max(0.0, dvr_window_sec)
-        self._resolve_lock = asyncio.Lock()
+        #: The re-extraction in flight, if any (``_start_refresh``).
+        self._refresh: asyncio.Task[bool] | None = None
+        #: When the last re-extraction finished (or the session opened).
         self._resolved_at = clock()
+        self._refresh_failures = 0
         self._probed_at: float | None = None
         #: The first DVR probe; every variant's first playlist waits for it.
         self._first_probe: asyncio.Future[None] | None = None
@@ -554,6 +569,10 @@ class LiveSession:
         if variant.upstream.adaptive:
             return await self._adaptive_media(variant)
         self.touch()
+        # One wait for fresh URLs per request, counted from its arrival: the
+        # requests queued on the lock behind it must not each wait in turn.
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _REFRESH_WAIT_SEC
         async with variant.lock:
             now = self._clock()
             fresh_for = max(1.0, min(variant.target_duration or 2.0, 6.0) / 2)
@@ -561,17 +580,27 @@ class LiveSession:
                 return variant.rendered
             if self.ended and variant.rendered is not None:
                 return variant.rendered
+            recent = (
+                variant.rendered is not None
+                and now - variant.fetched_at < _STALE_PLAYLIST_GRACE_SEC
+            )
             started = time.monotonic()
             probe_wait = 0.0
             try:
-                playlist = await self._fetch_playlist(variant)
-            except LiveUpstreamError, httpx.HTTPError:
-                if (
-                    variant.rendered is not None
-                    and now - variant.fetched_at < _STALE_PLAYLIST_GRACE_SEC
-                ):
+                playlist = await self._fetch_playlist(
+                    variant, refresh_wait=0.0 if recent else deadline - loop.time()
+                )
+            except (LiveUpstreamError, httpx.HTTPError) as exc:
+                # Checked again: a refresh that finished meanwhile cleared it.
+                if recent and variant.rendered is not None:
                     # Serve the last good one; the player retries the refresh.
-                    logger.warning(
+                    # A refused URL is routine: a refresh is under way.
+                    refused = (
+                        isinstance(exc, LiveUpstreamError)
+                        and exc.status in _REFUSED_PLAYLIST
+                    )
+                    logger.log(
+                        logging.DEBUG if refused else logging.WARNING,
                         "live playlist refresh failed for %s/%s; serving the last one",
                         self.video_id,
                         key,
@@ -636,23 +665,36 @@ class LiveSession:
             variant.fetched_at = timeline.fetched_at
         return variant.rendered
 
-    async def _fetch_playlist(self, variant: _Variant) -> hls.MediaPlaylist | None:
-        """Fetch and parse the upstream playlist; None once the broadcast ended."""
+    async def _fetch_playlist(
+        self, variant: _Variant, *, refresh_wait: float
+    ) -> hls.MediaPlaylist | None:
+        """Fetch and parse the upstream playlist; None once the broadcast ended.
+
+        A refused URL starts a refresh. With a positive ``refresh_wait`` (the
+        caller has no recent playlist to serve meanwhile) this waits that long
+        for it and tries again; otherwise it raises LiveUpstreamError at once.
+        """
         for attempt in range(2):
-            resp = await self._fetch(
-                variant.upstream.url, variant.upstream.headers, False
-            )
+            upstream = variant.upstream
+            resp = await self._fetch(upstream.url, upstream.headers, False)
             status = resp.status_code
             if status < 400:
                 body = resp.content[:_MAX_PLAYLIST_BYTES]
                 return hls.parse_media_playlist(
                     body.decode("utf-8", errors="replace"), str(resp.url)
                 )
-            if status in (401, 403, 404, 410) and attempt == 0:
-                still_live = await self.reresolve(reason=f"playlist {status}")
-                if not still_live:
+            if status in _REFUSED_PLAYLIST and attempt == 0:
+                # A refresh may have finished while this fetch ran.
+                if self.ended:
                     return None
-                continue
+                if variant.upstream is not upstream:
+                    continue
+                reason = f"playlist {status}"
+                if refresh_wait > 0:
+                    if not await self.reresolve(reason=reason, wait_sec=refresh_wait):
+                        return None
+                    continue
+                self._start_refresh(reason)
             raise LiveUpstreamError(f"YouTube answered {status}", status=status)
         return None
 
@@ -695,7 +737,7 @@ class LiveSession:
         if not self.ended and now - variant.advanced_at > stall_after:
             variant.advanced_at = now  # one re-extraction per stall period
             variant.stalls += 1
-            self._spawn(self.reresolve(reason="playlist stalled"))
+            self._start_refresh("playlist stalled")
         if (
             self._probed_at is not None
             and self._should_probe(now)
@@ -710,9 +752,8 @@ class LiveSession:
             expires is not None
             and not self.ended
             and expires - now < _EXPIRY_MARGIN_SEC
-            and now - self._resolved_at > _RERESOLVE_DEBOUNCE_SEC
         ):
-            self._spawn(self.reresolve(reason="URLs expiring"))
+            self._start_refresh("URLs expiring")
 
     def _render(self, variant: _Variant, timeline: _Variant | None = None) -> str:
         """``variant``'s playlist, listing ``timeline``'s segments (default: its own)."""
@@ -793,7 +834,9 @@ class LiveSession:
                 status in (401, 403)
                 and attempt == 0
                 and not variant.stale
-                and await self.reresolve(reason=f"segment {status}")
+                and await self.reresolve(
+                    reason=f"segment {status}", wait_sec=_REFRESH_WAIT_SEC
+                )
             ):
                 # Segment URLs (and the template) come from the playlist, so
                 # read it again with the fresh playlist URL before retrying.
@@ -816,7 +859,7 @@ class LiveSession:
     async def _refresh_playlist(self, variant: _Variant) -> None:
         async with variant.lock:
             try:
-                playlist = await self._fetch_playlist(variant)
+                playlist = await self._fetch_playlist(variant, refresh_wait=0.0)
             except LiveUpstreamError, httpx.HTTPError:
                 logger.warning(
                     "live playlist refresh after a segment 403 failed for %s",
@@ -832,57 +875,101 @@ class LiveSession:
 
     # --- recovery ----------------------------------------------------------
 
-    async def reresolve(self, *, reason: str) -> bool:
-        """Re-extract the stream URLs (one at a time, debounced). False once ended."""
-        async with self._resolve_lock:
-            if self.ended:
-                return False
-            now = self._clock()
-            if now - self._resolved_at < _RERESOLVE_DEBOUNCE_SEC:
-                return True
-            logger.info("refreshing live stream %s (%s)", self.video_id, reason)
-            self._resolved_at = now
-            try:
-                info = await self._resolve(self.source_url, True)
-            except Exception:
-                # Transient (rate limit, network): keep the old URLs, try again later.
-                logger.warning(
-                    "could not refresh live stream %s", self.video_id, exc_info=True
-                )
-                return True
-            if not is_live_info(info):
-                logger.info("live stream %s has ended", self.video_id)
-                self.ended = True
-                if self.ended_at_ms is None:
-                    self.ended_at_ms = int(time.time() * 1000)
-                for variant in self.variants.values():
-                    variant.rendered = None
-                return False
-            taller = await self._taller_formats(True)
-            if taller:
-                # A copy: ``info`` may be the resolver's cache entry.
-                info = {**info, "formats": [*(info.get("formats") or []), *taller]}
-            try:
-                fresh = _variants_from_info(info)
-            except LiveNotAvailable:
-                # Live but no HLS formats this time (a yt-dlp or PO-token blip):
-                # keep the old URLs and try again on the next trigger.
-                logger.warning(
-                    "live stream %s: refresh returned no HLS formats", self.video_id
-                )
-                return True
-            self.generation += 1
-            for key, variant in self.variants.items():
-                if variant.upstream.adaptive:
-                    variant.stale = key not in fresh
-            for key, upstream in fresh.items():
-                existing = self.variants.get(key)
-                if existing is None:
-                    self.variants[key] = _Variant(upstream=upstream)
-                else:
-                    existing.upstream = upstream
-                    existing.rendered = None
+    async def reresolve(self, *, reason: str, wait_sec: float | None = None) -> bool:
+        """Re-extract the stream URLs, or wait for the re-extraction in flight.
+
+        False once the broadcast ended. Returns at once when no re-extraction is
+        due (see ``_start_refresh``). Waits at most ``wait_sec`` (None: until
+        done), then raises LiveUpstreamError; the re-extraction carries on.
+        """
+        refresh = self._start_refresh(reason)
+        if refresh is None:
+            return not self.ended
+        try:
+            # Shielded: a request that gives up (or disconnects) leaves the
+            # re-extraction running for everybody else.
+            return await asyncio.wait_for(asyncio.shield(refresh), wait_sec)
+        except TimeoutError as exc:
+            raise LiveUpstreamError("the live stream is still being refreshed") from exc
+
+    def _start_refresh(self, reason: str) -> asyncio.Task[bool] | None:
+        """The re-extraction in flight, else a new one; None when none is due.
+
+        One runs at a time. A new one starts no sooner than ``_refresh_delay``
+        after the last one finished, so the 403s of requests that used the old
+        URLs while it ran do not each start another.
+        """
+        if self._refresh is not None and not self._refresh.done():
+            return self._refresh
+        if self.ended or self._clock() - self._resolved_at < self._refresh_delay():
+            return None
+        refresh = asyncio.create_task(self._run_refresh(reason))
+        self._refresh = refresh
+        self._tasks.add(refresh)
+        refresh.add_done_callback(self._task_done)
+        return refresh
+
+    def _refresh_delay(self) -> float:
+        doublings = min(self._refresh_failures, 8)  # past the cap already
+        return min(_RERESOLVE_DEBOUNCE_SEC * 2.0**doublings, _MAX_REFRESH_BACKOFF_SEC)
+
+    async def _run_refresh(self, reason: str) -> bool:
+        logger.info("refreshing live stream %s (%s)", self.video_id, reason)
+        taller: list[dict[str, Any]] = []
+        try:
+            info = await self._resolve(self.source_url, True)
+            if is_live_info(info):
+                # Inside the refresh: the delay to the next one counts from
+                # the end of both lookups.
+                taller = await self._taller_formats(True)
+        except Exception:
+            # Transient (rate limit, network): keep the old URLs, try again later.
+            self._refresh_failures += 1
+            logger.warning(
+                "could not refresh live stream %s; trying again in %.0f s at the "
+                "earliest",
+                self.video_id,
+                self._refresh_delay(),
+                exc_info=True,
+            )
             return True
+        finally:
+            # The delay to the next one counts from the end of this one.
+            self._resolved_at = self._clock()
+        if not is_live_info(info):
+            logger.info("live stream %s has ended", self.video_id)
+            self.ended = True
+            if self.ended_at_ms is None:
+                self.ended_at_ms = int(time.time() * 1000)
+            for variant in self.variants.values():
+                variant.rendered = None
+            return False
+        if taller:
+            # A copy: ``info`` may be the resolver's cache entry.
+            info = {**info, "formats": [*(info.get("formats") or []), *taller]}
+        try:
+            fresh = _variants_from_info(info)
+        except LiveNotAvailable:
+            # Live but no HLS formats this time (a yt-dlp or PO-token blip):
+            # keep the old URLs and try again on the next trigger.
+            self._refresh_failures += 1
+            logger.warning(
+                "live stream %s: refresh returned no HLS formats", self.video_id
+            )
+            return True
+        self._refresh_failures = 0
+        self.generation += 1
+        for key, variant in self.variants.items():
+            if variant.upstream.adaptive:
+                variant.stale = key not in fresh
+        for key, upstream in fresh.items():
+            existing = self.variants.get(key)
+            if existing is None:
+                self.variants[key] = _Variant(upstream=upstream)
+            else:
+                existing.upstream = upstream
+                existing.rendered = None
+        return True
 
     def _should_probe(self, now: float) -> bool:
         if self._dvr_window_sec <= 0 or self.ended:

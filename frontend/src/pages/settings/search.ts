@@ -232,6 +232,11 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     keywords:
       "resources cpu ram memory gpu vram temperature nvidia amd intel rocm none detected passthrough",
   },
+  {
+    tab: "system",
+    keywords:
+      "server log logs log debug errors warnings requests troubleshooting docker logs",
+  },
 ];
 
 export function matchesQuery(

@@ -16,3 +16,4 @@ export const Playlists = lazy(() => import("./Playlists"));
 export const Subscriptions = lazy(() => import("./Subscriptions"));
 export const OfflinePage = lazy(() => import("./Offline"));
 export const NotFound = lazy(() => import("./NotFound"));
+export const ServerLog = lazy(() => import("./ServerLog"));

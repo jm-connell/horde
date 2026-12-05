@@ -3413,6 +3413,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server Log Page
+         * @description The server log, newest line first.
+         *
+         *     Reads the log file in ``DATA_DIR/logs``: Horde's DEBUG lines and one line per
+         *     HTTP request with its timings, kept across restarts (about 50 MB).
+         */
+        get: operations["server_log_page_api_system_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/logs/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Server Log
+         * @description The whole kept server log as text, oldest line first.
+         */
+        get: operations["download_server_log_api_system_logs_download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/security-checklist": {
         parameters: {
             query?: never;
@@ -8987,6 +9030,45 @@ export interface components {
             exposed: boolean;
             /** Items */
             items: components["schemas"]["SecurityCheckItem"][];
+        };
+        /**
+         * ServerLogEntryRead
+         * @description One line of the server log (``services/server_log``).
+         */
+        ServerLogEntryRead: {
+            /** Exc Info */
+            exc_info?: string | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** Level */
+            level: string;
+            /** Logger */
+            logger: string;
+            /** Message */
+            message: string;
+            /** Request Id */
+            request_id?: string | null;
+            /** Seq */
+            seq: number;
+            /** Thread */
+            thread?: string | null;
+            /** Ts */
+            ts: string;
+        };
+        /**
+         * ServerLogPage
+         * @description Server log lines, newest first; ``next_cursor`` reads further back.
+         */
+        ServerLogPage: {
+            /** Items */
+            items: components["schemas"]["ServerLogEntryRead"][];
+            /**
+             * Latest Seq
+             * @default 0
+             */
+            latest_seq: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /** SessionList */
         SessionList: {
@@ -18425,6 +18507,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemActivityRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_log_page_api_system_logs_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                /** @description Only lines after this seq (to follow the log) */
+                after?: number | null;
+                limit?: number;
+                /** @description The lowest level shown */
+                level?: "DEBUG" | "INFO" | "WARNING" | "ERROR";
+                /** @description Text the line contains */
+                q?: string;
+                request_id?: string | null;
+                job_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerLogPage"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    download_server_log_api_system_logs_download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The server log as text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description Validation error */

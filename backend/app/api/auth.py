@@ -18,6 +18,7 @@ from ..auth import (
     two_factor_requirement,
 )
 from ..context import get_ctx, get_session
+from ..logging_config import CONSOLE_ONLY
 from ..models import User, as_utc, require_id
 from ..openapi_responses import IMAGE_JPEG, RAW
 from ..schemas import (
@@ -317,9 +318,11 @@ def login(
             )
         if user is None:
             attempt.failure()
+            # A name that is no account may be a password typed in the wrong box;
+            # the log (also read in the app) keeps it out.
             logger.warning(
-                "Failed sign-in for %r from %s",
-                norm[:64],
+                "Failed sign-in for %s from %s",
+                repr(norm[:64]) if row is not None else "a name that is no account",
                 runtime.client_address(request),
             )
             _note_failed_sign_in(request, session, runtime, norm)
@@ -499,6 +502,8 @@ def forgot_password(
         code,
         runtime.client_address(request),
         minutes,
+        # Reading the host's log proves ownership; the in-app server log must not.
+        extra=CONSOLE_ONLY,
     )
     return Response(status_code=204)
 

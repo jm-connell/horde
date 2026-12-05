@@ -9,6 +9,7 @@
     {"id": "offline", "label": "Offline downloads", "path": "/offline", "about": "Videos saved in this browser to watch without a connection"},
     {"id": "settings", "label": "Settings", "path": "/settings", "about": "Appearance, Library and Playback preferences (AI and System for the administrator)"},
     {"id": "account", "label": "Account", "path": "/account", "about": "Your profile, password, two-step sign-in and devices"},
+    {"id": "server-log", "label": "Server log", "path": "/logs", "access": "admin", "about": "Everything Horde logs (debug detail, each request with how long it took, errors with their tracebacks), kept across restarts; filter, follow or download it"},
     {"id": "wiki", "label": "Horde wiki", "path": "/wiki/", "about": "The full documentation"}
   ],
   "settings": [
