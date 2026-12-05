@@ -8977,6 +8977,57 @@
         "title": "LiveListResponse",
         "type": "object"
       },
+      "LiveVariantRead": {
+        "description": "One video quality of a live broadcast.",
+        "properties": {
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "title": "LiveVariantRead",
+        "type": "object"
+      },
+      "LiveVariantsRead": {
+        "description": "The video qualities a live broadcast's master playlist lists right now.\n\nA stream starts from YouTube's HLS ladder (up to 1080p) while the 1440p and\n2160p formats are still being looked up. ``settled`` is true once that\nlookup is over; a player that loaded the playlist before then loads it\nagain to get the qualities it did not list yet.",
+        "properties": {
+          "settled": {
+            "title": "Settled",
+            "type": "boolean"
+          },
+          "variants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LiveVariantRead"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "settled"
+        ],
+        "title": "LiveVariantsRead",
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "password": {
@@ -23633,6 +23684,60 @@
           }
         },
         "summary": "Live Media Playlist",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/live/{video_id}/variants": {
+      "get": {
+        "description": "The video qualities the master playlist lists, answered once the lookup of\nthe 1440p and 2160p ones is over (or after 20 seconds, with ``settled``\nfalse). The stream itself does not wait for that lookup, so a player asks\nhere whether to load the playlist again.",
+        "operationId": "live_variants_api_live__video_id__variants_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveVariantsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Live Variants",
         "tags": [
           "live"
         ]

@@ -13,6 +13,8 @@ import {
   stateAfterPick,
   selectQualityTrack,
   loadedCodecCeiling,
+  LIVE_START_ABR_RESTRICTIONS,
+  liveStartTrack,
   streamLoadLimits,
   videoCodecConfig,
   freshStreamState,
@@ -53,6 +55,51 @@ function fakePlayer(live: boolean) {
   } as unknown as ShakaPlayer;
   return { player, calls };
 }
+
+describe("how a live stream starts", () => {
+  const track = (
+    id: number,
+    height: number,
+    videoCodec: string,
+    bandwidth = height * 1000
+  ): ShakaVariantTrack => ({
+    id,
+    active: false,
+    width: Math.round((height * 16) / 9),
+    height,
+    bandwidth,
+    videoCodec,
+  });
+  const ladder = [
+    track(1, 720, "avc1.4d401f"),
+    track(2, 1080, "avc1.640028", 4_000_000),
+    track(3, 1080, "avc1.640028", 6_000_000),
+    track(4, 1440, "vp09.00.50.08"),
+    track(5, 2160, "vp09.00.51.08"),
+  ];
+
+  it("keeps Auto's first pick on the H.264 ladder", () => {
+    // Shaka cannot read a WebM segment's timestamp, and in sequence mode it
+    // holds the audio back until it has the first video timestamp: a stream
+    // whose first video segment is VP9 never starts.
+    // By pixels, not height: a portrait 1080x1920 H.264 variant may start.
+    expect(LIVE_START_ABR_RESTRICTIONS).toEqual({ maxPixels: 1920 * 1080 });
+  });
+
+  it("starts a VP9 quality on the best H.264 track", () => {
+    expect(liveStartTrack(ladder, ladder[4])?.id).toBe(3);
+    expect(liveStartTrack(ladder, ladder[3])?.id).toBe(3);
+  });
+
+  it("starts an H.264 quality on itself", () => {
+    expect(liveStartTrack(ladder, ladder[0])).toBeUndefined();
+    expect(liveStartTrack(ladder, ladder[2])).toBeUndefined();
+  });
+
+  it("has nothing to start on when the ladder is VP9 only", () => {
+    expect(liveStartTrack(ladder.slice(3), ladder[4])).toBeUndefined();
+  });
+});
 
 describe("selectQualityTrack", () => {
   const track = { id: 7, height: 480 } as ShakaVariantTrack;

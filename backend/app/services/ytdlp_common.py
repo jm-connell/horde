@@ -1096,11 +1096,76 @@ def ensure_plugins_loaded() -> None:
         _plugins_loaded = True
 
 
+#: yt-dlp waits for the JavaScript runtime (``YTDLP_JS_RUNTIME``) with no time
+#: limit. Solving a challenge takes it under a second; one still running after
+#: this long is stuck.
+JS_RUNTIME_LIMIT_SEC = 20.0
+JS_RUNTIME_CHECK_SEC = 5.0
+
+
+def stop_stuck_js_runtimes(older_than: float) -> int:
+    """Kill the JavaScript runtime processes this process started more than
+    ``older_than`` seconds ago; returns how many.
+
+    yt-dlp then reports the challenge as unsolved and the extract fails, which
+    lets go of the extract gate. A hung runtime would hold it for good.
+    """
+    name, _, path = YTDLP_JS_RUNTIME.strip().partition(":")
+    if not name:
+        return 0
+    import psutil
+
+    wanted = os.path.realpath(path) if path else ""
+    now = time.time()
+    killed = 0
+    try:
+        children = psutil.Process().children(recursive=True)
+    except psutil.Error:
+        logger.warning("could not list child processes", exc_info=True)
+        return 0
+    for child in children:
+        try:
+            if wanted:
+                ours = os.path.realpath(child.exe()) == wanted
+            else:
+                ours = child.name().lower().startswith(name.lower())
+            if ours and now - child.create_time() >= older_than:
+                child.kill()
+                killed += 1
+        except psutil.Error:
+            # Gone already, or not ours to look at.
+            logger.debug("could not inspect a child process", exc_info=True)
+    if killed:
+        logger.warning(
+            "Stopped %d JavaScript runtime process(es) that ran over %.0f s",
+            killed,
+            older_than,
+        )
+    return killed
+
+
+def _watch_js_runtime(done: threading.Event) -> None:
+    while not done.wait(JS_RUNTIME_CHECK_SEC):
+        stop_stuck_js_runtimes(JS_RUNTIME_LIMIT_SEC)
+
+
 def _ytdlp_extract(url: str, opts: dict[str, Any]) -> dict[str, Any]:
     import yt_dlp
 
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(url, download=False)
+    done = threading.Event()
+    watcher: threading.Thread | None = None
+    if YTDLP_JS_RUNTIME.strip():
+        watcher = threading.Thread(
+            target=_watch_js_runtime, args=(done,), name="js-runtime-watch", daemon=True
+        )
+        watcher.start()
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+    finally:
+        done.set()
+        if watcher is not None:
+            watcher.join()
     if not isinstance(info, dict):
         return {}
     if "title" in info:
@@ -1134,7 +1199,7 @@ def extract_info_gated(
     Channel listings and search pass cookie_retry=False.
 
     spaced=False starts without waiting out the pause after the last extract.
-    It is for the second lookup of a video somebody is waiting to watch (a live
+    It is for the second lookup of a video that is being opened (a live
     broadcast's 1440p/2160p formats): two lookups of one video are not the
     burst the pause guards against. It still waits its turn, and the extract
     after it keeps its distance.
