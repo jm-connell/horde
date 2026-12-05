@@ -1,20 +1,26 @@
 name: Dependabot auto-merge
 
-# Merges Dependabot's grouped minor/patch pull requests (branches named after a
-# `*-minor-patch` group in .github/dependabot.yml) once every check on the head
-# commit has passed. Major updates arrive as one pull request per dependency
-# and always wait for a person, as does anything with a red or missing check.
+# Merges a Dependabot pull request that keeps every dependency on its major
+# version once every check on the head commit has passed: the weekly grouped
+# minor/patch pull requests, and the ones that arrive on their own (security
+# updates, Docker digest refreshes, requirement-range updates).
+# scripts/dependabot_update_type.py decides from the metadata Dependabot writes
+# into its commit messages; it runs from main, never from the pull request's
+# branch. A major update, an update it cannot classify (such as a commit SHA
+# bump) and anything with a red or missing check wait for a person.
 #
 # main has no required status checks, so GitHub's own auto-merge would merge
 # at once; this waits for the checks itself. It runs after each of CI,
 # Security, Image and Desktop finishes, and the last one to finish sees all
 # four green and merges. Only check runs from GitHub Actions count: checks from other
 # apps (CodeQL default setup) finish on their own schedule and would never
-# wake this workflow up again.
+# wake this workflow up again. Checks that dependabot-lock.yml and
+# ytdlp-bump.yml dispatch with the default GITHUB_TOKEN start no workflow_run
+# when they finish, so an hourly sweep looks at every open bot pull request too.
 #
-# Every commit on the branch must come from Dependabot or from
-# dependabot-lock.yml, so a push by anyone else to a Dependabot branch still
-# needs a review.
+# Every commit on the branch must be one Dependabot made (signed by GitHub) or
+# one dependabot-lock.yml made, so a push by anyone else to a Dependabot branch,
+# including a rebase that keeps Dependabot as the author, still needs a review.
 #
 # It merges the yt-dlp bump the same way (branches `bot/yt-dlp-<version>` opened
 # by ytdlp-bump.yml, which starts the four workflows on the branch): every
@@ -31,25 +37,27 @@ on:
   workflow_run:
     workflows: [CI, Security, Image, Desktop]
     types: [completed]
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: dependabot-automerge-${{ github.event.workflow_run.head_sha }}
+  group: dependabot-automerge-${{ github.event.workflow_run.head_sha || 'sweep' }}
   cancel-in-progress: false
 
 jobs:
   merge:
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      (
+      github.event_name != 'workflow_run' || (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
         (
-          startsWith(github.event.workflow_run.head_branch, 'dependabot/') &&
-          contains(github.event.workflow_run.head_branch, '-minor-patch-')
-        ) ||
-        startsWith(github.event.workflow_run.head_branch, 'bot/yt-dlp-')
+          startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
+          startsWith(github.event.workflow_run.head_branch, 'bot/yt-dlp-')
+        )
       )
     runs-on: ubuntu-latest
     permissions:
@@ -63,56 +71,113 @@ jobs:
       BRANCH: ${{ github.event.workflow_run.head_branch }}
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - name: Merge when every check on the head commit passed
+      # main's copy of the classifier, not the pull request's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/dependabot_update_type.py
+          sparse-checkout-cone-mode: false
+      - name: Merge bot pull requests whose checks on the head commit passed
         run: |
-          case "${BRANCH}" in
-            bot/yt-dlp-*)
-              # Opened by ytdlp-bump.yml (as the Actions app, or as the owner of
-              # BOT_TOKEN), so the commits and the changed files decide.
-              author_filter=()
-              allowed_authors='github-actions\[bot\]'
-              ;;
-            *)
-              author_filter=(--author app/dependabot)
-              allowed_authors='dependabot\[bot\]|github-actions\[bot\]'
-              ;;
-          esac
-          pr="$(gh pr list --head "${BRANCH}" --state open "${author_filter[@]}" \
-            --json number,headRefOid --jq ".[] | select(.headRefOid == \"${SHA}\") | .number")"
-          if [ -z "${pr}" ]; then
-            echo "No open bot pull request has ${SHA} as its head."
-            exit 0
-          fi
-          authors="$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/commits?per_page=100" \
-            --jq '.[] | .author.login // "unknown"' | sort -u)"
-          if grep -vqxE "${allowed_authors}" <<<"${authors}"; then
-            printf 'Not merging: the branch has commits from someone else:\n%s\n' "${authors}"
-            exit 0
-          fi
-          if [[ "${BRANCH}" == bot/yt-dlp-* ]]; then
-            files="$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/files?per_page=100" \
-              --jq '.[].filename' | sort -u)"
-            if [ "${files}" != "$(printf 'backend/requirements.lock\nbackend/requirements.txt')" ]; then
-              printf 'Not merging: a yt-dlp bump may only change the pin and the lock, got:\n%s\n' "${files}"
-              exit 0
+          merged=0
+
+          # One pull request, by branch and head commit. Returns without merging
+          # as soon as anything is not as it should be.
+          consider() {
+            local branch="$1" sha="$2"
+            local author_filter allowed pr commits title messages update files checks ran
+            echo "== ${branch} at ${sha}"
+            case "${branch}" in
+              bot/yt-dlp-*)
+                # Opened by ytdlp-bump.yml (as the Actions app, or as the owner
+                # of BOT_TOKEN), so the commits and the changed files decide.
+                author_filter=()
+                allowed='github-actions\[bot\] github-actions\[bot\] (true|false)'
+                ;;
+              *)
+                # "author committer verified" for each commit: Dependabot's own
+                # are committed and signed by GitHub (web-flow), the lock
+                # workflow's are committed by github-actions[bot].
+                author_filter=(--author app/dependabot)
+                allowed='dependabot\[bot\] web-flow true|github-actions\[bot\] github-actions\[bot\] (true|false)'
+                ;;
+            esac
+            pr="$(gh pr list --head "${branch}" --state open "${author_filter[@]}" \
+              --json number,headRefOid,isCrossRepository \
+              --jq ".[] | select(.headRefOid == \"${sha}\" and (.isCrossRepository | not)) | .number")"
+            if [ -z "${pr}" ]; then
+              echo "No open bot pull request has ${sha} as its head."
+              return 0
             fi
-          fi
-          checks="$(gh api --paginate "repos/${GH_REPO}/commits/${SHA}/check-runs?per_page=100" \
-            --jq '.check_runs[] | select(.app.slug == "github-actions") | "\(.status) \(.conclusion) \(.name)"')"
-          echo "${checks}"
-          for wf in CI Security Image Desktop; do
-            ran="$(gh run list --commit "${SHA}" --workflow "${wf}" --json conclusion \
-              --jq '[.[] | select(.conclusion == "success")] | length')"
-            if [ "${ran}" = "0" ]; then
-              echo "${wf} has no successful run on ${SHA} yet."
-              exit 0
+            commits="$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/commits?per_page=100" \
+              --jq '.[] | "\(.author.login // "unknown") \(.committer.login // "unknown") \(.commit.verification.verified)"' \
+              | sort -u)"
+            if grep -vqxE "${allowed}" <<<"${commits}"; then
+              printf 'Not merging #%s: a commit was made by someone else (author committer signed):\n%s\n' \
+                "${pr}" "${commits}"
+              return 0
             fi
-          done
-          if grep -vqE '^completed (success|neutral|skipped) ' <<<"${checks}"; then
-            echo "Not merging: a check is unfinished or did not pass."
-            exit 0
+            if [[ "${branch}" == dependabot/* ]]; then
+              title="$(gh pr view "${pr}" --json title --jq .title)"
+              messages="$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/commits?per_page=100" \
+                --jq '.[] | select(.author.login == "dependabot[bot]") | .commit.message')"
+              update="$(python3 scripts/dependabot_update_type.py "${title}" <<<"${messages}")"
+              echo "${update}"
+              if [[ "${update}" != non-major:* ]]; then
+                echo "Not merging #${pr}: only an update that keeps every major version merges by itself."
+                return 0
+              fi
+            fi
+            if [[ "${branch}" == bot/yt-dlp-* ]]; then
+              files="$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/files?per_page=100" \
+                --jq '.[].filename' | sort -u)"
+              if [ "${files}" != "$(printf 'backend/requirements.lock\nbackend/requirements.txt')" ]; then
+                printf 'Not merging #%s: a yt-dlp bump may only change the pin and the lock, got:\n%s\n' \
+                  "${pr}" "${files}"
+                return 0
+              fi
+            fi
+            checks="$(gh api --paginate "repos/${GH_REPO}/commits/${sha}/check-runs?per_page=100" \
+              --jq '.check_runs[] | select(.app.slug == "github-actions") | "\(.status) \(.conclusion) \(.name)"')"
+            echo "${checks}"
+            for wf in CI Security Image Desktop; do
+              ran="$(gh run list --commit "${sha}" --workflow "${wf}" --json conclusion \
+                --jq '[.[] | select(.conclusion == "success")] | length')"
+              if [ "${ran}" = "0" ]; then
+                echo "${wf} has no successful run on ${sha} yet."
+                return 0
+              fi
+            done
+            if grep -vqE '^completed (success|neutral|skipped) ' <<<"${checks}"; then
+              echo "Not merging #${pr}: a check is unfinished or did not pass."
+              return 0
+            fi
+            # Another run may have merged it meanwhile, or an earlier merge in
+            # this sweep may conflict with it: the next run looks again.
+            if gh pr merge "${pr}" --squash --match-head-commit "${sha}"; then
+              merged=1
+            else
+              echo "::warning::Could not merge #${pr}; the next run tries again."
+            fi
+          }
+
+          if [ "${GITHUB_EVENT_NAME}" = workflow_run ]; then
+            consider "${BRANCH}" "${SHA}"
+          else
+            candidates="$(gh pr list --state open --limit 100 \
+              --json headRefName,headRefOid,isCrossRepository \
+              --jq '.[] | select((.isCrossRepository | not) and (.headRefName | startswith("dependabot/") or startswith("bot/yt-dlp-"))) | "\(.headRefName) \(.headRefOid)"')"
+            # Read on fd 3 so nothing inside consider can eat the list.
+            while read -r branch sha <&3; do
+              if [ -n "${branch}" ]; then
+                consider "${branch}" "${sha}"
+              fi
+            done 3<<<"${candidates}"
           fi
-          gh pr merge "${pr}" --squash --match-head-commit "${SHA}"
-          for wf in ci.yml security.yml image.yml desktop.yml; do
-            gh workflow run "$wf" --ref main
-          done
+
+          if [ "${merged}" = 1 ]; then
+            for wf in ci.yml security.yml image.yml desktop.yml; do
+              gh workflow run "$wf" --ref main
+            done
+          fi

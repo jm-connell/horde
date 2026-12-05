@@ -12,8 +12,9 @@ name: Dependabot lock
 #            changed requirements.lock, commits it and pushes.
 #
 # A push made with the default GITHUB_TOKEN starts no workflows, so `push`
-# dispatches CI, Security and Image on the branch itself. Their checks land on
-# the new head commit, and dependabot-automerge.yml takes it from there.
+# dispatches CI, Security, Image and Desktop on the branch itself. Their checks
+# land on the new head commit, and dependabot-automerge.yml's hourly sweep
+# takes it from there (dispatched runs start no workflow_run when they finish).
 
 on:
   pull_request:
@@ -101,6 +102,6 @@ jobs:
           git commit -am "Regenerate requirements.lock" \
             -m "Automated by .github/workflows/dependabot-lock.yml."
           git push origin "HEAD:${BRANCH}"
-          for wf in ci.yml security.yml image.yml; do
+          for wf in ci.yml security.yml image.yml desktop.yml; do
             gh workflow run "$wf" --ref "${BRANCH}"
           done
