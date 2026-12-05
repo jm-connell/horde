@@ -1,4 +1,4 @@
-# 0046: The server log is kept in a file and read in the app
+# 0047: The server log is kept in a file and read in the app
 
 Status: Accepted
 

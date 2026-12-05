@@ -9,6 +9,7 @@ import type {
   FollowList,
   LiveList,
   ChannelLive,
+  LiveVariants,
   ChannelAvatar,
   UnfollowResult,
   RetentionLimits,
@@ -338,5 +339,13 @@ export const channelsApi = {
       `/api/live/channel?url=${encodeURIComponent(url)}`,
       opts
     );
+  },
+
+  /**
+   * The qualities a live stream's master playlist lists, answered once the
+   * server's lookup of the 1440p and 2160p ones is over (`liveVariantsUrl`).
+   */
+  getLiveVariants(url: string, opts?: ReadOptions): Promise<LiveVariants> {
+    return request<LiveVariants>(url, opts);
   },
 };

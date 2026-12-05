@@ -694,6 +694,12 @@ def _extract_preview_info(
         "skip_download": True,
         "logger": QuietYtdlpLogger(),
         "extractor_args": youtube_extractor_args(),
+        # Somebody is waiting to watch this. yt-dlp's defaults (20 s for an
+        # unresponsive host, four tries) made a stalled YouTube request an
+        # 80 s wait; a request that answers at all does so within a second.
+        # The PO token provider keeps its own, longer limit.
+        "socket_timeout": 8,
+        "extractor_retries": 1,
     }
     # Share cache with download-preview when possible (same URL, full extract).
     try:

@@ -114,6 +114,29 @@ def test_slow_gated_requests_are_logged(monkeypatch, caplog):
     assert "Slow YouTube request" not in caplog.text
 
 
+def test_an_unspaced_extract_skips_the_pause_after_the_last_one(monkeypatch):
+    """The second lookup of one video (a live open's 1440p/2160p formats) does
+    not wait out the pause; every other extract still does."""
+    ytdlp_common._extract_held = False
+    ytdlp_common._extract_waiters.clear()
+    monkeypatch.setattr(ytdlp_common, "_info_cache", {})
+    monkeypatch.setattr(ytdlp_common, "ensure_plugins_loaded", lambda: None)
+    monkeypatch.setattr(ytdlp_common, "_ytdlp_extract", lambda url, opts: {"id": "x"})
+    slept: list[float] = []
+    monkeypatch.setattr(ytdlp_common.time, "sleep", slept.append)
+    url = "https://www.youtube.com/watch?v=abcdefghijk"
+
+    monkeypatch.setattr(ytdlp_common, "_last_extract_at", time.time())
+    ytdlp_common.extract_info_gated(url, {}, cache_key=f"{url}#a", spaced=False)
+    assert slept == []
+
+    # It still counts as the last extract: the next one keeps its distance.
+    ytdlp_common.extract_info_gated(url, {}, cache_key=f"{url}#b")
+    assert len(slept) == 1
+    assert 0 < slept[0] <= ytdlp_common._EXTRACT_MIN_INTERVAL_SEC
+    assert ytdlp_common._extract_held is False
+
+
 def _hold_gate_in_thread(url: str, priority: int, release: threading.Event):
     def hold() -> None:
         ytdlp_common._acquire_extract_gate(priority, url=url)

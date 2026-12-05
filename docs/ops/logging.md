@@ -40,7 +40,7 @@ The lines live in `DATA_DIR/logs/horde.log` (`/app/data/logs` in Docker), one JS
 
 If the folder cannot be written (a full disk), standard error says so once and keeps every line; the file picks up again when writing works. Request paths are logged percent-escaped and cut at 300 characters, so no request can add a line of its own. A failed sign-in names the account only when it exists: a name that is no account may be a password typed in the wrong box.
 
-Password reset codes are written to standard error only, never to this file: reading the *host's* log is what proves you own the server ([ADR 0012](../adr/0012-password-reset-through-the-server-log.md), [ADR 0046](../adr/0046-server-log-in-the-app.md)).
+Password reset codes are written to standard error only, never to this file: reading the *host's* log is what proves you own the server ([ADR 0012](../adr/0012-password-reset-through-the-server-log.md), [ADR 0047](../adr/0047-server-log-in-the-app.md)).
 
 ## Caught errors are logged, not swallowed
 

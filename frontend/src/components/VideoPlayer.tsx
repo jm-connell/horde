@@ -240,6 +240,7 @@ export default function VideoPlayer({
     shakaPlayerRef,
     src,
     streamType: effectiveStreamType,
+    live,
     compatMode,
     shakaReady,
     dashReloadToken,

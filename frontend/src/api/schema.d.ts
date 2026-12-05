@@ -2430,6 +2430,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live/{video_id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Variants
+         * @description The video qualities the master playlist lists, answered once the lookup of
+         *     the 1440p and 2160p ones is over (or after 20 seconds, with ``settled``
+         *     false). The stream itself does not wait for that lookup, so a player asks
+         *     here whether to load the playlist again.
+         */
+        get: operations["live_variants_api_live__video_id__variants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metrics": {
         parameters: {
             query?: never;
@@ -7818,6 +7841,34 @@ export interface components {
             items: components["schemas"]["LiveChannelRead"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /**
+         * LiveVariantRead
+         * @description One video quality of a live broadcast.
+         */
+        LiveVariantRead: {
+            /** Height */
+            height?: number | null;
+            /** Width */
+            width?: number | null;
+        };
+        /**
+         * LiveVariantsRead
+         * @description The video qualities a live broadcast's master playlist lists right now.
+         *
+         *     A stream starts from YouTube's HLS ladder (up to 1080p) while the 1440p and
+         *     2160p formats are still being looked up. ``settled`` is true once that
+         *     lookup is over; a player that loaded the playlist before then loads it
+         *     again to get the qualities it did not list yet.
+         */
+        LiveVariantsRead: {
+            /** Settled */
+            settled: boolean;
+            /**
+             * Variants
+             * @default []
+             */
+            variants: components["schemas"]["LiveVariantRead"][];
         };
         /** LoginRequest */
         LoginRequest: {
@@ -16185,6 +16236,46 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.apple.mpegurl": string;
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    live_variants_api_live__video_id__variants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveVariantsRead"];
                 };
             };
             /** @description Validation error */
