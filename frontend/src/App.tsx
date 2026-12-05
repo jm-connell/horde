@@ -18,6 +18,7 @@ import {
   NotFound,
   OfflinePage,
   Playlists,
+  ServerLog,
   Settings,
   Subscriptions,
   Setup,
@@ -135,6 +136,14 @@ function AppRoutes() {
             />
             <Route path="/review" element={<Navigate to="/import" replace />} />
             <Route path="/settings" element={<SettingsRoute />} />
+            <Route
+              path="/logs"
+              element={
+                <RequirePermission permission="admin">
+                  <ServerLog />
+                </RequirePermission>
+              }
+            />
             <Route path="/account" element={<Account />} />
             <Route path="/setup" element={<Navigate to="/" replace />} />
             <Route path="/watch/:id" element={<Watch />} />

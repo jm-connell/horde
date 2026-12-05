@@ -218,6 +218,23 @@ def test_dvr_probe_extends_the_playlist_back_to_what_youtube_keeps():
     run(go())
 
 
+def test_the_first_playlist_logs_how_long_it_took(caplog):
+    async def go():
+        yt, clock = FakeYouTube(head=1000, window=4, dvr_floor=600), Clock()
+        s = _session(yt, clock, dvr_sec=3600)
+        with caplog.at_level("INFO", logger="app.services.live.sessions"):
+            await s.media("95")
+            clock.now += 10
+            await s.media("95")
+        await _drain(s)
+
+    run(go())
+    timed = [r.getMessage() for r in caplog.records if "first playlist" in r.message]
+    # Once per variant: what a viewer waited for, and how much of it was the probe.
+    assert len(timed) == 1
+    assert VID in timed[0] and "(95)" in timed[0] and "DVR probe" in timed[0]
+
+
 class SplitYouTube(FakeYouTube):
     """Video-only and audio-only formats (how YouTube serves most broadcasts
     now); every fetch yields so concurrent playlist requests interleave."""

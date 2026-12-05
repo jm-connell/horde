@@ -2430,6 +2430,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live/{video_id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Variants
+         * @description The video qualities the master playlist lists, answered once the lookup of
+         *     the 1440p and 2160p ones is over (or after 20 seconds, with ``settled``
+         *     false). The stream itself does not wait for that lookup, so a player asks
+         *     here whether to load the playlist again.
+         */
+        get: operations["live_variants_api_live__video_id__variants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metrics": {
         parameters: {
             query?: never;
@@ -3382,6 +3405,49 @@ export interface paths {
          * @description Live + recent background tasks (ffmpeg, downloads, AI, catalog, …).
          */
         get: operations["system_activity_api_system_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server Log Page
+         * @description The server log, newest line first.
+         *
+         *     Reads the log file in ``DATA_DIR/logs``: Horde's DEBUG lines and one line per
+         *     HTTP request with its timings, kept across restarts (about 50 MB).
+         */
+        get: operations["server_log_page_api_system_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/logs/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Server Log
+         * @description The whole kept server log as text, oldest line first.
+         */
+        get: operations["download_server_log_api_system_logs_download_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7776,6 +7842,34 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /**
+         * LiveVariantRead
+         * @description One video quality of a live broadcast.
+         */
+        LiveVariantRead: {
+            /** Height */
+            height?: number | null;
+            /** Width */
+            width?: number | null;
+        };
+        /**
+         * LiveVariantsRead
+         * @description The video qualities a live broadcast's master playlist lists right now.
+         *
+         *     A stream starts from YouTube's HLS ladder (up to 1080p) while the 1440p and
+         *     2160p formats are still being looked up. ``settled`` is true once that
+         *     lookup is over; a player that loaded the playlist before then loads it
+         *     again to get the qualities it did not list yet.
+         */
+        LiveVariantsRead: {
+            /** Settled */
+            settled: boolean;
+            /**
+             * Variants
+             * @default []
+             */
+            variants: components["schemas"]["LiveVariantRead"][];
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Password */
@@ -8936,6 +9030,45 @@ export interface components {
             exposed: boolean;
             /** Items */
             items: components["schemas"]["SecurityCheckItem"][];
+        };
+        /**
+         * ServerLogEntryRead
+         * @description One line of the server log (``services/server_log``).
+         */
+        ServerLogEntryRead: {
+            /** Exc Info */
+            exc_info?: string | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** Level */
+            level: string;
+            /** Logger */
+            logger: string;
+            /** Message */
+            message: string;
+            /** Request Id */
+            request_id?: string | null;
+            /** Seq */
+            seq: number;
+            /** Thread */
+            thread?: string | null;
+            /** Ts */
+            ts: string;
+        };
+        /**
+         * ServerLogPage
+         * @description Server log lines, newest first; ``next_cursor`` reads further back.
+         */
+        ServerLogPage: {
+            /** Items */
+            items: components["schemas"]["ServerLogEntryRead"][];
+            /**
+             * Latest Seq
+             * @default 0
+             */
+            latest_seq: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /** SessionList */
         SessionList: {
@@ -16125,6 +16258,46 @@ export interface operations {
             };
         };
     };
+    live_variants_api_live__video_id__variants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveVariantsRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     metrics_api_metrics_get: {
         parameters: {
             query?: never;
@@ -18334,6 +18507,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemActivityRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_log_page_api_system_logs_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                /** @description Only lines after this seq (to follow the log) */
+                after?: number | null;
+                limit?: number;
+                /** @description The lowest level shown */
+                level?: "DEBUG" | "INFO" | "WARNING" | "ERROR";
+                /** @description Text the line contains */
+                q?: string;
+                request_id?: string | null;
+                job_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerLogPage"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    download_server_log_api_system_logs_download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The server log as text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description Validation error */

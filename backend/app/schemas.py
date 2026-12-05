@@ -1032,6 +1032,33 @@ class SystemActivityRead(BaseModel):
     cpu_percent: float | None = None
 
 
+class ServerLogEntryRead(BaseModel):
+    """One line of the server log (``services/server_log``)."""
+
+    #: Grows by one per line, across restarts; orders the lines.
+    seq: int
+    #: ISO 8601, UTC, milliseconds.
+    ts: str
+    level: str
+    logger: str
+    thread: str | None = None
+    message: str
+    request_id: str | None = None
+    job_id: str | None = None
+    #: The traceback, when the line was logged with one.
+    exc_info: str | None = None
+
+
+class ServerLogPage(BaseModel):
+    """Server log lines, newest first; ``next_cursor`` reads further back."""
+
+    items: list[ServerLogEntryRead]
+    next_cursor: str | None = None
+    #: The newest line in the whole log, filters aside (0 when it is empty): pass
+    #: it as ``after`` to read only what is logged from now on.
+    latest_seq: int = 0
+
+
 class BulkPlaylistAdd(BaseModel):
     video_ids: list[int] = Field(max_length=MAX_BULK_ITEMS)
 
@@ -1404,6 +1431,26 @@ class LiveListResponse(BaseModel):
     next_cursor: str | None = None
     #: False when the server's live checks are turned off (``HORDE_LIVE_POLL_SEC=0``).
     enabled: bool = True
+
+
+class LiveVariantRead(BaseModel):
+    """One video quality of a live broadcast."""
+
+    width: int | None = None
+    height: int | None = None
+
+
+class LiveVariantsRead(BaseModel):
+    """The video qualities a live broadcast's master playlist lists right now.
+
+    A stream starts from YouTube's HLS ladder (up to 1080p) while the 1440p and
+    2160p formats are still being looked up. ``settled`` is true once that
+    lookup is over; a player that loaded the playlist before then loads it
+    again to get the qualities it did not list yet.
+    """
+
+    settled: bool
+    variants: list[LiveVariantRead] = []
 
 
 class TrashItemRead(BaseModel):

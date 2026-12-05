@@ -412,3 +412,18 @@ def test_dash_manifest_escapes_attribute_values():
     assert base is not None and base.text is not None
     assert "itag=" in base.text
     assert audio_set.get("lang") == odd
+
+
+def test_a_stalled_preview_lookup_is_given_up_on_sooner(monkeypatch):
+    # yt-dlp's defaults wait 20 s for an unresponsive host and try a request
+    # four times: somebody opening a video waited up to 80 s for an error.
+    seen: dict = {}
+
+    def gated(target: str, opts: dict, **kwargs):
+        seen.update(opts)
+        return {"id": "stalledlook", "title": "t", "formats": [{"url": "u"}]}
+
+    monkeypatch.setattr(stream_preview, "extract_info_gated", gated)
+    stream_preview._extract_preview_info("https://www.youtube.com/watch?v=stalledlook")
+    assert seen["socket_timeout"] == 8
+    assert seen["extractor_retries"] == 1

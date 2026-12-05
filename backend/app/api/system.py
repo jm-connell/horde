@@ -7,18 +7,29 @@ import os
 import platform
 import shutil
 import subprocess
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import StreamingResponse
 from sqlmodel import Session
 
 from ..auth import current_user, require_admin
 from ..context import get_ctx, get_paths, get_session
+from ..errors import CodedHTTPException
+from ..openapi_responses import RAW, media_response
 from ..response_schemas import SystemStatsRead, UpdateControlRead
-from ..schemas import SecurityChecklistRead, SystemActivityRead
+from ..schemas import (
+    SecurityChecklistRead,
+    ServerLogEntryRead,
+    ServerLogPage,
+    SystemActivityRead,
+)
 from ..services import (
     app_settings,
+    pagination,
     security_checklist,
+    server_log,
     update_control,
     updates,
     url_safety,
@@ -226,6 +237,79 @@ def system_activity(user: AuthUser = Depends(current_user)):
         "cpu_percent": cpu,
     }
     return payload if user.is_admin else member_view.activity(payload)
+
+
+# --- Server log (services/server_log) -------------------------------------------
+
+_LOG_SORT = "seq"
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+TEXT_LOG = media_response("text/plain", description="The server log as text")
+
+
+@router.get(
+    "/logs",
+    response_model=ServerLogPage,
+    dependencies=[Depends(require_admin)],
+)
+def server_log_page(
+    cursor: str | None = Query(None, max_length=512),
+    after: int | None = Query(
+        None, ge=0, description="Only lines after this seq (to follow the log)"
+    ),
+    limit: int = Query(200, ge=1, le=1000),
+    level: LogLevel = Query("DEBUG", description="The lowest level shown"),
+    q: str = Query("", max_length=200, description="Text the line contains"),
+    request_id: str | None = Query(None, pattern=r"^[A-Za-z0-9._:-]{1,64}$"),
+    job_id: str | None = Query(None, pattern=r"^[A-Za-z0-9._:-]{1,64}$"),
+):
+    """The server log, newest line first.
+
+    Reads the log file in ``DATA_DIR/logs``: Horde's DEBUG lines and one line per
+    HTTP request with its timings, kept across restarts (about 50 MB).
+    """
+    try:
+        page = pagination.parse_cursor(
+            cursor, limit=limit, sort=_LOG_SORT, order="desc"
+        )
+    except pagination.InvalidCursor as exc:
+        raise CodedHTTPException(400, str(exc), "invalid_cursor") from exc
+    found = server_log.read(
+        get_paths().logs,
+        server_log.LogFilter(
+            min_level=level, text=q.strip(), request_id=request_id, job_id=job_id
+        ),
+        before=page.after_id,
+        after=after,
+        limit=limit,
+    )
+    return ServerLogPage(
+        items=[ServerLogEntryRead.model_validate(item) for item in found.items],
+        next_cursor=None
+        if found.older is None
+        else pagination.keyset_cursor(
+            sort=_LOG_SORT, order="desc", value=None, last_id=found.older
+        ),
+        latest_seq=found.latest,
+    )
+
+
+@router.get(
+    "/logs/download",
+    response_class=RAW,
+    responses=TEXT_LOG,
+    dependencies=[Depends(require_admin)],
+)
+def download_server_log():
+    """The whole kept server log as text, oldest line first."""
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    return StreamingResponse(
+        server_log.text_chunks(get_paths().logs),
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="horde-log-{stamp}.txt"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 # --- "Update now" (scripts/update_watch.sh does the work on the host) --------

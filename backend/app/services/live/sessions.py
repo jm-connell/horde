@@ -44,8 +44,10 @@ from . import hls
 logger = logging.getLogger(__name__)
 
 Fetcher = Callable[[str, dict[str, str], bool], Awaitable[httpx.Response]]
-#: ``(source_url, force)`` -> a yt-dlp info dict
+#: ``(source_url, force)`` -> a yt-dlp info dict (the stream's own lookup)
 Resolver = Callable[[str, bool], Awaitable[dict[str, Any]]]
+#: ``(source_url, force)`` -> the formats of the 1440p/2160p lookup
+TallerResolver = Callable[[str, bool], Awaitable[list[dict[str, Any]]]]
 Clock = Callable[[], float]
 
 _KEY_RE = re.compile(r"[^A-Za-z0-9_-]")
@@ -64,7 +66,9 @@ _STALE_PLAYLIST_GRACE_SEC = 30.0
 #: Playlist answers that mean the URL is no longer good: re-extract it.
 _REFUSED_PLAYLIST = (401, 403, 404, 410)
 _MAX_PLAYLIST_BYTES = 4 * 1024 * 1024
-_FIRST_PROBE_SEC = 10.0
+#: How long a first playlist waits for the DVR probe. Past it the stream starts
+#: without the rewind window (for as long as the session stays open).
+_FIRST_PROBE_SEC = 3.0
 #: A full DVR window slides in steps of this many segments, not one per
 #: playlist, so variants rendered a segment apart still share their start.
 _WINDOW_SLACK_SEGMENTS = 30
@@ -364,6 +368,7 @@ class LiveSession:
         dvr_window_sec: float,
         clock: Clock = time.time,
         title: str | None = None,
+        taller_resolver: TallerResolver | None = None,
     ) -> None:
         self.video_id = video_id
         self.title = title
@@ -387,6 +392,10 @@ class LiveSession:
         self.generation = 0
         self._fetch = fetcher
         self._resolve = resolver
+        self._resolve_taller = taller_resolver
+        #: The lookup of the variants taller than the HLS ladder that ``begin``
+        #: started. The stream plays without waiting for it.
+        self._taller_lookup: asyncio.Future[None] | None = None
         self._clock = clock
         self._dvr_window_sec = max(0.0, dvr_window_sec)
         #: The re-extraction in flight, if any (``_start_refresh``).
@@ -410,6 +419,7 @@ class LiveSession:
         resolver: Resolver,
         dvr_window_sec: float,
         clock: Clock = time.time,
+        taller_resolver: TallerResolver | None = None,
     ) -> LiveSession:
         title = info.get("title")
         return cls(
@@ -420,7 +430,67 @@ class LiveSession:
             dvr_window_sec=dvr_window_sec,
             clock=clock,
             title=str(title) if title else None,
+            taller_resolver=taller_resolver,
         )
+
+    # --- opening -----------------------------------------------------------
+
+    def begin(self, info: dict[str, Any]) -> None:
+        """Start what a player is about to need, without making it wait.
+
+        ``info`` is the lookup the session was made from. The first playlists
+        are fetched (which runs the DVR probe), and the variants taller than
+        the HLS ladder are looked up: they join ``variants`` when found, and
+        ``taller_settled`` says when that lookup is over.
+        """
+        timeline = self._timeline().upstream.info.key
+        audio = [k for k, v in self.variants.items() if v.upstream.audio]
+        for key in (timeline, *audio):
+            self._spawn(self._warm(key))
+        # The taller formats are video only: they need the audio rendition.
+        if self._resolve_taller is not None and audio:
+            self._taller_lookup = asyncio.ensure_future(self._add_taller(info))
+            self._tasks.add(self._taller_lookup)
+            self._taller_lookup.add_done_callback(self._task_done)
+
+    async def _warm(self, key: str) -> None:
+        try:
+            await self.media(key)
+        except LiveUpstreamError, httpx.HTTPError:
+            # The player asks again itself and reports what it gets.
+            logger.debug("live playlist warm-up failed for %s", key, exc_info=True)
+
+    async def _taller_formats(self, force: bool) -> list[dict[str, Any]]:
+        if self._resolve_taller is None:
+            return []
+        try:
+            return await self._resolve_taller(self.source_url, force)
+        except Exception:
+            # A full yt-dlp slot queue (429) and the like: the stream plays on
+            # without its 1440p and 2160p variants.
+            logger.warning(
+                "live 1440p/2160p lookup skipped for %s", self.video_id, exc_info=True
+            )
+            return []
+
+    async def _add_taller(self, info: dict[str, Any]) -> None:
+        formats = await self._taller_formats(False)
+        if not formats or self.ended:
+            return
+        merged = {**info, "formats": [*(info.get("formats") or []), *formats]}
+        for key, upstream in _variants_from_info(merged).items():
+            # A URL refresh that ran meanwhile already listed them, fresher.
+            if key not in self.variants:
+                self.variants[key] = _Variant(upstream=upstream)
+
+    async def taller_settled(self, timeout: float) -> bool:
+        """Wait up to ``timeout`` for the lookup ``begin`` started. True once it
+        is over (found or not), or when there was none to wait for."""
+        lookup = self._taller_lookup
+        if lookup is None or lookup.done():
+            return True
+        done, _pending = await asyncio.wait({lookup}, timeout=timeout)
+        return bool(done)
 
     # --- bookkeeping -------------------------------------------------------
 
@@ -470,7 +540,8 @@ class LiveSession:
         """
         heads = [
             (v.head_sq, v.target_duration)
-            for v in self.variants.values()
+            # A copy: read from a worker thread while the taller variants join.
+            for v in list(self.variants.values())
             if not v.upstream.audio and v.head_sq is not None and v.target_duration
         ]
         if not heads:
@@ -513,6 +584,8 @@ class LiveSession:
                 variant.rendered is not None
                 and now - variant.fetched_at < _STALE_PLAYLIST_GRACE_SEC
             )
+            started = time.monotonic()
+            probe_wait = 0.0
             try:
                 playlist = await self._fetch_playlist(
                     variant, refresh_wait=0.0 if recent else deadline - loop.time()
@@ -545,6 +618,7 @@ class LiveSession:
             if self._first_probe is not None and not self._first_probe.done():
                 # The first playlists must already carry the DVR window: adding
                 # earlier segments later would move MEDIA-SEQUENCE backwards.
+                waiting = time.monotonic()
                 try:
                     await asyncio.wait_for(
                         asyncio.shield(self._first_probe), _FIRST_PROBE_SEC
@@ -553,8 +627,18 @@ class LiveSession:
                     # Left running (other variants may be waiting on it too);
                     # the shared start floor keeps later playlists aligned.
                     logger.warning("live stream %s: DVR probe timed out", self.video_id)
+                probe_wait = time.monotonic() - waiting
             self._maybe_refresh_urls(variant, now)
             variant.rendered = self._render(variant)
+            if not variant.fetched_at:
+                logger.info(
+                    "live stream %s: first playlist (%s) took %.1f s, "
+                    "%.1f s of it waiting for the DVR probe",
+                    self.video_id,
+                    key,
+                    time.monotonic() - started,
+                    probe_wait,
+                )
             variant.fetched_at = now
             return variant.rendered
 
@@ -831,8 +915,13 @@ class LiveSession:
 
     async def _run_refresh(self, reason: str) -> bool:
         logger.info("refreshing live stream %s (%s)", self.video_id, reason)
+        taller: list[dict[str, Any]] = []
         try:
             info = await self._resolve(self.source_url, True)
+            if is_live_info(info):
+                # Inside the refresh: the delay to the next one counts from
+                # the end of both lookups.
+                taller = await self._taller_formats(True)
         except Exception:
             # Transient (rate limit, network): keep the old URLs, try again later.
             self._refresh_failures += 1
@@ -855,6 +944,9 @@ class LiveSession:
             for variant in self.variants.values():
                 variant.rendered = None
             return False
+        if taller:
+            # A copy: ``info`` may be the resolver's cache entry.
+            info = {**info, "formats": [*(info.get("formats") or []), *taller]}
         try:
             fresh = _variants_from_info(info)
         except LiveNotAvailable:
@@ -982,10 +1074,17 @@ class LiveSessionManager:
             del self._failed[vid]
 
     async def open(
-        self, video_id: str, *, fetcher: Fetcher, resolver: Resolver
+        self,
+        video_id: str,
+        *,
+        fetcher: Fetcher,
+        resolver: Resolver,
+        taller_resolver: TallerResolver | None = None,
     ) -> LiveSession:
         """The session for ``video_id``, extracting the stream on first use.
 
+        It is ready as soon as the stream's own lookup is: the taller variants
+        ``taller_resolver`` finds are added behind it (``LiveSession.begin``).
         Raises LiveNotAvailable when the video is not live.
         """
         self._evict()
@@ -1013,10 +1112,12 @@ class LiveSessionManager:
                             resolver=resolver,
                             dvr_window_sec=self.dvr_window_sec,
                             clock=self._clock,
+                            taller_resolver=taller_resolver,
                         )
                     except Exception as exc:
                         self._failed[video_id] = (self._clock(), exc)
                         raise
+                    session.begin(info)
                     self._sessions[video_id] = session
                     self._evict()
         finally:

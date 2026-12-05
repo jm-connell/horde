@@ -56,6 +56,7 @@ export type UnfollowResult = S["UnfollowResult"];
 export type LiveChannel = S["LiveChannelRead"];
 export type LiveList = S["LiveListResponse"];
 export type ChannelLive = S["ChannelLiveResponse"];
+export type LiveVariants = S["LiveVariantsRead"];
 export type ChannelAvatar = S["ChannelAvatarRead"];
 export type StorageStats = S["StorageStats"];
 /** A deleted video in the trash. `reason` says why when a rule (not a person) deleted it. */
@@ -151,6 +152,9 @@ export type AiCurrentJob = S["AiCurrentJob"];
 export type SystemStats = S["SystemStatsRead"];
 export type ActivityTask = S["ActivityTaskRead"];
 export type SystemActivity = S["SystemActivityRead"];
+export type ServerLogEntry = S["ServerLogEntryRead"];
+export type ServerLogPage = S["ServerLogPage"];
+export type ServerLogLevel = "DEBUG" | "INFO" | "WARNING" | "ERROR";
 export type AiProcessResult = S["AiProcessResult"];
 export type DuplicateGroup = S["DuplicateGroupRead"];
 export type ImportScanResult = S["ScanResult"];

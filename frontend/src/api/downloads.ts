@@ -9,7 +9,7 @@ import type {
   Video,
 } from "../types";
 import { type ReadOptions, request, send } from "./client";
-import { previewManifestUrl } from "./urls";
+import { liveMasterUrl, previewManifestUrl } from "./urls";
 
 export const downloadsApi = {
   listPresets(opts?: ReadOptions): Promise<string[]> {
@@ -46,6 +46,14 @@ export const downloadsApi = {
    *  warm-up); the manifest itself is not needed here. */
   async warmPreviewManifest(url: string): Promise<void> {
     const resp = await send(previewManifestUrl(url));
+    await resp.body?.cancel();
+  },
+
+  /** Have the server open a live broadcast's session ahead of playback (a hover
+   *  warm-up): its first playlists, the DVR probe and the 1440p/2160p lookup
+   *  start now. The playlist itself is not needed here. */
+  async warmLiveStream(videoId: string): Promise<void> {
+    const resp = await send(liveMasterUrl(videoId));
     await resp.body?.cancel();
   },
 
