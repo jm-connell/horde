@@ -1118,6 +1118,7 @@ def extract_info_gated(
     channel: str | None = None,
     cookie_retry: bool = True,
     priority: int = EXTRACT_PRIORITY_DOWNLOAD,
+    spaced: bool = True,
 ) -> dict[str, Any]:
     """Run yt-dlp extract_info with global spacing + short result cache.
 
@@ -1131,6 +1132,12 @@ def extract_info_gated(
     extracts) and YouTube blocks with an age-restricted or members-only gate,
     the same extract is retried once with cookies if they are configured.
     Channel listings and search pass cookie_retry=False.
+
+    spaced=False starts without waiting out the pause after the last extract.
+    It is for the second lookup of a video somebody is waiting to watch (a live
+    broadcast's 1440p/2160p formats): two lookups of one video are not the
+    burst the pause guards against. It still waits its turn, and the extract
+    after it keeps its distance.
     """
     _extract_tls.used_cookies = opts_have_cookies(opts)
     key = cache_key or url
@@ -1193,7 +1200,7 @@ def extract_info_gated(
 
         with _extract_gate_lock:
             wait = _EXTRACT_MIN_INTERVAL_SEC - (time.time() - _last_extract_at)
-        if wait > 0:
+        if spaced and wait > 0:
             time.sleep(wait)
         started_at = time.monotonic()
 

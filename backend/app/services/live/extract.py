@@ -42,6 +42,11 @@ def extract_tall_formats(url: str, *, force: bool = False) -> list[dict[str, Any
         "skip_download": True,
         "logger": QuietYtdlpLogger(),
         "js_runtimes": runtimes,
+        # The stream plays without these formats, so a YouTube request that
+        # stalls is given up on at once. yt-dlp's defaults (20 s, four tries)
+        # held the first playlist for up to 80 s.
+        "socket_timeout": 5,
+        "extractor_retries": 0,
         "extractor_args": {
             **youtube_extractor_args(),
             # "incomplete": yt-dlp hides live adaptive formats by default,
@@ -56,6 +61,9 @@ def extract_tall_formats(url: str, *, force: bool = False) -> list[dict[str, Any
             cache_key=f"{url}#live-tall",
             force=force,
             priority=EXTRACT_PRIORITY_INTERACTIVE,
+            # Straight after the stream's own lookup: the viewer waits for
+            # both before the first playlist.
+            spaced=False,
         )
     except Exception:
         logger.warning("live 1440p/2160p lookup failed for %s", url, exc_info=True)

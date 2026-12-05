@@ -724,6 +724,16 @@ def test_tall_vp9_variant_is_listed_and_served_as_webm(client, upstream, tall):
     assert TALL + "&sq=101" in upstream.requests
 
 
+def test_opening_a_stream_logs_how_long_each_lookup_took(
+    client, upstream, tall, caplog
+):
+    with caplog.at_level("INFO", logger="app.api.live"):
+        assert client.get(f"/api/live/{VID}/master.m3u8").status_code == 200
+    timed = [r.getMessage() for r in caplog.records if "lookup took" in r.message]
+    assert len(timed) == 1
+    assert "1440p/2160p lookup" in timed[0] and VID in timed[0]
+
+
 def test_tall_segment_head_answers_the_type_without_fetching(client, upstream, tall):
     # Shaka asks HEAD for a segment type its URL does not name (HLS has no
     # WebM); that must not pull a 9 MB segment from YouTube.
