@@ -54,6 +54,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0046](0046-live-streams-start-before-the-1440p-lookup.md) | A live stream starts from the HLS ladder and on H.264; 1440p and 2160p are added when found | Accepted |
 | [0047](0047-server-log-in-the-app.md) | The server log is kept in a file and read in the app; reset codes stay on the console | Accepted |
 | [0048](0048-ai-quality-is-measured-on-a-golden-set.md) | Search and summary quality are measured on a golden set, replayed from recorded model answers and gated on an exact baseline | Accepted |
+| [0049](0049-every-ai-feature-is-evaluated.md) | Every AI feature has an eval under the model setting it tests; Ask answers are scored by exact checks and by a judge model that is itself checked against marked answers | Accepted |
 
 ## Writing a new record
 

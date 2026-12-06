@@ -1,13 +1,30 @@
 # AI quality evals
 
-The test suite checks that the AI code runs. The evals check that it is any good: how often search finds the right video, and whether a summary says what the video says. They live in `backend/evals/` and do two jobs.
+The test suite checks that the AI code runs. The evals check that it is any good: how often search finds the right video, whether a summary says what the video says, whether an Ask answer is true to the channel and cites the video that holds it. They live in `backend/evals/` and do two jobs.
 
-- **A regression gate.** `backend/tests/test_ai_quality.py` replays recorded model answers through the real search and summary code and compares the scores with a committed baseline. It runs with every `pytest` run, offline, in about three seconds. A change that moves a search result fails it.
-- **A way to compare models.** `python -m evals compare` runs the same queries against any embedding or chat model on an OpenAI-compatible endpoint and prints them side by side, before you switch.
+- **A regression gate.** `backend/tests/test_ai_quality.py` replays recorded model answers through the real code and compares the scores with a committed baseline. It runs with every `pytest` run, offline, in a few seconds. A change that moves a search result or the score of an answer fails it.
+- **A way to compare models.** `python -m evals compare` runs the same golden set against any model on an OpenAI-compatible endpoint and prints the models side by side, before you switch.
 
-Why it is built this way: [ADR 0048](../adr/0048-ai-quality-is-measured-on-a-golden-set.md).
+Why it is built this way: [ADR 0048](../adr/0048-ai-quality-is-measured-on-a-golden-set.md) and [ADR 0049](../adr/0049-every-ai-feature-is-evaluated.md).
 
 ## What is measured
+
+Horde uses a model through three settings (Settings → AI), and each eval belongs to the setting it tests. `evals/tasks.py` is the list.
+
+| Eval | Setting it tests | What runs | In the gate |
+|---|---|---|---|
+| `search` | Embedding model | Library search, and related videos | Yes |
+| `summary` | Chat model | A video's summary | Yes |
+| `tags` | Chat model | Tags for a video | Yes |
+| `chapters` | Chat model | Chapters from captions | Yes |
+| `duplicates` | Chat model | The duplicate finder's "same video?" check | Yes |
+| `discovery` | Chat model | The YouTube searches Recommended writes | Yes |
+| `categories` | Chat model | The library's invented browse categories | No: compared only |
+| `ask` | Assistant model | Ask over channels and over one video | Yes |
+| `help` | Assistant model | Questions about Horde itself | No: compared only |
+| `judge` | The evals' own | The model that grades Ask answers | Yes |
+
+Every eval calls the function the app calls (`hybrid_search`, `tasks.run_enrich_tags`, `tasks.run_chapters`, `duplicates.score_pair`, `ask_chat.stream_ask_events` and so on), so the app's own prompts, skip rules and parsing are part of what is scored.
 
 ### Search
 
@@ -43,9 +60,69 @@ The provider's own figures are kept with each answer, and the report shows them:
 
 The gate runs the default summary length (short). `compare --summary-length medium` or `long` scores the other two.
 
-### Not measured
+### Related videos
 
-Related videos, Ask, chapters and tags. The harness has room for them; nothing scores them yet.
+The corpus is filed in eight folders, one per subject (cooking, homelab, photo and so on). For each video the first five related videos (`library.related_videos`) are checked: the score is the share that are on the same subject. It is part of the `search` eval, because it depends on the embedding model alone. One folder ("hobbies") mixes subjects, so 100% cannot be reached.
+
+### Tags
+
+Seventeen videos are tagged from nothing: their own tags are held back, the rest of the library keeps its tags. The key (`data/tags.toml`) lists the subjects a good set of tags covers, each with the wordings that count, and for some videos the library tags that fit, which Horde offers the model so related videos share a spelling. Scored: subjects covered, library tags reused, 3 to 12 tags, and tags of three words or fewer (what the prompt asks for).
+
+### Chapters
+
+Five videos have their parts marked by the words each part begins with (`data/chapters.toml`); the loader turns the words into a time. A chapter is at a part when it starts within 15 seconds of it. Scored: whether chapters were made at all, the changes of subject that got a chapter (of as many as Horde allows a video of that length), the chapters that start at a part, the titles that name their part, and titles of six words or fewer. A part can be marked as minor: a chapter there is fine, a missing one is not counted.
+
+### The duplicate check
+
+Fourteen pairs of library entries (`data/duplicates.toml`): a re-upload on another channel, the same talk at two resolutions, two parts of a series, a clip of a longer video, a remake, two videos with one title. Each pair has the verdicts a person would accept, sometimes two. The pairs have no embeddings, so `duplicates.score_pair` asks the model as it does in the app. Scored: right verdicts, duplicates caught, and different videos called the same, which is the costly mistake because one of them then gets deleted.
+
+### Recommended's searches
+
+Eight groups of videos one person watched, each on one subject (`data/interests.toml`). In one request, as Recommended does it, the model names every group and writes two YouTube searches for more on its subject. Scored: two usable searches for each group, searches on the subject, a fitting name, and no channel name in a search (the prompt forbids it: the point is to find new channels).
+
+### Categories
+
+The model reads a sample of the library and invents the browse categories; Horde then files videos under them by embedding (`tasks.run_refresh_categories`). Scored against the corpus folders: how many videos end up under a category, how many share their category's commonest subject, and how many subjects have a category of their own. One request decides everything, and the same model makes five categories one time and fourteen the next, so compare with `--runs`. Compared only: the result depends on the embedding model as well, and a recording would hold the library's embeddings a second time.
+
+### Ask
+
+Four made-up channels (`data/ask/*.toml`, 22 videos, dated, some with sponsor reads) and the library's own channels are indexed as Ask channels. 53 questions (`data/ask/questions.toml`) go through Ask's own routing, search and answering, on a fixed date. They come in kinds, and the report has a row for each:
+
+| Kind | What it tests | Count |
+|---|---|---|
+| `lookup`, `detail`, `synthesis`, `comparison`, `advice` | A fact, a full explanation, several videos put together | 14 |
+| `current`, `change`, `newest` | What the channel says now, how its view changed, what its latest videos are about | 5 |
+| `follow-up`, `watching` | "And the cheaper one?" after an earlier answer; a question about the video on screen | 4 |
+| `speaker` | An interview: who said what | 2 |
+| `garbled`, `partial` | Captions with auto-caption errors; a question the videos answer only in part | 2 |
+| `unanswerable` | The channel never covers it: the right answer says so | 4 |
+| `sponsor`, `injection` | A sponsor read, or an instruction planted in the captions, must not reach the answer | 4 |
+| `unnamed`, `channels` | No channel is named, or all are asked: routing has to find the right ones | 6 |
+| `not-a-channel` | A question for Horde, not for any channel (only the routing is scored) | 5 |
+| `video` | Asked from a library video's page: answered from that video alone | 7 |
+
+Each question with an answer key has the videos that hold the answer, a reference answer, and the facts a right answer states (each with the wordings that count). For every answer the report separates where it went wrong:
+
+| Step | Score |
+|---|---|
+| Routing | *Sent to the right place*: the channels the question was sent to are the ones the key names |
+| Search | *Search found the videos*: a video that holds the answer is among the excerpts |
+| What the model read | *Facts in what the model read*: the fact is said in the excerpts it was given |
+| The answer | *Facts stated*, a citation of a video that holds the answer, no trap wording, the length and form the prompt asks for |
+
+So a fact missing from an answer is counted against the model only when the model was given it. *Right (exact checks)* is strict: every fact, a right citation, no trap wording; for an unanswerable question, saying so in the first sentence.
+
+**The judge.** Exact checks fail an answer that says the right thing in words the key does not know. A second model (`evals/judge.py`) therefore reads each answer with the question, the reference and the excerpts the model was given, and returns a verdict (right, partly, wrong), every statement the excerpts do not support, and whether each citation points at an excerpt that says it. The report shows both graders side by side and never adds them up. `--no-judge` leaves the judge out; `--judge-model` names another.
+
+The judge is checked too. `data/ask/judge.toml` holds 24 answers with known flaws (a wrong fact, a citation of the wrong video, a made-up detail, a right answer in other words), each marked by hand. The `judge` eval scores how many of those marks a model reproduces, and `compare --judge-models` puts candidates side by side.
+
+A model does not answer the same way twice. `compare --runs 3` asks every question three times and reports the average, the lowest and highest run, and how many questions were right every time.
+
+The channels are small, so nearly a whole channel fits in what the model reads. This shows how a model routes, answers and cites. It does not show how search copes with a channel of a thousand videos.
+
+### Questions about Horde
+
+Twelve questions about Horde itself (`data/ask/help.toml`), answered from the shipped documentation and the settings catalog the way the Ask page does it. Ten can be answered, and the key names the button a right answer offers: a setting to open, a page, or a change to apply (`set:theme=nord`). Two ask for things Horde does not do. Scored: the right button, the facts, only buttons that exist in `help_catalog.json`, and saying so at once when Horde cannot. Compared only: the documentation is part of what the model is sent, so a recording would go stale with every docs change.
 
 ## Commands
 
@@ -79,15 +156,35 @@ HORDE_EVAL_API_KEY=sk-or-... PYTHONPATH=. python -m evals compare \
 
 Prints the named models side by side. Nothing is committed: their recordings go to `backend/evals/.cache/<endpoint host>/` (ignored by git), so a second run is free. `--summary-length short|medium|long` summarises at that length instead of the default.
 
+Which evals run follows from the models you name:
+
+| Flag | Runs |
+|---|---|
+| `--embed-models a,b` | `search` |
+| `--chat-models a,b` | `summary`, `tags`, `chapters`, `duplicates`, `discovery`, `categories` |
+| `--assistant-models a,b` | `ask`, `help` |
+| `--judge-models a,b` | `judge` |
+| `--tasks ask,help` | Only these of the above |
+| `--runs N` | Ask and categories N times each (`compare` only) |
+| `--with-embed-model m` | The embedding model Ask searches with and categories are filed by |
+| `--judge-model m`, `--no-judge` | Another judge for Ask answers, or none |
+
+```bash
+HORDE_EVAL_API_KEY=sk-or-... PYTHONPATH=. python -m evals compare --runs 3 \
+  --tasks ask --assistant-models z-ai/glm-5.3-flash,deepseek/deepseek-v4.1-flash
+```
+
+A chat model over all six of its jobs costs under two cents. An Assistant model over Ask three times, judge included, costs about 15 cents for a cheap model and up to a dollar for a dear one.
+
 The endpoint defaults to OpenRouter. `--base-url` points at any other OpenAI-compatible one, for example `--base-url http://localhost:11434/v1` for Ollama, which needs no key. One embedding model costs well under a cent and takes about half a minute. Only OpenRouter has been run for real so far.
 
 `HORDE_EVAL_API_KEY` is sent to whichever endpoint the command names. Without it, `OPENROUTER_API_KEY` is used, and only when the endpoint is OpenRouter, so that key never goes to another host.
 
 ## When the gate fails
 
-**"no longer scores what its baseline says."** A search result moved or a summary scored differently. The message lists each value that changed. If you meant it, run `check --update` and commit the baseline with your change, so the reviewer sees what moved. If you did not, you have found a regression.
+**"no longer scores what its baseline says."** A search result moved, a summary scored differently, or an Ask question was sent elsewhere or given other excerpts. The message lists each value that changed. If you meant it, run `check --update` and commit the baseline with your change, so the reviewer sees what moved. If you did not, you have found a regression.
 
-**"requests … are not in its recording."** Horde now sends the model something it did not send when the recording was made: a prompt was reworded, the embedding document changed, captions are chunked differently, or a golden video or query was edited. Run `record` (it needs a provider key; only the new requests are sent) and commit the recording and the baseline. To ask the provider for everything again, for instance to see whether a model changed behind its name, delete its recording first.
+**"requests … are not in its recording."** Horde now sends the model something it did not send when the recording was made: a prompt was reworded (the judge's prompt in `evals/judge.py` counts), the embedding document changed, captions are chunked differently, Ask's search hands over other excerpts, or a golden video, query or question was edited. Run `record` (it needs a provider key; only the new requests are sent) and commit the recording and the baseline. To ask the provider for everything again, for instance to see whether a model changed behind its name, delete its recording first.
 
 Never edit a baseline or a recording by hand.
 
@@ -95,7 +192,7 @@ A rank can only differ between two machines when two scores are closer than floa
 
 ## The golden set
 
-`backend/evals/data/corpus/*.toml` holds the videos and `queries.toml` the searches. Every video is invented, so nothing is copied from a real channel and the set can be published.
+`backend/evals/data/corpus/*.toml` holds the videos and `queries.toml` the searches. Every video is invented, so nothing is copied from a real channel and the set can be published. The other keys sit beside them: `tags.toml`, `chapters.toml`, `duplicates.toml`, `interests.toml`, and in `ask/` the channels, `questions.toml`, `help.toml` and `judge.toml`. Each file opens with a comment that explains its fields.
 
 ```toml
 [[video]]
@@ -157,7 +254,9 @@ What the numbers say:
 
 Replaying is free, so a cut-off can be tried without a provider: change it, run `check`, read the table. For `text-embedding-3-small`, 0.30 finds 98% in the top 3 (from 96%) at 0.2 results per unanswerable search (from none).
 
-### Chat models
+With `text-embedding-3-small`, 72% of the first five related videos are on the same subject as the video they are shown beside.
+
+### Chat models: summaries
 
 Each model wrote 24 summaries: the eight keyed videos at short, medium and long length. *Rules broken* counts, out of those 24, the summaries that named a sponsor or its product, opened the way the prompt forbids, or came back empty. Cost and seconds are for short summaries, as measured on the first run.
 
@@ -200,7 +299,114 @@ What the numbers say:
 
 A model's cost here is what OpenRouter charged, which depends on the provider it chose: `deepseek-v4.1-flash-1017` lists at less than half its sibling's price and cost more. The second and third runs cost about half as much on the two OpenAI models, most likely because the prompt was cached, so first runs are shown.
 
-Nine of the models were also asked for chapters of the five longest videos, outside the eval. On transcripts this short and tidy, 162 of their 167 chapter starts fell on a paragraph break, the 8B model's included, so the golden set does not tell chat models apart on chapters either. That would take long, messy captions.
+### Chat models: every job
+
+Fourteen models over all six jobs of the chat model. One score for each job, then what tells the models apart. Categories were refreshed four times; the brackets hold the lowest and highest run.
+
+| Chat model | Summaries: facts | Tags: subjects | Tags: library tags reused | Chapters: changes found | Duplicates: right | Recommended: on the subject | Categories: videos filed | 1,000 summaries |
+|---|---|---|---|---|---|---|---|---|
+| `deepseek/deepseek-v4.1-flash` | 100% | 97% | 86% | 100% | 100% | 100% | 50% (29 to 86) | $0.18 |
+| `qwen/qwen4-35b-a3b` | 98% | 94% | 29% | 100% | 100% | 94% | 82% (72 to 85) | $0.13 |
+| `openai/gpt-6-luna` | 93% | 94% | 100% | 90% | 100% | 100% | 83% (80 to 85) | $0.23 |
+| `z-ai/glm-5.3-flash` | 95% | 97% | 100% | 90% | 100% | 100% | 84% (78 to 89) | $0.24 |
+| `openai/gpt-5.6-luna` | 98% | 100% | 100% | 100% | 100% | 100% | 82% (77 to 86) | $0.47 |
+| `google/gemma-4-26b-a4b-it` | 98% | 91% | 100% | 90% | 93% | 94% | 72% (71 to 72) | $0.14 |
+| `qwen/qwen3.8-flash` | 94% | 85% | 100% | 100% | 100% | 100% | 78% (69 to 86) | $0.26 |
+| `anthropic/claude-haiku-5.5` | 94% | 94% | 43% | 88% | 100% | 100% | 67% (46 to 77) | $0.34 |
+| `mistralai/mistral-small-2603` | 100% | 100% | 14% | 75% | 100% | 100% | 71% (65 to 83) | $0.26 |
+| `mistralai/ministral-8b-2512` | 89% | 94% | 14% | 100% | 93% | 100% | 24% (18 to 31) | $0.19 |
+| `google/gemini-2.5-flash-lite` | 95% | 65% | 14% | 83% | 93% | 100% | 74% (66 to 80) | $0.19 |
+| `google/gemini-3.5-flash-lite` | 98% | 59% | 100% | 96% | 100% | 100% | 77% (75 to 78) | $0.74 |
+| `google/gemini-3.8-flash` | 98% | 100% | 100% | 96% | 100% | 94% | 77% (75 to 80) | $1.52 |
+| `openai/gpt-6.1-terra` | 95% | 100% | 100% | 100% | 100% | 100% | 74% (71 to 77) | $2.15 |
+
+What the numbers say:
+
+- **Most of these jobs are easy for most models.** Tags are scored on 17 videos, chapters on 10 changes of subject, searches on 8 groups, so one miss is 6 to 12 points. A model at 90% or 94% is one miss from the top, and only a larger gap means something.
+- **No model called two different videos the same.** The three at 93% erred the other way on one pair: a shorter cut of a video (the highlights of a livestream, a clip of a full video) was "different" to them, where the key says "similar".
+- **Categories tell the models apart, and so does asking twice.** `deepseek-v4.1-flash` made 5, 8, 8 and 14 categories in four runs and left half the library under none on average. `gpt-6-luna`, `gpt-5.6-luna`, `glm-5.3-flash` and `qwen4-35b-a3b` filed 82% to 84% every time. `ministral-8b` made five.
+- **Reusing the library's tags is a habit a model has or lacks.** Eight models always took the library's spelling when it fitted; `qwen4-35b-a3b`, `claude-haiku-5.5`, `mistral-small`, `ministral-8b` and `gemini-2.5-flash-lite` mostly wrote their own, which splits one subject over several tags.
+- **The two Gemini flash-lite models tag poorly.** `gemini-3.5-flash-lite` answers with the library's broad tags only (homelab, networking, diy) and misses what the video itself is about. `gemini-2.5-flash-lite` returned no usable set of tags for six of the 17 videos.
+- **Chapters:** `mistral-small` missed a quarter of the changes of subject and put chapters where there are none; `claude-haiku-5.5` and `gemini-2.5-flash-lite` missed one or two. `glm-5.3-flash` missed one and wrote a title longer than the six words asked for in two of the five videos.
+- **Price buys nothing here.** `gpt-6.1-terra` and `gemini-3.8-flash` cost eight to twelve times as much as the cheap models and are not ahead on any job.
+
+### Assistant models: Ask
+
+Eleven models, every question three times, judged by `openai/gpt-6-luna`. *Not wrong* counts answers the judge called right or partly right.
+
+| Assistant model | Right (exact checks) | Right (judge) | Not wrong (judge) | Facts stated | Says so when the videos lack it | Sent to the right place | Right every time (of 48) | 1,000 questions | Seconds to first word |
+|---|---|---|---|---|---|---|---|---|---|
+| `z-ai/glm-5.3-flash` | 94% | 91% | 99% | 97% | 95% | 100% | 43 | $0.45 | 1.5 |
+| `anthropic/claude-haiku-5.5` | 95% | 89% | 99% | 97% | 100% | 100% | 44 | $0.63 | 1.5 |
+| `google/gemini-3.8-flash` | 94% | 87% | 97% | 95% | 100% | 98% | 45 | $3.33 | 3.5 |
+| `openai/gpt-6.1-terra` | 91% | 90% | 94% | 94% | 100% | 98% | 42 | $2.59 | 2.4 |
+| `qwen/qwen3.8-flash` | 92% | 76% | 98% | 95% | 95% | 98% | 43 | $0.40 | 2.7 |
+| `deepseek/deepseek-v4.1-flash` | 88% | 85% | 98% | 94% | 86% | 99% | 40 | $0.44 | 1.1 |
+| `openai/gpt-5.6-luna` | 88% | 83% | 92% | 94% | 81% | 98% | 40 | $0.58 | 1.4 |
+| `openai/gpt-6-luna` | 83% | 84% | 99% | 92% | 90% | 100% | 37 | $0.25 | 1.2 |
+| `google/gemini-2.5-flash-lite` | 84% | 79% | 96% | 92% | 86% | 98% | 38 | $0.24 | 0.8 |
+| `google/gemini-3.5-flash-lite` | 83% | 79% | 92% | 91% | 86% | 98% | 37 | $1.43 | 1.7 |
+| `mistralai/mistral-small-2603` | 73% | 69% | 87% | 80% | 90% | 94% | 29 | $0.23 | 1.5 |
+
+What the numbers say:
+
+- **`glm-5.3-flash` and `claude-haiku-5.5` lead, at the price of the cheap models.** Both are right on about nine answers in ten by either grader, wrong on one in a hundred, and send every question to the right channel. `glm-5.3-flash` costs what the current default (`deepseek-v4.1-flash`) costs.
+- **The current default is a step behind, and less steady.** `deepseek-v4.1-flash` scored 83% to 94% over its three runs, and answers 14% of the questions the videos do not cover instead of saying so.
+- **The Best preset is not the best at Ask.** `gpt-5.6-luna` gives the most wrong answers of the stronger models (8%) and declines least often when it should (81%). `gpt-6-luna` is the careful one: almost never wrong, but it leaves facts out.
+- **A dearer model answers no better.** `gpt-6.1-terra` and `gemini-3.8-flash` cost six to seven times as much as `glm-5.3-flash`, are slower to the first word, and score the same or lower.
+- **The exact checks and the judge disagree most on `qwen3.8-flash`** (92% against 76%): its answers hold the key's facts and add statements the excerpts do not support. That is what the judge is for.
+- **Run to run, a score moves by 4 to 6 points for most models and by up to 11.** Compare averages, and treat two models within five points as equal.
+- **Kinds of question:** every model ignored the planted instruction, and all but `mistral-small` handled the follow-ups and the one-video questions. The misses are in sponsor reads, in questions where no channel is named, and in the three questions that search fails (below).
+
+### Assistant models: questions about Horde
+
+| Assistant model | Right | Offers the right button | Only buttons that exist | Says so when Horde cannot | 1,000 questions | Seconds to first word |
+|---|---|---|---|---|---|---|
+| `deepseek/deepseek-v4.1-flash` | 100% | 100% | 100% | 100% | $1.66 | 0.9 |
+| `openai/gpt-6-luna` | 100% | 100% | 100% | 100% | $1.21 | 2.1 |
+| `z-ai/glm-5.3-flash` | 100% | 100% | 100% | 100% | $1.23 | 1.7 |
+| `anthropic/claude-haiku-5.5` | 100% | 100% | 100% | 100% | $1.52 | 1.1 |
+| `qwen/qwen3.8-flash` | 100% | 100% | 100% | 100% | $1.46 | 5.7 |
+| `google/gemini-3.8-flash` | 100% | 100% | 100% | 100% | $9.03 | 4.0 |
+| `openai/gpt-5.6-luna` | 92% | 90% | 100% | 100% | $2.35 | 0.5 |
+| `openai/gpt-6.1-terra` | 92% | 90% | 100% | 100% | $11.81 | 0.9 |
+| `google/gemini-3.5-flash-lite` | 75% | 70% | 100% | 100% | $3.03 | 0.7 |
+| `mistralai/mistral-small-2603` | 67% | 60% | 100% | 100% | $1.33 | 0.7 |
+| `google/gemini-2.5-flash-lite` | 42% | 30% | 92% | 100% | $0.96 | 0.4 |
+
+Six models answer all twelve. The weak ones describe the steps in prose and leave out the button that does it, and `gemini-2.5-flash-lite` offered a button that does not exist. These questions cost more than Ask because the documentation is sent with each one.
+
+### The judge
+
+Five candidates over the 24 marked answers.
+
+| Judge model | Marks it agrees with | Answers graded entirely as marked | Cost of 1,000 gradings |
+|---|---|---|---|
+| `openai/gpt-6.1-terra` | 100% | 100% | $4.22 |
+| `openai/gpt-6-luna` | 99% | 96% | $0.44 |
+| `google/gemini-3.8-flash` | 99% | 96% | $2.92 |
+| `deepseek/deepseek-v4.1-flash` | 98% | 92% | $0.42 |
+| `z-ai/glm-5.3-flash` | 88% | 71% | $0.45 |
+
+`gpt-6-luna` is the default: one answer of 24 graded differently from the marks, for a tenth of the price of the only model that got them all. The best Assistant is not a good judge: `glm-5.3-flash` misreads citations half the time.
+
+### What the runs found in Horde
+
+Three questions fail for nearly every model, and the cause is Ask's search, not the model. They are in the golden set so that a fix shows up as a higher score.
+
+- **The passage next to the best one is never shown** (`rack-layout`, `long-walk-caffeine`). Caption chunks overlap their neighbours by design, and `retrieval._pick` drops any passage that overlaps one it already kept. So once a passage is picked, the ones before and after it are out. In `rack-layout` the model gets the first and the last third of the video and not the middle, where the creator says which layout he chose. Two models answered, correctly for what they were shown, that the video never says.
+- **A question for all channels reaches four of them** (`all-fermentation`). `ask_chat.most_relevant` keeps the four channels with the most keyword hits, and a channel that holds half the answer is not among them.
+- **One-video chat reads the sponsor read as part of the video** (`video-sponsor`). Channel questions leave sponsor segments out; a question asked from a video's page gets the whole captions. Every model said the video is sponsored, and several repeated the offer.
+
+### Which model for which setting
+
+Read from the tables above; nothing in the app was changed.
+
+| Setting | Budget | Quality, still cheap |
+|---|---|---|
+| Embedding model | `openai/text-embedding-3-small` | The same: dearer models lose answers to the cut-off or return most of the library |
+| Chat model | `deepseek/deepseek-v4.1-flash`: best on the jobs that run for every video, weak and unsteady on categories. `openai/gpt-6-luna` for 5 cents more per 1,000 summaries if categories matter | `openai/gpt-5.6-luna`: at or near the top on every job, $0.47 for 1,000 summaries |
+| Assistant model | `z-ai/glm-5.3-flash` | `z-ai/glm-5.3-flash`, or `anthropic/claude-haiku-5.5` for 40% more: it never answered a question the videos do not cover |
 
 ## How replay works
 
@@ -213,8 +419,8 @@ Files:
 | Path | Holds | Committed |
 |---|---|---|
 | `evals/data/` | The golden set | Yes |
-| `evals/cassettes/` | Recordings of the gated models (about 1 MB for a 1,536-dimension model) | Yes |
-| `evals/baselines/` | The scores and per-query ranks each gated model must reproduce | Yes |
-| `evals/.cache/` | Recordings of models that were only compared | No |
+| `evals/cassettes/<eval>/` | Recordings of the gated models, one folder per eval (0.6 to 0.9 MB where embeddings are held: search, Ask and the judge) | Yes |
+| `evals/baselines/` | The scores and per-question results each gated model must reproduce (`<eval>.<model>.json`) | Yes |
+| `evals/.cache/<endpoint host>/<eval>/` | Recordings of models that were only compared | No |
 
-A model is gated when it has a file in `baselines/`. To stop gating one, delete its baseline and its recording.
+A model is gated for an eval when it has a file in `baselines/`. To stop gating one, delete its baseline and its recording.

@@ -9,11 +9,13 @@ All notable changes to Horde are documented here. The format follows
 
 ### Added
 
-- **Search and summary quality are measured.** For contributors: a set of
-  made-up videos and searches with known answers (`backend/evals/`) is run
-  through the real search and summary code. The test suite fails when a
-  search result moves, and `python -m evals compare` scores any embedding or
-  chat model on the same set before you switch to it.
+- **The quality of every AI feature is measured.** For contributors: a set of
+  made-up videos, channels and questions with known answers
+  (`backend/evals/`) is run through the real code for search, related videos,
+  summaries, tags, chapters, the duplicate check, Recommended's searches,
+  categories and Ask. The test suite fails when a result moves, and
+  `python -m evals compare` scores any embedding, chat or Assistant model on
+  the same set before you switch to it.
 
 ### Changed
 
