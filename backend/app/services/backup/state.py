@@ -5,8 +5,12 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Literal
 
 from .archive import MediaMode
+
+#: What started a backup run.
+RunReason = Literal["scheduled", "manual"]
 
 
 @dataclass
@@ -42,9 +46,12 @@ class DownloadToken:
 
 @dataclass
 class BackupState:
+    #: Held while a backup run writes to the backup folder.
     lock: threading.Lock = field(default_factory=threading.Lock)
+    #: Held while a restore is prepared or started (one prepared restore at a time).
+    restore_lock: threading.Lock = field(default_factory=threading.Lock)
     #: What a backup run is doing now ("scheduled", "manual"), or None.
-    running: str | None = None
+    running: RunReason | None = None
     last: BackupRunResult | None = None
     media_progress: MediaRestoreProgress | None = None
     download_tokens: dict[str, DownloadToken] = field(default_factory=dict)

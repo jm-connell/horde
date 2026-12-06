@@ -2141,3 +2141,193 @@ class SubscriptionRead(BaseModel):
 class SubscriptionList(BaseModel):
     items: list[SubscriptionRead] = []
     next_cursor: str | None = None
+
+
+# --- Backup and restore ------------------------------------------------------
+
+BackupMode = Literal["none", "unrecoverable", "all"]
+RestoreReason = Literal["unrecoverable", "not_queued", "downloading", "failed"]
+ServerPath = Annotated[str, Field(min_length=1, max_length=4096)]
+#: Never logged or returned.
+Passphrase = Annotated[str, Field(max_length=1024)]
+
+
+class ModeEstimateRead(BaseModel):
+    bytes: int = Field(description="Rough size of the backup file.")
+    videos: int = Field(description="Video files it would include.")
+
+
+class BackupEstimateRead(BaseModel):
+    """How large a backup would be in each mode."""
+
+    none: ModeEstimateRead
+    unrecoverable: ModeEstimateRead
+    all: ModeEstimateRead
+
+
+class BackupSettingsRead(BaseModel):
+    enabled: bool
+    dir: str
+    frequency: Literal["daily", "weekly"]
+    hour: int
+    keep: int
+    media: BackupMode
+    #: The passphrase itself is never returned.
+    passphrase_set: bool
+    #: The folder is inside Horde's data folder (so on the same disk).
+    dir_inside_data: bool
+
+
+class BackupSettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+    dir: ServerPath
+    frequency: Literal["daily", "weekly"]
+    hour: int = Field(ge=0, le=23)
+    keep: int = Field(ge=1, le=3650)
+    media: BackupMode
+    passphrase: Passphrase | None = Field(
+        default=None,
+        description="None keeps the stored passphrase; an empty string removes it.",
+    )
+
+
+class BackupRunRead(BaseModel):
+    at: datetime
+    ok: bool
+    path: str | None = None
+    size: int | None = None
+    error: str | None = None
+
+
+class MediaRestoreRead(BaseModel):
+    """Copying a restored backup's video files back into the library."""
+
+    total: int
+    done: int
+    failed: int
+    current: str | None = None
+    #: Why the copy stopped early (it runs again at the next start).
+    error: str | None = None
+
+
+class BackupStatusRead(BaseModel):
+    running: Literal["scheduled", "manual"] | None = None
+    last: BackupRunRead | None = None
+    media_restore: MediaRestoreRead | None = None
+
+
+class DownloadTokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    media: BackupMode
+    passphrase: Passphrase | None = None
+
+
+class DownloadTokenRead(BaseModel):
+    #: Single use, valid for a minute: open it as an ordinary link.
+    url: str
+
+
+class BackupCountsRead(BaseModel):
+    videos: int = 0
+    users: int = 0
+    playlists: int = 0
+    #: Videos that can't be downloaded again (no source link).
+    unrecoverable: int = 0
+
+
+class RestoreScanRequest(BaseModel):
+    folder: ServerPath
+
+
+class FoundBackupRead(BaseModel):
+    path: str
+    created_at: datetime
+    horde_version: str
+    mode: BackupMode
+    encrypted: bool
+    size: int
+    counts: BackupCountsRead
+
+
+class RestorePrepareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: ServerPath
+    passphrase: Passphrase | None = None
+
+
+class PreparedRead(BaseModel):
+    """A checked backup, ready to restore with ``POST .../start``."""
+
+    id: str
+    created_at: datetime
+    horde_version: str
+    mode: BackupMode
+    encrypted: bool
+    counts: BackupCountsRead
+    #: Video files the backup lists that were found (in it or its mirror).
+    media_found: int
+    media_missing: int
+    size: int
+
+
+class RestoreStartRequest(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+
+
+class RestoreStartedRead(BaseModel):
+    #: Horde stops now; it is started again by Docker or the desktop app.
+    restarting: bool = True
+
+
+class LastRestoreRead(BaseModel):
+    at: datetime
+    backup_created_at: datetime
+    horde_version: str
+    counts: BackupCountsRead
+    #: Videos left "not on disk" once the data was in place.
+    missing: int
+    #: Files still to be copied back from the backup.
+    media_pending: int
+    error: str | None = None
+    #: The administrator has seen the Restore finished dialog.
+    answered: bool
+
+
+class RestoreReasonCounts(BaseModel):
+    unrecoverable: int = 0
+    not_queued: int = 0
+    downloading: int = 0
+    failed: int = 0
+
+
+class RestoreReportItemRead(BaseModel):
+    video_id: int
+    title: str
+    channel: str | None = None
+    reason: RestoreReason
+    error: str | None = None
+    error_kind: str | None = None
+    size: int | None = None
+
+
+class RestoreReportPage(BaseModel):
+    """Restored videos that are not on disk, and why."""
+
+    items: list[RestoreReportItemRead]
+    next_cursor: str | None = None
+    counts: RestoreReasonCounts
+    #: Known file sizes added up per reason.
+    sizes: RestoreReasonCounts
+
+
+class RestoreQueueRequest(BaseModel):
+    #: Only videos whose last download failed (else every one not queued yet).
+    only_failed: bool = False
+
+
+class RestoreQueueRead(BaseModel):
+    queued: int

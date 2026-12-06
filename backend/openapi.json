@@ -3160,6 +3160,296 @@
         "title": "BackgroundRead",
         "type": "object"
       },
+      "BackupCountsRead": {
+        "properties": {
+          "playlists": {
+            "default": 0,
+            "title": "Playlists",
+            "type": "integer"
+          },
+          "unrecoverable": {
+            "default": 0,
+            "title": "Unrecoverable",
+            "type": "integer"
+          },
+          "users": {
+            "default": 0,
+            "title": "Users",
+            "type": "integer"
+          },
+          "videos": {
+            "default": 0,
+            "title": "Videos",
+            "type": "integer"
+          }
+        },
+        "title": "BackupCountsRead",
+        "type": "object"
+      },
+      "BackupEstimateRead": {
+        "description": "How large a backup would be in each mode.",
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/ModeEstimateRead"
+          },
+          "none": {
+            "$ref": "#/components/schemas/ModeEstimateRead"
+          },
+          "unrecoverable": {
+            "$ref": "#/components/schemas/ModeEstimateRead"
+          }
+        },
+        "required": [
+          "none",
+          "unrecoverable",
+          "all"
+        ],
+        "title": "BackupEstimateRead",
+        "type": "object"
+      },
+      "BackupRunRead": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          }
+        },
+        "required": [
+          "at",
+          "ok"
+        ],
+        "title": "BackupRunRead",
+        "type": "object"
+      },
+      "BackupSettingsRead": {
+        "properties": {
+          "dir": {
+            "title": "Dir",
+            "type": "string"
+          },
+          "dir_inside_data": {
+            "title": "Dir Inside Data",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "frequency": {
+            "enum": [
+              "daily",
+              "weekly"
+            ],
+            "title": "Frequency",
+            "type": "string"
+          },
+          "hour": {
+            "title": "Hour",
+            "type": "integer"
+          },
+          "keep": {
+            "title": "Keep",
+            "type": "integer"
+          },
+          "media": {
+            "enum": [
+              "none",
+              "unrecoverable",
+              "all"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "passphrase_set": {
+            "title": "Passphrase Set",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "dir",
+          "frequency",
+          "hour",
+          "keep",
+          "media",
+          "passphrase_set",
+          "dir_inside_data"
+        ],
+        "title": "BackupSettingsRead",
+        "type": "object"
+      },
+      "BackupSettingsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "dir": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Dir",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "frequency": {
+            "enum": [
+              "daily",
+              "weekly"
+            ],
+            "title": "Frequency",
+            "type": "string"
+          },
+          "hour": {
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour",
+            "type": "integer"
+          },
+          "keep": {
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Keep",
+            "type": "integer"
+          },
+          "media": {
+            "enum": [
+              "none",
+              "unrecoverable",
+              "all"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "passphrase": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None keeps the stored passphrase; an empty string removes it.",
+            "title": "Passphrase"
+          }
+        },
+        "required": [
+          "enabled",
+          "dir",
+          "frequency",
+          "hour",
+          "keep",
+          "media"
+        ],
+        "title": "BackupSettingsUpdate",
+        "type": "object"
+      },
+      "BackupStatusRead": {
+        "properties": {
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupRunRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "media_restore": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaRestoreRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running": {
+            "anyOf": [
+              {
+                "enum": [
+                  "scheduled",
+                  "manual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running"
+          }
+        },
+        "title": "BackupStatusRead",
+        "type": "object"
+      },
+      "Body_first_run_upload_api_backup_first_run_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "passphrase": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passphrase"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_first_run_upload_api_backup_first_run_upload_post",
+        "type": "object"
+      },
       "Body_import_takeout_api_takeout_import_post": {
         "properties": {
           "files": {
@@ -3175,6 +3465,32 @@
           "files"
         ],
         "title": "Body_import_takeout_api_takeout_import_post",
+        "type": "object"
+      },
+      "Body_restore_upload_api_backup_restore_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "passphrase": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passphrase"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_restore_upload_api_backup_restore_upload_post",
         "type": "object"
       },
       "Body_upload_avatar_api_auth_avatar_post": {
@@ -6602,6 +6918,50 @@
         "title": "DownloadQueueStatus",
         "type": "object"
       },
+      "DownloadTokenRead": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "DownloadTokenRead",
+        "type": "object"
+      },
+      "DownloadTokenRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "media": {
+            "enum": [
+              "none",
+              "unrecoverable",
+              "all"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "passphrase": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passphrase"
+          }
+        },
+        "required": [
+          "media"
+        ],
+        "title": "DownloadTokenRequest",
+        "type": "object"
+      },
       "DuplicateGroupPage": {
         "properties": {
           "items": {
@@ -7186,6 +7546,54 @@
           "username"
         ],
         "title": "ForgotPasswordRequest",
+        "type": "object"
+      },
+      "FoundBackupRead": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/BackupCountsRead"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "encrypted": {
+            "title": "Encrypted",
+            "type": "boolean"
+          },
+          "horde_version": {
+            "title": "Horde Version",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "none",
+              "unrecoverable",
+              "all"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "created_at",
+          "horde_version",
+          "mode",
+          "encrypted",
+          "size",
+          "counts"
+        ],
+        "title": "FoundBackupRead",
         "type": "object"
       },
       "GpuStats": {
@@ -8757,6 +9165,61 @@
         "title": "JobStatus",
         "type": "string"
       },
+      "LastRestoreRead": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "boolean"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "backup_created_at": {
+            "format": "date-time",
+            "title": "Backup Created At",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BackupCountsRead"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "horde_version": {
+            "title": "Horde Version",
+            "type": "string"
+          },
+          "media_pending": {
+            "title": "Media Pending",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "backup_created_at",
+          "horde_version",
+          "counts",
+          "missing",
+          "media_pending",
+          "answered"
+        ],
+        "title": "LastRestoreRead",
+        "type": "object"
+      },
       "LiveChannelRead": {
         "properties": {
           "channel_name": {
@@ -9074,6 +9537,52 @@
         "title": "MeUpdate",
         "type": "object"
       },
+      "MediaRestoreRead": {
+        "description": "Copying a restored backup's video files back into the library.",
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "done",
+          "failed"
+        ],
+        "title": "MediaRestoreRead",
+        "type": "object"
+      },
       "MediaSidecarsRemoval": {
         "properties": {
           "queued": {
@@ -9223,6 +9732,26 @@
           }
         },
         "title": "MetadataSyncStatus",
+        "type": "object"
+      },
+      "ModeEstimateRead": {
+        "properties": {
+          "bytes": {
+            "description": "Rough size of the backup file.",
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "videos": {
+            "description": "Video files it would include.",
+            "title": "Videos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bytes",
+          "videos"
+        ],
+        "title": "ModeEstimateRead",
         "type": "object"
       },
       "NextPartRead": {
@@ -10837,6 +11366,65 @@
         "title": "PotProviderStatus",
         "type": "object"
       },
+      "PreparedRead": {
+        "description": "A checked backup, ready to restore with ``POST .../start``.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/BackupCountsRead"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "encrypted": {
+            "title": "Encrypted",
+            "type": "boolean"
+          },
+          "horde_version": {
+            "title": "Horde Version",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "media_found": {
+            "title": "Media Found",
+            "type": "integer"
+          },
+          "media_missing": {
+            "title": "Media Missing",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "none",
+              "unrecoverable",
+              "all"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "horde_version",
+          "mode",
+          "encrypted",
+          "counts",
+          "media_found",
+          "media_missing",
+          "size"
+        ],
+        "title": "PreparedRead",
+        "type": "object"
+      },
       "ReadyResponse": {
         "description": "``GET /api/ready``: 200 when ``ready``, 503 otherwise.",
         "properties": {
@@ -11493,6 +12081,234 @@
           "erased_media"
         ],
         "title": "ResetResponse",
+        "type": "object"
+      },
+      "RestorePrepareRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "passphrase": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passphrase"
+          },
+          "path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "RestorePrepareRequest",
+        "type": "object"
+      },
+      "RestoreQueueRead": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "RestoreQueueRead",
+        "type": "object"
+      },
+      "RestoreQueueRequest": {
+        "properties": {
+          "only_failed": {
+            "default": false,
+            "title": "Only Failed",
+            "type": "boolean"
+          }
+        },
+        "title": "RestoreQueueRequest",
+        "type": "object"
+      },
+      "RestoreReasonCounts": {
+        "properties": {
+          "downloading": {
+            "default": 0,
+            "title": "Downloading",
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "not_queued": {
+            "default": 0,
+            "title": "Not Queued",
+            "type": "integer"
+          },
+          "unrecoverable": {
+            "default": 0,
+            "title": "Unrecoverable",
+            "type": "integer"
+          }
+        },
+        "title": "RestoreReasonCounts",
+        "type": "object"
+      },
+      "RestoreReportItemRead": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "error_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Kind"
+          },
+          "reason": {
+            "enum": [
+              "unrecoverable",
+              "not_queued",
+              "downloading",
+              "failed"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "video_id",
+          "title",
+          "reason"
+        ],
+        "title": "RestoreReportItemRead",
+        "type": "object"
+      },
+      "RestoreReportPage": {
+        "description": "Restored videos that are not on disk, and why.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/RestoreReasonCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RestoreReportItemRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "sizes": {
+            "$ref": "#/components/schemas/RestoreReasonCounts"
+          }
+        },
+        "required": [
+          "items",
+          "counts",
+          "sizes"
+        ],
+        "title": "RestoreReportPage",
+        "type": "object"
+      },
+      "RestoreScanRequest": {
+        "properties": {
+          "folder": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Folder",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "title": "RestoreScanRequest",
+        "type": "object"
+      },
+      "RestoreStartRequest": {
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "RestoreStartRequest",
+        "type": "object"
+      },
+      "RestoreStartedRead": {
+        "properties": {
+          "restarting": {
+            "default": true,
+            "title": "Restarting",
+            "type": "boolean"
+          }
+        },
+        "title": "RestoreStartedRead",
         "type": "object"
       },
       "RetentionException": {
@@ -19024,6 +19840,996 @@
         "summary": "Extract Palette",
         "tags": [
           "backgrounds"
+        ]
+      }
+    },
+    "/api/backup/download-token": {
+      "post": {
+        "description": "A single-use link, valid for a minute, that downloads a new backup.",
+        "operationId": "create_download_token_api_backup_download_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadTokenRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Create Download Token",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/download/{token}": {
+      "get": {
+        "description": "The backup as a zip, written while it is sent.",
+        "operationId": "download_backup_api_backup_download__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Zip archive"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Download Backup",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/estimate": {
+      "get": {
+        "description": "Rough size of a backup in each mode.",
+        "operationId": "get_estimate_api_backup_estimate_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupEstimateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get Estimate",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/first-run/prepare": {
+      "post": {
+        "operationId": "first_run_prepare_api_backup_first_run_prepare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePrepareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparedRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "First Run Prepare",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/first-run/scan": {
+      "post": {
+        "operationId": "first_run_scan_api_backup_first_run_scan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FoundBackupRead"
+                  },
+                  "title": "Response First Run Scan Api Backup First Run Scan Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "First Run Scan",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/first-run/start": {
+      "post": {
+        "operationId": "first_run_start_api_backup_first_run_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreStartedRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "First Run Start",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/first-run/upload": {
+      "post": {
+        "operationId": "first_run_upload_api_backup_first_run_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_first_run_upload_api_backup_first_run_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparedRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "First Run Upload",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/restore/dismiss": {
+      "post": {
+        "description": "The administrator has answered the Restore finished dialog.",
+        "operationId": "dismiss_last_restore_api_backup_restore_dismiss_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LastRestoreRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Dismiss Last Restore Api Backup Restore Dismiss Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Dismiss Last Restore",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/restore/last": {
+      "get": {
+        "description": "The last restore, for the Restore finished dialog (null if none).",
+        "operationId": "get_last_restore_api_backup_restore_last_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LastRestoreRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Last Restore Api Backup Restore Last Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get Last Restore",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/restore/prepare": {
+      "post": {
+        "description": "Check a backup in a folder on the server (read in place).",
+        "operationId": "restore_prepare_api_backup_restore_prepare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePrepareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparedRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Restore Prepare",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/restore/queue": {
+      "post": {
+        "description": "**Queue all** (every video not queued yet) or **Retry failed**.",
+        "operationId": "queue_restored_api_backup_restore_queue_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreQueueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreQueueRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Queue Restored",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/restore/report": {
+      "get": {
+        "description": "Videos that are not on disk, why, grouped by reason.",
+        "operationId": "get_restore_report_api_backup_restore_report_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "unrecoverable",
+                    "not_queued",
+                    "downloading",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreReportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get Restore Report",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/restore/scan": {
+      "post": {
+        "description": "The backups in a folder on the server, newest first. Reads only.",
+        "operationId": "restore_scan_api_backup_restore_scan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FoundBackupRead"
+                  },
+                  "title": "Response Restore Scan Api Backup Restore Scan Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Restore Scan",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/restore/start": {
+      "post": {
+        "description": "Replace this install's data with the checked backup: Horde restarts.",
+        "operationId": "restore_start_api_backup_restore_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreStartedRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Restore Start",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/restore/upload": {
+      "post": {
+        "description": "Upload a backup and check it. Nothing changes until ``start``.",
+        "operationId": "restore_upload_api_backup_restore_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_restore_upload_api_backup_restore_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparedRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Restore Upload",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/run": {
+      "post": {
+        "description": "**Back up now** to the backup folder, in the background.",
+        "operationId": "run_now_api_backup_run_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatusRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Run Now",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/settings": {
+      "get": {
+        "operationId": "get_backup_settings_api_backup_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get Backup Settings",
+        "tags": [
+          "backup"
+        ]
+      },
+      "put": {
+        "description": "Save the schedule. The folder must be a full path Horde can write to,\noutside the library folder.",
+        "operationId": "put_backup_settings_api_backup_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Put Backup Settings",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/status": {
+      "get": {
+        "description": "The backup running now, the last result, and the copy of restored files.",
+        "operationId": "get_status_api_backup_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatusRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get Status",
+        "tags": [
+          "backup"
         ]
       }
     },

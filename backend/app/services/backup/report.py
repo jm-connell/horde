@@ -34,11 +34,13 @@ __all__ = [
     "REASONS",
     "Reason",
     "ReportItem",
+    "ReportTotals",
     "new_replace_job",
     "preset_for_height",
     "queue_missing",
     "report",
     "report_counts",
+    "report_totals",
 ]
 
 Reason = Literal["unrecoverable", "not_queued", "downloading", "failed"]
@@ -161,11 +163,24 @@ def report(
     return chunk, next_cursor
 
 
-def report_counts(session: Session) -> dict[Reason, int]:
+@dataclass(frozen=True)
+class ReportTotals:
+    counts: dict[Reason, int]
+    #: The known file sizes added up (a video whose size is unknown adds 0).
+    sizes: dict[Reason, int]
+
+
+def report_totals(session: Session) -> ReportTotals:
     counts: dict[Reason, int] = dict.fromkeys(REASONS, 0)
+    sizes: dict[Reason, int] = dict.fromkeys(REASONS, 0)
     for row in _rows(session):
         counts[row.item.reason] += 1
-    return counts
+        sizes[row.item.reason] += row.item.size or 0
+    return ReportTotals(counts, sizes)
+
+
+def report_counts(session: Session) -> dict[Reason, int]:
+    return report_totals(session).counts
 
 
 def preset_for_height(height_px: int | None) -> str:

@@ -23,7 +23,7 @@ import sqlite3
 import threading
 import time
 import zipfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -546,7 +546,7 @@ def stream_archive(
     passphrase: str | None = None,
     media_in_archive: bool = True,
     cancel: threading.Event | None = None,
-) -> Iterator[bytes]:
+) -> Generator[bytes]:
     """The archive as chunks, written by a worker thread.
 
     Closing the generator early (a cancelled download) stops the thread, which

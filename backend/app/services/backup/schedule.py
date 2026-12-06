@@ -41,7 +41,7 @@ from .archive import (
 )
 from .mirror import ARCHIVE_GLOB, PART_SUFFIX, list_archives, prune, sync_mirror
 from .restore import prune_previous
-from .state import BackupRunResult
+from .state import BackupRunResult, RunReason
 
 logger = logging.getLogger(__name__)
 
@@ -56,12 +56,14 @@ __all__ = [
     "newest_archive",
     "run_backup",
     "save_settings",
+    "start_manual",
 ]
 
 Frequency = Literal["daily", "weekly"]
 FREQUENCIES: tuple[Frequency, ...] = ("daily", "weekly")
 SETTINGS_KEY = "backup"
 WORKER_NAME = "nightly-backup"
+MANUAL_WORKER_NAME = "backup-now"
 DEFAULT_HOUR = 4
 DEFAULT_KEEP = 7
 MAX_KEEP = 3650
@@ -284,63 +286,98 @@ def _write_backup(
     return target
 
 
+def _claim(ctx: AppContext, reason: RunReason) -> None:
+    state = ctx.backup
+    if not state.lock.acquire(blocking=False):
+        raise BackupBusy
+    state.running = reason
+
+
+def _release(ctx: AppContext) -> None:
+    ctx.backup.running = None
+    ctx.backup.lock.release()
+
+
+def _run_claimed(
+    ctx: AppContext, reason: RunReason, when: datetime, stop: threading.Event
+) -> BackupRunResult:
+    task = activity.start(
+        "backup",
+        "Backing up",
+        reason="Scheduled backup" if reason == "scheduled" else "Back up now",
+    )
+    folder: str | None = None
+    try:
+        settings = load_settings(ctx.paths)
+        folder = settings.dir
+        target = _write_backup(ctx, settings, when, stop)
+    except BackupCancelled:
+        result = BackupRunResult(
+            at=when,
+            ok=False,
+            path=None,
+            size=None,
+            error="The backup was stopped before it finished.",
+        )
+        task.finish("cancelled")
+    except Exception as exc:
+        logger.exception("backup to %s failed", folder)
+        error = _describe(exc)
+        result = BackupRunResult(at=when, ok=False, path=None, size=None, error=error)
+        ctx.notifier.emit(
+            BACKUP_FAILED, {"error": error, "dir": folder, "reason": reason}
+        )
+        task.finish("failed", error=error)
+    else:
+        size = target.stat().st_size
+        result = BackupRunResult(
+            at=when, ok=True, path=str(target), size=size, error=None
+        )
+        logger.info("backup written to %s (%d bytes)", target, size)
+        task.finish("completed", detail=target.name)
+    ctx.backup.last = result
+    return result
+
+
 def run_backup(
     ctx: AppContext,
     *,
-    reason: Literal["scheduled", "manual"],
+    reason: RunReason,
     now: datetime | None = None,
     stop: threading.Event | None = None,
 ) -> BackupRunResult:
     """Write one backup with the saved settings. ``BackupBusy`` when one runs."""
-    state = ctx.backup
-    if not state.lock.acquire(blocking=False):
-        raise BackupBusy
+    _claim(ctx, reason)
     try:
-        state.running = reason
-        when = now or datetime.now().astimezone()
-        task = activity.start(
-            "backup",
-            "Backing up",
-            reason="Scheduled backup" if reason == "scheduled" else "Back up now",
+        return _run_claimed(
+            ctx,
+            reason,
+            now or datetime.now().astimezone(),
+            stop if stop is not None else ctx.shutdown_event,
         )
-        folder: str | None = None
-        try:
-            settings = load_settings(ctx.paths)
-            folder = settings.dir
-            target = _write_backup(
-                ctx, settings, when, stop if stop is not None else ctx.shutdown_event
-            )
-        except BackupCancelled:
-            result = BackupRunResult(
-                at=when,
-                ok=False,
-                path=None,
-                size=None,
-                error="The backup was stopped before it finished.",
-            )
-            task.finish("cancelled")
-        except Exception as exc:
-            logger.exception("backup to %s failed", folder)
-            error = _describe(exc)
-            result = BackupRunResult(
-                at=when, ok=False, path=None, size=None, error=error
-            )
-            ctx.notifier.emit(
-                BACKUP_FAILED, {"error": error, "dir": folder, "reason": reason}
-            )
-            task.finish("failed", error=error)
-        else:
-            size = target.stat().st_size
-            result = BackupRunResult(
-                at=when, ok=True, path=str(target), size=size, error=None
-            )
-            logger.info("backup written to %s (%d bytes)", target, size)
-            task.finish("completed", detail=target.name)
-        state.last = result
-        return result
     finally:
-        state.running = None
-        state.lock.release()
+        _release(ctx)
+
+
+def start_manual(ctx: AppContext) -> BackgroundWorker:
+    """**Back up now**: claim the backup at once (``BackupBusy`` when one runs,
+    so a second press is refused rather than queued), then write it on a worker
+    that shutdown stops and joins."""
+    _claim(ctx, "manual")
+
+    def run(worker: BackgroundWorker) -> None:
+        try:
+            _run_claimed(ctx, "manual", datetime.now().astimezone(), worker.stop_event)
+        finally:
+            _release(ctx)
+
+    worker = BackgroundWorker(MANUAL_WORKER_NAME, run)
+    try:
+        ctx.workers.start(worker)
+    except BaseException:
+        _release(ctx)
+        raise
+    return worker
 
 
 def create_worker(

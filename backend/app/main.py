@@ -19,6 +19,7 @@ from .api import (
     app_settings,
     ask,
     backgrounds,
+    backup,
     channels,
     chat_replay,
     comments,
@@ -85,7 +86,7 @@ from .services.backup.archive import remove_stale_snapshots
 from .services.backup.restore import (
     apply_pending,
     finish_pending,
-    sweep_uploads,
+    sweep_unused,
     undo_swapped,
 )
 from .services.channel_catalog import recover_catalog_jobs
@@ -214,7 +215,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     from .services.temp_sweep import run_boot_cleanup
 
     run_boot_cleanup()
-    sweep_uploads(ctx.paths)
+    sweep_unused(ctx.paths)
     remove_stale_snapshots(ctx.paths.data)
     recover_ai_jobs()
     recover_catalog_jobs()
@@ -643,6 +644,7 @@ def include_api(target: FastAPI) -> None:
         ai,
         ask,
         system,
+        backup,
         backgrounds,
         fonts,
         setup,

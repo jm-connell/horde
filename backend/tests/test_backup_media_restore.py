@@ -20,8 +20,9 @@ from app.services.backup.restore import (
     PENDING_MEDIA_FILE,
     RESTORE_DIR,
     last_restore,
+    load_prepared,
     prepare,
-    sweep_uploads,
+    sweep_unused,
     upload_dir,
 )
 from app.services.backup.state import MediaRestoreProgress
@@ -279,7 +280,7 @@ def test_the_boot_cleanup_keeps_an_uploaded_backup_until_its_files_are_copied(
 
     with active(install_b):
         run_boot_cleanup()
-        sweep_uploads(install_b.paths)
+        sweep_unused(install_b.paths)
 
     assert upload.is_file()
     _run(install_b)
@@ -287,16 +288,25 @@ def test_the_boot_cleanup_keeps_an_uploaded_backup_until_its_files_are_copied(
     assert not upload.exists()
 
 
-def test_uploads_nothing_refers_to_are_removed_at_boot(init_db, tmp_path):
+def test_a_restore_not_started_before_a_restart_is_given_up(init_db, tmp_path):
+    """Uploads and staged data nothing will read are removed at startup; a
+    checked restore that was not started is one of them (choose it again)."""
     paths = init_db["ctx"].paths
     folder = upload_dir(paths)
     folder.mkdir(parents=True)
-    kept = backup_of_a(init_db, tmp_path, archive=folder / "upload-kept.zip")
-    prepare(kept, None, paths=paths, delete_archive_after=True)
+    upload = backup_of_a(init_db, tmp_path, archive=folder / "upload-prepared.zip")
+    prepared = prepare(upload, None, paths=paths, delete_archive_after=True)
+    in_place = backup_of_a(init_db, tmp_path)  # a backup in a folder: never deleted
     stray = folder / "upload-stray.zip"
     stray.write_bytes(b"cut off by a crash")
 
-    sweep_uploads(paths)
+    sweep_unused(paths)
 
-    assert kept.is_file()
+    assert not upload.exists()
     assert not stray.exists()
+    assert not prepared.staged_dir.exists()
+    assert load_prepared(paths, prepared.id) is None
+    from_folder = prepare(in_place, None, paths=paths, delete_archive_after=False)
+    sweep_unused(paths)
+    assert in_place.is_file()
+    assert not from_folder.staged_dir.exists()

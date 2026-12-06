@@ -33,6 +33,11 @@ EXPECTED_PUBLIC = {
     # Join with an invite link: needs the link's 192-bit token, makes a member.
     ("POST", "/api/auth/invite/check"),
     ("POST", "/api/auth/invite/accept"),
+    # Restore a backup onto a new install: 403 once any account exists.
+    ("POST", "/api/backup/first-run/upload"),
+    ("POST", "/api/backup/first-run/scan"),
+    ("POST", "/api/backup/first-run/prepare"),
+    ("POST", "/api/backup/first-run/start"),
 }
 
 

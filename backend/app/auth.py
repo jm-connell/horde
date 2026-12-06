@@ -65,6 +65,11 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/auth/reset"),
         ("POST", "/api/auth/invite/check"),
         ("POST", "/api/auth/invite/accept"),
+        # Restoring a backup onto a new install: refused once an account exists.
+        ("POST", "/api/backup/first-run/upload"),
+        ("POST", "/api/backup/first-run/scan"),
+        ("POST", "/api/backup/first-run/prepare"),
+        ("POST", "/api/backup/first-run/start"),
     }
 )
 #: All that an account which must set up two-step sign-in may do until it has:

@@ -186,6 +186,7 @@ Everything under `/api` (and `/docs`, `/redoc`, `/openapi.json`) requires a sess
 | `POST /api/auth/reset` | New password with that code; signs in (or continues to the second step) |
 | `POST /api/auth/invite/check` | Whether an [invite link](#invite-links) still works and who it is for |
 | `POST /api/auth/invite/accept` | Create a member account with an invite link; signs in |
+| `POST /api/backup/first-run/upload`, `/scan`, `/prepare`, `/start` | Restore a backup onto a new install instead of creating the first admin; `403 restore_not_allowed` once any account exists |
 
 `POST /api/auth/reauth` needs a session (it is how a signed-in browser confirms its password, see [above](#reauth)).
 | the SPA files, `/wiki/*` | No data |
