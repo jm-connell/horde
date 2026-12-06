@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import statistics
 from collections.abc import Sequence
 from typing import Any
 
@@ -67,22 +68,32 @@ def search_metrics(
     return out
 
 
+def stated(wording: str, text: str) -> bool:
+    """Whether ``text`` says ``wording``: the same words, whole, in any case.
+    ``*`` stands for the rest of a word, so ``boil* hard`` is in "boiled hard"
+    and ``ER`` is not in "error"."""
+    parts = [re.escape(part).replace(r"\ ", r"\s+") for part in wording.split("*")]
+    pattern = rf"(?<!\w){r'\w*'.join(parts)}(?!\w)"
+    return re.search(pattern, text, re.I) is not None
+
+
 def summary_record(
     text: str, key: SummaryKey, *, words: int, min_words: int, max_words: int
 ) -> dict[str, Any]:
-    low = text.lower()
     missing = [
         wordings[0]
         for wordings in key.facts
-        if not any(w.lower() in low for w in wordings)
+        if not any(stated(w, text) for w in wordings)
     ]
     return {
         "coverage": round(1 - len(missing) / len(key.facts), 4),
         "missing": missing,
-        "avoid": [w for w in key.avoid if w.lower() in low],
+        "avoid": [w for w in key.avoid if stated(w, text)],
         "words": words,
         "length_ok": min_words <= words <= max_words,
         "opening_ok": bool(text) and not _FRAMING.match(text),
+        # Kept so that a change to the text itself shows, whatever it scores.
+        "text": text,
     }
 
 
@@ -96,35 +107,38 @@ def summary_metrics(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-#: The scores an update may not lower without being told to:
-#: (label, path into ``metrics``, higher is better).
-_HEADLINES: dict[str, list[tuple[str, tuple[str, ...], bool]]] = {
-    "search": [
-        ("search top 1", ("hybrid", "all", "top1"), True),
-        ("search top 3", ("hybrid", "all", "top3"), True),
-        ("search top 10", ("hybrid", "all", "top10"), True),
-        ("results for no-answer queries", ("hybrid", "none", "returned"), False),
-    ],
-    "summary": [
-        ("facts covered", ("coverage",), True),
-        ("no sponsor or refuted claim", ("clean",), True),
-        ("length in range", ("length_ok",), True),
-        ("opens with the substance", ("opening_ok",), True),
-    ],
-}
+def summary_usage(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """What the summaries cost and how long they took when they were recorded.
+    Facts about the recording, not scores: a slower day is not a regression."""
+    return {
+        "usd_per_1000": round(sum(r["cost"] for r in records) / len(records) * 1000, 3),
+        "median_seconds": round(statistics.median(r["seconds"] for r in records), 1),
+    }
+
+
+#: Scores that are better when lower; every other score is better when higher.
+_LOWER_IS_BETTER = {"returned"}
+#: Counts, which are not scores.
+_COUNTS = {"n"}
+
+
+def _worse(old: dict[str, Any], new: dict[str, Any], where: str) -> list[str]:
+    out: list[str] = []
+    for key, before in old.items():
+        at = f"{where} / {key}" if where else str(key)
+        after = new.get(key)
+        if isinstance(before, dict):
+            out += _worse(before, after if isinstance(after, dict) else {}, at)
+        elif key in _COUNTS:
+            continue
+        elif not isinstance(after, (int, float)):
+            out.append(f"{at}: {before} → gone")
+        elif (after > before) if key in _LOWER_IS_BETTER else (after < before):
+            out.append(f"{at}: {before} → {after}")
+    return out
 
 
 def regressions(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
-    """Headline scores that are worse in ``new`` than in ``old`` (same kind)."""
-    out: list[str] = []
-    for label, path, higher_is_better in _HEADLINES[new["kind"]]:
-        before: Any = old["metrics"]
-        after: Any = new["metrics"]
-        for step in path:
-            before = before.get(step, {}) if isinstance(before, dict) else {}
-            after = after.get(step, {}) if isinstance(after, dict) else {}
-        if not isinstance(before, (int, float)) or not isinstance(after, (int, float)):
-            continue
-        if (after < before) if higher_is_better else (after > before):
-            out.append(f"{label}: {before} → {after}")
-    return out
+    """Every score of ``old`` that is worse, or missing, in ``new``. An update
+    may not lower any of them without being told to."""
+    return _worse(old["metrics"], new["metrics"], "")

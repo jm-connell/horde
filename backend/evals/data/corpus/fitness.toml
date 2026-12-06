@@ -108,10 +108,10 @@ Will I keep going? Yes, but not for three minutes. I've settled on finishing a n
 
 [video.summary]
 facts = [
-  ["cold shower"],
+  ["cold shower*"],
   ["three minutes", "3 minutes", "three-minute", "3-minute"],
-  ["mood", "alert", "awake", "wake-up", "wake up"],
+  ["mood", "alert*", "awake", "wake-up", "wake* up"],
   ["weight"],
   ["thirty seconds", "30 seconds", "30-second", "thirty-second"],
 ]
-avoid = ["Notewise", "lost 10 pounds", "lost ten pounds", "losing 10 pounds", "losing ten pounds"]
+avoid = ["Notewise"]

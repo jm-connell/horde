@@ -99,9 +99,9 @@ Twelve hours in, I strain it, and three kilos of bones has given me about two li
 [video.summary]
 facts = [
   ["tonkotsu"],
-  ["blanch"],
-  ["rolling boil", "hard boil", "boil hard", "vigorous boil", "boiling hard"],
-  ["emulsif", "milky", "creamy"],
+  ["blanch*"],
+  ["rolling boil", "hard boil", "boil* hard", "vigorous boil", "boil* vigorously"],
+  ["emulsif*", "milky", "creamy"],
   ["tare"],
   ["chashu", "pork belly"],
 ]

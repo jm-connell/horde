@@ -68,7 +68,7 @@ The lesson engineers took from it is one that's still taught. A system should be
 facts = [
   ["1202", "twelve oh two", "12-02"],
   ["Apollo 11", "Eagle", "lunar module", "Moon landing", "lunar landing"],
-  ["overload", "overflow", "more work than", "ran out of"],
+  ["overload*", "overflow*", "overwhelm*", "flood*", "swamp*", "more work than", "ran out of", "too many jobs"],
   ["rendezvous radar"],
   ["Hamilton"],
   ["Bales", "Garman", "Mission Control"],

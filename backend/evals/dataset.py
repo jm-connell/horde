@@ -20,7 +20,8 @@ KINDS = ("keyword", "paraphrase", "caption", "topic", "none")
 class SummaryKey:
     """What a good summary of a video says, and what it must not."""
 
-    #: One entry per fact; each lists the wordings that count as stating it.
+    #: One entry per fact; each lists the wordings that count as stating it
+    #: (whole words, any case; ``*`` is the rest of a word: ``metrics.stated``).
     facts: tuple[tuple[str, ...], ...]
     #: Wordings a summary must not contain (the sponsor, a claim the captions refute).
     avoid: tuple[str, ...]

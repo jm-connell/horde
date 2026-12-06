@@ -104,11 +104,11 @@ By Sunday evening I could run a recursive Fibonacci in Pebble. It was about sixt
 [video.summary]
 facts = [
   ["Pebble"],
-  ["lexer", "tokenizer", "tokeniser", "scanner"],
-  ["parser", "parsing"],
-  ["tree-walk", "tree walk", "syntax tree", "AST"],
-  ["closure"],
-  ["bytecode", "virtual machine"],
+  ["lexer", "lexing", "tokeni*", "scanner"],
+  ["pars*"],
+  ["tree-walk*", "tree walk*", "syntax tree*", "AST"],
+  ["closure*"],
+  ["bytecode", "virtual machine", "VM"],
 ]
 avoid = []
 

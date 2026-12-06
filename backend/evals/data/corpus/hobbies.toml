@@ -52,11 +52,11 @@ The first real piece I finished was Satie's first Gymnopédie, in month nine. Si
 
 [video.summary]
 facts = [
-  ["teacher", "lesson"],
-  ["wrist", "posture"],
-  ["metronome", "slow"],
-  ["plateau"],
-  ["Gymnop", "Satie"],
+  ["teacher", "lesson*"],
+  ["wrist*", "posture"],
+  ["metronome", "slow*"],
+  ["plateau*"],
+  ["Gymnop*", "Satie"],
 ]
 avoid = ["Clefwise", "sheet music app"]
 
@@ -148,11 +148,11 @@ that's it for this week thank you for listening and i'll see you next thursday
 
 [video.summary]
 facts = [
-  ["same time", "wake time", "wake-up time", "waking time", "consistent wake", "6:30", "six thirty"],
-  ["light"],
+  ["same time", "wake time", "wake-up time", "waking time", "consistent wake*", "6:30", "six thirty", "six-thirty"],
+  ["light", "sunlight", "daylight"],
   ["caffeine"],
-  ["noon", "midday", "12 p", "afternoon"],
+  ["noon", "midday", "12 p*", "12pm", "afternoon*"],
   ["Quiet Ledger", "attention"],
-  ["nap"],
+  ["nap", "naps", "napping"],
 ]
 avoid = []

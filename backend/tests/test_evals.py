@@ -12,7 +12,7 @@ import pytest
 
 from app.models import Video, require_id
 from app.services import app_settings
-from app.services.ai import embeddings, tasks
+from app.services.ai import embeddings, provider, tasks
 from app.services.ai.search import hybrid_search
 from evals import __main__ as cli
 from evals import dataset, harness, metrics, report
@@ -139,6 +139,22 @@ def test_search_metrics_by_kind_and_overall():
     assert scores["none"] == {"n": 1, "returned": 4.0}
 
 
+@pytest.mark.parametrize(
+    ("wording", "text", "said"),
+    [
+        ("boil* hard", "the bones are boiled hard—not simmered", True),
+        ("rolling boil", "kept at a Rolling\nBoil", True),
+        ("emulsif*", "the fat emulsifies into the broth", True),
+        # A whole word, so a short one is not found inside another.
+        ("ER", "the kickback was an error", False),
+        ("ER", "a night in the ER.", True),
+        ("tare", "he stared at the pot", False),
+    ],
+)
+def test_a_wording_is_matched_as_whole_words(wording, text, said):
+    assert metrics.stated(wording, text) is said
+
+
 def test_summary_record_scores_facts_rules_and_length():
     key = SummaryKey(
         facts=(("twelve hours", "12 hours"), ("rolling boil",), ("pork bones",)),
@@ -153,30 +169,40 @@ def test_summary_record_scores_facts_rules_and_length():
         "words": 12,
         "length_ok": False,
         "opening_ok": False,
+        "text": text,
     }
     empty = metrics.summary_record("", key, words=0, min_words=70, max_words=125)
     assert (empty["coverage"], empty["opening_ok"]) == (0.0, False)
 
 
-def _search_result(top1: float, returned: float) -> dict:
-    hybrid = {"all": {"top1": top1, "top3": 1.0, "top10": 1.0}}
+def _search_result(top1: float, returned: float, semantic_top1: float = 1.0) -> dict:
+    hybrid = {"all": {"n": 10, "top1": top1}, "none": {"n": 2, "returned": returned}}
     return {
         "kind": "search",
         "model": "m",
-        "metrics": {"hybrid": {**hybrid, "none": {"returned": returned}}},
+        "metrics": {"hybrid": hybrid, "semantic": {"all": {"top1": semantic_top1}}},
     }
 
 
-def test_regressions_names_the_headline_scores_that_got_worse():
+def test_regressions_names_every_score_that_got_worse():
     old = _search_result(0.9, 0.5)
     assert metrics.regressions(old, _search_result(0.95, 0.2)) == []
     assert metrics.regressions(old, _search_result(0.8, 0.5)) == [
-        "search top 1: 0.9 → 0.8"
+        "hybrid / all / top1: 0.9 → 0.8"
     ]
     # More results for a query nothing answers is worse, not better.
     assert metrics.regressions(old, _search_result(0.9, 1.5)) == [
-        "results for no-answer queries: 0.5 → 1.5"
+        "hybrid / none / returned: 0.5 → 1.5"
     ]
+    # Not only what a user sees: the model's own ranking counts too.
+    assert metrics.regressions(old, _search_result(0.9, 0.5, semantic_top1=0.7)) == [
+        "semantic / all / top1: 1.0 → 0.7"
+    ]
+    # A count is not a score, and a score that is gone is not a pass.
+    fewer = _search_result(0.9, 0.5)
+    fewer["metrics"]["hybrid"]["all"]["n"] = 5
+    del fewer["metrics"]["hybrid"]["none"]
+    assert metrics.regressions(old, fewer) == ["hybrid / none / returned: 0.5 → gone"]
 
 
 def test_a_lower_score_replaces_a_baseline_only_when_accepted(capsys):
@@ -184,8 +210,22 @@ def test_a_lower_score_replaces_a_baseline_only_when_accepted(capsys):
     assert cli._may_replace(None, worse, accept=False)
     assert cli._may_replace(old, _search_result(0.9, 0.5), accept=False)
     assert not cli._may_replace(old, worse, accept=False)
-    assert "search top 1: 0.9 → 0.8" in capsys.readouterr().err
+    assert "hybrid / all / top1: 0.9 → 0.8" in capsys.readouterr().err
     assert cli._may_replace(old, worse, accept=True)
+
+
+def test_a_key_goes_only_to_the_endpoint_it_is_for(monkeypatch):
+    monkeypatch.setattr(provider, "OPENROUTER_API_KEY", "sk-or-secret")
+    monkeypatch.delenv(cli.KEY_ENV, raising=False)
+    with cli._live("https://openrouter.ai/api/v1") as client:
+        assert client.headers["authorization"] == "Bearer sk-or-secret"
+    # OpenRouter's key never goes to another server.
+    with cli._live("http://ollama.test:11434/v1") as client:
+        assert "authorization" not in client.headers
+    # The eval key is the one for the endpoint that was named.
+    monkeypatch.setenv(cli.KEY_ENV, "local-key")
+    with cli._live("http://ollama.test:11434/v1") as client:
+        assert client.headers["authorization"] == "Bearer local-key"
 
 
 def test_differences_lists_every_changed_value():
@@ -207,9 +247,11 @@ class _Provider:
 
     def __init__(self) -> None:
         self.embedded: list[str] = []
+        self.payloads: list[dict] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)
+        self.payloads.append(payload)
         if request.url.path.endswith("/embeddings"):
             self.embedded += payload["input"]
             data = [
@@ -223,7 +265,7 @@ class _Provider:
         body = {
             "id": "gen-123",
             "user_id": "account-9",
-            "usage": {"total_tokens": 40},
+            "usage": {"total_tokens": 40, "cost": 0.002},
             "choices": [
                 {
                     "message": {
@@ -323,6 +365,46 @@ def test_a_live_provider_error_fails_the_run(tmp_path, embed_model):
             embeddings.embed_query("anything")
 
 
+def _post(cassette: Cassette, path: str, payload: dict) -> httpx.Response:
+    return cassette._handle(httpx.Request("POST", BASE_URL + path, json=payload))
+
+
+def test_a_vector_is_keyed_by_the_whole_request(tmp_path, embed_model):
+    upstream, _vectors = _record(tmp_path, ["sourdough starter"])
+    sent = upstream.payloads[-1]
+
+    cassette = Cassette(tmp_path, "m")
+    with cassette.serving():
+        assert _post(cassette, "/embeddings", sent).status_code == 200
+
+    # The same text asked for in another way is not what was recorded.
+    cassette = Cassette(tmp_path, "m")
+    with pytest.raises(StaleRecording), cassette.serving():
+        _post(cassette, "/embeddings", {**sent, "dimensions": 256})
+
+
+def test_a_request_the_cassette_cannot_answer_fails_the_run(tmp_path):
+    cassette = Cassette(tmp_path, "m")
+    with pytest.raises(StaleRecording, match="/v1/responses"), cassette.serving():
+        assert _post(cassette, "/responses", {"model": "m"}).status_code == 404
+
+
+def test_expected_texts_are_fetched_in_one_request(tmp_path, embed_model):
+    upstream = _Provider()
+    with upstream.client() as live:
+        cassette = Cassette(tmp_path, "m", live=live)
+        cassette.expect(["one", "two", "never asked"])
+        with cassette.serving():
+            embeddings.embed_query("one")
+            embeddings.embed_query("two")
+        cassette.save()
+
+    assert len(upstream.payloads) == 1
+    # Fetched the way the run asks, and only what it asked for is kept.
+    assert upstream.payloads[0]["encoding_format"] == "float"
+    assert len(np.load(tmp_path / "m.embed.npy")) == 2
+
+
 def test_a_chat_recording_is_keyed_by_the_whole_request(tmp_path, session):
     app_settings.save(
         {
@@ -349,8 +431,12 @@ def test_a_chat_recording_is_keyed_by_the_whole_request(tmp_path, session):
     assert "account-9" not in stored
     assert "gen-123" not in stored
 
-    with Cassette(tmp_path, "m").serving():
+    replay = Cassette(tmp_path, "m")
+    with replay.serving():
         assert tasks.generate_summary(video).text == first
+    # What the replies cost and how long they took is replayed with them.
+    assert replay.chat_log == cassette.chat_log
+    assert {reply["cost"] for reply in replay.chat_log} == {0.002}
 
     # Another summary length is another prompt, which the recording lacks.
     app_settings.save({"ai": {"summary_length": "long"}})

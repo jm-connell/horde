@@ -74,10 +74,10 @@ A few other things. People say ZFS needs ECC memory. It doesn't need it any more
 [video.summary]
 facts = [
   ["RAIDZ2", "RAID-Z2", "RAIDZ-2"],
-  ["mirror"],
-  ["resilver", "rebuild"],
-  ["snapshot"],
-  ["scrub"],
+  ["mirror*"],
+  ["resilver*", "rebuild*"],
+  ["snapshot*"],
+  ["scrub*"],
 ]
 avoid = ["Brightloop", "password manager"]
 

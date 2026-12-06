@@ -14,7 +14,7 @@
     "recall10": 1.0
    },
    "paraphrase": {
-    "n": 36,
+    "n": 37,
     "top1": 0.0,
     "top3": 0.0,
     "top10": 0.0,
@@ -22,7 +22,7 @@
     "recall10": 0.0
    },
    "caption": {
-    "n": 52,
+    "n": 51,
     "top1": 0.0,
     "top3": 0.0,
     "top10": 0.0,
@@ -60,19 +60,19 @@
     "recall10": 1.0
    },
    "paraphrase": {
-    "n": 36,
-    "top1": 0.9722,
+    "n": 37,
+    "top1": 0.973,
     "top3": 1.0,
     "top10": 1.0,
-    "mrr": 0.9861,
+    "mrr": 0.9865,
     "recall10": 1.0
    },
    "caption": {
-    "n": 52,
-    "top1": 0.9615,
+    "n": 51,
+    "top1": 0.9608,
     "top3": 1.0,
     "top10": 1.0,
-    "mrr": 0.9808,
+    "mrr": 0.9804,
     "recall10": 1.0
    },
    "topic": {
@@ -106,20 +106,20 @@
     "recall10": 1.0
    },
    "paraphrase": {
-    "n": 36,
-    "top1": 0.9444,
-    "top3": 0.9722,
-    "top10": 0.9722,
-    "mrr": 0.9583,
-    "recall10": 0.9722
+    "n": 37,
+    "top1": 0.9459,
+    "top3": 0.973,
+    "top10": 0.973,
+    "mrr": 0.9595,
+    "recall10": 0.973
    },
    "caption": {
-    "n": 52,
-    "top1": 0.9231,
-    "top3": 0.9423,
-    "top10": 0.9423,
-    "mrr": 0.9327,
-    "recall10": 0.9423
+    "n": 51,
+    "top1": 0.9216,
+    "top3": 0.9412,
+    "top10": 0.9412,
+    "mrr": 0.9314,
+    "recall10": 0.9412
    },
    "topic": {
     "n": 14,
@@ -139,7 +139,7 @@
    },
    "none": {
     "n": 15,
-    "returned": 0.07
+    "returned": 0.0
    }
   }
  },
@@ -3406,6 +3406,7 @@
     "ranks": [
      null,
      null,
+     null,
      null
     ],
     "returned": 0
@@ -3414,7 +3415,8 @@
     "ranks": [
      1,
      2,
-     4
+     4,
+     3
     ],
     "returned": 65
    },
@@ -3422,7 +3424,8 @@
     "ranks": [
      1,
      2,
-     4
+     4,
+     3
     ],
     "returned": 4
    }
@@ -3453,7 +3456,7 @@
     "returned": 1
    }
   },
-  "how do I change a flat tyre on a car": {
+  "how do I renew my passport online": {
    "keyword": {
     "ranks": [],
     "returned": 0
@@ -3464,7 +3467,7 @@
    },
    "hybrid": {
     "ranks": [],
-    "returned": 1
+    "returned": 0
    }
   },
   "a recipe for sushi rice": {

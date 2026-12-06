@@ -1,7 +1,8 @@
 """Recorded model answers, replayed so the evals run without a provider.
 
 A cassette holds, for one model, the vector of every text that was embedded
-and the reply to every chat request. It answers in place of the provider's
+and the reply to every chat request, each keyed by the whole request that
+asked for it. It answers in place of the provider's
 HTTP client, so Horde's own request building and response parsing run
 unchanged. Given a live endpoint it forwards what it has not seen and records
 the answer; without one, an unseen request is a miss and the run is stale.
@@ -31,7 +32,7 @@ CACHE = Path(__file__).parent / ".cache"
 
 _RETRY_STATUS = (429, 502, 503)
 _RETRY_WAITS_SEC = (2.0, 8.0)
-_PREFETCH_BATCH = 32
+_BATCH_TEXTS = 32
 
 
 class StaleRecording(Exception):
@@ -55,8 +56,25 @@ def _key(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _vector_key(params: dict[str, Any], text: str) -> str:
+    """A vector's key: its text and everything else in the request (the model,
+    the encoding…), so a change to either is a request the recording lacks."""
+    return _key(json.dumps(params, sort_keys=True) + "\n" + text)
+
+
+_USAGE = ("prompt_tokens", "completion_tokens", "total_tokens", "cost")
+
+
+def _slim_usage(body: Any) -> dict[str, float]:
+    """What a reply cost: token counts and, where the provider says, dollars."""
+    usage = body.get("usage") if isinstance(body, dict) else None
+    if not isinstance(usage, dict):
+        return {}
+    return {k: usage[k] for k in _USAGE if isinstance(usage.get(k), (int, float))}
+
+
 def _slim_reply(status: int, body: Any) -> dict[str, Any]:
-    """The parts of a chat response Horde reads, without ids, usage or account data."""
+    """The parts of a chat response Horde reads, without ids or account data."""
     if not isinstance(body, dict):
         return {"status": status, "body": {}}
     if status >= 400:
@@ -104,11 +122,15 @@ class Cassette:
             else {}
         )
         self._used: set[str] = set()
+        self._expected: list[str] = []
         self._misses: list[str] = []
         self._failures: list[str] = []
         #: What the live calls of this run cost, when the provider reports it.
         self.cost_usd = 0.0
         self.tokens = 0
+        #: One entry per chat reply served in this run: what it cost and how
+        #: long the model took when it was recorded.
+        self.chat_log: list[dict[str, float]] = []
 
     def has_recording(self) -> bool:
         return bool(self._vectors or self._replies)
@@ -131,9 +153,9 @@ class Cassette:
             self.tokens += int(usage.get("total_tokens") or 0)
             self.cost_usd += float(usage.get("cost") or 0.0)
 
-    def _fetch(self, texts: list[str], payload: dict[str, Any]) -> httpx.Response:
+    def _fetch(self, texts: list[str], params: dict[str, Any]) -> httpx.Response:
         """Ask the live endpoint for the vectors of ``texts`` and keep them."""
-        resp = self._post("/embeddings", {**payload, "input": texts})
+        resp = self._post("/embeddings", {**params, "input": texts})
         body = resp.json() if resp.is_success else None
         rows = body.get("data") if isinstance(body, dict) else None
         if not isinstance(rows, list) or len(rows) != len(texts):
@@ -142,42 +164,54 @@ class Cassette:
         for text, row in zip(texts, rows, strict=True):
             # Stored (and answered) as float16: a live run then scores exactly
             # what its replay will.
-            self._vectors[_key(text)] = np.asarray(row["embedding"], np.float16)
+            vector = np.asarray(row["embedding"], np.float16)
+            self._vectors[_vector_key(params, text)] = vector
         self._count_usage(body)
         return resp
 
-    def prefetch(self, texts: Iterable[str]) -> None:
-        """With a live endpoint, fetch the vectors of ``texts`` in a few large
-        requests, so the run that follows need not ask for them one at a time.
+    def expect(self, texts: Iterable[str]) -> None:
+        """Name the texts the run is about to embed.
 
-        Only a shortcut: a text the run then sends differently is fetched when
-        it is asked for, and one it never sends is not saved.
+        With a live endpoint, those the recording lacks are fetched in a few
+        large requests when the run sends its first one (and with that
+        request's parameters), not one at a time. Only a shortcut: a text the
+        run sends differently is fetched when it is asked for, and one it never
+        sends is not saved.
         """
-        if self._live is None:
-            return
+        self._expected = [text for text in texts if text.strip()]
+
+    def _fetch_expected(self, params: dict[str, Any]) -> None:
+        expected, self._expected = self._expected, []
         missing = list(
             dict.fromkeys(
-                t for t in texts if t.strip() and _key(t) not in self._vectors
+                t for t in expected if _vector_key(params, t) not in self._vectors
             )
         )
-        for start in range(0, len(missing), _PREFETCH_BATCH):
-            batch = missing[start : start + _PREFETCH_BATCH]
-            if not self._fetch(batch, {"model": self.model}).is_success:
+        for start in range(0, len(missing), _BATCH_TEXTS):
+            batch = missing[start : start + _BATCH_TEXTS]
+            if not self._fetch(batch, params).is_success:
                 return
 
     def _embeddings(self, payload: dict[str, Any]) -> httpx.Response:
+        params = {k: v for k, v in payload.items() if k != "input"}
         raw = payload["input"]
         texts: list[str] = raw if isinstance(raw, list) else [raw]
-        missing = list(dict.fromkeys(t for t in texts if _key(t) not in self._vectors))
+        if self._live is not None and self._expected:
+            self._fetch_expected(params)
+        keys = [_vector_key(params, text) for text in texts]
+        missing = list(
+            dict.fromkeys(
+                t for t, k in zip(texts, keys, strict=True) if k not in self._vectors
+            )
+        )
         if missing and self._live is None:
             self._misses += missing
             return httpx.Response(503, json={"error": {"message": "not recorded"}})
         if missing:
-            resp = self._fetch(missing, payload)
+            resp = self._fetch(missing, params)
             if not resp.is_success:
                 self._failures.append(f"HTTP {resp.status_code}: {resp.text[:300]}")
                 return resp
-        keys = [_key(t) for t in texts]
         self._used.update(keys)
         data = [
             {"index": i, "embedding": self._vectors[k].astype(np.float64).tolist()}
@@ -192,14 +226,22 @@ class Cassette:
             self._misses.append(str(payload["messages"][-1].get("content", "")))
             return httpx.Response(503, json={"error": {"message": "not recorded"}})
         if reply is None:
+            started = time.monotonic()
             resp = self._post("/chat/completions", payload)
+            seconds = round(time.monotonic() - started, 2)
             try:
                 body = resp.json()
             except ValueError:
                 body = None
             self._count_usage(body)
-            reply = self._replies[key] = _slim_reply(resp.status_code, body)
+            reply = _slim_reply(resp.status_code, body)
+            reply |= {"usage": _slim_usage(body), "seconds": seconds}
+            self._replies[key] = reply
         self._used.add(key)
+        usage = reply.get("usage", {})
+        self.chat_log.append(
+            {"cost": usage.get("cost", 0.0), "seconds": reply.get("seconds", 0.0)}
+        )
         return httpx.Response(reply["status"], json=reply["body"])
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
@@ -214,6 +256,8 @@ class Cassette:
             return self._embeddings(payload)
         if path.endswith("/chat/completions"):
             return self._chat(payload)
+        # A request this cannot record or replay: not something to score past.
+        self._misses.append(f"{request.method} {path}")
         return httpx.Response(404, json={})
 
     @contextmanager
@@ -260,10 +304,12 @@ class Cassette:
 
     # -- storing -------------------------------------------------------------
 
-    def save(self) -> None:
-        """Write what the run used; answers it no longer asked for are dropped."""
-        vectors = {k: v for k, v in self._vectors.items() if k in self._used}
-        replies = {k: v for k, v in self._replies.items() if k in self._used}
+    def save(self, *, prune: bool = True) -> None:
+        """Write the recording. Answers the run did not ask for are dropped,
+        unless ``prune`` is off (a cache that serves runs with other settings)."""
+        keep = self._used if prune else self._vectors.keys() | self._replies.keys()
+        vectors = {k: v for k, v in self._vectors.items() if k in keep}
+        replies = {k: v for k, v in self._replies.items() if k in keep}
         self._embed_path.parent.mkdir(parents=True, exist_ok=True)
         if vectors:
             dim = len(next(iter(vectors.values())))

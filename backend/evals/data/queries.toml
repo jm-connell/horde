@@ -15,7 +15,7 @@ query = [
   { q = "my homemade loaf comes out heavy and gummy inside", kind = "paraphrase", expect = ["sourdough-dense"] },
   { q = "how do I do the poke test for proofing", kind = "caption", expect = ["sourdough-dense"] },
   { q = "sourdough starter from scratch", kind = "keyword", expect = ["sourdough-starter"] },
-  { q = "the jar stopped bubbling on day three, is it dead", kind = "caption", expect = ["sourdough-starter"] },
+  { q = "the jar stopped bubbling on day three, is it dead", kind = "paraphrase", expect = ["sourdough-starter"] },
   { q = "no knead bread", kind = "keyword", expect = ["no-knead-bread"] },
   { q = "simple loaf for a beginner baked in a lidded pot", kind = "paraphrase", expect = ["no-knead-bread"] },
   { q = "72 hour pizza dough", kind = "keyword", expect = ["pizza-dough-72h"] },
@@ -187,11 +187,11 @@ query = [
   { q = "tips for shooting better video", kind = "topic", expect = ["drone-cinematic", "interview-lighting", "resolve-color-grading"] },
   { q = "woodworking projects for the workshop", kind = "topic", expect = ["end-grain-board", "hand-cut-dovetails", "workbench-2x4", "french-cleat-wall"] },
   { q = "fixing things around the house", kind = "topic", expect = ["leaky-faucet", "drywall-patch"] },
-  { q = "videos about space and astronomy", kind = "topic", expect = ["webb-telescope", "black-holes", "apollo-1202"] },
+  { q = "videos about space and astronomy", kind = "topic", expect = ["webb-telescope", "black-holes", "apollo-1202", "milky-way-settings"] },
   { q = "playing and making music", kind = "topic", expect = ["pedalboard-order", "piano-adult", "synth-subtractive"] },
 
   # --- nothing in the library answers these ----------------------------------
-  { q = "how do I change a flat tyre on a car", kind = "none" },
+  { q = "how do I renew my passport online", kind = "none" },
   { q = "a recipe for sushi rice", kind = "none" },
   { q = "upgrading a kubernetes cluster without downtime", kind = "none" },
   { q = "how to conjugate spanish verbs in the past tense", kind = "none" },

@@ -43,7 +43,12 @@ def differences(old: Any, new: Any, where: str = "") -> list[str]:
             else:
                 out += differences(old[key], new[key], at)
         return out
-    return [] if old == new else [f"{where}: {old} → {new}"]
+    return [] if old == new else [f"{where}: {_short(old)} → {_short(new)}"]
+
+
+def _short(value: Any) -> str:
+    text = str(value)
+    return text if len(text) <= 120 else text[:117] + "…"
 
 
 def _pct(value: float) -> str:
@@ -144,7 +149,8 @@ def _summary_table(results: list[dict[str, Any]]) -> list[str]:
         "",
         f"Over {n} videos whose captions have a list of facts a summary must "
         "state, and of wordings it must not use (the sponsor, a claim the "
-        "captions refute).",
+        "captions refute). Cost and time are what the provider reported and "
+        "took when the summaries were recorded.",
         "",
     ]
     return lines + _table(
@@ -155,6 +161,8 @@ def _summary_table(results: list[dict[str, Any]]) -> list[str]:
             "No sponsor or refuted claim",
             "Length in range",
             "Opens with the substance",
+            "Cost of 1,000 summaries",
+            "Seconds each (median)",
         ],
         [
             [f"`{result['model']}`", result["length"]]
@@ -162,9 +170,16 @@ def _summary_table(results: list[dict[str, Any]]) -> list[str]:
                 _pct(result["metrics"][k])
                 for k in ("coverage", "clean", "length_ok", "opening_ok")
             ]
+            + _usage_cells(result["usage"])
             for result in results
         ],
     )
+
+
+def _usage_cells(usage: dict[str, Any]) -> list[str]:
+    # Only some providers say what a request cost.
+    cost = f"${usage['usd_per_1000']:.2f}" if usage["usd_per_1000"] else ""
+    return [cost, str(usage["median_seconds"])]
 
 
 def render(results: list[dict[str, Any]]) -> str:

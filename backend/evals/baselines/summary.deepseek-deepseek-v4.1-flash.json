@@ -5,77 +5,103 @@
  "length": "short",
  "metrics": {
   "n": 8,
-  "coverage": 0.9792,
+  "coverage": 1.0,
   "clean": 1.0,
   "length_ok": 1.0,
   "opening_ok": 1.0
  },
+ "usage": {
+  "usd_per_1000": 0.177,
+  "median_seconds": 1.1
+ },
  "videos": {
   "tonkotsu-ramen": {
-   "coverage": 0.8333,
-   "missing": [
-    "rolling boil"
-   ],
+   "coverage": 1.0,
+   "missing": [],
    "avoid": [],
-   "words": 94,
+   "words": 107,
    "length_ok": true,
-   "opening_ok": true
+   "opening_ok": true,
+   "text": "Noodle Lab spends an entire Sunday making tonkotsu ramen, starting with three kilos of pork trotters and neck bones. The bones get blanched for ten minutes, scrubbed clean, then boiled hard — not simmered — for twelve hours, since the agitation emulsifies fat and collagen into that milky white broth. Around hour six the trotters collapse and the liquid turns cream-coloured.\n\nAlongside it: a tare of soy, mirin, kombu and bonito; rolled chashu braised two hours in soy, sake and sugar; and a garlic-lard aroma oil. Three kilos of bones yield roughly two litres. Verdict: worth it once, but a pressure cooker gets close in two hours.",
+   "cost": 0.000192,
+   "seconds": 1.18
   },
   "cold-shower-month": {
    "coverage": 1.0,
    "missing": [],
    "avoid": [],
-   "words": 99,
+   "words": 103,
    "length_ok": true,
-   "opening_ok": true
+   "opening_ok": true,
+   "text": "Daily Experiments took a completely cold shower every morning for 30 days, tracking weight, sleep, resting heart rate, and a mood score out of ten. Week one was miserable at 30 seconds; by week three he held three minutes. The fat-burning claim failed: he started at 81.4 kg and finished at 81.2 kg, and his resting heart rate didn't change. He caught a cold in week three, so immunity stayed unproven. What did shift was mood in the first hour, averaging five rising to seven, plus alertness within a minute of getting out. He'll keep a 30-second cold finish to a warm shower.",
+   "cost": 0.000101,
+   "seconds": 1.0
   },
   "piano-adult": {
    "coverage": 1.0,
    "missing": [],
    "avoid": [],
-   "words": 102,
+   "words": 108,
    "length_ok": true,
-   "opening_ok": true
+   "opening_ok": true,
+   "text": "Late Starter documents 365 days of learning piano from scratch at 35, with monthly recordings tracking real progress. The first three months were self-taught: 20–30 minutes daily using a microphone-based app that awards stars plus a beginner method book. By month four, wrist ache led to a teacher who fixed dropped wrists, raised shoulders, and locked-arm finger pressing in three posture-focused lessons. Since then, biweekly lessons and a new practice method — slow metronome work on the hardest two bars until clean three times — replaced restarting from the top. Month seven brought a five-week plateau, broken by revisiting month-two recordings. Satie's first Gymnopédie arrived in month nine.",
+   "cost": 0.000105,
+   "seconds": 1.22
   },
   "podcast-ep47": {
    "coverage": 1.0,
    "missing": [],
    "avoid": [],
-   "words": 94,
+   "words": 91,
    "length_ok": true,
-   "opening_ok": true
+   "opening_ok": true,
+   "text": "A solo episode of The Long Walk Podcast walking through three changes made this year. First, sleep: a fixed 6:30 wake time every day, morning outdoor light, and an 18°C bedroom. Second, caffeine timing — none after noon, since caffeine's five-to-six-hour half-life quietly cuts deep sleep. Third, Hannah Okafor's book The Quiet Ledger, whose two-week attention log revealed only about ninety minutes of real focus daily; moving the phone to another room roughly doubled it. A bonus: a ten-to-fifteen-minute post-dinner walk flattened glucose spikes. Listener questions cover naps and sleep trackers.",
+   "cost": 0.000353,
+   "seconds": 1.03
   },
   "truenas-zfs": {
    "coverage": 1.0,
    "missing": [],
    "avoid": [],
-   "words": 116,
+   "words": 104,
    "length_ok": true,
-   "opening_ok": true
+   "opening_ok": true,
+   "text": "Rack Mounted weighs three mirrored pairs against one RAIDZ2 group across six 8TB drives. Mirrors give 24TB usable and a five-hour resilver; RAIDZ2 gives 32TB usable but a test resilver took just under nineteen hours with all five surviving drives working flat out. Mirrors win on random reads and two-drive-at-a-time growth. He picked RAIDZ2 for backups and media, since big sequential files favor space and two-drive redundancy. Before loading data he burned in every drive with a full write/read pass and long SMART test — four days — and one drive failed on day three. He also covers ECC, monthly scrubs, and hourly/daily snapshots.",
+   "cost": 0.000132,
+   "seconds": 0.75
   },
   "tiny-interpreter": {
    "coverage": 1.0,
    "missing": [],
    "avoid": [],
-   "words": 86,
+   "words": 104,
    "length_ok": true,
-   "opening_ok": true
+   "opening_ok": true,
+   "text": "Compile Time spent a weekend building Pebble, a small language with numbers, strings, variables, if/while, and functions, in about 900 lines with no parser generators or libraries. The lexer turns text into tokens, tracking line numbers for error messages. The parser builds an abstract syntax tree via recursive descent, where precedence comes from which function calls which — a wrong call order made 2 + 3 * 4 equal 20 instead of 14. A tree-walking interpreter evaluates nodes directly, with chained environments handling variables and closures. Pebble ran recursive Fibonacci about 60x slower than Python, so next up is bytecode and a stack VM.",
+   "cost": 0.000126,
+   "seconds": 1.04
   },
   "apollo-1202": {
    "coverage": 1.0,
    "missing": [],
    "avoid": [],
-   "words": 115,
+   "words": 107,
    "length_ok": true,
-   "opening_ok": true
+   "opening_ok": true,
+   "text": "On 20 July 1969, four minutes before touchdown, Eagle's computer flashed a 1202 program alarm nobody in the cockpit or Mission Control recognised. Old Stones explains the cause: the rendezvous radar, left powered as an abort precaution, flooded the tiny Apollo Guidance Computer with thousands of interrupts a second, stealing roughly 15 percent of its capacity. MIT's software, led by Margaret Hamilton, was built to shed low-priority jobs and restart in a fraction of a second rather than crash. Guidance officer Steve Bales, backed by Jack Garman's handwritten alarm-code sheet, called \"go.\" The alarm recurred four times; Armstrong then flew manually past boulders to a safe landing.",
+   "cost": 0.000123,
+   "seconds": 1.14
   },
   "table-saw-kickback": {
    "coverage": 1.0,
    "missing": [],
    "avoid": [],
-   "words": 103,
+   "words": 110,
    "length_ok": true,
-   "opening_ok": true
+   "opening_ok": true,
+   "text": "Fix It Saturday recounts a table saw kickback that left a bruise under the ribs and an evening in the emergency room. Ripping a metre-long oak board, he'd removed the riving knife the day before and never replaced it; the cut closed, the blade grabbed the wood, and the saw threw it. Ten centimetres higher, the doctor said, would have been a different conversation. He was using a push stick — fingers would have meant the blade. He lays out five rules: riving knife stays on, push stick for narrow stock, stand off to the side, never cut freehand, and add a featherboard. His pre-cut routine: knife, guard, stick, stance.",
+   "cost": 0.00028,
+   "seconds": 1.24
   }
  }
 }

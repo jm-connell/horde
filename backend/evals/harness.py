@@ -141,7 +141,7 @@ def evaluate_search(
     golden = {row_id: gold_id for gold_id, row_id in ids.items()}
     records: dict[str, dict[str, dict[str, Any]]] = {}
     with cassette.serving():
-        cassette.prefetch(_texts(session, dataset, ids.values()))
+        cassette.expect(_texts(session, dataset, ids.values()))
         for row_id in ids.values():
             if not embeddings.embed_video(session, row_id):
                 raise RuntimeError("no embedding provider is configured")
@@ -164,10 +164,17 @@ def evaluate_search(
 
 
 def evaluate_summaries(
-    session: Session, dataset: Dataset, cassette: Cassette, base_url: str
+    session: Session,
+    dataset: Dataset,
+    cassette: Cassette,
+    base_url: str,
+    summary_length: str | None = None,
 ) -> dict[str, Any]:
-    """Summarise every golden video that has a summary key with the cassette's model."""
+    """Summarise every golden video that has a summary key with the cassette's
+    model, at ``summary_length`` (default: the app's default length)."""
     _use_model(base_url, chat_model=cassette.model)
+    if summary_length:
+        app_settings.save({"ai": {"summary_length": summary_length}})
     keyed = [video for video in dataset.videos if video.summary]
     ids = seed(session, keyed)
     length = ai_text.normalize_summary_length(
@@ -180,6 +187,7 @@ def evaluate_summaries(
             video = session.get(Video, ids[gold.id])
             if video is None or gold.summary is None:
                 raise RuntimeError(f"{gold.id} was not seeded")
+            asked = len(cassette.chat_log)
             try:
                 text = tasks.generate_summary(video).text
             except tasks.SummarizeError as exc:
@@ -187,25 +195,37 @@ def evaluate_summaries(
                     raise
                 # The model returned nothing usable: a bad summary, scored as one.
                 text = ""
+            replies = cassette.chat_log[asked:]
             records[gold.id] = metrics.summary_record(
                 text,
                 gold.summary,
                 words=ai_text.count_words(text),
                 min_words=min_words,
                 max_words=max_words,
-            )
+            ) | {
+                # As recorded: a summary can take more than one request.
+                "cost": round(sum(r["cost"] for r in replies), 6),
+                "seconds": round(sum(r["seconds"] for r in replies), 2),
+            }
     return {
         "kind": "summary",
         "model": cassette.model,
         "base_url": base_url,
         "length": length,
         "metrics": metrics.summary_metrics(list(records.values())),
+        "usage": metrics.summary_usage(list(records.values())),
         "videos": records,
     }
 
 
 def evaluate(
-    kind: str, session: Session, dataset: Dataset, cassette: Cassette, base_url: str
+    kind: str,
+    session: Session,
+    dataset: Dataset,
+    cassette: Cassette,
+    base_url: str,
+    summary_length: str | None = None,
 ) -> dict[str, Any]:
-    run = evaluate_search if kind == "search" else evaluate_summaries
-    return run(session, dataset, cassette, base_url)
+    if kind == "search":
+        return evaluate_search(session, dataset, cassette, base_url)
+    return evaluate_summaries(session, dataset, cassette, base_url, summary_length)

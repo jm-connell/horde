@@ -110,10 +110,10 @@ I've had a lot of comments over the years saying the safety talk is boring. Fine
 
 [video.summary]
 facts = [
-  ["kickback", "kicked back", "kick back"],
+  ["kickback*", "kicked back", "kick* back"],
   ["riving knife"],
-  ["push stick", "push block"],
+  ["push stick*", "push block*"],
   ["behind the blade", "to one side", "to the side", "out of line", "out of the line"],
-  ["emergency room", "hospital", " ER"],
+  ["emergency room", "hospital", "ER", "A&E"],
 ]
 avoid = ["Oakline", "cordless drill"]
