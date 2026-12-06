@@ -950,6 +950,30 @@ def test_only_gated_evals_are_recorded():
         cli._targets(_args(tasks="help", assistant_models="a"), gated=True)
 
 
+def test_recording_with_no_model_named_keeps_to_the_evals_listed():
+    baselines = {
+        ("tags", "m"): {"kind": "tags", "model": "m", "base_url": BASE_URL},
+        ("ask", "a"): {"kind": "ask", "model": "a", "base_url": BASE_URL},
+    }
+    every = cli._to_record(_args(), baselines)
+    assert [(kind, model) for kind, model, _setup in every] == [
+        ("tags", "m"),
+        ("ask", "a"),
+    ]
+    # Not every baseline: that would ask (and pay) for the others as well.
+    listed = cli._to_record(_args(tasks="tags"), baselines)
+    assert [(kind, model) for kind, model, _setup in listed] == [("tags", "m")]
+
+
+@pytest.mark.parametrize("runs", ["0", "-1"])
+def test_a_comparison_runs_at_least_once(runs, capsys):
+    with pytest.raises(SystemExit):
+        cli.main(
+            ["compare", "--tasks", "ask", "--assistant-models", "a", "--runs", runs]
+        )
+    assert "must be 1 or more" in capsys.readouterr().err
+
+
 def test_every_eval_has_a_section_in_the_report():
     assert set(report._SECTIONS) == set(tasks.TASKS)
 

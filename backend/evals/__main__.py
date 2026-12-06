@@ -166,21 +166,32 @@ def _setup(args: argparse.Namespace) -> Setup:
     )
 
 
-def record(args: argparse.Namespace) -> int:
-    """Ask the live provider for what the recordings lack; rewrite the baselines."""
-    baselines = {(b["kind"], b["model"]): b for b in report.load_baselines()}
-    targets = [
+def _to_record(
+    args: argparse.Namespace, baselines: dict[tuple[str, str], dict[str, Any]]
+) -> list[tuple[str, str, Setup]]:
+    """What ``record`` runs: the models named or, with none named, every
+    model that has a baseline, of the evals ``--tasks`` lists when it lists
+    any."""
+    named = [
         (kind, model, tasks.narrowed(kind, _setup(args)))
         for kind, model in _targets(args, gated=True)
     ]
-    if not targets:
-        targets = [
-            (kind, model, tasks.setup_of(old))
-            for (kind, model), old in baselines.items()
-        ]
+    if named:
+        return named
+    only = _listed(args.tasks)
+    return [
+        (kind, model, tasks.setup_of(old))
+        for (kind, model), old in baselines.items()
+        if not only or kind in only
+    ]
+
+
+def record(args: argparse.Namespace) -> int:
+    """Ask the live provider for what the recordings lack; rewrite the baselines."""
+    baselines = {(b["kind"], b["model"]): b for b in report.load_baselines()}
     status = 0
     results = []
-    for kind, model, setup in targets:
+    for kind, model, setup in _to_record(args, baselines):
         try:
             result, deck = _run(kind, model, setup, recorded(kind, model), live=True)
         except (httpx.HTTPError, RuntimeError) as exc:
@@ -248,6 +259,13 @@ def compare(args: argparse.Namespace) -> int:
     return status
 
 
+def _count(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return number
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m evals",
@@ -264,7 +282,8 @@ def main(argv: list[str] | None = None) -> int:
     cmd = commands.add_parser(
         "record",
         help=record.__doc__,
-        epilog="With no model named, every model that has a baseline is re-recorded.",
+        epilog="With no model named, every model that has a baseline is "
+        "re-recorded (of the evals --tasks lists, when it lists any).",
     )
     cmd.set_defaults(run=record)
 
@@ -276,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     compare_cmd.add_argument(
         "--runs",
-        type=int,
+        type=_count,
         default=1,
         metavar="N",
         help="ask every Ask question, and for the library's categories, N times: "
