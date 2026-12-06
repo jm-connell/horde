@@ -80,8 +80,8 @@ from .services import desktop_status, ffmpeg_progress
 from .services.ai.worker import recover_ai_jobs
 from .services.auth.accounts import AuthUser
 from .services.backup import media_restore
+from .services.backup import schedule as backup_schedule
 from .services.backup.archive import remove_stale_snapshots
-from .services.backup.nightly import create_backup_worker
 from .services.backup.restore import apply_pending, finish_pending, undo_swapped
 from .services.channel_catalog import recover_catalog_jobs
 from .services.downloads.staging import gc_orphaned_device_dirs
@@ -237,9 +237,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     registry.start(ctx.sidecars.create_worker())
     job_metadata.rehydrate_pending()
     registry.start(compat_rendition.create_probe_backfill_worker())
-    backup_worker = create_backup_worker(ctx.engine)
-    if backup_worker is not None:
-        registry.start(backup_worker)
+    registry.start(backup_schedule.create_worker(ctx))
     media_restore_worker = media_restore.create_worker(ctx)
     if media_restore_worker is not None:
         registry.start(media_restore_worker)

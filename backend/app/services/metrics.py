@@ -29,7 +29,8 @@ from ..models import (
     JobStatus,
     Video,
 )
-from .backup import nightly as backup
+from . import app_settings
+from .backup import schedule as backup_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -168,10 +169,14 @@ def render_metrics(app: FastAPI, engine: Engine) -> str:
                 ({"file": "wal"}, _file_size(db_path.with_name(db_path.name + "-wal"))),
             ],
         )
-    latest = backup.latest_nightly(engine)
+    try:
+        latest = backup_schedule.newest_archive(get_paths())
+    except app_settings.SettingsError:
+        logger.debug("backup settings unavailable for metrics", exc_info=True)
+        latest = None
     out.metric(
         "horde_last_backup_timestamp_seconds",
-        "Modification time of the newest nightly backup (0 when there is none).",
+        "Modification time of the newest scheduled backup (0 when there is none).",
         "gauge",
         [({}, int(latest.stat().st_mtime) if latest is not None else 0)],
     )

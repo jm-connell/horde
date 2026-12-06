@@ -54,7 +54,7 @@ SQLite's write-ahead log needs shared memory and file locks that network filesys
 | `horde_library_videos` | gauge | Videos in the library. |
 | `horde_worker_up{worker}` | gauge | `1` when the background worker is running (or finished its one-shot job). |
 | `horde_db_size_bytes{file}` | gauge | Size of `horde.db` and its `-wal` file. |
-| `horde_last_backup_timestamp_seconds` | gauge | Time of the newest [nightly backup](backup-restore.md#nightly); `0` when there is none. |
+| `horde_last_backup_timestamp_seconds` | gauge | Modification time of the newest [scheduled backup](backup-restore.md) in the backup folder; `0` when there is none. |
 | `horde_disk_bytes{volume,kind}` | gauge | Free and total bytes of the downloads and data volumes. |
 | `horde_http_requests_total{status_class}` | counter | Responses by `2xx`, `4xx`, ... since start. |
 | `horde_http_request_seconds_total` | counter | Total request handling time since start. |

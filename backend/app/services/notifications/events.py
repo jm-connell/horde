@@ -19,6 +19,7 @@ UPDATE_FAILED = "update_failed"
 CHANNEL_LIVE = "channel_live"
 LOGIN_FAILURES = "login_failures"
 NEW_DEVICE_SIGN_IN = "new_device_sign_in"
+BACKUP_FAILED = "backup_failed"
 
 #: ``download_completed``: only count jobs Horde queued by itself (channel
 #: auto-download, subscribed playlists), not ones somebody watched happen.
@@ -87,6 +88,12 @@ EVENTS: tuple[EventSpec, ...] = (
         UPDATE_FAILED,
         "Update failed",
         "The Update now button failed or was rolled back.",
+        default=True,
+    ),
+    EventSpec(
+        BACKUP_FAILED,
+        "Backup failed",
+        "A scheduled backup, or Back up now, could not be written.",
         default=True,
     ),
     EventSpec(

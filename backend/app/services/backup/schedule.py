@@ -1,0 +1,390 @@
+"""Scheduled backups to a folder (Settings → System → Backup).
+
+These replace the nightly database copy. A run writes a whole backup archive
+(``services/backup/archive.py``) to ``horde-backup-….zip.part`` in the chosen
+folder, renames it, and keeps the newest ``keep``. In a video mode the archive
+lists its files and they are kept in the ``media/`` mirror beside it
+(``mirror.py``). Old ``horde-nightly-*.db`` files are left alone, and the migration
+runner's ``horde-pre-*.db`` copies are its own.
+
+The settings live in ``app_settings.json`` under ``backup``. Until an admin saves
+them, ``HORDE_BACKUP_ENABLED`` / ``HORDE_BACKUP_HOUR`` / ``HORDE_BACKUP_KEEP`` and
+``DATA_DIR/backups`` give the defaults, so an install that never opens the page
+keeps backing up its data daily. The general settings API never returns this
+block: it holds the backup passphrase.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import tempfile
+import threading
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, Literal, cast
+
+from ...context import AppContext, Paths
+from .. import activity, app_settings
+from ..fsutil import is_within
+from ..notifications.events import BACKUP_FAILED
+from ..workers import BackgroundWorker
+from .archive import (
+    MEDIA_MODES,
+    BackupCancelled,
+    MediaMode,
+    archive_name,
+    write_archive,
+)
+from .mirror import ARCHIVE_GLOB, PART_SUFFIX, list_archives, prune, sync_mirror
+from .restore import prune_previous
+from .state import BackupRunResult
+
+logger = logging.getLogger(__name__)
+
+__all__ = [
+    "BackupBusy",
+    "BackupDirError",
+    "BackupSettings",
+    "backup_due",
+    "create_worker",
+    "last_success",
+    "load_settings",
+    "newest_archive",
+    "run_backup",
+    "save_settings",
+]
+
+Frequency = Literal["daily", "weekly"]
+FREQUENCIES: tuple[Frequency, ...] = ("daily", "weekly")
+SETTINGS_KEY = "backup"
+WORKER_NAME = "nightly-backup"
+DEFAULT_HOUR = 4
+DEFAULT_KEEP = 7
+MAX_KEEP = 3650
+WEEK_DAYS = 7
+CHECK_INTERVAL_SEC = 60.0
+#: Let startup settle (migrations, first scan) before the first check.
+STARTUP_DELAY_SEC = 120.0
+#: After a failed run (disk full, share gone) wait before trying again.
+RETRY_AFTER_FAILURE_SEC = 3600.0
+
+_NAME_TIME = re.compile(r"^horde-backup-(\d{8}-\d{6})")
+
+
+class BackupDirError(ValueError):
+    """The backup folder can't be used; the message says why."""
+
+
+class BackupBusy(RuntimeError):
+    """A backup is already running."""
+
+
+@dataclass(frozen=True)
+class BackupSettings:
+    enabled: bool
+    #: The folder backups are written to (absolute).
+    dir: str
+    #: "weekly" means 7 days after the last successful backup.
+    frequency: Frequency
+    #: Local hour (0-23) after which a due backup runs.
+    hour: int
+    keep: int
+    media: MediaMode
+    #: Empty: backups are not encrypted.
+    passphrase: str = field(repr=False)
+
+
+def _env_flag(name: str, *, default: bool) -> bool:
+    raw = os.environ.get(name, "").strip().lower()
+    if not raw:
+        return default
+    if raw in {"0", "false", "no", "off"}:
+        return False
+    if raw in {"1", "true", "yes", "on"}:
+        return True
+    logger.warning("ignoring %s=%r: use 1 or 0", name, raw)
+    return default
+
+
+def _env_int(name: str, default: int, *, minimum: int, maximum: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        logger.warning("ignoring %s=%r: not a whole number", name, raw)
+        return default
+    return min(max(value, minimum), maximum)
+
+
+def _defaults(paths: Paths) -> BackupSettings:
+    return BackupSettings(
+        enabled=_env_flag("HORDE_BACKUP_ENABLED", default=True),
+        dir=str(paths.data / "backups"),
+        frequency="daily",
+        hour=_env_int("HORDE_BACKUP_HOUR", DEFAULT_HOUR, minimum=0, maximum=23),
+        keep=_env_int("HORDE_BACKUP_KEEP", DEFAULT_KEEP, minimum=1, maximum=MAX_KEEP),
+        media="none",
+        passphrase="",
+    )
+
+
+def _int_in(value: Any, default: int, lo: int, hi: int) -> int:
+    if isinstance(value, bool):
+        return default
+    try:
+        return min(max(int(value), lo), hi)
+    except TypeError, ValueError:
+        return default
+
+
+def _merged(raw: dict[str, Any], defaults: BackupSettings) -> BackupSettings:
+    folder = raw.get("dir")
+    frequency = raw.get("frequency")
+    media = raw.get("media")
+    passphrase = raw.get("passphrase")
+    return BackupSettings(
+        enabled=bool(raw.get("enabled", defaults.enabled)),
+        dir=folder.strip()
+        if isinstance(folder, str) and folder.strip()
+        else defaults.dir,
+        frequency=cast(Frequency, frequency)
+        if frequency in FREQUENCIES
+        else defaults.frequency,
+        hour=_int_in(raw.get("hour"), defaults.hour, 0, 23),
+        keep=_int_in(raw.get("keep"), defaults.keep, 1, MAX_KEEP),
+        media=cast(MediaMode, media) if media in MEDIA_MODES else defaults.media,
+        passphrase=passphrase if isinstance(passphrase, str) else "",
+    )
+
+
+def load_settings(paths: Paths) -> BackupSettings:
+    stored = app_settings.load().get(SETTINGS_KEY)
+    return _merged(stored if isinstance(stored, dict) else {}, _defaults(paths))
+
+
+def check_dir(paths: Paths, folder: str) -> Path:
+    """``folder`` resolved, once Horde has written a file there; else
+    ``BackupDirError`` with the reason."""
+    path = Path(folder)
+    if not path.is_absolute():
+        raise BackupDirError("Use a full path to the folder, starting with /.")
+    resolved = path.resolve()
+    if is_within(resolved, paths.downloads.resolve()):
+        raise BackupDirError(
+            "Choose a folder outside the library folder: Horde would import the "
+            "backup's copies of your videos as new videos."
+        )
+    try:
+        resolved.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=resolved, prefix=".horde-write-test-"):
+            pass
+    except OSError as exc:
+        raise BackupDirError(
+            f"Horde can't write to {folder}: {exc.strerror or exc}."
+        ) from exc
+    return resolved
+
+
+def save_settings(paths: Paths, update: BackupSettings) -> BackupSettings:
+    """Store ``update`` (values out of range are clamped). The folder must be
+    writable: ``BackupDirError`` otherwise, and nothing is saved."""
+    settings = _merged(asdict(update), _defaults(paths))
+    check_dir(paths, settings.dir)
+    app_settings.save({SETTINGS_KEY: asdict(settings)})
+    return settings
+
+
+def _archive_time(path: Path) -> datetime:
+    found = _NAME_TIME.match(path.name)
+    if found is not None:
+        try:
+            return datetime.strptime(found.group(1), "%Y%m%d-%H%M%S").astimezone()
+        except ValueError:
+            logger.debug("unexpected backup name %s", path.name, exc_info=True)
+    return datetime.fromtimestamp(path.stat().st_mtime).astimezone()
+
+
+def newest_archive(paths: Paths) -> Path | None:
+    """The newest backup in the configured folder."""
+    folder = Path(load_settings(paths).dir)
+    if not folder.is_dir():
+        return None
+    archives = list_archives(folder)
+    return archives[-1] if archives else None
+
+
+def last_success(settings: BackupSettings) -> datetime | None:
+    """When the newest backup in the folder was started (from its name)."""
+    folder = Path(settings.dir)
+    if not folder.is_dir():
+        return None
+    archives = list_archives(folder)
+    return _archive_time(archives[-1]) if archives else None
+
+
+def backup_due(
+    settings: BackupSettings, last_ok: datetime | None, now: datetime
+) -> bool:
+    """True once ``settings.hour`` has passed on a day a backup is due."""
+    if not settings.enabled or now.hour < settings.hour:
+        return False
+    if last_ok is None:
+        return True
+    days = (now.date() - last_ok.astimezone(now.tzinfo).date()).days
+    return days >= (WEEK_DAYS if settings.frequency == "weekly" else 1)
+
+
+def _describe(exc: BaseException) -> str:
+    if isinstance(exc, OSError) and exc.strerror:
+        return f"{exc.strerror} ({exc.filename})" if exc.filename else exc.strerror
+    return str(exc) or type(exc).__name__
+
+
+def _write_backup(
+    ctx: AppContext, settings: BackupSettings, when: datetime, stop: threading.Event
+) -> Path:
+    folder = Path(settings.dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    # A crash mid-run leaves a .part behind (possibly from an earlier day).
+    for stale in folder.glob(ARCHIVE_GLOB + PART_SUFFIX):
+        stale.unlink(missing_ok=True)
+    name = archive_name(settings.media, when)
+    target = folder / name
+    part = folder / (name + PART_SUFFIX)
+    try:
+        with part.open("wb") as out:
+            manifest = write_archive(
+                out,
+                engine=ctx.engine,
+                paths=ctx.paths,
+                mode=settings.media,
+                passphrase=settings.passphrase or None,
+                media_in_archive=False,
+                cancel=stop,
+            )
+        # The files the manifest lists, from the same snapshot: copied before the
+        # archive gets its final name, so a kept archive never lists a file the
+        # mirror lacks.
+        if manifest.media:
+            sync_mirror(folder, manifest.media, ctx.paths.downloads, stop)
+        os.replace(part, target)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+    try:
+        prune(folder, settings.keep)
+    except OSError:
+        logger.exception("could not remove old backups from %s", folder)
+    return target
+
+
+def run_backup(
+    ctx: AppContext,
+    *,
+    reason: Literal["scheduled", "manual"],
+    now: datetime | None = None,
+    stop: threading.Event | None = None,
+) -> BackupRunResult:
+    """Write one backup with the saved settings. ``BackupBusy`` when one runs."""
+    state = ctx.backup
+    if not state.lock.acquire(blocking=False):
+        raise BackupBusy
+    try:
+        state.running = reason
+        when = now or datetime.now().astimezone()
+        task = activity.start(
+            "backup",
+            "Backing up",
+            reason="Scheduled backup" if reason == "scheduled" else "Back up now",
+        )
+        folder: str | None = None
+        try:
+            settings = load_settings(ctx.paths)
+            folder = settings.dir
+            target = _write_backup(
+                ctx, settings, when, stop if stop is not None else ctx.shutdown_event
+            )
+        except BackupCancelled:
+            result = BackupRunResult(
+                at=when,
+                ok=False,
+                path=None,
+                size=None,
+                error="The backup was stopped before it finished.",
+            )
+            task.finish("cancelled")
+        except Exception as exc:
+            logger.exception("backup to %s failed", folder)
+            error = _describe(exc)
+            result = BackupRunResult(
+                at=when, ok=False, path=None, size=None, error=error
+            )
+            ctx.notifier.emit(
+                BACKUP_FAILED, {"error": error, "dir": folder, "reason": reason}
+            )
+            task.finish("failed", error=error)
+        else:
+            size = target.stat().st_size
+            result = BackupRunResult(
+                at=when, ok=True, path=str(target), size=size, error=None
+            )
+            logger.info("backup written to %s (%d bytes)", target, size)
+            task.finish("completed", detail=target.name)
+        state.last = result
+        return result
+    finally:
+        state.running = None
+        state.lock.release()
+
+
+def create_worker(
+    ctx: AppContext,
+    *,
+    clock: Callable[[], datetime] = lambda: datetime.now().astimezone(),
+    startup_delay: float = STARTUP_DELAY_SEC,
+    interval: float = CHECK_INTERVAL_SEC,
+    retry_after: float = RETRY_AFTER_FAILURE_SEC,
+) -> BackgroundWorker:
+    """Runs a backup when one is due, and once a day removes the data a restore
+    replaced (``prune_previous``). Always registered: the schedule can be turned
+    on from Settings while Horde runs."""
+
+    def loop(worker: BackgroundWorker) -> None:
+        if worker.sleep(startup_delay):
+            return
+        pruned_on: date | None = None
+        while True:
+            now = clock()
+            pause = interval
+            if pruned_on != now.date():
+                pruned_on = now.date()
+                try:
+                    prune_previous(ctx.paths, now)
+                except Exception:
+                    logger.exception("removing the data a restore replaced failed")
+            try:
+                settings = load_settings(ctx.paths)
+                due = backup_due(settings, last_success(settings), now)
+            except Exception:
+                logger.exception("could not check whether a backup is due")
+                due = False
+            if due:
+                try:
+                    result = run_backup(
+                        ctx, reason="scheduled", now=now, stop=worker.stop_event
+                    )
+                except BackupBusy:
+                    logger.info("a backup is already running; checking again later")
+                else:
+                    if not result.ok:
+                        pause = retry_after
+            if worker.sleep(pause):
+                return
+
+    return BackgroundWorker(WORKER_NAME, loop)
