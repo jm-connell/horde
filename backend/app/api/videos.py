@@ -11,7 +11,7 @@ from sqlmodel import Session, col, select
 from ..auth import current_user, require_admin, require_permission
 from ..context import AppContext, get_ctx, get_session
 from ..errors import CodedHTTPException
-from ..models import DownloadJob, JobStatus, Video, require_id
+from ..models import Video, require_id
 from ..parental_guard import video_guard
 from ..response_schemas import (
     TagPage,
@@ -42,6 +42,7 @@ from ..services import (
 )
 from ..services import next_part as next_part_svc
 from ..services.auth.accounts import AuthUser
+from ..services.backup.report import new_replace_job
 from ..services.channel_catalog import skips
 from ..services.discovery.other_interests import Viewer
 from ..services.downloads import jobs as download_jobs
@@ -702,25 +703,18 @@ def redownload_video(
     video = session.get(Video, video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
-    source_url = effective_source_url(video)
-    if not source_url:
+    if not effective_source_url(video):
         raise HTTPException(status_code=400, detail="No source URL for this video")
 
     # Keep existing media until the replacement download completes so playback
     # stays available if the job fails. Old files are removed in _complete_download.
-    job = DownloadJob(
-        url=source_url,
+    job = new_replace_job(
+        video,
         quality_preset=payload.quality_preset,
-        status=JobStatus.queued,
-        title=video.title,
-        channel=video.channel,
-        title_override=video.title,
-        channel_override=video.channel,
         normalize_volume=payload.normalize_volume,
         video_codec=normalize_video_codec(
             payload.video_codec or default_download_video_codec()
         ),
-        replace_video_id=video_id,
     )
     session.add(job)
     session.commit()
