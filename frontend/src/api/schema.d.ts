@@ -10417,7 +10417,7 @@ export interface components {
          * VideoStatus
          * @enum {string}
          */
-        VideoStatus: "downloading" | "ready" | "error";
+        VideoStatus: "downloading" | "ready" | "error" | "missing";
         /** VideoUpdate */
         VideoUpdate: {
             /** Channel */
@@ -19946,6 +19946,7 @@ export interface operations {
                 order?: string;
                 continue_watching?: boolean;
                 watched_only?: boolean;
+                missing?: boolean;
                 seed?: number | null;
                 limit?: number;
                 cursor?: string | null;

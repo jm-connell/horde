@@ -15882,7 +15882,8 @@
         "enum": [
           "downloading",
           "ready",
-          "error"
+          "error",
+          "missing"
         ],
         "title": "VideoStatus",
         "type": "string"
@@ -28795,6 +28796,16 @@
             "schema": {
               "default": false,
               "title": "Watched Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Missing",
               "type": "boolean"
             }
           },

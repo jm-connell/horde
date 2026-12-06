@@ -1,6 +1,5 @@
 import bisect
 import logging
-import re
 from dataclasses import asdict
 from pathlib import Path
 from typing import TypedDict
@@ -56,6 +55,7 @@ from ..services.pagination import (
 )
 from ..services.parental import AllowList
 from ..services.paths import (
+    effective_source_url,
     is_manual_import,
     manual_import_rel_path,
     rename_video_file,
@@ -142,6 +142,7 @@ class _Filters(TypedDict):
     needs_review: bool
     continue_watching: bool
     watched_only: bool
+    missing_only: bool
     seed: int | None
     user_id: int
     allowed: AllowList | None
@@ -157,6 +158,7 @@ def list_videos(
     order: str = Query("desc"),
     continue_watching: bool = False,
     watched_only: bool = False,
+    missing: bool = False,
     seed: int | None = None,
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     cursor: str | None = None,
@@ -275,6 +277,7 @@ def list_videos(
         needs_review=False,
         continue_watching=continue_watching,
         watched_only=watched_only,
+        missing_only=missing,
         seed=seed,
         user_id=user.id,
         allowed=user.allowed,
@@ -685,15 +688,6 @@ def delete_video(
     return Response(status_code=204)
 
 
-def _effective_source_url(video: Video) -> str | None:
-    if video.source_url and video.source_url.strip():
-        return video.source_url.strip()
-    match = re.search(r"\[([A-Za-z0-9_-]{11})\]", video.file_path)
-    if match:
-        return f"https://www.youtube.com/watch?v={match.group(1)}"
-    return None
-
-
 @router.post(
     "/videos/{video_id}/redownload",
     response_model=VideoRead,
@@ -708,7 +702,7 @@ def redownload_video(
     video = session.get(Video, video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
-    source_url = _effective_source_url(video)
+    source_url = effective_source_url(video)
     if not source_url:
         raise HTTPException(status_code=400, detail="No source URL for this video")
 

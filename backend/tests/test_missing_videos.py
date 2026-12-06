@@ -1,0 +1,128 @@
+"""Videos whose file is not on disk (``VideoStatus.missing``), as a restore leaves them."""
+
+from __future__ import annotations
+
+from sqlmodel import select
+
+from app.models import DownloadJob, Video, VideoStatus
+from app.services.paths import effective_source_url
+
+
+def test_effective_source_url_uses_the_source_then_the_file_name_id():
+    assert (
+        effective_source_url(
+            Video(title="t", file_path="x.mp4", source_url=" https://x.test/v ")
+        )
+        == "https://x.test/v"
+    )
+    assert (
+        effective_source_url(Video(title="t", file_path="A/2024/T [abcdefghijk].mp4"))
+        == "https://www.youtube.com/watch?v=abcdefghijk"
+    )
+    assert effective_source_url(Video(title="t", file_path="imports/clip.mp4")) is None
+
+
+def test_library_lists_missing_videos_and_filters_them(client, add_video):
+    ready = add_video(title="Here")
+    gone = add_video(title="Gone", status=VideoStatus.missing)
+
+    every = client.get("/api/videos").json()["items"]
+    assert {v["id"]: v["status"] for v in every} == {
+        ready.id: "ready",
+        gone.id: "missing",
+    }
+
+    only = client.get("/api/videos", params={"missing": "true"}).json()["items"]
+    assert [v["id"] for v in only] == [gone.id]
+
+
+def test_continue_watching_skips_missing_videos(
+    client, add_video, set_watch, admin_user
+):
+    started = add_video(title="Started", duration_sec=600.0)
+    gone = add_video(title="Gone", status=VideoStatus.missing, duration_sec=600.0)
+    set_watch(admin_user, started, 60.0)
+    set_watch(admin_user, gone, 60.0)
+
+    items = client.get("/api/videos", params={"continue_watching": "true"}).json()[
+        "items"
+    ]
+    assert [v["id"] for v in items] == [started.id]
+
+
+def test_streaming_a_missing_video_is_404_video_file_missing(client, add_video):
+    gone = add_video(status=VideoStatus.missing)
+
+    res = client.get(f"/api/videos/{gone.id}/stream")
+
+    assert res.status_code == 404
+    assert res.json()["code"] == "video_file_missing"
+
+
+def test_scanner_turns_a_missing_row_ready_when_its_file_appears(
+    init_db, add_video, session
+):
+    from app.services.scanner import ingest_media_file
+
+    gone = add_video(
+        file_path="A/2024/T [abcdefghijk].mp4",
+        status=VideoStatus.missing,
+        file_size=None,
+    )
+    media = init_db["downloads"] / gone.file_path
+    media.parent.mkdir(parents=True)
+    media.write_bytes(b"\x00" * 512)
+
+    ingest_media_file(session, media, require_stable=False)
+
+    session.expire_all()
+    row = session.get(Video, gone.id)
+    assert row is not None
+    assert row.status == VideoStatus.ready
+    assert row.file_size == 512
+    assert len(session.exec(select(Video)).all()) == 1
+
+
+def test_redownload_of_a_missing_video_queues_a_replace_job(client, add_video, session):
+    gone = add_video(
+        file_path="A/2024/T [abcdefghijk].mp4",
+        status=VideoStatus.missing,
+    )
+
+    res = client.post(
+        f"/api/videos/{gone.id}/redownload", json={"quality_preset": "best"}
+    )
+
+    assert res.status_code == 200
+    jobs = session.exec(select(DownloadJob)).all()
+    assert [j.replace_video_id for j in jobs] == [gone.id]
+
+
+def test_caption_retry_waits_for_a_missing_file(add_video, session):
+    from app.services.subtitle_retry import captions_fetch_allowed, next_due_video
+
+    gone = add_video(
+        source_url="https://youtu.be/abcdefghijk",
+        subtitles_pending=True,
+        status=VideoStatus.missing,
+    )
+
+    assert next_due_video(session) is None
+    assert captions_fetch_allowed(gone) is False
+
+
+def test_ai_jobs_for_a_missing_video_wait(add_video, session):
+    from app.models import AiJob, AiJobKind
+    from app.services.ai import worker as ai_worker
+
+    gone = add_video(status=VideoStatus.missing)
+    session.add(AiJob(kind=AiJobKind.embed_video, video_id=gone.id))
+    session.commit()
+
+    assert ai_worker._next_job(session, llm_ok=True, embed_ok=True) is None
+
+    gone.status = VideoStatus.ready
+    session.add(gone)
+    session.commit()
+    job = ai_worker._next_job(session, llm_ok=True, embed_ok=True)
+    assert job is not None and job.video_id == gone.id

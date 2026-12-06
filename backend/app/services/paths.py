@@ -200,6 +200,17 @@ def is_manual_import(video: Video) -> bool:
     return not _YT_ID_IN_PATH.search(video.file_path or "")
 
 
+def effective_source_url(video: Video) -> str | None:
+    """Where the video can be downloaded again: its source URL, else the YouTube id
+    in its file name. None for a file that came from nowhere Horde can fetch."""
+    if video.source_url and video.source_url.strip():
+        return video.source_url.strip()
+    match = re.search(r"\[([A-Za-z0-9_-]{11})\]", video.file_path)
+    if match:
+        return f"https://www.youtube.com/watch?v={match.group(1)}"
+    return None
+
+
 def manual_import_rel_path(channel: str | None, title: str, ext: str) -> str:
     """Build Channel/Title.ext or imports/Title.ext for a manual import."""
     safe_title = safe_filename(title)
