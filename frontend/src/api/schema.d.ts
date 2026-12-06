@@ -1576,8 +1576,7 @@ export interface paths {
         put?: never;
         /**
          * Record Stream Watch
-         * @description Note how far the user got in a video they streamed without downloading,
-         *     or (``live``) that they watched a broadcast while it was live.
+         * @description Note how far the user got in a video they streamed without downloading.
          */
         post: operations["record_stream_watch_api_discover_history_post"];
         delete?: never;
@@ -9353,6 +9352,11 @@ export interface components {
          * @description How far the user got in a video they streamed without downloading it.
          */
         StreamWatchWrite: {
+            /**
+             * Began Live
+             * @default false
+             */
+            began_live: boolean;
             /** Channel */
             channel?: string | null;
             /** Channel Url */
@@ -9364,11 +9368,6 @@ export interface components {
              * @default false
              */
             finished: boolean;
-            /**
-             * Live
-             * @default false
-             */
-            live: boolean;
             /** Position Sec */
             position_sec: number;
             /** Title */

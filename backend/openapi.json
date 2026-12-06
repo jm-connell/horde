@@ -13047,6 +13047,11 @@
       "StreamWatchWrite": {
         "description": "How far the user got in a video they streamed without downloading it.",
         "properties": {
+          "began_live": {
+            "default": false,
+            "title": "Began Live",
+            "type": "boolean"
+          },
           "channel": {
             "anyOf": [
               {
@@ -13087,11 +13092,6 @@
           "finished": {
             "default": false,
             "title": "Finished",
-            "type": "boolean"
-          },
-          "live": {
-            "default": false,
-            "title": "Live",
             "type": "boolean"
           },
           "position_sec": {
@@ -20999,7 +20999,7 @@
     },
     "/api/discover/history": {
       "post": {
-        "description": "Note how far the user got in a video they streamed without downloading,\nor (``live``) that they watched a broadcast while it was live.",
+        "description": "Note how far the user got in a video they streamed without downloading.",
         "operationId": "record_stream_watch_api_discover_history_post",
         "requestBody": {
           "content": {

@@ -161,7 +161,7 @@ nav:
       - 0045 AGPL licence: adr/0045-agpl-license.md
       - 0046 Live streams start before the 1440p lookup: adr/0046-live-streams-start-before-the-1440p-lookup.md
       - 0047 Server log in the app: adr/0047-server-log-in-the-app.md
-      - 0048 A live watch leaves a time: adr/0048-a-live-watch-leaves-a-time.md
+      - 0048 A playback that began live: adr/0048-a-playback-that-began-live.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md

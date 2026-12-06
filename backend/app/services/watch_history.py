@@ -9,12 +9,10 @@ YouTube id, else ``video:<id>``).
 
 Removing a row removes every record of that video for the user, so it counts
 as unwatched again (watch time totals in ``user_watch_time`` stay: they are
-history of time spent, not of what is "watched"). That includes when they
-watched it live (``user_live_watch``), which is not history itself: a broadcast
-watched live is listed here only once its recording is played. Marking a row
-"don't use for recommendations" keeps it in the history, still counted as
-watched, but leaves it out of the taste every recommendation shelf reads
-(``rec_feedback`` kind ``taste``).
+history of time spent, not of what is "watched"). Marking a row "don't use for
+recommendations" keeps it in the history, still counted as watched, but leaves
+it out of the taste every recommendation shelf reads (``rec_feedback`` kind
+``taste``).
 """
 
 from __future__ import annotations
@@ -30,7 +28,6 @@ from sqlmodel import Session, col, delete, select
 
 from ..models import (
     RecFeedback,
-    UserLiveWatch,
     UserStreamState,
     UserVideoState,
     Video,
@@ -38,7 +35,6 @@ from ..models import (
     as_utc,
     require_id,
 )
-from . import live_watch
 from .discovery import feedback
 from .discovery.history import library_fraction, library_key, stream_fraction
 from .takeout import history as takeout_history
@@ -286,12 +282,6 @@ def remove(session: Session, user_id: int, keys: Iterable[str]) -> Removed:
             )
         )
         views = int(getattr(result, "rowcount", 0) or 0)
-        session.execute(
-            delete(UserLiveWatch).where(
-                col(UserLiveWatch.user_id) == user_id,
-                col(UserLiveWatch.yt_id).in_(list(yt_ids)),
-            )
-        )
     # Gone from the history: nothing left to leave out of the taste.
     session.execute(
         delete(RecFeedback).where(
@@ -329,8 +319,8 @@ def continue_streams(
     """Streams the user left part-way within the last ``days`` days, newest
     first, by the library's Continue watching rule: at least 30 seconds in and
     not finished. Videos downloaded since follow the library's own rules, and
-    a recording played straight after watching its broadcast live is left out
-    (``services/live_watch.py``)."""
+    a recording that only played on from a watch of its live broadcast is left
+    out (``UserStreamState.began_live``)."""
     in_library = select(col(Video.youtube_id)).where(col(Video.youtube_id).is_not(None))
     return list(
         session.exec(
@@ -340,11 +330,7 @@ def continue_streams(
                 col(UserStreamState.position_sec) >= CONTINUE_MIN_POSITION_SEC,
                 col(UserStreamState.last_watched_at) >= now - timedelta(days=days),
                 col(UserStreamState.yt_id).not_in(in_library),
-                ~live_watch.followed(
-                    user_id,
-                    col(UserStreamState.yt_id),
-                    col(UserStreamState.last_watched_at),
-                ),
+                col(UserStreamState.began_live).is_(False),
             )
             .order_by(col(UserStreamState.last_watched_at).desc())
             .limit(CONTINUE_STREAMS_MAX)
@@ -368,8 +354,7 @@ def recent_youtube(
 ) -> list[RecentView]:
     """The newest imported YouTube views of the last ``days`` days, at most
     ``CONTINUE_YOUTUBE_MAX``: videos not in the library (those follow the
-    library's own rules), not finished as a stream in Horde since and not
-    watched live in Horde since."""
+    library's own rules) and not finished as a stream in Horde since."""
     last = func.max(col(YoutubeWatchEvent.watched_at)).label("last")
     in_library = select(col(Video.youtube_id)).where(col(Video.youtube_id).is_not(None))
     finished = select(col(UserStreamState.yt_id)).where(
@@ -385,11 +370,6 @@ def recent_youtube(
             col(YoutubeWatchEvent.watched_at) >= now - timedelta(days=days),
             col(YoutubeWatchEvent.yt_id).not_in(in_library),
             col(YoutubeWatchEvent.yt_id).not_in(finished),
-            ~live_watch.followed(
-                user_id,
-                col(YoutubeWatchEvent.yt_id),
-                col(YoutubeWatchEvent.watched_at),
-            ),
         )
         .group_by(col(YoutubeWatchEvent.yt_id))
         .order_by(last.desc())

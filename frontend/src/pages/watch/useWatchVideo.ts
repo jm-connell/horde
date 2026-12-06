@@ -36,8 +36,13 @@ export function useWatchVideo({
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const { playVideo, playStream, suspendPlaybackMedia, updateCurrentVideo } =
-    usePlaybackActions();
+  const {
+    playVideo,
+    playStream,
+    suspendPlaybackMedia,
+    updateCurrentVideo,
+    streamBeganLive,
+  } = usePlaybackActions();
   const [source, setSource] = useState<WatchSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -167,7 +172,10 @@ export function useWatchVideo({
     }
     const meta = metaQuery.data;
     if (!meta) return;
-    if (meta.library_video_id != null) {
+    // A broadcast watched live that has since been downloaded goes on as the
+    // stream it is: moving to the library copy would start that playing, and
+    // count as a watch of it.
+    if (meta.library_video_id != null && !streamBeganLive(streamUrlParam)) {
       const t = startRef.current;
       const start = t != null ? `?t=${t}` : "";
       navigate(`/watch/${meta.library_video_id}${start}`, { replace: true });
@@ -183,6 +191,7 @@ export function useWatchVideo({
     metaQuery.error,
     streamUrlParam,
     navigate,
+    streamBeganLive,
   ]);
 
   // Start stream playback

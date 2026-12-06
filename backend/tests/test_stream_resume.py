@@ -126,116 +126,35 @@ def test_a_downloaded_or_old_stream_leaves_continue_watching(
     assert _continue_ids(client) == []
 
 
-def _move_back(session, user, **ago: float) -> None:
-    """Date what the user watched of the stream so far that long ago."""
-    from datetime import timedelta
-
-    from app.models import UserLiveWatch, UserStreamState, as_utc
-
-    live = session.get(UserLiveWatch, (user.id, "resumeme001"))
-    live.watched_at = as_utc(live.watched_at) - timedelta(**ago)
-    session.add(live)
-    state = session.get(UserStreamState, (user.id, "resumeme001"))
-    if state is not None:
-        state.last_watched_at = as_utc(state.last_watched_at) - timedelta(**ago)
-        session.add(state)
-    session.commit()
-
-
-def test_a_broadcast_watched_live_stays_out_of_continue_watching(client, member_client):
-    # Watched while it was live: nothing to resume and no history entry.
-    _watch(client, 0, live=True)
-    assert _continue_ids(client) == []
-    assert _resume_sec(client) == 0
-    assert client.get("/api/history/watches").json()["items"] == []
-
-    # Its recording played right afterwards (the page loads it from the start
-    # when it is opened again) is not something to continue. It still resumes.
-    _watch(client, 2640)
+def test_a_recording_that_played_on_from_a_live_watch_is_not_continued(
+    client, member_client
+):
+    # The broadcast ended and the page went on with its recording by itself:
+    # kept (it resumes, History lists it) but not something to continue.
+    _watch(client, 2640, began_live=True)
     assert _continue_ids(client) == []
     assert _resume_sec(client) == 2640
+    keys = [i["key"] for i in client.get("/api/history/watches").json()["items"]]
+    assert keys == ["resumeme001"]
 
-    # Someone who only watched the recording is offered it as usual.
+    # Someone who opened the finished stream is offered it as usual.
     _watch(member_client, 2640)
     assert _continue_ids(member_client) == ["resumeme001"]
 
 
-def test_the_recording_belongs_to_the_live_watch_for_half_an_hour(
-    client, session, admin_user
-):
-    # The sidebar can list a broadcast as live for 20 minutes after it ended.
-    _watch(client, 0, live=True)
-    _move_back(session, admin_user, minutes=29)
-    _watch(client, 2640)
+def test_opening_the_finished_stream_afterwards_counts_like_any_other(client):
+    _watch(client, 120, began_live=True)
     assert _continue_ids(client) == []
-    _move_back(session, admin_user, minutes=2)
-    _watch(client, 2700)
-    assert _continue_ids(client) == ["resumeme001"]
-
-
-def test_a_recording_watched_later_is_continued_like_any_other(
-    client, session, admin_user
-):
-    # Two hours ago: the broadcast, live, and a moment of its recording.
-    _watch(client, 0, live=True)
-    _watch(client, 120)
-    _move_back(session, admin_user, hours=2)
-    assert _continue_ids(client) == []
-    # Coming back to the finished stream is a watch like any other.
     _watch(client, 2640)
     assert _continue_ids(client) == ["resumeme001"]
 
 
-def test_a_long_broadcast_counts_from_when_it_was_last_watched_live(
-    client, session, admin_user
+def test_a_playback_that_began_live_does_not_replace_a_watch_of_the_recording(
+    client,
 ):
-    _watch(client, 0, live=True)
-    _move_back(session, admin_user, hours=5)
-    _watch(client, 0, live=True)  # still on, and still watched, hours later
+    # Caught up on the finished stream on one device...
     _watch(client, 2640)
-    assert _continue_ids(client) == []
-
-
-def test_a_downloaded_recording_follows_the_same_rule(
-    client, session, admin_user, add_video
-):
-    def continued() -> list[int]:
-        resp = client.get("/api/videos", params={"continue_watching": True})
-        assert resp.status_code == 200, resp.text
-        return [v["id"] for v in resp.json()["items"]]
-
-    def play(video_id: int, position_sec: float) -> None:
-        resp = client.patch(
-            f"/api/videos/{video_id}/progress", json={"position_sec": position_sec}
-        )
-        assert resp.status_code == 204, resp.text
-
-    _watch(client, 0, live=True)
-    video = add_video(title="The recording", yt_id="resumeme001", duration_sec=3600.0)
-    other = add_video(title="Another video", duration_sec=3600.0)
-    play(video.id, 600)
-    play(other.id, 600)
-    assert continued() == [other.id]
-
-    _move_back(session, admin_user, hours=2)
-    play(video.id, 900)
-    assert continued() == [video.id, other.id]
-
-
-def test_removing_a_video_from_history_forgets_it_was_watched_live(client):
-    _watch(client, 0, live=True)
-    _watch(client, 2640)
-    resp = client.post("/api/history/watches/remove", json={"keys": ["resumeme001"]})
-    assert resp.status_code == 200, resp.text
-    # Unwatched again: a later watch of the recording counts like any other.
-    _watch(client, 2640)
+    # ...while a page left on the live broadcast goes on with the recording.
+    _watch(client, 45, began_live=True)
     assert _continue_ids(client) == ["resumeme001"]
-
-
-def test_a_live_watch_needs_a_youtube_video(client):
-    resp = client.post(
-        "/api/discover/history",
-        json={"url": "https://example.com/video", "position_sec": 0, "live": True},
-    )
-    assert resp.status_code == 400
-    assert resp.json()["code"] == "not_youtube_video"
+    assert _resume_sec(client) == 2640

@@ -15,7 +15,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from ...models import UserStreamState, UserVideoState, Video, as_utc, utcnow
-from .. import live_watch
 from ..follows import normalize_channel_url
 from ..takeout import history as takeout_history
 from ..url_clean import youtube_video_id
@@ -44,8 +43,14 @@ def record_stream_watch(
     position_sec: float,
     duration_sec: float | None,
     finished: bool,
+    began_live: bool = False,
 ) -> UserStreamState:
-    """Note that ``user_id`` watched a stream up to ``position_sec``."""
+    """Note that ``user_id`` watched a stream up to ``position_sec``.
+
+    ``began_live``: the playback began on the broadcast while it was live and
+    went on with its recording by itself. The watch is kept all the same, but
+    marked, so Continue watching leaves it out (``watch_history``).
+    """
     yt_id = youtube_video_id(url or "")
     if not yt_id:
         raise NotAYoutubeVideo(url)
@@ -72,6 +77,7 @@ def record_stream_watch(
     if finished:
         row.finished_at = now
     row.last_watched_at = now
+    row.began_live = began_live
     session.add(row)
     try:
         session.commit()
@@ -88,22 +94,20 @@ def record_stream_watch(
             position_sec=position_sec,
             duration_sec=duration_sec,
             finished=finished,
+            began_live=began_live,
         )
     session.refresh(row)
     return row
 
 
-def record_live_watch(session: Session, user_id: int, *, url: str) -> str:
-    """Note that ``user_id`` is watching the broadcast at ``url`` live.
-
-    Returns its YouTube id. Nothing else is kept of a live watch (no position,
-    no history entry): only when it was (``services/live_watch.py``).
-    """
+def own_stream_watch(
+    session: Session, user_id: int, *, url: str
+) -> UserStreamState | None:
+    """What ``user_id`` saved of the stream at ``url`` by opening it themselves
+    (not ``began_live``), if anything."""
     yt_id = youtube_video_id(url or "")
-    if not yt_id:
-        raise NotAYoutubeVideo(url)
-    live_watch.record(session, user_id, yt_id, utcnow())
-    return yt_id
+    row = session.get(UserStreamState, (user_id, yt_id)) if yt_id else None
+    return row if row is not None and not row.began_live else None
 
 
 def stream_resume_position(session: Session, user_id: int, yt_id: str) -> float:

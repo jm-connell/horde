@@ -14,14 +14,19 @@ const A: WatchedStream = {
 };
 const B: WatchedStream = { ...A, url: "https://youtu.be/bbbbbbbbbbb" };
 
-function reporter() {
+const LIVE: WatchedStream = { ...B, live: true };
+
+function reporter(beganLive: string | null = null) {
   const sent: StreamWatchWrite[] = [];
+  const remembered: (string | null)[] = [];
   let now = 0;
   const r = new StreamWatchReporter(
     (p) => sent.push(p),
-    () => now
+    () => now,
+    beganLive,
+    (url) => remembered.push(url)
   );
-  return { r, sent, tick: (ms: number) => (now += ms) };
+  return { r, sent, remembered, tick: (ms: number) => (now += ms) };
 }
 
 describe("StreamWatchReporter", () => {
@@ -57,84 +62,7 @@ describe("StreamWatchReporter", () => {
     ]);
   });
 
-  it("notes a live broadcast once it has played a while", () => {
-    const { r, sent, tick } = reporter();
-    const live = { ...B, live: true };
-    // Where it is in the live timeline says nothing about how long it played.
-    r.report(live, 5400);
-    for (let i = 0; i < 19; i++) {
-      tick(1000);
-      r.report(live, 5401 + i);
-    }
-    expect(sent).toEqual([]);
-    tick(1000);
-    r.report(live, 5420);
-    expect(sent).toEqual([
-      expect.objectContaining({
-        url: B.url,
-        live: true,
-        position_sec: 0,
-        finished: false,
-      }),
-    ]);
-    // Again while it plays, no more often than a stream's position: a report
-    // that did not arrive is made up for.
-    for (let i = 1; i <= 30; i++) {
-      tick(1000);
-      r.report(live, 5420 + i);
-      expect(sent).toHaveLength(i < 30 ? 1 : 2);
-    }
-    r.flush();
-    r.finish(live);
-    expect(sent).toHaveLength(2);
-  });
-
-  it("reports a stream at once after a live broadcast", () => {
-    const { r, sent, tick } = reporter();
-    const live = { ...B, live: true };
-    r.report(live, 100);
-    for (let i = 1; i <= 20; i++) {
-      tick(1000);
-      r.report(live, 100 + i);
-    }
-    expect(sent).toHaveLength(1);
-    tick(1000);
-    r.report(A, 20);
-    expect(sent.map((p) => [p.url, p.live])).toEqual([
-      [B.url, true],
-      [A.url, false],
-    ]);
-  });
-
-  it("does not count the time a live broadcast was paused or left", () => {
-    const { r, sent, tick } = reporter();
-    const live = { ...B, live: true };
-    r.report(live, 100);
-    tick(2000);
-    r.report(live, 102);
-    // Paused for a minute, then a look at another video.
-    tick(60_000);
-    r.report(live, 103);
-    r.report(A, 5);
-    tick(60_000);
-    r.report(live, 300);
-    tick(2000);
-    r.report(live, 302);
-    expect(sent).toEqual([]);
-  });
-
-  it("sends a stream's last position when a live broadcast starts", () => {
-    const { r, sent } = reporter();
-    r.report(A, 25);
-    r.report(A, 40);
-    r.report({ ...B, live: true }, 100);
-    expect(sent.map((p) => [p.url, p.position_sec])).toEqual([
-      [A.url, 25],
-      [A.url, 40],
-    ]);
-  });
-
-  it("records the end as finished, but not the end of a live broadcast", () => {
+  it("records the end as finished, but never a live broadcast", () => {
     const { r, sent } = reporter();
     r.finish(A);
     r.report({ ...B, live: true }, 300);
@@ -146,5 +74,63 @@ describe("StreamWatchReporter", () => {
         finished: true,
       }),
     ]);
+  });
+
+  it("marks a recording that plays on from a live broadcast", () => {
+    const { r, sent, remembered } = reporter();
+    r.report(LIVE, 5400);
+    r.report(LIVE, 5460);
+    expect(sent).toEqual([]);
+    expect(r.beganLive(B.url)).toBe(true);
+    // The broadcast ended and the page loaded its recording, from the start.
+    r.report(B, 5);
+    r.report(B, 25);
+    r.finish(B);
+    expect(sent.map((p) => [p.position_sec, p.finished, p.began_live])).toEqual(
+      [
+        [25, false, true],
+        [600, true, true],
+      ]
+    );
+    expect(remembered).toEqual([B.url]);
+  });
+
+  it("starts afresh once the stream was closed or another one played", () => {
+    const { r, sent, remembered, tick } = reporter();
+    r.report(LIVE, 5400);
+    r.report(B, 25);
+    r.end(B.url);
+    // Opened again as the finished stream it is by now.
+    tick(STREAM_WATCH_INTERVAL_MS);
+    r.report(B, 40);
+    r.end(B.url);
+    // Another broadcast, live; then a stream plays, and its recording after.
+    const other = { ...A, url: "https://youtu.be/ccccccccccc" };
+    r.report({ ...other, live: true }, 5400);
+    r.report(A, 30);
+    r.report(other, 60);
+    expect(sent.map((p) => [p.url, p.position_sec, p.began_live])).toEqual([
+      [B.url, 25, true],
+      [B.url, 40, false],
+      [A.url, 30, false],
+      [other.url, 60, false],
+    ]);
+    expect(remembered).toEqual([B.url, null, other.url, null]);
+  });
+
+  it("goes on with the live watch after a reload of its page", () => {
+    const { r, sent, remembered } = reporter(B.url);
+    // Nothing was playing yet: ending that leaves the stream as it was.
+    r.end(undefined);
+    r.report(B, 25);
+    expect(sent.map((p) => p.began_live)).toEqual([true]);
+    expect(remembered).toEqual([]);
+  });
+
+  it("does not mark a stream opened after it had finished", () => {
+    const { r, sent } = reporter();
+    r.report(A, 25);
+    r.finish(A);
+    expect(sent.map((p) => p.began_live)).toEqual([false, false]);
   });
 });

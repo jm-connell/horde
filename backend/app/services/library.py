@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped
 from sqlmodel import Session, col, select
 
 from ..models import ChannelRetention, UserVideoState, Video, VideoTag, require_id
-from . import live_watch, next_part, parental
+from . import next_part, parental
 from .pagination import PageRequest, random_key
 from .parental import AllowList, video_allowed
 from .search_text import fts_match_expression, keyword_match_clause
@@ -279,13 +279,6 @@ def query_videos(
                 col(UserVideoState.user_id) == user_id,
             ),
         )
-        if continue_watching:
-            # Not the recording of a broadcast the user had just watched live.
-            statement = statement.where(
-                ~live_watch.followed(
-                    user_id, col(Video.youtube_id), col(UserVideoState.last_watched_at)
-                )
-            )
 
     if ids is not None:
         statement = statement.where(col(Video.id).in_(list(ids)))

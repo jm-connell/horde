@@ -187,12 +187,33 @@ seg-2.m4s
 seg-3.m4s
 #EXT-X-ENDLIST`;
 
+/** Two minutes of recording: the 6 s clip as twenty periods in a row. */
+const RECORDING_MPD = `<?xml version="1.0" encoding="utf-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static"
+  profiles="urn:mpeg:dash:profile:isoff-live:2011"
+  mediaPresentationDuration="PT120.0S" minBufferTime="PT2.0S">
+${Array.from(
+  { length: 20 },
+  (_, i) => `  <Period id="${i}" start="PT${i * 6}.0S" duration="PT6.0S">
+    <AdaptationSet id="0" contentType="video" segmentAlignment="true">
+      <Representation id="0" mimeType="video/mp4" codecs="avc1.42c00a"
+        bandwidth="20000" width="160" height="90">
+        <SegmentTemplate timescale="1000000" duration="2000000"
+          initialization="init.mp4" media="seg-$Number$.m4s" startNumber="1"/>
+      </Representation>
+    </AdaptationSet>
+  </Period>`
+).join("\n")}
+</MPD>`;
+
 test("a broadcast watched live stays out of Continue watching", async ({
   page,
 }) => {
+  test.slow();
   const id = "livewatch01";
   const url = `https://www.youtube.com/watch?v=${id}`;
-  await page.clock.install();
+  const watchPath = `/watch?url=${encodeURIComponent(url)}`;
+  let live = true;
   await page.route(/\/api\/preview\/meta\?/, (route) =>
     route.fulfill({
       json: {
@@ -201,22 +222,27 @@ test("a broadcast watched live stays out of Continue watching", async ({
         channel: "Stream Channel",
         channel_url: null,
         description: "",
-        duration: null,
+        duration: live ? null : 120,
         thumbnail_url: null,
         source_url: url,
         library_video_id: null,
         subtitles: [],
         available_presets: [],
         view_count: 10,
-        is_live: true,
+        is_live: live,
       },
     })
   );
-  await page.route(/\/api\/preview\/(manifest|stream|related)\?/, (route) =>
+  await page.route(/\/api\/preview\/manifest\?/, (route) =>
+    route.fulfill({ contentType: "application/dash+xml", body: RECORDING_MPD })
+  );
+  await page.route(/\/api\/preview\/(stream|related)\?/, (route) =>
     route.fulfill({ status: 404, json: { detail: "no media", code: "x" } })
   );
-  await page.route(new RegExp(`/api/live/${id}/chat\\?`), (route) =>
-    route.fulfill({ status: 404, json: { detail: "no chat", code: "x" } })
+  await page.route(
+    new RegExp(`/api/(live/${id}/(chat|variants)|comments/youtube/${id})\\b`),
+    (route) =>
+      route.fulfill({ status: 404, json: { detail: "none", code: "x" } })
   );
   await page.route(new RegExp(`/api/live/${id}/master\\.m3u8`), (route) =>
     route.fulfill({
@@ -231,14 +257,35 @@ test("a broadcast watched live stays out of Continue watching", async ({
       body: Buffer.from(H264_MEDIA[name], "base64"),
     });
   });
-
-  try {
-    const noted = page.waitForResponse(
+  const video = page.locator("video").first();
+  /** Play the recording up to `sec`, and return what the app saved of it. */
+  const watchRecordingTo = async (sec: number) => {
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.duration))
+      .toBeGreaterThan(100);
+    const saved = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/discover/history") &&
-        response.request().postDataJSON()?.live === true
+        response.request().postDataJSON()?.position_sec >= sec
     );
-    await page.goto(`/watch?url=${encodeURIComponent(url)}`);
+    await video.evaluate(async (v: HTMLVideoElement, to) => {
+      const noted = new Promise((resolve) =>
+        v.addEventListener("timeupdate", resolve, { once: true })
+      );
+      v.currentTime = to;
+      await noted;
+      // A position is sent every 30 s at most, and when the page is hidden.
+      window.dispatchEvent(new Event("pagehide"));
+    }, sec);
+    const response = await saved;
+    expect(response.ok()).toBe(true);
+    return response.request().postDataJSON() as { began_live: boolean };
+  };
+  const continued = page.locator(`[data-continue-stream='${id}']`);
+
+  try {
+    await streamWatch(page, "vodwatch001", "A finished stream");
+    await page.goto(watchPath);
     await expect(
       page.getByRole("heading", { name: "On air now", level: 1 })
     ).toBeVisible();
@@ -246,28 +293,43 @@ test("a broadcast watched live stays out of Continue watching", async ({
     await expect(
       page.getByRole("button", { name: "Auto · 144p" })
     ).toBeVisible();
-    // The clip is 6 s long: stand in for the progress of 24 s of playback.
-    const video = page.locator("video").first();
-    for (let i = 0; i < 9; i++) {
-      await video.evaluate((v) => v.dispatchEvent(new Event("timeupdate")));
-      await page.clock.fastForward(3000);
-    }
-    await video.evaluate((v) => v.dispatchEvent(new Event("timeupdate")));
-    expect((await noted).ok()).toBe(true);
 
-    // The broadcast ended and its recording played part-way, as it does when
-    // the page loads it afterwards; so did a stream that was never live here.
-    await streamWatch(page, id, "On air now");
-    await streamWatch(page, "vodwatch001", "A finished stream");
+    // Left in the mini player, the broadcast ends. Expanding it reads the
+    // details again, and the recording plays by itself.
+    await page.getByRole("link", { name: "Home", exact: true }).first().click();
+    const mini = page.locator(".player-mini");
+    await expect(mini).toBeVisible();
+    live = false;
+    await mini.hover();
+    await mini.getByRole("button", { name: "Expand" }).click();
+    expect((await watchRecordingTo(40)).began_live).toBe(true);
+    // So does a reload of the page (or a tab the browser woke up).
+    await page.reload();
+    expect((await watchRecordingTo(45)).began_live).toBe(true);
 
-    await page.goto("/");
+    // Closing the player ends that playback, with nothing to continue.
+    await page.getByRole("link", { name: "Home", exact: true }).first().click();
+    await mini.hover();
+    await mini.getByRole("button", { name: "Close" }).click();
+    await expect(mini).toHaveCount(0);
     await page.getByRole("tab", { name: "Recommended", exact: true }).click();
     await expect(
       page
         .locator("[data-continue-stream='vodwatch001']")
         .getByText("A finished stream")
     ).toBeVisible();
-    await expect(page.locator(`[data-continue-stream='${id}']`)).toHaveCount(0);
+    await expect(continued).toHaveCount(0);
+
+    // Opened as the finished stream it is by now, it counts like any other.
+    await page
+      .getByRole("link", { name: "History", exact: true })
+      .first()
+      .click();
+    await card(page, id).getByRole("link").first().click();
+    expect((await watchRecordingTo(50)).began_live).toBe(false);
+    await page.goto("/");
+    await page.getByRole("tab", { name: "Recommended", exact: true }).click();
+    await expect(continued.getByText("On air now")).toBeVisible();
   } finally {
     await page.request.post("/api/history/watches/remove", {
       headers: CSRF_HEADERS,

@@ -924,22 +924,11 @@ class UserStreamState(SQLModel, table=True):
     position_sec: float = 0.0
     last_watched_at: datetime = Field(default_factory=utcnow)
     finished_at: datetime | None = None
-
-
-class UserLiveWatch(SQLModel, table=True):
-    """When one user last watched a broadcast while it was live.
-
-    A live watch is not history: it has no position to resume, so nothing goes
-    to ``user_stream_state``. This only keeps when the user saw the broadcast
-    live, so that its recording, played straight afterwards, does not join
-    Continue watching (``services/live_watch.py``).
-    """
-
-    __tablename__ = "user_live_watch"
-
-    user_id: int = Field(foreign_key="users.id", primary_key=True, ondelete="CASCADE")
-    yt_id: str = Field(primary_key=True)
-    watched_at: datetime = Field(default_factory=utcnow)
+    #: What is saved comes from a playback that began on the broadcast while
+    #: it was live, and went on with its recording by itself once it ended: the
+    #: user watched it live, so it is not offered in Continue watching. A watch
+    #: of the finished stream clears it.
+    began_live: bool = False
 
 
 class DiscoveryVideo(SQLModel, table=True):
