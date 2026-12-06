@@ -10,7 +10,7 @@ import re
 import httpx
 import pytest
 
-from app.services.ai import help_catalog
+from app.services.ai import help_catalog, help_data
 from evals import __main__ as cli
 from evals import ask, dataset, features, harness, metrics, report, tasks
 from evals.cassette import Deck
@@ -18,6 +18,7 @@ from evals.dataset import (
     VIDEO,
     AskQuestion,
     ChapterPart,
+    DataQuestion,
     DuplicatePair,
     Fact,
     HelpQuestion,
@@ -401,6 +402,45 @@ def test_what_horde_cannot_do_is_right_only_when_said_at_once(answer, right):
     assert record["right"] is right and "linked" not in record
 
 
+def test_an_answer_about_own_things_states_its_facts_and_no_wrong_video():
+    question = DataQuestion(
+        id="yesterday",
+        q="What did I watch yesterday?",
+        facts=(("Sourdough",), ("Rust",)),
+        wrong=("Milky Way",),
+    )
+
+    titles = {
+        1: "Why Your Sourdough Is Dense (and the 3 Fixes)",
+        2: "Rust Ownership Finally Makes Sense",
+    }
+
+    def right(answer: str) -> bool:
+        return metrics.data_record(question, answer, _KNOWN, titles)["right"]
+
+    assert right("Yesterday: the sourdough video and Rust Ownership.")
+    assert not right("Yesterday you watched the sourdough video.")
+    record = metrics.data_record(
+        question, "Sourdough, Rust, and How to Photograph the Milky Way.", _KNOWN, {}
+    )
+    assert record["wrong"] == ["Milky Way"] and not record["right"]
+    assert not right("Sourdough and Rust.\n- Milky Way (Thursday)")
+    # Named only to be ruled out, it is not one the answer gives.
+    assert right("Sourdough and Rust. Milky Way was on Thursday, so not yesterday.")
+    assert right("Sourdough and Rust; Milky Way falls outside that day.")
+    assert right("Sourdough and Rust. You watched Milky Way earlier.")
+    assert right("Sourdough and Rust (Milky Way wasn't yesterday).")
+    # A button it made up is wrong here too.
+    assert not right("Sourdough and Rust; see [[setting:watch-diary]].")
+    assert right("Sourdough and Rust; see [[page:download]].")
+    # A video link goes to the video its label names (shortened or not).
+    assert right("[[video:1|Why Your Sourdough Is Dense]] and [[video:#2|Rust]].")
+    assert right("[[video:1]], on sourdough, and Rust.")
+    assert not right("[[video:2|Why Your Sourdough Is Dense]] and Rust.")
+    assert not right("[[video:99|Sourdough]] and Rust.")
+    assert not right("[[video:x|Sourdough]] and Rust.")
+
+
 def test_a_one_video_answer_needs_no_citation():
     question = AskQuestion(
         id="book",
@@ -639,6 +679,27 @@ def test_a_broken_key_does_not_load(tmp_path, files, problem):
         dataset.load(_write(tmp_path, **files))
 
 
+def test_every_fact_of_the_own_data_questions_is_in_what_ask_looks_up():
+    """A key whose facts are not in the data Horde gathers for the question
+    marks every model wrong for something it was never shown."""
+    golden = dataset.load()
+    assert golden.data_questions
+    unreachable = []
+    with harness.scratch_library() as session, ask.on_the_day():
+        user = ask._user(session)
+        ask.seed_my_data(
+            session, user, golden.my_data, harness.seed(session, golden.videos)
+        )
+        for question in golden.data_questions:
+            found = help_data.gather(session, user, question.q, semantic=False)
+            unreachable += [
+                f"{question.id}: {wordings[0]}"
+                for wordings in question.facts
+                if not any(dataset.stated(w, found) for w in wordings)
+            ]
+    assert unreachable == []
+
+
 def test_the_buttons_the_horde_questions_expect_exist(init_db):
     """A key that names a setting Horde has since renamed would mark every
     right answer wrong."""
@@ -749,6 +810,10 @@ class _Model:
                 )
             ]
             return json.dumps({"categories": categories})
+        if "The user's data:" in json.dumps(payload["messages"]):
+            # Read the asker's own data back, as a model that answers from it.
+            given = "\n".join(str(m["content"]) for m in payload["messages"])
+            return given.split("The user's data:", 1)[1]
         if "Spotify" in asked:
             return "Horde doesn't connect to Spotify."
         if "Nord" in asked:
@@ -970,6 +1035,71 @@ def test_a_one_video_question_is_answered_from_that_video(golden, tmp_path):
             session, golden, Deck(tmp_path / "rec", "chat"), "chat", _SETUP
         )
     assert replayed == first
+
+
+_MY_DATA = """
+[[watched]]
+video = "lib-knots"
+days_ago = 1
+
+[[watched]]
+video = "lib-bread"
+days_ago = 3
+minutes = 2
+
+[[download]]
+title = "Sailing Through a Squall"
+status = "error"
+days_ago = 2
+error = "Video unavailable"
+
+[[playlist]]
+name = "Rope Work"
+videos = ["lib-knots", "lib-splice"]
+
+[[question]]
+id = "my-failed"
+q = "Did any of my downloads fail?"
+facts = [["Squall"], ["unavailable"]]
+
+[[question]]
+id = "my-yesterday"
+q = "What did I watch yesterday?"
+facts = [["Three Knots"]]
+wrong = ["Simple Loaf"]
+"""
+
+
+def test_a_help_run_asks_about_the_askers_own_things_with_their_data(tmp_path):
+    data = _write(tmp_path, ask__help=_HELP)
+    (data / "ask" / "my-data.toml").write_text(_MY_DATA, encoding="utf-8")
+    golden = dataset.load(data)
+    upstream = _Model()
+    first = _run("help", golden, tmp_path / "rec", upstream)
+
+    mine = {q: first["questions"][q] for q in ("my-failed", "my-yesterday")}
+    # The scripted model reads back the whole history, the loaf watched three
+    # days ago as well: right only on the downloads.
+    assert mine["my-failed"]["right"] and mine["my-failed"]["data"]
+    assert mine["my-yesterday"]["missing"] == []
+    assert mine["my-yesterday"]["wrong"] == ["Simple Loaf"]
+    assert first["metrics"]["my_data"] == {
+        "n": 2,
+        "right": 0.5,
+        "facts": 1.0,
+        "none_wrong": 0.5,
+        "real": 1.0,
+    }
+    # The questions about Horde were asked without the asker's data; those
+    # about it with the data, and the day they were asked on.
+    assert first["metrics"]["answers"]["n"] == 2
+    nord = next(c for c in upstream.chats if "Nord" in json.dumps(c["messages"]))
+    assert "have not turned on Use my data" in nord["messages"][0]["content"]
+    failed = next(c for c in upstream.chats if "fail?" in c["messages"][-1]["content"])
+    assert "Today is 2026-06-01, a Monday" in failed["messages"][0]["content"]
+    lines = report.render([first])
+    assert "Own data: right" in lines and "my-yesterday" in lines
+    assert _run("help", golden, tmp_path / "rec") == first
 
 
 def test_a_help_run_scores_the_buttons_offered(golden, tmp_path):

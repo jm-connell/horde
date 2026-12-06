@@ -28,15 +28,27 @@ import secrets
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, tzinfo
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any, Self
 from unittest.mock import patch
 
 from sqlmodel import Session
 
 from app.context import current
-from app.models import KbChannel, KbChannelStatus, KbVideo, require_id
-from app.services.ai import embeddings, help_catalog
+from app.models import (
+    DownloadJob,
+    JobStatus,
+    KbChannel,
+    KbChannelStatus,
+    KbVideo,
+    Playlist,
+    PlaylistItem,
+    PlaylistVisibility,
+    UserVideoState,
+    Video,
+    require_id,
+)
+from app.services.ai import embeddings, help_catalog, help_chat, help_data
 from app.services.auth import accounts
 from app.services.auth.accounts import AuthUser
 from app.services.knowledge import (
@@ -56,8 +68,11 @@ from .dataset import (
     AskChannel,
     AskQuestion,
     AskVideo,
+    DataQuestion,
     Dataset,
+    HelpQuestion,
     JudgeCase,
+    MyData,
 )
 from .harness import Setup, stamp, use_models
 
@@ -89,13 +104,23 @@ class _Now(datetime):
         return cls(TODAY.year, TODAY.month, TODAY.day, 12, tzinfo=tz)
 
 
+def _noon(days_ago: int = 0) -> datetime:
+    return datetime(TODAY.year, TODAY.month, TODAY.day, 12, tzinfo=UTC) - timedelta(
+        days=days_ago
+    )
+
+
 @contextmanager
 def on_the_day() -> Iterator[None]:
-    """Ask reads the clock twice (the date in its prompt, the age of a video
-    for a question about what is current): both say ``TODAY`` in the block."""
+    """Ask reads the clock four times (the date in its prompts about channels
+    and about the user's data, the age of a video for a question about what
+    is current, which downloads failed lately): each says ``TODAY`` in the
+    block."""
     with (
         patch.object(ask_chat, "date", _Today),
         patch.object(retrieval, "datetime", _Now),
+        patch.object(help_chat, "utcnow", _noon),
+        patch.object(help_data, "utcnow", _noon),
     ):
         yield
 
@@ -430,10 +455,107 @@ def evaluate(
     }
 
 
+_DOWNLOAD_STATUS = {
+    "queued": JobStatus.queued,
+    "downloading": JobStatus.downloading,
+    "error": JobStatus.error,
+    "done": JobStatus.completed,
+}
+
+
+def seed_my_data(
+    session: Session, user: AuthUser, mine: MyData, ids: dict[str, int]
+) -> None:
+    """The asker's history, downloads and playlists, dated back from
+    ``TODAY``. ``ids``: the library's row ids by golden id."""
+    for watched in mine.watched:
+        at = _noon(watched.days_ago)
+        session.add(
+            UserVideoState(
+                user_id=user.id,
+                video_id=ids[watched.video],
+                position_sec=(watched.minutes or 10) * 60.0,
+                last_watched_at=at,
+                finished_at=None if watched.minutes else at,
+            )
+        )
+    for n, download in enumerate(mine.downloads):
+        video = session.get(Video, ids[download.video]) if download.video else None
+        session.add(
+            DownloadJob(
+                url=f"https://www.youtube.com/watch?v=evals{n:06d}",
+                title=video.title if video else download.title,
+                status=_DOWNLOAD_STATUS[download.status],
+                progress=float(download.progress),
+                error=download.error or None,
+                video_id=video.id if video else None,
+                # Apart by a minute, so that they come in the order written.
+                created_at=_noon(download.days_ago) - timedelta(minutes=n),
+            )
+        )
+    for position, own in enumerate(mine.playlists):
+        playlist = Playlist(
+            name=own.name,
+            owner_user_id=user.id,
+            visibility=PlaylistVisibility.private,
+            position=position,
+        )
+        session.add(playlist)
+        session.flush()
+        for n, video_id in enumerate(own.videos):
+            session.add(
+                PlaylistItem(
+                    playlist_id=require_id(playlist),
+                    video_id=ids[video_id],
+                    position=n,
+                )
+            )
+    session.commit()
+
+
+def _ask_horde(
+    user: AuthUser,
+    question: HelpQuestion | DataQuestion,
+    known: dict[str, str],
+    asked: list[dict[str, Any]],
+    *,
+    data_consent: str,
+    titles: dict[int, str] | None = None,
+) -> dict[str, Any]:
+    """Ask ``question`` from the Ask page with nothing picked, and score it.
+    ``titles``: the library's titles by row id, for an answer that links
+    videos."""
+    before = len(asked)
+    answer = ""
+    error: str | None = None
+    stream = ask_chat.stream_ask_events(
+        user,
+        question.q,
+        thread_id=None,
+        route=ask_chat.Route(),
+        page=None,
+        data_consent=data_consent,
+    )
+    for event in _events(stream):
+        if event.get("type") == "done":
+            answer = event["message"]["content"]
+        elif event.get("type") == "error":
+            error = str(event.get("detail") or "error")
+    if isinstance(question, DataQuestion):
+        record = metrics.data_record(question, answer, known, titles or {})
+    else:
+        record = metrics.help_record(question, answer, known)
+    record |= _timing(asked[before:])
+    if error:
+        record["error"] = error
+    return record
+
+
 def evaluate_help(
     session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
 ) -> dict[str, Any]:
-    """Ask ``model``, as the Assistant model, every question about Horde."""
+    """Ask ``model``, as the Assistant model, every question about Horde, then
+    the questions about the asker's own things with Use my data on."""
     _models(setup, help_model=model, chat_model=model)
     user = _user(session)
     catalog = help_catalog.load()
@@ -448,31 +570,25 @@ def evaluate_help(
                 known.setdefault(metrics.help_button(f"{kind}:{name}"), button)
     asked = deck.tested.chat_log
     records: dict[str, dict[str, Any]] = {}
-    with deck.serving():
+    with deck.serving(), on_the_day():
         for question in dataset.help_questions:
-            before = len(asked)
-            answer = ""
-            error: str | None = None
-            stream = ask_chat.stream_ask_events(
-                user,
-                question.q,
-                thread_id=None,
-                route=ask_chat.Route(),
-                page=None,
-                data_consent="",
+            records[question.id] = _ask_horde(
+                user, question, known, asked, data_consent=""
             )
-            for event in _events(stream):
-                if event.get("type") == "done":
-                    answer = event["message"]["content"]
-                elif event.get("type") == "error":
-                    error = str(event.get("detail") or "error")
-            records[question.id] = metrics.help_record(
-                question, answer, known
-            ) | _timing(asked[before:])
-            if error:
-                records[question.id]["error"] = error
             if deck.problem() is not None:
                 break
+        titles: dict[int, str] = {}
+        if dataset.data_questions and deck.problem() is None:
+            # Only now: the questions above were asked of an empty library.
+            ids = harness.seed(session, dataset.videos)
+            seed_my_data(session, user, dataset.my_data, ids)
+            titles = {ids[video.id]: video.title for video in dataset.videos}
+        for about_mine in dataset.data_questions:
+            if deck.problem() is not None:
+                break
+            records[about_mine.id] = _ask_horde(
+                user, about_mine, known, asked, data_consent="cloud", titles=titles
+            )
     scored = list(records.values())
     return {
         "kind": "help",

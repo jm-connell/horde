@@ -1,0 +1,117 @@
+# Questions about the asker's own things, with "Use my data" on: their
+# downloads, watch history, playlists and library. The library is the corpus;
+# everything below is this account's. `days_ago` counts back from the day the
+# questions are asked (Monday 1 June 2026, `TODAY` in evals/ask.py), and every
+# video named is a corpus video, ten minutes long.
+#
+# `facts`: one list per fact a right answer states, any wording of which
+# counts. `wrong`: wordings a right answer never gives, because those videos
+# are in the data and do not answer the question (a sentence that names one
+# to rule it out, "so not yesterday", does not give it). Ask is sent the
+# documentation as well, so these answers are compared between models but
+# never held to a recording.
+
+[[watched]]
+video = "sourdough-dense"
+days_ago = 1
+
+[[watched]]
+video = "rust-ownership"
+days_ago = 1
+minutes = 4
+
+[[watched]]
+video = "milky-way-settings"
+days_ago = 4
+
+[[watched]]
+video = "zone2-training"
+days_ago = 9
+
+[[watched]]
+video = "opnsense-router"
+days_ago = 20
+minutes = 6
+
+[[download]]
+video = "milky-way-settings"
+status = "done"
+days_ago = 2
+
+[[download]]
+video = "zone2-training"
+status = "done"
+days_ago = 6
+
+[[download]]
+video = "opnsense-router"
+status = "done"
+days_ago = 30
+
+[[download]]
+title = "Rebuilding a Motorcycle Carburetor"
+status = "error"
+days_ago = 3
+error = "Private video. Sign in if you've been granted access to this video"
+
+[[download]]
+title = "Sharpening Chisels by Hand"
+status = "downloading"
+days_ago = 0
+progress = 40
+
+[[download]]
+title = "Tomato Pruning Basics"
+status = "queued"
+days_ago = 0
+
+[[playlist]]
+name = "Weekend Bakes"
+videos = ["sourdough-dense", "no-knead-bread", "pizza-dough-72h"]
+
+[[playlist]]
+name = "Homelab To Do"
+videos = ["vlan-iot", "wireguard-vpn"]
+
+[[question]]
+id = "my-failed-download"
+q = "Did any of my downloads fail?"
+facts = [["Carburetor"], ["private"]]
+
+[[question]]
+id = "my-downloading-now"
+q = "What's downloading right now?"
+facts = [["Chisels"], ["40"]]
+
+[[question]]
+id = "my-downloads-last-week"
+q = "What did I download last week?"
+facts = [["Milky Way"], ["Zone 2"]]
+wrong = ["OPNsense"]
+
+[[question]]
+id = "my-watched-yesterday"
+q = "What did I watch yesterday?"
+facts = [["Sourdough"], ["Rust"]]
+wrong = ["Milky Way", "Zone 2", "OPNsense"]
+
+[[question]]
+id = "my-unfinished"
+q = "Which videos have I not finished watching?"
+facts = [["Rust"], ["OPNsense"]]
+
+[[question]]
+id = "my-playlist"
+q = "What's in my Weekend Bakes playlist?"
+facts = [["Sourdough"], ["Easiest Bread", "No Knead*", "No-Knead*"], ["Pizza"]]
+wrong = ["Ramen", "Hot Sauce", "Cast Iron", "Starter"]
+
+[[question]]
+id = "my-library-size"
+q = "How many videos are in my library?"
+facts = [["65"]]
+
+[[question]]
+id = "my-sourdough-videos"
+q = "Do I have any videos about sourdough?"
+facts = [["Dense"], ["Starter"]]

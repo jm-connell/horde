@@ -21,7 +21,7 @@ Horde uses a model through three settings (Settings → AI), and each eval belon
 | `discovery` | Chat model | The YouTube searches Recommended writes | Yes |
 | `categories` | Assistant model | The library's invented browse categories | No: compared only |
 | `ask` | Assistant model | Ask over channels and over one video | Yes |
-| `help` | Assistant model | Questions about Horde itself | No: compared only |
+| `help` | Assistant model | Questions about Horde itself, and about the asker's own downloads, history, playlists and library | No: compared only |
 | `judge` | The evals' own | The model that grades Ask answers | Yes |
 
 Every eval calls the function the app calls (`hybrid_search`, `tasks.run_enrich_tags`, `tasks.run_chapters`, `duplicates.score_pair`, `ask_chat.stream_ask_events` and so on), so the app's own prompts, skip rules and parsing are part of what is scored.
@@ -82,7 +82,7 @@ Eight groups of videos one person watched, each on one subject (`data/interests.
 
 ### Categories
 
-The model reads a sample of the library and invents the browse categories; Horde then files videos under them by embedding (`tasks.run_refresh_categories`). Scored against the corpus folders: how many videos end up under a category, how many share their category's commonest subject, and how many subjects have a category of their own. One request decides everything, and the same model makes five categories one time and fourteen the next, so compare with `--runs`. Compared only: the result depends on the embedding model as well, and a recording would hold the library's embeddings a second time.
+The Assistant model reads a sample of the library and invents the browse categories; Horde then files videos under them by embedding (`tasks.run_refresh_categories`). Scored against the corpus folders: how many videos end up under a category, how many share their category's commonest subject, and how many subjects have a category of their own. One request decides everything, and the same model makes five categories one time and fourteen the next, so compare with `--runs`. Compared only: the result depends on the embedding model as well, and a recording would hold the library's embeddings a second time.
 
 ### Ask
 
@@ -123,6 +123,8 @@ The channels are small, so nearly a whole channel fits in what the model reads. 
 ### Questions about Horde
 
 Twelve questions about Horde itself (`data/ask/help.toml`), answered from the shipped documentation and the settings catalog the way the Ask page does it. Ten can be answered, and the key names the button a right answer offers: a setting to open, a page, or a change to apply (`set:theme=nord`). Two ask for things Horde does not do. Scored: the right button, the facts, only buttons that exist in `help_catalog.json`, and saying so at once when Horde cannot. A button is read the way the chat page reads it (`frontend/src/components/helpTokens.ts`): a setting may be named by its id or storage key in any casing, and a token the page would show as text (no value for a change, a label after the id) is no button. Compared only: the documentation is part of what the model is sent, so a recording would go stale with every docs change.
+
+Then eight questions about the asker's own things (`data/ask/my-data.toml`), asked with **Use my data** on: what failed or is downloading, what was downloaded last week, what was watched yesterday or left unfinished, what a playlist holds, how many videos the library has, whether it has videos on a subject. The same file holds the data: the corpus is the library, and the asker's history, downloads and playlists are dated back from the day the questions are asked. Each key lists the facts a right answer states and, where the data holds videos that do not answer the question (watched before yesterday, downloaded a month ago), those as wrong: an answer that gives one is wrong, and one that names it only to rule it out ("that was on Thursday, so not yesterday") is not. A video it links must go to the video its label names. A test checks that every fact is in what Ask looks up for its question (`help_data.gather`), so a model is never marked wrong for something it was not shown.
 
 ## Commands
 
@@ -174,7 +176,7 @@ HORDE_EVAL_API_KEY=sk-or-... PYTHONPATH=. python -m evals compare --runs 3 \
   --tasks ask --assistant-models z-ai/glm-5.3-flash,deepseek/deepseek-v4.1-flash
 ```
 
-A chat model over all six of its jobs costs under two cents. An Assistant model over Ask three times, judge included, costs about 15 cents for a cheap model and up to a dollar for a dear one.
+A chat model over all five of its jobs costs under two cents. An Assistant model over Ask three times, judge included, costs about 15 cents for a cheap model and up to a dollar for a dear one.
 
 The endpoint defaults to OpenRouter. `--base-url` points at any other OpenAI-compatible one, for example `--base-url http://localhost:11434/v1` for Ollama, which needs no key. One embedding model costs well under a cent and takes about half a minute. Only OpenRouter has been run for real so far.
 
@@ -192,7 +194,7 @@ A rank can only differ between two machines when two scores are closer than floa
 
 ## The golden set
 
-`backend/evals/data/corpus/*.toml` holds the videos and `queries.toml` the searches. Every video is invented, so nothing is copied from a real channel and the set can be published. The other keys sit beside them: `tags.toml`, `chapters.toml`, `duplicates.toml`, `interests.toml`, and in `ask/` the channels, `questions.toml`, `help.toml` and `judge.toml`. Each file opens with a comment that explains its fields.
+`backend/evals/data/corpus/*.toml` holds the videos and `queries.toml` the searches. Every video is invented, so nothing is copied from a real channel and the set can be published. The other keys sit beside them: `tags.toml`, `chapters.toml`, `duplicates.toml`, `interests.toml`, and in `ask/` the channels, `questions.toml`, `help.toml`, `my-data.toml` and `judge.toml`. Each file opens with a comment that explains its fields.
 
 ```toml
 [[video]]
@@ -301,34 +303,57 @@ A model's cost here is what OpenRouter charged, which depends on the provider it
 
 ### Chat models: every job
 
-Fourteen models over all six jobs of the chat model. One score for each job, then what tells the models apart. Categories were refreshed four times; the brackets hold the lowest and highest run.
+Fourteen models over the five jobs of the chat model. One score for each job, then what tells the models apart.
 
-| Chat model | Summaries: facts | Tags: subjects | Tags: library tags reused | Chapters: changes found | Duplicates: right | Recommended: on the subject | Categories: videos filed | 1,000 summaries |
-|---|---|---|---|---|---|---|---|---|
-| `deepseek/deepseek-v4.1-flash` | 100% | 97% | 86% | 100% | 100% | 100% | 50% (29 to 86) | $0.18 |
-| `qwen/qwen4-35b-a3b` | 98% | 94% | 29% | 100% | 100% | 94% | 82% (72 to 85) | $0.13 |
-| `openai/gpt-6-luna` | 93% | 94% | 100% | 90% | 100% | 100% | 83% (80 to 85) | $0.23 |
-| `z-ai/glm-5.3-flash` | 95% | 97% | 100% | 90% | 100% | 100% | 84% (78 to 89) | $0.24 |
-| `openai/gpt-5.6-luna` | 98% | 100% | 100% | 100% | 100% | 100% | 82% (77 to 86) | $0.47 |
-| `google/gemma-4-26b-a4b-it` | 98% | 91% | 100% | 90% | 93% | 94% | 72% (71 to 72) | $0.14 |
-| `qwen/qwen3.8-flash` | 94% | 85% | 100% | 100% | 100% | 100% | 78% (69 to 86) | $0.26 |
-| `anthropic/claude-haiku-5.5` | 94% | 94% | 43% | 88% | 100% | 100% | 67% (46 to 77) | $0.34 |
-| `mistralai/mistral-small-2603` | 100% | 100% | 14% | 75% | 100% | 100% | 71% (65 to 83) | $0.26 |
-| `mistralai/ministral-8b-2512` | 89% | 94% | 14% | 100% | 93% | 100% | 24% (18 to 31) | $0.19 |
-| `google/gemini-2.5-flash-lite` | 95% | 65% | 14% | 83% | 93% | 100% | 74% (66 to 80) | $0.19 |
-| `google/gemini-3.5-flash-lite` | 98% | 59% | 100% | 96% | 100% | 100% | 77% (75 to 78) | $0.74 |
-| `google/gemini-3.8-flash` | 98% | 100% | 100% | 96% | 100% | 94% | 77% (75 to 80) | $1.52 |
-| `openai/gpt-6.1-terra` | 95% | 100% | 100% | 100% | 100% | 100% | 74% (71 to 77) | $2.15 |
+| Chat model | Summaries: facts | Tags: subjects | Tags: library tags reused | Chapters: changes found | Duplicates: right | Recommended: on the subject | 1,000 summaries |
+|---|---|---|---|---|---|---|---|
+| `deepseek/deepseek-v4.1-flash` | 100% | 97% | 86% | 100% | 100% | 100% | $0.18 |
+| `qwen/qwen4-35b-a3b` | 98% | 94% | 29% | 100% | 100% | 94% | $0.13 |
+| `openai/gpt-6-luna` | 93% | 94% | 100% | 90% | 100% | 100% | $0.23 |
+| `z-ai/glm-5.3-flash` | 95% | 97% | 100% | 90% | 100% | 100% | $0.24 |
+| `openai/gpt-5.6-luna` | 98% | 100% | 100% | 100% | 100% | 100% | $0.47 |
+| `google/gemma-4-26b-a4b-it` | 98% | 91% | 100% | 90% | 93% | 94% | $0.14 |
+| `qwen/qwen3.8-flash` | 94% | 85% | 100% | 100% | 100% | 100% | $0.26 |
+| `anthropic/claude-haiku-5.5` | 94% | 94% | 43% | 88% | 100% | 100% | $0.34 |
+| `mistralai/mistral-small-2603` | 100% | 100% | 14% | 75% | 100% | 100% | $0.26 |
+| `mistralai/ministral-8b-2512` | 89% | 94% | 14% | 100% | 93% | 100% | $0.19 |
+| `google/gemini-2.5-flash-lite` | 95% | 65% | 14% | 83% | 93% | 100% | $0.19 |
+| `google/gemini-3.5-flash-lite` | 98% | 59% | 100% | 96% | 100% | 100% | $0.74 |
+| `google/gemini-3.8-flash` | 98% | 100% | 100% | 96% | 100% | 94% | $1.52 |
+| `openai/gpt-6.1-terra` | 95% | 100% | 100% | 100% | 100% | 100% | $2.15 |
 
 What the numbers say:
 
 - **Most of these jobs are easy for most models.** Tags are scored on 17 videos, chapters on 10 changes of subject, searches on 8 groups, so one miss is 6 to 12 points. A model at 90% or 94% is one miss from the top, and only a larger gap means something.
 - **No model called two different videos the same.** The three at 93% erred the other way on one pair: a shorter cut of a video (the highlights of a livestream, a clip of a full video) was "different" to them, where the key says "similar".
-- **Categories tell the models apart, and so does asking twice.** `deepseek-v4.1-flash` made 5, 8, 8 and 14 categories in four runs and left half the library under none on average. `gpt-6-luna`, `gpt-5.6-luna`, `glm-5.3-flash` and `qwen4-35b-a3b` filed 82% to 84% every time. `ministral-8b` made five.
 - **Reusing the library's tags is a habit a model has or lacks.** Eight models always took the library's spelling when it fitted; `qwen4-35b-a3b`, `claude-haiku-5.5`, `mistral-small`, `ministral-8b` and `gemini-2.5-flash-lite` mostly wrote their own, which splits one subject over several tags.
 - **The two Gemini flash-lite models tag poorly.** `gemini-3.5-flash-lite` answers with the library's broad tags only (homelab, networking, diy) and misses what the video itself is about. `gemini-2.5-flash-lite` returned no usable set of tags for six of the 17 videos.
 - **Chapters:** `mistral-small` missed a quarter of the changes of subject and put chapters where there are none; `claude-haiku-5.5` and `gemini-2.5-flash-lite` missed one or two. `glm-5.3-flash` missed one and wrote a title longer than the six words asked for in two of the five videos.
 - **Price buys nothing here.** `gpt-6.1-terra` and `gemini-3.8-flash` cost eight to twelve times as much as the cheap models and are not ahead on any job.
+
+### Categories
+
+The same fourteen models inventing the library's categories, four times each, when the chat model made them; the job now asks the Assistant model, with the same prompt. *Videos filed* is the share of the library under a category; the brackets hold the lowest and highest run.
+
+| Model | Videos filed |
+|---|---|
+| `deepseek/deepseek-v4.1-flash` | 50% (29 to 86) |
+| `qwen/qwen4-35b-a3b` | 82% (72 to 85) |
+| `openai/gpt-6-luna` | 83% (80 to 85) |
+| `z-ai/glm-5.3-flash` | 84% (78 to 89) |
+| `openai/gpt-5.6-luna` | 82% (77 to 86) |
+| `google/gemma-4-26b-a4b-it` | 72% (71 to 72) |
+| `qwen/qwen3.8-flash` | 78% (69 to 86) |
+| `anthropic/claude-haiku-5.5` | 67% (46 to 77) |
+| `mistralai/mistral-small-2603` | 71% (65 to 83) |
+| `mistralai/ministral-8b-2512` | 24% (18 to 31) |
+| `google/gemini-2.5-flash-lite` | 74% (66 to 80) |
+| `google/gemini-3.5-flash-lite` | 77% (75 to 78) |
+| `google/gemini-3.8-flash` | 77% (75 to 80) |
+| `openai/gpt-6.1-terra` | 74% (71 to 77) |
+
+- **One request decides everything, and the cheap per-video models are worst at it.** `deepseek-v4.1-flash` proposed 15 to 36 categories, most with one example video where the prompt asks for 3 to 8, so Horde dropped most of them as guesses: 5, 8, 8 and 14 were left, and half the library went under none. `gpt-6-luna`, `gpt-5.6-luna`, `glm-5.3-flash` and `qwen4-35b-a3b` made 13 to 16 well-backed categories and filed 82% to 84% on average. `ministral-8b` made five.
+- **The size of the test library is not why.** Horde sends a sample of 40 to 150 videos however large the library is, and these 65 cover eight subjects: the task is the same size as on a real library. The models that fail ignore the format, not too little to work from.
 
 ### Assistant models: Ask
 
@@ -361,21 +386,28 @@ What the numbers say:
 
 ### Assistant models: questions about Horde
 
-| Assistant model | Right | Offers the right button | Only buttons that exist | Says so when Horde cannot | 1,000 questions | Seconds to first word |
-|---|---|---|---|---|---|---|
-| `deepseek/deepseek-v4.1-flash` | 100% | 100% | 100% | 100% | $1.47 | 1.0 |
-| `openai/gpt-6-luna` | 100% | 100% | 100% | 100% | $1.22 | 2.2 |
-| `z-ai/glm-5.3-flash` | 100% | 100% | 100% | 100% | $1.18 | 2.7 |
-| `anthropic/claude-haiku-5.5` | 100% | 100% | 100% | 100% | $1.53 | 1.2 |
-| `google/gemini-3.8-flash` | 100% | 100% | 100% | 100% | $9.10 | 4.0 |
-| `qwen/qwen3.8-flash` | 92% | 90% | 100% | 100% | $1.43 | 5.3 |
-| `openai/gpt-5.6-luna` | 92% | 90% | 100% | 100% | $2.35 | 0.5 |
-| `google/gemini-3.5-flash-lite` | 75% | 70% | 100% | 100% | $3.02 | 0.8 |
-| `openai/gpt-6.1-terra` | 67% | 80% | 67% | 100% | $11.77 | 0.9 |
-| `mistralai/mistral-small-2603` | 50% | 40% | 100% | 100% | $1.35 | 0.7 |
-| `google/gemini-2.5-flash-lite` | 50% | 40% | 100% | 100% | $0.96 | 0.4 |
+Twelve questions about Horde and eight about the asker's own things (*Own data*), each model asked once. *1,000 questions* is the cost over all twenty.
 
-Five models answer all twelve. The weak ones describe the steps in prose and leave out the button that does it. `gpt-6.1-terra` writes a label into its buttons (`[[setting:theme|theme]]`), which the chat page cannot read and shows as brackets, in four answers of twelve. Each model was asked once, and an answer can differ the next time: in an earlier run `qwen3.8-flash` offered every button. These questions cost more than Ask because the documentation is sent with each one.
+| Assistant model | Right | Offers the right button | Only buttons that exist | Says so when Horde cannot | Own data: right | 1,000 questions | Seconds to first word |
+|---|---|---|---|---|---|---|---|
+| `z-ai/glm-5.3-flash` | 100% | 100% | 100% | 100% | 100% | $1.21 | 2.0 |
+| `openai/gpt-6-luna` | 100% | 100% | 100% | 100% | 100% | $1.21 | 1.8 |
+| `anthropic/claude-haiku-5.5` | 100% | 100% | 100% | 100% | 100% | $1.54 | 1.2 |
+| `google/gemini-3.8-flash` | 100% | 100% | 100% | 100% | 100% | $8.98 | 3.9 |
+| `qwen/qwen3.8-flash` | 92% | 90% | 100% | 100% | 100% | $1.44 | 4.3 |
+| `deepseek/deepseek-v4.1-flash` | 92% | 90% | 100% | 100% | 100% | $1.48 | 0.9 |
+| `openai/gpt-5.6-luna` | 92% | 90% | 100% | 100% | 100% | $2.37 | 0.6 |
+| `google/gemini-3.5-flash-lite` | 75% | 70% | 100% | 100% | 75% | $3.05 | 0.8 |
+| `openai/gpt-6.1-terra` | 67% | 80% | 67% | 100% | 100% | $11.87 | 0.9 |
+| `google/gemini-2.5-flash-lite` | 50% | 40% | 100% | 100% | 38% | $0.97 | 0.4 |
+| `mistralai/mistral-small-2603` | 42% | 30% | 100% | 100% | 62% | $1.34 | 0.8 |
+
+Four models answer all twenty. The weak ones describe the steps in prose and leave out the button that does it. `gpt-6.1-terra` writes a label into its buttons (`[[setting:theme|theme]]`), which the chat page cannot read and shows as brackets, in four answers of twelve. Each model was asked once, and an answer can differ the next time: in earlier runs `deepseek-v4.1-flash` answered all twelve Horde questions and `qwen3.8-flash` offered every button. These questions cost more than Ask because the documentation is sent with each one.
+
+On the asker's own things:
+
+- **Ask did not know what day it was.** It sent the data with its dates but not today's, and eight of the eleven models were scored wrong on what was watched yesterday or downloaded last week (some of them by an earlier, stricter check that also counted a video named only to rule it out). Ask now says the date with the data, and every model but the three below answers all eight.
+- `gemini-2.5-flash-lite` said four times that it had not looked the data up, with the data in front of it. `mistral-small-2603` answered two questions with only "I'll look" and offered to make the playlist it was asked about. `gemini-3.5-flash-lite` called a part-watched video finished and linked two videos by slugs it made up instead of their ids.
 
 ### The judge
 

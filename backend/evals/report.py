@@ -684,6 +684,16 @@ def _help_table(results: list[dict[str, Any]]) -> list[str]:
         "is one the model made up.",
         "",
     ]
+    mine = m.get("my_data")
+    if mine:
+        lines += [
+            f"Then {mine['n']} questions about the asker's own downloads, "
+            "history, playlists and library, with Use my data on: right when "
+            "the answer states every fact of the key, gives none of the "
+            "videos in the data that do not answer it, and links each video "
+            "it links under that video's own title.",
+            "",
+        ]
     lines += _table(
         [
             "Assistant model",
@@ -692,6 +702,18 @@ def _help_table(results: list[dict[str, Any]]) -> list[str]:
             "Facts stated",
             "Only buttons that exist",
             "Says so when Horde cannot",
+        ]
+        + (
+            [
+                "Own data: right",
+                "Own data: facts",
+                "Own data: none wrong",
+                "Own data: links right",
+            ]
+            if mine
+            else []
+        )
+        + [
             "Cost of 1,000 questions",
             "Seconds to first word (median)",
             "Seconds each (median)",
@@ -705,6 +727,16 @@ def _help_table(results: list[dict[str, Any]]) -> list[str]:
                 _score(r["metrics"]["answers"], "real"),
                 _score(r["metrics"]["unanswerable"], "said_so"),
             ]
+            + (
+                [
+                    _score(r["metrics"].get("my_data", {}), "right"),
+                    _score(r["metrics"].get("my_data", {}), "facts"),
+                    _score(r["metrics"].get("my_data", {}), "none_wrong"),
+                    _score(r["metrics"].get("my_data", {}), "real"),
+                ]
+                if mine
+                else []
+            )
             + _ask_usage_cells(r["usage"])
             for r in results
         ],

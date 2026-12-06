@@ -13,6 +13,7 @@ from .dataset import (
     ALL_CHANNELS,
     AskQuestion,
     ChapterPart,
+    DataQuestion,
     DuplicatePair,
     GoldenQuery,
     HelpQuestion,
@@ -777,13 +778,88 @@ def help_record(
     return record
 
 
-def help_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    answerable = [r for r in records if "linked" in r]
-    unanswerable = [r for r in records if "linked" not in r]
+_VIDEO_TOKEN = re.compile(r"\[\[video:((?:(?!\]\])[^\n]){1,1000})\]\]")
+_TITLE_WORD = re.compile(r"[a-z0-9]+")
+_SENTENCE_END = re.compile(r"\n|(?<=[.!?])\s+")
+#: Words that rule a video out: "Milky Way was on Thursday, so not yesterday".
+_RULED_OUT = re.compile(
+    r"\b(?:not|no|outside|before|earlier|older|except)\b|n't\b", re.I
+)
+
+
+def _gives(wording: str, answer: str) -> bool:
+    """Whether ``answer`` gives ``wording`` as part of what it answers: in a
+    sentence or line that does not rule it out."""
+    return any(
+        stated(wording, sentence) and not _RULED_OUT.search(sentence)
+        for sentence in _SENTENCE_END.split(answer)
+    )
+
+
+def video_links(answer: str) -> list[tuple[int | None, str]]:
+    """The library videos an answer links, as the chat page reads
+    ``[[video:ID|Title]]``: the id (None when it is not one) and the label."""
+    links: list[tuple[int | None, str]] = []
+    for body in _VIDEO_TOKEN.findall(answer):
+        number, _, label = body.strip().partition("|")
+        digits = number.strip().removeprefix("#")
+        video_id = int(digits) if digits.isdigit() and int(digits) > 0 else None
+        links.append((video_id, label.strip()))
+    return links
+
+
+def _links_its_video(
+    video_id: int | None, label: str, titles: Mapping[int, str]
+) -> bool:
+    """A link goes where its label says: to a library video whose title holds
+    every word of the label (a label may shorten the title)."""
+    if video_id is None or video_id not in titles:
+        return False
+    said = set(_TITLE_WORD.findall(label.lower()))
+    return said <= set(_TITLE_WORD.findall(titles[video_id].lower()))
+
+
+def data_record(
+    question: DataQuestion,
+    answer: str,
+    known: Mapping[str, str],
+    titles: Mapping[int, str],
+) -> dict[str, Any]:
+    """The exact checks of one answer about the asker's own things: ``right``
+    when it states every fact of the key, gives none of its wrong videos (a
+    sentence that names one to rule it out does not give it), offers
+    only buttons that exist (``help_record``), and links each video it links
+    under its own title. ``titles``: the library's titles by row id."""
+    tokens = help_tokens(answer)
+    missing = [
+        wordings[0]
+        for wordings in question.facts
+        if not any(stated(w, answer) for w in wordings)
+    ]
+    wrong = [w for w in question.wrong if _gives(w, answer)]
+    links = video_links(answer)
+    real = all(help_button(t) in known for t in tokens) and all(
+        _links_its_video(video_id, label, titles) for video_id, label in links
+    )
     return {
-        "answers": _group(
-            records, right=lambda r: r["right"], real=lambda r: r["real"]
-        ),
+        "answer": answer,
+        "tokens": tokens,
+        "videos": [video_id for video_id, _ in links],
+        "real": real,
+        "words": len(answer.split()),
+        "data": True,
+        "missing": missing,
+        "wrong": wrong,
+        "right": real and not missing and not wrong,
+    }
+
+
+def help_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    horde = [r for r in records if not r.get("data")]
+    answerable = [r for r in horde if "linked" in r]
+    unanswerable = [r for r in horde if "linked" not in r]
+    metrics = {
+        "answers": _group(horde, right=lambda r: r["right"], real=lambda r: r["real"]),
         "answerable": _group(
             answerable,
             right=lambda r: r["right"],
@@ -792,6 +868,16 @@ def help_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]
         ),
         "unanswerable": _group(unanswerable, said_so=lambda r: r["right"]),
     }
+    mine = [r for r in records if r.get("data")]
+    if mine:
+        metrics["my_data"] = _group(
+            mine,
+            right=lambda r: r["right"],
+            facts=lambda r: not r["missing"],
+            none_wrong=lambda r: not r["wrong"],
+            real=lambda r: r["real"],
+        )
+    return metrics
 
 
 #: Scores that are better when lower; every other score is better when higher.

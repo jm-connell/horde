@@ -13,9 +13,10 @@ All notable changes to Horde are documented here. The format follows
   made-up videos, channels and questions with known answers
   (`backend/evals/`) is run through the real code for search, related videos,
   summaries, tags, chapters, the duplicate check, Recommended's searches,
-  categories and Ask. The test suite fails when a result moves, and
-  `python -m evals compare` scores any embedding, chat or Assistant model on
-  the same set before you switch to it.
+  categories and Ask, including its answers about your own downloads,
+  history, playlists and library. The test suite fails when a result moves,
+  and `python -m evals compare` scores any embedding, chat or Assistant model
+  on the same set before you switch to it.
 
 ### Changed
 

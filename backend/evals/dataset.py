@@ -213,6 +213,56 @@ class HelpQuestion:
 
 
 @dataclass(frozen=True)
+class Watched:
+    """A library video the asker watched: to the end, or ``minutes`` of it."""
+
+    video: str
+    days_ago: int
+    minutes: int | None = None
+
+
+@dataclass(frozen=True)
+class Download:
+    """One of the asker's downloads: a library ``video`` once it is done,
+    else a ``title`` still to come or one that failed with ``error``."""
+
+    status: str
+    days_ago: int
+    video: str | None = None
+    title: str = ""
+    error: str = ""
+    progress: int = 0
+
+
+@dataclass(frozen=True)
+class OwnPlaylist:
+    name: str
+    videos: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class MyData:
+    """The asker's own things, for the questions about them."""
+
+    watched: tuple[Watched, ...] = ()
+    downloads: tuple[Download, ...] = ()
+    playlists: tuple[OwnPlaylist, ...] = ()
+
+
+@dataclass(frozen=True)
+class DataQuestion:
+    """A question about the asker's own things, answered from ``MyData``."""
+
+    id: str
+    q: str
+    #: One entry per fact; each lists the wordings that count as stating it.
+    facts: tuple[tuple[str, ...], ...]
+    #: Wordings a right answer never gives (``metrics.data_record``): videos
+    #: in the data that do not answer the question.
+    wrong: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class TagKey:
     """What a good set of tags for a library video covers. The video is tagged
     from nothing: its own tags are held back."""
@@ -259,6 +309,7 @@ class Listing:
 
 #: What the duplicate check calls a pair.
 PAIR_VERDICTS = ("same", "similar", "different")
+DOWNLOAD_STATUSES = ("queued", "downloading", "error", "done")
 
 
 @dataclass(frozen=True)
@@ -291,6 +342,8 @@ class Dataset:
     ask_questions: tuple[AskQuestion, ...] = field(default=())
     judge_cases: tuple[JudgeCase, ...] = field(default=())
     help_questions: tuple[HelpQuestion, ...] = field(default=())
+    my_data: MyData = field(default=MyData())
+    data_questions: tuple[DataQuestion, ...] = field(default=())
     tags: tuple[TagKey, ...] = field(default=())
     chapters: tuple[ChapterKey, ...] = field(default=())
     duplicates: tuple[DuplicatePair, ...] = field(default=())
@@ -510,6 +563,62 @@ def _help_questions(rows: list[dict[str, Any]]) -> tuple[list[HelpQuestion], lis
         if q.answerable != bool(q.links or q.facts)
     ]
     return questions, problems
+
+
+def _my_data(
+    path: Path, library: list[GoldenVideo]
+) -> tuple[MyData, list[DataQuestion], list[str]]:
+    mine = MyData(
+        watched=tuple(
+            Watched(
+                video=raw["video"], days_ago=raw["days_ago"], minutes=raw.get("minutes")
+            )
+            for raw in _table(path, "watched")
+        ),
+        downloads=tuple(
+            Download(
+                status=raw["status"],
+                days_ago=raw["days_ago"],
+                video=raw.get("video"),
+                title=raw.get("title", ""),
+                error=raw.get("error", ""),
+                progress=raw.get("progress", 0),
+            )
+            for raw in _table(path, "download")
+        ),
+        playlists=tuple(
+            OwnPlaylist(name=raw["name"], videos=tuple(raw["videos"]))
+            for raw in _table(path, "playlist")
+        ),
+    )
+    questions = [
+        DataQuestion(
+            id=raw["id"],
+            q=raw["q"],
+            facts=_groups(raw["facts"]),
+            wrong=tuple(raw.get("wrong", ())),
+        )
+        for raw in _table(path, "question")
+    ]
+    ids = {v.id for v in library}
+    named = [w.video for w in mine.watched]
+    named += [d.video for d in mine.downloads if d.video]
+    named += [v for playlist in mine.playlists for v in playlist.videos]
+    problems = [f"my data: unknown video {v}" for v in named if v not in ids]
+    problems += [
+        f"my data: a download is one of {', '.join(DOWNLOAD_STATUSES)}, "
+        f"and a library video once done, else a title: {d}"
+        for d in mine.downloads
+        if d.status not in DOWNLOAD_STATUSES
+        or (d.status == "done") != bool(d.video)
+        or bool(d.video) == bool(d.title)
+    ]
+    asked = [q.id for q in questions]
+    problems += [
+        f"my-data question listed twice: {i}" for i in set(asked) if asked.count(i) > 1
+    ]
+    problems += [f"my-data question {q.id}: no facts" for q in questions if not q.facts]
+    return mine, questions, problems
 
 
 def _tag_keys(
@@ -736,6 +845,8 @@ def load(data_dir: Path = DATA_DIR) -> Dataset:
     problems += _judge_problems(cases, questions)
     asked_help, found = _help_questions(_table(ask / "help.toml", "question"))
     problems += found
+    my_data, data_questions, found = _my_data(ask / "my-data.toml", videos)
+    problems += found
     tag_keys, found = _tag_keys(_table(data_dir / "tags.toml", "video"), videos)
     problems += found
     chapter_keys, found = _chapter_keys(
@@ -757,6 +868,8 @@ def load(data_dir: Path = DATA_DIR) -> Dataset:
         ask_questions=tuple(questions),
         judge_cases=tuple(cases),
         help_questions=tuple(asked_help),
+        my_data=my_data,
+        data_questions=tuple(data_questions),
         tags=tuple(tag_keys),
         chapters=tuple(chapter_keys),
         duplicates=tuple(pairs),
