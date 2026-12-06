@@ -10404,12 +10404,19 @@
       },
       "PingResponse": {
         "properties": {
+          "boot": {
+            "title": "Boot",
+            "type": "string"
+          },
           "ok": {
             "default": true,
             "title": "Ok",
             "type": "boolean"
           }
         },
+        "required": [
+          "boot"
+        ],
         "title": "PingResponse",
         "type": "object"
       },

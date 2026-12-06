@@ -8759,6 +8759,8 @@ export interface components {
         };
         /** PingResponse */
         PingResponse: {
+            /** Boot */
+            boot: string;
             /**
              * Ok
              * @default true

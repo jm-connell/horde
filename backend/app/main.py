@@ -412,9 +412,11 @@ def _health_cache(app_: FastAPI) -> HealthCache:
     return cache
 
 
-def ping():
+def ping(ctx: AppContext = Depends(get_ctx)):
     """Liveness probe for the PWA: no DB or disk work, never cached."""
-    return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+    return JSONResponse(
+        {"ok": True, "boot": ctx.boot_id}, headers={"Cache-Control": "no-store"}
+    )
 
 
 def ready(request: Request):
