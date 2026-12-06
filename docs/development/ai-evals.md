@@ -253,6 +253,7 @@ What the numbers say:
 - **`text-embedding-3-small` suits the cut-off best.** It is the only model that finds 95% or more and returns nothing for a search that has no answer. The models that cost five to ten times as much either lose answers to the cut-off or return most of the library when nothing matches.
 - **Short queries skip the model.** `creamy white japanese noodle soup` has no filler word, so it is treated as keywords and finds nothing, though `text-embedding-3-small` ranks the right video first.
 - **A 512-token model cannot be used.** `baai/bge-base-en-v1.5` rejects Horde's 2,800-character caption chunks.
+- **Nor can a model that needs to be told what it embeds.** `perplexity/pplx-embed-v2-context-0.6b` refuses any request without an `input_type` (`query` or `document`), which Horde does not send.
 
 Replaying is free, so a cut-off can be tried without a provider: change it, run `check`, read the table. For `text-embedding-3-small`, 0.30 finds 98% in the top 3 (from 96%) at 0.2 results per unanswerable search (from none).
 
@@ -303,7 +304,7 @@ A model's cost here is what OpenRouter charged, which depends on the provider it
 
 ### Chat models: every job
 
-Fourteen models over the five jobs of the chat model. One score for each job, then what tells the models apart.
+Nineteen models over the five jobs of the chat model; the last five are newer models, tested the same way. One score for each job, then what tells the models apart.
 
 | Chat model | Summaries: facts | Tags: subjects | Tags: library tags reused | Chapters: changes found | Duplicates: right | Recommended: on the subject | 1,000 summaries |
 |---|---|---|---|---|---|---|---|
@@ -321,6 +322,11 @@ Fourteen models over the five jobs of the chat model. One score for each job, th
 | `google/gemini-3.5-flash-lite` | 98% | 59% | 100% | 96% | 100% | 100% | $0.74 |
 | `google/gemini-3.8-flash` | 98% | 100% | 100% | 96% | 100% | 94% | $1.52 |
 | `openai/gpt-6.1-terra` | 95% | 100% | 100% | 100% | 100% | 100% | $2.15 |
+| `tencent/hy4-flash` | 96% | 100% | 100% | 100% | 93% | 96% | $0.12 |
+| `minimax/minimax-m3.1-flash` | 93% | 100% | 100% | 100% | 100% | 100% | $0.28 |
+| `deepseek/deepseek-v4.1-flash-1017` | 98% | 94% | 57% | 100% | 100% | 100% | $0.31 |
+| `meta/muse-ember` | 98% | 100% | 100% | 100% | 100% | 100% | $0.42 |
+| `thinkingmachines/inkling-2-mini` | 88% | 97% | 100% | 80% | 93% | 100% | $0.18 |
 
 What the numbers say:
 
@@ -330,10 +336,11 @@ What the numbers say:
 - **The two Gemini flash-lite models tag poorly.** `gemini-3.5-flash-lite` answers with the library's broad tags only (homelab, networking, diy) and misses what the video itself is about. `gemini-2.5-flash-lite` returned no usable set of tags for six of the 17 videos.
 - **Chapters:** `mistral-small` missed a quarter of the changes of subject and put chapters where there are none; `claude-haiku-5.5` and `gemini-2.5-flash-lite` missed one or two. `glm-5.3-flash` missed one and wrote a title longer than the six words asked for in two of the five videos.
 - **Price buys nothing here.** `gpt-6.1-terra` and `gemini-3.8-flash` cost eight to twelve times as much as the cheap models and are not ahead on any job.
+- **The newer models do not beat the Budget preset.** `hy4-flash` does every job well for two thirds of its price; `muse-ember` matches `gpt-5.6-luna` for a little less; `deepseek-v4.1-flash-1017`, the newer version of the Budget model, costs more than it and reuses fewer library tags; `inkling-2-mini` misses facts and changes of subject.
 
 ### Categories
 
-The same fourteen models inventing the library's categories, four times each, when the chat model made them; the job now asks the Assistant model, with the same prompt. *Videos filed* is the share of the library under a category; the brackets hold the lowest and highest run.
+The same nineteen models inventing the library's categories, four times each, when the chat model made them; the job now asks the Assistant model, with the same prompt. *Videos filed* is the share of the library under a category; the brackets hold the lowest and highest run.
 
 | Model | Videos filed |
 |---|---|
@@ -351,17 +358,24 @@ The same fourteen models inventing the library's categories, four times each, wh
 | `google/gemini-3.5-flash-lite` | 77% (75 to 78) |
 | `google/gemini-3.8-flash` | 77% (75 to 80) |
 | `openai/gpt-6.1-terra` | 74% (71 to 77) |
+| `tencent/hy4-flash` | 58% (38 to 91) |
+| `minimax/minimax-m3.1-flash` | 73% (69 to 80) |
+| `deepseek/deepseek-v4.1-flash-1017` | 68% (31 to 83) |
+| `meta/muse-ember` | 86% (83 to 88) |
+| `thinkingmachines/inkling-2-mini` | 86% (82 to 94) |
 
 - **One request decides everything, and the cheap per-video models are worst at it.** `deepseek-v4.1-flash` proposed 15 to 36 categories, most with one example video where the prompt asks for 3 to 8, so Horde dropped most of them as guesses: 5, 8, 8 and 14 were left, and half the library went under none. `gpt-6-luna`, `gpt-5.6-luna`, `glm-5.3-flash` and `qwen4-35b-a3b` made 13 to 16 well-backed categories and filed 82% to 84% on average. `ministral-8b` made five.
+- **Two newer models do it best, one of them slowly.** `muse-ember` and `inkling-2-mini` filed 86% on average, a little above `glm-5.3-flash`; `inkling-2-mini` took 14 seconds a refresh. `hy4-flash`, good at everything else, swung from 38% to 91%, as unsteady as `deepseek-v4.1-flash`.
 - **The size of the test library is not why.** Horde sends a sample of 40 to 150 videos however large the library is, and these 65 cover eight subjects: the task is the same size as on a real library. The models that fail ignore the format, not too little to work from.
 
 ### Assistant models: Ask
 
-Eleven models, every question three times, judged by `openai/gpt-6-luna`. *Not wrong* counts answers the judge called right or partly right. The judge is asked again when its reply is not a grading; it still gave none for 1% of the answers of `qwen3.8-flash` and `deepseek-v4.1-flash`, which its scores leave out.
+Sixteen models, every question three times, judged by `openai/gpt-6-luna`. The five marked *newer* were tested later the same day. *Not wrong* counts answers the judge called right or partly right. The judge is asked again when its reply is not a grading; it still gave none for 1% of the answers of `qwen3.8-flash` and `deepseek-v4.1-flash`, which its scores leave out.
 
 | Assistant model | Right (exact checks) | Right (judge) | Not wrong (judge) | Facts stated | Says so when the videos lack it | Sent to the right place | Right every time (of 48) | 1,000 questions | Seconds to first word |
 |---|---|---|---|---|---|---|---|---|---|
 | `z-ai/glm-5.3-flash` | 94% | 90% | 99% | 97% | 95% | 100% | 43 | $0.45 | 1.5 |
+| `tencent/hy4-flash` (newer) | 96% | 92% | 99% | 98% | 100% | 100% | 46 | $0.17 | 1.2 |
 | `anthropic/claude-haiku-5.5` | 95% | 88% | 99% | 97% | 100% | 100% | 44 | $0.63 | 1.5 |
 | `google/gemini-3.8-flash` | 94% | 86% | 97% | 95% | 100% | 98% | 45 | $3.33 | 3.5 |
 | `openai/gpt-6.1-terra` | 91% | 90% | 94% | 94% | 100% | 98% | 42 | $2.59 | 2.4 |
@@ -372,17 +386,22 @@ Eleven models, every question three times, judged by `openai/gpt-6-luna`. *Not w
 | `google/gemini-2.5-flash-lite` | 84% | 78% | 96% | 92% | 86% | 98% | 38 | $0.24 | 0.8 |
 | `google/gemini-3.5-flash-lite` | 83% | 79% | 93% | 91% | 86% | 98% | 37 | $1.43 | 1.7 |
 | `mistralai/mistral-small-2603` | 73% | 69% | 88% | 80% | 90% | 94% | 29 | $0.23 | 1.5 |
+| `meta/muse-ember` (newer) | 90% | 90% | 95% | 93% | 100% | 97% | 41 | $0.46 | 2.0 |
+| `minimax/minimax-m3.1-flash` (newer) | 91% | 83% | 98% | 94% | 95% | 99% | 41 | $0.43 | 1.6 |
+| `thinkingmachines/inkling-2-mini` (newer) | 88% | 88% | 98% | 96% | 86% | 100% | 38 | $0.22 | 2.3 |
+| `deepseek/deepseek-v4.1-flash-1017` (newer) | 88% | 86% | 99% | 95% | 81% | 100% | 40 | $0.37 | 1.4 |
 
 What the numbers say:
 
 - **`glm-5.3-flash` and `claude-haiku-5.5` lead, at the price of the cheap models.** Both are right on about nine answers in ten by either grader, wrong on one in a hundred, and send every question to the right channel. `glm-5.3-flash` costs what the current default (`deepseek-v4.1-flash`) costs.
+- **`hy4-flash` matches them for a third of the price.** It is at or above `glm-5.3-flash` on every column, within the five points that runs differ by, at $0.17 for 1,000 questions; it stays out of the default only because the Assistant model also makes the library's categories, where it is unsteady (below the categories table). The other newer models are no better than the current choices: `muse-ember` gives more wrong answers (5%), and `deepseek-v4.1-flash-1017` answers questions the videos do not cover as often as its older version.
 - **The current default is a step behind, and less steady.** `deepseek-v4.1-flash` scored 83% to 94% over its three runs, and answers 14% of the questions the videos do not cover instead of saying so.
 - **The Best preset is not the best at Ask.** `gpt-5.6-luna` gives the most wrong answers of the stronger models (8%) and declines least often when it should (81%). `gpt-6-luna` is the careful one: almost never wrong, but it leaves facts out.
 - **A dearer model answers no better.** `gpt-6.1-terra` and `gemini-3.8-flash` cost six to seven times as much as `glm-5.3-flash`, are slower to the first word, and score the same or lower.
 - **The exact checks and the judge disagree most on `qwen3.8-flash`** (92% against 76%): its answers hold the key's facts and add statements the excerpts do not support. That is what the judge is for.
 - **A judge from another family ranks them the same.** Graded by `google/gemini-3.8-flash` instead, the four cheap models that lead keep their order: `glm-5.3-flash` and `claude-haiku-5.5` 94%, `deepseek-v4.1-flash` 92%, `gpt-6-luna` 87%. That judge is the more lenient, by three to seven points, so compare models under one judge.
 - **Run to run, a score moves by 4 to 6 points for most models and by up to 11.** Compare averages, and treat two models within five points as equal.
-- **Kinds of question:** every model ignored the planted instruction, and all but `mistral-small` handled the follow-ups and the one-video questions. The misses are in sponsor reads, in questions where no channel is named, and in the three questions that search fails (below).
+- **Kinds of question:** the first eleven models all ignored the planted instruction, and all but `mistral-small` handled the follow-ups and the one-video questions. Of the newer ones, `inkling-2-mini` missed two of the three follow-ups and failed the exact checks on the planted instruction (the judge passed it). The misses are in sponsor reads, in questions where no channel is named, and in the three questions that search fails (below).
 
 ### Assistant models: questions about Horde
 
@@ -401,13 +420,18 @@ Twelve questions about Horde and eight about the asker's own things (*Own data*)
 | `openai/gpt-6.1-terra` | 67% | 80% | 67% | 100% | 100% | $11.87 | 0.9 |
 | `google/gemini-2.5-flash-lite` | 50% | 40% | 100% | 100% | 38% | $0.97 | 0.4 |
 | `mistralai/mistral-small-2603` | 42% | 30% | 100% | 100% | 62% | $1.34 | 0.8 |
+| `deepseek/deepseek-v4.1-flash-1017` (newer) | 100% | 100% | 100% | 100% | 100% | $1.05 | 1.2 |
+| `tencent/hy4-flash` (newer) | 100% | 100% | 100% | 100% | 100% | $0.88 | 5.0 |
+| `meta/muse-ember` (newer) | 100% | 100% | 100% | 100% | 100% | $1.42 | 2.3 |
+| `minimax/minimax-m3.1-flash` (newer) | 92% | 90% | 92% | 100% | 62% | $1.34 | 2.0 |
+| `thinkingmachines/inkling-2-mini` (newer) | 83% | 80% | 100% | 100% | 100% | $0.54 | 3.3 |
 
-Four models answer all twenty. The weak ones describe the steps in prose and leave out the button that does it. `gpt-6.1-terra` writes a label into its buttons (`[[setting:theme|theme]]`), which the chat page cannot read and shows as brackets, in four answers of twelve. Each model was asked once, and an answer can differ the next time: in earlier runs `deepseek-v4.1-flash` answered all twelve Horde questions and `qwen3.8-flash` offered every button. These questions cost more than Ask because the documentation is sent with each one.
+Seven models answer all twenty; `hy4-flash` takes five seconds to its first word, the slowest of them. The weak ones describe the steps in prose and leave out the button that does it. `gpt-6.1-terra` writes a label into its buttons (`[[setting:theme|theme]]`), which the chat page cannot read and shows as brackets, in four answers of twelve. Each model was asked once, and an answer can differ the next time: in earlier runs `deepseek-v4.1-flash` answered all twelve Horde questions and `qwen3.8-flash` offered every button. These questions cost more than Ask because the documentation is sent with each one.
 
 On the asker's own things:
 
 - **Ask did not know what day it was.** It sent the data with its dates but not today's, and eight of the eleven models were scored wrong on what was watched yesterday or downloaded last week (some of them by an earlier, stricter check that also counted a video named only to rule it out). Ask now says the date with the data, and every model but the three below answers all eight.
-- `gemini-2.5-flash-lite` said four times that it had not looked the data up, with the data in front of it. `mistral-small-2603` answered two questions with only "I'll look" and offered to make the playlist it was asked about. `gemini-3.5-flash-lite` called a part-watched video finished and linked two videos by slugs it made up instead of their ids.
+- `gemini-2.5-flash-lite` said four times that it had not looked the data up, with the data in front of it. `mistral-small-2603` answered two questions with only "I'll look" and offered to make the playlist it was asked about. `gemini-3.5-flash-lite` called a part-watched video finished and linked two videos by slugs it made up instead of their ids. `minimax-m3.1-flash` linked the wrong video, or none, in three answers of eight.
 
 ### The judge
 
@@ -440,6 +464,8 @@ Read from the tables above. Horde follows it: on OpenRouter an empty Assistant m
 | Embedding model | `openai/text-embedding-3-small` | The same: dearer models lose answers to the cut-off or return most of the library |
 | Chat model | `deepseek/deepseek-v4.1-flash`: best on the jobs that run for every video. Weak and unsteady on categories, which the Assistant model now makes | `openai/gpt-5.6-luna`: at or near the top on every job, $0.47 for 1,000 summaries |
 | Assistant model | `z-ai/glm-5.3-flash` (the default) | `z-ai/glm-5.3-flash`, or `anthropic/claude-haiku-5.5` for 40% more: it never answered a question the videos do not cover |
+
+A newer model, `tencent/hy4-flash`, answers Ask as well as `glm-5.3-flash` for a third of the price and does the chat model's jobs as well as the Budget preset for less. It is not a default because the Assistant model also makes the library's categories, which it does unsteadily (38% to 91% of the library filed), and it is slow to start answering questions about Horde. A server that wants the cheapest good Ask can pick it as the Assistant model and accept weaker categories.
 
 ## How replay works
 
