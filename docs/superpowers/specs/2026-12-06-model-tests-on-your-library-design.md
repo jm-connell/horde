@@ -27,6 +27,9 @@ another wants the cheapest model that gets the facts right.
   output (summary, tags, chapters, answer, search results) next to the other
   models' outputs and the key, marked right or wrong. A **Use this model**
   button applies a model to its setting.
+- While the admin picks settings and models, an **estimated cost** of the run
+  updates with each choice, priced from the provider's own prices when it
+  publishes them.
 
 ## Non-goals
 
@@ -123,6 +126,24 @@ another wants the cheapest model that gets the facts right.
 - **Use this model** saves the setting the way Settings does today, so a new
   embedding model goes through the existing re-embed step.
 
+### The cost estimate
+
+- Shown in the run form and before writing a test set, updated as settings,
+  models, the judge, the writer or the sample size change: a total, a line per
+  setting and a line per model, as a range ("about $0.04, up to $0.07"),
+  because a model that reasons writes more than it shows.
+- **Tokens** come from what the test set holds: each job's requests are counted
+  from the test set's items and caption lengths (characters / 4) plus that
+  job's fixed prompt, with its usual reply length measured on the evals' own
+  recordings and kept in the engine. The built-in jobs add their measured
+  totals. The judge and the test writer are counted like any model.
+- **Prices** come from the provider when it publishes them: OpenRouter's
+  catalog (`parse_openrouter_catalog_row`, already read for the model picker,
+  cached briefly). A local provider (Ollama) costs nothing and says so. A
+  provider whose prices Horde cannot read shows no amount for its models, with
+  why ("this provider does not publish prices"), and the rest still adds up.
+- A report shows the actual cost beside the estimate.
+
 ### Running
 
 - `backend/evals` ships in the image without `cassettes/`, `baselines/` and
@@ -154,8 +175,9 @@ another wants the cheapest model that gets the facts right.
 - Routes, all `require_admin`, with response models and the error envelope:
   `GET /api/model-tests` (test set summary, runs as `{items, next_cursor}`),
   `GET /api/model-tests/test-set`, `POST /api/model-tests/test-set` (writer
-  model, sample size), `POST /api/model-tests/runs` (setting or all, models,
-  judge), `GET /api/model-tests/runs/{id}`, `POST .../{id}/cancel`,
+  model, sample size), `POST /api/model-tests/estimate` (the same choices as a
+  run or a test set; changes nothing), `POST /api/model-tests/runs` (setting or
+  all, models, judge), `GET /api/model-tests/runs/{id}`, `POST .../{id}/cancel`,
   `DELETE .../{id}`. **Use this model** saves through the existing AI settings
   route. `openapi.json` and `schema.d.ts` regenerate.
 
@@ -163,9 +185,10 @@ another wants the cheapest model that gets the facts right.
 
 - Settings → AI → **Model tests**: the test set (date, writer, videos, cost;
   **View**, **Regenerate**); one row per setting with its model pickers and
-  **Run**; **Run all**; the runs with status and progress, each opening its
-  report. Before writing a test set the section says that it sends the captions
-  of N sampled videos to the provider, with the estimated cost.
+  **Run**; **Run all**; the estimated cost beside the buttons; the runs with
+  status and progress, each opening its report. Before writing a test set the
+  section says that it sends the captions of N sampled videos to the provider,
+  with the estimated cost.
 - Pages: the test set viewer, and the report. Both follow `DESIGN.md`, work on
   a phone (the side-by-side outputs stack), and are admin-only routes.
 
@@ -188,8 +211,7 @@ process; shipping the engine), CHANGELOG.
 
 ## Left to the builder
 
-The writer's prompt and JSON schema, caps on caption length, the cost
-estimate's arithmetic (from OpenRouter's prices when known, else none shown),
-the progress steps, the report's exact layout within `DESIGN.md`, and the
+The writer's prompt and JSON schema, caps on caption length, the measured
+reply lengths behind the estimate, the progress steps, the report's exact layout within `DESIGN.md`, and the
 tests (evals unit tests with a fake model, `TestClient` tests with a fake
 child, a Playwright spec over a seeded report).
