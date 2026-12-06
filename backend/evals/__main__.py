@@ -15,6 +15,7 @@ from app.services.ai import provider
 from . import dataset, harness, judge, metrics, report, tasks
 from .cassette import CACHE, Deck, StaleRecording, recorded, slug
 from .harness import Setup
+from .library import cli as library_cli
 
 DEFAULT_URL = "https://openrouter.ai/api/v1"
 #: The key for the endpoint being called. It is sent to whichever endpoint
@@ -353,6 +354,8 @@ def main(argv: list[str] | None = None) -> int:
             action="store_true",
             help="write a baseline even when a headline score went down",
         )
+
+    library_cli.add_commands(commands)
 
     args = parser.parse_args(argv)
     return int(args.run(args))
