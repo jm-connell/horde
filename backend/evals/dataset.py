@@ -1,5 +1,6 @@
-"""The golden set: made-up videos, the queries that should find them, and the
-channels and questions Ask is tested on."""
+"""The golden set: made-up videos, the queries that should find them, the
+channels and questions Ask is tested on, and the answer keys of the other AI
+features (tags, chapters, duplicate checks, searches for Recommended)."""
 
 from __future__ import annotations
 
@@ -33,6 +34,8 @@ class SummaryKey:
 @dataclass(frozen=True)
 class GoldenVideo:
     id: str
+    #: The subject area it is filed under (its file in ``corpus/``).
+    area: str
     title: str
     channel: str
     description: str
@@ -60,6 +63,7 @@ class GoldenQuery:
 #: ``unanswerable``: the videos do not cover it; ``partial``: only half of it.
 #: ``newest``: about the latest uploads. ``unnamed``: no channel is named, so
 #: the right ones have to be found. ``not-a-channel``: not for any channel.
+#: ``video``: about one library video, answered from that video alone.
 ASK_TYPES = (
     "lookup",
     "synthesis",
@@ -80,12 +84,15 @@ ASK_TYPES = (
     "newest",
     "unnamed",
     "not-a-channel",
+    "video",
 )
 
-#: ``AskQuestion.route`` for a question every channel is asked, and for one
-#: that is not for a channel at all (Horde answers it).
+#: ``AskQuestion.route`` for a question every channel is asked, for one that
+#: is not for a channel at all (Horde answers it), and for one about the
+#: library video the chat is on.
 ALL_CHANNELS = "all"
 HORDE = "horde"
+VIDEO = "video"
 
 
 @dataclass(frozen=True)
@@ -132,7 +139,8 @@ class AskQuestion:
     id: str
     type: str
     q: str
-    #: The channels that should answer it, ``ALL_CHANNELS`` or ``HORDE``.
+    #: The channels that should answer it, ``ALL_CHANNELS``, ``HORDE`` or
+    #: ``VIDEO``.
     route: tuple[str, ...] | str
     #: Any of ``route`` is right (else exactly those).
     route_any: bool = False
@@ -140,6 +148,8 @@ class AskQuestion:
     channels: tuple[str, ...] = ()
     #: The video on screen, by its golden id.
     watching: str | None = None
+    #: The library video the chat is about, by its golden id (``VIDEO``).
+    video: str | None = None
     #: The conversation so far, as ``{role, content}`` turns.
     history: tuple[dict[str, str], ...] = ()
     #: The videos that hold the answer.
@@ -188,18 +198,110 @@ class JudgeCase:
 
 
 @dataclass(frozen=True)
+class HelpQuestion:
+    """A question about Horde itself, answered from its documentation."""
+
+    id: str
+    q: str
+    #: The buttons a right answer offers: one of these tokens, written without
+    #: the brackets (``setting:trash``, ``set:theme=nord``, ``page:download``).
+    links: tuple[str, ...] = ()
+    #: One entry per fact; each lists the wordings that count as stating it.
+    facts: tuple[tuple[str, ...], ...] = ()
+    #: False when Horde cannot do it: the right answer says so.
+    answerable: bool = True
+
+
+@dataclass(frozen=True)
+class TagKey:
+    """What a good set of tags for a library video covers. The video is tagged
+    from nothing: its own tags are held back."""
+
+    video: str
+    #: One entry per subject; each lists wordings one of which a tag states.
+    topics: tuple[tuple[str, ...], ...]
+    #: Tags other videos of the library carry that fit this one: a model
+    #: should reuse them as spelled, so related videos share tags.
+    reuse: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ChapterPart:
+    #: Where it starts: the index of its first word in the captions.
+    word: int
+    #: Wordings one of which a fitting title states.
+    about: tuple[str, ...]
+    #: A change of subject, not a step within one.
+    main: bool = True
+
+
+@dataclass(frozen=True)
+class ChapterKey:
+    """A video and where its parts begin, after its opening."""
+
+    id: str
+    title: str
+    channel: str
+    description: str
+    captions: str
+    parts: tuple[ChapterPart, ...]
+
+
+@dataclass(frozen=True)
+class Listing:
+    """A library entry as the duplicate check sees it."""
+
+    title: str
+    channel: str
+    seconds: float
+    description: str = ""
+
+
+#: What the duplicate check calls a pair.
+PAIR_VERDICTS = ("same", "similar", "different")
+
+
+@dataclass(frozen=True)
+class DuplicatePair:
+    id: str
+    a: Listing
+    b: Listing
+    #: The verdicts a person would accept.
+    verdict: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class InterestGroup:
+    """Library videos one person watched on one subject: what Recommended
+    asks a model to name and to write YouTube searches for."""
+
+    id: str
+    videos: tuple[str, ...]
+    #: Wordings one of which a search on the subject states.
+    topic: tuple[str, ...]
+    #: Wordings one of which a fitting name states.
+    name: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Dataset:
     videos: tuple[GoldenVideo, ...]
     queries: tuple[GoldenQuery, ...]
     ask_channels: tuple[AskChannel, ...] = ()
     ask_questions: tuple[AskQuestion, ...] = field(default=())
     judge_cases: tuple[JudgeCase, ...] = field(default=())
+    help_questions: tuple[HelpQuestion, ...] = field(default=())
+    tags: tuple[TagKey, ...] = field(default=())
+    chapters: tuple[ChapterKey, ...] = field(default=())
+    duplicates: tuple[DuplicatePair, ...] = field(default=())
+    interests: tuple[InterestGroup, ...] = field(default=())
 
 
-def _video(raw: dict) -> GoldenVideo:
+def _video(raw: dict, area: str) -> GoldenVideo:
     key = raw.get("summary")
     return GoldenVideo(
         id=raw["id"],
+        area=area,
         title=raw["title"],
         channel=raw["channel"],
         description=raw.get("description", "").strip(),
@@ -248,6 +350,7 @@ def _ask_question(raw: dict[str, Any]) -> AskQuestion:
         route_any=bool(raw.get("route_any", False)),
         channels=tuple(raw.get("channels", ())),
         watching=raw.get("watching"),
+        video=raw.get("video"),
         history=tuple(
             {"role": turn["role"], "content": turn["content"]}
             for turn in raw.get("history", ())
@@ -318,6 +421,7 @@ def _ask_problems(
     problems += [
         f"question id used twice: {i}" for i in set(asked) if asked.count(i) > 1
     ]
+    captioned = {v.id: bool(v.captions) for v in library}
     # What Ask can show a model of each video, sponsor reads apart.
     shown = {
         video.id: "\n".join(
@@ -335,8 +439,16 @@ def _ask_problems(
         if q.type not in ASK_TYPES:
             problems.append(f"{at}: unknown type {q.type!r}")
         routed = () if isinstance(q.route, str) else q.route
-        if isinstance(q.route, str) and q.route not in (ALL_CHANNELS, HORDE):
-            problems.append(f"{at}: route is a list of channels, 'all' or 'horde'")
+        if isinstance(q.route, str) and q.route not in (ALL_CHANNELS, HORDE, VIDEO):
+            problems.append(
+                f"{at}: route is a list of channels, 'all', 'horde' or 'video'"
+            )
+        if (q.route == VIDEO) != (q.video is not None):
+            problems.append(f"{at}: a question about one video names it as `video`")
+        if q.video is not None and not captioned.get(q.video):
+            problems.append(f"{at}: `video` is a library video with captions")
+        if q.video is not None and q.sources not in ((), (q.video,)):
+            problems.append(f"{at}: its only source is its video")
         for name in (*routed, *q.channels):
             if name not in names:
                 problems.append(f"{at}: unknown channel {name!r}")
@@ -365,13 +477,212 @@ def _ask_problems(
     return problems
 
 
+def _table(path: Path, name: str) -> list[dict[str, Any]]:
+    """The ``[[name]]`` entries of a TOML file; none when there is no file."""
+    if not path.exists():
+        return []
+    return list(tomllib.loads(path.read_text(encoding="utf-8")).get(name, ()))
+
+
+def _groups(raw: Any) -> tuple[tuple[str, ...], ...]:
+    return tuple(tuple(wordings) for wordings in raw)
+
+
+def _help_questions(rows: list[dict[str, Any]]) -> tuple[list[HelpQuestion], list[str]]:
+    questions = [
+        HelpQuestion(
+            id=raw["id"],
+            q=raw["q"],
+            links=tuple(raw.get("links", ())),
+            facts=_groups(raw.get("facts", ())),
+            answerable=bool(raw.get("answerable", True)),
+        )
+        for raw in rows
+    ]
+    ids = [q.id for q in questions]
+    problems = [
+        f"help question listed twice: {i}" for i in set(ids) if ids.count(i) > 1
+    ]
+    problems += [
+        f"help question {q.id}: an answerable one has links or facts, "
+        "an unanswerable one neither"
+        for q in questions
+        if q.answerable != bool(q.links or q.facts)
+    ]
+    return questions, problems
+
+
+def _tag_keys(
+    rows: list[dict[str, Any]], library: list[GoldenVideo]
+) -> tuple[list[TagKey], list[str]]:
+    keys = [
+        TagKey(
+            video=raw["video"],
+            topics=_groups(raw["topics"]),
+            reuse=tuple(raw.get("reuse", ())),
+        )
+        for raw in rows
+    ]
+    keyed = [key.video for key in keys]
+    ids = {v.id for v in library}
+    problems = [f"tags: {i} is keyed twice" for i in set(keyed) if keyed.count(i) > 1]
+    problems += [f"tags: unknown video {i}" for i in keyed if i not in ids]
+    # A model is offered the tags two or more other videos carry.
+    offered = [tag.lower() for v in library if v.id not in keyed for tag in v.tags]
+    problems += [
+        f"tags: {key.video} reuses {tag!r}, which fewer than two other videos carry"
+        for key in keys
+        for tag in key.reuse
+        if offered.count(tag.lower()) < 2
+    ]
+    return keys, problems
+
+
+def _word_at(captions: str, phrase: str) -> int | None:
+    """The index of the word ``phrase`` starts at in ``captions``, when it is
+    there exactly once."""
+    words = [w.strip(".,;:!?") for w in captions.lower().split()]
+    wanted = [w.strip(".,;:!?") for w in phrase.lower().split()]
+    found = [i for i in range(len(words)) if words[i : i + len(wanted)] == wanted]
+    return found[0] if len(found) == 1 else None
+
+
+def _chapter_keys(
+    rows: list[dict[str, Any]], library: list[GoldenVideo]
+) -> tuple[list[ChapterKey], list[str]]:
+    by_id = {v.id: v for v in library}
+    keys: list[ChapterKey] = []
+    problems: list[str] = []
+    for raw in rows:
+        at = f"chapters: {raw.get('video') or raw.get('id')}"
+        stitched = [by_id.get(i) for i in raw.get("stitch", ())]
+        video = by_id.get(raw.get("video", ""))
+        if "stitch" in raw and all(stitched) and len(stitched) > 1:
+            # Several videos back to back: a part begins where each one does.
+            sources = [v for v in stitched if v is not None]
+            about = _groups(raw.get("about", ()))
+            if len(about) != len(sources) - 1:
+                problems.append(f"{at}: one `about` per stitched video after the first")
+                continue
+            lengths = [len(v.captions.split()) for v in sources]
+            parts = [
+                ChapterPart(word=sum(lengths[: n + 1]), about=wordings)
+                for n, wordings in enumerate(about)
+            ]
+            keys.append(
+                ChapterKey(
+                    id=raw["id"],
+                    title=raw["title"],
+                    channel=raw.get("channel", ""),
+                    description=raw.get("description", ""),
+                    captions=" ".join(v.captions for v in sources),
+                    parts=tuple(parts),
+                )
+            )
+        elif video is not None and video.captions:
+            starts = [_word_at(video.captions, part["at"]) for part in raw["part"]]
+            problems += [
+                f"{at}: {part['at']!r} is in its captions exactly once"
+                for part, word in zip(raw["part"], starts, strict=True)
+                if word is None
+            ]
+            if None in starts:
+                continue
+            if re.search(r"\b\d{1,2}:\d{2}\b", video.description):
+                problems.append(f"{at}: its description already lists chapters")
+            keys.append(
+                ChapterKey(
+                    id=video.id,
+                    title=video.title,
+                    channel=video.channel,
+                    description=video.description,
+                    captions=video.captions,
+                    parts=tuple(
+                        ChapterPart(
+                            word=word or 0,
+                            about=tuple(part["about"]),
+                            main=bool(part.get("main", True)),
+                        )
+                        for part, word in zip(raw["part"], starts, strict=True)
+                    ),
+                )
+            )
+        else:
+            problems.append(f"{at}: a library video with captions, or videos to stitch")
+    for key in keys:
+        words = [part.word for part in key.parts]
+        if words != sorted(set(words)) or not words or words[0] == 0:
+            problems.append(f"chapters: {key.id}: parts in order, after the opening")
+        if not any(part.main for part in key.parts):
+            problems.append(f"chapters: {key.id}: a part that is a change of subject")
+    return keys, problems
+
+
+def _listing(raw: dict[str, Any]) -> Listing:
+    return Listing(
+        title=raw["title"],
+        channel=raw.get("channel", ""),
+        seconds=float(raw["seconds"]),
+        description=raw.get("description", "").strip(),
+    )
+
+
+def _duplicate_pairs(
+    rows: list[dict[str, Any]],
+) -> tuple[list[DuplicatePair], list[str]]:
+    pairs = [
+        DuplicatePair(
+            id=raw["id"],
+            a=_listing(raw["a"]),
+            b=_listing(raw["b"]),
+            verdict=(raw["verdict"],)
+            if isinstance(raw["verdict"], str)
+            else tuple(raw["verdict"]),
+        )
+        for raw in rows
+    ]
+    ids = [pair.id for pair in pairs]
+    problems = [
+        f"duplicate pair listed twice: {i}" for i in set(ids) if ids.count(i) > 1
+    ]
+    problems += [
+        f"duplicate pair {pair.id}: a verdict is one of {', '.join(PAIR_VERDICTS)}"
+        for pair in pairs
+        if not pair.verdict or any(v not in PAIR_VERDICTS for v in pair.verdict)
+    ]
+    return pairs, problems
+
+
+def _interest_groups(
+    rows: list[dict[str, Any]], library: list[GoldenVideo]
+) -> tuple[list[InterestGroup], list[str]]:
+    groups = [
+        InterestGroup(
+            id=raw["id"],
+            videos=tuple(raw["videos"]),
+            topic=tuple(raw["topic"]),
+            name=tuple(raw["name"]),
+        )
+        for raw in rows
+    ]
+    ids = {v.id for v in library}
+    problems = [
+        f"interest group {group.id}: unknown video {video}"
+        for group in groups
+        for video in group.videos
+        if video not in ids
+    ]
+    return groups, problems
+
+
 def load(data_dir: Path = DATA_DIR) -> Dataset:
-    """Read ``corpus/*.toml``, ``queries.toml`` and ``ask/``; a malformed set
-    is a ``ValueError``."""
+    """Read the golden set: the library (``corpus/*.toml``), its searches
+    (``queries.toml``), the answer keys of the other features and ``ask/``.
+    A malformed set is a ``ValueError``."""
     videos: list[GoldenVideo] = []
     for path in sorted((data_dir / "corpus").glob("*.toml")):
         videos += [
-            _video(raw)
+            _video(raw, path.stem)
             for raw in tomllib.loads(path.read_text(encoding="utf-8"))["video"]
         ]
     raw_queries = tomllib.loads(
@@ -423,8 +734,31 @@ def load(data_dir: Path = DATA_DIR) -> Dataset:
         else []
     )
     problems += _judge_problems(cases, questions)
+    asked_help, found = _help_questions(_table(ask / "help.toml", "question"))
+    problems += found
+    tag_keys, found = _tag_keys(_table(data_dir / "tags.toml", "video"), videos)
+    problems += found
+    chapter_keys, found = _chapter_keys(
+        _table(data_dir / "chapters.toml", "video"), videos
+    )
+    problems += found
+    pairs, found = _duplicate_pairs(_table(data_dir / "duplicates.toml", "pair"))
+    problems += found
+    groups, found = _interest_groups(
+        _table(data_dir / "interests.toml", "group"), videos
+    )
+    problems += found
     if problems:
         raise ValueError("golden set: " + "; ".join(sorted(problems)))
     return Dataset(
-        tuple(videos), tuple(queries), tuple(channels), tuple(questions), tuple(cases)
+        videos=tuple(videos),
+        queries=tuple(queries),
+        ask_channels=tuple(channels),
+        ask_questions=tuple(questions),
+        judge_cases=tuple(cases),
+        help_questions=tuple(asked_help),
+        tags=tuple(tag_keys),
+        chapters=tuple(chapter_keys),
+        duplicates=tuple(pairs),
+        interests=tuple(groups),
     )

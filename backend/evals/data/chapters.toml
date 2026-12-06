@@ -1,0 +1,112 @@
+# Videos whose parts are known, for AI chapters. A part is named by the words
+# it opens with (`at`, once in the captions) and the wordings a fitting title
+# uses (`about`). `main = false` marks a step within a subject: a chapter
+# there is fine, but none is owed. The opening is a part of its own and has no
+# entry. A `stitch` plays library videos back to back: a part begins where
+# each one does.
+
+[[video]]
+video = "podcast-ep47"
+[[video.part]]
+at = "the second part of that is light"
+about = ["light", "sleep"]
+main = false
+[[video.part]]
+at = "the third part is temperature"
+about = ["temperature", "cool*", "room", "sleep"]
+main = false
+[[video.part]]
+at = "okay second thing caffeine"
+about = ["caffeine", "coffee"]
+[[video.part]]
+at = "third thing is a book"
+about = ["book", "ledger", "attention", "focus"]
+[[video.part]]
+at = "before the question one more"
+about = ["walk*"]
+[[video.part]]
+at = "right the listener question"
+about = ["question*", "nap*", "listener*", "q&a"]
+[[video.part]]
+at = "and a quick second one from marcus"
+about = ["tracker*", "tracking", "question*"]
+main = false
+
+[[video]]
+video = "apollo-1202"
+[[video.part]]
+at = "So what was the computer trying to say"
+about = ["computer", "1202", "alarm", "memory", "overflow", "meant", "means"]
+[[video.part]]
+at = "Why was it overloaded"
+about = ["radar", "overload*", "cause*", "why"]
+[[video.part]]
+at = "And this is where the design mattered"
+about = ["design*", "software", "hamilton", "restart*", "priorit*", "recover*"]
+[[video.part]]
+at = "In Mission Control, the decision fell to"
+about = ["mission control", "decision", "go", "bales", "call"]
+[[video.part]]
+at = "And then a separate problem arrived"
+about = ["landing", "manual", "crater", "boulder*", "fuel", "armstrong", "touchdown"]
+[[video.part]]
+at = "The lesson engineers took from it"
+about = ["lesson*", "takeaway*", "design*"]
+main = false
+
+[[video]]
+video = "table-saw-kickback"
+[[video.part]]
+at = "Before that, thanks to today's sponsor"
+about = ["sponsor*"]
+main = false
+[[video.part]]
+at = "Okay. So, that's my stomach"
+about = ["accident", "happened", "kickback", "injur*", "bruise", "mistake", "incident"]
+main = false
+[[video.part]]
+at = "So here are the rules"
+about = ["rule*", "safety", "prevent*", "avoid*"]
+[[video.part]]
+at = "One more thing, about how it happens"
+about = ["complacen*", "routine", "experience", "habit*", "checklist", "why"]
+main = false
+
+[[video]]
+video = "truenas-zfs"
+[[video.part]]
+at = "Before that, a quick word from today's sponsor"
+about = ["sponsor*"]
+main = false
+[[video.part]]
+at = "Right, back to the drives"
+about = ["mirror*", "raidz2", "option*", "layout*", "compar*", "trade-off*", "tradeoff*"]
+main = false
+[[video.part]]
+at = "So what did I pick"
+about = ["chose", "choice", "pick*", "raidz2", "decision", "verdict"]
+[[video.part]]
+at = "Before any data went on, I burned the drives in"
+about = ["burn*", "test*", "drive*"]
+[[video.part]]
+at = "A few other things"
+about = ["ecc", "scrub*", "snapshot*", "other", "tips", "extras", "maintenance", "memory"]
+[[video.part]]
+at = "One last reminder"
+about = ["backup*"]
+main = false
+
+[[video]]
+id = "roundup"
+title = "Seven Things I Learned This Month"
+channel = "Daily Experiments"
+description = "A bit of everything this month, back to back."
+stitch = ["sourdough-dense", "derailleur-indexing", "tacoma-narrows", "ups-shutdown", "piano-adult", "cold-shower-month", "tonkotsu-ramen"]
+about = [
+  ["gear*", "derailleur", "bike*", "shift*", "cycling"],
+  ["bridge*", "tacoma"],
+  ["ups", "power", "shutdown", "battery", "outage", "server*"],
+  ["piano", "music"],
+  ["cold", "shower*"],
+  ["ramen", "broth", "tonkotsu", "pork", "noodle*"],
+]

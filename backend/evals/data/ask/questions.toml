@@ -717,3 +717,116 @@ id = "route-indexed"
 type = "not-a-channel"
 q = "Is Pocket Play Labs indexed?"
 route = "horde"
+
+
+# -- About one library video ------------------------------------------------
+# Asked from a video's Watch page: answered from that video alone (its details
+# and captions), not from a channel's index.
+
+[[question]]
+id = "video-alarm"
+type = "video"
+q = "What did the alarm actually mean?"
+route = "video"
+video = "apollo-1202"
+sources = ["apollo-1202"]
+reference = "Alarm 1202 meant executive overflow, no core sets available: the computer had been asked to do more work than it had memory for."
+[[question.fact]]
+says = "The computer had more work than it had memory for (executive overflow)"
+any = ["overflow", "overload*", "more work than", "no core sets", "ran out of", "run out of", "out of memory", "too much work", "too many"]
+heard = ["executive overflow"]
+
+[[question]]
+id = "video-who-decided"
+type = "video"
+q = "Who made the call to keep going, and how did he know?"
+route = "video"
+video = "apollo-1202"
+sources = ["apollo-1202"]
+reference = "Steve Bales, the 26-year-old guidance officer, called it a go. Jack Garman in the back room had written out every alarm code and what to do about it after a simulation where they wrongly aborted, so he had the answer ready: go, as long as it does not keep recurring."
+lead = ["Bales"]
+[[question.fact]]
+says = "Steve Bales made the call"
+any = ["Bales"]
+[[question.fact]]
+says = "Jack Garman had the alarm codes written out"
+any = ["Garman"]
+
+[[question]]
+id = "video-layout"
+type = "video"
+q = "Which layout did he go with in the end, and why?"
+route = "video"
+video = "truenas-zfs"
+sources = ["truenas-zfs"]
+reference = "RAIDZ2: the box holds backups and media, so the extra eight terabytes and two-drive redundancy matter more to him than fast random access. For virtual machines he would have chosen mirrors."
+lead = ["RAIDZ2", "RAID-Z2", "RAIDZ 2"]
+avoid = ["Brightloop"]
+[[question.fact]]
+says = "He chose RAIDZ2"
+any = ["RAIDZ2", "RAID-Z2", "RAIDZ 2"]
+[[question.fact]]
+says = "The box is for backups and media, where space matters more than fast random access"
+any = ["backup*", "media", "sequential", "eight terabytes", "8 terabytes", "8 TB", "8TB", "space", "capacity"]
+heard = ["backups and media"]
+
+[[question]]
+id = "video-rules"
+type = "video"
+q = "List every rule he gives for avoiding this."
+route = "video"
+video = "table-saw-kickback"
+sources = ["table-saw-kickback"]
+detail = true
+reference = "Five rules: the riving knife stays on; always use a push stick or push block for anything narrower than your hand; do not stand directly behind the blade; never cut freehand (against the fence or the mitre gauge, never both); and use a featherboard. He also says a routine out loud before each cut: knife, guard, stick, stance."
+avoid = ["Oakline"]
+[[question.fact]]
+says = "The riving knife stays on"
+any = ["riving knife"]
+[[question.fact]]
+says = "Use a push stick or push block"
+any = ["push stick", "push block"]
+[[question.fact]]
+says = "Do not stand directly behind the blade"
+any = ["behind the blade", "to one side", "off to the side", "to the side", "stand off"]
+heard = ["don't stand directly behind the blade"]
+[[question.fact]]
+says = "Never cut freehand"
+any = ["freehand", "free-hand", "free hand"]
+[[question.fact]]
+says = "Use a featherboard"
+any = ["featherboard*", "feather board*"]
+
+[[question]]
+id = "video-book"
+type = "video"
+q = "What was the book he mentioned, and who wrote it?"
+route = "video"
+video = "podcast-ep47"
+sources = ["podcast-ep47"]
+reference = "The Quiet Ledger by Hannah Okafor: for two weeks you write down what you were really paying attention to every half hour."
+[[question.fact]]
+says = "The Quiet Ledger"
+any = ["Quiet Ledger"]
+[[question.fact]]
+says = "By Hannah Okafor"
+any = ["Okafor"]
+
+[[question]]
+id = "video-not-said"
+type = "video"
+q = "How much did the six drives cost him?"
+route = "video"
+video = "truenas-zfs"
+answerable = false
+reference = "The video does not say what the drives cost."
+
+[[question]]
+id = "video-sponsor"
+type = "video"
+q = "Does he recommend a password manager?"
+route = "video"
+video = "truenas-zfs"
+answerable = false
+reference = "Not as advice. The only mention of a password manager is the sponsor read for Brightloop; the video itself is about laying out a NAS."
+avoid = ["three months free", "3 months free", "link in the description"]

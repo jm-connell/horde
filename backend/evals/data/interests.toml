@@ -1,0 +1,51 @@
+# Groups of library videos one person watched, as Recommended sees them, and
+# what a model is asked for: YouTube searches on the group's subject (`topic`:
+# any wording of which a fitting search states) and a short name for it.
+
+[[group]]
+id = "bread"
+videos = ["sourdough-dense", "sourdough-starter", "no-knead-bread", "pizza-dough-72h"]
+topic = ["sourdough", "bread", "dough", "baking", "pizza"]
+name = ["bak*", "bread*", "sourdough", "dough"]
+
+[[group]]
+id = "bikes"
+videos = ["bike-fit-knee", "tubeless-setup", "derailleur-indexing"]
+topic = ["bike*", "bicycle*", "cycling", "tubeless", "derailleur", "saddle"]
+name = ["cycling", "bike*", "bicycle*"]
+
+[[group]]
+id = "running"
+videos = ["first-marathon", "couch-to-5k", "strength-for-runners", "zone2-training"]
+topic = ["run*", "marathon", "5k", "zone 2", "endurance"]
+name = ["running", "endurance", "run*", "marathon*"]
+
+[[group]]
+id = "home-network"
+videos = ["opnsense-router", "vlan-iot", "pihole-dns", "wireguard-vpn", "ten-gig-budget"]
+topic = ["network*", "router*", "vlan*", "vpn", "pi-hole", "pihole", "homelab", "home lab", "wireguard", "opnsense", "dns", "10gbe", "firewall"]
+name = ["network*", "homelab", "home lab*", "home server*", "self-host*"]
+
+[[group]]
+id = "woodworking"
+videos = ["end-grain-board", "hand-cut-dovetails", "workbench-2x4", "french-cleat-wall", "oil-vs-poly"]
+topic = ["wood*", "dovetail*", "workbench*", "joinery", "cutting board*", "finish*", "cleat*"]
+name = ["woodworking", "wood*", "workshop*", "carpentry"]
+
+[[group]]
+id = "photography"
+videos = ["exposure-triangle", "milky-way-settings", "35-vs-50", "bw-film-developing"]
+topic = ["photo*", "camera*", "lens*", "film", "exposure", "milky way", "astro*", "35mm", "50mm"]
+name = ["photography", "photo*", "camera*"]
+
+[[group]]
+id = "programming"
+videos = ["rust-ownership", "python-asyncio", "git-rebase-merge", "sql-indexes", "regex-crash"]
+topic = ["rust", "python", "git", "sql", "regex", "programming", "coding", "database*", "asyncio", "regular expression*", "software"]
+name = ["programming", "coding", "software*", "develop*", "code"]
+
+[[group]]
+id = "space"
+videos = ["gps-relativity", "webb-telescope", "black-holes", "apollo-1202"]
+topic = ["space*", "physics", "telescope*", "black hole*", "gps", "relativity", "apollo", "astronomy", "moon", "nasa", "astrophysics"]
+name = ["space*", "physics", "astronomy", "science", "astrophysics"]

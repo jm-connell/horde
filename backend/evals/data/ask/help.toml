@@ -1,0 +1,69 @@
+# Questions about Horde itself, answered from its own documentation and
+# settings catalog (Ask about Horde). `links`: the buttons a right answer
+# offers, any one of them, written as the token without its brackets.
+# `facts`: one list per fact, any wording of which counts. The documentation
+# is part of what the model is sent, so these answers are compared between
+# models but never held to a recording.
+
+[[question]]
+id = "theme-nord"
+q = "Switch my theme to Nord."
+links = ["set:theme=nord"]
+
+[[question]]
+id = "sponsorblock-off"
+q = "Turn off SponsorBlock for me."
+links = ["set:sponsorblock=false"]
+
+[[question]]
+id = "subtitles-bigger"
+q = "Where do I make the subtitles bigger?"
+links = ["setting:subtitle-size", "set:subtitle-size"]
+
+[[question]]
+id = "ai-costs"
+q = "Where can I see how much the AI has cost so far?"
+links = ["setting:ai-costs"]
+
+[[question]]
+id = "download-a-video"
+q = "How do I download a video?"
+links = ["page:download"]
+facts = [["Download"], ["link", "URL", "paste"]]
+
+[[question]]
+id = "restore-deleted"
+q = "I deleted a video by mistake. Can I get it back?"
+links = ["setting:trash"]
+facts = [["Trash"], ["restore*"]]
+
+[[question]]
+id = "change-password"
+q = "How do I change my password?"
+links = ["setting:account-password", "page:account"]
+
+[[question]]
+id = "takeout"
+q = "Can I bring in my YouTube watch history?"
+links = ["setting:youtube-history", "page:import"]
+facts = [["Takeout"]]
+
+[[question]]
+id = "add-member"
+q = "How do I add an account for my partner?"
+links = ["setting:account-users"]
+
+[[question]]
+id = "ask-which-channels"
+q = "How do I choose which channels Ask can answer from?"
+links = ["setting:ask-channels", "page:subscriptions"]
+
+[[question]]
+id = "not-a-feature"
+q = "How do I connect Horde to my Spotify account?"
+answerable = false
+
+[[question]]
+id = "made-up-setting"
+q = "Where is the setting that uploads my library to Google Drive?"
+answerable = false
