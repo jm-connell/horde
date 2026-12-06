@@ -1,7 +1,6 @@
 # Model tests on your own library
 
-Agreed in conversation on 2026-12-06 (approach A). Awaiting approval of this
-document.
+Approved in conversation on 2026-12-06 (approach A).
 
 ## Why
 
@@ -74,29 +73,31 @@ another wants the cheapest model that gets the facts right.
   turn, newest first), so one large channel does not fill it. The sample's ids
   are saved.
 - **Writing.** One request to the test writer per video: its title, channel,
-  description and captions (with a `[mm:ss]` marker every few lines, capped in
-  length). It returns JSON:
+  description and captions (capped in length). It returns JSON:
   - summary facts: 3 to 6, each with the wordings that count as stating it;
   - tag subjects: 2 to 4, each with wordings;
-  - chapter changes, for videos of 8 minutes or more: the second the subject
-    changes and what the new part is about;
+  - chapter changes, for videos of 8 minutes or more: the opening words of
+    each new part, quoted from the captions, and what it is about (the golden
+    set keys chapters the same way, and the scratch library times the captions
+    itself);
   - two searches: one that describes the video without its title's words, one
     that only its captions answer;
   - two Ask questions, each with a reference answer and its facts.
 - **Checks** (no model calls). A fact's or subject's wordings must appear in
   the captions (`dataset.stated`); the describing search shares no content word
   with the title; the captions-only search's key words are not in the title,
-  description or tags; chapter seconds fall inside the video and apart from each
-  other. What fails is dropped, with the reason; a video left with nothing is
+  description or tags; a chapter's quoted opening is in the captions exactly
+  once. What fails is dropped, with the reason; a video left with nothing is
   dropped.
 - **Format.** The golden set's own files (`corpus/`, `queries.toml`,
-  `tags.toml`, `chapters.toml`, `ask/channels.toml`, `ask/questions.toml`, with
-  each video's captions) in `DATA_DIR/model-tests/test-set/`, plus
+  `tags.toml`, `chapters.toml`, `ask/questions.toml`, with each video's
+  captions) in `DATA_DIR/model-tests/test-set/`, plus
   `about.json` (writer model, date, sample, cost, what was dropped).
   `evals.dataset.load(dir)` reads it with the same validation as the golden
   set. Each Ask question is asked once from its video's page and once over its
-  channel (the channel holding the sampled videos of that channel), so both of
-  Ask's routes are tested. A test set holds its own copy of the captions: it
+  channel (the channel holding the sampled videos of that channel, which the
+  evals already build from the library's videos, so no channel file is
+  written), so both of Ask's routes are tested. A test set holds its own copy of the captions: it
   keeps working when a sampled video is deleted, and regenerating refreshes it.
 - **Regenerating** writes a new set beside the old one and swaps it in when
   done. A report keeps a copy of the keys it was scored against, so reports made
@@ -135,7 +136,8 @@ another wants the cheapest model that gets the facts right.
 - **Tokens** come from what the test set holds: each job's requests are counted
   from the test set's items and caption lengths (characters / 4) plus that
   job's fixed prompt, with its usual reply length measured on the evals' own
-  recordings and kept in the engine. The built-in jobs add their measured
+  recordings. The numbers live in the app's estimate (the app never imports
+  the engine), and a test checks them against the recordings. The built-in jobs add their measured
   totals. The judge and the test writer are counted like any model.
 - **Prices** come from the provider when it publishes them: OpenRouter's
   catalog (`parse_openrouter_catalog_row`, already read for the model picker,
@@ -190,7 +192,10 @@ another wants the cheapest model that gets the facts right.
   section says that it sends the captions of N sampled videos to the provider,
   with the estimated cost.
 - Pages: the test set viewer, and the report. Both follow `DESIGN.md`, work on
-  a phone (the side-by-side outputs stack), and are admin-only routes.
+  a phone (the side-by-side outputs stack), and are admin-only. They are views
+  of the Model tests pane addressed by its URL (`?pane=tests&run=<id>`,
+  `?pane=tests&view=test-set`), so **Use this model** saves through the pane's
+  existing model saving and re-embed prompt.
 
 ### Docs and records
 
