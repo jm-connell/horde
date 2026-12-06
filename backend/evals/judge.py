@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 #: The judge of a run that names none: the one that agreed best with the
 #: marked answers for its price (``docs/development/ai-evals.md``).
-MODEL = "google/gemini-3.8-flash"
+MODEL = "openai/gpt-6-luna"
 _MAX_STATEMENTS = 15
 _TIMEOUT_SEC = 180.0
 

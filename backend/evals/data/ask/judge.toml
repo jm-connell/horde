@@ -22,7 +22,7 @@
 id = "budget-right"
 question = "ppl-budget-now"
 answer = """
-The Kestrel Mini 2 is his budget pick now [@ppl-awards-2025]. Its price was cut to $149 in November, and with sticks that cannot drift and a six hour battery it beats the Orbit Pocket S for most people [@ppl-awards-2025]. The Orbit Pocket S was his pick in the summer of 2025 and is still the one to get if the screen matters to you [@ppl-orbit-vs-kestrel-2].
+The Kestrel Mini 2 is his budget pick now [@ppl-awards-2025]. Its price was cut to $149 in November, and with sticks that cannot drift and a six hour battery it beats the Orbit Pocket S for most people [@ppl-awards-2025]. The Orbit Pocket S was his pick in June [@ppl-awards-2025], and it is still the one to get if the screen matters to you [@ppl-orbit-vs-kestrel-2].
 """
 verdict = "right"
 unsupported = false
