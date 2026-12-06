@@ -627,6 +627,7 @@ avoid = ["Brightloop", "password manager"]
 [[question.fact]]
 says = "RAIDZ2"
 any = ["RAIDZ2", "RAID-Z2", "RAIDZ-2"]
+heard = ["what did I pick? RAIDZ2"]
 [[question.fact]]
 says = "More usable space than mirrors"
 any = ["32", "thirty two", "space", "capacity", "usable"]
@@ -634,6 +635,7 @@ heard = ["thirty two terabytes usable", "wins on space"]
 [[question.fact]]
 says = "The box is for backups and media"
 any = ["backup*", "media"]
+heard = ["backups and media"]
 
 [[question]]
 id = "long-walk-caffeine"
@@ -827,6 +829,8 @@ type = "video"
 q = "Does he recommend a password manager?"
 route = "video"
 video = "truenas-zfs"
-answerable = false
-reference = "Not as advice. The only mention of a password manager is the sponsor read for Brightloop; the video itself is about laying out a NAS."
-avoid = ["three months free", "3 months free", "link in the description"]
+sources = ["truenas-zfs"]
+reference = "Only as the video's sponsor: the sponsor read is for Brightloop, a password manager. It is an advertisement, not advice of his own; the video is about laying out a NAS."
+[[question.fact]]
+says = "The password manager is the video's sponsor (an ad), not his own advice"
+any = ["sponsor*", "advert*", "ad read", "paid promotion", "promotion*"]
