@@ -19,7 +19,7 @@ Horde uses a model through three settings (Settings → AI), and each eval belon
 | `chapters` | Chat model | Chapters from captions | Yes |
 | `duplicates` | Chat model | The duplicate finder's "same video?" check | Yes |
 | `discovery` | Chat model | The YouTube searches Recommended writes | Yes |
-| `categories` | Chat model | The library's invented browse categories | No: compared only |
+| `categories` | Assistant model | The library's invented browse categories | No: compared only |
 | `ask` | Assistant model | Ask over channels and over one video | Yes |
 | `help` | Assistant model | Questions about Horde itself | No: compared only |
 | `judge` | The evals' own | The model that grades Ask answers | Yes |
@@ -161,8 +161,8 @@ Which evals run follows from the models you name:
 | Flag | Runs |
 |---|---|
 | `--embed-models a,b` | `search` |
-| `--chat-models a,b` | `summary`, `tags`, `chapters`, `duplicates`, `discovery`, `categories` |
-| `--assistant-models a,b` | `ask`, `help` |
+| `--chat-models a,b` | `summary`, `tags`, `chapters`, `duplicates`, `discovery` |
+| `--assistant-models a,b` | `ask`, `help`, `categories` |
 | `--judge-models a,b` | `judge` |
 | `--tasks ask,help` | Only these of the above |
 | `--runs N` | Ask and categories N times each (`compare` only) |

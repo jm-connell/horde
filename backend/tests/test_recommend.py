@@ -308,10 +308,12 @@ class FakeLlm:
     def __init__(self, reply):
         self.reply = reply
         self.prompts: list[str] = []
+        self.models: list[str] = []
         self.kwargs: list[dict] = []
 
     def chat(self, prompt, model, **kwargs):
         self.prompts.append(prompt)
+        self.models.append(model)
         self.kwargs.append(kwargs)
         return json.dumps(self.reply(prompt))
 
@@ -356,7 +358,7 @@ def category_env(monkeypatch):
         )
         monkeypatch.setattr(tasks, "get_llm_provider", lambda: llm)
         monkeypatch.setattr(tasks, "require_llm_chat_model", lambda *a, **k: None)
-        monkeypatch.setattr(tasks, "resolve_llm_model", lambda *a, **k: "chat")
+        monkeypatch.setattr(tasks.help_model, "assistant_model", lambda: "chat")
         monkeypatch.setattr(tasks, "resolve_embed_model", lambda *a, **k: "embed")
         monkeypatch.setattr(
             ai_workload,
@@ -428,6 +430,25 @@ def test_refresh_categories_falls_back_to_embedding_when_examples_are_ignored(
         best = max(GROUPS, key=lambda g: embeddings.cosine(stored[group], GROUPS[g]))
         assert best == group
         assert embeddings.cosine(stored[group], vec) > 0.95
+
+
+def test_refresh_categories_asks_the_assistant_model(
+    session, category_library, category_env, monkeypatch
+):
+    """Inventing categories for the whole library is one request a day that
+    must follow its format; the cheap per-video chat model ignored it."""
+    llm = FakeLlm(lambda prompt: {"categories": []})
+    category_env(llm, by_name=False)
+    checked: list[str] = []
+    monkeypatch.setattr(
+        tasks, "require_llm_chat_model", lambda _llm, model: checked.append(model)
+    )
+    monkeypatch.setattr(tasks.help_model, "assistant_model", lambda: "assistant-m")
+
+    tasks.run_refresh_categories(session)
+
+    assert llm.models == ["assistant-m"]
+    assert checked == ["assistant-m"]
 
 
 # --- run_enrich_tags ----------------------------------------------------------

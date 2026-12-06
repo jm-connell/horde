@@ -935,11 +935,13 @@ def run_refresh_categories(session: Session, _video_id: int | None = None) -> No
     if llm is None:
         raise RuntimeError("No AI chat provider is reachable (Settings → AI)")
     ai = app_settings.ai_settings()
-    chat_model = resolve_llm_model(llm)
+    # One request per refresh over the whole library that must keep to its
+    # format: the Assistant model, not the cheap one that summarizes every video.
+    model = help_model.assistant_model()
     embed_model = resolve_embed_model(embed_provider)
     from .provider import ensure_models
 
-    missing = require_llm_chat_model(llm, chat_model)
+    missing = require_llm_chat_model(llm, model)
     if missing:
         raise RuntimeError(missing)
     if not embed_provider.has_model(embed_model):
@@ -978,7 +980,7 @@ def run_refresh_categories(session: Session, _video_id: int | None = None) -> No
 
     raw = llm.chat(
         ai_text.category_prompt(entries),
-        chat_model,
+        model,
         system=ai_text.category_system_prompt(),
         usage_kind="categories",
         # A thinking model reasoned for two minutes over a small sample, past

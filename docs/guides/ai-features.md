@@ -7,7 +7,7 @@ Optional AI turns Horde from a downloader into a smarter archive: semantic searc
 AI features need **providers ready**:
 
 - **Embeddings** — the provider's embedding model, or a second server's (for library embeddings, related, catalog embeds, categories)
-- **Chat / LLM** — the **Background model** (summaries, chapters, enrich tags, category invention, duplicate confirmation) and the **Assistant model** (Ask)
+- **Chat / LLM** — the **Background model** (summaries, chapters, enrich tags, duplicate confirmation) and the **Assistant model** (Ask, AI category invention)
 
 Configure under [Settings → AI](../settings/ai.md) and follow [AI setup](../ops/ai-setup.md). Until embed/chat models are present and healthy, Library stays on a single home tab (no Recommended), hybrid search degrades to keyword-only, and LLM actions stay unavailable.
 
@@ -109,7 +109,7 @@ The home page's **Recommended** tab works with AI off: it then ranks by what you
 
 **Categories on Recommended** are your own: your recent watches grouped by subject (by embedding), each account its own. They show as chips above Recommended; see [Library](library.md). The background model names them when looking on YouTube is on; otherwise they are named from the watched titles and tags. Without embeddings there are none.
 
-**AI categories** (Settings → AI → Jobs → Refresh categories) are separate and site-wide: the background model invents them from a sample of the library. They now only tag the suggested channels on Recommended ("what is this channel about") and are listed in Settings → AI. Match strictness is tunable (`category_min_score`). How the scores work: [AI pipeline](../architecture/ai-pipeline.md#recommendations).
+**AI categories** (Settings → AI → Jobs → Refresh categories) are separate and site-wide: the Assistant model invents them from a sample of the library (one request per refresh that must keep to its format, which the cheap per-video models do worst). They now only tag the suggested channels on Recommended ("what is this channel about") and are listed in Settings → AI. Match strictness is tunable (`category_min_score`). How the scores work: [AI pipeline](../architecture/ai-pipeline.md#recommendations).
 
 ## Duplicate confirmation
 

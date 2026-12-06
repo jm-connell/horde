@@ -214,9 +214,15 @@ def evaluate_discovery(
 def evaluate_categories(
     session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
 ) -> dict[str, Any]:
-    """Have ``model`` invent the library's browse categories, and see which
-    videos Horde then files under each."""
-    use_models(setup.base_url, chat_model=model, embed_model=setup.embed_model)
+    """Have ``model``, as the Assistant model, invent the library's browse
+    categories, and see which videos Horde then files under each."""
+    # The job never calls the chat model, but nothing else is configured either.
+    use_models(
+        setup.base_url,
+        help_model=model,
+        chat_model=model,
+        embed_model=setup.embed_model,
+    )
     ids = seed(session, dataset.videos)
     golden = {row_id: gold_id for gold_id, row_id in ids.items()}
     asked = deck.tested.chat_log

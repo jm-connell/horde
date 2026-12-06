@@ -311,11 +311,12 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument(
             "--chat-models",
             help="chat models (summaries, tags, chapters, the duplicate check, "
-            "Recommended's searches, categories), comma separated",
+            "Recommended's searches), comma separated",
         )
         sub.add_argument(
             "--assistant-models",
-            help="Assistant models (Ask, and questions about Horde), comma separated",
+            help="Assistant models (Ask, questions about Horde, the library's "
+            "categories), comma separated",
         )
         sub.add_argument(
             "--judge-models",

@@ -1022,6 +1022,9 @@ def test_only_gated_evals_are_recorded():
     both = _args(chat_models="m", assistant_models="a")
     compared = [kind for kind, _model in cli._targets(both)]
     assert {"categories", "help", "tags", "ask"} <= set(compared)
+    # The library's categories are invented by the Assistant model.
+    assert ("categories", "a") in cli._targets(both)
+    assert ("categories", "m") not in cli._targets(both)
     recorded = [kind for kind, _model in cli._targets(both, gated=True)]
     assert recorded == ["summary", "tags", "chapters", "duplicates", "discovery", "ask"]
     with pytest.raises(SystemExit, match="help: not recorded for the gate"):

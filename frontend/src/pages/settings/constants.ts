@@ -158,7 +158,7 @@ export const BACKGROUND_MODEL_TIP =
   "Background model — the jobs that run for every video: summaries, chapters, tags, category chips and duplicate checks. A cheap, fast model is right here. Ask answers with the Assistant model above. On Ollama, 3B-class models need about 3–6GB of VRAM.";
 
 export const HELP_MODEL_TIP =
-  "Assistant model — the model Ask answers with: questions about channels, about a video and about Horde. Ask reads dozens of passages and cites each one, so a stronger model answers noticeably better; pick any model here without paying more for summaries and tags, which stay on the background model. Left empty it is the background model, except on OpenRouter with the Budget chat model, where it is deepseek/deepseek-v4.1-flash.";
+  "Assistant model — the model Ask answers with: questions about channels, about a video and about Horde. Ask reads dozens of passages and cites each one, so a stronger model answers noticeably better; pick any model here without paying more for summaries and tags, which stay on the background model. It also invents the library's AI categories, one request per refresh. Left empty it is the background model, except on OpenRouter with the Budget chat model, where it is deepseek/deepseek-v4.1-flash.";
 
 export const SUBTITLE_SIZES: { value: SubtitleSize; label: string }[] = [
   { value: "small", label: "Small" },

@@ -18,7 +18,8 @@ from .harness import Setup
 class Task:
     #: The kind of model it tests: ``embed`` (the embedding model), ``chat``
     #: (the chat model: background work), ``assistant`` (the Assistant model:
-    #: Ask) or ``judge`` (the model that grades Ask answers).
+    #: Ask and the library's categories) or ``judge`` (the model that grades
+    #: Ask answers).
     slot: str
     run: Callable[[Session, Dataset, Deck, str, Setup], dict[str, Any]]
     #: The parts of a ``Setup`` it reads, besides the endpoint.
@@ -41,7 +42,7 @@ TASKS: dict[str, Task] = {
     # One open request whose result also depends on the embedding model: a
     # recording would hold the library's embeddings a second time.
     "categories": Task(
-        "chat",
+        "assistant",
         features.evaluate_categories,
         ("embed_model",),
         gated=False,
