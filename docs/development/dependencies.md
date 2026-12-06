@@ -111,7 +111,7 @@ Dependabot opens a weekly grouped minor and patch pull request for `/desktop`, a
 
 Two majors are held back on purpose:
 
-- **electron-builder stays on major 26.** Version 26 updates an unsigned Windows app by checking the SHA-512 in the release's update file. Version 27 refuses unsigned Windows updates by default and adds its own signature to the update file. Moving to it is a decision made together with signing ([ADR 0042](../adr/0042-desktop-apps.md)), so Dependabot ignores its major. Likewise ESLint stays on the frontend's major.
+- **electron-builder stays on major 26.** Version 26 updates an unsigned Windows app by checking the SHA-512 in the release's update file. Version 27 refuses unsigned Windows updates by default and adds its own signature to the update file. Moving to it is a decision made together with signing ([ADR 0042](../adr/0042-desktop-apps.md)), so Dependabot ignores its major. Likewise ESLint stays on the frontend's major. This keeps Dependabot alerts open on `desktop/package-lock.json` that only electron-builder 27 fixes: `tar` 7 (patched in `tar` 8 only), `minimatch` 9 and 10, and `glob` 7, all pinned or ranged by electron-builder 26 itself. They are build-time only: `tar` extracts electron-builder's own checksum-verified toolset downloads, and the globs match Horde's own files. Forcing the new majors with `overrides` is not safe: `tar` 8 is a new API, and node-gyp (through `@electron/rebuild`) streams into `tar.extract()`, which it no longer supports. Revisit when moving to electron-builder 27.
 - The AppImage toolset in `desktop/electron-builder.yml` (`toolsets.appimage`) selects the static runtime, which is why the AppImage needs no FUSE. Keep it when bumping electron-builder.
 
 ## Frontend
