@@ -32,12 +32,16 @@ _FRAMING = re.compile(
 )
 
 
+#: The results a search record keeps, for a report to show what came back.
+FIRST_SHOWN = 5
+
+
 def query_record(ranked: Sequence[str], expect: Sequence[str]) -> dict[str, Any]:
     """Where each expected video landed (1 = first, ``None`` = not on the first
-    page) and how many results came back."""
+    page), how many results came back and the first few of them."""
     first_page = list(ranked[:TOP])
     ranks = [first_page.index(i) + 1 if i in first_page else None for i in expect]
-    return {"ranks": ranks, "returned": len(ranked)}
+    return {"ranks": ranks, "returned": len(ranked), "first": first_page[:FIRST_SHOWN]}
 
 
 def _share(flags: Sequence[bool]) -> float:

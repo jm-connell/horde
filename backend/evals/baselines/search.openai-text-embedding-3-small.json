@@ -153,19 +153,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "sourdough-dense"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sourdough-dense",
+     "pizza-dough-72h",
+     "sourdough-starter",
+     "no-knead-bread",
+     "hot-sauce-ferment"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "sourdough-dense"
+    ]
    }
   },
   "my homemade loaf comes out heavy and gummy inside": {
@@ -173,19 +186,33 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sourdough-dense",
+     "sourdough-starter",
+     "pizza-dough-72h",
+     "no-knead-bread",
+     "hot-sauce-ferment"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 4
+    "returned": 4,
+    "first": [
+     "sourdough-dense",
+     "sourdough-starter",
+     "pizza-dough-72h",
+     "no-knead-bread"
+    ]
    }
   },
   "how do I do the poke test for proofing": {
@@ -193,19 +220,32 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sourdough-dense",
+     "sourdough-starter",
+     "pizza-dough-72h",
+     "no-knead-bread",
+     "cast-iron-seasoning"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 3
+    "returned": 3,
+    "first": [
+     "sourdough-dense",
+     "sourdough-starter",
+     "pizza-dough-72h"
+    ]
    }
   },
   "sourdough starter from scratch": {
@@ -213,19 +253,36 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "sourdough-starter"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sourdough-starter",
+     "sourdough-dense",
+     "pizza-dough-72h",
+     "no-knead-bread",
+     "hot-sauce-ferment"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 5
+    "returned": 5,
+    "first": [
+     "sourdough-starter",
+     "sourdough-dense",
+     "pizza-dough-72h",
+     "no-knead-bread",
+     "hot-sauce-ferment"
+    ]
    }
   },
   "the jar stopped bubbling on day three, is it dead": {
@@ -233,19 +290,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sourdough-starter",
+     "hot-sauce-ferment",
+     "gameboy-recap",
+     "monstera-repot",
+     "tonkotsu-ramen"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "sourdough-starter",
+     "hot-sauce-ferment"
+    ]
    }
   },
   "no knead bread": {
@@ -253,19 +322,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "no-knead-bread"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "no-knead-bread",
+     "sourdough-dense",
+     "sourdough-starter",
+     "pizza-dough-72h",
+     "tonkotsu-ramen"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "no-knead-bread"
+    ]
    }
   },
   "simple loaf for a beginner baked in a lidded pot": {
@@ -273,19 +355,34 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "no-knead-bread",
+     "sourdough-dense",
+     "sourdough-starter",
+     "pizza-dough-72h",
+     "tonkotsu-ramen"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 5
+    "returned": 5,
+    "first": [
+     "no-knead-bread",
+     "sourdough-dense",
+     "sourdough-starter",
+     "pizza-dough-72h",
+     "tonkotsu-ramen"
+    ]
    }
   },
   "72 hour pizza dough": {
@@ -293,19 +390,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "pizza-dough-72h"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "pizza-dough-72h",
+     "sourdough-dense",
+     "sourdough-starter",
+     "no-knead-bread",
+     "tonkotsu-ramen"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "pizza-dough-72h"
+    ]
    }
   },
   "does resting the base in the fridge for days improve the taste": {
@@ -313,19 +423,32 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "hot-sauce-ferment",
+     "pizza-dough-72h",
+     "sourdough-starter",
+     "tonkotsu-ramen",
+     "cast-iron-seasoning"
+    ]
    },
    "hybrid": {
     "ranks": [
      2
     ],
-    "returned": 3
+    "returned": 3,
+    "first": [
+     "hot-sauce-ferment",
+     "pizza-dough-72h",
+     "sourdough-starter"
+    ]
    }
   },
   "cast iron": {
@@ -333,19 +456,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "cast-iron-seasoning"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "cast-iron-seasoning",
+     "roman-concrete",
+     "no-knead-bread",
+     "hot-sauce-ferment",
+     "tonkotsu-ramen"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "cast-iron-seasoning"
+    ]
    }
   },
   "how to make a rusty skillet non-stick again": {
@@ -353,19 +489,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "cast-iron-seasoning",
+     "gameboy-recap",
+     "keyboard-lube",
+     "knife-sharpening",
+     "leaky-faucet"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "cast-iron-seasoning"
+    ]
    }
   },
   "what oven temperature cures the oil layer on a pan": {
@@ -373,19 +520,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "cast-iron-seasoning",
+     "no-knead-bread",
+     "pizza-dough-72h",
+     "sourdough-dense",
+     "oil-vs-poly"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "cast-iron-seasoning"
+    ]
    }
   },
   "whetstone sharpening": {
@@ -393,19 +551,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "knife-sharpening"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "knife-sharpening",
+     "end-grain-board",
+     "hand-cut-dovetails",
+     "cast-iron-seasoning",
+     "french-cleat-wall"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "knife-sharpening"
+    ]
    }
   },
   "getting a blunt blade to cut tomatoes again": {
@@ -413,19 +584,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "knife-sharpening",
+     "table-saw-kickback",
+     "end-grain-board",
+     "hand-cut-dovetails",
+     "crispr-explained"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "knife-sharpening",
+     "table-saw-kickback"
+    ]
    }
   },
   "pork bones 12 hours": {
@@ -433,19 +616,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tonkotsu-ramen"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tonkotsu-ramen",
+     "pizza-dough-72h",
+     "hot-sauce-ferment",
+     "no-knead-bread",
+     "cast-iron-seasoning"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tonkotsu-ramen"
+    ]
    }
   },
   "creamy white japanese noodle soup": {
@@ -453,19 +649,28 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tonkotsu-ramen",
+     "pizza-dough-72h",
+     "no-knead-bread",
+     "bw-film-developing",
+     "hot-sauce-ferment"
+    ]
    },
    "hybrid": {
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "why is ramen broth boiled hard instead of simmered": {
@@ -473,19 +678,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tonkotsu-ramen",
+     "cast-iron-seasoning",
+     "hot-sauce-ferment",
+     "sourdough-starter",
+     "no-knead-bread"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tonkotsu-ramen"
+    ]
    }
   },
   "fermented hot sauce": {
@@ -493,19 +709,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "hot-sauce-ferment"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "hot-sauce-ferment",
+     "tonkotsu-ramen",
+     "sourdough-starter",
+     "pizza-dough-72h",
+     "cast-iron-seasoning"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "hot-sauce-ferment"
+    ]
    }
   },
   "how salty should the brine be for fermenting peppers": {
@@ -513,19 +742,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "hot-sauce-ferment",
+     "cast-iron-seasoning",
+     "tonkotsu-ramen",
+     "sourdough-starter",
+     "pizza-dough-72h"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "hot-sauce-ferment"
+    ]
    }
   },
   "opnsense mini pc": {
@@ -533,19 +773,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "opnsense-router"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "opnsense-router",
+     "ten-gig-budget",
+     "wireguard-vpn",
+     "vlan-iot",
+     "pihole-dns"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "opnsense-router"
+    ]
    }
   },
   "replace the box my internet provider gave me with something better": {
@@ -553,19 +806,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "opnsense-router",
+     "ten-gig-budget",
+     "vlan-iot",
+     "ups-shutdown",
+     "pihole-dns"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "opnsense-router"
+    ]
    }
   },
   "why intel network cards instead of realtek": {
@@ -573,19 +837,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "opnsense-router",
+     "ten-gig-budget",
+     "vlan-iot",
+     "truenas-zfs",
+     "wireguard-vpn"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "opnsense-router",
+     "ten-gig-budget"
+    ]
    }
   },
   "vlan smart devices": {
@@ -593,19 +869,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "vlan-iot"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "vlan-iot",
+     "wireguard-vpn",
+     "ten-gig-budget",
+     "opnsense-router",
+     "pihole-dns"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "vlan-iot"
+    ]
    }
   },
   "stop a cheap wifi camera from reaching my computers": {
@@ -613,19 +902,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "vlan-iot",
+     "wireguard-vpn",
+     "opnsense-router",
+     "pihole-dns",
+     "ups-shutdown"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "vlan-iot",
+     "wireguard-vpn"
+    ]
    }
   },
   "casting to the tv broke after I separated the networks": {
@@ -633,19 +934,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "vlan-iot",
+     "gameboy-recap",
+     "tacoma-narrows",
+     "cast-iron-seasoning",
+     "derailleur-indexing"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "vlan-iot"
+    ]
    }
   },
   "pi-hole setup": {
@@ -653,19 +965,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "pihole-dns"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "pihole-dns",
+     "opnsense-router",
+     "wireguard-vpn",
+     "tubeless-setup",
+     "ups-shutdown"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "pihole-dns"
+    ]
    }
   },
   "get rid of adverts on the television and phones for the whole house": {
@@ -673,19 +998,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "pihole-dns",
+     "vlan-iot",
+     "leaky-faucet",
+     "wireguard-vpn",
+     "podcast-ep47"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "pihole-dns"
+    ]
    }
   },
   "wireguard": {
@@ -693,19 +1029,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "wireguard-vpn"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "wireguard-vpn",
+     "vlan-iot",
+     "opnsense-router",
+     "transistor-history",
+     "memory-leak-debug"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "wireguard-vpn"
+    ]
    }
   },
   "connect securely to my server while I am travelling": {
@@ -713,19 +1062,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "wireguard-vpn",
+     "reverse-proxy-caddy",
+     "vlan-iot",
+     "opnsense-router",
+     "ups-shutdown"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "wireguard-vpn",
+     "reverse-proxy-caddy"
+    ]
    }
   },
   "which port do I forward for the tunnel": {
@@ -733,19 +1094,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "wireguard-vpn",
+     "vlan-iot",
+     "reverse-proxy-caddy",
+     "opnsense-router",
+     "ten-gig-budget"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "wireguard-vpn"
+    ]
    }
   },
   "truenas mirrors raidz2": {
@@ -753,19 +1125,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "truenas-zfs"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "truenas-zfs",
+     "ten-gig-budget",
+     "vlan-iot",
+     "wireguard-vpn",
+     "webb-telescope"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "truenas-zfs"
+    ]
    }
   },
   "how should I arrange six hard disks so one can fail": {
@@ -773,19 +1158,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "truenas-zfs",
+     "ten-gig-budget",
+     "ups-shutdown",
+     "opnsense-router",
+     "vlan-iot"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "truenas-zfs"
+    ]
    }
   },
   "how long does a resilver take": {
@@ -793,19 +1189,28 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "truenas-zfs",
+     "bw-film-developing",
+     "memory-leak-debug",
+     "ups-shutdown",
+     "sql-indexes"
+    ]
    },
    "hybrid": {
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "testing new hard drives before trusting them with data": {
@@ -813,19 +1218,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "truenas-zfs",
+     "ten-gig-budget",
+     "podcast-ep47",
+     "ups-shutdown",
+     "keyboard-lube"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "truenas-zfs"
+    ]
    }
   },
   "reverse proxy caddy": {
@@ -833,19 +1249,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "reverse-proxy-caddy"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "reverse-proxy-caddy",
+     "wireguard-vpn",
+     "memory-leak-debug",
+     "opnsense-router",
+     "ups-shutdown"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "reverse-proxy-caddy"
+    ]
    }
   },
   "how to get a wildcard certificate without opening ports": {
@@ -853,19 +1282,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "wireguard-vpn",
+     "reverse-proxy-caddy",
+     "opnsense-router",
+     "vlan-iot",
+     "pihole-dns"
+    ]
    },
    "hybrid": {
     "ranks": [
      2
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "wireguard-vpn",
+     "reverse-proxy-caddy"
+    ]
    }
   },
   "10 gigabit networking": {
@@ -873,19 +1314,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "ten-gig-budget"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "ten-gig-budget",
+     "opnsense-router",
+     "vlan-iot",
+     "truenas-zfs",
+     "wireguard-vpn"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "ten-gig-budget"
+    ]
    }
   },
   "faster link between my computer and the file server with cheap used parts": {
@@ -893,19 +1347,33 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "ten-gig-budget",
+     "opnsense-router",
+     "truenas-zfs",
+     "ups-shutdown",
+     "wireguard-vpn"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 4
+    "returned": 4,
+    "first": [
+     "ten-gig-budget",
+     "opnsense-router",
+     "truenas-zfs",
+     "ups-shutdown"
+    ]
    }
   },
   "a power cut corrupted my storage pool": {
@@ -913,19 +1381,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "ups-shutdown",
+     "truenas-zfs",
+     "memory-leak-debug",
+     "gameboy-recap",
+     "monstera-repot"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "ups-shutdown",
+     "truenas-zfs"
+    ]
    }
   },
   "how big a battery backup do I need for a small server": {
@@ -933,19 +1413,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "ups-shutdown",
+     "truenas-zfs",
+     "ten-gig-budget",
+     "opnsense-router",
+     "memory-leak-debug"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "ups-shutdown",
+     "truenas-zfs"
+    ]
    }
   },
   "rust ownership": {
@@ -953,19 +1445,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "rust-ownership"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "rust-ownership",
+     "truenas-zfs",
+     "reverse-proxy-caddy",
+     "cast-iron-seasoning",
+     "memory-leak-debug"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "rust-ownership"
+    ]
    }
   },
   "what is the difference between String and str": {
@@ -973,19 +1478,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "rust-ownership",
+     "regex-crash",
+     "35-vs-50",
+     "tiny-interpreter",
+     "pedalboard-order"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "rust-ownership"
+    ]
    }
   },
   "why can I not have two mutable references at once": {
@@ -993,19 +1509,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "rust-ownership",
+     "memory-leak-debug",
+     "git-rebase-merge",
+     "tiny-interpreter",
+     "python-asyncio"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "rust-ownership"
+    ]
    }
   },
   "asyncio event loop": {
@@ -1013,19 +1540,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "python-asyncio"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "python-asyncio",
+     "memory-leak-debug",
+     "tiny-interpreter",
+     "tonkotsu-ramen",
+     "apollo-1202"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "python-asyncio"
+    ]
    }
   },
   "a sleep call freezes my whole async program": {
@@ -1033,19 +1573,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "python-asyncio",
+     "memory-leak-debug",
+     "tiny-interpreter",
+     "podcast-ep47",
+     "cold-shower-month"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "python-asyncio"
+    ]
    }
   },
   "git rebase vs merge": {
@@ -1053,19 +1604,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "git-rebase-merge"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "git-rebase-merge",
+     "docker-multistage",
+     "truenas-zfs",
+     "memory-leak-debug",
+     "crispr-explained"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "git-rebase-merge"
+    ]
    }
   },
   "tidy up messy commits before opening a pull request": {
@@ -1073,19 +1637,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "git-rebase-merge",
+     "keyboard-lube",
+     "docker-multistage",
+     "derailleur-indexing",
+     "pedalboard-order"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "git-rebase-merge"
+    ]
    }
   },
   "database indexes explained": {
@@ -1093,19 +1668,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "sql-indexes"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sql-indexes",
+     "truenas-zfs",
+     "derailleur-indexing",
+     "factory-main-bus",
+     "regex-crash"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "sql-indexes"
+    ]
    }
   },
   "speeding up a lookup on a table with millions of records": {
@@ -1113,19 +1701,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sql-indexes",
+     "tiny-interpreter",
+     "memory-leak-debug",
+     "ten-gig-budget",
+     "truenas-zfs"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "sql-indexes"
+    ]
    }
   },
   "which column goes first in a composite index": {
@@ -1133,19 +1732,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sql-indexes",
+     "pedalboard-order",
+     "35-vs-50",
+     "derailleur-indexing",
+     "london-system"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "sql-indexes"
+    ]
    }
   },
   "regular expressions": {
@@ -1153,19 +1763,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "regex-crash"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "regex-crash",
+     "tiny-interpreter",
+     "rust-ownership",
+     "reverse-proxy-caddy",
+     "london-system"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "regex-crash"
+    ]
    }
   },
   "pattern syntax for searching and matching strings": {
@@ -1173,19 +1796,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "regex-crash",
+     "tiny-interpreter",
+     "rust-ownership",
+     "sql-indexes",
+     "synth-subtractive"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "regex-crash"
+    ]
    }
   },
   "docker images": {
@@ -1193,19 +1827,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "docker-multistage"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "docker-multistage",
+     "reverse-proxy-caddy",
+     "memory-leak-debug",
+     "truenas-zfs",
+     "ten-gig-budget"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "docker-multistage"
+    ]
    }
   },
   "my container is over a gigabyte, how do I make it smaller": {
@@ -1213,19 +1860,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "docker-multistage",
+     "memory-leak-debug",
+     "reverse-proxy-caddy",
+     "ups-shutdown",
+     "monstera-repot"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "docker-multistage",
+     "memory-leak-debug"
+    ]
    }
   },
   "what is a distroless base": {
@@ -1233,19 +1892,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "docker-multistage",
+     "opnsense-router",
+     "ten-gig-budget",
+     "pihole-dns",
+     "factory-main-bus"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "docker-multistage"
+    ]
    }
   },
   "wrote a programming language": {
@@ -1253,19 +1923,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tiny-interpreter"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tiny-interpreter",
+     "apollo-1202",
+     "transistor-history",
+     "rust-ownership",
+     "memory-leak-debug"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tiny-interpreter"
+    ]
    }
   },
   "two plus three times four gave the wrong answer in my parser": {
@@ -1273,19 +1956,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tiny-interpreter",
+     "regex-crash",
+     "memory-leak-debug",
+     "apollo-1202",
+     "tonkotsu-ramen"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tiny-interpreter"
+    ]
    }
   },
   "how does an inner function remember variables after the outer one returns": {
@@ -1293,19 +1987,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tiny-interpreter",
+     "rust-ownership",
+     "memory-leak-debug",
+     "apollo-1202",
+     "python-asyncio"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "tiny-interpreter",
+     "rust-ownership"
+    ]
    }
   },
   "the service kept restarting at night because memory grew until it was killed": {
@@ -1313,19 +2019,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "memory-leak-debug",
+     "apollo-1202",
+     "truenas-zfs",
+     "ups-shutdown",
+     "podcast-ep47"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "memory-leak-debug",
+     "apollo-1202"
+    ]
    }
   },
   "handlers that are never removed when a connection closes": {
@@ -1333,19 +2051,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "memory-leak-debug",
+     "python-asyncio",
+     "wireguard-vpn",
+     "rust-ownership",
+     "ups-shutdown"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "memory-leak-debug"
+    ]
    }
   },
   "knee pain saddle height": {
@@ -1353,19 +2082,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "bike-fit-knee"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "bike-fit-knee",
+     "derailleur-indexing",
+     "strength-for-runners",
+     "tubeless-setup",
+     "table-saw-kickback"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "bike-fit-knee"
+    ]
    }
   },
   "the front of my kneecap hurts when I ride": {
@@ -1373,19 +2115,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "bike-fit-knee",
+     "strength-for-runners",
+     "table-saw-kickback",
+     "derailleur-indexing",
+     "tubeless-setup"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "bike-fit-knee"
+    ]
    }
   },
   "tubeless setup": {
@@ -1393,19 +2146,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tubeless-setup"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tubeless-setup",
+     "derailleur-indexing",
+     "bike-fit-knee",
+     "camera-regret",
+     "couch-to-5k"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tubeless-setup"
+    ]
    }
   },
   "wheels that fix their own flats with liquid inside": {
@@ -1413,19 +2179,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tubeless-setup",
+     "derailleur-indexing",
+     "leaky-faucet",
+     "roman-concrete",
+     "sourdough-dense"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tubeless-setup"
+    ]
    }
   },
   "zone 2 training": {
@@ -1433,19 +2210,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "zone2-training"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "zone2-training",
+     "couch-to-5k",
+     "strength-for-runners",
+     "first-marathon",
+     "regex-crash"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "zone2-training"
+    ]
    }
   },
   "why do easy efforts build stamina better than hard ones": {
@@ -1453,19 +2243,32 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "zone2-training",
+     "first-marathon",
+     "strength-for-runners",
+     "couch-to-5k",
+     "cold-shower-month"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 3
+    "returned": 3,
+    "first": [
+     "zone2-training",
+     "first-marathon",
+     "strength-for-runners"
+    ]
    }
   },
   "what share of sessions do elite athletes do hard": {
@@ -1473,19 +2276,32 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "zone2-training",
+     "strength-for-runners",
+     "first-marathon",
+     "couch-to-5k",
+     "cold-shower-month"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 3
+    "returned": 3,
+    "first": [
+     "zone2-training",
+     "strength-for-runners",
+     "first-marathon"
+    ]
    }
   },
   "first marathon plan": {
@@ -1493,19 +2309,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "first-marathon"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "first-marathon",
+     "couch-to-5k",
+     "strength-for-runners",
+     "zone2-training",
+     "docker-multistage"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "first-marathon"
+    ]
    }
   },
   "when should I take gels during the race": {
@@ -1513,19 +2342,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "first-marathon",
+     "zone2-training",
+     "couch-to-5k",
+     "strength-for-runners",
+     "podcast-ep47"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "first-marathon"
+    ]
    }
   },
   "skipping gears": {
@@ -1533,19 +2373,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "derailleur-indexing"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "derailleur-indexing",
+     "camera-regret",
+     "pedalboard-order",
+     "keyboard-lube",
+     "factory-main-bus"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "derailleur-indexing"
+    ]
    }
   },
   "my chain hesitates and clicks when I shift": {
@@ -1553,19 +2406,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "derailleur-indexing",
+     "keyboard-lube",
+     "bike-fit-knee",
+     "camera-regret",
+     "pedalboard-order"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "derailleur-indexing"
+    ]
    }
   },
   "which way do I turn the barrel adjuster": {
@@ -1573,19 +2437,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "derailleur-indexing",
+     "keyboard-lube",
+     "leaky-faucet",
+     "hand-cut-dovetails",
+     "camera-regret"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "derailleur-indexing"
+    ]
    }
   },
   "run-walk method": {
@@ -1593,19 +2468,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "couch-to-5k"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "couch-to-5k",
+     "tiny-interpreter",
+     "strength-for-runners",
+     "regex-crash",
+     "first-marathon"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "couch-to-5k"
+    ]
    }
   },
   "I have never jogged in my life, where do I begin": {
@@ -1613,19 +2501,32 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "couch-to-5k",
+     "strength-for-runners",
+     "first-marathon",
+     "cold-shower-month",
+     "zone2-training"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 3
+    "returned": 3,
+    "first": [
+     "couch-to-5k",
+     "strength-for-runners",
+     "first-marathon"
+    ]
    }
   },
   "exercises runners need": {
@@ -1633,19 +2534,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "strength-for-runners"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "strength-for-runners",
+     "first-marathon",
+     "couch-to-5k",
+     "zone2-training",
+     "regex-crash"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "strength-for-runners"
+    ]
    }
   },
   "gym work so I stop getting hurt from jogging": {
@@ -1653,19 +2567,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "strength-for-runners",
+     "first-marathon",
+     "couch-to-5k",
+     "table-saw-kickback",
+     "zone2-training"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "strength-for-runners"
+    ]
    }
   },
   "does standing under freezing water every day help you slim down": {
@@ -1673,19 +2598,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "cold-shower-month",
+     "strength-for-runners",
+     "couch-to-5k",
+     "zone2-training",
+     "podcast-ep47"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "cold-shower-month"
+    ]
    }
   },
   "cold showers for a month, what changed": {
@@ -1693,19 +2629,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "cold-shower-month",
+     "podcast-ep47",
+     "piano-adult",
+     "hot-sauce-ferment",
+     "memory-leak-debug"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "cold-shower-month",
+     "podcast-ep47"
+    ]
    }
   },
   "exposure triangle": {
@@ -1713,19 +2661,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "exposure-triangle"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "exposure-triangle",
+     "interview-lighting",
+     "milky-way-settings",
+     "35-vs-50",
+     "apollo-1202"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "exposure-triangle"
+    ]
    }
   },
   "why are my pictures grainy in dim rooms": {
@@ -1733,19 +2694,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "exposure-triangle",
+     "milky-way-settings",
+     "35-vs-50",
+     "bw-film-developing",
+     "camera-regret"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "exposure-triangle",
+     "milky-way-settings"
+    ]
    }
   },
   "photograph the milky way": {
@@ -1753,19 +2726,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "milky-way-settings"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "milky-way-settings",
+     "webb-telescope",
+     "bw-film-developing",
+     "exposure-triangle",
+     "camera-regret"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "milky-way-settings"
+    ]
    }
   },
   "how long can the shutter stay open before stars turn into streaks": {
@@ -1773,19 +2759,33 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "milky-way-settings",
+     "exposure-triangle",
+     "bw-film-developing",
+     "webb-telescope",
+     "35-vs-50"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 4
+    "returned": 4,
+    "first": [
+     "milky-way-settings",
+     "exposure-triangle",
+     "bw-film-developing",
+     "webb-telescope"
+    ]
    }
   },
   "davinci resolve color grading": {
@@ -1793,19 +2793,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "resolve-color-grading"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "resolve-color-grading",
+     "drone-cinematic",
+     "bw-film-developing",
+     "35-vs-50",
+     "interview-lighting"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "resolve-color-grading"
+    ]
    }
   },
   "make flat washed-out clips look like a film in post": {
@@ -1813,19 +2826,33 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "resolve-color-grading",
+     "bw-film-developing",
+     "drone-cinematic",
+     "interview-lighting",
+     "exposure-triangle"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 4
+    "returned": 4,
+    "first": [
+     "resolve-color-grading",
+     "bw-film-developing",
+     "drone-cinematic",
+     "interview-lighting"
+    ]
    }
   },
   "35mm vs 50mm": {
@@ -1833,19 +2860,34 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "35-vs-50"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "35-vs-50",
+     "camera-regret",
+     "exposure-triangle",
+     "milky-way-settings",
+     "drone-cinematic"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 3
+    "returned": 3,
+    "first": [
+     "35-vs-50",
+     "camera-regret",
+     "exposure-triangle"
+    ]
    }
   },
   "which fixed focal length is better for portraits and which for travel": {
@@ -1853,19 +2895,32 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "35-vs-50",
+     "camera-regret",
+     "exposure-triangle",
+     "milky-way-settings",
+     "interview-lighting"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 3
+    "returned": 3,
+    "first": [
+     "35-vs-50",
+     "camera-regret",
+     "exposure-triangle"
+    ]
    }
   },
   "develop black and white film": {
@@ -1873,19 +2928,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "bw-film-developing"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "bw-film-developing",
+     "resolve-color-grading",
+     "exposure-triangle",
+     "35-vs-50",
+     "milky-way-settings"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "bw-film-developing"
+    ]
    }
   },
   "how many minutes in the fixer": {
@@ -1893,19 +2961,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "bw-film-developing",
+     "leaky-faucet",
+     "derailleur-indexing",
+     "drywall-patch",
+     "sourdough-dense"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "bw-film-developing",
+     "leaky-faucet"
+    ]
    }
   },
   "drone moves cinematic": {
@@ -1913,19 +2993,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "drone-cinematic"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "drone-cinematic",
+     "resolve-color-grading",
+     "milky-way-settings",
+     "apollo-1202",
+     "35-vs-50"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "drone-cinematic"
+    ]
    }
   },
   "aerial shots that look like a movie": {
@@ -1933,19 +3026,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "drone-cinematic",
+     "interview-lighting",
+     "milky-way-settings",
+     "resolve-color-grading",
+     "bw-film-developing"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "drone-cinematic"
+    ]
    }
   },
   "light an interview": {
@@ -1953,19 +3057,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "interview-lighting"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "interview-lighting",
+     "exposure-triangle",
+     "bw-film-developing",
+     "table-saw-kickback",
+     "milky-way-settings"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "interview-lighting"
+    ]
    }
   },
   "which side of the face should the lamp be on": {
@@ -1973,19 +3090,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "interview-lighting",
+     "35-vs-50",
+     "bike-fit-knee",
+     "milky-way-settings",
+     "bw-film-developing"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "interview-lighting"
+    ]
    }
   },
   "I sold my heavy full frame kit for a pocket compact": {
@@ -1993,19 +3121,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "camera-regret",
+     "35-vs-50",
+     "bw-film-developing",
+     "exposure-triangle",
+     "interview-lighting"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "camera-regret",
+     "35-vs-50"
+    ]
    }
   },
   "regret buying an expensive camera I never carried": {
@@ -2013,19 +3153,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "camera-regret",
+     "35-vs-50",
+     "exposure-triangle",
+     "milky-way-settings",
+     "ups-shutdown"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "camera-regret",
+     "35-vs-50"
+    ]
    }
   },
   "end grain cutting board": {
@@ -2033,19 +3185,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "end-grain-board"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "end-grain-board",
+     "hand-cut-dovetails",
+     "oil-vs-poly",
+     "table-saw-kickback",
+     "knife-sharpening"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "end-grain-board"
+    ]
    }
   },
   "is it safe to run a chopping block through a thickness planer": {
@@ -2053,19 +3218,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "end-grain-board",
+     "table-saw-kickback",
+     "hand-cut-dovetails",
+     "oil-vs-poly",
+     "french-cleat-wall"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "end-grain-board",
+     "table-saw-kickback"
+    ]
    }
   },
   "hand-cut dovetails": {
@@ -2073,19 +3250,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "hand-cut-dovetails"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "hand-cut-dovetails",
+     "end-grain-board",
+     "table-saw-kickback",
+     "french-cleat-wall",
+     "workbench-2x4"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "hand-cut-dovetails"
+    ]
    }
   },
   "traditional corner joint for a box made without power tools": {
@@ -2093,19 +3283,34 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "hand-cut-dovetails",
+     "french-cleat-wall",
+     "workbench-2x4",
+     "end-grain-board",
+     "drywall-patch"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 5
+    "returned": 5,
+    "first": [
+     "hand-cut-dovetails",
+     "french-cleat-wall",
+     "workbench-2x4",
+     "end-grain-board",
+     "drywall-patch"
+    ]
    }
   },
   "dripping faucet": {
@@ -2113,19 +3318,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "leaky-faucet"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "leaky-faucet",
+     "drywall-patch",
+     "keyboard-lube",
+     "table-saw-kickback",
+     "derailleur-indexing"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "leaky-faucet"
+    ]
    }
   },
   "the tap in my kitchen will not stop leaking": {
@@ -2133,19 +3351,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "leaky-faucet",
+     "drywall-patch",
+     "cast-iron-seasoning",
+     "table-saw-kickback",
+     "memory-leak-debug"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "leaky-faucet"
+    ]
    }
   },
   "patch hole in drywall": {
@@ -2153,19 +3382,33 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "drywall-patch"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "drywall-patch",
+     "leaky-faucet",
+     "french-cleat-wall",
+     "table-saw-kickback",
+     "roman-concrete"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "drywall-patch",
+     "leaky-faucet"
+    ]
    }
   },
   "repair the plasterboard where the door handle went through": {
@@ -2173,19 +3416,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "drywall-patch",
+     "leaky-faucet",
+     "french-cleat-wall",
+     "gameboy-recap",
+     "table-saw-kickback"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "drywall-patch"
+    ]
    }
   },
   "workbench 2x4": {
@@ -2193,19 +3447,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "workbench-2x4"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "workbench-2x4",
+     "french-cleat-wall",
+     "end-grain-board",
+     "hand-cut-dovetails",
+     "table-saw-kickback"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "workbench-2x4"
+    ]
    }
   },
   "a cheap solid table for my garage made from framing timber": {
@@ -2213,19 +3480,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "workbench-2x4",
+     "french-cleat-wall",
+     "table-saw-kickback",
+     "end-grain-board",
+     "hand-cut-dovetails"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "workbench-2x4",
+     "french-cleat-wall"
+    ]
    }
   },
   "french cleat": {
@@ -2233,19 +3512,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "french-cleat-wall"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "french-cleat-wall",
+     "hand-cut-dovetails",
+     "drywall-patch",
+     "derailleur-indexing",
+     "end-grain-board"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "french-cleat-wall"
+    ]
    }
   },
   "hang my gear up so it can be moved around later": {
@@ -2253,19 +3545,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "french-cleat-wall",
+     "derailleur-indexing",
+     "podcast-ep47",
+     "bw-film-developing",
+     "milky-way-settings"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "french-cleat-wall"
+    ]
    }
   },
   "oil or polyurethane": {
@@ -2273,19 +3576,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "oil-vs-poly"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "oil-vs-poly",
+     "cast-iron-seasoning",
+     "keyboard-lube",
+     "drywall-patch",
+     "roman-concrete"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "oil-vs-poly"
+    ]
    }
   },
   "what coating stops a dining surface getting rings from wet glasses": {
@@ -2293,19 +3609,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "oil-vs-poly",
+     "cast-iron-seasoning",
+     "end-grain-board",
+     "drywall-patch",
+     "roman-concrete"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "oil-vs-poly",
+     "cast-iron-seasoning"
+    ]
    }
   },
   "the board was thrown back at me while ripping": {
@@ -2313,19 +3641,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "table-saw-kickback",
+     "end-grain-board",
+     "gameboy-recap",
+     "apollo-1202",
+     "tacoma-narrows"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "table-saw-kickback"
+    ]
    }
   },
   "why you should never take the riving knife off": {
@@ -2333,19 +3672,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "table-saw-kickback",
+     "end-grain-board",
+     "knife-sharpening",
+     "hand-cut-dovetails",
+     "french-cleat-wall"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "table-saw-kickback",
+     "end-grain-board"
+    ]
    }
   },
   "how gps works": {
@@ -2353,19 +3704,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "gps-relativity"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "gps-relativity",
+     "wireguard-vpn",
+     "milky-way-settings",
+     "crispr-explained",
+     "apollo-1202"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "gps-relativity"
+    ]
    }
   },
   "how many satellites does a phone need to fix its position": {
@@ -2373,19 +3737,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "gps-relativity",
+     "milky-way-settings",
+     "webb-telescope",
+     "apollo-1202",
+     "wireguard-vpn"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "gps-relativity"
+    ]
    }
   },
   "james webb telescope": {
@@ -2393,19 +3768,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "webb-telescope"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "webb-telescope",
+     "milky-way-settings",
+     "apollo-1202",
+     "black-holes",
+     "bw-film-developing"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "webb-telescope"
+    ]
    }
   },
   "why are the mirror segments coated in gold": {
@@ -2413,19 +3801,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "webb-telescope",
+     "cast-iron-seasoning",
+     "oil-vs-poly",
+     "truenas-zfs",
+     "keyboard-lube"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "webb-telescope"
+    ]
    }
   },
   "roman concrete": {
@@ -2433,19 +3832,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "roman-concrete"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "roman-concrete",
+     "cast-iron-seasoning",
+     "tacoma-narrows",
+     "workbench-2x4",
+     "tonkotsu-ramen"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "roman-concrete"
+    ]
    }
   },
   "an ancient building material that repairs its own cracks": {
@@ -2453,19 +3865,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "roman-concrete",
+     "drywall-patch",
+     "tacoma-narrows",
+     "sourdough-dense",
+     "cast-iron-seasoning"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "roman-concrete"
+    ]
    }
   },
   "moon landing alarm": {
@@ -2473,19 +3896,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "apollo-1202"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "apollo-1202",
+     "milky-way-settings",
+     "webb-telescope",
+     "memory-leak-debug",
+     "gps-relativity"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "apollo-1202"
+    ]
    }
   },
   "who told the crew they were go on the program alarm": {
@@ -2493,19 +3929,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "apollo-1202",
+     "table-saw-kickback",
+     "memory-leak-debug",
+     "podcast-ep47",
+     "webb-telescope"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "apollo-1202"
+    ]
    }
   },
   "the guidance software dropped low priority jobs and restarted itself": {
@@ -2513,19 +3960,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "apollo-1202",
+     "memory-leak-debug",
+     "truenas-zfs",
+     "opnsense-router",
+     "ups-shutdown"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "apollo-1202"
+    ]
    }
   },
   "fall into a black hole": {
@@ -2533,19 +3991,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "black-holes"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "black-holes",
+     "apollo-1202",
+     "webb-telescope",
+     "milky-way-settings",
+     "gps-relativity"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "black-holes"
+    ]
    }
   },
   "crossing the point of no return around a collapsed star": {
@@ -2553,19 +4024,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "black-holes",
+     "apollo-1202",
+     "milky-way-settings",
+     "webb-telescope",
+     "tacoma-narrows"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "black-holes"
+    ]
    }
   },
   "crispr": {
@@ -2573,19 +4055,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "crispr-explained"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "crispr-explained",
+     "transistor-history",
+     "derailleur-indexing",
+     "keyboard-lube",
+     "sourdough-starter"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "crispr-explained"
+    ]
    }
   },
   "how do scientists cut and rewrite DNA": {
@@ -2593,19 +4088,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "crispr-explained",
+     "transistor-history",
+     "tiny-interpreter",
+     "git-rebase-merge",
+     "docker-multistage"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "crispr-explained"
+    ]
    }
   },
   "the first approved treatment for sickle cell disease": {
@@ -2613,19 +4119,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "crispr-explained",
+     "cold-shower-month",
+     "first-marathon",
+     "podcast-ep47",
+     "bw-film-developing"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "crispr-explained"
+    ]
    }
   },
   "bridge tore itself apart": {
@@ -2633,19 +4150,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tacoma-narrows"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tacoma-narrows",
+     "table-saw-kickback",
+     "drywall-patch",
+     "transistor-history",
+     "memory-leak-debug"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tacoma-narrows"
+    ]
    }
   },
   "what really brought down galloping gertie": {
@@ -2653,19 +4183,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tacoma-narrows",
+     "apollo-1202",
+     "memory-leak-debug",
+     "gameboy-recap",
+     "table-saw-kickback"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "tacoma-narrows"
+    ]
    }
   },
   "bell labs 1947": {
@@ -2673,19 +4214,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "transistor-history"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "transistor-history",
+     "crispr-explained",
+     "bw-film-developing",
+     "gps-relativity",
+     "apollo-1202"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "transistor-history"
+    ]
    }
   },
   "which invention made the old glass valves obsolete": {
@@ -2693,19 +4247,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "transistor-history",
+     "leaky-faucet",
+     "gameboy-recap",
+     "roman-concrete",
+     "tacoma-narrows"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "transistor-history"
+    ]
    }
   },
   "lubing mechanical keyboard switches": {
@@ -2713,19 +4278,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "keyboard-lube"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "keyboard-lube",
+     "gameboy-recap",
+     "oil-vs-poly",
+     "synth-subtractive",
+     "derailleur-indexing"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "keyboard-lube"
+    ]
    }
   },
   "make my typing sound deeper and less scratchy": {
@@ -2733,19 +4311,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "keyboard-lube",
+     "piano-adult",
+     "gameboy-recap",
+     "synth-subtractive",
+     "table-saw-kickback"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "keyboard-lube"
+    ]
    }
   },
   "guitar pedal order": {
@@ -2753,19 +4342,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "pedalboard-order"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "pedalboard-order",
+     "derailleur-indexing",
+     "keyboard-lube",
+     "synth-subtractive",
+     "bike-fit-knee"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "pedalboard-order"
+    ]
    }
   },
   "should the echo effect go before or after the distortion": {
@@ -2773,19 +4375,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "pedalboard-order",
+     "synth-subtractive",
+     "35-vs-50",
+     "interview-lighting",
+     "keyboard-lube"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "pedalboard-order"
+    ]
    }
   },
   "learning piano": {
@@ -2793,19 +4406,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "piano-adult"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "piano-adult",
+     "london-system",
+     "tiny-interpreter",
+     "synth-subtractive",
+     "regex-crash"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "piano-adult"
+    ]
    }
   },
   "my wrist aches from playing with bad posture": {
@@ -2813,19 +4439,28 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "bike-fit-knee",
+     "piano-adult",
+     "table-saw-kickback",
+     "podcast-ep47",
+     "keyboard-lube"
+    ]
    },
    "hybrid": {
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "oscillators filters envelopes": {
@@ -2833,19 +4468,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "synth-subtractive"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "synth-subtractive",
+     "pedalboard-order",
+     "keyboard-lube",
+     "regex-crash",
+     "derailleur-indexing"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "synth-subtractive"
+    ]
    }
   },
   "how do the knobs on an analogue keyboard shape a sound": {
@@ -2853,19 +4501,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "synth-subtractive",
+     "keyboard-lube",
+     "pedalboard-order",
+     "exposure-triangle",
+     "end-grain-board"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "synth-subtractive",
+     "keyboard-lube"
+    ]
    }
   },
   "london system": {
@@ -2873,19 +4533,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "london-system"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "london-system",
+     "tiny-interpreter",
+     "apollo-1202",
+     "french-cleat-wall",
+     "pedalboard-order"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "london-system"
+    ]
    }
   },
   "what do I play when black attacks b2 with the queen": {
@@ -2893,19 +4566,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "london-system",
+     "table-saw-kickback",
+     "end-grain-board",
+     "black-holes",
+     "sql-indexes"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "london-system"
+    ]
    }
   },
   "main bus": {
@@ -2913,19 +4597,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "factory-main-bus"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "factory-main-bus",
+     "opnsense-router",
+     "apollo-1202",
+     "ten-gig-budget",
+     "vlan-iot"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "factory-main-bus"
+    ]
    }
   },
   "laying out conveyors in a base building game": {
@@ -2933,19 +4630,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "factory-main-bus",
+     "apollo-1202",
+     "french-cleat-wall",
+     "workbench-2x4",
+     "end-grain-board"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "factory-main-bus"
+    ]
    }
   },
   "dead handheld 1989": {
@@ -2953,19 +4661,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "gameboy-recap"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "gameboy-recap",
+     "apollo-1202",
+     "bw-film-developing",
+     "table-saw-kickback",
+     "camera-regret"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "gameboy-recap"
+    ]
    }
   },
   "cleaning leaked battery corrosion off an old console": {
@@ -2973,19 +4694,31 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "gameboy-recap",
+     "cast-iron-seasoning",
+     "keyboard-lube",
+     "monstera-repot",
+     "leaky-faucet"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "gameboy-recap",
+     "cast-iron-seasoning"
+    ]
    }
   },
   "monstera root rot": {
@@ -2993,19 +4726,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "monstera-repot"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "monstera-repot",
+     "hot-sauce-ferment",
+     "sourdough-dense",
+     "roman-concrete",
+     "memory-leak-debug"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "monstera-repot"
+    ]
    }
   },
   "what potting mix should I use so water drains through": {
@@ -3013,19 +4759,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "monstera-repot",
+     "drywall-patch",
+     "roman-concrete",
+     "sourdough-dense",
+     "hot-sauce-ferment"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "monstera-repot"
+    ]
    }
   },
   "episode 47": {
@@ -3033,19 +4790,32 @@
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "podcast-ep47"
+    ]
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "podcast-ep47",
+     "tonkotsu-ramen",
+     "ups-shutdown",
+     "interview-lighting",
+     "memory-leak-debug"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "podcast-ep47"
+    ]
    }
   },
   "how long does coffee stay in your system": {
@@ -3053,19 +4823,28 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "podcast-ep47",
+     "cold-shower-month",
+     "first-marathon",
+     "pizza-dough-72h",
+     "gps-relativity"
+    ]
    },
    "hybrid": {
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "a short walk after dinner lowers blood sugar": {
@@ -3073,19 +4852,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "podcast-ep47",
+     "cold-shower-month",
+     "first-marathon",
+     "couch-to-5k",
+     "strength-for-runners"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "podcast-ep47"
+    ]
    }
   },
   "is a sleep tracker worth buying": {
@@ -3093,19 +4883,30 @@
     "ranks": [
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "podcast-ep47",
+     "camera-regret",
+     "cold-shower-month",
+     "keyboard-lube",
+     "couch-to-5k"
+    ]
    },
    "hybrid": {
     "ranks": [
      1
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "podcast-ep47"
+    ]
    }
   },
   "baking bread at home": {
@@ -3115,7 +4916,8 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
@@ -3123,7 +4925,14 @@
      3,
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sourdough-dense",
+     "no-knead-bread",
+     "sourdough-starter",
+     "pizza-dough-72h",
+     "hot-sauce-ferment"
+    ]
    },
    "hybrid": {
     "ranks": [
@@ -3131,7 +4940,13 @@
      3,
      2
     ],
-    "returned": 4
+    "returned": 4,
+    "first": [
+     "sourdough-dense",
+     "no-knead-bread",
+     "sourdough-starter",
+     "pizza-dough-72h"
+    ]
    }
   },
   "looking after kitchen equipment": {
@@ -3140,21 +4955,30 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1,
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "cast-iron-seasoning",
+     "knife-sharpening",
+     "derailleur-indexing",
+     "table-saw-kickback",
+     "leaky-faucet"
+    ]
    },
    "hybrid": {
     "ranks": [
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "making my home network more secure": {
@@ -3164,7 +4988,8 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
@@ -3172,7 +4997,14 @@
      1,
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "vlan-iot",
+     "wireguard-vpn",
+     "opnsense-router",
+     "ten-gig-budget",
+     "pihole-dns"
+    ]
    },
    "hybrid": {
     "ranks": [
@@ -3180,7 +5012,14 @@
      1,
      2
     ],
-    "returned": 6
+    "returned": 6,
+    "first": [
+     "vlan-iot",
+     "wireguard-vpn",
+     "opnsense-router",
+     "ten-gig-budget",
+     "pihole-dns"
+    ]
    }
   },
   "keeping the data on a home server safe": {
@@ -3189,21 +5028,35 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1,
      3
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "truenas-zfs",
+     "wireguard-vpn",
+     "ups-shutdown",
+     "vlan-iot",
+     "ten-gig-budget"
+    ]
    },
    "hybrid": {
     "ranks": [
      1,
      3
     ],
-    "returned": 4
+    "returned": 4,
+    "first": [
+     "truenas-zfs",
+     "wireguard-vpn",
+     "ups-shutdown",
+     "vlan-iot"
+    ]
    }
   },
   "working with docker containers": {
@@ -3212,21 +5065,33 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1,
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "docker-multistage",
+     "reverse-proxy-caddy",
+     "memory-leak-debug",
+     "wireguard-vpn",
+     "ten-gig-budget"
+    ]
    },
    "hybrid": {
     "ranks": [
      1,
      2
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "docker-multistage",
+     "reverse-proxy-caddy"
+    ]
    }
   },
   "finding out why software is slow or misbehaving": {
@@ -3235,21 +5100,32 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1,
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sql-indexes",
+     "memory-leak-debug",
+     "apollo-1202",
+     "python-asyncio",
+     "opnsense-router"
+    ]
    },
    "hybrid": {
     "ranks": [
      1,
      null
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "sql-indexes"
+    ]
    }
   },
   "bicycle repair and maintenance": {
@@ -3258,21 +5134,33 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1,
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "derailleur-indexing",
+     "tubeless-setup",
+     "bike-fit-knee",
+     "leaky-faucet",
+     "gameboy-recap"
+    ]
    },
    "hybrid": {
     "ranks": [
      1,
      2
     ],
-    "returned": 2
+    "returned": 2,
+    "first": [
+     "derailleur-indexing",
+     "tubeless-setup"
+    ]
    }
   },
   "training for distance running": {
@@ -3283,7 +5171,8 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
@@ -3292,7 +5181,14 @@
      3,
      4
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "first-marathon",
+     "couch-to-5k",
+     "strength-for-runners",
+     "zone2-training",
+     "tubeless-setup"
+    ]
    },
    "hybrid": {
     "ranks": [
@@ -3301,7 +5197,13 @@
      3,
      4
     ],
-    "returned": 4
+    "returned": 4,
+    "first": [
+     "first-marathon",
+     "couch-to-5k",
+     "strength-for-runners",
+     "zone2-training"
+    ]
    }
   },
   "choosing camera gear": {
@@ -3310,21 +5212,30 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      2,
      1
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "camera-regret",
+     "35-vs-50",
+     "milky-way-settings",
+     "exposure-triangle",
+     "drone-cinematic"
+    ]
    },
    "hybrid": {
     "ranks": [
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "tips for shooting better video": {
@@ -3334,7 +5245,8 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
@@ -3342,7 +5254,14 @@
      7,
      5
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "drone-cinematic",
+     "milky-way-settings",
+     "exposure-triangle",
+     "camera-regret",
+     "resolve-color-grading"
+    ]
    },
    "hybrid": {
     "ranks": [
@@ -3350,7 +5269,14 @@
      7,
      5
     ],
-    "returned": 7
+    "returned": 7,
+    "first": [
+     "drone-cinematic",
+     "milky-way-settings",
+     "exposure-triangle",
+     "camera-regret",
+     "resolve-color-grading"
+    ]
    }
   },
   "woodworking projects for the workshop": {
@@ -3361,7 +5287,8 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
@@ -3370,7 +5297,14 @@
      1,
      4
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "workbench-2x4",
+     "end-grain-board",
+     "hand-cut-dovetails",
+     "french-cleat-wall",
+     "oil-vs-poly"
+    ]
    },
    "hybrid": {
     "ranks": [
@@ -3379,7 +5313,14 @@
      1,
      4
     ],
-    "returned": 6
+    "returned": 6,
+    "first": [
+     "workbench-2x4",
+     "end-grain-board",
+     "hand-cut-dovetails",
+     "french-cleat-wall",
+     "oil-vs-poly"
+    ]
    }
   },
   "fixing things around the house": {
@@ -3388,21 +5329,35 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
      1,
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "leaky-faucet",
+     "drywall-patch",
+     "derailleur-indexing",
+     "table-saw-kickback",
+     "french-cleat-wall"
+    ]
    },
    "hybrid": {
     "ranks": [
      1,
      2
     ],
-    "returned": 4
+    "returned": 4,
+    "first": [
+     "leaky-faucet",
+     "drywall-patch",
+     "derailleur-indexing",
+     "table-saw-kickback"
+    ]
    }
   },
   "videos about space and astronomy": {
@@ -3413,7 +5368,8 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
@@ -3422,7 +5378,14 @@
      4,
      3
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "webb-telescope",
+     "black-holes",
+     "milky-way-settings",
+     "apollo-1202",
+     "gps-relativity"
+    ]
    },
    "hybrid": {
     "ranks": [
@@ -3431,7 +5394,13 @@
      4,
      3
     ],
-    "returned": 4
+    "returned": 4,
+    "first": [
+     "webb-telescope",
+     "black-holes",
+     "milky-way-settings",
+     "apollo-1202"
+    ]
    }
   },
   "playing and making music": {
@@ -3441,7 +5410,8 @@
      null,
      null
     ],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [
@@ -3449,7 +5419,14 @@
      1,
      2
     ],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "piano-adult",
+     "synth-subtractive",
+     "pedalboard-order",
+     "end-grain-board",
+     "tiny-interpreter"
+    ]
    },
    "hybrid": {
     "ranks": [
@@ -3457,217 +5434,355 @@
      1,
      null
     ],
-    "returned": 1
+    "returned": 1,
+    "first": [
+     "piano-adult"
+    ]
    }
   },
   "how do I renew my passport online": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "bw-film-developing",
+     "regex-crash",
+     "first-marathon",
+     "piano-adult",
+     "camera-regret"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "a recipe for sushi rice": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tonkotsu-ramen",
+     "no-knead-bread",
+     "sourdough-starter",
+     "hot-sauce-ferment",
+     "pizza-dough-72h"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "upgrading a kubernetes cluster without downtime": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "docker-multistage",
+     "memory-leak-debug",
+     "truenas-zfs",
+     "ten-gig-budget",
+     "ups-shutdown"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "how to conjugate spanish verbs in the past tense": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "hot-sauce-ferment",
+     "memory-leak-debug",
+     "roman-concrete",
+     "gameboy-recap",
+     "monstera-repot"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "what can a freelancer deduct on a tax return": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "ups-shutdown",
+     "interview-lighting",
+     "podcast-ep47",
+     "camera-regret",
+     "first-marathon"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "how to knit a scarf for beginners": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "sourdough-starter",
+     "knife-sharpening",
+     "end-grain-board",
+     "no-knead-bread",
+     "couch-to-5k"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "how fast do electric car batteries wear out": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "gameboy-recap",
+     "ups-shutdown",
+     "gps-relativity",
+     "derailleur-indexing",
+     "zone2-training"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "yoga stretches for lower back pain": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "bike-fit-knee",
+     "strength-for-runners",
+     "couch-to-5k",
+     "pizza-dough-72h",
+     "zone2-training"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "the fall of the byzantine empire": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tacoma-narrows",
+     "roman-concrete",
+     "black-holes",
+     "podcast-ep47",
+     "gameboy-recap"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "how to build a redstone door in minecraft": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "drywall-patch",
+     "keyboard-lube",
+     "wireguard-vpn",
+     "factory-main-bus",
+     "no-knead-bread"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "how do vaccines train the immune system": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "crispr-explained",
+     "cold-shower-month",
+     "zone2-training",
+     "strength-for-runners",
+     "podcast-ep47"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "what is the best budget smartphone": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "camera-regret",
+     "opnsense-router",
+     "podcast-ep47",
+     "35-vs-50",
+     "ten-gig-budget"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "how to teach a puppy to sit": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "bike-fit-knee",
+     "piano-adult",
+     "strength-for-runners",
+     "couch-to-5k",
+     "sourdough-starter"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "election results": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "oil-vs-poly",
+     "podcast-ep47",
+     "cold-shower-month",
+     "git-rebase-merge",
+     "pedalboard-order"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   },
   "stock market crash 1929": {
    "keyword": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    },
    "semantic": {
     "ranks": [],
-    "returned": 65
+    "returned": 65,
+    "first": [
+     "tacoma-narrows",
+     "apollo-1202",
+     "black-holes",
+     "table-saw-kickback",
+     "transistor-history"
+    ]
    },
    "hybrid": {
     "ranks": [],
-    "returned": 0
+    "returned": 0,
+    "first": []
    }
   }
  },
