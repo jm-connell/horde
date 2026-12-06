@@ -1,0 +1,58 @@
+"""The evals there are, by name, and the model setting each one tests."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from sqlmodel import Session
+
+from . import ask, harness
+from .cassette import Deck
+from .dataset import Dataset
+from .harness import Setup
+
+
+@dataclass(frozen=True)
+class Task:
+    #: The kind of model it tests: ``embed`` (the embedding model), ``chat``
+    #: (the chat model: background work), ``assistant`` (the Assistant model:
+    #: Ask) or ``judge`` (the model that grades Ask answers).
+    slot: str
+    run: Callable[[Session, Dataset, Deck, str, Setup], dict[str, Any]]
+    #: The parts of a ``Setup`` it reads, besides the endpoint.
+    reads: tuple[str, ...] = ()
+
+
+TASKS: dict[str, Task] = {
+    "search": Task("embed", harness.evaluate_search),
+    "summary": Task("chat", harness.evaluate_summaries, ("summary_length",)),
+    "ask": Task("assistant", ask.evaluate, ("embed_model", "judge_model")),
+    "judge": Task("judge", ask.evaluate_judge, ("embed_model",)),
+}
+
+
+def evaluate(
+    kind: str, session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
+) -> dict[str, Any]:
+    """Run the eval ``kind`` on ``model``."""
+    return TASKS[kind].run(session, dataset, deck, model, setup)
+
+
+def narrowed(kind: str, setup: Setup) -> Setup:
+    """``setup`` with only what the eval ``kind`` reads: two runs of it with
+    the same one give the same result."""
+    read = {name: getattr(setup, name) for name in TASKS[kind].reads}
+    return Setup(base_url=setup.base_url, **read)
+
+
+def setup_of(result: dict[str, Any]) -> Setup:
+    """The setup a stored result was made with: what replays it. (A summary
+    baseline is always at the app's default length.)"""
+    stored = Setup(
+        base_url=result["base_url"],
+        embed_model=result.get("embed_model") or harness.EMBED_MODEL,
+        judge_model=result.get("judge_model"),
+    )
+    return narrowed(result["kind"], stored)

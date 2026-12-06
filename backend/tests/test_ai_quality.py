@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from evals import dataset, harness, report
-from evals.cassette import CASSETTES, Cassette
+from evals import dataset, report, tasks
+from evals.cassette import CASSETTES, Deck
 
 BASELINES = report.load_baselines()
 
@@ -24,9 +24,14 @@ def test_both_kinds_are_gated():
     "baseline", BASELINES, ids=[f"{b['kind']}:{b['model']}" for b in BASELINES]
 )
 def test_quality_matches_its_baseline(baseline, session):
-    cassette = Cassette(CASSETTES, baseline["model"])
-    result = harness.evaluate(
-        baseline["kind"], session, dataset.load(), cassette, baseline["base_url"]
+    kind, model = baseline["kind"], baseline["model"]
+    result = tasks.evaluate(
+        kind,
+        session,
+        dataset.load(),
+        Deck(CASSETTES / kind, model),
+        model,
+        tasks.setup_of(baseline),
     )
     changed = report.differences(baseline, result)
     assert not changed, (

@@ -12,16 +12,15 @@ import httpx
 
 from app.services.ai import provider
 
-from . import dataset, harness, metrics, report
-from .cassette import CACHE, CASSETTES, Cassette, StaleRecording, slug
+from . import dataset, harness, judge, metrics, report, tasks
+from .cassette import CACHE, CASSETTES, Deck, StaleRecording, slug
+from .harness import Setup
 
 DEFAULT_URL = "https://openrouter.ai/api/v1"
 #: The key for the endpoint being called. It is sent to whichever endpoint
 #: ``--base-url`` names. Unset, ``OPENROUTER_API_KEY`` is used, for OpenRouter
 #: only (the app's own rule).
 KEY_ENV = "HORDE_EVAL_API_KEY"
-
-_KINDS = {"embed": "search", "chat": "summary"}
 
 
 def _live(base_url: str) -> httpx.Client:
@@ -32,23 +31,35 @@ def _live(base_url: str) -> httpx.Client:
     )
 
 
+def _cache(kind: str, base_url: str) -> Path:
+    """Where recordings of a run that is not gated are kept: per endpoint (the
+    same model name elsewhere is another model) and per eval."""
+    return CACHE / slug(httpx.URL(base_url).host) / kind
+
+
 def _run(
     kind: str,
     model: str,
-    base_url: str,
+    setup: Setup,
     directory: Path,
     *,
     live: bool,
-    summary_length: str | None = None,
-) -> tuple[dict[str, Any], Cassette]:
-    client = _live(base_url) if live else None
+    sample: int = 0,
+    keep_partial: bool = False,
+) -> tuple[dict[str, Any], Deck]:
+    """Run the eval ``kind`` on ``model`` with the recordings in ``directory``.
+    ``keep_partial``: a run that fails saves what it was answered first, so
+    the next one asks only for the rest."""
+    client = _live(setup.base_url) if live else None
+    deck = Deck(directory, model, live=client, sample=sample)
     try:
-        cassette = Cassette(directory, model, live=client)
         with harness.scratch_library() as session:
-            result = harness.evaluate(
-                kind, session, dataset.load(), cassette, base_url, summary_length
-            )
-        return result, cassette
+            result = tasks.evaluate(kind, session, dataset.load(), deck, model, setup)
+        return result, deck
+    except Exception:
+        if keep_partial:
+            deck.save(prune=False)
+        raise
     finally:
         if client is not None:
             client.close()
@@ -76,9 +87,10 @@ def check(args: argparse.Namespace) -> int:
     problems: list[str] = []
     results: list[dict[str, Any]] = []
     for old in report.load_baselines():
+        kind = old["kind"]
         try:
             new, _ = _run(
-                old["kind"], old["model"], old["base_url"], CASSETTES, live=False
+                kind, old["model"], tasks.setup_of(old), CASSETTES / kind, live=False
             )
         except StaleRecording as exc:
             problems.append(str(exc))
@@ -90,15 +102,15 @@ def check(args: argparse.Namespace) -> int:
         if args.update:
             if _may_replace(old, new, args.accept_regression):
                 report.write_baseline(new)
-                _note(f"baseline updated: {new['model']} ({new['kind']})")
+                _note(f"baseline updated: {new['model']} ({kind})")
             else:
-                problems.append(f"{new['model']} ({new['kind']}): baseline not updated")
+                problems.append(f"{new['model']} ({kind}): baseline not updated")
             continue
         shown = changed[:40]
         if len(changed) > len(shown):
             shown.append(f"… and {len(changed) - len(shown)} more")
         problems.append(
-            f"{new['model']} ({new['kind']}) no longer scores what its baseline "
+            f"{new['model']} ({kind}) no longer scores what its baseline "
             "says:\n  "
             + "\n  ".join(shown)
             + "\nIf the change is intended: python -m evals check --update"
@@ -113,29 +125,53 @@ def check(args: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
+def _listed(value: str | None) -> list[str]:
+    return [item.strip() for item in (value or "").split(",") if item.strip()]
+
+
 def _targets(args: argparse.Namespace) -> list[tuple[str, str]]:
+    """The (eval, model) pairs the flags name: each model of a kind runs every
+    eval of that kind, or only those ``--tasks`` lists."""
+    only = _listed(args.tasks)
+    unknown = [kind for kind in only if kind not in tasks.TASKS]
+    if unknown:
+        raise SystemExit(
+            f"unknown eval: {', '.join(unknown)} (there are: {', '.join(tasks.TASKS)})"
+        )
     return [
-        (_KINDS[flag], model.strip())
-        for flag in _KINDS
-        for model in (getattr(args, f"{flag}_models") or "").split(",")
-        if model.strip()
+        (kind, model)
+        for kind, task in tasks.TASKS.items()
+        if not only or kind in only
+        for model in _listed(getattr(args, f"{task.slot}_models"))
     ]
+
+
+def _setup(args: argparse.Namespace) -> Setup:
+    return Setup(
+        base_url=args.base_url or DEFAULT_URL,
+        summary_length=getattr(args, "summary_length", None),
+        embed_model=args.with_embed_model or harness.EMBED_MODEL,
+        judge_model=None if args.no_judge else args.judge_model or judge.MODEL,
+    )
 
 
 def record(args: argparse.Namespace) -> int:
     """Ask the live provider for what the recordings lack; rewrite the baselines."""
     baselines = {(b["kind"], b["model"]): b for b in report.load_baselines()}
-    named = _targets(args)
-    targets = [(kind, model, args.base_url or DEFAULT_URL) for kind, model in named]
-    if not named:
+    targets = [
+        (kind, model, tasks.narrowed(kind, _setup(args)))
+        for kind, model in _targets(args)
+    ]
+    if not targets:
         targets = [
-            (kind, model, b["base_url"]) for (kind, model), b in baselines.items()
+            (kind, model, tasks.setup_of(old))
+            for (kind, model), old in baselines.items()
         ]
     status = 0
     results = []
-    for kind, model, base_url in targets:
+    for kind, model, setup in targets:
         try:
-            result, cassette = _run(kind, model, base_url, CASSETTES, live=True)
+            result, deck = _run(kind, model, setup, CASSETTES / kind, live=True)
         except (httpx.HTTPError, RuntimeError) as exc:
             _note(f"{model} ({kind}) failed: {exc}")
             status = 1
@@ -143,8 +179,8 @@ def record(args: argparse.Namespace) -> int:
         results.append(result)
         # The recording is what the model said, so it is kept either way: a
         # refused baseline can then be accepted without asking the model again.
-        cassette.save()
-        _note(f"recorded {model} ({kind}): ${cassette.cost_usd:.4f} of live calls")
+        deck.save()
+        _note(f"recorded {model} ({kind}): ${deck.cost_usd:.4f} of live calls")
         if _may_replace(baselines.get((kind, model)), result, args.accept_regression):
             report.write_baseline(result)
         else:
@@ -154,41 +190,47 @@ def record(args: argparse.Namespace) -> int:
     return status
 
 
+def _gated(old: dict[str, Any] | None, setup: Setup, runs: int) -> bool:
+    """Whether a comparison run is the one the gate records: it then replays
+    from the committed recording, free."""
+    return old is not None and tasks.setup_of(old) == setup and runs == 1
+
+
 def compare(args: argparse.Namespace) -> int:
     """Run the named models over the golden set and print them side by side."""
-    base_url = args.base_url or DEFAULT_URL
     results = []
     status = 0
     baselines = {(b["kind"], b["model"]): b for b in report.load_baselines()}
     for kind, model in _targets(args):
-        # A model the gate records on this endpoint replays from there, free.
-        gated = baselines.get((kind, model), {}).get("base_url") == base_url and not (
-            kind == "summary" and args.summary_length
-        )
-        # Other recordings are kept per endpoint: the same model name elsewhere
-        # is another model.
-        directory = CASSETTES if gated else CACHE / slug(httpx.URL(base_url).host)
+        setup = tasks.narrowed(kind, _setup(args))
+        # Answering twice only tells something where answers vary: Ask.
+        runs = args.runs if kind == "ask" else 1
+        gated = _gated(baselines.get((kind, model)), setup, runs)
+        directory = CASSETTES / kind if gated else _cache(kind, setup.base_url)
+        spent = 0.0
+        sampled = []
         try:
-            result, cassette = _run(
-                kind,
-                model,
-                base_url,
-                directory,
-                live=True,
-                summary_length=args.summary_length,
-            )
+            for sample in range(runs):
+                result, deck = _run(
+                    kind,
+                    model,
+                    setup,
+                    directory,
+                    live=True,
+                    sample=sample,
+                    keep_partial=not gated,
+                )
+                if not gated:
+                    # Kept whole: a run with other settings uses other replies.
+                    deck.save(prune=False)
+                spent += deck.cost_usd
+                sampled.append(result)
         except (httpx.HTTPError, RuntimeError) as exc:
             _note(f"{model} ({kind}) failed: {exc}")
             status = 1
             continue
-        if not gated:
-            # Kept whole: a run at another summary length uses other replies.
-            cassette.save(prune=False)
-        results.append(result)
-        _note(
-            f"{model} ({kind}): ${cassette.cost_usd:.4f}, {cassette.tokens} tokens "
-            "of live calls"
-        )
+        results.append(metrics.ask_runs(sampled) if runs > 1 else sampled[0])
+        _note(f"{model} ({kind}): ${spent:.4f} of live calls")
     if results:
         print(report.render(results))
     return status
@@ -197,7 +239,7 @@ def compare(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m evals",
-        description="Measure Horde's search and summary quality on the golden set.",
+        description="Measure the quality of Horde's AI features on the golden set.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -220,12 +262,48 @@ def main(argv: list[str] | None = None) -> int:
         choices=("short", "medium", "long"),
         help="summarise at this length (default: the app's default, short)",
     )
+    compare_cmd.add_argument(
+        "--runs",
+        type=int,
+        default=1,
+        metavar="N",
+        help="ask every Ask question N times: a model does not answer the same "
+        "way twice, and this shows how much its score moves",
+    )
     compare_cmd.set_defaults(run=compare)
 
     for sub in (cmd, compare_cmd):
-        sub.add_argument("--embed-models", help="embedding models, comma separated")
+        sub.add_argument(
+            "--embed-models", help="embedding models (search), comma separated"
+        )
         sub.add_argument(
             "--chat-models", help="chat models (summaries), comma separated"
+        )
+        sub.add_argument(
+            "--assistant-models", help="Assistant models (Ask), comma separated"
+        )
+        sub.add_argument(
+            "--judge-models",
+            help="models to test as the judge of Ask answers, comma separated",
+        )
+        sub.add_argument(
+            "--tasks",
+            help=f"only these evals, comma separated ({', '.join(tasks.TASKS)})",
+        )
+        sub.add_argument(
+            "--with-embed-model",
+            metavar="MODEL",
+            help=f"the embedding model Ask searches with (default {harness.EMBED_MODEL})",
+        )
+        sub.add_argument(
+            "--judge-model",
+            metavar="MODEL",
+            help=f"the model that grades Ask answers (default {judge.MODEL})",
+        )
+        sub.add_argument(
+            "--no-judge",
+            action="store_true",
+            help="score Ask answers by the exact checks only",
         )
         sub.add_argument(
             "--base-url",

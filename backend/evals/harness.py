@@ -1,4 +1,5 @@
-"""Run the golden set through Horde's own search and summary code."""
+"""Run the golden set through Horde's own search and summary code, and what
+every eval shares: a scratch library, the models in use, captions as a file."""
 
 from __future__ import annotations
 
@@ -6,6 +7,7 @@ import json
 import tempfile
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -22,7 +24,7 @@ from app.services.ai import text as ai_text
 from app.services.ai.search import hybrid_search
 
 from . import metrics
-from .cassette import Cassette
+from .cassette import Deck
 from .dataset import Dataset, GoldenVideo
 
 #: ``keyword``: search with AI off. ``semantic``: the embedding model's own
@@ -30,9 +32,25 @@ from .dataset import Dataset, GoldenVideo
 #: a user's search returns.
 MODES = ("keyword", "semantic", "hybrid")
 
+#: The embedding model a run searches with when it tests another kind of model.
+EMBED_MODEL = "openai/text-embedding-3-small"
+
 _FIRST_ADDED = datetime(2024, 1, 1, tzinfo=UTC)
 _CUE_WORDS = 12
 _CUE_SEC = 4
+
+
+@dataclass(frozen=True)
+class Setup:
+    """What a run uses besides the model it tests."""
+
+    base_url: str
+    #: Summaries: the length asked for (None: the app's default).
+    summary_length: str | None = None
+    #: The embedding model, for an eval of a chat model whose feature searches.
+    embed_model: str = EMBED_MODEL
+    #: The model that grades answers (None: exact checks only).
+    judge_model: str | None = None
 
 
 @contextmanager
@@ -55,7 +73,7 @@ def scratch_library() -> Iterator[Session]:
             ctx.engine.dispose()
 
 
-def _stamp(seconds: int) -> str:
+def stamp(seconds: int) -> str:
     return f"{seconds // 3600:02d}:{seconds // 60 % 60:02d}:{seconds % 60:02d}.000"
 
 
@@ -67,7 +85,7 @@ def _vtt(captions: str) -> str:
     for n, start in enumerate(range(0, len(words), _CUE_WORDS)):
         at = n * _CUE_SEC
         lines += [
-            f"{_stamp(at)} --> {_stamp(at + _CUE_SEC)}",
+            f"{stamp(at)} --> {stamp(at + _CUE_SEC)}",
             " ".join(words[start : start + _CUE_WORDS]),
             "",
         ]
@@ -102,8 +120,9 @@ def seed(session: Session, videos: Sequence[GoldenVideo]) -> dict[str, int]:
     return {gold_id: require_id(row) for gold_id, row in rows.items()}
 
 
-def _use_model(base_url: str, **models: str) -> None:
-    # The key is a placeholder: requests go to the cassette, which holds the
+def use_models(base_url: str, **models: str) -> None:
+    """Turn the library's AI on with these models (by setting name)."""
+    # The key is a placeholder: requests go to the cassettes, which hold the
     # live client (and the real key) when there is one.
     ai = {"enabled": True, "base_url": base_url, "api_key": "evals", **models}
     app_settings.save({"ai": ai})
@@ -133,14 +152,15 @@ def _texts(session: Session, dataset: Dataset, row_ids: Iterable[int]) -> list[s
 
 
 def evaluate_search(
-    session: Session, dataset: Dataset, cassette: Cassette, base_url: str
+    session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
 ) -> dict[str, Any]:
-    """Embed the golden videos with the cassette's model and run every query."""
-    _use_model(base_url, embed_model=cassette.model)
+    """Embed the golden videos with ``model`` and run every query."""
+    use_models(setup.base_url, embed_model=model)
+    cassette = deck.tested
     ids = seed(session, dataset.videos)
     golden = {row_id: gold_id for gold_id, row_id in ids.items()}
     records: dict[str, dict[str, dict[str, Any]]] = {}
-    with cassette.serving():
+    with deck.serving():
         cassette.expect(_texts(session, dataset, ids.values()))
         for row_id in ids.values():
             if not embeddings.embed_video(session, row_id):
@@ -155,8 +175,8 @@ def evaluate_search(
             }
     return {
         "kind": "search",
-        "model": cassette.model,
-        "base_url": base_url,
+        "model": model,
+        "base_url": setup.base_url,
         "dim": session.exec(select(VideoEmbedding.dim).limit(1)).first(),
         "metrics": metrics.search_metrics(dataset.queries, records),
         "queries": records,
@@ -164,17 +184,14 @@ def evaluate_search(
 
 
 def evaluate_summaries(
-    session: Session,
-    dataset: Dataset,
-    cassette: Cassette,
-    base_url: str,
-    summary_length: str | None = None,
+    session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
 ) -> dict[str, Any]:
-    """Summarise every golden video that has a summary key with the cassette's
-    model, at ``summary_length`` (default: the app's default length)."""
-    _use_model(base_url, chat_model=cassette.model)
-    if summary_length:
-        app_settings.save({"ai": {"summary_length": summary_length}})
+    """Summarise every golden video that has a summary key with ``model``, at
+    the setup's length (default: the app's default length)."""
+    use_models(setup.base_url, chat_model=model)
+    if setup.summary_length:
+        app_settings.save({"ai": {"summary_length": setup.summary_length}})
+    cassette = deck.tested
     keyed = [video for video in dataset.videos if video.summary]
     ids = seed(session, keyed)
     length = ai_text.normalize_summary_length(
@@ -182,7 +199,7 @@ def evaluate_summaries(
     )
     min_words, max_words = ai_text.summary_word_bounds(length)
     records: dict[str, dict[str, Any]] = {}
-    with cassette.serving():
+    with deck.serving():
         for gold in keyed:
             video = session.get(Video, ids[gold.id])
             if video is None or gold.summary is None:
@@ -209,23 +226,10 @@ def evaluate_summaries(
             }
     return {
         "kind": "summary",
-        "model": cassette.model,
-        "base_url": base_url,
+        "model": model,
+        "base_url": setup.base_url,
         "length": length,
         "metrics": metrics.summary_metrics(list(records.values())),
         "usage": metrics.summary_usage(list(records.values())),
         "videos": records,
     }
-
-
-def evaluate(
-    kind: str,
-    session: Session,
-    dataset: Dataset,
-    cassette: Cassette,
-    base_url: str,
-    summary_length: str | None = None,
-) -> dict[str, Any]:
-    if kind == "search":
-        return evaluate_search(session, dataset, cassette, base_url)
-    return evaluate_summaries(session, dataset, cassette, base_url, summary_length)

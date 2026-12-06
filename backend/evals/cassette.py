@@ -1,11 +1,13 @@
 """Recorded model answers, replayed so the evals run without a provider.
 
 A cassette holds, for one model, the vector of every text that was embedded
-and the reply to every chat request, each keyed by the whole request that
-asked for it. It answers in place of the provider's
-HTTP client, so Horde's own request building and response parsing run
-unchanged. Given a live endpoint it forwards what it has not seen and records
-the answer; without one, an unseen request is a miss and the run is stale.
+and the reply to every chat request (streamed or not), each keyed by the whole
+request that asked for it. A deck is the cassettes of one run, one per model
+it talks to: Ask alone uses a chat model, an embedding model and a judge. Both
+answer in place of the provider's HTTP client, so Horde's own request building
+and response parsing run unchanged. Given a live endpoint they forward what
+they have not seen and record the answer; without one, an unseen request is a
+miss and the run is stale.
 """
 
 from __future__ import annotations
@@ -14,8 +16,8 @@ import hashlib
 import json
 import re
 import time
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -25,7 +27,7 @@ import numpy as np
 
 from app.services.ai import provider
 
-#: Recordings the CI gate replays (committed).
+#: Recordings the CI gate replays (committed), in a folder per task.
 CASSETTES = Path(__file__).parent / "cassettes"
 #: Recordings of models that were only compared (not committed).
 CACHE = Path(__file__).parent / ".cache"
@@ -33,6 +35,11 @@ CACHE = Path(__file__).parent / ".cache"
 _RETRY_STATUS = (429, 502, 503)
 _RETRY_WAITS_SEC = (2.0, 8.0)
 _BATCH_TEXTS = 32
+#: A refusal of this one request (a format the model lacks, thinking it will
+#: not turn off): the model's answer, recorded so a replay takes the same
+#: path. Any other failure is the endpoint's (a key, a limit, an outage): it
+#: fails the run and is asked again next time.
+_REFUSAL_STATUS = (400, 422)
 
 
 class StaleRecording(Exception):
@@ -99,28 +106,99 @@ def _slim_reply(status: int, body: Any) -> dict[str, Any]:
     return {"status": status, "body": {"choices": [slim]}}
 
 
+def _json(resp: httpx.Response) -> Any:
+    try:
+        return resp.json()
+    except ValueError:
+        return None
+
+
+def _as_stream(reply: dict[str, Any]) -> httpx.Response:
+    """A recorded reply as the event stream a streamed request gets: the whole
+    text in one piece, then the usage."""
+    choices = reply["body"].get("choices") or [{}]
+    text = (choices[0].get("message") or {}).get("content") or ""
+    last = {"delta": {}, "finish_reason": choices[0].get("finish_reason")}
+    chunks: list[dict[str, Any]] = [
+        {"choices": [{"delta": {"content": text}}]},
+        {"choices": [last], "usage": reply.get("usage") or {}},
+    ]
+    lines = [f"data: {json.dumps(chunk)}" for chunk in chunks] + ["data: [DONE]"]
+    return httpx.Response(
+        200,
+        content=("\n\n".join(lines) + "\n\n").encode(),
+        headers={"content-type": "text/event-stream"},
+    )
+
+
+def _reachable(path: str) -> httpx.Response:
+    # Reachable (``/models``), and never an Ollama server (``/api/version``):
+    # downloading models is not the evals' business.
+    ok = path.endswith("/models")
+    return httpx.Response(200 if ok else 404, json={"data": []})
+
+
+@contextmanager
+def _serving(
+    handle: Callable[[httpx.Request], httpx.Response],
+    problem: Callable[[], Exception | None],
+) -> Iterator[None]:
+    """Answer every AI provider request with ``handle`` inside the block.
+
+    Patches the HTTP client the provider builds (the seam the test suite's
+    ``serve_ai`` fixture uses). The app swallows some failures (a query that
+    cannot be embedded falls back to keyword search, a failed chat turn is an
+    error event), which would pass as a lower score, so leaving the block with
+    a request the recording lacks raises ``StaleRecording`` and one the live
+    provider failed raises ``RuntimeError``.
+    """
+    transport = httpx.MockTransport(handle)
+
+    def client(api: Any, timeout: Any = None) -> httpx.Client:
+        return httpx.Client(base_url=api.base_url, transport=transport)
+
+    provider.invalidate_resolved_url()
+    try:
+        with (
+            patch.object(provider.OpenAICompatProvider, "_client", client),
+            patch.object(provider.OllamaAdmin, "_client", client),
+        ):
+            yield
+    except Exception as exc:
+        # Whatever the app made of it, the cause is the one worth reading.
+        found = problem()
+        if found is None:
+            raise
+        raise found from exc
+    finally:
+        provider.invalidate_resolved_url()
+    found = problem()
+    if found is not None:
+        raise found
+
+
 class Cassette:
-    """One model's recorded vectors and chat replies."""
+    """One model's recorded vectors and chat replies.
+
+    ``sample`` asks for another answer to the same chat requests (a model does
+    not say the same thing twice): replies are kept per sample.
+    """
 
     def __init__(
-        self, directory: Path, model: str, *, live: httpx.Client | None = None
+        self,
+        directory: Path,
+        model: str,
+        *,
+        live: httpx.Client | None = None,
+        sample: int = 0,
     ):
         self.model = model
         self._live = live
+        self._sample = sample
         self._embed_path = directory / f"{slug(model)}.embed.npy"
         self._chat_path = directory / f"{slug(model)}.chat.json"
-        self._vectors: dict[str, np.ndarray] = {}
-        if self._embed_path.exists():
-            rows = np.load(self._embed_path)
-            self._vectors = {
-                key.decode(): vector
-                for key, vector in zip(rows["key"], rows["vector"], strict=True)
-            }
-        self._replies: dict[str, dict[str, Any]] = (
-            json.loads(self._chat_path.read_text(encoding="utf-8"))
-            if self._chat_path.exists()
-            else {}
-        )
+        self._vectors = self._stored_vectors()
+        self._replies = self._stored_replies()
         self._used: set[str] = set()
         self._expected: list[str] = []
         self._misses: list[str] = []
@@ -129,8 +207,26 @@ class Cassette:
         self.cost_usd = 0.0
         self.tokens = 0
         #: One entry per chat reply served in this run: what it cost and how
-        #: long the model took when it was recorded.
+        #: long the model took when it was recorded (``first_seconds``: until
+        #: the first word of a streamed reply).
         self.chat_log: list[dict[str, float]] = []
+
+    def _stored_vectors(self) -> dict[str, np.ndarray]:
+        if not self._embed_path.exists():
+            return {}
+        rows = np.load(self._embed_path)
+        return {
+            key.decode(): vector
+            for key, vector in zip(rows["key"], rows["vector"], strict=True)
+        }
+
+    def _stored_replies(self) -> dict[str, dict[str, Any]]:
+        if not self._chat_path.exists():
+            return {}
+        replies: dict[str, dict[str, Any]] = json.loads(
+            self._chat_path.read_text(encoding="utf-8")
+        )
+        return replies
 
     def has_recording(self) -> bool:
         return bool(self._vectors or self._replies)
@@ -219,83 +315,131 @@ class Cassette:
         ]
         return httpx.Response(200, json={"data": data})
 
+    def _ask(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """The live endpoint's reply to a chat request."""
+        started = time.monotonic()
+        resp = self._post("/chat/completions", payload)
+        seconds = round(time.monotonic() - started, 2)
+        body = _json(resp)
+        self._count_usage(body)
+        reply = _slim_reply(resp.status_code, body)
+        return reply | {"usage": _slim_usage(body), "seconds": seconds}
+
+    def _ask_streamed(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """The live endpoint's reply to a streamed chat request, read to its
+        end: stored whole, with how long the first word took."""
+        if self._live is None:
+            raise RuntimeError("cassette has no live endpoint")
+        for wait in (*_RETRY_WAITS_SEC, None):
+            started = time.monotonic()
+            with self._live.stream("POST", "/chat/completions", json=payload) as resp:
+                if resp.status_code not in _RETRY_STATUS or wait is None:
+                    return self._read_stream(resp, started)
+                resp.read()
+            time.sleep(wait)
+        raise AssertionError("unreachable")
+
+    def _read_stream(self, resp: httpx.Response, started: float) -> dict[str, Any]:
+        def elapsed() -> float:
+            return round(time.monotonic() - started, 2)
+
+        if resp.status_code >= 400:
+            resp.read()
+            reply = _slim_reply(resp.status_code, _json(resp))
+            return reply | {"usage": {}, "seconds": elapsed()}
+        parts: list[str] = []
+        usage: dict[str, float] = {}
+        finish = None
+        first = None
+        for line in resp.iter_lines():
+            if line.startswith("data:"):
+                line = line[5:].strip()
+            if line == "[DONE]":
+                break
+            try:
+                data = json.loads(line)
+            except ValueError:
+                continue  # a blank line or a keep-alive comment
+            if not isinstance(data, dict):
+                continue
+            if data.get("error"):
+                # The provider gave up part way: an outage, not an answer.
+                error = data["error"]
+                detail = error.get("message") if isinstance(error, dict) else error
+                return {
+                    "status": 502,
+                    "body": {"error": {"message": str(detail)}},
+                    "usage": {},
+                    "seconds": elapsed(),
+                }
+            if data.get("usage"):
+                usage = _slim_usage(data)
+                self._count_usage(data)
+            choices = data.get("choices")
+            if not isinstance(choices, list) or not choices:
+                continue
+            choice = choices[0] if isinstance(choices[0], dict) else {}
+            piece = (choice.get("delta") or {}).get("content") or ""
+            if piece and first is None:
+                first = elapsed()
+            parts.append(str(piece))
+            finish = choice.get("finish_reason") or finish
+        choice = {"message": {"content": "".join(parts)}, "finish_reason": finish}
+        return {
+            "status": 200,
+            "body": {"choices": [choice]},
+            "usage": usage,
+            "seconds": elapsed(),
+            "first_seconds": first,
+        }
+
     def _chat(self, payload: dict[str, Any]) -> httpx.Response:
-        key = _key(json.dumps(payload, sort_keys=True))
+        streamed = bool(payload.get("stream"))
+        asked = json.dumps(payload, sort_keys=True)
+        key = _key(asked + (f"\n#{self._sample}" if self._sample else ""))
         reply = self._replies.get(key)
         if reply is None and self._live is None:
             self._misses.append(str(payload["messages"][-1].get("content", "")))
             return httpx.Response(503, json={"error": {"message": "not recorded"}})
         if reply is None:
-            started = time.monotonic()
-            resp = self._post("/chat/completions", payload)
-            seconds = round(time.monotonic() - started, 2)
-            try:
-                body = resp.json()
-            except ValueError:
-                body = None
-            self._count_usage(body)
-            reply = _slim_reply(resp.status_code, body)
-            reply |= {"usage": _slim_usage(body), "seconds": seconds}
+            reply = self._ask_streamed(payload) if streamed else self._ask(payload)
+            status = reply["status"]
+            if status >= 400 and status not in _REFUSAL_STATUS:
+                detail = json.dumps(reply["body"])[:300]
+                self._failures.append(f"HTTP {status}: {detail}")
+                # Not the status itself: the app would wait out a 429.
+                return httpx.Response(502, json=reply["body"])
             self._replies[key] = reply
         self._used.add(key)
         usage = reply.get("usage", {})
-        self.chat_log.append(
-            {"cost": usage.get("cost", 0.0), "seconds": reply.get("seconds", 0.0)}
-        )
+        entry = {"cost": usage.get("cost", 0.0), "seconds": reply.get("seconds", 0.0)}
+        if reply.get("first_seconds") is not None:
+            entry["first_seconds"] = reply["first_seconds"]
+        self.chat_log.append(entry)
+        if streamed and reply["status"] < 400:
+            return _as_stream(reply)
         return httpx.Response(reply["status"], json=reply["body"])
 
-    def _handle(self, request: httpx.Request) -> httpx.Response:
-        path = request.url.path
-        if request.method == "GET":
-            # Reachable (``/models``), and never an Ollama server (``/api/version``):
-            # downloading models is not the evals' business.
-            ok = path.endswith("/models")
-            return httpx.Response(200 if ok else 404, json={"data": []})
-        payload = json.loads(request.content)
+    def answer(self, path: str, payload: dict[str, Any]) -> httpx.Response:
         if path.endswith("/embeddings"):
             return self._embeddings(payload)
         if path.endswith("/chat/completions"):
             return self._chat(payload)
         # A request this cannot record or replay: not something to score past.
-        self._misses.append(f"{request.method} {path}")
+        self._misses.append(f"POST {path}")
         return httpx.Response(404, json={})
 
-    @contextmanager
-    def serving(self) -> Iterator[None]:
-        """Answer every AI provider request from this cassette inside the block.
+    def _handle(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return _reachable(request.url.path)
+        return self.answer(request.url.path, json.loads(request.content))
 
-        Patches the HTTP client the provider builds (the seam the test suite's
-        ``serve_ai`` fixture uses). The provider swallows some failures (a query
-        that cannot be embedded falls back to keyword search), which would
-        pass as a lower score, so leaving the block with a request the
-        recording lacks raises ``StaleRecording`` and one the live provider
-        refused raises ``RuntimeError``.
-        """
-        transport = httpx.MockTransport(self._handle)
+    def serving(self) -> AbstractContextManager[None]:
+        """Answer every AI provider request from this cassette inside the
+        block, whichever model it names (``_serving``)."""
+        return _serving(self._handle, self.problem)
 
-        def client(api: Any, timeout: Any = None) -> httpx.Client:
-            return httpx.Client(base_url=api.base_url, transport=transport)
-
-        provider.invalidate_resolved_url()
-        try:
-            with (
-                patch.object(provider.OpenAICompatProvider, "_client", client),
-                patch.object(provider.OllamaAdmin, "_client", client),
-            ):
-                yield
-        except Exception as exc:
-            # Whatever the app made of it, the cause is the one worth reading.
-            problem = self._problem()
-            if problem is None:
-                raise
-            raise problem from exc
-        finally:
-            provider.invalidate_resolved_url()
-        problem = self._problem()
-        if problem is not None:
-            raise problem
-
-    def _problem(self) -> Exception | None:
+    def problem(self) -> Exception | None:
         if self._misses:
             return StaleRecording(self.model, self._misses)
         if self._failures:
@@ -306,10 +450,14 @@ class Cassette:
 
     def save(self, *, prune: bool = True) -> None:
         """Write the recording. Answers the run did not ask for are dropped,
-        unless ``prune`` is off (a cache that serves runs with other settings)."""
-        keep = self._used if prune else self._vectors.keys() | self._replies.keys()
-        vectors = {k: v for k, v in self._vectors.items() if k in keep}
-        replies = {k: v for k, v in self._replies.items() if k in keep}
+        unless ``prune`` is off: a cache that serves runs with other settings,
+        and that keeps what a run going on at the same time has written."""
+        if prune:
+            vectors = {k: v for k, v in self._vectors.items() if k in self._used}
+            replies = {k: v for k, v in self._replies.items() if k in self._used}
+        else:
+            vectors = self._stored_vectors() | self._vectors
+            replies = self._stored_replies() | self._replies
         self._embed_path.parent.mkdir(parents=True, exist_ok=True)
         if vectors:
             dim = len(next(iter(vectors.values())))
@@ -328,3 +476,70 @@ class Cassette:
             self._chat_path.write_text(text + "\n", encoding="utf-8", newline="\n")
         else:
             self._chat_path.unlink(missing_ok=True)
+
+
+class Deck:
+    """The recordings of one run: a cassette per model it talks to, all in one
+    folder, each request answered by the cassette of the model it names.
+
+    ``model`` is the one the run tests; ``sample`` asks it (and only it) for
+    another answer to the same requests.
+    """
+
+    def __init__(
+        self,
+        directory: Path,
+        model: str,
+        *,
+        live: httpx.Client | None = None,
+        sample: int = 0,
+    ):
+        self.model = model
+        self._directory = directory
+        self._live = live
+        self._sample = sample
+        self._cassettes: dict[str, Cassette] = {}
+
+    def of(self, model: str) -> Cassette:
+        if model not in self._cassettes:
+            self._cassettes[model] = Cassette(
+                self._directory,
+                model,
+                live=self._live,
+                sample=self._sample if model == self.model else 0,
+            )
+        return self._cassettes[model]
+
+    @property
+    def tested(self) -> Cassette:
+        """The cassette of the model the run tests."""
+        return self.of(self.model)
+
+    def _handle(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return _reachable(request.url.path)
+        payload = json.loads(request.content)
+        return self.of(str(payload.get("model") or "")).answer(
+            request.url.path, payload
+        )
+
+    def serving(self) -> AbstractContextManager[None]:
+        """Answer every AI provider request from these cassettes inside the
+        block (``_serving``)."""
+        return _serving(self._handle, self.problem)
+
+    def problem(self) -> Exception | None:
+        found = (cassette.problem() for cassette in self._cassettes.values())
+        return next((p for p in found if p is not None), None)
+
+    @property
+    def cost_usd(self) -> float:
+        return sum(cassette.cost_usd for cassette in self._cassettes.values())
+
+    @property
+    def tokens(self) -> int:
+        return sum(cassette.tokens for cassette in self._cassettes.values())
+
+    def save(self, *, prune: bool = True) -> None:
+        for cassette in self._cassettes.values():
+            cassette.save(prune=prune)
