@@ -201,8 +201,16 @@ def _unplayable_files() -> UnplayableFiles:
 
 
 def _known_file_paths(session: Session) -> set[str]:
-    """Every ``Video.file_path`` (library and review queue), read once per pass."""
-    return set(session.exec(select(col(Video.file_path))).all())
+    """Every ``Video.file_path`` (library and review queue), read once per pass.
+
+    A ``missing`` row's path is left out: a file appearing there goes through
+    ``ingest_media_file``, which turns the row ready again.
+    """
+    return set(
+        session.exec(
+            select(col(Video.file_path)).where(col(Video.status) != VideoStatus.missing)
+        ).all()
+    )
 
 
 def _is_known(known: set[str], rel_path: str) -> bool:

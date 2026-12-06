@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from sqlmodel import select
 
 from app.models import DownloadJob, Video, VideoStatus
@@ -126,3 +128,25 @@ def test_ai_jobs_for_a_missing_video_wait(add_video, session):
     session.commit()
     job = ai_worker._next_job(session, llm_ok=True, embed_ok=True)
     assert job is not None and job.video_id == gone.id
+
+
+def test_a_polling_scan_finds_a_missing_video_s_file(init_db, add_video, session):
+    from app.services.scanner import scan_once
+
+    gone = add_video(
+        file_path="A/2024/T [abcdefghijk].mp4",
+        status=VideoStatus.missing,
+        file_size=None,
+    )
+    media = init_db["downloads"] / gone.file_path
+    media.parent.mkdir(parents=True)
+    media.write_bytes(b"\x00" * 512)
+    old = media.stat().st_mtime - 3600
+    os.utime(media, (old, old))  # settled, as the scanner's stability check wants
+
+    scan_once(blocking=True)
+
+    session.expire_all()
+    row = session.get(Video, gone.id)
+    assert row is not None and row.status == VideoStatus.ready
+    assert len(session.exec(select(Video)).all()) == 1
