@@ -4,6 +4,7 @@ every eval shares: a scratch library, the models in use, captions as a file."""
 from __future__ import annotations
 
 import json
+import math
 import tempfile
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
@@ -18,7 +19,7 @@ from app import context
 from app.context import get_paths
 from app.database import init_db
 from app.models import Video, VideoEmbedding, require_id
-from app.services import app_settings
+from app.services import app_settings, library
 from app.services.ai import embeddings, tasks
 from app.services.ai import text as ai_text
 from app.services.ai.search import hybrid_search
@@ -75,6 +76,24 @@ def scratch_library() -> Iterator[Session]:
 
 def stamp(seconds: int) -> str:
     return f"{seconds // 3600:02d}:{seconds // 60 % 60:02d}:{seconds % 60:02d}.000"
+
+
+def spoken_at(word: int) -> int:
+    """The second the cue holding the caption's ``word``-th word starts at."""
+    return word // _CUE_WORDS * _CUE_SEC
+
+
+def spoken_seconds(captions: str) -> float:
+    """How long ``captions`` take to say, at the pace ``seed`` times them."""
+    return float(math.ceil(len(captions.split()) / _CUE_WORDS) * _CUE_SEC)
+
+
+def spent(calls: Sequence[dict[str, Any]]) -> dict[str, float]:
+    """What model calls cost and how long they took, as recorded."""
+    return {
+        "cost": round(sum(c["cost"] for c in calls), 6),
+        "seconds": round(sum(c["seconds"] for c in calls), 2),
+    }
 
 
 def _vtt(captions: str) -> str:
@@ -151,10 +170,23 @@ def _texts(session: Session, dataset: Dataset, row_ids: Iterable[int]) -> list[s
     return texts
 
 
+def _related(session: Session, ids: dict[str, int]) -> dict[str, list[str]]:
+    """Each video's related videos, as the Watch page lists them first."""
+    golden = {row_id: gold_id for gold_id, row_id in ids.items()}
+    return {
+        gold_id: [
+            golden[require_id(video)]
+            for video in library.related_videos(session, row_id, metrics.RELATED)
+        ]
+        for gold_id, row_id in ids.items()
+    }
+
+
 def evaluate_search(
     session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
 ) -> dict[str, Any]:
-    """Embed the golden videos with ``model`` and run every query."""
+    """Embed the golden videos with ``model``, run every query and list every
+    video's related videos."""
     use_models(setup.base_url, embed_model=model)
     cassette = deck.tested
     ids = seed(session, dataset.videos)
@@ -173,13 +205,17 @@ def evaluate_search(
                 )
                 for mode in MODES
             }
+        related = _related(session, ids)
+    area = {video.id: video.area for video in dataset.videos}
     return {
         "kind": "search",
         "model": model,
         "base_url": setup.base_url,
         "dim": session.exec(select(VideoEmbedding.dim).limit(1)).first(),
-        "metrics": metrics.search_metrics(dataset.queries, records),
+        "metrics": metrics.search_metrics(dataset.queries, records)
+        | {"related": metrics.related_metrics(related, area)},
         "queries": records,
+        "related": related,
     }
 
 
@@ -219,17 +255,13 @@ def evaluate_summaries(
                 words=ai_text.count_words(text),
                 min_words=min_words,
                 max_words=max_words,
-            ) | {
-                # As recorded: a summary can take more than one request.
-                "cost": round(sum(r["cost"] for r in replies), 6),
-                "seconds": round(sum(r["seconds"] for r in replies), 2),
-            }
+            ) | spent(replies)  # as recorded: a summary can take several requests
     return {
         "kind": "summary",
         "model": model,
         "base_url": setup.base_url,
         "length": length,
         "metrics": metrics.summary_metrics(list(records.values())),
-        "usage": metrics.summary_usage(list(records.values())),
+        "usage": metrics.usage(list(records.values())),
         "videos": records,
     }

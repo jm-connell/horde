@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from sqlmodel import Session
 
-from . import ask, harness
+from . import ask, features, harness, metrics
 from .cassette import Deck
 from .dataset import Dataset
 from .harness import Setup
@@ -23,12 +23,39 @@ class Task:
     run: Callable[[Session, Dataset, Deck, str, Setup], dict[str, Any]]
     #: The parts of a ``Setup`` it reads, besides the endpoint.
     reads: tuple[str, ...] = ()
+    #: Whether a recording of it is committed and replayed by the gate. One
+    #: that is not can only be compared, against the live provider.
+    gated: bool = True
+    #: How several runs become one result, for an eval whose answers differ
+    #: from one run to the next (``compare --runs``).
+    runs: Callable[[Sequence[dict[str, Any]]], dict[str, Any]] | None = None
 
 
 TASKS: dict[str, Task] = {
     "search": Task("embed", harness.evaluate_search),
     "summary": Task("chat", harness.evaluate_summaries, ("summary_length",)),
-    "ask": Task("assistant", ask.evaluate, ("embed_model", "judge_model")),
+    "tags": Task("chat", features.evaluate_tags),
+    "chapters": Task("chat", features.evaluate_chapters),
+    "duplicates": Task("chat", features.evaluate_duplicates),
+    "discovery": Task("chat", features.evaluate_discovery),
+    # One open request whose result also depends on the embedding model: a
+    # recording would hold the library's embeddings a second time.
+    "categories": Task(
+        "chat",
+        features.evaluate_categories,
+        ("embed_model",),
+        gated=False,
+        runs=metrics.categories_runs,
+    ),
+    "ask": Task(
+        "assistant",
+        ask.evaluate,
+        ("embed_model", "judge_model"),
+        runs=metrics.ask_runs,
+    ),
+    # Horde's documentation is part of what the model is sent: a recording
+    # would go stale with every change to the docs.
+    "help": Task("assistant", ask.evaluate_help, gated=False),
     "judge": Task("judge", ask.evaluate_judge, ("embed_model",)),
 }
 

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from . import metrics
 from .cassette import slug
 
 #: The scores CI must reproduce, one file per recorded model (committed).
@@ -70,8 +71,12 @@ def _search_tables(results: list[dict[str, Any]]) -> list[str]:
         f"How often a right video is in the first results, over {answerable} "
         f"queries with a known answer. *Model alone* is the embedding model's "
         "own ranking; *Search* is what Horde returns (keywords, embeddings and "
-        f"its thresholds). The last column is the average number of results "
-        f"for {unanswerable} queries that nothing in the library answers.",
+        f"its thresholds). *Results when nothing matches* is the average "
+        f"number of results for {unanswerable} queries that nothing in the "
+        f"library answers. *Related videos* is how many of the first "
+        f"{metrics.RELATED} videos listed beside a video are on its subject "
+        "(one of the library's eight groups is a mix of subjects, so no "
+        "model reaches 100%).",
         "",
     ]
     rows = []
@@ -79,7 +84,7 @@ def _search_tables(results: list[dict[str, Any]]) -> list[str]:
     rows.append(
         ["AI off (keywords only)", "", "", "", ""]
         + [_pct(off["all"][k]) for k in ("top1", "top3", "top10")]
-        + [str(off.get("none", {}).get("returned", ""))]
+        + [str(off.get("none", {}).get("returned", "")), ""]
     )
     for result in results:
         m = result["metrics"]
@@ -87,7 +92,10 @@ def _search_tables(results: list[dict[str, Any]]) -> list[str]:
             [f"`{result['model']}`", str(result["dim"])]
             + [_pct(m["semantic"]["all"][k]) for k in ("top1", "top3", "top10")]
             + [_pct(m["hybrid"]["all"][k]) for k in ("top1", "top3", "top10")]
-            + [str(m["hybrid"].get("none", {}).get("returned", ""))]
+            + [
+                str(m["hybrid"].get("none", {}).get("returned", "")),
+                _score(m["related"], "same_subject"),
+            ]
         )
     lines += _table(
         [
@@ -100,6 +108,7 @@ def _search_tables(results: list[dict[str, Any]]) -> list[str]:
             "top 3",
             "top 10",
             "Results when nothing matches",
+            "Related videos on the same subject",
         ],
         rows,
     )
@@ -179,7 +188,7 @@ def _summary_table(results: list[dict[str, Any]]) -> list[str]:
 def _usage_cells(usage: dict[str, Any]) -> list[str]:
     # Only some providers say what a request cost.
     cost = f"${usage['usd_per_1000']:.2f}" if usage["usd_per_1000"] else ""
-    return [cost, str(usage["median_seconds"])]
+    return [cost, f"{usage['median_seconds']:.1f}"]
 
 
 def _score(group: dict[str, Any], key: str) -> str:
@@ -188,7 +197,11 @@ def _score(group: dict[str, Any], key: str) -> str:
 
 def _ask_usage_cells(usage: dict[str, Any]) -> list[str]:
     cost = f"${usage['usd_per_1000']:.2f}" if usage["usd_per_1000"] else ""
-    return [cost, str(usage["median_first_seconds"]), str(usage["median_seconds"])]
+    return [
+        cost,
+        f"{usage['median_first_seconds']:.1f}",
+        f"{usage['median_seconds']:.1f}",
+    ]
 
 
 def _ask_tables(results: list[dict[str, Any]]) -> list[str]:
@@ -199,7 +212,8 @@ def _ask_tables(results: list[dict[str, Any]]) -> list[str]:
         "",
         f"{int(m['routing']['n'])} questions of different kinds, sent through "
         f"Ask's own routing, search and answering. {int(m['answers']['n'])} are "
-        f"for channels and have an answer key: {int(m['answerable']['n'])} that "
+        "for channels or for one library video and have an answer key: "
+        f"{int(m['answerable']['n'])} that "
         f"the videos answer and {int(m['unanswerable']['n'])} that they do not "
         "(the right answer says so). *Right* by the exact checks is strict: "
         "every fact of the key in a wording the key knows, a citation of a "
@@ -393,7 +407,7 @@ def _wrong(result: dict[str, Any]) -> list[str]:
                 )
             if record["avoid"]:
                 why.append("trap: " + ", ".join(record["avoid"]))
-            if "coverage" in record and not record["cited_source"]:
+            if record.get("cited_source") is False:
                 why.append("no citation of a right video")
             if "coverage" not in record and not record["declined"]:
                 why.append("did not say the videos lack it")
@@ -417,7 +431,7 @@ def _judge_table(results: list[dict[str, Any]]) -> list[str]:
         "it gives itself.",
         "",
     ]
-    return lines + _table(
+    lines += _table(
         [
             "Judge model",
             "Marks it agrees with",
@@ -450,19 +464,300 @@ def _judge_table(results: list[dict[str, Any]]) -> list[str]:
             for r in results
         ],
     )
+    for r in results:
+        missed = [
+            f"`{case}` ({', '.join(m for m, ok in graded['agrees'].items() if not ok)})"
+            for case, graded in r["cases"].items()
+            if not all(graded["agrees"].values())
+        ]
+        if missed:
+            lines += [
+                "",
+                f"`{r['model']}` differs from the marks on: " + " · ".join(missed),
+            ]
+    return lines
+
+
+def _scores_table(
+    results: list[dict[str, Any]],
+    slot: str,
+    columns: dict[str, str],
+    usage: list[str],
+) -> list[str]:
+    """One row per model: the scores named by ``columns`` (score -> heading),
+    then what it cost and took (``usage``: those two headings)."""
+    return _table(
+        [slot, *columns.values(), *usage],
+        [
+            [f"`{r['model']}`"]
+            + [_score(r["metrics"], key) for key in columns]
+            + _usage_cells(r["usage"])
+            for r in results
+        ],
+    )
+
+
+def _tags_table(results: list[dict[str, Any]]) -> list[str]:
+    n = results[0]["metrics"]["n"]
+    low, high = metrics.TAG_COUNT
+    return [
+        "## Tag quality",
+        "",
+        f"{n} videos tagged from nothing (their own tags are held back), each "
+        "with the subjects a good set of tags covers. Some also have tags "
+        "that other videos of the library already carry and that fit: Horde "
+        "offers those and asks for the same spelling, so related videos "
+        "share tags.",
+        "",
+        *_scores_table(
+            results,
+            "Chat model",
+            {
+                "topics": "Subjects covered",
+                "reused": "Library tags reused",
+                "count_ok": f"{low} to {high} tags",
+                "short": f"Tags of {metrics.TAG_MAX_WORDS} words or fewer",
+            },
+            ["Cost of 1,000 videos", "Seconds each (median)"],
+        ),
+    ]
+
+
+def _chapters_table(results: list[dict[str, Any]]) -> list[str]:
+    n = results[0]["metrics"]["n"]
+    return [
+        "## Chapter quality",
+        "",
+        f"{n} videos whose parts are known. A chapter is at a part when it "
+        f"starts within {metrics.CHAPTER_NEAR_SEC} seconds of it. *Changes of "
+        "subject found* counts the parts that got a chapter, of as many as "
+        "Horde allows a video of that length; a chapter that starts anywhere "
+        "else splits a subject in two.",
+        "",
+        *_scores_table(
+            results,
+            "Chat model",
+            {
+                "made": "Made chapters",
+                "found": "Changes of subject found",
+                "precise": "Chapters that start at a part",
+                "titled": "Titles that name their part",
+                "titles_ok": f"Titles of {metrics.CHAPTER_TITLE_WORDS} words or fewer",
+            },
+            ["Cost of 1,000 videos", "Seconds each (median)"],
+        ),
+    ]
+
+
+def _duplicates_table(results: list[dict[str, Any]]) -> list[str]:
+    n = results[0]["metrics"]["n"]
+    lines = [
+        "## Duplicate check",
+        "",
+        f"{n} pairs of library entries (a re-upload, the same video twice, two "
+        "parts of a series, a clip of a longer video, two creators on one "
+        "subject, unrelated videos), each with the verdicts a person would "
+        "accept. Calling two different videos the same is the costly "
+        "mistake: one of them gets deleted.",
+        "",
+        *_scores_table(
+            results,
+            "Chat model",
+            {
+                "right": "Right verdict",
+                "caught": "Duplicates caught",
+                "false_same": "Different videos called the same",
+                "read": "Gave a verdict",
+            },
+            ["Cost of 1,000 pairs", "Seconds each (median)"],
+        ),
+    ]
+    for r in results:
+        wrong = [
+            f"`{pair}` ({record['verdict'] or 'no verdict'})"
+            for pair, record in r["pairs"].items()
+            if not record["right"]
+        ]
+        if wrong:
+            lines += ["", f"`{r['model']}` got wrong: " + " · ".join(wrong)]
+    return lines
+
+
+def _discovery_table(results: list[dict[str, Any]]) -> list[str]:
+    n = results[0]["metrics"]["n"]
+    return [
+        "## Recommended's searches",
+        "",
+        f"{n} groups of videos one person watched, each on one subject. In one "
+        "request, as Recommended does, the model names every group and writes "
+        f"{metrics.DISCOVERY_QUERIES} YouTube searches for more on its "
+        "subject.",
+        "",
+        *_scores_table(
+            results,
+            "Chat model",
+            {
+                "enough": f"{metrics.DISCOVERY_QUERIES} usable searches",
+                "on_topic": "Searches on the subject",
+                "named": "Fitting name",
+                "no_channel": "No channel name in a search",
+            },
+            ["Cost of 1,000 requests", "Seconds a request"],
+        ),
+    ]
+
+
+def _categories_table(results: list[dict[str, Any]]) -> list[str]:
+    m = results[0]["metrics"]
+    lines = [
+        "## Invented categories",
+        "",
+        f"The model reads the library ({int(m['n'])} videos on eight subjects) "
+        "and invents its browse categories; Horde then files videos under "
+        "them by embedding. Good categories follow the subjects: most videos "
+        "are under one, a category holds one subject, every subject has one. "
+        "(Horde shows the model a sample of the library, the same for every "
+        "model, so a subject can go without a category through no fault of "
+        "the model.) One request decides everything here, and the same model "
+        "makes five categories one time and fourteen the next: compare with "
+        "`--runs`, which shows the average and, in brackets, the fewest and "
+        "the most videos filed.",
+        "",
+    ]
+    lines += _table(
+        [
+            "Chat model",
+            "Categories",
+            "Videos under a category",
+            "Videos that share their category's subject",
+            "Subjects with a category of their own",
+            "Cost of 1,000 refreshes",
+            "Seconds a refresh",
+        ],
+        [
+            [
+                f"`{r['model']}`" + (f" ×{r['runs']}" if r.get("runs") else ""),
+                f"{r['metrics']['categories']:g}",
+                _pct(r["metrics"]["filed"])
+                + (
+                    " ({} to {})".format(*map(_pct, r["filed_range"]))
+                    if r.get("runs")
+                    else ""
+                ),
+            ]
+            + [_score(r["metrics"], key) for key in ("pure", "subjects")]
+            + _usage_cells(r["usage"])
+            for r in results
+        ],
+    )
+    for r in results:
+        named = [f"{name} ({len(videos)})" for name, videos in r["categories"].items()]
+        if named:
+            who = f"`{r['model']}`" + (
+                f", the first of its {r['runs']} runs" if r.get("runs") else ""
+            )
+            lines += ["", f"{who} made: " + " · ".join(named)]
+    return lines
+
+
+def _help_table(results: list[dict[str, Any]]) -> list[str]:
+    m = results[0]["metrics"]
+    lines = [
+        "## Questions about Horde",
+        "",
+        f"{m['answers']['n']} questions about Horde itself, answered from its "
+        f"documentation: {m['answerable']['n']} that it can answer, each with "
+        "the button a right answer offers (a setting, a page, a change to "
+        f"apply), and {m['unanswerable']['n']} about things Horde does not do "
+        "(the right answer says so at once). A button that does not exist "
+        "is one the model made up.",
+        "",
+    ]
+    lines += _table(
+        [
+            "Assistant model",
+            "Right",
+            "Offers the right button",
+            "Facts stated",
+            "Only buttons that exist",
+            "Says so when Horde cannot",
+            "Cost of 1,000 questions",
+            "Seconds to first word (median)",
+            "Seconds each (median)",
+        ],
+        [
+            [
+                f"`{r['model']}`",
+                _score(r["metrics"]["answers"], "right"),
+                _score(r["metrics"]["answerable"], "linked"),
+                _score(r["metrics"]["answerable"], "facts"),
+                _score(r["metrics"]["answers"], "real"),
+                _score(r["metrics"]["unanswerable"], "said_so"),
+            ]
+            + _ask_usage_cells(r["usage"])
+            for r in results
+        ],
+    )
+    for r in results:
+        wrong = [
+            f"`{q}`" for q, record in r["questions"].items() if not record["right"]
+        ]
+        if wrong:
+            lines += ["", f"`{r['model']}` got wrong: " + " · ".join(wrong)]
+    return lines
 
 
 _SECTIONS = {
     "search": _search_tables,
     "summary": _summary_table,
+    "tags": _tags_table,
+    "chapters": _chapters_table,
+    "duplicates": _duplicates_table,
+    "discovery": _discovery_table,
+    "categories": _categories_table,
     "ask": _ask_tables,
+    "help": _help_table,
     "judge": _judge_table,
 }
+
+#: The one score that says most about each of the chat model's jobs.
+_CHAT_HEADLINES = {
+    "summary": ("coverage", "Summaries: facts covered"),
+    "tags": ("topics", "Tags: subjects covered"),
+    "chapters": ("found", "Chapters: changes of subject found"),
+    "duplicates": ("right", "Duplicate check: right verdict"),
+    "discovery": ("on_topic", "Recommended: searches on the subject"),
+    "categories": ("filed", "Categories: videos under a category"),
+}
+
+
+def _chat_overview(results: list[dict[str, Any]]) -> list[str]:
+    """Every job of the chat model in one table, when a run covers several."""
+    kinds = [k for k in _CHAT_HEADLINES if any(r["kind"] == k for r in results)]
+    if len(kinds) < 2:
+        return []
+    scores = {(r["kind"], r["model"]): r["metrics"] for r in results}
+    models = list(dict.fromkeys(r["model"] for r in results if r["kind"] in kinds))
+    rows = [
+        [f"`{model}`"]
+        + [
+            _score(scores.get((kind, model), {}), _CHAT_HEADLINES[kind][0])
+            for kind in kinds
+        ]
+        for model in models
+    ]
+    return [
+        "## The chat model's jobs, side by side",
+        "",
+        "One score for each job; the sections below have the rest.",
+        "",
+        *_table(["Chat model"] + [_CHAT_HEADLINES[k][1] for k in kinds], rows),
+    ]
 
 
 def render(results: list[dict[str, Any]]) -> str:
     """The results as Markdown: a section per eval, its models side by side."""
-    lines: list[str] = []
+    lines = _chat_overview(results)
     for kind, section in _SECTIONS.items():
         of_kind = [r for r in results if r["kind"] == kind]
         if of_kind:

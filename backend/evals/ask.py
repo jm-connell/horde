@@ -10,6 +10,12 @@ to recent videos are the same on every run.
 The channels are small: nearly a whole channel fits in what the model reads.
 This measures how a model routes, answers and cites from what search found,
 not how search copes with a channel of a thousand videos.
+
+Two more kinds of question go the same way. One about a single library video
+(asked from its Watch page) is answered from that video's details and
+captions. One about Horde itself is answered from Horde's documentation;
+since the documentation is part of what the model is sent, those answers are
+compared between models (``evaluate_help``) but not recorded for the gate.
 """
 
 from __future__ import annotations
@@ -30,6 +36,7 @@ from sqlmodel import Session
 
 from app.context import current
 from app.models import KbChannel, KbChannelStatus, KbVideo, require_id
+from app.services.ai import embeddings, help_catalog
 from app.services.auth import accounts
 from app.services.auth.accounts import AuthUser
 from app.services.knowledge import (
@@ -41,10 +48,11 @@ from app.services.knowledge import (
     threads,
 )
 
-from . import judge, metrics
+from . import harness, judge, metrics
 from .cassette import Deck
 from .dataset import (
     HORDE,
+    VIDEO,
     AskChannel,
     AskQuestion,
     AskVideo,
@@ -62,6 +70,8 @@ _LINE_WORDS = 15
 _AD = re.compile(r"\[/?ad\]")
 #: A citation of a video by its golden id, in a judge case's answer.
 _CITES_VIDEO = re.compile(r"\[@([\w-]+)\]")
+_SENTENCE_END = re.compile(r"(?<=[.!?\]])\s")
+_WORDS = re.compile(r"[a-z0-9]{4,}")
 #: Characters of excerpts a judge case's answer is graded against: Ask's own
 #: budget for a hosted mid-size model.
 _CASE_BUDGET = 36000
@@ -148,12 +158,14 @@ def _library_channels(dataset: Dataset) -> list[AskChannel]:
 @dataclass
 class Index:
     """The seeded Ask index: row ids by channel name, and golden ids by the
-    stand-in YouTube id (and back)."""
+    stand-in YouTube id (and back). ``library``: the row ids of the library
+    videos that questions about one video are asked on."""
 
     channels: dict[str, int] = field(default_factory=dict)
     golden: dict[str, str] = field(default_factory=dict)
     yt: dict[str, str] = field(default_factory=dict)
     titles: dict[str, str] = field(default_factory=dict)
+    library: dict[str, int] = field(default_factory=dict)
 
 
 def seed(session: Session, dataset: Dataset) -> Index:
@@ -196,6 +208,10 @@ def seed(session: Session, dataset: Dataset) -> Index:
                 else captions.CaptionResult(captions.NO_CAPTIONS)
             )
             indexing.apply_result(session, video, result)
+    asked_on = {q.video for q in dataset.ask_questions if q.video}
+    index.library = harness.seed(
+        session, [video for video in dataset.videos if video.id in asked_on]
+    )
     return index
 
 
@@ -205,6 +221,9 @@ def embed_index(session: Session, index: Index) -> None:
         skipped = embed.embed_channel_batch(session, channel_id)
         if skipped:
             raise RuntimeError(f"Ask channels were not embedded: {skipped}")
+    for row_id in index.library.values():
+        if not embeddings.embed_video(session, row_id):
+            raise RuntimeError("no embedding provider is configured")
 
 
 def _user(session: Session) -> AuthUser:
@@ -218,7 +237,7 @@ def _user(session: Session) -> AuthUser:
 class Turn:
     """One question as Ask handled it."""
 
-    #: The channels it was sent to, or ``HORDE``.
+    #: The channels it was sent to, ``VIDEO`` or ``HORDE``.
     routed: list[str] | str
     #: The reply as the model wrote it, citing excerpts by their own numbers.
     raw: str = ""
@@ -229,7 +248,7 @@ class Turn:
     #: Golden ids of the videos cited, and of those the model was given.
     cited: list[str] = field(default_factory=list)
     retrieved: list[str] = field(default_factory=list)
-    #: The excerpts as the model read them.
+    #: What the model read: the excerpts, or the video's details and captions.
     excerpts: str = ""
     error: str | None = None
 
@@ -241,7 +260,7 @@ def _events(stream: Iterator[str]) -> Iterator[dict[str, Any]]:
 
 def ask(session: Session, user: AuthUser, question: AskQuestion, index: Index) -> Turn:
     """Send ``question`` the way the Ask page does: pick where it is answered
-    from, then (for channels) run the turn."""
+    from, then (for channels or a video) run the turn."""
     thread_id: int | None = None
     if question.history:
         thread_id = require_id(
@@ -249,25 +268,47 @@ def ask(session: Session, user: AuthUser, question: AskQuestion, index: Index) -
         )
         for said in question.history:
             threads.add(session, thread_id, role=said["role"], content=said["content"])
+    picked = (
+        ask_chat.VideoRef(
+            library_id=index.library[question.video],
+            title=index.titles[question.video],
+        )
+        if question.video
+        else None
+    )
     route = ask_chat.pick_route(
         session,
         question.q,
         channel_ids=[index.channels[name] for name in question.channels] or None,
+        video=picked,
+        video_picked=picked is not None,
     )
-    if not route.channels:
+    if route.channels:
+        turn = Turn(routed=[c.channel_name or c.channel_url for c in route.channels])
+    elif route.video is not None:
+        turn = Turn(routed=VIDEO)
+    else:
         return Turn(routed=HORDE)
-    turn = Turn(routed=[c.channel_name or c.channel_url for c in route.channels])
     # The session read the channels; the turn below writes in its own.
     session.commit()
 
     found: list[retrieval.Excerpt] = []
     retrieve = retrieval.retrieve
+    read: list[str] = []
+    video_context = embeddings.build_chat_context
 
     def spy(*args: Any, **kwargs: Any) -> list[retrieval.Excerpt]:
         found[:] = retrieve(*args, **kwargs)
         return found
 
-    with patch.object(retrieval, "retrieve", spy):
+    def spy_video(*args: Any, **kwargs: Any) -> str:
+        read[:] = [video_context(*args, **kwargs)]
+        return read[0]
+
+    with (
+        patch.object(retrieval, "retrieve", spy),
+        patch.object(embeddings, "build_chat_context", spy_video),
+    ):
         stream = ask_chat.stream_ask_events(
             user,
             question.q,
@@ -293,7 +334,7 @@ def ask(session: Session, user: AuthUser, question: AskQuestion, index: Index) -
                 turn.error = str(event.get("detail") or "error")
     turn.by_model = bool(turn.raw)
     turn.retrieved = list(dict.fromkeys(index.golden[e.yt_id] for e in found))
-    turn.excerpts = retrieval.format_excerpts(found)
+    turn.excerpts = read[0] if read else retrieval.format_excerpts(found)
     return turn
 
 
@@ -316,16 +357,21 @@ def _record(
     )
     if turn.error:
         record["error"] = turn.error
-    if calls:
-        # As recorded. The first word comes after the calls before the answer
-        # (which channel, what to search for) and the model's own wait.
-        last = calls[-1]
-        record["cost"] = round(sum(c["cost"] for c in calls), 6)
-        record["seconds"] = round(sum(c["seconds"] for c in calls), 2)
-        if "first_seconds" in last:
-            before = sum(c["seconds"] for c in calls[:-1])
-            record["first_seconds"] = round(before + last["first_seconds"], 2)
-    return record
+    return record | _timing(calls)
+
+
+def _timing(calls: Sequence[dict[str, float]]) -> dict[str, float]:
+    """What an answer's model calls cost and took, as recorded. The first
+    word comes after the calls before the answer (which channel, what to
+    search for) and the model's own wait."""
+    if not calls:
+        return {}
+    timing = harness.spent(calls)
+    last = calls[-1]
+    if "first_seconds" in last:
+        before = sum(c["seconds"] for c in calls[:-1])
+        timing["first_seconds"] = round(before + last["first_seconds"], 2)
+    return timing
 
 
 def _grade(
@@ -384,6 +430,56 @@ def evaluate(
     }
 
 
+def evaluate_help(
+    session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
+) -> dict[str, Any]:
+    """Ask ``model``, as the Assistant model, every question about Horde."""
+    _models(setup, help_model=model, chat_model=model)
+    user = _user(session)
+    catalog = help_catalog.load()
+    known = (
+        [f"page:{page.id}" for page in catalog.pages]
+        + [f"setting:{setting.id}" for setting in catalog.settings]
+        + [f"set:{s.id}" for s in catalog.settings if s.chat == "change"]
+    )
+    asked = deck.tested.chat_log
+    records: dict[str, dict[str, Any]] = {}
+    with deck.serving():
+        for question in dataset.help_questions:
+            before = len(asked)
+            answer = ""
+            error: str | None = None
+            stream = ask_chat.stream_ask_events(
+                user,
+                question.q,
+                thread_id=None,
+                route=ask_chat.Route(),
+                page=None,
+                data_consent="",
+            )
+            for event in _events(stream):
+                if event.get("type") == "done":
+                    answer = event["message"]["content"]
+                elif event.get("type") == "error":
+                    error = str(event.get("detail") or "error")
+            records[question.id] = metrics.help_record(
+                question, answer, known
+            ) | _timing(asked[before:])
+            if error:
+                records[question.id]["error"] = error
+            if deck.problem() is not None:
+                break
+    scored = list(records.values())
+    return {
+        "kind": "help",
+        "model": model,
+        "base_url": setup.base_url,
+        "metrics": metrics.help_metrics(scored),
+        "usage": metrics.ask_usage(scored),
+        "questions": records,
+    }
+
+
 def _case_excerpts(
     session: Session, question: AskQuestion, index: Index
 ) -> list[retrieval.Excerpt]:
@@ -405,19 +501,27 @@ def _case_excerpts(
 
 
 def _numbered(case: JudgeCase, excerpts: list[retrieval.Excerpt], index: Index) -> str:
-    """The case's answer citing excerpts by number, as a model would."""
-
-    def number(match: re.Match[str]) -> str:
+    """The case's answer citing excerpts by number, as a model would: each
+    ``[@video]`` becomes the passage of that video that shares the most words
+    with the sentence it closes."""
+    out: list[str] = []
+    at = 0
+    for match in _CITES_VIDEO.finditer(case.answer):
         yt_id = index.yt.get(match.group(1))
-        cited = [e.n for e in excerpts if e.yt_id == yt_id and not e.is_description]
-        if not cited:
+        passages = [e for e in excerpts if e.yt_id == yt_id and not e.is_description]
+        if not passages:
             raise ValueError(
                 f"judge case {case.id}: no passage of {match.group(1)} is among "
                 "the excerpts of its question"
             )
-        return f"[{cited[0]}]"
-
-    return _CITES_VIDEO.sub(number, case.answer)
+        claim = _SENTENCE_END.split(case.answer[at : match.start()].strip())[-1]
+        said = set(_WORDS.findall(claim.lower()))
+        best = max(
+            passages, key=lambda e: len(said & set(_WORDS.findall(e.text.lower())))
+        )
+        out += [case.answer[at : match.start()], f"[{best.n}]"]
+        at = match.end()
+    return "".join(out) + case.answer[at:]
 
 
 def evaluate_judge(
@@ -457,6 +561,6 @@ def evaluate_judge(
         "base_url": setup.base_url,
         "embed_model": setup.embed_model,
         "metrics": metrics.judge_metrics(list(cases.values())),
-        "usage": metrics.judge_usage(list(cases.values())),
+        "usage": metrics.usage(list(cases.values())),
         "cases": cases,
     }

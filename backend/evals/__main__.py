@@ -129,19 +129,26 @@ def _listed(value: str | None) -> list[str]:
     return [item.strip() for item in (value or "").split(",") if item.strip()]
 
 
-def _targets(args: argparse.Namespace) -> list[tuple[str, str]]:
+def _targets(args: argparse.Namespace, *, gated: bool = False) -> list[tuple[str, str]]:
     """The (eval, model) pairs the flags name: each model of a kind runs every
-    eval of that kind, or only those ``--tasks`` lists."""
+    eval of that kind, or only those ``--tasks`` lists. ``gated``: only the
+    evals whose recordings are committed."""
     only = _listed(args.tasks)
     unknown = [kind for kind in only if kind not in tasks.TASKS]
     if unknown:
         raise SystemExit(
             f"unknown eval: {', '.join(unknown)} (there are: {', '.join(tasks.TASKS)})"
         )
+    compared = [kind for kind in only if gated and not tasks.TASKS[kind].gated]
+    if compared:
+        raise SystemExit(
+            f"{', '.join(compared)}: not recorded for the gate, only compared "
+            "(python -m evals compare)"
+        )
     return [
         (kind, model)
         for kind, task in tasks.TASKS.items()
-        if not only or kind in only
+        if (not only or kind in only) and (task.gated or not gated)
         for model in _listed(getattr(args, f"{task.slot}_models"))
     ]
 
@@ -160,7 +167,7 @@ def record(args: argparse.Namespace) -> int:
     baselines = {(b["kind"], b["model"]): b for b in report.load_baselines()}
     targets = [
         (kind, model, tasks.narrowed(kind, _setup(args)))
-        for kind, model in _targets(args)
+        for kind, model in _targets(args, gated=True)
     ]
     if not targets:
         targets = [
@@ -203,8 +210,9 @@ def compare(args: argparse.Namespace) -> int:
     baselines = {(b["kind"], b["model"]): b for b in report.load_baselines()}
     for kind, model in _targets(args):
         setup = tasks.narrowed(kind, _setup(args))
-        # Answering twice only tells something where answers vary: Ask.
-        runs = args.runs if kind == "ask" else 1
+        # Asking twice only tells something where the answers vary.
+        combine = tasks.TASKS[kind].runs
+        runs = args.runs if combine else 1
         gated = _gated(baselines.get((kind, model)), setup, runs)
         directory = CASSETTES / kind if gated else _cache(kind, setup.base_url)
         spent = 0.0
@@ -229,7 +237,7 @@ def compare(args: argparse.Namespace) -> int:
             _note(f"{model} ({kind}) failed: {exc}")
             status = 1
             continue
-        results.append(metrics.ask_runs(sampled) if runs > 1 else sampled[0])
+        results.append(combine(sampled) if combine and runs > 1 else sampled[0])
         _note(f"{model} ({kind}): ${spent:.4f} of live calls")
     if results:
         print(report.render(results))
@@ -267,8 +275,9 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=1,
         metavar="N",
-        help="ask every Ask question N times: a model does not answer the same "
-        "way twice, and this shows how much its score moves",
+        help="ask every Ask question, and for the library's categories, N times: "
+        "a model does not answer the same way twice, and this shows how much "
+        "its score moves",
     )
     compare_cmd.set_defaults(run=compare)
 
@@ -277,10 +286,13 @@ def main(argv: list[str] | None = None) -> int:
             "--embed-models", help="embedding models (search), comma separated"
         )
         sub.add_argument(
-            "--chat-models", help="chat models (summaries), comma separated"
+            "--chat-models",
+            help="chat models (summaries, tags, chapters, the duplicate check, "
+            "Recommended's searches, categories), comma separated",
         )
         sub.add_argument(
-            "--assistant-models", help="Assistant models (Ask), comma separated"
+            "--assistant-models",
+            help="Assistant models (Ask, and questions about Horde), comma separated",
         )
         sub.add_argument(
             "--judge-models",
@@ -293,7 +305,8 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument(
             "--with-embed-model",
             metavar="MODEL",
-            help=f"the embedding model Ask searches with (default {harness.EMBED_MODEL})",
+            help="the embedding model Ask searches with and categories are filed "
+            f"by (default {harness.EMBED_MODEL})",
         )
         sub.add_argument(
             "--judge-model",

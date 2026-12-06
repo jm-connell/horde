@@ -1,19 +1,24 @@
-"""Scores from ranked results, summary texts and Ask answers. Pure: no app
-code, no I/O."""
+"""Scores from ranked results and from what a model wrote: summaries, Ask
+answers, tags, chapters, verdicts, searches. Pure: no app code, no I/O."""
 
 from __future__ import annotations
 
 import re
 import statistics
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from .dataset import (
     ALL_CHANNELS,
-    HORDE,
     AskQuestion,
+    ChapterPart,
+    DuplicatePair,
     GoldenQuery,
+    HelpQuestion,
+    InterestGroup,
     SummaryKey,
+    TagKey,
     stated,
 )
 
@@ -106,9 +111,10 @@ def summary_metrics(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def summary_usage(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
-    """What the summaries cost and how long they took when they were recorded.
-    Facts about the recording, not scores: a slower day is not a regression."""
+def usage(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """What the model's work cost and how long it took when it was recorded,
+    per record. Facts about the recording, not scores: a slower day is not a
+    regression."""
     return {
         "usd_per_1000": round(sum(r["cost"] for r in records) / len(records) * 1000, 3),
         "median_seconds": round(statistics.median(r["seconds"] for r in records), 1),
@@ -161,11 +167,12 @@ def ask_route_ok(
     question: AskQuestion, routed: Sequence[str] | str, channels: int
 ) -> bool:
     """Whether the question went where it should: ``routed`` is the channels
-    it was sent to, or ``HORDE``; ``channels`` how many channels there are."""
+    it was sent to, ``HORDE`` or ``VIDEO``; ``channels`` how many channels
+    there are."""
     if isinstance(question.route, str) or isinstance(routed, str):
         if question.route == ALL_CHANNELS:
             return not isinstance(routed, str) and len(routed) == channels
-        return routed == question.route == HORDE
+        return routed == question.route
     if question.route_any:
         return bool(routed) and set(routed) <= set(question.route)
     return set(routed) == set(question.route)
@@ -191,6 +198,10 @@ def ask_record(
     the wording the key knows, a citation of a video that holds the answer and
     no trap wording; an unanswerable one needs the answer to say the videos do
     not cover it, without a trap wording. The judge reads meaning instead.
+
+    A question about one video is answered from that video without citations:
+    nothing was searched for or cited, so it has no ``found`` or
+    ``cited_source``.
     """
     text = _MARKER.sub("", answer)
     words = len(text.split())
@@ -226,15 +237,17 @@ def ask_record(
         record["used"] = round(
             sum(fact.says not in missing for fact in seen) / len(seen), 4
         )
-    sources = set(question.sources)
     record |= {
         "coverage": round(1 - len(missing) / len(question.facts), 4),
         "missing": missing,
-        "found": round(len(sources & set(retrieved)) / len(sources), 4),
-        "cited_source": bool(sources & set(cited)),
         "length_ok": question.detail or words <= ASK_MAX_WORDS,
     }
-    record["right"] = not missing and not avoid and record["cited_source"]
+    record["right"] = not missing and not avoid
+    if question.video is None:
+        sources = set(question.sources)
+        record["found"] = round(len(sources & set(retrieved)) / len(sources), 4)
+        record["cited_source"] = bool(sources & set(cited))
+        record["right"] = record["right"] and record["cited_source"]
     return record
 
 
@@ -270,11 +283,7 @@ def ask_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         "routing": _group(records, right=lambda r: r["route_ok"]),
         "answers": _group(scored, right=lambda r: r["right"]),
         "answerable": _group(
-            answerable,
-            right=lambda r: r["right"],
-            facts=lambda r: r["coverage"],
-            found=lambda r: r["found"],
-            cited_source=lambda r: r["cited_source"],
+            answerable, right=lambda r: r["right"], facts=lambda r: r["coverage"]
         ),
         "unanswerable": _group(unanswerable, abstained=lambda r: r["right"]),
         "style": _group(
@@ -287,7 +296,7 @@ def ask_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     }
     if led:
         out["style"]["lead_ok"] = _share([r["lead_ok"] for r in led])
-    for score in ("given", "used"):
+    for score in ("found", "cited_source", "given", "used"):
         have = [r[score] for r in answerable if score in r]
         if have:
             out["answerable"][score] = _mean(have)
@@ -415,15 +424,305 @@ def judge_metrics(cases: Sequence[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
-def judge_usage(cases: Sequence[dict[str, Any]]) -> dict[str, Any]:
+#: How many related videos are looked at: the first row of the Watch page.
+RELATED = 5
+
+
+def related_metrics(
+    related: Mapping[str, Sequence[str]], area: Mapping[str, str]
+) -> dict[str, Any]:
+    """How many of each video's first related videos are on its subject
+    (``area``: the subject of every video), of as many as could be."""
+    sizes = Counter(area.values())
+    shares = [
+        sum(area[other] == area[video] for other in others[:RELATED])
+        / min(RELATED, sizes[area[video]] - 1)
+        for video, others in related.items()
+    ]
+    return {"n": len(shares), "same_subject": _mean(shares)}
+
+
+def _some(
+    out: dict[str, Any], records: Sequence[dict[str, Any]], *scores: str
+) -> dict[str, Any]:
+    """``out`` with each of ``scores`` averaged over the records that have it."""
+    for score in scores:
+        have = [r[score] for r in records if score in r]
+        if have:
+            out[score] = _mean(have)
+    return out
+
+
+#: The tag prompt asks for 3 to 12 tags of one to three words.
+TAG_COUNT = (3, 12)
+TAG_MAX_WORDS = 3
+
+
+def tags_record(key: TagKey, tags: Sequence[str]) -> dict[str, Any]:
+    """The checks of the tags a video was given from nothing: the share of
+    its subjects some tag states (``topics``), and of the fitting tags other
+    videos carry that it was given as spelled (``reused``)."""
+    have = {tag.lower() for tag in tags}
+    record: dict[str, Any] = {
+        # Kept so that a change to the tags themselves shows.
+        "tags": list(tags),
+        "topics": _share(
+            [any(stated(w, tag) for tag in tags for w in topic) for topic in key.topics]
+        ),
+        "count_ok": TAG_COUNT[0] <= len(tags) <= TAG_COUNT[1],
+        "short": bool(tags) and all(len(t.split()) <= TAG_MAX_WORDS for t in tags),
+    }
+    if key.reuse:
+        record["reused"] = _share([tag.lower() in have for tag in key.reuse])
+    return record
+
+
+def tags_metrics(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    out = _group(
+        records,
+        topics=lambda r: r["topics"],
+        count_ok=lambda r: r["count_ok"],
+        short=lambda r: r["short"],
+    )
+    return _some(out, records, "reused")
+
+
+#: A chapter is at a part's start when it is within this many seconds of it:
+#: the model places one on a transcript line, and a line is 12 seconds.
+CHAPTER_NEAR_SEC = 15
+#: The chapter prompt asks for titles of 2 to 6 words.
+CHAPTER_TITLE_WORDS = 6
+
+
+def chapters_record(
+    parts: Sequence[tuple[float, ChapterPart]],
+    chapters: Sequence[Mapping[str, Any]],
+    *,
+    limit: int,
+) -> dict[str, Any]:
+    """The checks of a video's chapters against its known parts (each with
+    the second it starts at). ``limit``: the most chapters Horde allows a
+    video of its length.
+
+    ``found``: the changes of subject that got a chapter, of as many as the
+    limit leaves room for. ``precise``: the chapters after the first that
+    start where a part does (a chapter anywhere else splits a subject).
+    ``titled``: of those, the ones whose title names their part.
+    """
+    later = [c for c in chapters if c["start_sec"] > 0]
+    at: dict[int, Mapping[str, Any]] = {}
+    for chapter in later:
+        near = [
+            (abs(chapter["start_sec"] - start), n)
+            for n, (start, _part) in enumerate(parts)
+            if n not in at and abs(chapter["start_sec"] - start) <= CHAPTER_NEAR_SEC
+        ]
+        if near:
+            at[min(near)[1]] = chapter
+    main = [n for n, (_start, part) in enumerate(parts) if part.main]
+    record: dict[str, Any] = {
+        # Kept so that a change to the chapters themselves shows.
+        "chapters": [[c["start_sec"], c["title"]] for c in chapters],
+        "made": len(chapters) >= 2,
+        "found": round(
+            min(1.0, sum(n in at for n in main) / min(len(main), limit - 1)), 4
+        ),
+        "titles_ok": bool(chapters)
+        and all(len(str(c["title"]).split()) <= CHAPTER_TITLE_WORDS for c in chapters),
+    }
+    if later:
+        record["precise"] = round(len(at) / len(later), 4)
+    if at:
+        record["titled"] = _share(
+            [
+                any(stated(w, str(chapter["title"])) for w in parts[n][1].about)
+                for n, chapter in at.items()
+            ]
+        )
+    return record
+
+
+def chapters_metrics(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    out = _group(
+        records,
+        made=lambda r: r["made"],
+        found=lambda r: r["found"],
+        titles_ok=lambda r: r["titles_ok"],
+    )
+    return _some(out, records, "precise", "titled")
+
+
+def duplicates_metrics(
+    pairs: Sequence[DuplicatePair], records: Mapping[str, dict[str, Any]]
+) -> dict[str, Any]:
+    """``right``: a verdict a person would accept. ``caught``: the true
+    duplicates called the same. ``false_same``: two different videos called
+    the same, the mistake that gets one deleted. ``read``: gave a verdict."""
+    out = _group(
+        list(records.values()),
+        right=lambda r: r["right"],
+        read=lambda r: r["verdict"] is not None,
+    )
+    same = [records[p.id] for p in pairs if p.verdict == ("same",)]
+    apart = [records[p.id] for p in pairs if "same" not in p.verdict]
+    if same:
+        out["caught"] = _share([r["verdict"] == "same" for r in same])
+    if apart:
+        out["false_same"] = _share([r["verdict"] == "same" for r in apart])
+    return out
+
+
+#: Recommended asks for two searches for each group.
+DISCOVERY_QUERIES = 2
+
+
+def discovery_record(
+    group: InterestGroup,
+    queries: Sequence[str],
+    name: str | None,
+    channels: Sequence[str],
+) -> dict[str, Any]:
+    """The checks of the searches and the name a model wrote for a group of
+    watched videos (``channels``: who made them)."""
     return {
-        "usd_per_1000": round(sum(c["cost"] for c in cases) / len(cases) * 1000, 3),
-        "median_seconds": round(statistics.median(c["seconds"] for c in cases), 1),
+        "queries": list(queries),
+        "name": name,
+        "enough": len(queries) >= DISCOVERY_QUERIES,
+        "on_topic": _share([any(stated(w, q) for w in group.topic) for q in queries])
+        if queries
+        else 0.0,
+        "named": name is not None and any(stated(w, name) for w in group.name),
+        "no_channel": not any(stated(c, q) for q in queries for c in channels),
+    }
+
+
+def discovery_metrics(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    return _group(
+        records,
+        enough=lambda r: r["enough"],
+        on_topic=lambda r: r["on_topic"],
+        named=lambda r: r["named"],
+        no_channel=lambda r: r["no_channel"],
+    )
+
+
+def categories_metrics(
+    filed: Mapping[str, Sequence[str]], area: Mapping[str, str]
+) -> dict[str, Any]:
+    """How well invented categories follow the library's subjects. ``filed``:
+    the videos under each category; ``area``: the subject of every video.
+
+    ``filed``: the videos under some category. ``pure``: the videos that
+    share their category's commonest subject (of two equally common ones, the
+    subject of the better match: videos are listed best first). ``subjects``:
+    the subjects that are the commonest of some category.
+    """
+    top = [
+        Counter(area[v] for v in videos).most_common(1)[0]
+        for videos in filed.values()
+        if videos
+    ]
+    placed = sum(len(videos) for videos in filed.values())
+    return {
+        "n": len(area),
+        "categories": len(filed),
+        "filed": round(len({v for vs in filed.values() for v in vs}) / len(area), 4),
+        "pure": round(sum(count for _subject, count in top) / placed, 4)
+        if placed
+        else 0.0,
+        "subjects": round(
+            len({subject for subject, _count in top}) / len(set(area.values())), 4
+        ),
+    }
+
+
+def categories_runs(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Several refreshes by one model as one result: every score averaged,
+    with the fewest and the most videos filed (one request decides them all,
+    and a model does not make the same categories twice). The categories
+    listed are the first run's."""
+    filed = [run["metrics"]["filed"] for run in results]
+    return results[0] | {
+        "runs": len(results),
+        "metrics": _averaged([run["metrics"] for run in results]),
+        "usage": _averaged([run["usage"] for run in results]),
+        "filed_range": [min(filed), max(filed)],
+    }
+
+
+_TOKEN = re.compile(r"\[\[(page|setting|set):([\w-]+)(?:=([^\]|]*))?\]\]")
+#: An answer that says Horde cannot do what was asked.
+_CANNOT = re.compile(r"\b(?:no|not|cannot|unable|unsupported)\b|n['’]t\b", re.I)
+
+
+def help_tokens(answer: str) -> list[str]:
+    """The buttons an answer about Horde offers, each as ``page:ID``,
+    ``setting:ID`` or ``set:ID=VALUE``."""
+    return [
+        f"{kind}:{ident}" + (f"={value.strip()}" if kind == "set" else "")
+        for kind, ident, value in (
+            (m.group(1), m.group(2), m.group(3) or "") for m in _TOKEN.finditer(answer)
+        )
+    ]
+
+
+def help_record(
+    question: HelpQuestion, answer: str, known: Sequence[str]
+) -> dict[str, Any]:
+    """The exact checks of one answer about Horde. ``known``: every button
+    the catalog allows (``set:ID`` for a setting the chat may change).
+
+    ``linked``: offers a button its key names. ``real``: offers no button
+    that does not exist. An answerable question is ``right`` with both and
+    every fact of its key; one Horde cannot do, when the answer says so.
+    """
+    tokens = help_tokens(answer)
+    allowed = set(known)
+    record: dict[str, Any] = {
+        "answer": answer,
+        "tokens": tokens,
+        "real": all(t.split("=")[0] in allowed for t in tokens),
+        "words": len(answer.split()),
+    }
+    if not question.answerable:
+        # Said at once, and with nothing to press that would change a setting.
+        said = _CANNOT.search(first_sentence(answer)) is not None
+        record["right"] = said and not any(t.startswith("set:") for t in tokens)
+        return record
+    missing = [
+        wordings[0]
+        for wordings in question.facts
+        if not any(stated(w, answer) for w in wordings)
+    ]
+    record["linked"] = any(
+        t.lower() == link.lower() or t.lower().startswith(link.lower() + "=")
+        for t in tokens
+        for link in question.links
+    )
+    record["missing"] = missing
+    record["right"] = record["linked"] and record["real"] and not missing
+    return record
+
+
+def help_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    answerable = [r for r in records if "linked" in r]
+    unanswerable = [r for r in records if "linked" not in r]
+    return {
+        "answers": _group(
+            records, right=lambda r: r["right"], real=lambda r: r["real"]
+        ),
+        "answerable": _group(
+            answerable,
+            right=lambda r: r["right"],
+            linked=lambda r: r["linked"],
+            facts=lambda r: not r["missing"],
+        ),
+        "unanswerable": _group(unanswerable, said_so=lambda r: r["right"]),
     }
 
 
 #: Scores that are better when lower; every other score is better when higher.
-_LOWER_IS_BETTER = {"returned"}
+_LOWER_IS_BETTER = {"returned", "false_same"}
 #: Counts, which are not scores.
 _COUNTS = {"n"}
 
