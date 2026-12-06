@@ -12,7 +12,7 @@ import httpx
 import pytest
 
 from app.services.knowledge import chunking, sponsorblock
-from evals import ask, dataset, harness, judge, metrics, report
+from evals import ask, cassette, dataset, harness, judge, metrics, report
 from evals.cassette import Deck, StaleRecording
 from evals.dataset import AskQuestion, Fact, JudgeCase
 from evals.harness import Setup
@@ -531,6 +531,8 @@ class _Model:
             )
         if "PanCo" in asked:
             return "The videos do not cover PanCo."
+        if "rice" in asked and payload["model"] == "org/hasty":
+            return "Simmer it for an hour" + _cite(system, "twelve minutes") + "."
         if "rice" in asked:
             return (
                 "Simmer it for twelve minutes" + _cite(system, "twelve minutes") + "."
@@ -576,24 +578,26 @@ _SETUP = Setup(base_url=BASE_URL, embed_model="embedder", judge_model="grader")
 
 
 def _ask_run(
-    golden, directory, upstream: _Model | None = None, *, prune: bool = True, **deck
+    golden,
+    directory,
+    upstream: _Model | None = None,
+    *,
+    model: str = "assistant",
+    prune: bool = True,
+    **deck,
 ) -> dict:
-    """An Ask run of the model ``assistant``: recorded from ``upstream`` when
-    there is one (``prune``: as the gated recording, holding this run only),
-    else replayed."""
+    """An Ask run of ``model``: recorded from ``upstream`` when there is one
+    (``prune``: as the gated recording, holding this run only), else
+    replayed."""
     if upstream is None:
         with harness.scratch_library() as session:
             return ask.evaluate(
-                session,
-                golden,
-                Deck(directory, "assistant", **deck),
-                "assistant",
-                _SETUP,
+                session, golden, Deck(directory, model, **deck), model, _SETUP
             )
     with upstream.client() as live:
-        recording = Deck(directory, "assistant", live=live, **deck)
+        recording = Deck(directory, model, live=live, **deck)
         with harness.scratch_library() as session:
-            result = ask.evaluate(session, golden, recording, "assistant", _SETUP)
+            result = ask.evaluate(session, golden, recording, model, _SETUP)
         recording.save(prune=prune)
     return result
 
@@ -703,6 +707,22 @@ def test_a_shared_cache_keeps_what_another_run_saved(tmp_path):
     # A gated recording holds only what its run asked for.
     two.save()
     assert not (tmp_path / "m.chat.json").exists()
+
+
+def test_recording_another_model_keeps_the_first_ones_recording(
+    golden, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(cassette, "CASSETTES", tmp_path)
+    first = _ask_run(golden, cassette.recorded("ask", "assistant"), _Model())
+    # Another model answers otherwise, so the judge is asked about other
+    # answers: in one folder, saving this run would drop what the first one
+    # asked the judge.
+    other = _ask_run(
+        golden, cassette.recorded("ask", "org/hasty"), _Model(), model="org/hasty"
+    )
+    assert other["questions"]["rice"]["judge"]["verdict"] == "wrong"
+    assert cassette.recorded("ask", "org/hasty") == tmp_path / "ask" / "org-hasty"
+    assert _ask_run(golden, cassette.recorded("ask", "assistant")) == first
 
 
 def test_the_judge_is_scored_on_the_marked_answers(golden, tmp_path):

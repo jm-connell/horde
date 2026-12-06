@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from evals import dataset, report, tasks
-from evals.cassette import CASSETTES, Deck
+from evals.cassette import Deck, recorded
 
 BASELINES = report.load_baselines()
 
@@ -31,7 +31,7 @@ def test_quality_matches_its_baseline(baseline, session):
         kind,
         session,
         dataset.load(),
-        Deck(CASSETTES / kind, model),
+        Deck(recorded(kind, model), model),
         model,
         tasks.setup_of(baseline),
     )

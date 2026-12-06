@@ -59,6 +59,15 @@ def slug(model: str) -> str:
     return re.sub(r"[^a-z0-9.]+", "-", model.lower()).strip("-")
 
 
+def recorded(kind: str, model: str) -> Path:
+    """Where the committed recording of ``model``'s run of the eval ``kind``
+    is kept. A folder of its own: the run's other models (the embedding
+    model, the judge) are asked about this model's answers, and a committed
+    recording holds only what its run asked for, so two tested models
+    cannot share one file of theirs."""
+    return CASSETTES / kind / slug(model)
+
+
 def _key(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 

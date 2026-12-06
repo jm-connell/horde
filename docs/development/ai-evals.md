@@ -419,7 +419,7 @@ Files:
 | Path | Holds | Committed |
 |---|---|---|
 | `evals/data/` | The golden set | Yes |
-| `evals/cassettes/<eval>/` | Recordings of the gated models, one folder per eval (0.6 to 0.9 MB where embeddings are held: search, Ask and the judge) | Yes |
+| `evals/cassettes/<eval>/<model>/` | Recordings of the gated models, one folder per eval and model tested, holding every model that run talked to (0.6 to 0.9 MB where embeddings are held: search, Ask and the judge) | Yes |
 | `evals/baselines/` | The scores and per-question results each gated model must reproduce (`<eval>.<model>.json`) | Yes |
 | `evals/.cache/<endpoint host>/<eval>/` | Recordings of models that were only compared | No |
 

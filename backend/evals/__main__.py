@@ -13,7 +13,7 @@ import httpx
 from app.services.ai import provider
 
 from . import dataset, harness, judge, metrics, report, tasks
-from .cassette import CACHE, CASSETTES, Deck, StaleRecording, slug
+from .cassette import CACHE, Deck, StaleRecording, recorded, slug
 from .harness import Setup
 
 DEFAULT_URL = "https://openrouter.ai/api/v1"
@@ -90,7 +90,11 @@ def check(args: argparse.Namespace) -> int:
         kind = old["kind"]
         try:
             new, _ = _run(
-                kind, old["model"], tasks.setup_of(old), CASSETTES / kind, live=False
+                kind,
+                old["model"],
+                tasks.setup_of(old),
+                recorded(kind, old["model"]),
+                live=False,
             )
         except StaleRecording as exc:
             problems.append(str(exc))
@@ -178,7 +182,7 @@ def record(args: argparse.Namespace) -> int:
     results = []
     for kind, model, setup in targets:
         try:
-            result, deck = _run(kind, model, setup, CASSETTES / kind, live=True)
+            result, deck = _run(kind, model, setup, recorded(kind, model), live=True)
         except (httpx.HTTPError, RuntimeError) as exc:
             _note(f"{model} ({kind}) failed: {exc}")
             status = 1
@@ -214,7 +218,7 @@ def compare(args: argparse.Namespace) -> int:
         combine = tasks.TASKS[kind].runs
         runs = args.runs if combine else 1
         gated = _gated(baselines.get((kind, model)), setup, runs)
-        directory = CASSETTES / kind if gated else _cache(kind, setup.base_url)
+        directory = recorded(kind, model) if gated else _cache(kind, setup.base_url)
         spent = 0.0
         sampled = []
         try:
