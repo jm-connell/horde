@@ -29,20 +29,35 @@ import logging
 import os
 import secrets
 import shutil
+import signal
 import sqlite3
 import stat
 import tempfile
 import zipfile
 import zlib
 from collections.abc import Iterable
-from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import IO, Any
+
+from sqlalchemy import delete
+from sqlalchemy.engine import Engine
+from sqlmodel import Session, col, select
 
 from ...context import Paths
 from ...migrations.runner import known_revision
+from ...models import (
+    DownloadJob,
+    JobStatus,
+    Playlist,
+    TrashEntry,
+    UserSession,
+    Video,
+    VideoStatus,
+)
 from ..fsutil import is_within
-from ..paths import redownload_url
+from ..paths import TRASH_DIR_NAME, redownload_url
 from .archive import (
     DATA_DIRS,
     DATA_FILES,
@@ -61,13 +76,22 @@ __all__ = [
     "BackupInvalid",
     "BackupTooNew",
     "FoundBackup",
+    "LastRestore",
     "Prepared",
     "WrongPassphrase",
+    "apply_pending",
     "discard_prepared",
+    "finish_pending",
     "inspect",
+    "last_restore",
     "load_prepared",
+    "mark_answered",
     "prepare",
+    "prune_previous",
+    "request_restart",
     "scan_folder",
+    "start",
+    "undo_swapped",
 ]
 
 logger = logging.getLogger(__name__)
@@ -502,3 +526,361 @@ def prepare(
         found + missing,
     )
     return prepared
+
+
+# --- Applying it at the next start -------------------------------------------
+
+PREVIOUS_DIR = "previous"
+LAST_RESTORE_FILE = "last-restore.json"
+PENDING_MEDIA_FILE = "pending-media.json"
+KEEP_PREVIOUS = timedelta(days=7)
+#: What a restore replaces in DATA_DIR. The database's side files go too, so a
+#: stale write-ahead log is never replayed onto the restored database.
+_SWAP_NAMES = (
+    DB_MEMBER,
+    f"{DB_MEMBER}-wal",
+    f"{DB_MEMBER}-shm",
+    "app_settings.json",
+    "app_settings.json.bak",
+    "secret_key",
+    *DATA_DIRS,
+)
+
+
+@dataclass
+class LastRestore:
+    at: datetime
+    backup_created_at: datetime
+    horde_version: str
+    counts: dict[str, int]
+    #: Videos left "not on disk" once the data was in place.
+    missing: int
+    #: Files the media worker is to copy back from the archive or its mirror.
+    media_pending: int
+    error: str | None
+    #: The admin has seen the Restore finished dialog.
+    answered: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        raw = asdict(self)
+        raw["at"] = self.at.isoformat()
+        raw["backup_created_at"] = self.backup_created_at.isoformat()
+        return raw
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any]) -> LastRestore:
+        return cls(
+            at=datetime.fromisoformat(raw["at"]),
+            backup_created_at=datetime.fromisoformat(raw["backup_created_at"]),
+            horde_version=str(raw["horde_version"]),
+            counts={str(k): int(v) for k, v in raw["counts"].items()},
+            missing=int(raw["missing"]),
+            media_pending=int(raw["media_pending"]),
+            error=None if raw["error"] is None else str(raw["error"]),
+            answered=bool(raw["answered"]),
+        )
+
+
+def start(paths: Paths, prepared: Prepared, *, requested_by: str) -> None:
+    """Record ``prepared`` to be applied at the next start."""
+    root = restore_dir(paths)
+    _write_json(
+        root / PENDING_FILE,
+        {
+            "prepared": prepared.to_dict(),
+            "phase": "staged",
+            "requested_by": requested_by,
+            "requested_at": datetime.now(UTC).isoformat(),
+        },
+    )
+    (root / PREPARED_FILE).unlink(missing_ok=True)
+    logger.info("restore of %s requested by %s", prepared.archive.name, requested_by)
+
+
+def request_restart() -> None:
+    """Stop the way SIGTERM does; Docker and the desktop app start Horde again."""
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
+def _exists(path: Path) -> bool:
+    return path.exists() or path.is_symlink()
+
+
+def _move(src: Path, dest: Path) -> None:
+    os.replace(src, dest)
+
+
+def _unswap(paths: Paths, staged: Path, previous: Path, aside: list[str]) -> None:
+    """Put an interrupted swap back as it was before it began.
+
+    Every original listed in ``aside`` was moved out before any staged item was
+    moved in, so: an original in ``previous`` means what is live under that name
+    came from the backup, and a live name that had no original came from the
+    backup too. Raises if a move fails; the next start tries again.
+    """
+    for name in _SWAP_NAMES:
+        live = paths.data / name
+        original_aside = name in aside and _exists(previous / name)
+        if name in aside and not original_aside:
+            continue  # never moved; nothing from the backup was placed yet
+        if _exists(live):
+            _move(live, staged / name)
+        if original_aside:
+            _move(previous / name, live)
+
+
+def _write_last(paths: Paths, report: LastRestore) -> None:
+    _write_json(restore_dir(paths) / LAST_RESTORE_FILE, report.to_dict())
+
+
+def _abandon(paths: Paths, prepared: Prepared | None, error: str) -> None:
+    """Give up on the pending restore, keeping the data that is live, and say why."""
+    root = restore_dir(paths)
+    now = datetime.now(UTC)
+    if prepared is not None:
+        if prepared.staged_dir.is_dir() and is_within(prepared.staged_dir, root):
+            _remove_tree(prepared.staged_dir)
+        if prepared.delete_archive_after:
+            prepared.archive.unlink(missing_ok=True)
+    _write_last(
+        paths,
+        LastRestore(
+            at=now,
+            backup_created_at=prepared.manifest.created_at if prepared else now,
+            horde_version=prepared.manifest.horde_version if prepared else "",
+            counts=prepared.counts if prepared else {},
+            missing=0,
+            media_pending=0,
+            error=error,
+            answered=False,
+        ),
+    )
+    (root / PENDING_FILE).unlink(missing_ok=True)
+
+
+def apply_pending(paths: Paths) -> None:
+    """Before ``init_db``: move the live data aside into ``restore/previous/`` and
+    the staged backup into place. A failure puts everything back and records the
+    error; a crash part way is undone and redone at the next start."""
+    root = restore_dir(paths)
+    pending_file = root / PENDING_FILE
+    pending = _read_json(pending_file)
+    if pending is None or pending.get("phase") not in ("staged", "swapping"):
+        return
+    try:
+        prepared = Prepared.from_dict(pending["prepared"])
+    except (KeyError, TypeError, ValueError) as exc:
+        logger.exception(
+            "the pending restore is damaged; starting with the current data"
+        )
+        _abandon(paths, None, f"The staged restore is damaged: {exc}")
+        return
+    staged, previous = prepared.staged_dir, root / PREVIOUS_DIR
+    if not staged.is_dir() or not is_within(staged, root):
+        _abandon(paths, prepared, "The staged restore files are gone")
+        return
+    if pending["phase"] == "swapping":
+        logger.warning("a restore was cut short while swapping files; undoing it first")
+        _unswap(paths, staged, previous, list(pending.get("aside") or []))
+    try:
+        if _exists(previous):
+            _remove_tree(previous)
+        previous.mkdir(parents=True)
+        aside = [name for name in _SWAP_NAMES if _exists(paths.data / name)]
+        pending.update(phase="swapping", aside=aside)
+        _write_json(pending_file, pending)
+        for name in aside:
+            _move(paths.data / name, previous / name)
+        for name in _SWAP_NAMES:
+            if _exists(staged / name):
+                _move(staged / name, paths.data / name)
+    except OSError as exc:
+        logger.exception("the restore could not swap the data files; putting them back")
+        if pending.get("phase") == "swapping":
+            _unswap(paths, staged, previous, pending["aside"])
+        _abandon(
+            paths, prepared, f"The restore could not replace the data files: {exc}"
+        )
+        return
+    pending["phase"] = "swapped"
+    _write_json(pending_file, pending)
+    _remove_tree(staged)
+    # Sprites are named by video id, which now means other videos; they regenerate.
+    if paths.sprites.is_dir():
+        _remove_tree(paths.sprites)
+    paths.ensure()
+    logger.info(
+        "restore applied: the data of the backup made %s is in place",
+        prepared.manifest.created_at,
+    )
+
+
+def _remove_path(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        _remove_tree(path)
+    else:
+        path.unlink(missing_ok=True)
+
+
+def undo_swapped(paths: Paths, error: str) -> bool:
+    """When ``init_db`` fails on restored data: drop it, put the previous data
+    back and record ``error``. False when no swapped restore is pending."""
+    root = restore_dir(paths)
+    pending = _read_json(root / PENDING_FILE)
+    if pending is None or pending.get("phase") != "swapped":
+        return False
+    logger.error(
+        "the restored data could not be opened (%s); putting the previous data back",
+        error,
+    )
+    previous = root / PREVIOUS_DIR
+    aside = list(pending.get("aside") or [])
+    for name in _SWAP_NAMES:
+        live = paths.data / name
+        if _exists(live):
+            _remove_path(live)
+        if name in aside and _exists(previous / name):
+            _move(previous / name, live)
+    try:
+        prepared: Prepared | None = Prepared.from_dict(pending["prepared"])
+    except KeyError, TypeError, ValueError:
+        logger.warning("the pending restore is damaged", exc_info=True)
+        prepared = None
+    _abandon(paths, prepared, error)
+    paths.ensure()
+    return True
+
+
+def _rebase(value: str | None, old_data: str, paths: Paths) -> str | None:
+    """A ``DATA_DIR`` file path stored by the backed-up install, as a path in this
+    one: under the old ``DATA_DIR`` it keeps its place, else (another system's
+    path, a moved folder) it is looked for in ``thumbnails/`` by name. None when
+    the file is not here."""
+    if not value:
+        return None
+    flavour = PureWindowsPath if "\\" in value else PurePosixPath
+    stored = flavour(value)
+    candidates = []
+    try:
+        rel = stored.relative_to(flavour(old_data)).parts
+    except ValueError:
+        rel = ()
+    if rel and ".." not in rel:
+        candidates.append(paths.data.joinpath(*rel))
+    candidates.append(paths.thumbnails / stored.name)
+    for candidate in candidates:
+        if is_within(candidate, paths.data) and candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def _fix_up(session: Session, paths: Paths, old_data: str) -> int:
+    """Make the restored rows fit this install; returns how many videos are not on disk."""
+    missing = 0
+    for video in session.exec(select(Video)).all():
+        video.thumbnail_path = _rebase(video.thumbnail_path, old_data, paths)
+        video.sprite_path = None
+        if not (paths.downloads / video.file_path).is_file():
+            video.status = VideoStatus.missing
+            missing += 1
+        elif video.status == VideoStatus.missing:
+            video.status = VideoStatus.ready
+        session.add(video)
+    for playlist in session.exec(select(Playlist)).all():
+        playlist.cover_path = _rebase(playlist.cover_path, old_data, paths)
+        session.add(playlist)
+    # Everyone signs in again (with the password they had).
+    session.execute(delete(UserSession))
+    # Nothing downloads before the admin says so; finished history stays.
+    session.execute(
+        delete(DownloadJob).where(
+            col(DownloadJob.status).in_((JobStatus.queued, JobStatus.downloading))
+        )
+    )
+    trash = paths.downloads / TRASH_DIR_NAME
+    for entry in session.exec(select(TrashEntry)).all():
+        if not (trash / entry.folder).is_dir():
+            session.delete(entry)
+    return missing
+
+
+def finish_pending(engine: Engine, paths: Paths) -> None:
+    """After ``init_db``: fit the restored rows to this install, hand the video
+    files to the media worker and record the result. Retried at the next start
+    if it fails; a no-op once done."""
+    root = restore_dir(paths)
+    pending = _read_json(root / PENDING_FILE)
+    if pending is None or pending.get("phase") != "swapped":
+        return
+    try:
+        prepared = Prepared.from_dict(pending["prepared"])
+        with Session(engine) as session:
+            missing = _fix_up(session, paths, prepared.manifest.data_dir)
+            session.commit()
+    except Exception:
+        logger.exception(
+            "finishing the restore failed; it runs again at the next start"
+        )
+        return
+    manifest = prepared.manifest
+    if manifest.media:
+        _write_json(
+            root / PENDING_MEDIA_FILE,
+            {
+                "archive": str(prepared.archive),
+                "media_in_archive": manifest.media_in_archive,
+                "entries": [asdict(entry) for entry in manifest.media],
+                "delete_archive_after": prepared.delete_archive_after,
+            },
+        )
+    elif prepared.delete_archive_after:
+        prepared.archive.unlink(missing_ok=True)
+    _write_last(
+        paths,
+        LastRestore(
+            at=datetime.now(UTC),
+            backup_created_at=manifest.created_at,
+            horde_version=manifest.horde_version,
+            counts=prepared.counts,
+            missing=missing,
+            media_pending=len(manifest.media),
+            error=None,
+            answered=False,
+        ),
+    )
+    (root / PENDING_FILE).unlink(missing_ok=True)
+    logger.info(
+        "restore finished: %d videos, %d not on disk, %d files to copy back",
+        prepared.counts.get("videos", 0),
+        missing,
+        len(manifest.media),
+    )
+
+
+def last_restore(paths: Paths) -> LastRestore | None:
+    raw = _read_json(restore_dir(paths) / LAST_RESTORE_FILE)
+    if raw is None:
+        return None
+    try:
+        return LastRestore.from_dict(raw)
+    except KeyError, TypeError, ValueError:
+        logger.warning("ignoring a damaged %s", LAST_RESTORE_FILE, exc_info=True)
+        return None
+
+
+def mark_answered(paths: Paths) -> None:
+    report = last_restore(paths)
+    if report is not None and not report.answered:
+        report.answered = True
+        _write_last(paths, report)
+
+
+def prune_previous(paths: Paths, now: datetime) -> bool:
+    """Delete the data a restore replaced, once it is ``KEEP_PREVIOUS`` old."""
+    previous = restore_dir(paths) / PREVIOUS_DIR
+    report = last_restore(paths)
+    if report is None or not previous.is_dir() or now - report.at <= KEEP_PREVIOUS:
+        return False
+    _remove_tree(previous)
+    logger.info("removed the data replaced by the restore of %s", report.at)
+    return True

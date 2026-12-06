@@ -150,3 +150,16 @@ def test_a_polling_scan_finds_a_missing_video_s_file(init_db, add_video, session
     row = session.get(Video, gone.id)
     assert row is not None and row.status == VideoStatus.ready
     assert len(session.exec(select(Video)).all()) == 1
+
+
+def test_orphan_cleanup_keeps_a_missing_review_row(init_db, add_video, session):
+    from app.services.scanner import cleanup_orphans
+
+    waiting = add_video(needs_review=True, status=VideoStatus.missing).id
+    stale = add_video(needs_review=True).id
+
+    assert cleanup_orphans() == 1
+
+    session.expire_all()
+    assert session.get(Video, waiting) is not None
+    assert session.get(Video, stale) is None

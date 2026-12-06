@@ -497,7 +497,12 @@ def cleanup_orphans() -> int:
     removed = 0
     doomed: list[Path] = []
     with Session(get_engine()) as session:
-        rows = session.exec(select(Video).where(Video.needs_review == True)).all()  # noqa: E712 - SQL column comparison, not a Python truth test
+        rows = session.exec(
+            select(Video)
+            .where(Video.needs_review == True)  # noqa: E712 - SQL column comparison, not a Python truth test
+            # Restored without its file, which may still be on its way back.
+            .where(col(Video.status) != VideoStatus.missing)
+        ).all()
         for video in rows:
             if (get_paths().downloads / video.file_path).exists():
                 continue

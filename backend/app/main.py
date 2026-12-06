@@ -81,6 +81,7 @@ from .services.ai.worker import recover_ai_jobs
 from .services.auth.accounts import AuthUser
 from .services.backup.archive import remove_stale_snapshots
 from .services.backup.nightly import create_backup_worker
+from .services.backup.restore import apply_pending, finish_pending, undo_swapped
 from .services.channel_catalog import recover_catalog_jobs
 from .services.downloads.staging import gc_orphaned_device_dirs
 from .services.duplicate_groups import DuplicateGroupCache
@@ -303,7 +304,23 @@ async def lifespan(app: FastAPI):
         ctx.server_log.install()
         # Marks each start in the log; no "stopped" before it means a crash.
         logger.info("Horde is starting")
-        init_db(ctx.engine)
+        if not ctx.e2e:
+            apply_pending(ctx.paths)
+            # The swap may have replaced horde.db: no pooled connection may still
+            # hold the old file open.
+            ctx.engine.dispose()
+        try:
+            init_db(ctx.engine)
+        except Exception as exc:
+            # A restored database that cannot be upgraded: start on the old data.
+            if ctx.e2e or not undo_swapped(
+                ctx.paths, f"The restored database could not be opened: {exc}"
+            ):
+                raise
+            ctx.engine.dispose()
+            init_db(ctx.engine)
+        if not ctx.e2e:
+            finish_pending(ctx.engine, ctx.paths)
         app_settings_svc.sanitize_stored_ui()
         if app.state.auth.config.disabled:
             logger.warning(
