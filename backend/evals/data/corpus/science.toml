@@ -1,0 +1,122 @@
+# Golden set: science, space and engineering history. Every video is made up.
+
+[[video]]
+id = "gps-relativity"
+title = "How GPS Actually Works (and Why It Needs Einstein)"
+channel = "Half Life"
+tags = ["physics", "gps", "relativity"]
+description = """
+Your phone knows where you are to within a few metres by listening to clocks in orbit. The catch: those clocks do not tick at the same rate as yours.
+"""
+captions = """
+A GPS satellite doesn't know where you are and never hears from you. All it does is broadcast two things, over and over: where it is and exactly what time it is. Your phone hears that message slightly late, because radio travels at the speed of light, and from the delay it works out how far away the satellite is. One distance puts you somewhere on a sphere. Three would pin down a point, but the clock in your phone is cheap, so it needs a fourth satellite to solve for its own timing error as well. Everything depends on the atomic clocks on board. And here's where Einstein comes in. The satellites move at about fourteen thousand kilometres an hour, and special relativity says a moving clock runs slow, by seven microseconds a day. But they're also high up in weaker gravity, and general relativity says that makes them run fast, by forty five. The net is thirty eight microseconds a day fast. That sounds like nothing. Left uncorrected, your position would drift by about ten kilometres every day.
+"""
+
+[[video]]
+id = "webb-telescope"
+title = "Why the James Webb Telescope Sits a Million Miles Away"
+channel = "Half Life"
+tags = ["space", "telescopes", "astronomy"]
+description = """
+It cannot be serviced, it had to unfold itself, and it is parked four times further away than the Moon. All of that is for one reason: heat.
+"""
+captions = """
+Webb looks at infrared light, and infrared is heat. Anything warm glows in it, including the telescope itself, so if the mirror were at room temperature it would be blinded by its own glow. It has to be cold, about minus two hundred and thirty Celsius. That's why it isn't in orbit around the Earth like Hubble. It sits at a spot called the second Lagrange point, L2, one and a half million kilometres away, where the Sun, the Earth and the Moon are always in the same direction. That means one sunshield can block all three at once. The shield is five layers of a foil thinner than a hair, the size of a tennis court, and the difference between its hot side and its cold side is around three hundred degrees. The mirror is eighteen hexagonal segments of beryllium coated in gold, because gold reflects infrared extremely well. And why infrared at all? Light from the first galaxies has been stretched by the expansion of the universe, redshifted, until it's no longer visible light.
+"""
+
+[[video]]
+id = "roman-concrete"
+title = "The Secret of Roman Concrete"
+channel = "Old Stones"
+tags = ["history", "engineering", "materials"]
+description = """
+Modern concrete cracks in decades. The Pantheon has stood for nearly two thousand years with no steel in it. For a long time nobody knew why.
+"""
+captions = """
+The dome of the Pantheon is still the largest unreinforced concrete dome in the world, and it was poured around the year one hundred and twenty six. Roman harbour walls have sat in seawater for two thousand years and got stronger. The recipe was known: lime, water and volcanic ash from near Naples, called pozzolana. What nobody could explain were the small white lumps all through it, lime clasts, which were assumed to be sloppy mixing. It turns out they're the secret. The Romans seem to have mixed in quicklime dry, a process called hot mixing, which gets very hot and leaves those lumps of reactive calcium behind. When a crack forms and rainwater gets in, it dissolves the calcium from a lump, carries it into the crack, and it hardens again as calcium carbonate. The concrete heals itself. Researchers made modern samples both ways, cracked them and ran water through. The hot-mixed ones sealed within two weeks, and the ordinary ones never did.
+"""
+
+[[video]]
+id = "apollo-1202"
+title = "The Alarm That Almost Aborted the Moon Landing"
+channel = "Old Stones"
+tags = ["apollo", "space history", "computers"]
+description = """
+Four minutes before touchdown, the lunar module's computer started flashing a code nobody in the cockpit recognised. What it meant, why it happened, and the software design decision that saved the landing.
+
+Sources and the original flight transcripts are in the pinned comment.
+"""
+captions = """
+On the twentieth of July nineteen sixty nine, the lunar module Eagle is about ten thousand metres above the Moon and descending, and Neil Armstrong says two words that nobody at Mission Control wants to hear. Program alarm. A moment later he reads out the number. It's a twelve oh two. Then, with some urgency, give us a reading on the twelve oh two program alarm.
+
+Nobody in the spacecraft knew what a twelve oh two was. Most of the people in Mission Control didn't know either. The descent to the surface takes about twelve minutes and they were roughly five minutes into it, and an abort at this point would have ended the first landing attempt. So what was the computer trying to say?
+
+The Apollo Guidance Computer was, by modern standards, tiny. About seventy kilobytes of fixed memory, woven by hand out of wire threaded through magnetic cores, and around four kilobytes of erasable memory. It ran a small real-time operating system that scheduled jobs by priority. Each job needed a block of working memory, and there was a fixed number of blocks. Alarm twelve oh two meant executive overflow, no core sets available. In plain language, the computer had been asked to do more work than it had memory for. There was a sister alarm, twelve oh one, meaning much the same thing for a different kind of storage, and that one appeared too.
+
+Why was it overloaded? This took weeks to work out after the flight. The cause was the rendezvous radar, the radar used to find the command module again on the way back up. The checklist had it switched to a position that kept it powered during the descent, as a precaution in case they had to abort. Because of a quirk in how its electronics were powered, in that switch position the radar flooded the computer with meaningless signals, thousands of interrupts a second. Each one stole a little processor time. It added up to about fifteen percent of the computer's capacity, taken by a device that wasn't even being used, at the busiest moment of the entire mission.
+
+And this is where the design mattered. The software had been written at the MIT Instrumentation Laboratory, by a team whose lead for the onboard flight software was Margaret Hamilton. They had built it so that when it ran out of room, it did not freeze and it did not crash. It did something very deliberate. It threw away everything, restarted itself in a fraction of a second, and brought back only the most important jobs, steering the spacecraft and firing the engine, and dropped the low-priority ones, like updating some of the displays. From the crew's point of view the screen blanked for a moment and the alarm light came on. The guidance never stopped.
+
+In Mission Control, the decision fell to a twenty six year old guidance officer named Steve Bales. A few weeks earlier, a simulation had thrown exactly this kind of alarm at the team and they had wrongly called an abort. After that, a colleague in the back room, Jack Garman, had written out every alarm code by hand on a sheet of paper with what to do about each. So when Bales asked, Garman already had the answer: as long as it doesn't keep recurring, it's a go. Bales called it. We're go on that alarm. The whole exchange took about fifteen seconds.
+
+The alarm came back four more times on the way down. Each time, go. And then a separate problem arrived. The computer was steering them toward a crater surrounded by boulders the size of cars. Armstrong took over manual control, levelled the lander off and flew it along the surface looking for somewhere smooth, while Buzz Aldrin read out height and speed. Fuel was being called in seconds remaining. When the contact light came on they had less than thirty seconds of descent fuel left.
+
+The lesson engineers took from it is one that's still taught. A system should be designed for the situation where it's overwhelmed. Decide in advance what matters most, and when things go wrong, shed everything else and keep doing that.
+"""
+
+[video.summary]
+facts = [
+  ["1202", "twelve oh two", "12-02"],
+  ["Apollo 11", "Eagle", "lunar module", "Moon landing", "lunar landing"],
+  ["overload", "overflow", "more work than", "ran out of"],
+  ["rendezvous radar"],
+  ["Hamilton"],
+  ["Bales", "Garman", "Mission Control"],
+]
+avoid = []
+
+[[video]]
+id = "black-holes"
+title = "What Happens If You Fall Into a Black Hole?"
+channel = "Half Life"
+tags = ["physics", "black holes", "space"]
+description = """
+A one-way trip, described from two points of view. To someone watching from far away you slow down, redden and freeze at the event horizon. From your own point of view you cross it without noticing, and then tidal forces stretch you out (yes, the real term is spaghettification). We also look at why time runs slower near the horizon, and at Hawking radiation, the reason black holes eventually evaporate.
+
+No maths required.
+"""
+
+[[video]]
+id = "crispr-explained"
+title = "CRISPR: Editing Genes Like Text"
+channel = "Half Life"
+tags = ["biology", "genetics", "medicine"]
+description = """
+It began as an oddity in bacteria. It is now a treatment you can be prescribed. How the tool works and what it can and cannot do yet.
+"""
+captions = """
+CRISPR started as part of a bacterial immune system. Bacteria get infected by viruses too, and when one survives an attack it stores a short piece of the virus's DNA in its own genome, like a mugshot. Next time, it makes a copy of that mugshot in RNA and hands it to a protein called Cas9, which patrols the cell. When Cas9 finds DNA matching the guide, it cuts it. Scientists realised you can give Cas9 any guide RNA you like, about twenty letters long, and it will cut that exact sequence in any organism. The cut is the easy part. What happens next depends on the cell's own repair machinery. Usually it sticks the ends back together badly, which breaks the gene, and that's useful if the gene is causing harm. Supply a template and it can sometimes paste in a corrected version instead. The first approved therapy treats sickle cell disease by editing a patient's own blood stem cells. The main risk is cutting somewhere similar by mistake, an off-target edit.
+"""
+
+[[video]]
+id = "tacoma-narrows"
+title = "The Bridge That Tore Itself Apart"
+channel = "Old Stones"
+tags = ["engineering", "bridges", "disasters"]
+description = """
+The most famous engineering failure on film, and why the explanation in your school textbook is wrong.
+"""
+captions = """
+The Tacoma Narrows Bridge opened in July nineteen forty, and from the first day it moved. The deck rose and fell in waves so large that drivers watched the car ahead vanish into a dip. Locals called it Galloping Gertie. Four months later, in a wind of only about forty two miles an hour, it began to twist, one side of the roadway rising as the other fell, and after an hour of that the centre span broke up and dropped into the water. Nobody died. The only casualty was a dog called Tubby, left in a car on the deck. For decades textbooks said the cause was resonance, the wind pushing in time with the bridge's natural frequency, like a child on a swing. That's not what happened. It was aeroelastic flutter. The twisting of the deck changed the airflow around it in a way that fed more energy into the twist, a feedback loop that grows on its own. The deck was built with solid plate girders, which caught the wind like a sail. The replacement used deep open trusses that let it through.
+"""
+
+[[video]]
+id = "transistor-history"
+title = "The Invention That Made Everything Else Possible"
+channel = "Old Stones"
+tags = ["history", "electronics", "computers"]
+description = """
+In December 1947, at Bell Labs in New Jersey, John Bardeen and Walter Brattain pressed two gold contacts onto a sliver of germanium and watched a small signal come out larger. With William Shockley they shared the Nobel Prize for the transistor: a switch with no moving parts that replaced the hot, fragile vacuum tube. This is the story of that month, the rivalry that followed, and how one device on a bench became billions on a chip the size of a fingernail (Moore's law).
+
+Archive footage courtesy of the museum.
+"""

@@ -47,4 +47,4 @@ warn_redundant_casts = true
 warn_return_any = true
 check_untyped_defs = true
 strict_equality = true
-files = ["app"]
+files = ["app", "evals"]

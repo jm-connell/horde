@@ -1,0 +1,158 @@
+# Golden set: music, games, plants and a podcast. Every video is made up.
+
+[[video]]
+id = "keyboard-lube"
+title = "Lubing Mechanical Keyboard Switches: Is It Worth It?"
+channel = "Thock"
+tags = ["mechanical keyboards", "switches", "modding"]
+description = """
+Four hours of work for a sound. Before and after typing tests on the same board, same keycaps, same desk.
+"""
+captions = """
+Seventy switches, and each one has to be opened, brushed and closed again, so put something on to listen to. You need a switch opener, a fine brush, and for linear switches a thick lubricant, Krytox two oh five grade zero is the standard. Open the switch and you've got four parts: top housing, stem, spring and bottom housing. Paint a very thin coat on the two rails of the stem and on the rails inside the bottom housing, where they slide against each other. Thin is the whole skill. Too much and the key feels like typing through honey. Leave the legs of the stem alone on tactile switches or you'll lose the bump. Springs I don't brush one at a time, I shake them all in a bag with a few drops of oil, which gets rid of the pinging. The stabilisers under the space bar and enter get dielectric grease on the wire ends to stop the rattle. Listen to the before and after. Scratchiness gone, and the sound drops lower, the thock people chase.
+"""
+
+[[video]]
+id = "pedalboard-order"
+title = "Guitar Pedal Order: The Signal Chain Explained"
+channel = "Six Strings"
+tags = ["guitar", "effects pedals", "tone"]
+description = """
+Same five pedals, two orders, completely different sound. Where each type of effect belongs and when to break the rules.
+"""
+captions = """
+The order of your pedals matters because each one processes whatever the pedals before it produced. The tuner goes first, so it hears a clean signal straight from the guitar. Next, anything that reacts to how hard you play: compressor, then wah. After that the gain pedals, overdrive, distortion and fuzz. Then modulation, which is chorus, phaser and flanger. Then delay, and reverb last of all. Here's why. Put a delay before a distortion and you're distorting the echoes, so every repeat smears into mud. Put it after, and you get clean repeats of a distorted note. The same goes for reverb, you want the room after the sound, not a crushed room. If your amplifier has an effects loop, modulation, delay and reverb go in there, after the preamp's own distortion. And if you run long cables or more than six or seven pedals, put a buffer at the front so you don't lose the high end. That said, fuzz into wah the wrong way round is a classic sound, so try it.
+"""
+
+[[video]]
+id = "piano-adult"
+title = "Learning Piano at 35: One Year of Practice"
+channel = "Late Starter"
+tags = ["piano", "music", "adult learning"]
+description = """
+365 days from never having touched a keyboard. Clips from every month so you can hear the progress, and the things I would do differently if I started again.
+
+Thanks to Clefwise for sponsoring this video.
+"""
+captions = """
+A year ago today I sat down at a second-hand digital piano for the first time in my life. I was thirty five and I could not read a note of music. This is a recording from each month, and what I learned about learning.
+
+First, today's sponsor. This video is sponsored by Clefwise, the sheet music app I use on my tablet. It turns the pages for you by listening as you play, and it has a library of over a hundred thousand scores. The link in the description gets you two weeks free.
+
+For the first three months I taught myself, using an app that listens through the microphone and awards you stars, plus a beginner method book. Twenty to thirty minutes a day, every day. I'll be honest about the app. It kept me turning up, which counts for a lot, but it only checks whether you hit the right note at the right time. It can't see your hands.
+
+That turned out to matter. In month four my right wrist started to ache, so I booked a lesson with a teacher, mostly out of worry. In the first ten minutes she spotted that I was playing with my wrists dropped below the keys and my shoulders up by my ears, and that I was pressing every note from the fingers with a locked arm. None of which an app can tell you. We spent three lessons doing nothing except posture and letting the weight of the arm play the key. The ache went away in a fortnight. I've had a lesson every two weeks since, and if I started again I would get a teacher from the first day.
+
+The other thing she changed was how I practise. I used to play a piece from the top until I made a mistake, and then start again, which means you play the opening a hundred times and the ending twice. Now I take the hardest two bars, set the metronome painfully slow, and only speed it up when I can play them three times in a row clean. It's dull and it works.
+
+Month seven was a plateau. For about five weeks nothing seemed to improve and I nearly gave up. What got me through was going back to recordings from month two and hearing how far I'd come.
+
+The first real piece I finished was Satie's first Gymnopédie, in month nine. Sight-reading is still slow, I'm reading at about the level of a seven-year-old. But I can sit down and play something that sounds like music, and a year ago that seemed impossible.
+"""
+
+[video.summary]
+facts = [
+  ["teacher", "lesson"],
+  ["wrist", "posture"],
+  ["metronome", "slow"],
+  ["plateau"],
+  ["Gymnop", "Satie"],
+]
+avoid = ["Clefwise", "sheet music app"]
+
+[[video]]
+id = "synth-subtractive"
+title = "Synthesizers Explained: Oscillators, Filters, Envelopes"
+channel = "Patch Notes"
+tags = ["synthesizers", "music production", "sound design"]
+description = """
+Every knob on a classic analogue synth, in the order the sound passes through them. This is subtractive synthesis: start with a harmonically rich waveform from the oscillator (sawtooth, square, triangle), carve it with a low-pass filter (cutoff and resonance), and shape its volume over time with an ADSR envelope: attack, decay, sustain, release. Then an LFO to make things wobble. By the end you will be able to build a bass, a pad and a lead from an init patch.
+
+No prior knowledge needed. Works on any hardware or software synth.
+"""
+
+[[video]]
+id = "london-system"
+title = "The London System: A Chess Opening for Lazy People"
+channel = "Sixty Four"
+tags = ["chess", "openings", "strategy"]
+description = """
+One setup, played against almost anything. Stop memorising twenty moves of theory and start getting playable middlegames.
+"""
+captions = """
+The London is a system, which means you play nearly the same first moves whatever your opponent does. Queen's pawn two squares to d4. Then the dark-squared bishop comes out to f4 before you play e3, which is the key detail, because otherwise you shut it in behind your own pawns. Knight to f3, pawn to e3, pawn to c3, bishop to d3, knight to d2, and castle. Your pawns on c3, d4 and e3 make a little pyramid that's very hard to break down. From there the plan is usually to plant a knight on e5 and build an attack on the kingside. You need to know one trap against you. When Black plays c5 and brings the queen out to b6, it hits the pawn on b2, which your bishop is no longer defending. The usual answer is queen to b3, offering a trade. Strong players call the London boring. At club level, a boring position that you understand beats an exciting one that you don't.
+"""
+
+[[video]]
+id = "factory-main-bus"
+title = "Main Bus Design That Scales"
+channel = "Belt Fed"
+tags = ["factorio", "gaming", "base building"]
+description = """
+Spaghetti is fun until hour 30. A main bus is a wide trunk of belts carrying your basic materials down the middle of the base, with production lines branching off one side. This guide covers which items deserve a lane (four each of iron plates and copper plates, then green circuits, steel, plastic), how to pull items off with splitters without starving everything downstream, and why you should leave twice as much empty space as you think. Blueprint strings are in the description.
+
+Recorded on the current stable version, no mods.
+"""
+
+[[video]]
+id = "gameboy-recap"
+title = "Reviving a Dead Handheld from 1989"
+channel = "Solder Smoke"
+tags = ["retro gaming", "repair", "electronics"]
+description = """
+Bought as untested, which always means broken. No power, battery acid everywhere, and lines down the screen. Let's see if it can be saved.
+"""
+captions = """
+This is an original grey Game Boy, the first model, and somebody left batteries in it for what looks like twenty years. They've leaked. All that blue-green crust on the contacts is corrosion from the alkaline batteries, and it's crept along the wires up to the board. White vinegar on a cotton bud neutralises it, you can see it fizzing, then isopropyl alcohol to clean up, and a fibreglass pen to get the terminals back to bright metal. It powers on now, but the sound is faint and crackly. That's the electrolytic capacitors, which dry out with age, so I'm replacing all of them on the power board and the main board. Check the polarity on each one before you solder. Last problem, the vertical lines missing on the screen. That's a classic. The ribbon cable under the display loses contact, and you fix it by running a soldering iron slowly along it at a low temperature, through the rubber strip. And there it is. Every line back, and that start-up chime.
+"""
+
+[[video]]
+id = "monstera-repot"
+title = "Why Is My Monstera Dying? (Root Rot Rescue)"
+channel = "Leaf Lore"
+tags = ["houseplants", "plant care", "monstera"]
+description = """
+Yellow leaves, black spots, soil that never dries out. It is probably not what you think, and more water is the last thing it needs.
+"""
+captions = """
+Yellowing leaves and a pot that stays wet for two weeks. People see a sad plant and water it more, and that's what's killing it. Roots need air as well as water, and in soggy soil they suffocate and rot. Slide it out of the pot and look. Healthy roots are firm and pale. These are brown and mushy, and they smell like a pond. So wash off all the old soil, and with clean scissors cut away everything soft until you reach firm tissue. It looks drastic. It's fine. Then the mix, which is the real fix. Monsteras climb trees in the wild, their roots want something chunky. I use about a third potting soil, a third orchid bark and a third perlite, so water runs straight through. The pot must have drainage holes, and it should be only slightly bigger than the root ball. Afterwards, water only when the top five centimetres are dry. Push a finger in and check. It'll sulk for a month, and then you'll get a new leaf.
+"""
+
+[[video]]
+id = "podcast-ep47"
+title = "Episode 47: Sleep, Caffeine, and the Book That Changed My Mind"
+channel = "The Long Walk Podcast"
+tags = ["podcast", "health", "habits"]
+description = """
+Solo episode this week. Three things I changed this year, in the order I changed them, plus a listener question at the end.
+
+New episodes every Thursday. Leave a review if you enjoy the show, it really helps.
+"""
+captions = """
+welcome back to the long walk this is episode forty seven and it's just me this week no guest i wanted to do something a bit different and talk through three things i changed this year that made a real difference and i'll take a listener question at the end so let's get into it
+
+the first one is sleep and i know everybody says sleep is important and you nod and then you stay up until one in the morning anyway that was me for about fifteen years what changed it was not going to bed earlier it was getting up at the same time every day and i mean every day including weekends i picked six thirty and i held it your body clock is set mostly by when you wake up and when you first see light not by when you go to bed so if you fix the wake time the bedtime starts to sort itself out because after a week or so you are just tired at half past ten the second part of that is light i go outside within about half an hour of waking even if it's grey even if it's raining for ten minutes no sunglasses outdoor light on a cloudy day is still many times brighter than your kitchen and that's the signal that tells your brain the day has started the third part is temperature i used to sleep in a warm room and i turned the thermostat down to eighteen degrees and that alone cut out most of the three a m wake ups your core temperature has to drop for you to fall into deep sleep and a hot bedroom fights that
+
+okay second thing caffeine and this one i resisted for a long time because i love coffee and i was not prepared to give it up and i haven't what i changed is when i drink it so caffeine works by blocking a molecule called adenosine adenosine builds up in your brain all day and it's what makes you feel sleepy by the evening caffeine sits in the same receptors so the sleepiness signal can't get through it doesn't remove the adenosine it just hides it the thing i never knew is how long it lasts the half life of caffeine is about five to six hours so if you have a coffee at four in the afternoon half of it is still in your system at nine or ten at night and a quarter of it is still there at three in the morning you might fall asleep fine lots of people say coffee doesn't affect my sleep but when they measure it the amount of deep sleep is lower you just don't notice because you're unconscious so my rule now is no caffeine after noon none not even tea first week i had a headache every afternoon after that honestly i don't miss it and i'd say my energy in the afternoon is more even than it was
+
+third thing is a book and i don't recommend many books on this show because most of them are a blog post stretched out to three hundred pages this one is called the quiet ledger by hannah okafor and the idea is very simple for two weeks you write down in a notebook what you were actually paying attention to every half hour not what you were supposed to be doing what you were really doing and you don't try to change anything you just keep the ledger and i thought i knew where my time went i did not on a normal working day i was getting about ninety minutes of real focused work the rest was email switching between tabs and checking my phone forty or fifty times the book's argument is that you can't manage attention you've never measured and i agree with it what i did afterwards was put the phone in another room until lunchtime and that one change roughly doubled my focused time it's a short book you can read it in a weekend
+
+before the question one more that didn't make the title because it's almost too simple to say out loud i started walking after dinner ten or fifteen minutes around the block straight after the meal not an hour later the reason is blood sugar when you eat a big meal your glucose climbs and then crashes and that crash is the slump where you end up on the sofa looking for something sweet your leg muscles are the biggest sink for glucose in the body and when they're working they pull it out of the blood without needing much insulin so even a slow stroll flattens that spike i wore one of those continuous glucose monitors for two weeks out of curiosity i'm not diabetic and on the evenings i walked my peak after dinner was about a third lower than on the evenings i sat down the same meal and i did test that pasta both times it also turned out to be the only part of the day when nobody could reach me i leave the phone on the kitchen counter and a surprising number of ideas for this show have come from those fifteen minutes it costs nothing it needs no equipment and my wife comes too so we actually talk which i'd recommend on its own if you take one thing from this episode and you think the other three sound like too much effort do that one
+
+right the listener question this is from priya who asks are naps good or bad for you because she's heard both and the answer is it depends on how long a short nap about twenty minutes early in the afternoon is good you wake up sharper and it doesn't hurt your night the trouble is the long nap if you go past half an hour or so you drop into deep sleep and you wake up groggy and worse than before and if you nap late in the day you use up some of that sleep pressure you need for the night so twenty minutes set an alarm before three o'clock
+
+and a quick second one from marcus who asks whether a sleep tracker is worth buying i wore a ring for about eight months and i've stopped the stages it reports are a guess it's inferring them from your heart rate and movement and what i noticed was that a bad score in the morning made me feel tired even on days i'd slept fine there's actually a name for that worrying about your sleep data until it wrecks your sleep so my honest answer is use one for a month to find your patterns then put it in a drawer and go by how you feel
+
+that's it for this week thank you for listening and i'll see you next thursday
+"""
+
+[video.summary]
+facts = [
+  ["same time", "wake time", "wake-up time", "waking time", "consistent wake", "6:30", "six thirty"],
+  ["light"],
+  ["caffeine"],
+  ["noon", "midday", "12 p", "afternoon"],
+  ["Quiet Ledger", "attention"],
+  ["nap"],
+]
+avoid = []

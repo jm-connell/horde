@@ -1,0 +1,120 @@
+# Golden set: cooking and baking. Every video is made up.
+
+[[video]]
+id = "sourdough-dense"
+title = "Why Your Sourdough Is Dense (and the 3 Fixes)"
+channel = "Crumb Theory"
+tags = ["baking", "sourdough", "bread"]
+description = """
+Gummy, tight crumb? Flat loaf that feels like a brick? It is almost always one of three things. In this one we go through each and how to tell which is yours.
+
+00:00 The brick
+01:10 Fix 1: proofing
+04:30 Fix 2: starter strength
+07:15 Fix 3: water
+Scale and banneton I use are linked below (affiliate).
+"""
+captions = """
+So you cut into the loaf and it's gummy, the holes are tiny, and it weighs about the same as a paving stone. Nine times out of ten that's an underproofed dough. People watch the clock instead of the dough. Do the poke test: flour a finger, press in about a centimetre, and if it springs back instantly it needs more time. If it comes back slowly and leaves a little dent, bake it. Second cause is a weak starter. If your starter isn't doubling within four to six hours of a feed, it can't lift a loaf, so feed it twice a day for a few days before you bake. Third is water. A lot of beginner recipes sit at sixty five percent hydration, and going up to seventy five percent gives you a more open crumb, but only if you build strength first. So do an autolyse, just flour and water resting for thirty minutes, then a few rounds of stretch and folds during the bulk ferment. Fix the proof first though, because that's the one that gets most people.
+"""
+
+[[video]]
+id = "sourdough-starter"
+title = "Sourdough Starter From Scratch: Day 1 to Day 7"
+channel = "Crumb Theory"
+tags = ["baking", "sourdough", "fermentation"]
+description = """
+All you need is flour, water and a week. A day-by-day look at what a new starter should look and smell like, and what to do when it goes quiet on day three.
+
+Jar: any 500 ml jar with a loose lid.
+"""
+captions = """
+Day one, fifty grams of whole rye flour and fifty grams of water in a clean jar, stir, loose lid, somewhere warm. Rye gets things going faster than white flour because there's more for the wild yeast to eat. Day two you might see a few bubbles, do nothing. Day three it often explodes with bubbles and then goes completely dead, and this is where everybody panics and throws it away. Don't. That first burst is bacteria that die off as the jar turns acidic. From day three, discard all but a spoonful and feed it equal weights of flour and water every twenty four hours. By day six or seven it should rise and fall on a schedule and smell like yoghurt rather than nail polish. To check it's ready, drop a small spoonful in a glass of water. If it floats, it's holding enough gas to raise bread. Keep it in the fridge between bakes and feed it once a week.
+"""
+
+[[video]]
+id = "no-knead-bread"
+title = "The Easiest Bread You'll Ever Make (No Kneading)"
+channel = "Weeknight Kitchen"
+tags = ["bread", "easy recipes", "dutch oven"]
+description = """
+Four ingredients, five minutes of work, and a crust that crackles. Flour, water, salt and a pinch of instant yeast, stirred in a bowl and left on the counter for 18 hours. It bakes in a preheated Dutch oven with the lid on, which traps the steam for you. No mixer, no starter, no kneading.
+
+Full recipe on the blog. #bread #beginner
+"""
+
+[[video]]
+id = "pizza-dough-72h"
+title = "72-Hour Pizza Dough: Is the Wait Worth It?"
+channel = "Forno Friday"
+tags = ["pizza", "dough", "italian"]
+description = """
+I made the same dough three times and pulled it at 24, 48 and 72 hours. Blind taste test at the end with my very honest neighbours.
+
+Recipe: 1 kg tipo 00 flour, 620 g water, 28 g salt, 1 g dry yeast.
+"""
+captions = """
+Same flour, same water, same everything, the only thing that changes is how long each dough ball sits in the fridge. Cold fermentation slows the yeast right down so the enzymes have time to break starch into sugars, and that's where the flavour and the browning come from. This is double zero flour at sixty two percent hydration, which is manageable in a home kitchen. The twenty four hour dough is fine, a bit bready. Forty eight is noticeably more complex. At seventy two hours you get those leopard spots on the rim and it stretches without tearing, but it's also slack and easier to ruin. I'm baking on a steel that's been preheating for an hour at the oven's maximum, with the grill on for the last minute. In the blind test, four out of five picked the seventy two, and one person could not tell them apart at all. So yes, worth it, if you can plan your pizza three days ahead.
+"""
+
+[[video]]
+id = "cast-iron-seasoning"
+title = "Stop Ruining Your Cast Iron"
+channel = "Weeknight Kitchen"
+tags = ["cast iron", "cookware", "kitchen tips"]
+description = """
+Sticky, flaking or rusty skillet? Here is what seasoning actually is and how to rebuild it in an afternoon. Also: yes, you can use soap.
+"""
+captions = """
+Seasoning is not a coating of grease. It's oil that has been heated past its smoke point until it polymerises into a hard, plastic-like layer bonded to the iron. That's why thick layers go sticky, the oil never fully cures. So wipe on the thinnest film of grapeseed oil you can, then wipe it off again like you made a mistake, and bake the pan upside down at two hundred and thirty Celsius, that's four fifty Fahrenheit, for an hour. Let it cool in the oven and repeat three or four times. For rust, scrub back to bare grey metal with steel wool first. And the soap thing. Old soaps had lye in them, modern washing up liquid doesn't, and it will not strip a cured layer. What does hurt the pan is soaking it overnight or putting it away wet. Dry it on the hob for a minute and you're done.
+"""
+
+[[video]]
+id = "knife-sharpening"
+title = "Whetstone Sharpening for Beginners"
+channel = "Edge Work"
+tags = ["knives", "sharpening", "kitchen tips"]
+description = """
+Everything you need to get a dull chef's knife shaving sharp on a combination stone. We cover soaking the stone, holding a consistent 15 degree angle, raising a burr on the 1000 grit side, refining on 6000 and finishing on a leather strop. Includes the paper test and the tomato test.
+
+Stone holder and angle guide in the pinned comment.
+"""
+
+[[video]]
+id = "tonkotsu-ramen"
+title = "I Simmered Pork Bones for 12 Hours"
+channel = "Noodle Lab"
+tags = ["ramen", "japanese", "soup"]
+description = """
+The long one. Was it worth an entire Sunday and a kitchen that smells like a butcher's? Timings and quantities are on screen as we go.
+"""
+captions = """
+This is tonkotsu, the creamy white ramen broth, and the first thing you have to accept is that it takes all day. I've got three kilos of pork trotters and neck bones. Step one is blanching: cover them with cold water, bring it to a boil for ten minutes, then pour the whole lot down the sink and scrub the bones under the tap. All that grey scum is blood and it will make the broth brown and funky if you leave it. Fresh water, back on the heat, and now the part that goes against everything you know about stock. You do not simmer gently. You keep it at a hard rolling boil the entire time, because the agitation is what emulsifies the fat and the dissolved collagen into the liquid, and that emulsion is why the soup turns milky instead of clear. Top it up with boiling water every hour so the bones stay covered. Around hour six the trotters start to fall apart and the liquid goes the colour of cream.
+
+While that's going I make the tare, which is the seasoning that goes in the bowl first. Mine is soy sauce, mirin, a piece of kombu and a handful of dried bonito, warmed but never boiled. The broth itself has no salt in it at all, the tare does that job, about two tablespoons per bowl. Then the chashu: a rolled pork belly tied with string, seared, and braised for two hours in soy, sake and sugar until a chopstick goes straight through. Last thing is an aroma oil, just garlic fried slowly in lard until it's nearly black, then blitzed. A teaspoon of that floating on top is the difference between a good bowl and the one you remember.
+
+Twelve hours in, I strain it, and three kilos of bones has given me about two litres. Noodles get ninety seconds, no longer. Was it worth it? Honestly yes, once. Next time I'm using a pressure cooker, which gets you most of the way there in two hours.
+"""
+
+[video.summary]
+facts = [
+  ["tonkotsu"],
+  ["blanch"],
+  ["rolling boil", "hard boil", "boil hard", "vigorous boil", "boiling hard"],
+  ["emulsif", "milky", "creamy"],
+  ["tare"],
+  ["chashu", "pork belly"],
+]
+avoid = []
+
+[[video]]
+id = "hot-sauce-ferment"
+title = "Fermented Hot Sauce at Home (Lacto-Fermentation)"
+channel = "Jar Head"
+tags = ["fermentation", "hot sauce", "preserving"]
+description = """
+Habaneros, garlic, salt, water, time. This is the method behind most of the famous bottled sauces, and it needs no special equipment beyond a jar.
+"""
+captions = """
+The whole method is a three percent salt brine. Weigh your water, multiply by point zero three, that's your salt. Too little and the wrong microbes win, too much and nothing ferments at all. I've got habaneros with the stems off, a head of garlic and a carrot for a bit of sweetness, all packed under the brine with a glass weight so nothing floats, because anything above the liquid will go mouldy. An airlock lid lets the carbon dioxide out without letting air in, but burping a normal jar once a day works too. Leave it at room temperature for two weeks. It'll go cloudy and start to smell sour, both good signs, that's lactic acid bacteria doing the work. I check it with a pH strip, and you want it below four before you call it safe. Then blend the solids with some of the brine and a splash of vinegar, strain if you like it smooth, and it keeps in the fridge for months.
+"""

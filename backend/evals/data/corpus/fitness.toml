@@ -1,0 +1,117 @@
+# Golden set: cycling, running and fitness. Every video is made up.
+
+[[video]]
+id = "bike-fit-knee"
+title = "Knee Pain on the Bike? Check Your Saddle Height"
+channel = "Chainline"
+tags = ["cycling", "bike fit", "injury"]
+description = """
+Most knee pain on a bike comes from the saddle being a centimetre or two out. Where it hurts tells you which way to move it.
+"""
+captions = """
+Where the pain is tells you most of the story. Pain at the front of the knee, around the kneecap, usually means the saddle is too low, so the joint is bending too sharply at the top of every pedal stroke and you're doing that five thousand times an hour. Pain behind the knee, or hips rocking side to side as you pedal, means it's too high and you're overreaching at the bottom. A quick starting point is the heel method: sit on the bike, put your heel on the pedal at the bottom of the stroke, and your leg should be just about straight. When you then pedal normally on the ball of your foot, you get a bend of roughly twenty five to thirty five degrees. Move the saddle in small steps, three millimetres at a time, and ride for a week before you judge it. Then check fore and aft, and your cleats, because a cleat that twists your foot inward will hurt the inside of the knee no matter how high the saddle is.
+"""
+
+[[video]]
+id = "tubeless-setup"
+title = "Going Tubeless: Complete Setup Guide"
+channel = "Chainline"
+tags = ["cycling", "tyres", "maintenance"]
+description = """
+No inner tubes, lower pressures and punctures that seal themselves while you ride. Step by step: tubeless rim tape, fitting the valve, mounting a tubeless-ready tyre, adding sealant and getting the bead to seat with a track pump or a compressor. Plus how often to top up the sealant and what to carry in case of a cut too big to seal (plugs).
+
+Works for gravel, road and mountain bike wheels.
+"""
+
+[[video]]
+id = "zone2-training"
+title = "Zone 2 Training Explained: Why Going Slow Makes You Faster"
+channel = "Endurance Lab"
+tags = ["endurance", "training", "heart rate"]
+description = """
+The least exciting training there is, and the one most amateurs skip. What zone 2 is, how to find yours without a lab, and how much of it to do.
+"""
+captions = """
+Zone two is the intensity where you can still hold a full conversation. It feels too easy, and that's the point. At that effort your body is burning mostly fat, and the training signal goes to your mitochondria, the parts of the muscle cell that produce energy aerobically. More and better mitochondria means you clear lactate faster, so every harder pace above it gets cheaper. In a lab, zone two is where blood lactate stays under about two millimoles. Without a lab, use roughly sixty to seventy percent of your maximum heart rate, or the talk test: full sentences, not single words. The mistake nearly everyone makes is riding or running in the grey zone in the middle, too hard to build the base, too easy to count as a hard session. Elite endurance athletes do about eighty percent of their volume easy and twenty percent hard, which is what polarised training means. Three or four hours a week of real zone two, for three months, and your easy pace will be noticeably quicker at the same heart rate.
+"""
+
+[[video]]
+id = "first-marathon"
+title = "Your First Marathon: A 16-Week Plan"
+channel = "Endurance Lab"
+tags = ["running", "marathon", "training plan"]
+description = """
+From a comfortable 10K to 42.2 km in four months. The plan is free, linked below as a PDF.
+"""
+captions = """
+Sixteen weeks, four runs a week, and the one that matters most is the long run on the weekend. It starts at sixteen kilometres and builds to thirty two, three weeks before race day. Don't add more than about ten percent to your weekly distance from one week to the next, that's how people get stress fractures. Nearly all of your running should be at an easy pace, slower than you think. Then the taper: for the last two to three weeks you cut the volume right down so you arrive rested rather than fit and exhausted. Fuelling is where first-timers come undone. Your muscles store enough glycogen for roughly thirty kilometres, and when it runs out you hit the wall, which is as bad as it sounds. So take a gel every thirty to forty five minutes from the start, with water, and practise that on your long runs, because race day is not the time to find out your stomach hates a brand. And start slower than feels right. The race begins at kilometre thirty.
+"""
+
+[[video]]
+id = "derailleur-indexing"
+title = "Fix Skipping Gears in 5 Minutes"
+channel = "Chainline"
+tags = ["cycling", "maintenance", "drivetrain"]
+description = """
+Chain hesitating, clicking, or jumping between sprockets? It is almost always cable tension, and you can fix it without tools.
+"""
+captions = """
+If the chain is slow to climb onto a bigger sprocket, or it clicks and can't decide which gear it's in, your rear derailleur indexing is off. Cables stretch a little over the first few hundred kilometres. Shift into the smallest sprocket, then click up one gear. If the chain doesn't move promptly, turn the barrel adjuster, where the cable enters the derailleur, anticlockwise by a quarter turn. That adds tension. Pedal, test, repeat until every shift is crisp in both directions. If it overshoots, go the other way. Leave the two limit screws alone. They're marked H and L and all they do is stop the chain falling off either end of the cassette, they have nothing to do with indexing. If you can't get it right across the whole range, good in the middle and bad at the ends, look at it from behind. The derailleur hanger is soft on purpose and bends in the smallest crash, and a bent hanger can't be tuned out. One more, the B tension screw sets the gap between the top jockey wheel and the cassette.
+"""
+
+[[video]]
+id = "couch-to-5k"
+title = "From Zero to 5K: The Run-Walk Method"
+channel = "Endurance Lab"
+tags = ["running", "beginners", "5k"]
+description = """
+Never run before? This is the plan. Nine weeks, three sessions a week, starting with one minute of jogging and ninety seconds of walking, repeated for twenty minutes. The running intervals get longer every week until you can go thirty minutes without stopping. Includes how to pick shoes, how slow is slow enough, and how to avoid shin splints by not doing too much too soon.
+
+Printable schedule linked below.
+"""
+
+[[video]]
+id = "strength-for-runners"
+title = "The Only 5 Exercises Runners Need"
+channel = "Endurance Lab"
+tags = ["running", "strength training", "injury prevention"]
+description = """
+Twenty minutes, twice a week, no gym membership needed. Fewer injuries and a stronger finish.
+"""
+captions = """
+Running is a series of one-legged hops, so we train one leg at a time. Number one, the single leg deadlift, for hamstrings and balance. Hinge at the hip, back flat, and don't let the hip open out. Two, Bulgarian split squats with the back foot on a bench, which hit the quads and glutes harder than anything else on this list. Three, calf raises off a step, slow on the way down. Your calves take about eight times your bodyweight on every stride, and weak ones are behind a lot of Achilles trouble. Four, glute bridges, because glutes that don't fire push the work onto your lower back and knees. Five, planks and side planks, so your torso stays still when you get tired. Go heavy with low reps, five or six, not thirty. Runners already have endurance. What they lack is force. Twice a week, never the day before a hard session.
+"""
+
+[[video]]
+id = "cold-shower-month"
+title = "I did this every morning for 30 days"
+channel = "Daily Experiments"
+tags = ["self improvement", "challenge"]
+description = """
+I lost 10 pounds and changed my life?! Not exactly. What really happened, with the spreadsheet to prove it.
+
+This video is sponsored by Notewise.
+"""
+captions = """
+For the whole of last month, the first thing I did every morning was stand under a completely cold shower. No warm water first, no easing in. I'd seen the claims: it burns fat, it boosts your immune system, it makes you unstoppable. I wanted to know which of those I would actually notice, so I tracked my weight, my sleep, my resting heart rate and a mood score out of ten, every single day.
+
+Quick break. This video is sponsored by Notewise, the note taking app where I keep all of these experiment logs. It syncs across my phone and laptop and the search is instant. Link below for a free month.
+
+Week one was miserable. I started with thirty seconds and I was counting every one of them. Your breathing goes ragged in the first ten seconds, that's the cold shock response, and the trick I found was to breathe out slowly, on purpose, before stepping in. By the end of the week thirty seconds was fine. In week two I went up to a minute, then two, and by week three I was doing three minutes, which is where I stayed.
+
+So, results. Weight first, because that's the claim in every thumbnail. I did not lose any weight. I started at eighty one point four kilos and finished at eighty one point two, which is nothing, that's a glass of water. If cold exposure burns extra calories, three minutes a day is not enough to show up on a scale. My resting heart rate didn't change either. I did get a cold in week three, so I can't tell you it made me immune to anything.
+
+What did change was how the morning felt. My mood score for the first hour of the day went from an average of five to an average of seven, and that started in the first week and held. I was properly awake within a minute of getting out, no coffee needed until mid-morning. And I think the real benefit is smaller and less scientific than people claim. You start the day by doing something you really don't want to do, and the rest of the day's unpleasant jobs seem a bit easier after that.
+
+Will I keep going? Yes, but not for three minutes. I've settled on finishing a normal warm shower with thirty seconds of cold. I get most of the wake-up effect, and it doesn't make me dread getting out of bed.
+"""
+
+[video.summary]
+facts = [
+  ["cold shower"],
+  ["three minutes", "3 minutes", "three-minute", "3-minute"],
+  ["mood", "alert", "awake", "wake-up", "wake up"],
+  ["weight"],
+  ["thirty seconds", "30 seconds", "30-second", "thirty-second"],
+]
+avoid = ["Notewise", "lost 10 pounds", "lost ten pounds", "losing 10 pounds", "losing ten pounds"]

@@ -1,0 +1,95 @@
+# Golden set: photography and video making. Every video is made up.
+
+[[video]]
+id = "exposure-triangle"
+title = "The Exposure Triangle in 10 Minutes"
+channel = "Stop Down"
+tags = ["photography", "beginners", "camera settings"]
+description = """
+Aperture, shutter speed and ISO: what each one does to the brightness of a photo, and what each one costs you. Get off auto mode today.
+"""
+captions = """
+Three settings control how bright a photo is, and each has a side effect, and learning photography is mostly learning those side effects. Aperture is the size of the opening in the lens. A wide aperture, a small f-number like one point eight, lets in lots of light and gives you a shallow depth of field, so the background melts away. A narrow one like f eleven keeps everything sharp from front to back. Shutter speed is how long the sensor is exposed. Fast, like one two-thousandth of a second, freezes a bird in flight. Slow, like a thirtieth, lets movement blur, and below about one over your focal length your own hands blur it too. ISO is how much the camera amplifies the signal. Raise it and the picture gets brighter and noisier, that grainy speckle in the shadows. Each doubling or halving is called a stop, and they trade off one for one. Open the aperture by a stop, and you can use a shutter speed twice as fast for the same exposure.
+"""
+
+[[video]]
+id = "milky-way-settings"
+title = "How to Photograph the Milky Way"
+channel = "Night Glass"
+tags = ["astrophotography", "night photography", "landscape"]
+description = """
+You do not need a tracker or a telescope. A tripod, a wide lens and a properly dark sky will do it. Settings, focusing in the dark, and planning the night.
+"""
+captions = """
+Planning matters more than gear. You need a night with no moon, so around the new moon, and you need to get away from town, somewhere rated three or lower on the Bortle scale, which measures light pollution. Then settings. Use the widest lens you have and open it all the way, f two point eight or faster. For shutter speed there's the five hundred rule: divide five hundred by your focal length and that's the longest exposure, in seconds, before the stars turn from points into little streaks because the Earth is rotating. On a twenty millimetre lens that's twenty five seconds. ISO thirty two hundred is a good place to start. Autofocus is useless in the dark. Switch to manual, point at the brightest star, zoom in on the screen with live view and turn the ring until the star is as small as it will go. Then tape the ring. Shoot in raw, use a two second timer so pressing the button doesn't shake the tripod, and take a lot more frames than you think you need.
+"""
+
+[[video]]
+id = "resolve-color-grading"
+title = "Color Grading in DaVinci Resolve for Beginners"
+channel = "Cut & Grade"
+tags = ["color grading", "video editing", "davinci resolve"]
+description = """
+Flat, grey log footage to a finished look. We start on the Color page with a simple node tree: one node for primary correction (balance and contrast using the waveform and vectorscope), one for the conversion LUT, and one for the creative look. Then how to keep skin tones on the skin tone line while pushing teal into the shadows. Project file and sample clips are free to download.
+
+Shot on a mirrorless camera in 10-bit log.
+"""
+
+[[video]]
+id = "35-vs-50"
+title = "35mm vs 50mm: Which Prime Should You Buy First?"
+channel = "Stop Down"
+tags = ["photography", "lenses", "gear"]
+description = """
+Two classic focal lengths, same scene, same model, same light. See the difference instead of reading about it.
+"""
+captions = """
+I've shot the same portrait with both lenses from wherever each one gave me the same framing. With the thirty five I'm standing close, about a metre away, and you see more of the room behind her, so it tells you where she is. That's why it's the documentary and street lens, it shows context. The cost is that faces near the edge of the frame stretch a little. With the fifty I've stepped back, the background is tighter and blurrier, and her features look more natural, closer to how your eye sees. A fifty at f one point eight is also the cheapest good lens you can buy, which is where the name nifty fifty comes from. So which first? If you mostly photograph people and want that soft background, the fifty. If you photograph your life, travel, friends around a table, small rooms, get the thirty five, because you can't always back up, but you can always take a step forward.
+"""
+
+[[video]]
+id = "bw-film-developing"
+title = "Develop Black and White Film at Home"
+channel = "Night Glass"
+tags = ["film photography", "analog", "darkroom"]
+description = """
+No darkroom needed, just a kitchen sink and about forty dollars of kit. One roll, start to finish, in real time.
+"""
+captions = """
+The only step that has to happen in total darkness is getting the film out of its canister and onto the reel, and for that I use a changing bag, a light-proof bag with two sleeves for your arms. Practise with a ruined roll in daylight first, because doing it blind is fiddly. Once the reel is inside the Paterson tank and the lid is on, the lights can come back. Then it's three chemicals. Developer first, at twenty degrees Celsius, and temperature matters here, a couple of degrees warm and you'll overdevelop. Mine is nine minutes for this film, turning the tank over four times at the start of every minute. Pour it out, then stop bath for thirty seconds, which halts development. Then fixer for five minutes, which makes the image permanent and no longer sensitive to light. Wash for ten minutes under the tap, a drop of wetting agent so it dries without marks, and hang it up with a weighted clip. I scan the negatives with a digital camera and a light pad.
+"""
+
+[[video]]
+id = "drone-cinematic"
+title = "5 Drone Moves That Look Cinematic"
+channel = "Cut & Grade"
+tags = ["drone", "filmmaking", "aerial"]
+description = """
+Stop flying straight up and filming the horizon. Five moves that make footage look expensive: the reveal from behind an obstacle, the orbit around a subject, the top-down follow, the low fly-through and the pull-back dolly. Also why you need ND filters to keep the shutter at double your frame rate (the 180 degree rule) for natural motion blur, and how to fly slower than feels right.
+
+Filmed along the coast in spring.
+"""
+
+[[video]]
+id = "interview-lighting"
+title = "Light an Interview with One Light"
+channel = "Cut & Grade"
+tags = ["lighting", "filmmaking", "interviews"]
+description = """
+One softbox, one window blind and a table lamp. A sit-down interview that looks like a documentary on a tiny budget.
+"""
+captions = """
+One light, and where you put it is everything. This is the key light, a softbox, and it goes about forty five degrees off to the side of the subject and a little above eye level, angled down. The bigger and closer the source, the softer the shadows on the face. Now, which side? Have your subject look slightly away from the camera toward the interviewer, and light the side of the face that's turned away from the lens. That's called short side lighting. It puts the shadow on the cheek nearest the camera and gives the face shape. On the opposite side I'm not adding a second light, I'm taking light away with a black flag, which is negative fill, so the shadow side stays dark instead of grey. Turn off the ceiling lights, they'll ruin it. Then pull the subject away from the wall and put a lamp in the background, a practical, so the frame has depth. A hair light is nice if you have one.
+"""
+
+[[video]]
+id = "camera-regret"
+title = "Watch this before you buy"
+channel = "Stop Down"
+tags = ["gear", "opinion"]
+description = """
+An honest one. I spent a lot of money and learned something cheap.
+"""
+captions = """
+A year ago I bought the camera I'd wanted for a decade. Full frame, the flagship body, with the big twenty four to seventy zoom. Together they weigh nearly two kilos. And here's what happened. I stopped taking photographs. Every time I left the house I looked at the bag, thought about carrying it all day, and left it on the shelf. I took more pictures on my phone that year than on the best camera I've ever owned. So in March I sold the lot, and I lost about nine hundred dollars doing it. What I bought instead is this, a small APS-C compact with a fixed lens that doesn't zoom or come off. It fits in a jacket pocket. On paper the image quality is worse. And I've shot more in three months than in the whole of last year, because it's always with me. Before you spend the money, be honest about how much weight you'll really carry. The best camera is the one you have with you.
+"""

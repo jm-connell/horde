@@ -1,0 +1,117 @@
+# Golden set: home networking and self-hosting. Every video is made up.
+
+[[video]]
+id = "opnsense-router"
+title = "Build Your Own Router with OPNsense on a Mini PC"
+channel = "Rack Mounted"
+tags = ["networking", "router", "opnsense", "homelab"]
+description = """
+The box your ISP gave you is the weakest part of your network. For about the price of a mid-range consumer router you can run real firewall software on a fanless mini PC.
+
+Hardware: N100 mini PC, 2x Intel 2.5GbE, 8 GB RAM, 128 GB SSD.
+"""
+captions = """
+This little fanless box has an N100 processor and, the important part, two Intel two point five gigabit network ports. Intel, not Realtek, because the drivers on FreeBSD are far better. One port is going to be WAN, plugged into the modem, the other is LAN, going to my switch. I'm installing OPNsense from a USB stick, which takes about four minutes. At the console you assign the interfaces, and if you get them backwards nothing works, so unplug one cable and see which link drops. Once it's up you get a web interface with a firewall that actually tells you what it's blocking, proper DHCP reservations, and updates every couple of weeks, which is more than the ISP router has had in three years. I've turned on intrusion detection too, and at my line speed the CPU barely notices. Put the ISP box into bridge mode so you're not doing double NAT, and that's the whole job.
+"""
+
+[[video]]
+id = "vlan-iot"
+title = "Keep Smart Devices Off Your Main Network (VLANs Explained)"
+channel = "Rack Mounted"
+tags = ["networking", "vlan", "security", "smart home"]
+description = """
+That cheap camera does not need to see your laptop. How to split one physical network into several isolated ones, and the one setting that makes casting still work.
+"""
+captions = """
+A VLAN is a way of running several separate networks over the same cables. Each frame gets a small tag, that's the 802.1Q standard, with a number in it, and a managed switch only delivers the frame to ports that belong to that number. So I'm making VLAN twenty for the smart plugs, the television and the doorbell. The port going from the switch to the router is a trunk, meaning it carries all the tags. The ports the devices plug into are access ports for one VLAN each, and on the wifi side I add a second network name mapped to VLAN twenty. Then the firewall rules, which are the whole point: the IoT network can reach the internet, it cannot start a connection to my main LAN, but my LAN can reach into it. The catch is that phones find speakers and televisions using multicast DNS, which doesn't cross networks. So enable the mDNS reflector on the router and casting works again.
+"""
+
+[[video]]
+id = "pihole-dns"
+title = "Block Ads on Every Device: Pi-hole Setup"
+channel = "Tiny Server"
+tags = ["raspberry pi", "dns", "ad blocking", "homelab"]
+description = """
+A network-wide ad blocker on a Raspberry Pi Zero. Pi-hole works as a DNS sinkhole: when a device asks for the address of an advertising or tracking domain, it simply gets no answer. We install it with one command, add a couple of blocklists, and point the router's DHCP at it so every phone, TV and console on the network is covered without installing anything on them.
+
+Also covered: what to do when a site breaks (whitelisting).
+"""
+
+[[video]]
+id = "wireguard-vpn"
+title = "Access Your Home Network From Anywhere with WireGuard"
+channel = "Tiny Server"
+tags = ["vpn", "wireguard", "remote access", "homelab"]
+description = """
+Reach your files, cameras and dashboards from a coffee shop as if you were on the sofa, without exposing any of them to the internet.
+"""
+captions = """
+The idea is that there's exactly one door into the network, and it only opens for devices holding the right key. WireGuard uses a pair of keys per device, a private one that never leaves it and a public one you hand to the other side. On the server I generate a pair, pick a tunnel subnet, and add each phone or laptop as a peer with its public key. On the router you forward a single UDP port, fifty one eight twenty by default, to the server. Nothing answers on that port unless the keys match, so a port scan sees nothing at all. For the phone, the easiest way is to generate the config on the server and show it as a QR code, then scan it in the app. Your home address changes now and then, so set up dynamic DNS and point the client at a name instead of a number. If you can't forward ports at all, because of carrier grade NAT, that's when something like Tailscale makes more sense.
+"""
+
+[[video]]
+id = "truenas-zfs"
+title = "TrueNAS Build: Mirrors vs RAIDZ2 — What I Chose and Why"
+channel = "Rack Mounted"
+tags = ["nas", "truenas", "zfs", "storage", "homelab"]
+description = """
+Six drives, two ways to arrange them, and a lot of opinions online. I go through the trade-offs with real numbers from my own pool.
+
+Thanks to Brightloop for sponsoring this video.
+"""
+captions = """
+I've got six eight terabyte drives on the bench and the question everybody argues about is how to lay them out. Before that, a quick word from today's sponsor. This video is sponsored by Brightloop, the password manager I've been using for about a year. It fills in logins on every device and it'll warn you if a password turns up in a breach. There's a link in the description for three months free. Right, back to the drives.
+
+Option one is three mirrors. Each pair of drives holds the same data, so I end up with twenty four terabytes usable out of forty eight, which hurts. Option two is a single RAIDZ2 group, where any two of the six drives can die and the pool survives, and that gives me thirty two terabytes usable. So RAIDZ2 wins on space by a third. But space is not the only thing. When a drive fails in a mirror, the rebuild, which ZFS calls a resilver, only has to copy from its one partner. On this hardware that took about five hours for a mostly full drive. In RAIDZ2 every remaining drive has to be read to reconstruct the missing one, and my test resilver took just under nineteen hours, with all five surviving drives working flat out the whole time. That is exactly when a second, tired drive likes to fail. Mirrors are also much faster for random reads, which matters if you run virtual machines off the pool, and you can grow the pool two drives at a time.
+
+So what did I pick? RAIDZ2. This box is for backups and media, which is big sequential files, the extra eight terabytes is worth more to me than fast random access, and two drive redundancy lets me sleep. If this were storage for virtual machines I'd have gone with mirrors without thinking twice.
+
+Before any data went on, I burned the drives in. Every one got a full write and read pass across the whole surface, followed by a long SMART self-test, and with eight terabyte drives that took four days. It sounds excessive. One of the six started reporting reallocated sectors on day three and went straight back to the shop, and I would much rather find that out with an empty pool. Drives tend to fail very early or very late, so a few days of abuse at the start catches most of the early ones. I also bought the drives from two different shops, so they're not all from the same manufacturing batch.
+
+A few other things. People say ZFS needs ECC memory. It doesn't need it any more than any other file system does, but a NAS runs all day every day, and this board supports it, so I bought it. I've scheduled a scrub on the first of every month, which reads every block and repairs anything that fails its checksum. And snapshots: I keep hourly ones for a day and daily ones for a month. They cost almost nothing until files change, and they have already saved me once when I deleted the wrong folder. One last reminder, RAID of any kind is not a backup. The important data on here is also copied to a drive at my parents' house.
+"""
+
+[video.summary]
+facts = [
+  ["RAIDZ2", "RAID-Z2", "RAIDZ-2"],
+  ["mirror"],
+  ["resilver", "rebuild"],
+  ["snapshot"],
+  ["scrub"],
+]
+avoid = ["Brightloop", "password manager"]
+
+[[video]]
+id = "reverse-proxy-caddy"
+title = "One Domain, Many Services: Reverse Proxy with Caddy"
+channel = "Tiny Server"
+tags = ["docker", "reverse proxy", "caddy", "self-hosting"]
+description = """
+Stop typing IP addresses and port numbers. Give every self-hosted app its own subdomain with a padlock, in about ten lines of config.
+"""
+captions = """
+Right now I reach my apps by typing an address and a port, and the browser complains that none of them are secure. A reverse proxy sits in front of all of them, listens on four four three, looks at which name you asked for, and passes the request to the right container. I'm using Caddy because the config is tiny and it gets certificates from Let's Encrypt on its own and renews them, so you never touch a certificate again. In the compose file, Caddy is the only service that publishes ports. Everything else just joins the same Docker network. The Caddyfile is one block per app: the subdomain, then reverse proxy and the container name with its internal port. For services I don't want reachable from outside, I use the DNS challenge instead, which proves I own the domain through an API token at my DNS provider and lets me get a wildcard certificate without opening anything to the internet.
+"""
+
+[[video]]
+id = "ten-gig-budget"
+title = "10 Gigabit Networking on a Budget"
+channel = "Rack Mounted"
+tags = ["networking", "10gbe", "homelab"]
+description = """
+Ten times the speed between your desktop and your NAS for less than a night out. The trick is buying what data centres throw away: used Mellanox ConnectX-3 cards, a pair of DAC cables, and a small switch with SFP+ ports. We install the cards, check link speed, and measure real throughput with iperf3 before and after. Spoiler: the drives become the bottleneck.
+
+Parts list with typical second-hand prices in the pinned comment.
+"""
+
+[[video]]
+id = "ups-shutdown"
+title = "Don't make my mistake"
+channel = "Tiny Server"
+tags = ["homelab"]
+description = """
+A short one about an expensive lesson. Learn from it so you don't have to.
+"""
+captions = """
+Three weeks ago the power went out for about four seconds during a storm. That was enough. The server was in the middle of writing, and when it came back the storage pool wouldn't import. I spent a weekend restoring from backups and I lost about a day of data for good. So this is the thing I should have bought on day one, an uninterruptible power supply, a UPS. It's a battery that sits between the wall and your equipment. Sizing it: add up the watts your gear actually draws, mine is about ninety, and buy for double that. This nine hundred VA unit gives me roughly twelve minutes, which is not meant for riding out the outage. It's there so the machines can switch themselves off cleanly. That's what Network UPS Tools does, NUT for short. The UPS connects over USB to the server, and when the battery gets down to thirty percent, NUT tells every machine on the network to shut down in order. Test it by pulling the plug. And write the date on the battery, because they last about four years.
+"""

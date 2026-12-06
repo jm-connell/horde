@@ -1,0 +1,125 @@
+# Golden set: programming. Every video is made up.
+
+[[video]]
+id = "rust-ownership"
+title = "Rust Ownership Finally Makes Sense"
+channel = "Compile Time"
+tags = ["rust", "programming", "memory safety"]
+description = """
+If the compiler keeps telling you a value was moved, this is the video. Ownership, borrowing and why the rules exist, with one example carried all the way through.
+"""
+captions = """
+Every value in Rust has exactly one owner, and when the owner goes out of scope the value is freed. That's the entire memory model, no garbage collector and no manual free. The surprise comes when you assign a String to another variable or pass it to a function, because that's a move. The old name is dead and the compiler will refuse to let you use it. If you only want to lend the value, you borrow it with an ampersand. You can have as many shared references as you like, or exactly one mutable reference, but never both at the same time. That one rule is what the borrow checker enforces, and it's what makes data races a compile error instead of a three a.m. incident. Lifetimes are just the compiler checking that a reference never outlives the thing it points to. And the classic confusion, String is an owned, growable buffer, while a str slice is a borrowed view into one.
+"""
+
+[[video]]
+id = "python-asyncio"
+title = "Asyncio in Python: What the Event Loop Actually Does"
+channel = "Compile Time"
+tags = ["python", "async", "concurrency"]
+description = """
+async and await are not threads and they are not magic. We build a mental model of the event loop and then break it on purpose.
+"""
+captions = """
+Calling an async function doesn't run it. It hands you a coroutine object, and nothing happens until something awaits it or schedules it as a task. The event loop is one thread running one coroutine at a time, and the only moments it can switch to another are the awaits. So this is cooperative: if a coroutine never awaits, nobody else runs. Here's the bug everyone writes. I call time dot sleep, or a normal requests call, inside a coroutine, and the entire program freezes, because that call blocks the one thread the loop lives on. Use asyncio sleep or an async HTTP client instead. To run things concurrently, wrap them in tasks or pass them to gather, which waits for all of them. And if you're stuck with a blocking library, push it onto a thread pool with run in executor so the loop stays free. Async is for waiting on many things at once. It will not make CPU-heavy code any faster.
+"""
+
+[[video]]
+id = "git-rebase-merge"
+title = "Git Rebase vs Merge: Which One and When"
+channel = "Dev Notes"
+tags = ["git", "version control", "workflow"]
+description = """
+Two ways to bring a branch up to date, two very different histories. Merge keeps what really happened and adds a merge commit. Rebase replays your commits on top of the target so the history reads as a straight line. We also cover interactive rebase for squashing fix-up commits before review, and the one golden rule: never rebase a branch other people have already pulled.
+
+Cheat sheet in the description of the pinned comment.
+"""
+
+[[video]]
+id = "sql-indexes"
+title = "Why Is My Query Slow? Database Indexes Explained"
+channel = "Dev Notes"
+tags = ["sql", "databases", "performance"]
+description = """
+A table with ten million rows, a query that takes eight seconds, and one line that brings it down to four milliseconds.
+"""
+captions = """
+Without an index the database has no choice but to read every row and check it, that's a full table scan, and it gets slower in step with the table. An index is a separate sorted structure, a B-tree, that lets it jump to the matching rows in a handful of steps, the same way you'd find a name in a phone book. Put the word EXPLAIN in front of your query and it shows you the plan: if you see a sequential scan on a big table, that's your eight seconds. For a query that filters on two columns you want one composite index, and the order matters. The column you test for equality goes first, the one you range over or sort by goes second. If the index also contains every column the query returns, it becomes a covering index and the table itself is never touched. The cost is on writes. Every insert and update has to maintain every index, so don't index everything, index what your slow queries filter on.
+"""
+
+[[video]]
+id = "regex-crash"
+title = "Regular Expressions in 20 Minutes"
+channel = "Dev Notes"
+tags = ["regex", "programming", "text processing"]
+description = """
+From zero to reading other people's patterns without fear. Literal characters, character classes, anchors, quantifiers, capture groups and named groups, alternation, lookahead and lookbehind, and why greedy matching eats more than you expected (and how the lazy question mark fixes it). Every example runs in a live tester on screen.
+
+Practice exercises linked below.
+"""
+
+[[video]]
+id = "docker-multistage"
+title = "Shrink Your Docker Images by 90%"
+channel = "Compile Time"
+tags = ["docker", "containers", "devops"]
+description = """
+From 1.2 GB to 85 MB without changing a line of application code.
+"""
+captions = """
+Our image is one point two gigabytes because it ships the compiler, the build tools and the whole package cache along with the app. The fix is a multi-stage build. The first stage has everything needed to compile. The second stage starts from a tiny base and copies in only the finished binary from the first, and everything else is thrown away. For the base, a slim or Alpine image works, and distroless is smaller still, with no shell and no package manager for an attacker to use. Two more things. Each instruction in a Dockerfile is a layer, and layers are cached until something above them changes. So copy the dependency manifest and install first, and copy your source code last, otherwise every one-line change reinstalls the world. And add a dockerignore file so your git history and local build folders never get sent into the build in the first place. That got us down to eighty five megabytes.
+"""
+
+[[video]]
+id = "tiny-interpreter"
+title = "I Wrote a Programming Language in a Weekend"
+channel = "Compile Time"
+tags = ["programming languages", "interpreters", "compilers"]
+description = """
+Two days, about 900 lines, and one very educational mistake. A walk through every stage, from raw text to running closures. The language is called Pebble and the source is linked below.
+
+00:00 Why
+01:30 The lexer
+05:10 The parser
+11:45 Evaluating the tree
+17:20 Functions and closures
+22:00 What's next
+"""
+captions = """
+I've used programming languages for fifteen years and until last weekend I had no real idea how one works on the inside. So I set myself a challenge, two days, write a small language from nothing, no parser generators and no libraries. I called it Pebble. It has numbers, strings, variables, if and while, and functions, and that's about it. Here's how the whole thing fits together.
+
+The first stage is the lexer, sometimes called the tokenizer or the scanner. Its job is to turn a long string of characters into a list of tokens. So the text x equals four plus two becomes five tokens: an identifier, an equals sign, a number, a plus, a number. The lexer doesn't understand anything about meaning. It just walks through the characters one at a time, and when it sees a digit it keeps consuming digits until they stop, and that's a number token. It also throws away whitespace and comments, and it records the line number of each token, which matters enormously later when you want an error message that says where the problem is. Mine was about a hundred and twenty lines and it was the easy part.
+
+The second stage is the parser, and this is where it got interesting. The parser takes the flat list of tokens and builds a tree out of it, an abstract syntax tree. The tree captures structure: which operation happens first, what belongs to which function. I wrote a recursive descent parser, which just means one function for each rule in the grammar, and those functions call each other. There's a function that parses an expression, which calls the one for addition, which calls the one for multiplication, which calls the one for a single number or a bracketed expression.
+
+And here is the mistake that cost me most of Saturday afternoon. Two plus three times four gave me twenty. It should be fourteen. I had the addition function and the multiplication function calling each other in the wrong order, so addition was binding tighter than multiplication. In a recursive descent parser, precedence comes entirely from which function calls which. The lowest precedence rule is the outermost one and it calls down to the next tighter level. Once I flipped them, every arithmetic test passed at once. If you take one thing from this video, it's that the shape of the call chain is the precedence table.
+
+Stage three is actually running the program. The simplest way is a tree-walking interpreter. You write an evaluate function that takes a node of the tree. If the node is a number, return it. If it's an addition, evaluate the left side, evaluate the right side, and add them. If it's an if statement, evaluate the condition and then evaluate one branch or the other. It's almost embarrassingly direct, and it's slow, because you chase pointers all over memory for every single operation, but it works and you can write it in an evening.
+
+Variables need somewhere to live, so there's an environment, which is basically a dictionary from names to values. The clever part is that each environment has a link to its parent. When you look up a name you check the current environment, then the one outside it, and so on up to the globals. A function call creates a fresh environment for its parameters. And that's all a closure is. When you define a function, it keeps a reference to the environment it was created in, so later, even after the outer function has returned, the inner one can still see those variables. I'd read explanations of closures for years, and it only clicked when I had to implement it, and it was four lines.
+
+By Sunday evening I could run a recursive Fibonacci in Pebble. It was about sixty times slower than Python, which is not fast to begin with. So the plan for next time is to stop walking the tree. Instead I'll compile the tree into bytecode, a flat list of simple instructions, and write a small stack-based virtual machine to run them. That's how most real interpreters do it, and it should be an order of magnitude quicker. If you want to try this yourself, start with a calculator. Lexer, parser, evaluate, just for arithmetic. You can do that in an afternoon and everything else is adding cases.
+"""
+
+[video.summary]
+facts = [
+  ["Pebble"],
+  ["lexer", "tokenizer", "tokeniser", "scanner"],
+  ["parser", "parsing"],
+  ["tree-walk", "tree walk", "syntax tree", "AST"],
+  ["closure"],
+  ["bytecode", "virtual machine"],
+]
+avoid = []
+
+[[video]]
+id = "memory-leak-debug"
+title = "This bug took me three weeks"
+channel = "Dev Notes"
+tags = ["debugging", "war stories"]
+description = """
+A production story. No slides, just what happened and what I'd do differently.
+"""
+captions = """
+Our API service was restarting every night at around four in the morning, and for a long time nobody connected that to anything, because it came straight back up. Then I graphed memory. It climbed in a perfectly straight line from every deploy until the container hit its limit and got killed. A leak, in a Node service. I took a heap snapshot after an hour and another after six, and compared them. Two things were growing. The first was event listeners. Every incoming websocket connection registered a handler on a shared emitter, and when the connection closed, nothing removed it, so we kept a closure alive for every client who had ever connected. The second was a plain Map we used as a cache, keyed by user, with no eviction at all. It only ever grew. The fix was unglamorous: remove the listener on close, and replace the Map with an LRU cache capped at ten thousand entries. Memory has been flat since. What I'd do differently is alert on memory growth from the start, not on restarts.
+"""
