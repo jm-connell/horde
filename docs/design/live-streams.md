@@ -81,6 +81,12 @@ The seek bar maps onto Shaka's seek range (`useLiveWindow`), so it grows as the 
 - **Stopping.** Polling stops 60 s after the last read, when YouTube sends no further token (the broadcast ended), on a rate limit (which pauses every chat read for 30 minutes) and at shutdown. The buffer is still served, and a later read restarts polling with the same sequence; a buffer nobody has read for 10 minutes is dropped. Deleted messages (`removeChatItemAction`) are removed and reported in `removed`.
 - Top chat (YouTube's default view), as chat replay. Under `HORDE_E2E` the route answers `none`.
 
+## After the broadcast
+
+A live watch has no position to resume, so it is not history: nothing goes to `user_stream_state` and History does not list it. The same video goes on as a recording once the broadcast ends. The player shows **Stream ended** and does not switch by itself, but any later load of the page gets the recording and plays it from the start: a reload to see whether the stream is back, a click on a sidebar entry that still lists the channel as live, or the library copy once it is downloaded. Thirty seconds of that would put a stream the user just watched live into Continue watching as a video left part-way.
+
+So the player reports a live watch (`POST /api/discover/history` with `live: true`) once 20 seconds of the broadcast have played, then at most every 30 seconds while it plays (`StreamWatchReporter`), and `user_live_watch` keeps the time of the last report per user and broadcast. A watch of the same video made within 30 minutes of that time (`services/live_watch.py`) is left out of Continue watching, as a stream, as a library video and as an imported YouTube view. Its position is still saved. A recording the user comes back to later counts like any other ([ADR 0048](../adr/0048-a-live-watch-leaves-a-time.md)).
+
 ## Limits
 
 - **Extraction can break.** When YouTube changes something, starting a stream can fail until yt-dlp is updated (the same is true of normal stream previews). Once a stream plays, playback no longer goes through yt-dlp, except for the URL refreshes described above.
@@ -88,7 +94,7 @@ The seek bar maps onto Shaka's seek range (`useLiveWindow`), so it grows as the 
 - **Bandwidth.** Each viewer pulls the stream through the server: about 3 to 6 Mbit/s at 720p to 1080p, 9 Mbit/s at 1440p60 and 18 Mbit/s at 2160p60.
 - **1440p and 2160p** need `YTDLP_JS_RUNTIME`, which the Docker image sets. The extra extraction adds about 2 seconds the first time a broadcast is opened.
 - **Casting is off for live streams.** A Chromecast cannot reach the proxied playlist the way it reaches a library file.
-- Live playback does not touch watch history.
+- Live playback leaves no watch history: only when the broadcast was watched (above).
 
 ## Checking a real broadcast
 

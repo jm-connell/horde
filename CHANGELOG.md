@@ -52,11 +52,14 @@ All notable changes to Horde are documented here. The format follows
   viewer and keeps serving the last playlist meanwhile, instead of
   making each waiting request fetch them again in turn.
 - **A live stream you watched live no longer turns up in Continue watching.**
-  When a broadcast ended, the page could load its recording and play it from
-  the start, which put a stream you had already seen live in the row as a
-  video left part-way. Horde now remembers the broadcasts you watched live
-  and leaves their recordings out. A past stream you start as a recording
-  still joins the row like any other video.
+  A broadcast goes on as a recording once it ends. Opened again soon after
+  (a reload to see whether the stream is back, a sidebar that still lists it
+  as live), the recording played from the start, which put a stream you had
+  just seen live in the row as a video left part-way. Horde now notes when
+  you watch a broadcast live, and its recording, downloaded or not, stays
+  out of the row when it plays within half an hour of that. A recording you
+  come back to later, or of a stream you never watched live, joins the row
+  like any other video.
 
 ## [1.5.1] - 2026-11-30
 

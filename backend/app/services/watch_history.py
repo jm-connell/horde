@@ -9,7 +9,7 @@ YouTube id, else ``video:<id>``).
 
 Removing a row removes every record of that video for the user, so it counts
 as unwatched again (watch time totals in ``user_watch_time`` stay: they are
-history of time spent, not of what is "watched"). That includes whether they
+history of time spent, not of what is "watched"). That includes when they
 watched it live (``user_live_watch``), which is not history itself: a broadcast
 watched live is listed here only once its recording is played. Marking a row
 "don't use for recommendations" keeps it in the history, still counted as
@@ -38,6 +38,7 @@ from ..models import (
     as_utc,
     require_id,
 )
+from . import live_watch
 from .discovery import feedback
 from .discovery.history import library_fraction, library_key, stream_fraction
 from .takeout import history as takeout_history
@@ -322,19 +323,14 @@ def set_taste(
         feedback.add(session, user_id, kind="taste", key=key, label=None)
 
 
-def _watched_live(user_id: int):
-    """The broadcasts the user watched while they were live: seen as they
-    happened, so their recordings are not something to continue."""
-    return select(col(UserLiveWatch.yt_id)).where(col(UserLiveWatch.user_id) == user_id)
-
-
 def continue_streams(
     session: Session, user_id: int, *, days: int, now: datetime
 ) -> list[UserStreamState]:
     """Streams the user left part-way within the last ``days`` days, newest
     first, by the library's Continue watching rule: at least 30 seconds in and
     not finished. Videos downloaded since follow the library's own rules, and
-    a broadcast the user watched live is left out."""
+    a recording played straight after watching its broadcast live is left out
+    (``services/live_watch.py``)."""
     in_library = select(col(Video.youtube_id)).where(col(Video.youtube_id).is_not(None))
     return list(
         session.exec(
@@ -344,7 +340,11 @@ def continue_streams(
                 col(UserStreamState.position_sec) >= CONTINUE_MIN_POSITION_SEC,
                 col(UserStreamState.last_watched_at) >= now - timedelta(days=days),
                 col(UserStreamState.yt_id).not_in(in_library),
-                col(UserStreamState.yt_id).not_in(_watched_live(user_id)),
+                ~live_watch.followed(
+                    user_id,
+                    col(UserStreamState.yt_id),
+                    col(UserStreamState.last_watched_at),
+                ),
             )
             .order_by(col(UserStreamState.last_watched_at).desc())
             .limit(CONTINUE_STREAMS_MAX)
@@ -369,7 +369,7 @@ def recent_youtube(
     """The newest imported YouTube views of the last ``days`` days, at most
     ``CONTINUE_YOUTUBE_MAX``: videos not in the library (those follow the
     library's own rules), not finished as a stream in Horde since and not
-    watched live in Horde."""
+    watched live in Horde since."""
     last = func.max(col(YoutubeWatchEvent.watched_at)).label("last")
     in_library = select(col(Video.youtube_id)).where(col(Video.youtube_id).is_not(None))
     finished = select(col(UserStreamState.yt_id)).where(
@@ -385,7 +385,11 @@ def recent_youtube(
             col(YoutubeWatchEvent.watched_at) >= now - timedelta(days=days),
             col(YoutubeWatchEvent.yt_id).not_in(in_library),
             col(YoutubeWatchEvent.yt_id).not_in(finished),
-            col(YoutubeWatchEvent.yt_id).not_in(_watched_live(user_id)),
+            ~live_watch.followed(
+                user_id,
+                col(YoutubeWatchEvent.yt_id),
+                col(YoutubeWatchEvent.watched_at),
+            ),
         )
         .group_by(col(YoutubeWatchEvent.yt_id))
         .order_by(last.desc())

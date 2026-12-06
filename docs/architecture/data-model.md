@@ -49,7 +49,7 @@ SQLite database at **`DATA_DIR/horde.db`** (`sqlite:///{DB_PATH}`). ORM: SQLMode
 |-------|---------|
 | `users` | Accounts: `username_norm` (unique), scrypt `password_hash`, `is_admin`, `disabled`, `permissions` (JSON list of granted names; admins implicitly have all) |
 | `user_stream_state` | Videos a user streamed without downloading (by YouTube id): furthest point, where it was left (to resume), duration, finished; recommendations read it as history |
-| `user_live_watch` | Broadcasts a user watched while they were live (by YouTube id). Not history: it only keeps the recording out of Continue watching |
+| `user_live_watch` | When a user last watched a broadcast live (by YouTube id). Not history: the recording, played within 30 minutes of that, stays out of Continue watching (`services/live_watch.py`) |
 | `rec_categories` | A user's interests as the category chips of Recommended: name (`named_by` `llm` or `keywords`), centre vector, weight, `half_life_days` (how much age counts; NULL: not at all), YouTube searches and seed videos, `wanted_at` (last opened) |
 | `rec_feedback` | What a user told recommendations to leave out: `video`, `channel` or dismissed channel `suggestion` |
 | `rec_impressions` | How many separate visits a recommendation was shown on without being watched |

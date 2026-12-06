@@ -927,12 +927,12 @@ class UserStreamState(SQLModel, table=True):
 
 
 class UserLiveWatch(SQLModel, table=True):
-    """A broadcast one user watched while it was live.
+    """When one user last watched a broadcast while it was live.
 
     A live watch is not history: it has no position to resume, so nothing goes
-    to ``user_stream_state``. This only remembers that the user saw the
-    broadcast live, so that its recording, played afterwards, does not join
-    Continue watching (``services/watch_history.py``).
+    to ``user_stream_state``. This only keeps when the user saw the broadcast
+    live, so that its recording, played straight afterwards, does not join
+    Continue watching (``services/live_watch.py``).
     """
 
     __tablename__ = "user_live_watch"

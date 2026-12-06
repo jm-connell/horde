@@ -1,8 +1,9 @@
 """Remember the broadcasts a user watched while they were live.
 
-``user_live_watch``: per user, one row for each broadcast they watched live.
-A live watch leaves nothing else (no position, no history entry); the row only
-keeps the broadcast's recording, played afterwards, out of Continue watching.
+``user_live_watch``: per user, one row for each broadcast they watched live,
+with when. A live watch leaves nothing else (no position, no history entry);
+the row only keeps the broadcast's recording, played straight afterwards, out
+of Continue watching.
 Deleting the account deletes them. A new table only, starting empty: ``videos``
 is not rebuilt, so the tag and full-text triggers are untouched.
 

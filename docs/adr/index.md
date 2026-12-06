@@ -53,6 +53,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0045](0045-agpl-license.md) | Horde is licensed under the AGPL-3.0, from the next release | Accepted |
 | [0046](0046-live-streams-start-before-the-1440p-lookup.md) | A live stream starts from the HLS ladder and on H.264; 1440p and 2160p are added when found | Accepted |
 | [0047](0047-server-log-in-the-app.md) | The server log is kept in a file and read in the app; reset codes stay on the console | Accepted |
+| [0048](0048-a-live-watch-leaves-a-time.md) | A live watch keeps only when it was; a recording played within 30 minutes of it stays out of Continue watching | Accepted |
 
 ## Writing a new record
 

@@ -1695,8 +1695,8 @@ class StreamWatchWrite(BaseModel):
     position_sec: float = Field(ge=0, le=7 * 86400)
     duration_sec: float | None = Field(default=None, ge=0, le=7 * 86400)
     finished: bool = False
-    #: The broadcast was live as it played: only that it was watched live is
-    #: kept (the rest is ignored), so its recording is not offered to continue.
+    #: The broadcast was live as it played: only when it was watched live is
+    #: kept (the rest is ignored), see ``services/live_watch.py``.
     live: bool = False
 
 

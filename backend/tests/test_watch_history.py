@@ -200,8 +200,21 @@ def test_a_youtube_view_of_a_broadcast_watched_live_is_not_continued(
         json={"url": _yt("livewatch01"), "position_sec": 0, "live": True},
     )
     assert resp.status_code == 200, resp.text
-    body = client.get("/api/history/continue-youtube").json()
-    assert [i["id"] for i in body["items"]] == ["plainview01"]
+
+    def views() -> list[str]:
+        body = client.get("/api/history/continue-youtube").json()
+        return [i["id"] for i in body["items"]]
+
+    assert views() == ["plainview01"]
+
+    # A view from well after the live watch is a watch of the recording.
+    from app.models import UserLiveWatch
+
+    live = session.get(UserLiveWatch, (admin_user.id, "livewatch01"))
+    live.watched_at = _ago(days=2)
+    session.add(live)
+    session.commit()
+    assert views() == ["livewatch01", "plainview01"]
 
 
 def test_an_excluded_watch_does_not_come_back_as_a_rewatch(
