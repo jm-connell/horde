@@ -5,7 +5,7 @@ The test suite checks that the AI code runs. The evals check that it is any good
 - **A regression gate.** `backend/tests/test_ai_quality.py` replays recorded model answers through the real code and compares the scores with a committed baseline. It runs with every `pytest` run, offline, in a few seconds. A change that moves a search result or the score of an answer fails it.
 - **A way to compare models.** `python -m evals compare` runs the same golden set against any model on an OpenAI-compatible endpoint and prints the models side by side, before you switch.
 
-Why it is built this way: [ADR 0048](../adr/0048-ai-quality-is-measured-on-a-golden-set.md) and [ADR 0049](../adr/0049-every-ai-feature-is-evaluated.md).
+Why it is built this way: [ADR 0049](../adr/0049-ai-quality-is-measured-on-a-golden-set.md) and [ADR 0050](../adr/0050-every-ai-feature-is-evaluated.md).
 
 ## What is measured
 

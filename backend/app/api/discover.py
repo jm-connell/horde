@@ -721,6 +721,17 @@ def record_stream_watch(
     user: AuthUser = Depends(current_user),
 ):
     """Note how far the user got in a video they streamed without downloading."""
+    if payload.began_live:
+        # A page left on the live broadcast went on with its recording by
+        # itself: that must not move the place the user reached by opening the
+        # finished stream (on another device, say), nor count as time watched.
+        own = history.own_stream_watch(session, user.id, url=payload.url)
+        if own is not None:
+            return StreamWatchRead(
+                yt_id=own.yt_id,
+                watched_sec=own.watched_sec,
+                finished=own.finished_at is not None,
+            )
     # Before the state it compares with is replaced (as for a library save).
     # The History stats are a side record: a failure must not lose the watch.
     try:
@@ -748,6 +759,7 @@ def record_stream_watch(
             position_sec=payload.position_sec,
             duration_sec=payload.duration_sec,
             finished=payload.finished,
+            began_live=payload.began_live,
         )
     except history.NotAYoutubeVideo as exc:
         raise CodedHTTPException(

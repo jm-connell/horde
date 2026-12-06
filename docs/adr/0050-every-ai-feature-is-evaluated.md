@@ -1,10 +1,10 @@
-# 0049: Every AI feature is evaluated, and Ask answers are also graded by a checked judge
+# 0050: Every AI feature is evaluated, and Ask answers are also graded by a checked judge
 
 Status: Accepted
 
 ## Context
 
-[ADR 0048](0048-ai-quality-is-measured-on-a-golden-set.md) measured search and summaries. Horde uses a model for much more, and through three settings: the embedding model, the chat model (summaries, tags, chapters, the duplicate check, Recommended's searches, the library's categories) and the Assistant model (Ask over channels, over one video, and about Horde itself). A model picked for its summaries could tag poorly or call two different videos the same, and nothing would say so. Ask was the largest gap: it routes a question, searches, hands the model excerpts and expects a cited answer, so a bad answer can come from any of four places.
+[ADR 0049](0049-ai-quality-is-measured-on-a-golden-set.md) measured search and summaries. Horde uses a model for much more, and through three settings: the embedding model, the chat model (summaries, tags, chapters, the duplicate check, Recommended's searches, the library's categories) and the Assistant model (Ask over channels, over one video, and about Horde itself). A model picked for its summaries could tag poorly or call two different videos the same, and nothing would say so. Ask was the largest gap: it routes a question, searches, hands the model excerpts and expects a cited answer, so a bad answer can come from any of four places.
 
 Ask answers are also free text. A list of wordings a right answer must contain is repeatable, but it fails an answer that says the right thing in words the key does not know, and passes one that names the right facts and then adds a wrong one.
 
@@ -20,7 +20,7 @@ Ask answers are also free text. A list of wordings a right answer must contain i
 
 Guide and results: [AI quality evals](../development/ai-evals.md).
 
-**Rejected:** one overall score per model. It would hide that a model is best at one job and poor at another, which is the thing a per-setting choice needs. **Rejected:** the judge alone. Its verdict moves from run to run and it can share a blind spot with the model it grades; the exact checks do neither. This narrows what 0048 rejected: a second model still never decides alone, and it only grades after being checked against marked answers. **Rejected:** grading a judge by how plausible its marks look. Only agreement with marks a person made says whether it can be trusted.
+**Rejected:** one overall score per model. It would hide that a model is best at one job and poor at another, which is the thing a per-setting choice needs. **Rejected:** the judge alone. Its verdict moves from run to run and it can share a blind spot with the model it grades; the exact checks do neither. This narrows what 0049 rejected: a second model still never decides alone, and it only grades after being checked against marked answers. **Rejected:** grading a judge by how plausible its marks look. Only agreement with marks a person made says whether it can be trusted.
 
 ## Consequences
 

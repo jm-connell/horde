@@ -161,8 +161,9 @@ nav:
       - 0045 AGPL licence: adr/0045-agpl-license.md
       - 0046 Live streams start before the 1440p lookup: adr/0046-live-streams-start-before-the-1440p-lookup.md
       - 0047 Server log in the app: adr/0047-server-log-in-the-app.md
-      - 0048 AI quality is measured on a golden set: adr/0048-ai-quality-is-measured-on-a-golden-set.md
-      - 0049 Every AI feature is evaluated: adr/0049-every-ai-feature-is-evaluated.md
+      - 0048 A playback that began live: adr/0048-a-playback-that-began-live.md
+      - 0049 AI quality is measured on a golden set: adr/0049-ai-quality-is-measured-on-a-golden-set.md
+      - 0050 Every AI feature is evaluated: adr/0050-every-ai-feature-is-evaluated.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md

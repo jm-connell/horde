@@ -318,7 +318,9 @@ def continue_streams(
 ) -> list[UserStreamState]:
     """Streams the user left part-way within the last ``days`` days, newest
     first, by the library's Continue watching rule: at least 30 seconds in and
-    not finished. Videos downloaded since follow the library's own rules."""
+    not finished. Videos downloaded since follow the library's own rules, and
+    a recording that only played on from a watch of its live broadcast is left
+    out (``UserStreamState.began_live``)."""
     in_library = select(col(Video.youtube_id)).where(col(Video.youtube_id).is_not(None))
     return list(
         session.exec(
@@ -328,6 +330,7 @@ def continue_streams(
                 col(UserStreamState.position_sec) >= CONTINUE_MIN_POSITION_SEC,
                 col(UserStreamState.last_watched_at) >= now - timedelta(days=days),
                 col(UserStreamState.yt_id).not_in(in_library),
+                col(UserStreamState.began_live).is_(False),
             )
             .order_by(col(UserStreamState.last_watched_at).desc())
             .limit(CONTINUE_STREAMS_MAX)
