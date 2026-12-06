@@ -11,8 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from app.services import backup
-from app.services.backup import BackupConfig
+from app.services.backup import nightly as backup
+from app.services.backup.nightly import BackupConfig
 
 
 def _day(y=2026, m=10, d=15, hour=5):

@@ -22,8 +22,8 @@ from pathlib import Path
 
 from sqlalchemy.engine import Engine
 
-from ..database import sqlite_connection
-from .workers import BackgroundWorker
+from ...database import sqlite_connection
+from ..workers import BackgroundWorker
 
 logger = logging.getLogger(__name__)
 

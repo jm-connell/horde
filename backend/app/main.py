@@ -79,7 +79,8 @@ from .services import app_settings as app_settings_svc
 from .services import desktop_status, ffmpeg_progress
 from .services.ai.worker import recover_ai_jobs
 from .services.auth.accounts import AuthUser
-from .services.backup import create_backup_worker
+from .services.backup.archive import remove_stale_snapshots
+from .services.backup.nightly import create_backup_worker
 from .services.channel_catalog import recover_catalog_jobs
 from .services.downloads.staging import gc_orphaned_device_dirs
 from .services.duplicate_groups import DuplicateGroupCache
@@ -206,6 +207,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     from .services.temp_sweep import run_boot_cleanup
 
     run_boot_cleanup()
+    remove_stale_snapshots(ctx.paths.data)
     recover_ai_jobs()
     recover_catalog_jobs()
     registry.start(sprite_pool)

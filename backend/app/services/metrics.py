@@ -29,7 +29,7 @@ from ..models import (
     JobStatus,
     Video,
 )
-from . import backup
+from .backup import nightly as backup
 
 logger = logging.getLogger(__name__)
 
