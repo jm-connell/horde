@@ -409,7 +409,9 @@ def _grade(
 
 
 def _models(setup: Setup, **models: str) -> None:
-    use_models(setup.base_url, embed_model=setup.embed_model, **models)
+    use_models(
+        setup.base_url, setup.embed_base_url, embed_model=setup.embed_model, **models
+    )
 
 
 def evaluate(

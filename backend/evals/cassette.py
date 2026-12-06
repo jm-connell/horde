@@ -214,10 +214,13 @@ class Cassette:
         model: str,
         *,
         live: httpx.Client | None = None,
+        embed_live: httpx.Client | None = None,
         sample: int = 0,
     ):
         self.model = model
         self._live = live
+        #: Where ``/embeddings`` goes: its own endpoint, else the chat one.
+        self._embed_live = embed_live or live
         self._sample = sample
         self._embed_path = directory / f"{slug(model)}.embed.npy"
         self._chat_path = directory / f"{slug(model)}.chat.json"
@@ -258,14 +261,15 @@ class Cassette:
     # -- answering -----------------------------------------------------------
 
     def _post(self, path: str, payload: dict[str, Any]) -> httpx.Response:
-        if self._live is None:
+        live = self._embed_live if path == "/embeddings" else self._live
+        if live is None:
             raise RuntimeError("cassette has no live endpoint")
         for wait in _RETRY_WAITS_SEC:
-            resp = self._live.post(path, json=payload)
+            resp = live.post(path, json=payload)
             if resp.status_code not in _RETRY_STATUS:
                 return resp
             time.sleep(wait)
-        return self._live.post(path, json=payload)
+        return live.post(path, json=payload)
 
     def _count_usage(self, body: Any) -> None:
         usage = body.get("usage") if isinstance(body, dict) else None
@@ -316,7 +320,7 @@ class Cassette:
         params = {k: v for k, v in payload.items() if k != "input"}
         raw = payload["input"]
         texts: list[str] = raw if isinstance(raw, list) else [raw]
-        if self._live is not None and self._expected:
+        if self._embed_live is not None and self._expected:
             self._fetch_expected(params)
         keys = [_vector_key(params, text) for text in texts]
         missing = list(
@@ -324,7 +328,7 @@ class Cassette:
                 t for t, k in zip(texts, keys, strict=True) if k not in self._vectors
             )
         )
-        if missing and self._live is None:
+        if missing and self._embed_live is None:
             self._misses += missing
             return httpx.Response(503, json={"error": {"message": "not recorded"}})
         if missing:
@@ -518,11 +522,13 @@ class Deck:
         model: str,
         *,
         live: httpx.Client | None = None,
+        embed_live: httpx.Client | None = None,
         sample: int = 0,
     ):
         self.model = model
         self._directory = directory
         self._live = live
+        self._embed_live = embed_live
         self._sample = sample
         self._cassettes: dict[str, Cassette] = {}
 
@@ -532,6 +538,7 @@ class Deck:
                 self._directory,
                 model,
                 live=self._live,
+                embed_live=self._embed_live,
                 sample=self._sample if model == self.model else 0,
             )
         return self._cassettes[model]

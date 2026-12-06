@@ -46,7 +46,7 @@ def evaluate_tags(
     keeps its tags, and the rest of the library keeps theirs (the ones Horde
     offers for reuse; ``dataset`` checks that every tag a key expects to be
     reused is among them)."""
-    use_models(setup.base_url, chat_model=model)
+    use_models(setup.base_url, setup.embed_base_url, chat_model=model)
     keyed = {key.video for key in dataset.tags}
     ids = seed(
         session, [replace(v, tags=()) if v.id in keyed else v for v in dataset.videos]
@@ -78,7 +78,7 @@ def evaluate_chapters(
     session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
 ) -> dict[str, Any]:
     """Have ``model`` divide every video with known parts into chapters."""
-    use_models(setup.base_url, chat_model=model)
+    use_models(setup.base_url, setup.embed_base_url, chat_model=model)
     ids = seed(
         session,
         [
@@ -140,7 +140,7 @@ def evaluate_duplicates(
     session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
 ) -> dict[str, Any]:
     """Ask ``model`` whether each pair of library entries is one video."""
-    use_models(setup.base_url, chat_model=model)
+    use_models(setup.base_url, setup.embed_base_url, chat_model=model)
     asked = deck.tested.chat_log
     records: dict[str, dict[str, Any]] = {}
     with deck.serving():
@@ -164,7 +164,7 @@ def evaluate_discovery(
 ) -> dict[str, Any]:
     """Ask ``model``, in one request as Recommended does, to name every group
     of watched videos and to write YouTube searches for it."""
-    use_models(setup.base_url, chat_model=model)
+    use_models(setup.base_url, setup.embed_base_url, chat_model=model)
     by_id = {video.id: video for video in dataset.videos}
     groups = [
         interests.Interest(
@@ -219,6 +219,7 @@ def evaluate_categories(
     # The job never calls the chat model, but nothing else is configured either.
     use_models(
         setup.base_url,
+        setup.embed_base_url,
         help_model=model,
         chat_model=model,
         embed_model=setup.embed_model,

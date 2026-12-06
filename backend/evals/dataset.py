@@ -647,11 +647,13 @@ def _tag_keys(
     return keys, problems
 
 
-def _word_at(captions: str, phrase: str) -> int | None:
+def word_at(captions: str, phrase: str) -> int | None:
     """The index of the word ``phrase`` starts at in ``captions``, when it is
     there exactly once."""
     words = [w.strip(".,;:!?") for w in captions.lower().split()]
     wanted = [w.strip(".,;:!?") for w in phrase.lower().split()]
+    if not any(wanted):
+        return None
     found = [i for i in range(len(words)) if words[i : i + len(wanted)] == wanted]
     return found[0] if len(found) == 1 else None
 
@@ -689,7 +691,7 @@ def _chapter_keys(
                 )
             )
         elif video is not None and video.captions:
-            starts = [_word_at(video.captions, part["at"]) for part in raw["part"]]
+            starts = [word_at(video.captions, part["at"]) for part in raw["part"]]
             problems += [
                 f"{at}: {part['at']!r} is in its captions exactly once"
                 for part, word in zip(raw["part"], starts, strict=True)

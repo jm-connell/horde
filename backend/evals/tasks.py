@@ -72,7 +72,7 @@ def narrowed(kind: str, setup: Setup) -> Setup:
     """``setup`` with only what the eval ``kind`` reads: two runs of it with
     the same one give the same result."""
     read = {name: getattr(setup, name) for name in TASKS[kind].reads}
-    return Setup(base_url=setup.base_url, **read)
+    return Setup(base_url=setup.base_url, embed_base_url=setup.embed_base_url, **read)
 
 
 def setup_of(result: dict[str, Any]) -> Setup:

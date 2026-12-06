@@ -16,7 +16,7 @@ from app.services.ai import embeddings, provider, tasks
 from app.services.ai.search import hybrid_search
 from evals import __main__ as cli
 from evals import dataset, harness, metrics, report
-from evals.cassette import Cassette, StaleRecording, _slim_reply
+from evals.cassette import Cassette, Deck, StaleRecording, _slim_reply
 from evals.dataset import GoldenQuery, SummaryKey
 
 BASE_URL = "http://provider.test/v1"
@@ -92,6 +92,7 @@ def test_query_record_ranks_within_the_first_page():
     assert metrics.query_record(ranked, ["v1", "v10", "v11"]) == {
         "ranks": [1, 10, None],
         "returned": 30,
+        "first": ["v1", "v2", "v3", "v4", "v5"],
     }
 
 
@@ -468,3 +469,64 @@ def test_slim_reply_keeps_only_what_horde_reads():
         "status": 429,
         "body": {"error": {"message": "no", "code": 429}},
     }
+
+
+# -- endpoints -----------------------------------------------------------------
+
+
+def _endpoint(base: str, calls: list[str], reply: httpx.Response) -> httpx.Client:
+    def handle(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        return reply
+
+    return httpx.Client(base_url=base, transport=httpx.MockTransport(handle))
+
+
+def test_embeddings_go_to_their_own_endpoint(tmp_path):
+    """A server may embed on one provider (Ollama) and chat on another."""
+    chat_calls: list[str] = []
+    embed_calls: list[str] = []
+    vectors = {"data": [{"index": 0, "embedding": [0.1, 0.2]}], "usage": {}}
+    chat = _endpoint("https://chat.test/v1", chat_calls, httpx.Response(500))
+    embed = _endpoint(
+        "https://embed.test/v1", embed_calls, httpx.Response(200, json=vectors)
+    )
+    deck = Deck(tmp_path, "m", live=chat, embed_live=embed)
+    resp = deck.of("e").answer("/embeddings", {"model": "e", "input": ["hi"]})
+    assert resp.status_code == 200
+    assert embed_calls == ["/v1/embeddings"]
+    assert chat_calls == []
+
+
+def test_an_embedding_endpoint_alone_is_live_for_embeddings(tmp_path):
+    embed_calls: list[str] = []
+    vectors = {"data": [{"index": 0, "embedding": [0.1, 0.2]}], "usage": {}}
+    embed = _endpoint(
+        "https://embed.test/v1", embed_calls, httpx.Response(200, json=vectors)
+    )
+    deck = Deck(tmp_path, "e", embed_live=embed)
+    resp = deck.of("e").answer("/embeddings", {"model": "e", "input": ["hi"]})
+    assert resp.status_code == 200
+    assert embed_calls == ["/v1/embeddings"]
+
+
+def test_use_models_saves_a_separate_embedding_endpoint(session):
+    harness.use_models(
+        BASE_URL, embed_base_url="http://ollama.test/v1", embed_model="nomic"
+    )
+    ai = app_settings.load()["ai"]
+    assert ai["base_url"] == BASE_URL
+    assert ai["embed_base_url"] == "http://ollama.test/v1"
+
+
+def test_a_search_record_keeps_the_first_five_results():
+    record = metrics.query_record(list("abcdefg"), ["c"])
+    assert record["first"] == list("abcde")
+    assert record["ranks"] == [3]
+
+
+def test_word_at_needs_the_words_exactly_once():
+    captions = "so the poke test comes first and the poke test again"
+    assert dataset.word_at(captions, "comes first") == 4
+    assert dataset.word_at(captions, "the poke test") is None
+    assert dataset.word_at(captions, "purple dragon") is None

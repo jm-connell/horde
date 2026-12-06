@@ -46,6 +46,9 @@ class Setup:
     """What a run uses besides the model it tests."""
 
     base_url: str
+    #: Where embeddings go when not to ``base_url`` (a server may embed on
+    #: Ollama and chat on OpenRouter). Empty: the chat endpoint.
+    embed_base_url: str = ""
     #: Summaries: the length asked for (None: the app's default).
     summary_length: str | None = None
     #: The embedding model, for an eval of a chat model whose feature searches.
@@ -139,11 +142,18 @@ def seed(session: Session, videos: Sequence[GoldenVideo]) -> dict[str, int]:
     return {gold_id: require_id(row) for gold_id, row in rows.items()}
 
 
-def use_models(base_url: str, **models: str) -> None:
+def use_models(base_url: str, embed_base_url: str = "", **models: str) -> None:
     """Turn the library's AI on with these models (by setting name)."""
     # The key is a placeholder: requests go to the cassettes, which hold the
     # live client (and the real key) when there is one.
-    ai = {"enabled": True, "base_url": base_url, "api_key": "evals", **models}
+    ai = {
+        "enabled": True,
+        "base_url": base_url,
+        "api_key": "evals",
+        "embed_base_url": embed_base_url,
+        "embed_api_key": "evals" if embed_base_url else "",
+        **models,
+    }
     app_settings.save({"ai": ai})
 
 
@@ -187,7 +197,7 @@ def evaluate_search(
 ) -> dict[str, Any]:
     """Embed the golden videos with ``model``, run every query and list every
     video's related videos."""
-    use_models(setup.base_url, embed_model=model)
+    use_models(setup.base_url, setup.embed_base_url, embed_model=model)
     cassette = deck.tested
     ids = seed(session, dataset.videos)
     golden = {row_id: gold_id for gold_id, row_id in ids.items()}
@@ -224,7 +234,7 @@ def evaluate_summaries(
 ) -> dict[str, Any]:
     """Summarise every golden video that has a summary key with ``model``, at
     the setup's length (default: the app's default length)."""
-    use_models(setup.base_url, chat_model=model)
+    use_models(setup.base_url, setup.embed_base_url, chat_model=model)
     if setup.summary_length:
         app_settings.save({"ai": {"summary_length": setup.summary_length}})
     cassette = deck.tested
