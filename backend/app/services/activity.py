@@ -40,6 +40,7 @@ KIND_GROUPS: dict[str, str] = {
     "subtitles": "library",
     "comments": "library",
     "feed_enrich": "index",
+    "restore_media": "library",
 }
 
 # Settings → System recent-activity list (scrollable; UI shows ~8 rows).

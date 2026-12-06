@@ -86,6 +86,7 @@ __all__ = [
     "last_restore",
     "load_prepared",
     "mark_answered",
+    "mark_media_copied",
     "prepare",
     "prune_previous",
     "request_restart",
@@ -872,6 +873,14 @@ def mark_answered(paths: Paths) -> None:
     report = last_restore(paths)
     if report is not None and not report.answered:
         report.answered = True
+        _write_last(paths, report)
+
+
+def mark_media_copied(paths: Paths) -> None:
+    """The restored video files are copied back: none are pending any more."""
+    report = last_restore(paths)
+    if report is not None and report.media_pending:
+        report.media_pending = 0
         _write_last(paths, report)
 
 

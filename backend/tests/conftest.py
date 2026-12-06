@@ -6,7 +6,7 @@ import json
 import os
 import shutil
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -242,6 +242,23 @@ def init_db(tmp_dirs, _migrated_template_db):
     """Temp database at the latest schema (copy of the migrated template)."""
     shutil.copyfile(_migrated_template_db, tmp_dirs["db_path"])
     return tmp_dirs
+
+
+@pytest.fixture
+def install_b(tmp_path, _migrated_template_db) -> Iterator[Any]:
+    """A second, already-used install to restore a backup of ``init_db`` into."""
+    from app import context
+
+    data = (tmp_path / "b" / "data").resolve()
+    downloads = (tmp_path / "b" / "downloads").resolve()
+    data.mkdir(parents=True)
+    downloads.mkdir(parents=True)
+    shutil.copyfile(_migrated_template_db, data / "horde.db")
+    ctx = context.build_context(
+        context.Paths(downloads=downloads, data=data), e2e=False
+    )
+    yield ctx
+    ctx.engine.dispose()
 
 
 @pytest.fixture

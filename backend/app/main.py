@@ -79,6 +79,7 @@ from .services import app_settings as app_settings_svc
 from .services import desktop_status, ffmpeg_progress
 from .services.ai.worker import recover_ai_jobs
 from .services.auth.accounts import AuthUser
+from .services.backup import media_restore
 from .services.backup.archive import remove_stale_snapshots
 from .services.backup.nightly import create_backup_worker
 from .services.backup.restore import apply_pending, finish_pending, undo_swapped
@@ -239,6 +240,9 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     backup_worker = create_backup_worker(ctx.engine)
     if backup_worker is not None:
         registry.start(backup_worker)
+    media_restore_worker = media_restore.create_worker(ctx)
+    if media_restore_worker is not None:
+        registry.start(media_restore_worker)
 
 
 def install_caches(app_: FastAPI, ctx: AppContext) -> None:

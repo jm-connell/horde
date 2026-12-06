@@ -1,20 +1,21 @@
 """Applying a staged restore at the next start (``services/backup/restore.py``).
 
 Each test makes a backup of install A (the ``init_db`` fixture), then restores it
-into install B, a second data and downloads folder, the way a restart would:
-``prepare``, ``start``, ``apply_pending``, ``init_db``, ``finish_pending``.
+into install B (the ``install_b`` fixture) with ``restore_helpers``.
 """
 
 from __future__ import annotations
 
 import shutil
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from restore_helpers import active as _active
+from restore_helpers import backup_of_a as _backup_of_a
+from restore_helpers import restart as _restart
+from restore_helpers import stage as _stage
 from sqlmodel import Session, select
 
 from app import context
@@ -33,7 +34,6 @@ from app.models import (
 from app.services import app_settings
 from app.services.auth import accounts, passwords
 from app.services.backup import restore
-from app.services.backup.archive import write_archive
 from app.services.backup.restore import (
     apply_pending,
     finish_pending,
@@ -45,54 +45,6 @@ from app.services.backup.restore import (
     undo_swapped,
 )
 from app.services.paths import TRASH_DIR_NAME
-
-
-@pytest.fixture
-def install_b(tmp_path, _migrated_template_db) -> Iterator[context.AppContext]:
-    """A second, already-used install to restore into."""
-    data = (tmp_path / "b" / "data").resolve()
-    downloads = (tmp_path / "b" / "downloads").resolve()
-    data.mkdir(parents=True)
-    downloads.mkdir(parents=True)
-    shutil.copyfile(_migrated_template_db, data / "horde.db")
-    ctx = context.build_context(
-        context.Paths(downloads=downloads, data=data), e2e=False
-    )
-    yield ctx
-    ctx.engine.dispose()
-
-
-@contextmanager
-def _active(ctx: context.AppContext) -> Iterator[None]:
-    previous = context.activate(ctx)
-    try:
-        yield
-    finally:
-        context.deactivate(previous)
-
-
-def _backup_of_a(init_db, tmp_path: Path, mode: str = "none") -> Path:
-    archive = tmp_path / "a-backup.zip"
-    with archive.open("wb") as out:
-        write_archive(
-            out, engine=init_db["engine"], paths=init_db["ctx"].paths, mode=mode
-        )
-    return archive
-
-
-def _stage(archive: Path, b: context.AppContext) -> None:
-    with _active(b):
-        prepared = prepare(archive, None, paths=b.paths, delete_archive_after=False)
-        start(b.paths, prepared, requested_by="alice")
-
-
-def _restart(b: context.AppContext) -> None:
-    """What the next start does with a staged restore."""
-    with _active(b):
-        apply_pending(b.paths)
-        b.engine.dispose()
-        migrate(b.engine)
-        finish_pending(b.engine, b.paths)
 
 
 def _restore(
