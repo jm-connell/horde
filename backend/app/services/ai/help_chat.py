@@ -19,6 +19,7 @@ import threading
 from collections import Counter, defaultdict
 from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -560,7 +561,9 @@ def system_prompt(
     model_note: str = "",
     use_data: bool = False,
     data_label: str = "",
+    today: date | None = None,
 ) -> str:
+    """``today``: the date the user's data is read against (its dates are UTC)."""
     is_admin = user.is_admin
     version = (os.environ.get("HORDE_VERSION") or "").strip() or "a development build"
     role = (
@@ -581,6 +584,10 @@ def system_prompt(
             'you did not look, and that naming it (for example "in my library" '
             'or "my downloads") makes you look.'
         )
+        if today is not None:
+            data += (
+                f" Today is {today.isoformat()}, a {today:%A} (UTC, as in the data)."
+            )
     else:
         data = (
             "You cannot see the user's downloads, library, history or playlists: "
@@ -858,6 +865,7 @@ def stream_help_events(
         data_label=help_model.provider_label(
             chat_connection(), is_admin=user.is_admin, model=model
         ),
+        today=utcnow().date(),
     )
     with Session(get_engine()) as session:
         for event in ai_chat.run_chat_turn(

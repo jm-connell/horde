@@ -46,6 +46,11 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **Ask knows what day it is when it reads your data.** "What did I watch
+  yesterday?" and "what did I download last week?" were answered from dated
+  lists without today's date, and models said they could not tell which day
+  was yesterday.
+
 - **A live stream set to 1440p or 4K plays.** With a default quality above
   1080p (or on Auto with a fast connection, where the device decodes VP9 in
   hardware) a broadcast that has those qualities buffered video and never
