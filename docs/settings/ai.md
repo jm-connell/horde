@@ -37,6 +37,21 @@ One connection to any OpenAI-compatible endpoint serves chat, and embeddings unl
 | Use a different server for embeddings | `embed_base_url`, `embed_api_key` | `""` | Empty = embeddings use the chat connection. For providers without `/v1/embeddings` (Groq, DeepSeek, Anthropic) |
 | Show costs in Watch | `show_costs` | `false` | Only shown when the provider reports cost (OpenRouter) |
 
+### Choosing models
+
+What Horde's [AI evals](../development/ai-evals.md#results-6-december-2026) measured on OpenRouter in December 2026, on a made-up library with known answers. Costs are what OpenRouter charged that day.
+
+| Setting | Model | How it did | Cost |
+|---|---|---|---|
+| Embedding model | `openai/text-embedding-3-small` (recommended) | Search finds the right video in the top 3 for 96% of searches (keywords alone: 37%), and returns nothing when nothing matches | $0.02 per 1M tokens |
+| Background model | `deepseek/deepseek-v4.1-flash` (**Budget**) | 98% to 100% of summary facts, 97% of tag subjects, every change of subject in chapters, every duplicate | $0.18 per 1,000 summaries |
+| Background model | `openai/gpt-5.6-luna` (**Best**) | 98% to 100% on every job, and reuses the library's tag spellings every time | $0.47 per 1,000 summaries |
+| Assistant model | `z-ai/glm-5.3-flash` (the default on OpenRouter) | Ask: 90% right as graded by a stronger model, 1% wrong. Questions about Horde: all right. Categories: 84% of the library filed | $0.45 per 1,000 questions |
+| Assistant model | `tencent/hy4-flash` | Ask as good (92% right, 1% wrong) for about a third of the price, but categories swing from 38% to 91% of the library filed | $0.17 per 1,000 questions |
+| Assistant model | `anthropic/claude-haiku-5.5` | Ask 88% right, and always says so when the videos do not cover a question | $0.63 per 1,000 questions |
+
+Dearer models were not better: `gpt-6.1-terra` and `gemini-3.8-flash` cost six to twelve times as much and scored no better on any job. The full tables, with 26 chat models, 16 embedding models and the failures they found, are in [AI evals → Results](../development/ai-evals.md#results-6-december-2026).
+
 ### Ollama
 
 Shown when the chat or embeddings URL is an Ollama server.
