@@ -17,6 +17,7 @@ Horde's Docker image and desktop app include or install the software below. Each
 | SQLAlchemy | 2.1.4 | MIT | Database access | [sqlalchemy/sqlalchemy](https://github.com/sqlalchemy/sqlalchemy) |
 | Alembic | 1.20.1 | MIT | Database migrations | [sqlalchemy/alembic](https://github.com/sqlalchemy/alembic) |
 | Uvicorn | 0.54.0 | BSD-3-Clause | The web server process | [encode/uvicorn](https://github.com/encode/uvicorn) |
+| cryptography | 51.0.1 | Apache-2.0 or BSD-3-Clause | Encrypts backups made with a passphrase | [pyca/cryptography](https://github.com/pyca/cryptography) |
 | Material for MkDocs | 9.8.2 | MIT | Builds this documentation, which Horde ships as built pages | [squidfunk/mkdocs-material](https://github.com/squidfunk/mkdocs-material) |
 | Ollama | image pinned in `docker-compose.yml` | MIT | Optional, in a separate container started only with `--profile ai` | [ollama/ollama](https://github.com/ollama/ollama) |
 

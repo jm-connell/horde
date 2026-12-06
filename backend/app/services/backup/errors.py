@@ -5,3 +5,7 @@ from __future__ import annotations
 
 class BackupInvalid(ValueError):
     """The file is not a Horde backup, or it is damaged."""
+
+
+class WrongPassphrase(ValueError):
+    """The passphrase does not open this backup."""

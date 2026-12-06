@@ -43,6 +43,7 @@ from .. import updates
 from ..fsutil import is_within
 from ..library import parse_subtitles
 from ..paths import effective_source_url
+from . import crypto
 from .errors import BackupInvalid
 
 logger = logging.getLogger(__name__)
@@ -53,6 +54,8 @@ FORMAT_VERSION = 1
 
 MANIFEST_NAME = "manifest.json"
 DB_MEMBER = "horde.db"
+#: With a passphrase: every data member, as an encrypted inner zip.
+ENCRYPTED_MEMBER = "data.enc"
 MEDIA_PREFIX = "media/"
 DATA_FILES = ("app_settings.json", "secret_key")
 DATA_DIRS = ("avatars", "fonts", "backgrounds", "thumbnails")
@@ -346,6 +349,25 @@ def _write_data_members(
             _write_member(zf, path, arcname, cancel, stored=False)
 
 
+def _write_encrypted_data(
+    zf: zipfile.ZipFile,
+    paths: Paths,
+    snapshot: Path,
+    cancel: threading.Event,
+    passphrase: str,
+) -> dict[str, Any]:
+    """The data members as an inner zip, sealed into ``data.enc``; returns the
+    parameters the manifest records."""
+    info = crypto.new_info()
+    key = crypto.derive_key(passphrase, info)
+    with zf.open(ENCRYPTED_MEMBER, "w", force_zip64=True) as raw:
+        sealed = crypto.EncryptingWriter(raw, key, info)
+        with zipfile.ZipFile(sealed, "w", strict_timestamps=False) as inner:
+            _write_data_members(inner, paths, snapshot, cancel)
+        sealed.close()
+    return info.to_dict()
+
+
 def _remove_snapshot_files(snapshot: Path) -> None:
     for path in snapshot.parent.glob(snapshot.name + "*"):
         path.unlink(missing_ok=True)
@@ -427,7 +449,13 @@ def write_archive(
             chosen = select_media(session, mode, downloads=paths.downloads)
             counts = _counts(session)
         with zipfile.ZipFile(out, "w", strict_timestamps=False) as zf:
-            _write_data_members(zf, paths, snapshot, stop)
+            if passphrase:
+                encryption = _write_encrypted_data(
+                    zf, paths, snapshot, stop, passphrase
+                )
+            else:
+                encryption = None
+                _write_data_members(zf, paths, snapshot, stop)
             media = (
                 _write_media(zf, paths, chosen, stop) if media_in_archive else chosen
             )
@@ -443,6 +471,7 @@ def write_archive(
                 counts=counts,
                 media=media,
                 media_in_archive=media_in_archive,
+                encryption=encryption,
             )
             zf.writestr(MANIFEST_NAME, manifest.to_json(), zipfile.ZIP_DEFLATED)
     logger.info(
