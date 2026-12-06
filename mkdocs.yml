@@ -164,6 +164,7 @@ nav:
       - 0048 A playback that began live: adr/0048-a-playback-that-began-live.md
       - 0049 AI quality is measured on a golden set: adr/0049-ai-quality-is-measured-on-a-golden-set.md
       - 0050 Every AI feature is evaluated: adr/0050-every-ai-feature-is-evaluated.md
+      - 0051 Ask and categories use the evals' best model: adr/0051-ask-and-categories-use-the-evals-best-model.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md

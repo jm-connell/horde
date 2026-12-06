@@ -19,11 +19,17 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **On OpenRouter, Ask answers with `z-ai/glm-5.3-flash` by default.** While
+  the background model is a preset (Budget, Best or the former Budget) and no
+  Assistant model is set, Ask now uses it: it was the best cheap model at Ask in
+  the new evals, right on nine answers in ten and wrong on one in a hundred,
+  for about what Budget costs. A background model you picked yourself still
+  answers Ask too.
 - **The library's AI categories are invented by the Assistant model.** It is
   one request per refresh over a sample of the whole library, and it must
   keep to a format: name 8 to 15 categories and point to the sample videos in
   each. The Budget background model ignored that and left half the library in
-  no category; the Assistant model, set for Ask, files 80% or more.
+  no category; the models that do well at Ask file over four videos in five.
 - **A live stream starts before its 1440p and 2160p qualities are found.** It
   opens at up to 1080p at once, about a second and a half sooner, and the
   taller qualities join the quality menu when YouTube has listed them. On Auto

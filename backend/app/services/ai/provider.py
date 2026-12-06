@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 #: Budget is the default background model. On seven test videos it named
 #: chapters better than Gemini 2.5 Flash (Best before) for under half the cost,
-#: and wrote clean summaries, tags and categories with its thinking off
+#: and wrote clean summaries and tags with its thinking off
 #: (``think=False``). Best landed on more of the creators' own chapter starts
 #: for about a third more; dearer models (up to 18 times Budget) did no better.
 OPENROUTER_PRESETS: dict[str, str] = {
@@ -42,11 +42,13 @@ OPENROUTER_DEFAULT_MODEL = OPENROUTER_PRESETS["budget"]
 #: The Budget preset before it became DeepSeek. Installs set up then still
 #: have it saved as their background model.
 OPENROUTER_FORMER_BUDGET_MODEL = "google/gemini-2.5-flash-lite"
-#: What Ask answers with on OpenRouter while the background model is the former
-#: budget model and no Assistant model is chosen (``help_model.default_model``).
-#: In a comparison on one indexed channel it gave the best-grounded answers of
-#: the cheap models, for less than half the cost of the Best preset.
-OPENROUTER_ASSISTANT_MODEL = OPENROUTER_PRESETS["budget"]
+#: What Ask answers with, and what invents the library's categories, on
+#: OpenRouter while the background model is one of the presets above (or the
+#: former Budget one) and no Assistant model is chosen
+#: (``help_model.default_model``). In the evals (docs/development/ai-evals.md)
+#: it was right on nine Ask answers in ten and wrong on one in a hundred, the
+#: best of the cheap models, for what Budget costs there.
+OPENROUTER_ASSISTANT_MODEL = "z-ai/glm-5.3-flash"
 
 ProviderKind = Literal["openrouter", "ollama", "openai_compatible"]
 Target = Literal["chat", "embed"]

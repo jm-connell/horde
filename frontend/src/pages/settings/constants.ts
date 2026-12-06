@@ -158,7 +158,7 @@ export const BACKGROUND_MODEL_TIP =
   "Background model — the jobs that run for every video: summaries, chapters, tags, category chips and duplicate checks. A cheap, fast model is right here. Ask answers with the Assistant model above. On Ollama, 3B-class models need about 3–6GB of VRAM.";
 
 export const HELP_MODEL_TIP =
-  "Assistant model — the model Ask answers with: questions about channels, about a video and about Horde. Ask reads dozens of passages and cites each one, so a stronger model answers noticeably better; pick any model here without paying more for summaries and tags, which stay on the background model. It also invents the library's AI categories, one request per refresh. Left empty it is the background model, except on OpenRouter with the Budget chat model, where it is deepseek/deepseek-v4.1-flash.";
+  "Assistant model — the model Ask answers with: questions about channels, about a video and about Horde. Ask reads dozens of passages and cites each one, so a stronger model answers noticeably better; pick any model here without paying more for summaries and tags, which stay on the background model. It also invents the library's AI categories, one request per refresh. Left empty it is the background model, except on OpenRouter with a preset background model, where it is z-ai/glm-5.3-flash.";
 
 export const SUBTITLE_SIZES: { value: SubtitleSize; label: string }[] = [
   { value: "small", label: "Small" },
@@ -367,7 +367,7 @@ export const OPENROUTER_PRESETS = [
 ] as const;
 
 /** The server's `OPENROUTER_ASSISTANT_MODEL` (services/ai/provider.py). */
-export const OPENROUTER_ASSISTANT_MODEL = "deepseek/deepseek-v4.1-flash";
+export const OPENROUTER_ASSISTANT_MODEL = "z-ai/glm-5.3-flash";
 
 /** The Budget preset before it became DeepSeek (the server's
  * `OPENROUTER_FORMER_BUDGET_MODEL`); installs set up then still have it saved. */
@@ -375,22 +375,24 @@ export const OPENROUTER_FORMER_BUDGET_MODEL = "google/gemini-2.5-flash-lite";
 
 /**
  * What an empty Assistant model means on OpenRouter while the background model is
- * the former Budget preset (the server's `help_model.default_model`). "" when the
- * assistant follows the background model.
+ * one of the presets or the former Budget one (the server's
+ * `help_model.default_model`). "" when the assistant follows the background model.
  */
 export function assistantDefaultModel(
   isOpenRouter: boolean,
   chatModel: string
 ): string {
-  return isOpenRouter && chatModel === OPENROUTER_FORMER_BUDGET_MODEL
-    ? OPENROUTER_ASSISTANT_MODEL
-    : "";
+  const preset =
+    chatModel === OPENROUTER_FORMER_BUDGET_MODEL ||
+    OPENROUTER_PRESETS.some((p) => p.model === chatModel);
+  return isOpenRouter && preset ? OPENROUTER_ASSISTANT_MODEL : "";
 }
 
 /** Pinned at the top of the OpenRouter chat-model dropdown. */
 export const OPENROUTER_RECOMMENDED_MODELS = [
   "deepseek/deepseek-v4.1-flash",
   "openai/gpt-5.6-luna",
+  "z-ai/glm-5.3-flash",
   "google/gemini-2.5-flash",
   "google/gemini-2.5-flash-lite",
   "google/gemini-3.1-flash-lite",

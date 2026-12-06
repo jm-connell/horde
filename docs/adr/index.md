@@ -56,6 +56,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0048](0048-a-playback-that-began-live.md) | A recording that plays on from a live watch is saved, but marked and left out of Continue watching | Accepted |
 | [0049](0049-ai-quality-is-measured-on-a-golden-set.md) | Search and summary quality are measured on a golden set, replayed from recorded model answers and gated on an exact baseline | Accepted |
 | [0050](0050-every-ai-feature-is-evaluated.md) | Every AI feature has an eval under the model setting it tests; Ask answers are scored by exact checks and by a judge model that is itself checked against marked answers | Accepted |
+| [0051](0051-ask-and-categories-use-the-evals-best-model.md) | On OpenRouter an empty Assistant model is `z-ai/glm-5.3-flash` while the background model is a preset, and the library's categories are invented by the Assistant model | Accepted |
 
 ## Writing a new record
 

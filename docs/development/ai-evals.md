@@ -401,13 +401,13 @@ Three questions fail for nearly every model, and the cause is Ask's search, not 
 
 ### Which model for which setting
 
-Read from the tables above; nothing in the app was changed.
+Read from the tables above. Horde follows it: on OpenRouter an empty Assistant model is `z-ai/glm-5.3-flash` while the background model is a preset, and the library's categories are invented by the Assistant model, so the Budget background model no longer makes them ([ADR 0051](../adr/0051-ask-and-categories-use-the-evals-best-model.md)).
 
 | Setting | Budget | Quality, still cheap |
 |---|---|---|
 | Embedding model | `openai/text-embedding-3-small` | The same: dearer models lose answers to the cut-off or return most of the library |
-| Chat model | `deepseek/deepseek-v4.1-flash`: best on the jobs that run for every video, weak and unsteady on categories. `openai/gpt-6-luna` for 5 cents more per 1,000 summaries if categories matter | `openai/gpt-5.6-luna`: at or near the top on every job, $0.47 for 1,000 summaries |
-| Assistant model | `z-ai/glm-5.3-flash` | `z-ai/glm-5.3-flash`, or `anthropic/claude-haiku-5.5` for 40% more: it never answered a question the videos do not cover |
+| Chat model | `deepseek/deepseek-v4.1-flash`: best on the jobs that run for every video. Weak and unsteady on categories, which the Assistant model now makes | `openai/gpt-5.6-luna`: at or near the top on every job, $0.47 for 1,000 summaries |
+| Assistant model | `z-ai/glm-5.3-flash` (the default) | `z-ai/glm-5.3-flash`, or `anthropic/claude-haiku-5.5` for 40% more: it never answered a question the videos do not cover |
 
 ## How replay works
 
