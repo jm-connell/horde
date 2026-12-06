@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 import httpx
+import numpy as np
 import pytest
 
 from app.services.knowledge import chunking, sponsorblock
@@ -762,6 +764,30 @@ def test_a_shared_cache_keeps_what_another_run_saved(tmp_path):
     # A gated recording holds only what its run asked for.
     two.save()
     assert not (tmp_path / "m.chat.json").exists()
+
+
+def test_a_recording_that_fails_to_save_leaves_the_old_one_whole(tmp_path, monkeypatch):
+    deck = Deck(tmp_path, "m").of("m")
+    deck._replies["a"] = {"status": 200, "body": {}}
+    deck._vectors["v"] = np.ones(3, dtype=np.float16)
+    deck.save(prune=False)
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    assert set(before) == {"m.chat.json", "m.embed.npy"}
+
+    def full_disk(file, rows):
+        # The disk fills part way through the file.
+        if isinstance(file, str | Path):
+            Path(file).write_bytes(b"\x93NUMPY")
+        else:
+            file.write(b"\x93NUMPY")
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(np, "save", full_disk)
+    deck._vectors["w"] = np.zeros(3, dtype=np.float16)
+    with pytest.raises(OSError):
+        deck.save(prune=False)
+    # Another run reading it now reads what was there, and nothing is left over.
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
 
 
 def test_recording_another_model_keeps_the_first_ones_recording(

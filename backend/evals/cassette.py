@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import time
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 from unittest.mock import patch
 
 import httpx
@@ -57,6 +58,20 @@ class StaleRecording(Exception):
 def slug(model: str) -> str:
     """``model`` as a file name."""
     return re.sub(r"[^a-z0-9.]+", "-", model.lower()).strip("-")
+
+
+@contextmanager
+def _replacing(path: Path) -> Iterator[BinaryIO]:
+    """A file to write ``path``'s new content to, put in its place whole when
+    the block ends: a comparison running at the same time never reads it
+    half written."""
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    try:
+        with part.open("wb") as out:
+            yield out
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def recorded(kind: str, model: str) -> Path:
@@ -476,13 +491,15 @@ class Cassette:
             for row, key in zip(rows, sorted(vectors), strict=True):
                 row["key"] = key.encode()
                 row["vector"] = vectors[key]
-            np.save(self._embed_path, rows)
+            with _replacing(self._embed_path) as out:
+                np.save(out, rows)
         else:
             self._embed_path.unlink(missing_ok=True)
         if replies:
             ordered = dict(sorted(replies.items()))
             text = json.dumps(ordered, indent=1, ensure_ascii=False)
-            self._chat_path.write_text(text + "\n", encoding="utf-8", newline="\n")
+            with _replacing(self._chat_path) as out:
+                out.write((text + "\n").encode())
         else:
             self._chat_path.unlink(missing_ok=True)
 
