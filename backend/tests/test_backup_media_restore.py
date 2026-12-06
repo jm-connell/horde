@@ -16,7 +16,14 @@ from app.models import Video, VideoStatus
 from app.services import activity
 from app.services.backup import media_restore
 from app.services.backup.media_restore import create_worker, run_media_restore
-from app.services.backup.restore import PENDING_MEDIA_FILE, RESTORE_DIR, last_restore
+from app.services.backup.restore import (
+    PENDING_MEDIA_FILE,
+    RESTORE_DIR,
+    last_restore,
+    prepare,
+    sweep_uploads,
+    upload_dir,
+)
 from app.services.backup.state import MediaRestoreProgress
 
 _OLD = 1_000_000_000
@@ -250,3 +257,46 @@ def test_the_worker_exists_only_while_files_are_pending(
     ]
     assert finished[0]["status"] == "completed"
     assert (finished[0]["done"], finished[0]["total"]) == (1, 1)
+
+
+def test_the_boot_cleanup_keeps_an_uploaded_backup_until_its_files_are_copied(
+    init_db, add_video, tmp_path, install_b
+):
+    """Uploads wait in ``.horde-staging/restore/``, which the download staging
+    reaper must leave alone: the restart that applies a restore runs it before
+    the files are copied back."""
+    from app.services.temp_sweep import run_boot_cleanup
+
+    add_video(file_path="imports/a.mp4", write_file=True, file_bytes=b"A" * 3000)
+    upload = upload_dir(install_b.paths) / "upload-1.zip"
+    upload.parent.mkdir(parents=True)
+    stage(
+        backup_of_a(init_db, tmp_path, "all", archive=upload),
+        install_b,
+        delete_archive_after=True,
+    )
+    restart(install_b)
+
+    with active(install_b):
+        run_boot_cleanup()
+        sweep_uploads(install_b.paths)
+
+    assert upload.is_file()
+    _run(install_b)
+    assert (install_b.paths.downloads / "imports/a.mp4").read_bytes() == b"A" * 3000
+    assert not upload.exists()
+
+
+def test_uploads_nothing_refers_to_are_removed_at_boot(init_db, tmp_path):
+    paths = init_db["ctx"].paths
+    folder = upload_dir(paths)
+    folder.mkdir(parents=True)
+    kept = backup_of_a(init_db, tmp_path, archive=folder / "upload-kept.zip")
+    prepare(kept, None, paths=paths, delete_archive_after=True)
+    stray = folder / "upload-stray.zip"
+    stray.write_bytes(b"cut off by a crash")
+
+    sweep_uploads(paths)
+
+    assert kept.is_file()
+    assert not stray.exists()

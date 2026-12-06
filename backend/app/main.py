@@ -82,7 +82,12 @@ from .services.auth.accounts import AuthUser
 from .services.backup import media_restore
 from .services.backup import schedule as backup_schedule
 from .services.backup.archive import remove_stale_snapshots
-from .services.backup.restore import apply_pending, finish_pending, undo_swapped
+from .services.backup.restore import (
+    apply_pending,
+    finish_pending,
+    sweep_uploads,
+    undo_swapped,
+)
 from .services.channel_catalog import recover_catalog_jobs
 from .services.downloads.staging import gc_orphaned_device_dirs
 from .services.duplicate_groups import DuplicateGroupCache
@@ -209,6 +214,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     from .services.temp_sweep import run_boot_cleanup
 
     run_boot_cleanup()
+    sweep_uploads(ctx.paths)
     remove_stale_snapshots(ctx.paths.data)
     recover_ai_jobs()
     recover_catalog_jobs()

@@ -12,6 +12,9 @@ _YT_ID_IN_PATH = re.compile(r"\[([A-Za-z0-9_-]{11})\]")
 
 # Hidden per-job download staging under DOWNLOADS_DIR (never scanned or served).
 STAGING_DIR_NAME = ".horde-staging"
+# Uploaded backups waiting to be restored, under STAGING_DIR_NAME. The restore
+# owns this folder (``services/backup/restore.py``); the download reaper keeps out.
+RESTORE_UPLOAD_DIR_NAME = "restore"
 
 # Hidden folder under DOWNLOADS_DIR where deleted videos wait (``services/trash.py``).
 # The scanner, the import queue and the temp sweep never look inside.

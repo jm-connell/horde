@@ -57,7 +57,12 @@ from ...models import (
     VideoStatus,
 )
 from ..fsutil import is_within
-from ..paths import TRASH_DIR_NAME, redownload_url
+from ..paths import (
+    RESTORE_UPLOAD_DIR_NAME,
+    STAGING_DIR_NAME,
+    TRASH_DIR_NAME,
+    redownload_url,
+)
 from .archive import (
     DATA_DIRS,
     DATA_FILES,
@@ -92,7 +97,9 @@ __all__ = [
     "request_restart",
     "scan_folder",
     "start",
+    "sweep_uploads",
     "undo_swapped",
+    "upload_dir",
 ]
 
 logger = logging.getLogger(__name__)
@@ -162,6 +169,11 @@ class Prepared:
 
 def restore_dir(paths: Paths) -> Path:
     return paths.data / RESTORE_DIR
+
+
+def upload_dir(paths: Paths) -> Path:
+    """Where uploaded backups wait: on the media volume, usually the large one."""
+    return paths.downloads / STAGING_DIR_NAME / RESTORE_UPLOAD_DIR_NAME
 
 
 def _open_zip(archive: Path) -> zipfile.ZipFile:
@@ -461,6 +473,41 @@ def _sweep_staged(paths: Paths) -> None:
         if staged.is_dir() and staged != keep:
             logger.info("removing an unused restore folder %s", staged)
             _remove_tree(staged)
+
+
+def _archives_in_use(paths: Paths) -> set[Path]:
+    """The backups a prepared or started restore, or the file copy, still reads."""
+    root = restore_dir(paths)
+    used: set[Path] = set()
+    prepared = _read_prepared(paths)
+    if prepared is not None:
+        used.add(prepared.archive)
+    pending = _read_json(root / PENDING_FILE)
+    started = pending.get("prepared") if pending else None
+    if isinstance(started, dict) and isinstance(started.get("archive"), str):
+        used.add(Path(started["archive"]))
+    media = _read_json(root / PENDING_MEDIA_FILE)
+    if media and isinstance(media.get("archive"), str):
+        used.add(Path(media["archive"]))
+    return {path.resolve() for path in used}
+
+
+def sweep_uploads(paths: Paths) -> None:
+    """Remove uploaded backups that nothing reads any more (an upload cut off by
+    a crash, or one whose restore was given up). Run at startup, when no upload
+    is being written."""
+    folder = upload_dir(paths)
+    if not folder.is_dir() or folder.is_symlink():
+        return
+    keep = _archives_in_use(paths)
+    for path in folder.iterdir():
+        if not path.is_symlink() and path.resolve() in keep:
+            continue
+        logger.info("removing an unused backup upload %s", path)
+        if path.is_dir() and not path.is_symlink():
+            _remove_tree(path)
+        else:
+            path.unlink(missing_ok=True)
 
 
 def prepare(
