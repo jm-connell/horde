@@ -9,10 +9,12 @@ YouTube id, else ``video:<id>``).
 
 Removing a row removes every record of that video for the user, so it counts
 as unwatched again (watch time totals in ``user_watch_time`` stay: they are
-history of time spent, not of what is "watched"). Marking a row "don't use for
-recommendations" keeps it in the history, still counted as watched, but leaves
-it out of the taste every recommendation shelf reads (``rec_feedback`` kind
-``taste``).
+history of time spent, not of what is "watched"). That includes whether they
+watched it live (``user_live_watch``), which is not history itself: a broadcast
+watched live is listed here only once its recording is played. Marking a row
+"don't use for recommendations" keeps it in the history, still counted as
+watched, but leaves it out of the taste every recommendation shelf reads
+(``rec_feedback`` kind ``taste``).
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from sqlmodel import Session, col, delete, select
 
 from ..models import (
     RecFeedback,
+    UserLiveWatch,
     UserStreamState,
     UserVideoState,
     Video,
@@ -282,6 +285,12 @@ def remove(session: Session, user_id: int, keys: Iterable[str]) -> Removed:
             )
         )
         views = int(getattr(result, "rowcount", 0) or 0)
+        session.execute(
+            delete(UserLiveWatch).where(
+                col(UserLiveWatch.user_id) == user_id,
+                col(UserLiveWatch.yt_id).in_(list(yt_ids)),
+            )
+        )
     # Gone from the history: nothing left to leave out of the taste.
     session.execute(
         delete(RecFeedback).where(
@@ -313,12 +322,19 @@ def set_taste(
         feedback.add(session, user_id, kind="taste", key=key, label=None)
 
 
+def _watched_live(user_id: int):
+    """The broadcasts the user watched while they were live: seen as they
+    happened, so their recordings are not something to continue."""
+    return select(col(UserLiveWatch.yt_id)).where(col(UserLiveWatch.user_id) == user_id)
+
+
 def continue_streams(
     session: Session, user_id: int, *, days: int, now: datetime
 ) -> list[UserStreamState]:
     """Streams the user left part-way within the last ``days`` days, newest
     first, by the library's Continue watching rule: at least 30 seconds in and
-    not finished. Videos downloaded since follow the library's own rules."""
+    not finished. Videos downloaded since follow the library's own rules, and
+    a broadcast the user watched live is left out."""
     in_library = select(col(Video.youtube_id)).where(col(Video.youtube_id).is_not(None))
     return list(
         session.exec(
@@ -328,6 +344,7 @@ def continue_streams(
                 col(UserStreamState.position_sec) >= CONTINUE_MIN_POSITION_SEC,
                 col(UserStreamState.last_watched_at) >= now - timedelta(days=days),
                 col(UserStreamState.yt_id).not_in(in_library),
+                col(UserStreamState.yt_id).not_in(_watched_live(user_id)),
             )
             .order_by(col(UserStreamState.last_watched_at).desc())
             .limit(CONTINUE_STREAMS_MAX)
@@ -351,7 +368,8 @@ def recent_youtube(
 ) -> list[RecentView]:
     """The newest imported YouTube views of the last ``days`` days, at most
     ``CONTINUE_YOUTUBE_MAX``: videos not in the library (those follow the
-    library's own rules) and not finished as a stream in Horde since."""
+    library's own rules), not finished as a stream in Horde since and not
+    watched live in Horde."""
     last = func.max(col(YoutubeWatchEvent.watched_at)).label("last")
     in_library = select(col(Video.youtube_id)).where(col(Video.youtube_id).is_not(None))
     finished = select(col(UserStreamState.yt_id)).where(
@@ -367,6 +385,7 @@ def recent_youtube(
             col(YoutubeWatchEvent.watched_at) >= now - timedelta(days=days),
             col(YoutubeWatchEvent.yt_id).not_in(in_library),
             col(YoutubeWatchEvent.yt_id).not_in(finished),
+            col(YoutubeWatchEvent.yt_id).not_in(_watched_live(user_id)),
         )
         .group_by(col(YoutubeWatchEvent.yt_id))
         .order_by(last.desc())

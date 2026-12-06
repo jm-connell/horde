@@ -8,6 +8,11 @@ import { undismissContinueYoutube } from "./useContinueWatchingDismiss";
 export const STREAM_WATCH_MIN_SEC = 20;
 /** ...and then reports how far it got at most this often. */
 export const STREAM_WATCH_INTERVAL_MS = 30_000;
+/**
+ * Progress arrives several times a second while a video plays: a longer gap
+ * was a pause (or the page asleep), not time watched.
+ */
+const LIVE_PAUSE_MS = 5000;
 
 export interface WatchedStream {
   url: string;
@@ -15,7 +20,7 @@ export interface WatchedStream {
   channel: string | null;
   channelUrl?: string | null;
   durationSec?: number | null;
-  /** Live broadcasts are not recorded. */
+  /** A broadcast that is live has no position: only that it was watched. */
   live?: boolean;
 }
 
@@ -24,16 +29,30 @@ interface Pending {
   sec: number;
 }
 
+/** The live broadcast playing now. */
+interface LiveWatch {
+  url: string;
+  /** When it last reported progress, and how long it has played so far. */
+  at: number;
+  playedMs: number;
+}
+
 /**
  * Records how far the user got in streamed (not downloaded) videos, so
  * Recommended learns from them and leaves them out. Nothing is sent before
  * `STREAM_WATCH_MIN_SEC` (a stream opened and left says little), then at most
  * every `STREAM_WATCH_INTERVAL_MS`, on `flush` (page hidden, another stream)
  * and on `finish`.
+ *
+ * A live broadcast has no position to keep. Once it has played for
+ * `STREAM_WATCH_MIN_SEC` it is reported as watched live, so its recording is
+ * not offered in Continue watching afterwards, and again at most every
+ * `STREAM_WATCH_INTERVAL_MS` while it plays (a report that failed is made up).
  */
 export class StreamWatchReporter {
   private pending: Pending | null = null;
   private lastSentAt = -Infinity;
+  private live: LiveWatch | null = null;
 
   constructor(
     private send: (payload: StreamWatchWrite) => void,
@@ -41,7 +60,14 @@ export class StreamWatchReporter {
   ) {}
 
   report(stream: WatchedStream, sec: number): void {
-    if (stream.live) return;
+    if (stream.live) {
+      this.reportLive(stream);
+      return;
+    }
+    if (this.live) {
+      this.live = null;
+      this.lastSentAt = -Infinity;
+    }
     if (this.pending && this.pending.stream.url !== stream.url) {
       this.flush();
       this.lastSentAt = -Infinity;
@@ -52,6 +78,26 @@ export class StreamWatchReporter {
       this.now() - this.lastSentAt >= STREAM_WATCH_INTERVAL_MS
     ) {
       this.flush();
+    }
+  }
+
+  private reportLive(stream: WatchedStream): void {
+    const now = this.now();
+    if (this.live?.url !== stream.url) {
+      this.flush();
+      this.live = { url: stream.url, at: now, playedMs: 0 };
+      this.lastSentAt = -Infinity;
+      return;
+    }
+    const live = this.live;
+    if (now - live.at <= LIVE_PAUSE_MS) live.playedMs += now - live.at;
+    live.at = now;
+    if (
+      live.playedMs >= STREAM_WATCH_MIN_SEC * 1000 &&
+      now - this.lastSentAt >= STREAM_WATCH_INTERVAL_MS
+    ) {
+      this.lastSentAt = now;
+      this.send(payload(stream, 0, false));
     }
   }
 
@@ -88,6 +134,7 @@ function payload(
     duration_sec:
       stream.durationSec && stream.durationSec > 0 ? stream.durationSec : null,
     finished,
+    live: Boolean(stream.live),
   };
 }
 

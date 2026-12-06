@@ -124,3 +124,47 @@ def test_a_downloaded_or_old_stream_leaves_continue_watching(
     assert _continue_ids(client) == ["resumeme001"]
     add_video(title="Downloaded since", yt_id="resumeme001")
     assert _continue_ids(client) == []
+
+
+def test_a_broadcast_watched_live_stays_out_of_continue_watching(client, member_client):
+    # Watched while it was live: nothing to resume and no history entry.
+    _watch(client, 0, live=True)
+    assert _continue_ids(client) == []
+    assert _resume_sec(client) == 0
+    assert client.get("/api/history/watches").json()["items"] == []
+
+    # Its recording played part-way afterwards (the page loads it once the
+    # broadcast ends) is not something to continue. It still resumes.
+    _watch(client, 2640)
+    assert _continue_ids(client) == []
+    assert _resume_sec(client) == 2640
+
+    # Someone who only watched the recording is offered it as usual.
+    _watch(member_client, 2640)
+    assert _continue_ids(member_client) == ["resumeme001"]
+
+
+def test_a_live_watch_reported_twice_is_kept_once(client):
+    _watch(client, 0, live=True)
+    _watch(client, 0, live=True)
+    _watch(client, 2640)
+    assert _continue_ids(client) == []
+
+
+def test_removing_a_video_from_history_forgets_it_was_watched_live(client):
+    _watch(client, 0, live=True)
+    _watch(client, 2640)
+    resp = client.post("/api/history/watches/remove", json={"keys": ["resumeme001"]})
+    assert resp.status_code == 200, resp.text
+    # Unwatched again: a later watch of the recording counts like any other.
+    _watch(client, 2640)
+    assert _continue_ids(client) == ["resumeme001"]
+
+
+def test_a_live_watch_needs_a_youtube_video(client):
+    resp = client.post(
+        "/api/discover/history",
+        json={"url": "https://example.com/video", "position_sec": 0, "live": True},
+    )
+    assert resp.status_code == 400
+    assert resp.json()["code"] == "not_youtube_video"

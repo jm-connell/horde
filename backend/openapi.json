@@ -13089,6 +13089,11 @@
             "title": "Finished",
             "type": "boolean"
           },
+          "live": {
+            "default": false,
+            "title": "Live",
+            "type": "boolean"
+          },
           "position_sec": {
             "maximum": 604800.0,
             "minimum": 0.0,
@@ -20994,7 +20999,7 @@
     },
     "/api/discover/history": {
       "post": {
-        "description": "Note how far the user got in a video they streamed without downloading.",
+        "description": "Note how far the user got in a video they streamed without downloading,\nor (``live``) that they watched a broadcast while it was live.",
         "operationId": "record_stream_watch_api_discover_history_post",
         "requestBody": {
           "content": {

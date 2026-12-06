@@ -14,7 +14,14 @@ from sqlalchemy import select as sa_select
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
-from ...models import UserStreamState, UserVideoState, Video, as_utc, utcnow
+from ...models import (
+    UserLiveWatch,
+    UserStreamState,
+    UserVideoState,
+    Video,
+    as_utc,
+    utcnow,
+)
 from ..follows import normalize_channel_url
 from ..takeout import history as takeout_history
 from ..url_clean import youtube_video_id
@@ -90,6 +97,25 @@ def record_stream_watch(
         )
     session.refresh(row)
     return row
+
+
+def record_live_watch(session: Session, user_id: int, *, url: str) -> str:
+    """Note that ``user_id`` watched the broadcast at ``url`` while it was live.
+
+    Returns its YouTube id. Nothing else is kept of a live watch (no position,
+    no history entry): only that its recording is not something to continue.
+    """
+    yt_id = youtube_video_id(url or "")
+    if not yt_id:
+        raise NotAYoutubeVideo(url)
+    if session.get(UserLiveWatch, (user_id, yt_id)) is None:
+        session.add(UserLiveWatch(user_id=user_id, yt_id=yt_id))
+        try:
+            session.commit()
+        except IntegrityError:
+            # Another report of the same broadcast landed first (two tabs).
+            session.rollback()
+    return yt_id
 
 
 def stream_resume_position(session: Session, user_id: int, yt_id: str) -> float:

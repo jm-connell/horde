@@ -81,7 +81,9 @@ Clicking a card opens `/watch/:id` and seeks to the saved position.
 
 On the **Recommended** tab, the library's videos are followed by videos you streamed without downloading, by the same rule (at least 30 seconds in, not past 90%, inside the window; newest first, with a progress bar). Clicking one opens the stream where you left it. A stream you download since follows the library's rules instead. API: `GET /api/history/continue-streams`.
 
-After those, also on **Recommended** only, come up to five videos you watched on YouTube inside the same window, newest first, if you [imported your YouTube history](youtube-history.md) (marked **Watched on YouTube**; Takeout does not say how far one played, so any recent view counts). Downloaded videos follow the library's rules instead. Dismissing a stream or a YouTube view hides it on this device (resuming a dismissed stream brings it back). API: `GET /api/history/continue-youtube`.
+A **live broadcast you watched while it was live** stays out of the row. Horde remembers that you saw it live (once 20 seconds of it have played, for your account) and leaves its recording out of Continue watching even if it plays part-way afterwards, which happens when the page loads the recording once the broadcast ends. It still resumes where it was left when you open it, and shows in History once the recording has played. A past stream you never watched live is a video like any other and joins the row. Removing the video from [History](#removing-and-excluding) forgets that you watched it live.
+
+After those, also on **Recommended** only, come up to five videos you watched on YouTube inside the same window, newest first, if you [imported your YouTube history](youtube-history.md) (marked **Watched on YouTube**; Takeout does not say how far one played, so any recent view counts). Downloaded videos follow the library's rules instead, and a broadcast you watched live in Horde is left out. Dismissing a stream or a YouTube view hides it on this device (resuming a dismissed stream brings it back). API: `GET /api/history/continue-youtube`.
 
 ## How progress works
 

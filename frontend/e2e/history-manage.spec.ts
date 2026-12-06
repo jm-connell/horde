@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expectNoSeriousViolations } from "./axe";
 import { CSRF_HEADERS, expect, test } from "./fixtures";
+import { H264_MEDIA } from "./stream-media";
 
 /** Record a watch of a video played without downloading (cleaned up by the test). */
 async function streamWatch(page: Page, id: string, title: string) {
@@ -171,4 +172,106 @@ test("streams left part-way and YouTube views join Continue watching on Recommen
   await page.reload();
   await expect(stream).toBeVisible();
   await expect(page.getByText("Watched on the phone yesterday")).toHaveCount(0);
+});
+
+const LIVE_PLAYLIST = `#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-TARGETDURATION:2
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-MAP:URI="init.mp4"
+#EXTINF:2.0,
+seg-1.m4s
+#EXTINF:2.0,
+seg-2.m4s
+#EXTINF:2.0,
+seg-3.m4s
+#EXT-X-ENDLIST`;
+
+test("a broadcast watched live stays out of Continue watching", async ({
+  page,
+}) => {
+  const id = "livewatch01";
+  const url = `https://www.youtube.com/watch?v=${id}`;
+  await page.clock.install();
+  await page.route(/\/api\/preview\/meta\?/, (route) =>
+    route.fulfill({
+      json: {
+        id,
+        title: "On air now",
+        channel: "Stream Channel",
+        channel_url: null,
+        description: "",
+        duration: null,
+        thumbnail_url: null,
+        source_url: url,
+        library_video_id: null,
+        subtitles: [],
+        available_presets: [],
+        view_count: 10,
+        is_live: true,
+      },
+    })
+  );
+  await page.route(/\/api\/preview\/(manifest|stream|related)\?/, (route) =>
+    route.fulfill({ status: 404, json: { detail: "no media", code: "x" } })
+  );
+  await page.route(new RegExp(`/api/live/${id}/chat\\?`), (route) =>
+    route.fulfill({ status: 404, json: { detail: "no chat", code: "x" } })
+  );
+  await page.route(new RegExp(`/api/live/${id}/master\\.m3u8`), (route) =>
+    route.fulfill({
+      contentType: "application/vnd.apple.mpegurl",
+      body: LIVE_PLAYLIST,
+    })
+  );
+  await page.route(/\/(init\.mp4|seg-\d\.m4s)$/, (route) => {
+    const name = new URL(route.request().url()).pathname.split("/").pop() ?? "";
+    return route.fulfill({
+      contentType: "video/mp4",
+      body: Buffer.from(H264_MEDIA[name], "base64"),
+    });
+  });
+
+  try {
+    const noted = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/discover/history") &&
+        response.request().postDataJSON()?.live === true
+    );
+    await page.goto(`/watch?url=${encodeURIComponent(url)}`);
+    await expect(
+      page.getByRole("heading", { name: "On air now", level: 1 })
+    ).toBeVisible();
+    // The quality button lists Shaka's variant ladder, so it proves a load.
+    await expect(
+      page.getByRole("button", { name: "Auto · 144p" })
+    ).toBeVisible();
+    // The clip is 6 s long: stand in for the progress of 24 s of playback.
+    const video = page.locator("video").first();
+    for (let i = 0; i < 9; i++) {
+      await video.evaluate((v) => v.dispatchEvent(new Event("timeupdate")));
+      await page.clock.fastForward(3000);
+    }
+    await video.evaluate((v) => v.dispatchEvent(new Event("timeupdate")));
+    expect((await noted).ok()).toBe(true);
+
+    // The broadcast ended and its recording played part-way, as it does when
+    // the page loads it afterwards; so did a stream that was never live here.
+    await streamWatch(page, id, "On air now");
+    await streamWatch(page, "vodwatch001", "A finished stream");
+
+    await page.goto("/");
+    await page.getByRole("tab", { name: "Recommended", exact: true }).click();
+    await expect(
+      page
+        .locator("[data-continue-stream='vodwatch001']")
+        .getByText("A finished stream")
+    ).toBeVisible();
+    await expect(page.locator(`[data-continue-stream='${id}']`)).toHaveCount(0);
+  } finally {
+    await page.request.post("/api/history/watches/remove", {
+      headers: CSRF_HEADERS,
+      data: { keys: [id, "vodwatch001"] },
+    });
+  }
 });

@@ -190,6 +190,20 @@ def test_recent_youtube_views_join_continue_watching(
     assert body["items"][0]["url"] == _yt("recentview0")
 
 
+def test_a_youtube_view_of_a_broadcast_watched_live_is_not_continued(
+    client, session, admin_user
+):
+    _youtube(session, admin_user, "livewatch01", when=_ago(hours=1))
+    _youtube(session, admin_user, "plainview01", when=_ago(hours=2))
+    resp = client.post(
+        "/api/discover/history",
+        json={"url": _yt("livewatch01"), "position_sec": 0, "live": True},
+    )
+    assert resp.status_code == 200, resp.text
+    body = client.get("/api/history/continue-youtube").json()
+    assert [i["id"] for i in body["items"]] == ["plainview01"]
+
+
 def test_an_excluded_watch_does_not_come_back_as_a_rewatch(
     client, session, admin_user, add_video, set_watch
 ):

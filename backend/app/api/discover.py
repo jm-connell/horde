@@ -720,7 +720,17 @@ def record_stream_watch(
     ctx: AppContext = Depends(get_ctx),
     user: AuthUser = Depends(current_user),
 ):
-    """Note how far the user got in a video they streamed without downloading."""
+    """Note how far the user got in a video they streamed without downloading,
+    or (``live``) that they watched a broadcast while it was live."""
+    if payload.live:
+        # A broadcast watched live has no position to keep or time to count.
+        try:
+            yt_id = history.record_live_watch(session, user.id, url=payload.url)
+        except history.NotAYoutubeVideo as exc:
+            raise CodedHTTPException(
+                400, "Not a YouTube video URL", "not_youtube_video"
+            ) from exc
+        return StreamWatchRead(yt_id=yt_id, watched_sec=0.0, finished=False)
     # Before the state it compares with is replaced (as for a library save).
     # The History stats are a side record: a failure must not lose the watch.
     try:

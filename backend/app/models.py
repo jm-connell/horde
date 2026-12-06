@@ -926,6 +926,22 @@ class UserStreamState(SQLModel, table=True):
     finished_at: datetime | None = None
 
 
+class UserLiveWatch(SQLModel, table=True):
+    """A broadcast one user watched while it was live.
+
+    A live watch is not history: it has no position to resume, so nothing goes
+    to ``user_stream_state``. This only remembers that the user saw the
+    broadcast live, so that its recording, played afterwards, does not join
+    Continue watching (``services/watch_history.py``).
+    """
+
+    __tablename__ = "user_live_watch"
+
+    user_id: int = Field(foreign_key="users.id", primary_key=True, ondelete="CASCADE")
+    yt_id: str = Field(primary_key=True)
+    watched_at: datetime = Field(default_factory=utcnow)
+
+
 class DiscoveryVideo(SQLModel, table=True):
     """A YouTube video found outside the library and the channel catalogs.
 

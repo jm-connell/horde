@@ -1576,7 +1576,8 @@ export interface paths {
         put?: never;
         /**
          * Record Stream Watch
-         * @description Note how far the user got in a video they streamed without downloading.
+         * @description Note how far the user got in a video they streamed without downloading,
+         *     or (``live``) that they watched a broadcast while it was live.
          */
         post: operations["record_stream_watch_api_discover_history_post"];
         delete?: never;
@@ -9363,6 +9364,11 @@ export interface components {
              * @default false
              */
             finished: boolean;
+            /**
+             * Live
+             * @default false
+             */
+            live: boolean;
             /** Position Sec */
             position_sec: number;
             /** Title */

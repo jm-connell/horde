@@ -57,7 +57,84 @@ describe("StreamWatchReporter", () => {
     ]);
   });
 
-  it("records the end as finished, but never a live broadcast", () => {
+  it("notes a live broadcast once it has played a while", () => {
+    const { r, sent, tick } = reporter();
+    const live = { ...B, live: true };
+    // Where it is in the live timeline says nothing about how long it played.
+    r.report(live, 5400);
+    for (let i = 0; i < 19; i++) {
+      tick(1000);
+      r.report(live, 5401 + i);
+    }
+    expect(sent).toEqual([]);
+    tick(1000);
+    r.report(live, 5420);
+    expect(sent).toEqual([
+      expect.objectContaining({
+        url: B.url,
+        live: true,
+        position_sec: 0,
+        finished: false,
+      }),
+    ]);
+    // Again while it plays, no more often than a stream's position: a report
+    // that did not arrive is made up for.
+    for (let i = 1; i <= 30; i++) {
+      tick(1000);
+      r.report(live, 5420 + i);
+      expect(sent).toHaveLength(i < 30 ? 1 : 2);
+    }
+    r.flush();
+    r.finish(live);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("reports a stream at once after a live broadcast", () => {
+    const { r, sent, tick } = reporter();
+    const live = { ...B, live: true };
+    r.report(live, 100);
+    for (let i = 1; i <= 20; i++) {
+      tick(1000);
+      r.report(live, 100 + i);
+    }
+    expect(sent).toHaveLength(1);
+    tick(1000);
+    r.report(A, 20);
+    expect(sent.map((p) => [p.url, p.live])).toEqual([
+      [B.url, true],
+      [A.url, false],
+    ]);
+  });
+
+  it("does not count the time a live broadcast was paused or left", () => {
+    const { r, sent, tick } = reporter();
+    const live = { ...B, live: true };
+    r.report(live, 100);
+    tick(2000);
+    r.report(live, 102);
+    // Paused for a minute, then a look at another video.
+    tick(60_000);
+    r.report(live, 103);
+    r.report(A, 5);
+    tick(60_000);
+    r.report(live, 300);
+    tick(2000);
+    r.report(live, 302);
+    expect(sent).toEqual([]);
+  });
+
+  it("sends a stream's last position when a live broadcast starts", () => {
+    const { r, sent } = reporter();
+    r.report(A, 25);
+    r.report(A, 40);
+    r.report({ ...B, live: true }, 100);
+    expect(sent.map((p) => [p.url, p.position_sec])).toEqual([
+      [A.url, 25],
+      [A.url, 40],
+    ]);
+  });
+
+  it("records the end as finished, but not the end of a live broadcast", () => {
     const { r, sent } = reporter();
     r.finish(A);
     r.report({ ...B, live: true }, 300);
