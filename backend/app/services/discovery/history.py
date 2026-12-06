@@ -49,13 +49,18 @@ def record_stream_watch(
 
     ``began_live``: the playback began on the broadcast while it was live and
     went on with its recording by itself. The watch is kept all the same, but
-    marked, so Continue watching leaves it out (``watch_history``).
+    marked, so Continue watching leaves it out (``watch_history``). It never
+    replaces a watch that is not marked: that one is returned as it is.
     """
     yt_id = youtube_video_id(url or "")
     if not yt_id:
         raise NotAYoutubeVideo(url)
     now = utcnow()
     row = session.get(UserStreamState, (user_id, yt_id))
+    if began_live and row is not None and not row.began_live:
+        # Never over a watch made by opening the finished stream: that one
+        # may have been saved since the caller looked (``own_stream_watch``).
+        return row
     if row is None:
         row = UserStreamState(
             user_id=user_id, yt_id=yt_id, url=f"https://www.youtube.com/watch?v={yt_id}"

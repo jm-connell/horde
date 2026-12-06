@@ -158,3 +158,39 @@ def test_a_playback_that_began_live_does_not_replace_a_watch_of_the_recording(
     _watch(client, 45, began_live=True)
     assert _continue_ids(client) == ["resumeme001"]
     assert _resume_sec(client) == 2640
+
+
+def test_a_first_report_racing_one_that_began_live_is_not_replaced(client, monkeypatch):
+    # Two tabs report the video for the first time at once. The one left on
+    # the live broadcast reads no row yet; the one that opened the finished
+    # stream saves first, so the other's insert fails and is tried again.
+    from sqlmodel import Session
+
+    from app.context import get_engine
+    from app.services.discovery import history
+
+    user_id = client.get("/api/auth/state").json()["user"]["id"]
+    normalize = history.normalize_channel_url
+    raced: list[bool] = []
+
+    def other_tab_saves_first(channel_url: str) -> str | None:
+        if not raced:
+            raced.append(True)
+            with Session(get_engine()) as other:
+                history.record_stream_watch(
+                    other,
+                    user_id,
+                    url=URL,
+                    title=None,
+                    channel=None,
+                    channel_url=None,
+                    position_sec=2640,
+                    duration_sec=3600,
+                    finished=False,
+                )
+        return normalize(channel_url)
+
+    monkeypatch.setattr(history, "normalize_channel_url", other_tab_saves_first)
+    _watch(client, 45, began_live=True)
+    assert _continue_ids(client) == ["resumeme001"]
+    assert _resume_sec(client) == 2640
