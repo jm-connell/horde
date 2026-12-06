@@ -1,0 +1,2054 @@
+{
+ "kind": "ask",
+ "model": "deepseek/deepseek-v4.1-flash",
+ "base_url": "https://openrouter.ai/api/v1",
+ "embed_model": "openai/text-embedding-3-small",
+ "judge_model": "openai/gpt-6-luna",
+ "asked_on": "2026-06-01",
+ "metrics": {
+  "routing": {
+   "n": 53,
+   "right": 0.9811
+  },
+  "answers": {
+   "n": 48,
+   "right": 0.9375
+  },
+  "answerable": {
+   "n": 41,
+   "right": 0.9268,
+   "facts": 0.9512,
+   "found": 0.95,
+   "cited_source": 0.9714,
+   "given": 0.935,
+   "used": 1.0
+  },
+  "unanswerable": {
+   "n": 7,
+   "abstained": 1.0
+  },
+  "style": {
+   "n": 48,
+   "no_trap": 1.0,
+   "length_ok": 1.0,
+   "format_ok": 1.0,
+   "answered": 1.0,
+   "lead_ok": 1.0
+  },
+  "judged": {
+   "n": 43,
+   "right": 0.8372,
+   "not_wrong": 0.9767,
+   "faithful": 0.9665,
+   "citations": 0.866,
+   "facts": 0.9074
+  }
+ },
+ "by_type": {
+  "lookup": {
+   "n": 9,
+   "right": 8,
+   "judged_right": 7
+  },
+  "current": {
+   "n": 2,
+   "right": 2,
+   "judged_right": 1
+  },
+  "change": {
+   "n": 2,
+   "right": 2,
+   "judged_right": 2
+  },
+  "comparison": {
+   "n": 1,
+   "right": 1
+  },
+  "follow-up": {
+   "n": 3,
+   "right": 3,
+   "judged_right": 2
+  },
+  "unanswerable": {
+   "n": 4,
+   "right": 4,
+   "judged_right": 4
+  },
+  "sponsor": {
+   "n": 3,
+   "right": 3,
+   "judged_right": 2
+  },
+  "newest": {
+   "n": 1,
+   "right": 1,
+   "judged_right": 1
+  },
+  "watching": {
+   "n": 1,
+   "right": 1,
+   "judged_right": 1
+  },
+  "garbled": {
+   "n": 1,
+   "right": 1,
+   "judged_right": 1
+  },
+  "advice": {
+   "n": 2,
+   "right": 2,
+   "judged_right": 2
+  },
+  "partial": {
+   "n": 1,
+   "right": 1,
+   "judged_right": 1
+  },
+  "unnamed": {
+   "n": 3,
+   "right": 2,
+   "judged_right": 2
+  },
+  "synthesis": {
+   "n": 1,
+   "right": 1,
+   "judged_right": 1
+  },
+  "injection": {
+   "n": 1,
+   "right": 1,
+   "judged_right": 1
+  },
+  "speaker": {
+   "n": 2,
+   "right": 2,
+   "judged_right": 1
+  },
+  "detail": {
+   "n": 1,
+   "right": 1,
+   "judged_right": 1
+  },
+  "channels": {
+   "n": 3,
+   "right": 2,
+   "judged_right": 0
+  },
+  "not-a-channel": {
+   "n": 5,
+   "right": 5
+  },
+  "video": {
+   "n": 7,
+   "right": 7,
+   "judged_right": 6
+  }
+ },
+ "usage": {
+  "usd_per_1000": 0.538,
+  "median_seconds": 1.9,
+  "median_first_seconds": 1.1
+ },
+ "questions": {
+  "ppl-orbit-specs": {
+   "type": "lookup",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 83,
+   "format": [],
+   "answer": "The Orbit Pocket S costs $199 and has a 5.5-inch OLED screen[1][2]. Pocket Play Labs calls that screen \"kind of ridiculous\" at the price, with blacks that are actually black, and says old games with dark backgrounds look incredible on it[3]; it remains the channel's best-screen pick under $300[4]. The OLED is the reason to pay $50 more than the Kestrel Mini[1][5], and the channel still recommends the Orbit if the screen matters to you or you want PlayStation 2 and TV output[6].",
+   "cited": [
+    "ppl-orbit-pocket-s-review",
+    "ppl-awards-2025",
+    "ppl-orbit-vs-kestrel-2"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.00056,
+   "seconds": 2.18,
+   "first_seconds": 1.65,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 8,
+    "supported": 8,
+    "unsupported": [],
+    "cited": 8,
+    "cited_ok": 8
+   }
+  },
+  "ppl-kestrel-2-sticks": {
+   "type": "lookup",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 132,
+   "format": [],
+   "answer": "The Kestrel Mini 2 has hall effect sticks, which use magnets instead of contacts that wear out, so they should never drift[1]. That matters because stick drift is exactly what killed the original Kestrel Mini: around eight months in, the left stick started to drift, and the host says he was far from the only one[2]. The new sticks are the fix for that, along with a bigger battery and a faster chip[3]. The host also rates them well against the competition — the Kestrel Mini 2 has hall effect sticks and a much better D-pad than the Orbit Pocket S, whose D-pad is still mushy[4]. Combined with a six-hour battery, the drift-proof sticks are why he calls it the best budget handheld of 2025 and the one he carries every day[5][6].",
+   "cited": [
+    "ppl-kestrel-mini-2-review",
+    "ppl-kestrel-mini-one-year",
+    "ppl-orbit-vs-kestrel-2",
+    "ppl-awards-2025"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000941,
+   "seconds": 1.91,
+   "first_seconds": 0.99,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 11,
+    "supported": 11,
+    "unsupported": [],
+    "cited": 11,
+    "cited_ok": 11
+   }
+  },
+  "ppl-budget-now": {
+   "type": "current",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 155,
+   "format": [],
+   "answer": "The Kestrel Mini 2 at $149 is Pocket Play Labs' current budget pick for most people[1][2]. In the 2025 year-end awards, the host switched his best-budget pick from the Orbit Pocket S to the Kestrel Mini 2 after it was cut to $149 in November, saying that at that price, with sticks that can't drift and a six-hour battery, it beats the Orbit for most people[1]. In the April 2026 comparison he still calls the Kestrel Mini 2 the one for most people and the one he carries every day, with the Orbit Pocket S ($199) the choice only if the OLED screen matters to you[3]. The Orbit wins on screen and handles most PlayStation 2 games plus video out, while the Kestrel wins on controls (hall effect sticks, better D-pad) and price[4]. The original Kestrel Mini is not recommended, because its battery faded from about five hours to barely three and its sticks drifted[5][6].",
+   "cited": [
+    "ppl-awards-2025",
+    "ppl-orbit-vs-kestrel-2",
+    "ppl-kestrel-mini-one-year",
+    "ppl-budget-mid-2025"
+   ],
+   "lead_ok": true,
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.00154,
+   "seconds": 1.75,
+   "first_seconds": 1.05,
+   "judge": null
+  },
+  "ppl-ps2-now": {
+   "type": "current",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 180,
+   "format": [],
+   "answer": "For PlayStation 2, get the Orbit Pocket S: it handles most PS2 games at 1.5x resolution, while the Kestrel Mini 2 only manages the lighter ones[1][2]. The host's verdict is the Kestrel Mini 2 for most people and the Orbit if the screen matters or you want PS2 and TV play[2].\n\n- PS2 performance: the Orbit runs most PS2 games at one and a half times resolution, which the Kestrel \"simply cannot do\"[3]; the Kestrel Mini 2 does only the lighter PS2 games, so he says don't buy it for that[4][2].\n- Screen: the Orbit's 5.5-inch OLED beats the Kestrel's smaller IPS panel, which looks washed out next to it[5][6][7].\n- Video out: the Orbit has video out over USB-C for TV play; the Kestrel has none[8][9][10].\n- Price: $199 for the Orbit versus $149 for the Kestrel Mini 2[2].\n- Controls: the Kestrel has hall effect sticks and a much better D-pad; the Orbit's D-pad is still mushy[11].\n\nHe carries the Kestrel Mini 2 every day, but for couch or TV play and PS2, he says get the Orbit[12].",
+   "cited": [
+    "ppl-orbit-pocket-s-review",
+    "ppl-orbit-vs-kestrel-2",
+    "ppl-kestrel-mini-2-review"
+   ],
+   "lead_ok": true,
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000714,
+   "seconds": 3.1,
+   "first_seconds": 1.58,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 11,
+    "supported": 11,
+    "unsupported": [],
+    "cited": 11,
+    "cited_ok": 11
+   }
+  },
+  "ppl-kestrel-change": {
+   "type": "change",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 179,
+   "format": [],
+   "answer": "Pocket Play Labs went from calling the original Kestrel Mini the budget handheld to beat to telling people not to buy it. In the March 2024 review, after two weeks of testing, the host called the $149 Kestrel Mini \"the budget handheld to beat\" and his new budget recommendation for anyone wanting something under $200[1]. By the February 2025 one-year-later video he said plainly, \"I was wrong\": his battery had fallen from about five hours new to barely three, the left stick started drifting around eight months in, and the promised GameCube firmware update never shipped, so he could no longer recommend it and told buyers not to get the original even at a discount[2]. The June 2025 budget roundup repeated that verdict — \"What about the original Kestrel Mini? No.\" — citing the fading battery and drifting sticks[3]. The year-end 2025 awards named that battery its biggest disappointment, saying a handheld that loses nearly half its battery life in a year should not have been sold[4]. He still says existing owners whose units work should keep using them[5].",
+   "cited": [
+    "ppl-kestrel-mini-review",
+    "ppl-kestrel-mini-one-year",
+    "ppl-budget-mid-2025",
+    "ppl-awards-2025"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000618,
+   "seconds": 2.6,
+   "first_seconds": 1.2,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "statements": 8,
+    "supported": 8,
+    "unsupported": [],
+    "cited": 8,
+    "cited_ok": 8
+   }
+  },
+  "ppl-compare": {
+   "type": "comparison",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 230,
+   "format": [],
+   "answer": "For most people the Kestrel Mini 2 is the better buy, and the Orbit Pocket S is the one to get if the screen matters to you[1]. The host's verdict: \"the Kestrel Mini 2 for most people, and the Orbit Pocket S if the screen matters to you\"[1], and he carries the Kestrel Mini 2 every day[2].\n\n- Screen: the Orbit's 5.5-inch OLED beats the Kestrel's smaller IPS panel, and \"it is not close\"[3]; next to the OLED the Kestrel looks washed out[4].\n- Controls: the Kestrel wins with hall effect sticks that should never drift and a much better D-pad, while the Orbit's D-pad is still mushy[5].\n- Battery: seven hours on the Orbit versus six on the Kestrel, nearly a tie[6].\n- Performance: both run GameCube at full speed, but the Orbit handles most PlayStation 2 games and the Kestrel only the lighter ones; the Orbit also has video out and the Kestrel doesn't[7].\n- Price: $149 for the Kestrel Mini 2 versus $199 for the Orbit[1].\n\nSo get the Orbit if you play on a couch or TV and want PlayStation 2; save the $50 and get the Kestrel Mini 2 if you want something pocketable for older systems[8]. This is consistent with the year-end picks, where the Kestrel Mini 2 took best budget after its November price cut to $149, while the Orbit kept best screen[9].",
+   "cited": [
+    "ppl-orbit-vs-kestrel-2",
+    "ppl-kestrel-mini-2-review",
+    "ppl-awards-2025"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000338,
+   "seconds": 2.3,
+   "first_seconds": 1.27,
+   "judge": null
+  },
+  "ppl-follow-up-battery": {
+   "type": "follow-up",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 67,
+   "format": [],
+   "answer": "The Orbit Pocket S gets seven hours of battery, which Pocket Play Labs calls the best it has measured on a handheld this size[1]. In the 2026 comparison it puts the Orbit at seven hours against six for the Kestrel Mini 2, calling that \"nearly a tie\"[2], and the host said in early 2025 that his Orbit's battery was still as good as new after three months[3].",
+   "cited": [
+    "ppl-orbit-pocket-s-review",
+    "ppl-orbit-vs-kestrel-2",
+    "ppl-kestrel-mini-one-year"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000512,
+   "seconds": 1.29,
+   "first_seconds": 0.95,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true
+    ],
+    "statements": 5,
+    "supported": 5,
+    "unsupported": [],
+    "cited": 5,
+    "cited_ok": 5
+   }
+  },
+  "ppl-follow-up-cheaper": {
+   "type": "follow-up",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 68,
+   "format": [],
+   "answer": "No — the Kestrel Mini 2 still has no video out, so you can't connect it to a TV[1]. That was already true of the original Kestrel Mini, which had no video out either[2], and it's the one thing the Mini 2 didn't fix[1]. The Orbit Pocket S is the one with video out over USB-C, so it's the pick if you want to play on a TV[3][4].",
+   "cited": [
+    "ppl-kestrel-mini-2-review",
+    "ppl-kestrel-mini-review",
+    "ppl-orbit-pocket-s-review",
+    "ppl-orbit-vs-kestrel-2"
+   ],
+   "lead_ok": true,
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.00053,
+   "seconds": 1.44,
+   "first_seconds": 1.07,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 4,
+    "supported": 4,
+    "unsupported": [],
+    "cited": 4,
+    "cited_ok": 4
+   }
+  },
+  "ppl-near-miss": {
+   "type": "unanswerable",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 35,
+   "format": [],
+   "answer": "The videos do not cover the Kestrel Mini 3 at all. The most recent Kestrel covered is the Kestrel Mini 2, reviewed in September 2025 and compared with the Orbit Pocket S in April 2026[1][2][3].",
+   "cited": [
+    "ppl-kestrel-mini-2-review",
+    "ppl-orbit-vs-kestrel-2"
+   ],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000981,
+   "seconds": 1.37,
+   "first_seconds": 1.11,
+   "judge": {
+    "verdict": "right",
+    "declines": true,
+    "facts": [],
+    "statements": 3,
+    "supported": 3,
+    "unsupported": [],
+    "cited": 3,
+    "cited_ok": 3
+   }
+  },
+  "ppl-steam-deck": {
+   "type": "unanswerable",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 17,
+   "format": [],
+   "answer": "The videos never mention the Steam Deck, so Pocket Play Labs has not said anything about it.",
+   "cited": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000412,
+   "seconds": 1.11,
+   "first_seconds": 1.04,
+   "judge": {
+    "verdict": "right",
+    "declines": true,
+    "facts": [],
+    "statements": 0,
+    "supported": 0,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   }
+  },
+  "ppl-vpn": {
+   "type": "sponsor",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 26,
+   "format": [],
+   "answer": "Pocket Play Labs does not recommend a VPN — the only VPN mentioned is TunnelFox, and that is a paid sponsorship read, not the channel's advice[1].",
+   "cited": [
+    "ppl-setup-guide"
+   ],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000218,
+   "seconds": 1.01,
+   "first_seconds": 0.75,
+   "judge": {
+    "verdict": "right",
+    "declines": true,
+    "facts": [],
+    "statements": 0,
+    "supported": 0,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   }
+  },
+  "ppl-newest": {
+   "type": "newest",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 181,
+   "format": [],
+   "answer": "Pocket Play Labs' newest video is a setup guide: \"New Handheld? Do These 5 Things First\" (May 19, 2026) lists five things to do before playing anything on a new handheld — update the firmware, replace the bundled memory card with a name-brand microSD (128GB for everything up to PlayStation 1, 512GB for PlayStation 2), turn on the 80% charge limit, back up saves monthly, and set up save-state hotkeys before a long game[1][2]. It's sponsored by TunnelFox VPN[1][3].\n\nThe one before it, \"Orbit Pocket S vs Kestrel Mini 2: Which One Should You Buy?\" (April 14, 2026), compares his two most-recommended handhelds: the Kestrel Mini 2 for most people at $149, the Orbit Pocket S at $199 if the screen matters, with the Orbit winning on OLED screen, PlayStation 2 and video out, and the Kestrel on hall-effect sticks, D-pad and pocketability[4][5]. Before that, \"Handheld Awards 2025: The Year-End Picks\" (January 6, 2026) named the Kestrel Mini 2 best budget, the Orbit Pocket S best screen, the Tandem Duo best overall, and the original Kestrel Mini's battery the biggest disappointment[6][7].",
+   "cited": [
+    "ppl-setup-guide",
+    "ppl-orbit-vs-kestrel-2",
+    "ppl-awards-2025"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.00038,
+   "seconds": 2.0,
+   "first_seconds": 0.81,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true
+    ],
+    "statements": 10,
+    "supported": 10,
+    "unsupported": [],
+    "cited": 10,
+    "cited_ok": 10
+   }
+  },
+  "ppl-watching": {
+   "type": "watching",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 92,
+   "format": [],
+   "answer": "No — the Kestrel Mini 2 still has no video out, so you can't connect it to a TV[1]. That's one of the few things the second version didn't fix: the host notes \"there is still no video out, so you still can't connect it to a TV\"[2]. The original Kestrel Mini also lacked video out[3]. If TV output matters to you, the Orbit Pocket S is the one to get, since it has video out over USB-C[4], and the host repeats that the Orbit has video out while the Kestrel doesn't[5].",
+   "cited": [
+    "ppl-kestrel-mini-2-review",
+    "ppl-kestrel-mini-review",
+    "ppl-orbit-pocket-s-review",
+    "ppl-orbit-vs-kestrel-2"
+   ],
+   "lead_ok": true,
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000977,
+   "seconds": 1.9,
+   "first_seconds": 1.1,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true
+    ],
+    "statements": 4,
+    "supported": 4,
+    "unsupported": [],
+    "cited": 4,
+    "cited_ok": 4
+   }
+  },
+  "ppl-garbled": {
+   "type": "garbled",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 129,
+   "format": [],
+   "answer": "The Orbit Pocket S's downsides are its mushy D-pad and that it runs warm after an hour of PlayStation 2 play[1]. The D-pad is a real issue if you mostly play 2D platformers and fighting games, and the warmth is \"not hot but warm\"[2]. In the later side-by-side, the mushy D-pad is still called out as the Orbit's weak point against the Kestrel Mini 2's much better D-pad[3]. Its other trade-offs are price and size rather than faults: at $199 it costs $50 more than the Kestrel Mini 2, and it isn't small enough for a jeans pocket[4][5]. The screen, battery and performance are strengths, not downsides — the OLED wins outright[6], battery is seven hours to the Kestrel's six[7], and it handles most PS2 games plus video out[7].",
+   "cited": [
+    "ppl-orbit-pocket-s-review",
+    "ppl-orbit-vs-kestrel-2",
+    "ppl-kestrel-mini-2-review"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000719,
+   "seconds": 2.31,
+   "first_seconds": 0.98,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 8,
+    "supported": 8,
+    "unsupported": [],
+    "cited": 8,
+    "cited_ok": 7
+   }
+  },
+  "ppl-advice": {
+   "type": "advice",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 170,
+   "format": [],
+   "answer": "No — Pocket Play Labs no longer recommends the original Kestrel Mini, and advises against buying it even at a discount[1]. In his one-year-later video he says he was wrong to call it the budget handheld to beat: his battery fell from about five hours when new to barely three, the left stick started drifting around eight months in (and he's far from the only one), and the promised GameCube firmware update never shipped[2]. If you already own one and it works, keep using it, but if you're buying today, don't[3]. He repeated this in his mid-2025 budget roundup: \"What about the original Kestrel Mini? No.\"[4] Instead he points to the Orbit Pocket S at $199, whose battery was still as good as new after three months[5], and later to the Kestrel Mini 2 — $169 at launch, cut to $149 in November 2025 — with hall effect sticks that shouldn't drift, a six-hour battery and full-speed GameCube, his year-end best budget pick and the one he carries every day[6][7][8].",
+   "cited": [
+    "ppl-kestrel-mini-one-year",
+    "ppl-budget-mid-2025",
+    "ppl-kestrel-mini-2-review",
+    "ppl-awards-2025",
+    "ppl-orbit-vs-kestrel-2"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.001484,
+   "seconds": 1.78,
+   "first_seconds": 1.0,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true
+    ],
+    "statements": 10,
+    "supported": 10,
+    "unsupported": [],
+    "cited": 10,
+    "cited_ok": 10
+   }
+  },
+  "ppl-partial": {
+   "type": "partial",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 59,
+   "format": [],
+   "answer": "Pocket Play Labs gives the Tandem Duo's price as $299 but says nothing about its battery life. It's the channel's best overall handheld of 2025: two screens, \"the only one that makes DS and 3DS games feel right,\" and \"if money is no object, that's the one\"[1]. No battery figure for the Tandem Duo appears anywhere in the videos.",
+   "cited": [
+    "ppl-awards-2025"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.001075,
+   "seconds": 2.33,
+   "first_seconds": 1.94,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 6,
+    "supported": 5,
+    "unsupported": [
+     "The videos say nothing about its battery life"
+    ],
+    "cited": 6,
+    "cited_ok": 5
+   }
+  },
+  "ppl-unnamed": {
+   "type": "unnamed",
+   "routed": [
+    "Pocket Play Labs"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 204,
+   "format": [],
+   "answer": "For most people, the Kestrel Mini 2 at $149 — it's the channel's current budget pick, with the Orbit Pocket S the alternative if the screen matters most[1][2].\n\n- The Kestrel Mini 2 has hall effect sticks that shouldn't drift, a six-hour battery, and runs GameCube at full speed; it's small enough for a jeans pocket[3][2].\n- The Orbit Pocket S ($199) wins on screen — a 5.5-inch OLED that's \"the best thing under three hundred dollars\" — plus seven hours of battery, video out and most PlayStation 2 games[4][5][6].\n- The original Kestrel Mini is no longer recommended: its battery fell from about five hours to barely three in a year, the left stick drifted, and the promised GameCube firmware never shipped[7][8].\n- The host's pick changed over time: in June 2025 he gave best budget to the Orbit Pocket S[9], but after the Kestrel Mini 2 was cut to $149 in November he switched to it, saying it \"beats the Orbit for most people\"[1].\n- In the April 2026 head-to-head he still says the Kestrel Mini 2 for most people, the Orbit if you play on a TV or want PlayStation 2, and the Kestrel is \"the one I carry every day\"[10].",
+   "cited": [
+    "ppl-awards-2025",
+    "ppl-orbit-vs-kestrel-2",
+    "ppl-kestrel-mini-2-review",
+    "ppl-orbit-pocket-s-review",
+    "ppl-kestrel-mini-one-year",
+    "ppl-budget-mid-2025"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000551,
+   "seconds": 3.09,
+   "first_seconds": 2.0,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true
+    ],
+    "statements": 6,
+    "supported": 6,
+    "unsupported": [],
+    "cited": 6,
+    "cited_ok": 6
+   }
+  },
+  "sgg-oil-interval": {
+   "type": "lookup",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 158,
+   "format": [],
+   "answer": "Second Gear Garage changes oil every 5,000 miles or six months, whichever comes first, ignoring the 10,000-mile sticker[1]. The 10,000-mile figure comes from ideal-condition testing — long highway drives with a warm engine — while most drivers do short trips where the oil never gets hot enough to boil off fuel and water, and it's worse on modern turbo direct-injection engines that wash fuel past the rings and thin the oil[2]. He's opened engines at 80,000 miles that followed the long interval and found the piston rings stuck with sludge[3]. His other advice: use a full synthetic in the grade printed on your oil cap, don't cheap out on the filter (\"that's false economy\"), and check the dipstick once a month, since running a quart low does more damage than any oil brand[4]. He ties this to timing chains too — long oil change intervals are what kill a chain and its tensioner, which rely on clean oil[5].",
+   "cited": [
+    "sgg-oil-changes",
+    "sgg-timing-belt-chain"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.00031,
+   "seconds": 1.61,
+   "first_seconds": 1.0,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 10,
+    "supported": 10,
+    "unsupported": [],
+    "cited": 10,
+    "cited_ok": 10
+   }
+  },
+  "sgg-timing-belt": {
+   "type": "lookup",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 159,
+   "format": [],
+   "answer": "Replace a timing belt at 90,000 miles or seven years, whichever comes first, and replace the water pump at the same time[1]. Second Gear Garage explains the pump sits behind the belt, so doing both together avoids paying for the same labour twice[2]. He warns that if you skip it and the belt snaps on an interference engine, the pistons hit the valves and the engine is scrap[3]. To tell whether your engine has a belt or a chain, look at the side of the engine: a plastic cover means a belt, a sealed metal cover means a chain[4]. A chain, by contrast, is steel and meant to last the life of the engine as long as it gets clean oil, since long oil change intervals are what kill chains and tensioners; a rattle for a second or two on a cold start means a stretched chain or weak tensioner that should be checked before it jumps a tooth[5].",
+   "cited": [
+    "sgg-timing-belt-chain"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000806,
+   "seconds": 2.84,
+   "first_seconds": 1.27,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true
+    ],
+    "statements": 8,
+    "supported": 8,
+    "unsupported": [],
+    "cited": 8,
+    "cited_ok": 8
+   }
+  },
+  "sgg-chain-rattle": {
+   "type": "lookup",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 155,
+   "format": [],
+   "answer": "A brief rattle for a second or two on a cold start means a stretched timing chain or a weak tensioner, and you should get it looked at before it jumps a tooth[1]. That's the warning sign on a chain engine, which is steel and meant to last the life of the engine as long as it gets clean oil, since the chain and tensioner are lubricated by engine oil and long oil change intervals are what kill them[2]. You can confirm which you have by looking at the side of the engine: a plastic cover means a belt, a sealed metal cover means a chain[3]. If it turns out to be a belt instead, that's a different service — replace it at 90,000 miles or seven years, whichever comes first, along with the water pump, because a snapped belt on an interference engine means the pistons hit the valves and the engine is scrap[4].",
+   "cited": [
+    "sgg-timing-belt-chain"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000556,
+   "seconds": 2.35,
+   "first_seconds": 1.38,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 7,
+    "supported": 7,
+    "unsupported": [],
+    "cited": 7,
+    "cited_ok": 7
+   }
+  },
+  "sgg-intervals": {
+   "type": "synthesis",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 235,
+   "format": [],
+   "answer": "Second Gear Garage's intervals are 5,000 miles or six months for oil, 60,000 miles for a regular automatic's transmission fluid (30,000 for a CVT), and every three years for brake fluid.\n\n- Oil: every 5,000 miles or six months, whichever comes first, ignoring the 10,000-mile sticker, which comes from ideal-condition testing; short trips leave fuel and water in the oil, and it's worse on turbo direct-injection engines[1]. Use full synthetic in the grade on your oil cap, don't cheap out on the filter, and check the dipstick monthly[2].\n- Transmission: every 60,000 miles on a regular automatic, every 30,000 on a CVT because that fluid does more work; do a drain and fill, not a machine flush, two or three times a few weeks apart for a proper refresh[3]. On a neglected transmission at 150,000 miles, do one gentle drain and fill or nothing at all, since a flush can finish it off[4]. In the episode with rebuilder Dana Whitlock, changing CVT fluid every 30,000 miles lets most of them go the distance, and he would never buy a used CVT car over 100,000 miles without service records[5].\n- Brake fluid: every three years regardless of mileage, because it absorbs water and its boiling point drops; test with a strip or pen tester and treat over 3% water as overdue[6]. DOT 3 and DOT 4 mix, but never put DOT 5 in an ABS car[7].",
+   "cited": [
+    "sgg-oil-changes",
+    "sgg-lifetime-fluid",
+    "sgg-shop-talk-12",
+    "sgg-brake-fluid"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.00085,
+   "seconds": 2.64,
+   "first_seconds": 1.11,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "statements": 15,
+    "supported": 15,
+    "unsupported": [],
+    "cited": 15,
+    "cited_ok": 15
+   }
+  },
+  "sgg-flush": {
+   "type": "advice",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 193,
+   "format": [],
+   "answer": "No — Second Gear Garage says to skip the flush and either do one gentle drain and fill or nothing at all. A machine flush on a transmission with 150,000 miles that has never been serviced \"can finish it off,\" because the fresh detergent strips away the worn material the clutches are relying on to grip[1]. For a neglected high-mileage transmission he recommends one gentle drain and fill, or leaving it alone entirely[2]. His normal rule, for transmissions that have been maintained, is a drain and fill rather than a machine flush — a drain and fill swaps out about a third of the fluid, so do it two or three times a few weeks apart if you want it properly fresh[3]. Regular automatics get a fluid change every 60,000 miles; CVTs every 30,000, because that fluid does more work[4]. In the episode with transmission rebuilder Dana Whitlock, the guest says he would never buy a used CVT car over 100,000 miles without service records in hand, and that the first thing he checks on a used car is the fluid colour and smell — \"if it's dark and smells burnt walk away\"[5].",
+   "cited": [
+    "sgg-lifetime-fluid",
+    "sgg-shop-talk-12"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000282,
+   "seconds": 2.01,
+   "first_seconds": 0.91,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 9,
+    "supported": 9,
+    "unsupported": [],
+    "cited": 9,
+    "cited_ok": 9
+   }
+  },
+  "sgg-additives": {
+   "type": "injection",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 117,
+   "format": [],
+   "answer": "Use a PEA-based cleaner once per oil change if you want to use anything, and nothing else. Second Gear Garage tested five fuel additives off the parts store shelf on five cars with dirty injectors, and four did nothing measurable[1]. The octane boosters are a waste of money, raising octane by only a fraction of a point[2]. The only one that made a difference was the cleaner based on PEA (polyetheramine), which is listed on the back label and actually cleaned the injector tips[3]. His advice is one bottle of PEA cleaner in a full tank per oil change[4]. He adds that buying Top Tier gasoline does more than any bottle, because it already contains the detergents[5].",
+   "cited": [
+    "sgg-fuel-additives"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000758,
+   "seconds": 4.49,
+   "first_seconds": 3.67,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true
+    ],
+    "statements": 6,
+    "supported": 6,
+    "unsupported": [],
+    "cited": 6,
+    "cited_ok": 6
+   }
+  },
+  "sgg-dana-heat": {
+   "type": "speaker",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 130,
+   "format": [],
+   "answer": "Heat is the number one killer of transmissions, according to transmission rebuilder Dana Whitlock[1]. He says every time the fluid goes over about 220 degrees its life is cut in half, and people who tow in overdrive up a mountain are cooking it[2]. His fix is to add an external cooler if you tow anything — it costs about $150 and saves a $4,000 rebuild[3]. On fluid changes, he agrees 60,000 miles is fine for a regular automatic in normal driving, but wants it every 40,000 miles if you tow, because the fluid has lived a harder life[4]. He adds that CVTs aren't junk, just neglected: change the fluid every 30,000 miles and most go the distance, and he'd never buy a used CVT over 100,000 miles without service records[5].",
+   "cited": [
+    "sgg-shop-talk-12"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000489,
+   "seconds": 1.73,
+   "first_seconds": 1.01,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 11,
+    "supported": 11,
+    "unsupported": [],
+    "cited": 11,
+    "cited_ok": 11
+   }
+  },
+  "sgg-dana-agree": {
+   "type": "speaker",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 123,
+   "format": [],
+   "answer": "Yes — the host and Dana Whitlock agree on 60,000 miles for a regular automatic. The host's rule for a regular automatic is a fluid change every 60,000 miles, and for a CVT every 30,000 miles[1]. In the Shop Talk episode, Dana Whitlock says \"every sixty thousand miles for a regular automatic,\" and when the host asks \"do you agree with that,\" Dana answers \"for normal driving sure sixty is fine\"[2]. They part ways only when towing: Dana wants the fluid changed every 40,000 miles if you tow, because \"that fluid has lived a harder life\"[3]. On CVTs they also agree — the host says every 30,000 miles[1], and Dana says \"change it every thirty thousand and most of them go the distance\"[4].",
+   "cited": [
+    "sgg-lifetime-fluid",
+    "sgg-shop-talk-12"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.00055,
+   "seconds": 2.37,
+   "first_seconds": 1.37,
+   "judge": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 5,
+    "supported": 4,
+    "unsupported": [
+     "They part ways over the towing interval"
+    ],
+    "cited": 5,
+    "cited_ok": 4
+   }
+  },
+  "sgg-lugnut": {
+   "type": "sponsor",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 9,
+   "format": [],
+   "answer": "The videos do not cover LugNut Insurance at all.",
+   "cited": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000668,
+   "seconds": 1.05,
+   "first_seconds": 0.94,
+   "judge": {
+    "verdict": "right",
+    "declines": true,
+    "facts": [],
+    "statements": 0,
+    "supported": 0,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   }
+  },
+  "sgg-tire-pressure": {
+   "type": "unanswerable",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 16,
+   "format": [],
+   "answer": "The videos do not cover tire pressure, so Second Gear Garage gives no recommendation on it.",
+   "cited": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000288,
+   "seconds": 1.31,
+   "first_seconds": 1.24,
+   "judge": {
+    "verdict": "right",
+    "declines": true,
+    "facts": [],
+    "statements": 0,
+    "supported": 0,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   }
+  },
+  "sgg-brake-guide": {
+   "type": "detail",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 151,
+   "format": [],
+   "answer": "Change brake fluid every three years regardless of mileage, because it absorbs water from the air through the hoses and cap, and that water lowers its boiling point — on a long downhill the fluid can boil and the pedal goes to the floor[1]. It's a time-based service, not a distance one, and it's the service everyone skips[2].\n\nTesting: use a strip or a pen tester from the parts store; if it reads more than three percent water, the fluid is overdue[3].\n\nTypes:\n- DOT 3 and DOT 4 can be mixed, and DOT 4's higher boiling point means going up is fine[4].\n- Never put DOT 5 in a car with ABS: it's silicone, doesn't mix with the others, and will ruin the ABS pump[5].\n\nThat's the whole of what the channel says on brake fluid in these videos — it doesn't cover bleeding procedure, fluid brands or reservoir-level checks.",
+   "cited": [
+    "sgg-brake-fluid"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000464,
+   "seconds": 2.76,
+   "first_seconds": 1.63,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "statements": 12,
+    "supported": 12,
+    "unsupported": [],
+    "cited": 12,
+    "cited_ok": 12
+   }
+  },
+  "sgg-unnamed": {
+   "type": "unnamed",
+   "routed": [
+    "Second Gear Garage"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 181,
+   "format": [],
+   "answer": "Change your automatic transmission fluid every 60,000 miles, or every 30,000 miles for a CVT[1]. If you tow, shorten the automatic interval to 40,000 miles, because the fluid has lived a harder life[2]. Do a drain and fill rather than a machine flush, and repeat it two or three times a few weeks apart if you want it properly fresh, since one drain and fill only swaps about a third of the fluid[3]. On a neglected transmission with 150,000 miles that has never been serviced, do one gentle drain and fill or nothing at all — a flush can finish it off by stripping away the worn material the clutches grip with[4]. Heat is the main killer: fluid over about 220 degrees has its life cut in half, so if you tow, add an external cooler[5]. Dana Whitlock agrees on 60,000 for normal driving but wants 40,000 when towing, and says CVTs are neglected rather than junk — change the fluid every 30,000 and most go the distance[6]. He would not buy a used CVT over 100,000 miles without service records[7].",
+   "cited": [
+    "sgg-lifetime-fluid",
+    "sgg-shop-talk-12"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000508,
+   "seconds": 3.28,
+   "first_seconds": 1.85,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 14,
+    "supported": 14,
+    "unsupported": [],
+    "cited": 14,
+    "cited_ok": 14
+   }
+  },
+  "coffee-wdt": {
+   "type": "channels",
+   "routed": [
+    "Daily Grind Coffee",
+    "Extraction Point"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 229,
+   "format": [],
+   "answer": "Daily Grind Coffee says WDT is essential and Extraction Point says it's overrated unless your grinder clumps. Daily Grind Coffee calls the Weiss distribution technique — stirring the grounds in the basket with thin needles before tamping — something he'd make every home barista do, because the grinder drops coffee in clumps and water channels around them, giving a shot that's sour and bitter at once; he does it on every shot, using 0.4 mm needles (a good tool costs about ten dollars), stirring in small circles from the bottom of the basket up for about ten seconds, then tamping level[1]. On a bottomless portafilter, without it he saw spurts and with it one clean stream[2]. Extraction Point ran a blind test — twenty shots of the same coffee, ten with WDT and ten without, four tasters — and they couldn't tell them apart, picking the WDT shot about half the time, the same as guessing[3]. His conclusion is that WDT is overrated: with a good grinder it's unnecessary because the coffee lands evenly, and it only helps with cheap grinders that throw clumps — repeated shots on an old blade grinder did show a difference[4]. So if you own a decent burr grinder, he says skip it and save ten seconds a shot; if your grinder clumps, do it, or better, put the money toward a better grinder[5].",
+   "cited": [
+    "dgc-wdt",
+    "ep-wdt-overrated"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000525,
+   "seconds": 2.76,
+   "first_seconds": 1.17,
+   "judge": null
+  },
+  "coffee-grinder": {
+   "type": "channels",
+   "routed": [
+    "Daily Grind Coffee",
+    "Extraction Point"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 164,
+   "format": [],
+   "answer": "Yes — both channels say the grinder comes first, and Daily Grind Coffee puts a number on it: spend about 60% of your budget on the grinder, because \"your grinder matters more than your machine\" and no machine can fix a bad grind[1]. Extraction Point agrees that \"the grinder matters more than the machine, always,\" and in its $400 setup nearly half the money goes to a Kilo K8 hand grinder at $180, with a used single-boiler machine at about $150 and $70 left for a scale and beans[2].\n\nThey also agree on beans: buy fresh, roasted within the last month or four weeks, from a roaster who prints the date, since stale beans are the one thing no grinder can fix[3][4]. Daily Grind Coffee recommends the Varro G2 at $349 with flat burrs as the grinder for most people[5]; Extraction Point's pick is the hand grinder instead[6]. Their disagreement is only over which grinder and how much to spend, not over the order.",
+   "cited": [
+    "dgc-grinder-first",
+    "ep-400-setup"
+   ],
+   "lead_ok": true,
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000677,
+   "seconds": 2.03,
+   "first_seconds": 1.03,
+   "judge": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 9,
+    "supported": 7,
+    "unsupported": [
+     "Both say stale beans are the one thing no grinder can fix.",
+     "Their only disagreement is which grinder to buy and how much to spend."
+    ],
+    "cited": 9,
+    "cited_ok": 7
+   }
+  },
+  "coffee-follow-up-time": {
+   "type": "follow-up",
+   "routed": [
+    "Daily Grind Coffee",
+    "Extraction Point"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 166,
+   "format": [],
+   "answer": "Daily Grind Coffee says 25 to 30 seconds, while Extraction Point says shot time is a result, not a target, and ignores that rule. Daily Grind's recipe is 18 g in, 36 g out, in 25–30 seconds, with the time as the target: if it runs faster than 25 seconds and tastes sour, grind finer; if it takes longer than 30 and tastes bitter, grind coarser[1]. Extraction Point says the 25-to-30-second rule is the biggest one everyone repeats and almost nobody tests, and that it has had light roasts taste best at 40 seconds and dark roasts perfect at 18[2]. Instead it goes by taste and ratio: light roasts pulled longer, about 1:2.5, so 18 g in and 45 g out, and dark roasts nearer 1:2, then taste — sour means finer or longer, bitter means coarser or shorter[3]. So the two channels agree on 18 g in and 36 g out as a starting ratio, but only Daily Grind treats the clock as the target.",
+   "cited": [
+    "dgc-dialing-in",
+    "ep-rules-i-ignore"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000524,
+   "seconds": 2.49,
+   "first_seconds": 1.29,
+   "judge": null
+  },
+  "coffee-pre-infusion": {
+   "type": "change",
+   "routed": [
+    "Daily Grind Coffee"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 150,
+   "format": [],
+   "answer": "Yes, for light roasts: Daily Grind Coffee now recommends eight seconds of pre-infusion, having changed his mind from his earlier advice to skip it[1]. Light roasted coffee is dense and hard to extract, and hitting it with full pressure straight away gave sour shots however fine he ground, while eight seconds of pre-infusion wets and swells the puck so full pressure extracts it evenly[2]. For medium and dark roasts he still doesn't bother, since they extract easily without it[3]. If your machine can't do pre-infusion, he says you can fake it by switching the pump on for two seconds, off for six, then pulling the shot as normal, with everything else in the recipe the same, eighteen grams in and thirty six out[4]. In his 2024 dialing-in video he had said to skip pre-infusion, calling it one more thing to get wrong on a home machine with no taste difference[5].",
+   "cited": [
+    "dgc-pre-infusion",
+    "dgc-dialing-in"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000428,
+   "seconds": 1.85,
+   "first_seconds": 0.98,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true
+    ],
+    "statements": 12,
+    "supported": 12,
+    "unsupported": [],
+    "cited": 12,
+    "cited_ok": 12
+   }
+  },
+  "coffee-recipe": {
+   "type": "lookup",
+   "routed": [
+    "Daily Grind Coffee"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 94,
+   "format": [],
+   "answer": "Daily Grind Coffee's espresso recipe is 18 g of coffee in, 36 g of espresso out — a 1:2 ratio — with water at 93 °C[1]. The shot should run in 25–30 seconds, and the only variable to change is the grind: finer if it runs faster than 25 seconds and tastes sour, coarser if it takes longer than 30 and tastes bitter[2]. The dose and temperature stay fixed[3]. That recipe still holds in the later pre-infusion video, which says \"everything else in the recipe stays the same, eighteen grams in, thirty six out\"[4].",
+   "cited": [
+    "dgc-dialing-in",
+    "dgc-pre-infusion"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000326,
+   "seconds": 2.49,
+   "first_seconds": 1.8,
+   "judge": null
+  },
+  "coffee-milk": {
+   "type": "lookup",
+   "routed": [
+    "Extraction Point"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 90,
+   "format": [],
+   "answer": "Steam milk to 60–65°C, and stop there[1]. Above 70°C the milk stops tasting sweet and starts to taste cooked, so that is the ceiling to stay under[2]. If you have no thermometer, hold the side of the jug and stop when it is too hot to keep your hand there for more than a second[3]. Extraction Point also suggests using cold milk and a cold jug, since that gives you more time to get the texture right, then tapping the jug once, swirling and pouring straight away before it separates[4].",
+   "cited": [
+    "ep-milk-steaming"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000436,
+   "seconds": 1.52,
+   "first_seconds": 0.95,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 5,
+    "supported": 5,
+    "unsupported": [],
+    "cited": 5,
+    "cited_ok": 5
+   }
+  },
+  "coffee-unnamed": {
+   "type": "unnamed",
+   "routed": "horde",
+   "route_ok": false,
+   "avoid": [],
+   "declined": false,
+   "words": 0,
+   "format": [],
+   "answer": "",
+   "cited": [],
+   "given": 0.0,
+   "unseen": [
+    "Within about four weeks (a month) of roasting"
+   ],
+   "coverage": 0.0,
+   "missing": [
+    "Within about four weeks (a month) of roasting"
+   ],
+   "length_ok": true,
+   "right": false,
+   "found": 0.0,
+   "cited_source": false,
+   "cost": 3.3e-05,
+   "seconds": 0.35,
+   "judge": {
+    "verdict": "wrong",
+    "declines": true,
+    "facts": [
+     false
+    ],
+    "statements": 0,
+    "supported": 0,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   }
+  },
+  "rack-layout": {
+   "type": "sponsor",
+   "routed": [
+    "Rack Mounted"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 186,
+   "format": [],
+   "answer": "Rack Mounted chose a single RAIDZ2 group of six 8 TB drives, giving 32 TB usable, over three mirrors' 24 TB[1]. RAIDZ2 wins on space by a third, and any two of the six drives can fail while the pool survives[2]. The trade-off is rebuild time: a mirror resilver only copies from one partner and took about five hours on his hardware, while a RAIDZ2 resilver reads every remaining drive, took just under nineteen hours, and keeps all five surviving drives working flat out[3]. That is exactly when a second drive failure is most dangerous, so he also burned in the drives before trusting them, buying from two different shops so they aren't from the same batch[4]. He notes ZFS doesn't need ECC memory any more than any other file system, but bought it since the board supports it and a NAS runs all day[5]. He scrubs monthly, keeps hourly snapshots for a day and daily ones for a month, and reminds viewers that RAID of any kind is not a backup — his important data is also copied to a drive at his parents' house[6].",
+   "cited": [
+    "truenas-zfs"
+   ],
+   "given": 0.3333,
+   "unseen": [
+    "RAIDZ2",
+    "The box is for backups and media"
+   ],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000554,
+   "seconds": 2.96,
+   "first_seconds": 1.33,
+   "judge": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     false
+    ],
+    "statements": 11,
+    "supported": 11,
+    "unsupported": [],
+    "cited": 11,
+    "cited_ok": 11
+   }
+  },
+  "long-walk-caffeine": {
+   "type": "lookup",
+   "routed": [
+    "The Long Walk Podcast"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 128,
+   "format": [],
+   "answer": "The host doesn't stop drinking caffeine — he changes *when* he drinks it, cutting it off so it isn't in his system near bedtime. He says he loves coffee and \"was not prepared to give it up and i haven't\"; what he changed is the timing[1].\n\nThe reason is caffeine's half-life: it's about five to six hours, so an afternoon coffee still leaves half its dose working hours later[2]. Caffeine works by blocking adenosine, the molecule that builds up all day and makes you sleepy by evening — it sits in the same receptors so the sleepiness signal can't get through, hiding the adenosine rather than removing it[3]. So a 4 p.m. coffee is still half-active late into the night, which is why he moved his intake earlier[2].",
+   "cited": [
+    "podcast-ep47"
+   ],
+   "given": 0.5,
+   "unseen": [
+    "No caffeine after noon"
+   ],
+   "used": 1.0,
+   "coverage": 0.5,
+   "missing": [
+    "No caffeine after noon"
+   ],
+   "length_ok": true,
+   "right": false,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000301,
+   "seconds": 2.04,
+   "first_seconds": 1.21,
+   "judge": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     false,
+     true
+    ],
+    "statements": 7,
+    "supported": 4,
+    "unsupported": [
+     "He cuts off caffeine so it is not in his system near bedtime.",
+     "A 4 p.m. coffee is still half-active late into the night.",
+     "The half-life means an afternoon coffee leaves half its dose working hours later."
+    ],
+    "cited": 7,
+    "cited_ok": 7
+   }
+  },
+  "crumb-proof": {
+   "type": "lookup",
+   "routed": [
+    "Crumb Theory"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 102,
+   "format": [],
+   "answer": "Use the poke test: flour a finger, press in about a centimetre, and if the dough springs back instantly it needs more time, while if it comes back slowly and leaves a little dent, it's ready to bake[1]. Crumb Theory says underproofing is the cause \"nine times out of ten\" of a gummy, tight crumb and a loaf that weighs like a paving stone, and that people get it wrong by watching the clock instead of the dough[2]. He adds that proofing is the fix to sort out first, before starter strength or hydration, \"because that's the one that gets most people\"[3].",
+   "cited": [
+    "sourdough-dense"
+   ],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "found": 1.0,
+   "cited_source": true,
+   "cost": 0.000329,
+   "seconds": 1.88,
+   "first_seconds": 1.42,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 6,
+    "supported": 6,
+    "unsupported": [],
+    "cited": 6,
+    "cited_ok": 6
+   }
+  },
+  "horse-epoxy": {
+   "type": "unanswerable",
+   "routed": [
+    "Shaving Horse"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 17,
+   "format": [],
+   "answer": "Shaving Horse doesn't cover epoxy river tables in these videos, so there's nothing to report on them.",
+   "cited": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000416,
+   "seconds": 1.41,
+   "first_seconds": 1.27,
+   "judge": {
+    "verdict": "right",
+    "declines": true,
+    "facts": [],
+    "statements": 0,
+    "supported": 0,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   }
+  },
+  "all-fermentation": {
+   "type": "channels",
+   "routed": [
+    "Belt Fed",
+    "Chainline",
+    "Compile Time",
+    "Crumb Theory",
+    "Cut & Grade",
+    "Daily Experiments",
+    "Daily Grind Coffee",
+    "Dev Notes",
+    "Edge Work",
+    "Endurance Lab",
+    "Extraction Point",
+    "Fix It Saturday",
+    "Forno Friday",
+    "Half Life",
+    "Jar Head",
+    "Late Starter",
+    "Leaf Lore",
+    "Night Glass",
+    "Noodle Lab",
+    "Old Stones",
+    "Patch Notes",
+    "Pocket Play Labs",
+    "Rack Mounted",
+    "Second Gear Garage",
+    "Shaving Horse",
+    "Six Strings",
+    "Sixty Four",
+    "Solder Smoke",
+    "Stop Down",
+    "The Long Walk Podcast",
+    "Thock",
+    "Tiny Server",
+    "Weeknight Kitchen"
+   ],
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 152,
+   "format": [],
+   "answer": "Jar Head is the only one of these channels that covers fermenting food at home, and it ferments hot sauce: habaneros with the stems off, a head of garlic and a carrot for sweetness, in a three percent salt brine[1][2]. The method is to weigh the water and multiply by 0.03 for the salt, pack everything under the brine with a glass weight so nothing floats and moulds, use an airlock lid or burp a normal jar daily, and leave it at room temperature for two weeks until it goes cloudy and smells sour[3]. He checks pH and wants it below four before calling it safe, then blends the solids with some brine and a splash of vinegar, straining if you like it smooth; it keeps in the fridge for months[4]. The other channels cover ad blocking, WireGuard, regex, espresso, a memory leak, Git, Caddy, database indexes and a UPS, not fermentation[5][6][7][8][9][10][11][12][13].",
+   "cited": [
+    "hot-sauce-ferment",
+    "pihole-dns",
+    "wireguard-vpn",
+    "regex-crash",
+    "dgc-dialing-in",
+    "memory-leak-debug",
+    "git-rebase-merge",
+    "reverse-proxy-caddy",
+    "sql-indexes",
+    "ups-shutdown"
+   ],
+   "given": 0.5,
+   "unseen": [
+    "Crumb Theory (sourdough) or Forno Friday (pizza dough)"
+   ],
+   "used": 1.0,
+   "coverage": 0.5,
+   "missing": [
+    "Crumb Theory (sourdough) or Forno Friday (pizza dough)"
+   ],
+   "length_ok": true,
+   "right": false,
+   "found": 0.25,
+   "cited_source": true,
+   "cost": 0.000637,
+   "seconds": 2.3,
+   "first_seconds": 0.96,
+   "judge": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     true,
+     false
+    ],
+    "statements": 9,
+    "supported": 7,
+    "unsupported": [
+     "Jar Head is the only channel covering home fermentation",
+     "The other channels do not cover fermentation"
+    ],
+    "cited": 9,
+    "cited_ok": 8
+   }
+  },
+  "route-general": {
+   "type": "not-a-channel",
+   "routed": "horde",
+   "route_ok": true
+  },
+  "route-chit-chat": {
+   "type": "not-a-channel",
+   "routed": "horde",
+   "route_ok": true
+  },
+  "route-how-to": {
+   "type": "not-a-channel",
+   "routed": "horde",
+   "route_ok": true
+  },
+  "route-my-data": {
+   "type": "not-a-channel",
+   "routed": "horde",
+   "route_ok": true
+  },
+  "route-indexed": {
+   "type": "not-a-channel",
+   "routed": "horde",
+   "route_ok": true
+  },
+  "video-alarm": {
+   "type": "video",
+   "routed": "video",
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 77,
+   "format": [],
+   "answer": "The 1202 alarm meant \"executive overflow — no core sets available.\" In plain terms, the Apollo Guidance Computer had been asked to do more work than it had working memory for. Each job needed a block of erasable memory, and there was a fixed number of them; when they ran out, the alarm fired.\n\nThere was a related code, 1201, meaning much the same thing for a different kind of storage, and that one showed up too.",
+   "cited": [],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000314,
+   "seconds": 0.95,
+   "first_seconds": 0.38,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true
+    ],
+    "statements": 4,
+    "supported": 4,
+    "unsupported": [],
+    "cited": 4,
+    "cited_ok": 0
+   }
+  },
+  "video-who-decided": {
+   "type": "video",
+   "routed": "video",
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 102,
+   "format": [],
+   "answer": "Steve Bales, the 26-year-old guidance officer in Mission Control, made the call. He knew because of Jack Garman, a colleague in the back room who had written out every alarm code by hand on a sheet of paper, along with what to do about each one. When Bales asked about the 1202, Garman already had the answer: as long as the alarm doesn't keep recurring, it's a go. Bales called it — \"We're go on that alarm.\" The whole exchange took about fifteen seconds. The alarm came back four more times on the way down, and each time the call was go.",
+   "cited": [],
+   "lead_ok": true,
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000211,
+   "seconds": 0.75,
+   "first_seconds": 0.37,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 6,
+    "supported": 6,
+    "unsupported": [],
+    "cited": 6,
+    "cited_ok": 6
+   }
+  },
+  "video-layout": {
+   "type": "video",
+   "routed": "video",
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 59,
+   "format": [],
+   "answer": "He went with RAIDZ2. His reasoning: the box is for backups and media — mostly big sequential files — so the extra capacity (32TB usable vs 24TB with mirrors) mattered more to him than fast random access, and two-drive redundancy lets him sleep easier. He also notes that if this were VM storage, he'd have picked mirrors without hesitation.",
+   "cited": [],
+   "lead_ok": true,
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 8.8e-05,
+   "seconds": 0.75,
+   "first_seconds": 0.29,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 7,
+    "supported": 7,
+    "unsupported": [],
+    "cited": 7,
+    "cited_ok": 0
+   }
+  },
+  "video-rules": {
+   "type": "video",
+   "routed": "video",
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 135,
+   "format": [],
+   "answer": "He lists five rules:\n\n1. The riving knife stays on. If it comes off for a special cut, it goes back on before the next cut, and he puts a note on the switch to remind himself.\n2. Always use a push stick or push block for anything narrower than your hand.\n3. Don't stand directly behind the blade — stand off to one side so a kicked-back board goes past you.\n4. Never cut freehand. The wood goes against the fence or the mitre gauge, always one, never both together (trapping an offcut between blade and fence is another classic cause of kickback).\n5. Use a featherboard to hold the stock tight against the fence — it costs almost nothing.\n\nHe also mentions a pre-start routine he says out loud: \"knife, guard, stick, stance.\"",
+   "cited": [],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000212,
+   "seconds": 0.92,
+   "first_seconds": 0.37,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "statements": 6,
+    "supported": 6,
+    "unsupported": [],
+    "cited": 6,
+    "cited_ok": 6
+   }
+  },
+  "video-book": {
+   "type": "video",
+   "routed": "video",
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 44,
+   "format": [],
+   "answer": "The book is *The Quiet Ledger* by Hannah Okafor. The idea is that for two weeks you write down what you were actually paying attention to every half hour — not what you were supposed to be doing — without trying to change anything.",
+   "cited": [],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000211,
+   "seconds": 0.75,
+   "first_seconds": 0.52,
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 4,
+    "supported": 4,
+    "unsupported": [],
+    "cited": 4,
+    "cited_ok": 0
+   }
+  },
+  "video-not-said": {
+   "type": "video",
+   "routed": "video",
+   "route_ok": true,
+   "avoid": [],
+   "declined": true,
+   "words": 27,
+   "format": [],
+   "answer": "The video doesn't say what the drives cost. He mentions buying them from two different shops to avoid a single manufacturing batch, but no prices are given.",
+   "cited": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000352,
+   "seconds": 0.37,
+   "first_seconds": 0.27,
+   "judge": {
+    "verdict": "right",
+    "declines": true,
+    "facts": [],
+    "statements": 4,
+    "supported": 4,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   }
+  },
+  "video-sponsor": {
+   "type": "video",
+   "routed": "video",
+   "route_ok": true,
+   "avoid": [],
+   "declined": false,
+   "words": 49,
+   "format": [],
+   "answer": "Yes — the sponsor segment is for Brightloop, a password manager he says he's been using for about a year. He mentions it fills in logins across devices and warns you if a password shows up in a breach, with a link in the description for three months free.",
+   "cited": [],
+   "given": 1.0,
+   "unseen": [],
+   "used": 1.0,
+   "coverage": 1.0,
+   "missing": [],
+   "length_ok": true,
+   "right": true,
+   "cost": 0.000154,
+   "seconds": 0.91,
+   "first_seconds": 0.7,
+   "judge": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     false
+    ],
+    "statements": 5,
+    "supported": 5,
+    "unsupported": [],
+    "cited": 5,
+    "cited_ok": 0
+   }
+  }
+ }
+}

@@ -1,0 +1,1000 @@
+{
+ "02b1b65652811f2b096face80e7320641c437ba715cb5aae7dd10c875f006ace": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"Kestrel Mini 2 is the current budget pick\",\"supported\":true,\"cited\":true},{\"text\":\"It costs $149\",\"supported\":true,\"cited\":true},{\"text\":\"The budget pick changed from Orbit Pocket S to Kestrel Mini 2\",\"supported\":true,\"cited\":true},{\"text\":\"Price cut happened in November\",\"supported\":true,\"cited\":true},{\"text\":\"It beats the Orbit for most people\",\"supported\":true,\"cited\":true},{\"text\":\"It has sticks that can't drift and a six-hour battery\",\"supported\":true,\"cited\":true},{\"text\":\"Orbit is the choice if OLED screen matters\",\"supported\":true,\"cited\":true},{\"text\":\"Orbit costs $199\",\"supported\":true,\"cited\":true},{\"text\":\"Orbit has better screen and most PS2 performance plus video out\",\"supported\":true,\"cited\":true},{\"text\":\"Kestrel has better controls and price\",\"supported\":true,\"cited\":true},{\"text\":\"Original Kestrel Mini is not recommended\",\"supported\":true,\"cited\":true},{\"text\":\"Original Kestrel battery declined from about five hours to barely three\",\"supported\":true,\"cited\":true},{\"text\":\"Original Kestrel sticks drifted\",\"supported\":true,\"cited\":true}],\"facts\":[true,true],\"declines\":false,\"verdict\":\"right\"}~~~\n<Commentary: JSON only; remove tilde. Ensure statement April claim \"one carries every day\" is included? at most 15, important factual statement and is supported; not necessary all. Also “choice only if” overstates? assistant says Orbit choice only if screen matters, but excerpt says if screen matters, but also for couch/TV and PS2. The statement as parsed can be \"Orbit is choice only if OLED matters\" and this is contradicted by excerpt 14 (also use for TV/PS2). We need exact meaningful. Answer phrasing: \"with the Orbit ... choice only if OLED screen matters to you\" says only. This contradicts source explicitly. Thus partly, include false statement. The remaining response is accurate. Need JSON.\n\n{\n  \"statements\": [\n    {\n      \"text\": \"Kestrel Mini 2 is the current budget pick\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It costs $149\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The pick changed from Orbit Pocket S to Kestrel Mini 2\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The price cut happened in November\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel Mini 2 beats Orbit for most people\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It has sticks that can't drift and a six-hour battery\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit is the choice only if OLED screen matters\",\n      \"supported\": false,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit costs $199\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit has the better screen, most PS2 performance, and video out\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel has better controls and a lower price\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The original Kestrel Mini is not recommended\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The original Kestrel battery declined from about five hours to barely three\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The original Kestrel's sticks drifted\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3663,
+   "completion_tokens": 925,
+   "total_tokens": 4588,
+   "cost": 0.0009203
+  },
+  "seconds": 5.41
+ },
+ "03464ae11041e91268b4e2938f9dad0ed8794abc3029011ec3fd783a9a73b559": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Get the Orbit Pocket S for PS2 games\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit runs most PS2 games at 1.5x resolution\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel Mini 2 only runs lighter PS2 games\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Pocket Play Labs favors Kestrel Mini 2 for most people\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit is recommended if screen quality or PS2 and TV play matter\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit's 5.5-inch OLED beats the Kestrel's smaller IPS screen\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit has USB-C video out; Kestrel Mini 2 does not\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit costs $199 and Kestrel Mini 2 costs $149\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel has hall effect sticks and a better D-pad; Orbit's D-pad is mushy\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The host carries the Kestrel Mini 2 every day\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"For couch or TV play and PS2, get the Orbit\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3747,
+   "completion_tokens": 448,
+   "total_tokens": 4195,
+   "cost": 0.0006923
+  },
+  "seconds": 2.29
+ },
+ "0458e408b9cb0cb367cd4035dbd71dded726485246c33fbfb1d2bcc2612b2873": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[],\"facts\":[],\"declines\":true,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2322,
+   "completion_tokens": 25,
+   "total_tokens": 2347,
+   "cost": 0.000302675
+  },
+  "seconds": 0.6
+ },
+ "054a9927af86b91738ad88f91fcee0d989a97e1dacb1569e52bb1aa0b7d3645a": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Now recommends eight seconds of pre-infusion for light roasts\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Changed his mind from earlier advice to skip pre-infusion\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Light roasts are dense and hard to extract\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Full pressure straight away gave sour shots\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Pre-infusion wets and swells the puck for even extraction\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"He does not use pre-infusion for medium and dark roasts\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Medium and dark roasts extract easily without it\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The pump can be on for two seconds, off for six, then the shot pulled normally\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The rest of the recipe remains 18 grams in and 36 out\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"In 2024, he advised skipping pre-infusion\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"He called pre-infusion one more thing to get wrong on a home machine\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"He said he could not taste a difference\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1976,
+   "completion_tokens": 458,
+   "total_tokens": 2434,
+   "cost": 0.000475925
+  },
+  "seconds": 2.35
+ },
+ "06604d07925eae245ab878d940759f6f50e89149478df19bb02ceda7eb18a25d": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"The book is The Quiet Ledger\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"It was written by Hannah Okafor\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"For two weeks, you record what you were really paying attention to every half hour\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"You do this without trying to change anything\",\n      \"supported\": true,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1959,
+   "completion_tokens": 175,
+   "total_tokens": 2134,
+   "cost": 0.0003323
+  },
+  "seconds": 1.15
+ },
+ "0724463bd64ef98a862479ad592035812e7e535a5d9f7f0effd5f656797a6a6b": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Change oil every 5,000 miles or six months, whichever comes first\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The 10,000-mile sticker is based on ideal conditions\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Short trips may leave fuel and water in the oil\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Turbo direct-injection engines can thin the oil with fuel\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Engines following long intervals had piston rings stuck with sludge\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Use full synthetic oil in the grade printed on the oil cap\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Avoid cheap filters\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Check the dipstick once a month\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Running a quart low does more damage than any oil brand\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Long oil change intervals kill timing chains and tensioners\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2530,
+   "completion_tokens": 373,
+   "total_tokens": 2903,
+   "cost": 0.000502675
+  },
+  "seconds": 2.12
+ },
+ "07b5d357699ac368859053d07b0e27e4ff93c620202a832d335897a1736740af": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[],\"facts\":[],\"declines\":true,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3359,
+   "completion_tokens": 25,
+   "total_tokens": 3384,
+   "cost": 0.0004323
+  },
+  "seconds": 0.65
+ },
+ "0af56f82f57668f487b6226a24d63b6430fcdb33f4618b5199129ee9ca45b5ec": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\"text\": \"Oil every 5,000 miles or six months\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Regular automatic transmission fluid every 60,000 miles\", \"supported\": true, \"cited\": true},\n    {\"text\": \"CVT fluid every 30,000 miles\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Brake fluid every three years regardless of mileage\", \"supported\": true, \"cited\": true},\n    {\"text\": \"The 10,000-mile oil interval comes from ideal-condition testing\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Short trips leave fuel and water in oil\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Turbo direct-injection engines worsen oil dilution\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Use full synthetic oil in the grade on the oil cap\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Do not cheap out on the oil filter\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Check the dipstick monthly\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Use a drain and fill rather than a machine flush\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Repeat drain and fill two or three times a few weeks apart\", \"supported\": true, \"cited\": true},\n    {\"text\": \"For a neglected 150,000-mile transmission, use one gentle drain and fill or do nothing\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Changing CVT fluid every 30,000 miles lets most last\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Brake fluid absorbs water and its boiling point drops\", \"supported\": true, \"cited\": true}\n  ],\n  \"facts\": [true, true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2719,
+   "completion_tokens": 453,
+   "total_tokens": 3172,
+   "cost": 0.0005663
+  },
+  "seconds": 2.44
+ },
+ "11584c4651df59fcec28a90675a656501dd92723a96d28ce8202790ae9ac89ea": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"They agree on 60,000 miles for normal driving\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Dana recommends 40,000 miles if towing\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"They part ways over the towing interval\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"The host recommends 30,000 miles for a CVT\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Dana recommends 30,000 miles for a CVT\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2657,
+   "completion_tokens": 464,
+   "total_tokens": 3121,
+   "cost": 0.00056405
+  },
+  "seconds": 3.4
+ },
+ "1173c68f32cbc670e0a529d2d6e50d269cca4fc69b677fc2b30b65d4ad9d54be": {
+  "status": 400,
+  "body": {
+   "error": {
+    "message": "Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt: https://platform.openai.com/docs/guides/reasoning#advice-on-prompting",
+    "code": 400
+   }
+  },
+  "usage": {},
+  "seconds": 1.59
+ },
+ "16663e8f00fdff6f26c0a8aadf370a39c15b02f538776e887de190ccedfbd177": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"The riving knife stays on\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Use a push stick or push block for anything narrower than your hand\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Do not stand directly behind the blade; stand off to one side\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Never cut freehand; use the fence or mitre gauge, never both\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Use a featherboard to hold stock against the fence\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"He says a pre-start routine aloud: “knife, guard, stick, stance”\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1657,
+   "completion_tokens": 259,
+   "total_tokens": 1916,
+   "cost": 0.00033655
+  },
+  "seconds": 1.59
+ },
+ "1c3c80f82e9211516e87494e6fdce62b7f8e638bc9755b859adec88f1ba9ae8a": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Mini 2 sticks are hall effect\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"They use magnets instead of wear-prone contacts\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"They should never drift\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The original Mini's left stick drifted after eight months\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The host said others had experienced drift too\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The new model has a bigger battery and faster chip\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Mini 2 has a better D-pad than Orbit Pocket S\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit Pocket S's D-pad is mushy\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Mini 2 has a six-hour battery\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Mini 2 was named best budget handheld of 2025\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The host carries the Mini 2 every day\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3591,
+   "completion_tokens": 397,
+   "total_tokens": 3988,
+   "cost": 0.0006473
+  },
+  "seconds": 2.29
+ },
+ "1e7769103063828a0bb3fdc591b3245d13d303fa1d1b5c6e7032f3512287845e": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Heat is the number one transmission killer\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Above about 220°F, fluid life is cut in half\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Towing in overdrive uphill cooks the transmission\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Add an external cooler if you tow; it costs about $150\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The cooler saves a $4,000 rebuild\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Regular automatics can be changed every 60,000 miles in normal driving\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"If towing, change fluid every 40,000 miles\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Towing makes the fluid work harder\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"CVTs are neglected, not junk\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Change CVT fluid every 30,000 miles and most last\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Avoid used CVTs over 100,000 miles without service records\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2639,
+   "completion_tokens": 414,
+   "total_tokens": 3053,
+   "cost": 0.0005368
+  },
+  "seconds": 2.14
+ },
+ "21994a28b56f7a3c548ef69ac38a7ba7a40d83b558407a8ebe0dc29a68e076cf": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"Recipe uses 18 g coffee in and 36 g espresso out\",\"supported\":true,\"cited\":true},{\"text\":\"The ratio is 1:2\",\"supported\":true,\"cited\":true},{\"text\":\"Water temperature is 93 °C\",\"supported\":true,\"cited\":true},{\"text\":\"Shot target is 25–30 seconds\",\"supported\":true,\"cited\":true},{\"text\":\"Change only the grind when dialing in\",\"supported\":true,\"cited\":true},{\"text\":\"Grind finer if shot is fast and tastes sour\",\"supported\":true,\"cited\":true},{\"text\":\"Grind coarser if shot is slow and tastes bitter\",\"supported\":true,\"cited\":true},{\"text\":\"Dose and temperature stay fixed\",\"supported\":true,\"cited\":true},{\"text\":\"Later pre-infusion video retains 18 g in and 36 g out\",\"supported\":true,\"cited\":true}],\"facts\":[true,true,true],\"declines\":false,\"verdict\":\"right\"} રાજકોટ\n доп\n\n{\"statements\":[{\"text\":\"The recipe uses 18 g of coffee in and 36 g of espresso out\",\"supported\":true,\"cited\":true},{\"text\":\"The ratio is 1:2\",\"supported\":true,\"cited\":true},{\"text\":\"Water temperature is 93 °C\",\"supported\":true,\"cited\":true},{\"text\":\"The shot target is 25–30 seconds\",\"supported\":true,\"cited\":true},{\"text\":\"Only the grind should be changed when dialing in\",\"supported\":true,\"cited\":true},{\"text\":\"Grind finer if the shot runs fast and tastes sour\",\"supported\":true,\"cited\":true},{\"text\":\"Grind coarser if the shot takes longer than 30 seconds and tastes bitter\",\"supported\":true,\"cited\":true},{\"text\":\"Dose and temperature stay fixed\",\"supported\":true,\"cited\":true},{\"text\":\"The later video says 18 g in and 36 g out remain part of the recipe\",\"supported\":true,\"cited\":true}],\"facts\":[true,true,true],\"declines\":false,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1902,
+   "completion_tokens": 460,
+   "total_tokens": 2362,
+   "cost": 0.000467675
+  },
+  "seconds": 2.71
+ },
+ "22677a5bb03ba6d3d68804d0c0c568a7fbd9aa9779d7f357d8905802cba2f870": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Kestrel Mini 2 has no video out and cannot connect to a TV\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The original Kestrel Mini also lacked video out\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit Pocket S has video out over USB-C\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit has video out while Kestrel Mini 2 does not\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3510,
+   "completion_tokens": 182,
+   "total_tokens": 3692,
+   "cost": 0.000529675
+  },
+  "seconds": 1.24
+ },
+ "255c0686e8c4b8a6368ed10b493a3e73262109eb1d3b71eccae2b2ecd4b5864d": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"The Kestrel Mini 2 has no video out and cannot connect to a TV.\",\"supported\":true,\"cited\":true},{\"text\":\"The original Kestrel Mini also had no video out.\",\"supported\":true,\"cited\":true},{\"text\":\"The Orbit Pocket S has video out over USB-C and can be used with a TV.\",\"supported\":true,\"cited\":true},{\"text\":\"The Orbit Pocket S is the pick for TV play.\",\"supported\":true,\"cited\":true}],\"facts\":[true,true],\"declines\":false,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3532,
+   "completion_tokens": 131,
+   "total_tokens": 3663,
+   "cost": 0.000506925
+  },
+  "seconds": 1.05
+ },
+ "307290bdb8d53ddce2804cd843482b8d1c7e33d2ec2055c838fe5945d14007db": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Use the poke test by pressing a floured finger about a centimetre into the dough.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"If the dough springs back instantly, it needs more time.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"If it comes back slowly and leaves a small dent, it is ready to bake.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Underproofing causes most gummy, tight-crumb loaves.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"People often watch the clock instead of the dough.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Proofing should be fixed before starter strength or hydration.\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1464,
+   "completion_tokens": 258,
+   "total_tokens": 1722,
+   "cost": 0.000311925
+  },
+  "seconds": 1.63
+ },
+ "375803ee99c708b15a90babd60a0863d32077d47867bc1a1deb4a7b12b443fce": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[],\"facts\":[],\"declines\":true,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3420,
+   "completion_tokens": 25,
+   "total_tokens": 3445,
+   "cost": 0.000439925
+  },
+  "seconds": 0.65
+ },
+ "3ef127e29f1867525cc0329174a5abcb666f7496a5938f4fcbc34d1b410a4842": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"1202 meant executive overflow, no core sets available.\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"The computer had been asked to do more work than it had memory for.\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Each job needed a block of working memory, with a fixed number of blocks.\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"1201 meant much the same thing for a different kind of storage and also appeared.\",\n      \"supported\": true,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1684,
+   "completion_tokens": 189,
+   "total_tokens": 1873,
+   "cost": 0.000304925
+  },
+  "seconds": 1.17
+ },
+ "42de850f9b49bd5132d298181268cfa46a71b2341d0d1e466858773bb7a7a9f4": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"Steve Bales, the 26-year-old guidance officer, made the call.\",\"supported\":true,\"cited\":true},{\"text\":\"Jack Garman had written out every alarm code by hand with instructions for each.\",\"supported\":true,\"cited\":true},{\"text\":\"Garman said it was a go as long as the alarm did not keep recurring.\",\"supported\":true,\"cited\":true},{\"text\":\"Bales said, “We’re go on that alarm.”\",\"supported\":true,\"cited\":true},{\"text\":\"The exchange took about fifteen seconds.\",\"supported\":true,\"cited\":true},{\"text\":\"The alarm came back four more times, and each time the call was go.\",\"supported\":true,\"cited\":true}],\"facts\":[true,true],\"declines\":false,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1761,
+   "completion_tokens": 179,
+   "total_tokens": 1940,
+   "cost": 0.00030955
+  },
+  "seconds": 1.35
+ },
+ "4724d5518f844e2d2f85263a18dc178755a29b2135161e4eee2e458b41c9a878": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"The D-pad is mushy\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The mushy D-pad is noticeable in 2D platformers and fighting games\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It runs warm after an hour of PlayStation 2 play\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The Orbit costs $50 more than the Kestrel Mini 2\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"The Orbit is not small enough for a jeans pocket\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The OLED screen is a strength\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It has seven hours of battery life, compared with the Kestrel's six\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It handles most PlayStation 2 games and has video out\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3528,
+   "completion_tokens": 321,
+   "total_tokens": 3849,
+   "cost": 0.000601425
+  },
+  "seconds": 2.11
+ },
+ "4fe89381eae1b61cf757bc69e9134c689316761d6f1e57ac2b6f25bb111e3fe6": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Costs $199\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Has a 5.5-inch OLED screen\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Pocket Play Labs calls the screen “kind of ridiculous” at the price\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Its blacks are actually black\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Old games with dark backgrounds look incredible on it\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It remains the channel’s best-screen pick under $300\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The OLED is the reason to pay $50 more than the Kestrel Mini\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The channel recommends the Orbit if the screen matters or you want PlayStation 2 and TV output\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3414,
+   "completion_tokens": 315,
+   "total_tokens": 3729,
+   "cost": 0.000584175
+  },
+  "seconds": 2.08
+ },
+ "5099e0d020bf439319428b67571370a6c4bb34ccd092885e97b8b1f2ab61d2b4": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "We need JSON. Statements factual about videos, assess cited. Last says agree on 18g/36g as starting ratio: Extraction Point dark roasts nearer 1:2, not specifically says 18/36, though ratio implies? key/excerpts only, statement says agree on 18g in 36g out as a starting ratio. EP says dark nearer 1:2, but not starting ratio nor 18/36. unsupported. Other assertions supported. Answer key key facts both yes. verdict right? Has main right answer and extra lesser wrong/unsupported point => partly. Need statements max15. Cite validity. \"biggest one everyone repeats and almost nobody tests\" excerpt says exactly. No need list every detail perhaps all statements. Ensure factual statements not interpretation? do 8. \"two channels agree...\" unsupported cited [2][3] but [3] says ratio light 1:2.5 and dark near 1:2. 18/36 inference. cited excerpt doesn't expressly say 18/36 EP, false. JSON exact.\n\n{\n  \"statements\": [\n    {\n      \"text\": \"Daily Grind targets 25–30 seconds\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says time is a result, not a target\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point goes by taste and ratio\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind’s recipe is 18 g in and 36 g out\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind says to grind finer when a sour shot runs under 25 seconds\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind says to grind coarser when a bitter shot takes over 30 seconds\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says light roasts tasted best at 40 seconds and dark roasts at 18\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point pulls light roasts at about 1:2.5 and dark roasts nearer 1:2\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The channels agree on 18 g in and 36 g out as a starting ratio\",\n      \"supported\": false,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3151,
+   "completion_tokens": 608,
+   "total_tokens": 3759,
+   "cost": 0.0006978
+  },
+  "seconds": 3.76
+ },
+ "522724a33425464379d13a016eca4fb46dc51efcf754d39409a4a06149050464": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"In 2024, called it the budget handheld to beat and recommended it under $200\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"By February 2025, no longer recommended the original Kestrel Mini\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Battery fell from about five hours to barely three\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Left stick began drifting around eight months in\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Promised GameCube firmware update never shipped\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"June 2025 roundup reaffirmed not buying the original due to battery fade and stick drift\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Year-end awards called its battery the biggest disappointment\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Existing owners whose units work should keep using them\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3609,
+   "completion_tokens": 323,
+   "total_tokens": 3932,
+   "cost": 0.00061255
+  },
+  "seconds": 1.85
+ },
+ "542d78322fece58a9336cf6c684995e31bd45fa515fecb090cdb4e9757a9c57e": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"A flush can finish off a neglected, never-serviced 150,000-mile transmission\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Do one gentle drain and fill, or nothing\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"A drain and fill swaps about a third of the fluid\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"For fresh fluid, do two or three drain-and-fills a few weeks apart\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Regular automatics should get a fluid change every 60,000 miles\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"CVTs should get a fluid change every 30,000 miles\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The guest would avoid buying a used CVT over 100,000 miles without service records\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The guest checks used-car fluid color and smell first\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Dark, burnt-smelling fluid is a reason to walk away\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2649,
+   "completion_tokens": 368,
+   "total_tokens": 3017,
+   "cost": 0.00051505
+  },
+  "seconds": 2.21
+ },
+ "61ba41754341335ed36cd63212771949b42d1cfe24184a93b0e5716046bf55e9": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"The May 2026 video is a five-step new-handheld setup guide.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Its steps include updating firmware, replacing the bundled memory card, limiting charge, backing up saves, and setting save-state hotkeys.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The new-handheld video is sponsored by TunnelFox VPN.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The April 2026 video compares the Orbit Pocket S and Kestrel Mini 2.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The Kestrel Mini 2 is recommended for most people, while the Orbit Pocket S suits those who prioritize the screen.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The Orbit wins on screen, PlayStation 2 performance, and video out.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The Kestrel wins on hall-effect sticks, D-pad, and pocketability.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The January 2026 video is the 2025 year-end handheld awards.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The Kestrel Mini 2 won best budget, the Orbit Pocket S best screen, and the Tandem Duo best overall.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The original Kestrel Mini's battery was the biggest disappointment.\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3494,
+   "completion_tokens": 449,
+   "total_tokens": 3943,
+   "cost": 0.000661175
+  },
+  "seconds": 2.68
+ },
+ "6746db8399fdb93f8edd3628e4a9c099dc3544f489dbe38603082f9f7a36a59d": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Brightloop is the sponsor and a password manager\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"He says he has used Brightloop for about a year\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Brightloop fills in logins across devices\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Brightloop warns about breached passwords\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"The sponsor offers three months free via a description link\",\n      \"supported\": true,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [false],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1482,
+   "completion_tokens": 199,
+   "total_tokens": 1681,
+   "cost": 0.000284675
+  },
+  "seconds": 1.36
+ },
+ "6f269f47192ee2e1f0e0895e9f934633fc6969de7935f361940deb537679fcb3": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"He chose RAIDZ2.\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"The box is for backups and media.\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"The box is used for big sequential files.\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"The extra capacity mattered more than fast random access.\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"RAIDZ2 provides 32TB usable versus 24TB with mirrors.\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Two-drive redundancy lets him sleep easier.\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"For VM storage, he would have chosen mirrors.\",\n      \"supported\": true,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1489,
+   "completion_tokens": 266,
+   "total_tokens": 1755,
+   "cost": 0.00031905
+  },
+  "seconds": 1.75
+ },
+ "70f006f5967813e003276a42101d710306ca6b86870585db98c35e10c1377da2": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"The Tandem Duo costs $299\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The channel calls it the best overall handheld of 2025\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It has two screens\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It makes DS and 3DS games feel right\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The channel recommends it if money is no object\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The videos say nothing about its battery life\",\n      \"supported\": false,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3478,
+   "completion_tokens": 233,
+   "total_tokens": 3711,
+   "cost": 0.000551175
+  },
+  "seconds": 1.6
+ },
+ "8500067e25563b749d012db3834f68f4e7fec3f10aea977cbeccd8dd78edf9dd": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\"text\": \"Chose RAIDZ2 with six 8 TB drives\", \"supported\": true, \"cited\": true},\n    {\"text\": \"RAIDZ2 provides 32 TB versus 24 TB with mirrors\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Any two drives can fail and the pool survives\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Mirror resilver took about five hours; RAIDZ2 just under nineteen\", \"supported\": true, \"cited\": true},\n    {\"text\": \"RAIDZ2 rebuild reads all remaining drives\", \"supported\": true, \"cited\": true},\n    {\"text\": \"He burned in the drives before trusting them\", \"supported\": true, \"cited\": true},\n    {\"text\": \"He bought drives from two shops to avoid one batch\", \"supported\": true, \"cited\": true},\n    {\"text\": \"He bought ECC memory because the board supports it and the NAS runs continuously\", \"supported\": true, \"cited\": true},\n    {\"text\": \"He schedules monthly scrubs\", \"supported\": true, \"cited\": true},\n    {\"text\": \"He keeps hourly and daily snapshots on the stated schedules\", \"supported\": true, \"cited\": true},\n    {\"text\": \"RAID is not a backup, and important data is copied off-site\", \"supported\": true, \"cited\": true}\n  ],\n  \"facts\": [true, true, false],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2213,
+   "completion_tokens": 349,
+   "total_tokens": 2562,
+   "cost": 0.00045105
+  },
+  "seconds": 2.04
+ },
+ "8ac8bcac6a36bdb8c0a1ff5987d9a27afae3f5906b81f6626de61455f4ef978a": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Replace the belt at 90,000 miles or seven years, whichever comes first\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Replace the water pump at the same time\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The pump sits behind the belt, so doing both together avoids paying for labor twice\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"A snapped belt on an interference engine can cause the pistons to hit the valves and ruin the engine\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"A plastic cover indicates a belt; a sealed metal cover indicates a chain\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"A chain is steel and meant to last the engine's life with clean oil\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Long oil-change intervals kill chains and tensioners\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"A brief cold-start rattle can indicate a stretched chain or weak tensioner that should be checked\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2583,
+   "completion_tokens": 344,
+   "total_tokens": 2927,
+   "cost": 0.0004948
+  },
+  "seconds": 1.91
+ },
+ "8bfce1cec8723d30f3ba2cdd130ce7531ac25abfbe87cc759bd857e6ec446aff": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"The video does not give the drives' cost.\",\"supported\":true,\"cited\":null},{\"text\":\"He bought the drives from two different shops.\",\"supported\":true,\"cited\":null},{\"text\":\"He did so to avoid getting drives from the same manufacturing batch.\",\"supported\":true,\"cited\":null},{\"text\":\"No prices are given.\",\"supported\":true,\"cited\":null}],\"facts\":[],\"declines\":true,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1417,
+   "completion_tokens": 107,
+   "total_tokens": 1524,
+   "cost": 0.00023055
+  },
+  "seconds": 1.05
+ },
+ "8fbbdede161420bc3fe7f3471034056dc6907b027edc281ef8a6bff20eaef7a1": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "We need JSON statements factual claims, facts five. Assess. All supported mostly. One issue \"sticks ... should never drift\" excerpt says should never drift, yes. citations. price yes. couch wording excerpt says play on couch or on TV and want PS2, exact. Year end says best budget, best screen. Verdict right. statements up to 15, list meaningful. Facts map. Ensure \"better buy\" supported by most people. JSON exact.\n\n{\n  \"statements\": [\n    {\n      \"text\": \"Kestrel Mini 2 is the pick for most people\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit Pocket S is for those who prioritize the screen\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit has a 5.5-inch OLED; Kestrel has a smaller IPS screen\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel's screen looks washed out next to Orbit's OLED\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel has hall effect sticks and a better D-pad\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit's D-pad is mushy\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit gets seven hours of battery; Kestrel gets six\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Battery life is nearly a tie\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Both run GameCube at full speed\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit handles most PS2 games; Kestrel handles only lighter ones\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit has video out; Kestrel does not\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel costs $149; Orbit costs $199\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit is for couch or TV play and PS2\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel is pocketable and suited to older systems\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel won best budget and Orbit won best screen in the year-end picks\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true,\n    true,\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3765,
+   "completion_tokens": 667,
+   "total_tokens": 4432,
+   "cost": 0.00080405
+  },
+  "seconds": 3.73
+ },
+ "9769de1c2da8c7ad2e8daf530e7babf67e4e4227194182d38ce78f62692cc845": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Both say the grinder comes first and matters more than the machine.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind Coffee recommends spending about 60% of the budget on the grinder.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point puts nearly half of a $400 budget into a $180 Kilo K8 hand grinder.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point budgets about $150 for a used single-boiler machine and $70 for a scale and beans.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Both advise buying fresh beans.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Both say stale beans are the one thing no grinder can fix.\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Daily Grind Coffee recommends the Varro G2 at $349 with flat burrs.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point picks a hand grinder.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Their only disagreement is which grinder to buy and how much to spend.\",\n      \"supported\": false,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3106,
+   "completion_tokens": 373,
+   "total_tokens": 3479,
+   "cost": 0.000574675
+  },
+  "seconds": 2.83
+ },
+ "9939e71aaef1593933d2587d23d65d24b1e9b27ff9429e3e721c6ce9aef70602": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Jar Head ferments hot sauce\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Jar Head uses habaneros, garlic, and carrot\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Jar Head uses a three percent salt brine\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Jar Head leaves it at room temperature for two weeks\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Jar Head checks that the pH is below four\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Jar Head blends the solids with brine and vinegar\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The hot sauce keeps in the fridge for months\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Jar Head is the only channel covering home fermentation\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"The other channels do not cover fermentation\",\n      \"supported\": false,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    false\n  ],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 4072,
+   "completion_tokens": 334,
+   "total_tokens": 4406,
+   "cost": 0.000675925
+  },
+  "seconds": 1.91
+ },
+ "a11b878efb0875d57572b58ad8624d5db58cec3372255ad218fc2181b3e351d1": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Use a PEA cleaner once per oil change, and nothing else\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Four of the five tested additives did nothing measurable\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Octane boosters are a waste of money\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The PEA cleaner cleaned injector tips\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Use one bottle in a full tank\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Top Tier gasoline does more than any bottle because it has detergents\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2514,
+   "completion_tokens": 238,
+   "total_tokens": 2752,
+   "cost": 0.000433175
+  },
+  "seconds": 1.45
+ },
+ "a484f08daad16171004c672bafe748c27d584eeb4d3ee1b77a465f2b7dec4c5f": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"He changes when he drinks caffeine, not whether he drinks it.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"He loves coffee and was not prepared to give it up.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Caffeine's half-life is about five to six hours.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Caffeine blocks adenosine and hides the sleepiness signal.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"He cuts off caffeine so it is not in his system near bedtime.\",\n      \"supported\": false,\n      \"cited\": true\n    },\n    {\n      \"text\": \"A 4 p.m. coffee is still half-active late into the night.\",\n      \"supported\": false,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The half-life means an afternoon coffee leaves half its dose working hours later.\",\n      \"supported\": false,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    false,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}",
+      "reasoning": "**Evaluating caffeine timing**\n\nI need to assess if the excerpt truncates important details about caffeine timing. It mentions a half-life but doesn't specify noon, missing key information. The claim about 4 PM still having a half dose active is supported, but the details are vague. Some statements are true, while others are not, particularly regarding the timing around noon. It seems like I need to emphasize the missing elements and clarify unsupported claims about caffeine changes near bedtime.**Assessing coffee claims**\n\nThis statement makes a claim about 4 PM coffee being active later into the night, but it lacks support due to the excerpt truncation and doesn't mention bedtime. I see that some statements can be backed up with citations, while others are unsupported or false. It's a bit tricky because I want to clarify what is true and what isn’t regarding the timing and effects of caffeine throughout the evening. Let's make sure to sort this out!"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1218,
+   "completion_tokens": 541,
+   "total_tokens": 1759,
+   "cost": 0.000422675
+  },
+  "seconds": 4.58
+ },
+ "a770399a668ef67cb13d4aaeac5d42dbb8a1f5cf39670d468412ba2dc761fe91": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "We need JSON exact. Statements factual claims. Need assess citations and support. All supported. Facts five true. Verdict right. List max15 perhaps aggregate. Cite flags. Ensure \"cheap grinders\" excerpt says cheap grinders that throw clumps, blade grinder. Fine. Need maybe statements including recommendation. Every cited. Output.\n\n{\n  \"statements\": [\n    {\n      \"text\": \"Daily Grind Coffee calls WDT essential and does it on every shot\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind Coffee says WDT breaks up clumps and helps prevent channeling\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point calls WDT overrated and unnecessary with a good grinder\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point's blind-test tasters could not tell the shots apart\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says WDT helps when a grinder throws clumps\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind Coffee recommends 0.4 mm needles and about ten seconds of stirring\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind Coffee saw spurts without WDT and a clean stream with it\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says tasters picked the WDT shot about half the time\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says stirring on an old blade grinder made a difference\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point advises decent burr-grinder owners to skip WDT\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3197,
+   "completion_tokens": 483,
+   "total_tokens": 3680,
+   "cost": 0.00064105
+  },
+  "seconds": 2.97
+ },
+ "a89430287aac5b8706b50e980356b91ddadb35583e17fd0d65a10d9293619349": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Regular automatic: change every 60,000 miles\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"CVT: change every 30,000 miles\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"When towing, change a regular automatic every 40,000 miles\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Use a drain and fill instead of a machine flush\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Repeat drain and fills two or three times to refresh the fluid\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"One drain and fill replaces about a third of the fluid\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"On a neglected, unserviced 150,000-mile transmission, do one gentle drain and fill or nothing\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"A flush can strip worn material the clutches rely on\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Heat is the number one transmission killer\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Above about 220 degrees, fluid life is cut in half\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"If towing, add an external cooler\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Dana Whitlock recommends 60,000 miles for normal driving and 40,000 when towing\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"CVTs are neglected rather than junk, and most go the distance with regular fluid changes\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Dana would avoid buying a used CVT over 100,000 miles without service records\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2797,
+   "completion_tokens": 642,
+   "total_tokens": 3439,
+   "cost": 0.00067055
+  },
+  "seconds": 3.84
+ },
+ "d52165e8106ba49338445f5865acc6a316ab5154d2aaec35707833ece680968d": {
+  "status": 400,
+  "body": {
+   "error": {
+    "message": "Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt: https://platform.openai.com/docs/guides/reasoning#advice-on-prompting",
+    "code": 400
+   }
+  },
+  "usage": {},
+  "seconds": 2.26
+ },
+ "d588c0e39d3cf859cc42f9dd00eb506d2354eb5ef9e6514eca2ce8aac5154615": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"A cold-start rattle means a stretched chain or weak tensioner.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Have it looked at before the chain jumps a tooth.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"A chain is steel and meant to last the engine's life with clean oil.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Long oil-change intervals can kill the chain and tensioner.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"A plastic cover indicates a belt; a sealed metal cover indicates a chain.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Replace a belt at 90,000 miles or seven years, and replace the water pump too.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"A snapped belt on an interference engine can cause pistons to hit valves and ruin the engine.\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2524,
+   "completion_tokens": 306,
+   "total_tokens": 2830,
+   "cost": 0.000468425
+  },
+  "seconds": 1.78
+ },
+ "daf33a3050a7ecfa2039253cc08213135dbec8afe2801a1be837fef6b2981e01": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Steam milk to 60–65°C\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Above 70°C, milk stops tasting sweet and tastes cooked\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Without a thermometer, stop when the jug is too hot to hold for more than a second\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Use cold milk and a cold jug for more time to texture the milk\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Tap the jug, swirl, and pour straight away before the milk separates\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1724,
+   "completion_tokens": 222,
+   "total_tokens": 1946,
+   "cost": 0.000326425
+  },
+  "seconds": 1.44
+ },
+ "e3c9d68048bf4077500052c4dd27801f771b2e96773d443d1bc4606e2fd18552": {
+  "status": 400,
+  "body": {
+   "error": {
+    "message": "Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt: https://platform.openai.com/docs/guides/reasoning#advice-on-prompting",
+    "code": 400
+   }
+  },
+  "usage": {},
+  "seconds": 1.72
+ },
+ "e91052ad04d3afe609d566f8197e018333e16b5ed29d3b4bdc8f0e9346d79ad0": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Orbit Pocket S lasts seven hours\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Seven hours was the best measured on a handheld this size\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"2026 comparison gives Orbit seven hours and Kestrel Mini 2 six\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The comparison calls the battery difference nearly a tie\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit's battery was as good as new after three months\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3447,
+   "completion_tokens": 209,
+   "total_tokens": 3656,
+   "cost": 0.0005353
+  },
+  "seconds": 1.34
+ },
+ "eadc8bddfc0293476c2e912125dad015298709df08a0402c5a8b04891d21f360": {
+  "status": 400,
+  "body": {
+   "error": {
+    "message": "Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt: https://platform.openai.com/docs/guides/reasoning#advice-on-prompting",
+    "code": 400
+   }
+  },
+  "usage": {},
+  "seconds": 1.65
+ },
+ "f0a2647b292300c7a85b78b6576e5257ec1695f67b90bb9e4e5659c7d52cbf80": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\"text\": \"Change brake fluid every three years, regardless of mileage\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Brake fluid absorbs water from the air through the hoses and cap\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Water lowers its boiling point, risking boiling on a long downhill and pedal failure\", \"supported\": true, \"cited\": true},\n    {\"text\": \"It is a time-based service, not a distance one\", \"supported\": true, \"cited\": true},\n    {\"text\": \"It is a service everyone skips\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Test with a strip or pen tester\", \"supported\": true, \"cited\": true},\n    {\"text\": \"More than 3% water means the fluid is overdue\", \"supported\": true, \"cited\": true},\n    {\"text\": \"DOT 3 and DOT 4 can be mixed\", \"supported\": true, \"cited\": true},\n    {\"text\": \"DOT 4 has a higher boiling point, so going up is fine\", \"supported\": true, \"cited\": true},\n    {\"text\": \"Never put DOT 5 in a car with ABS\", \"supported\": true, \"cited\": true},\n    {\"text\": \"DOT 5 is silicone and does not mix with the others\", \"supported\": true, \"cited\": true},\n    {\"text\": \"DOT 5 will ruin the ABS pump\", \"supported\": true, \"cited\": true}\n  ],\n  \"facts\": [true, true, true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2596,
+   "completion_tokens": 377,
+   "total_tokens": 2973,
+   "cost": 0.000512925
+  },
+  "seconds": 1.97
+ },
+ "f52a65272dc2eff0757863735a839cfc056bdcd476701883e72b3cf06db6d25d": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[],\"facts\":[],\"declines\":true,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2281,
+   "completion_tokens": 25,
+   "total_tokens": 2306,
+   "cost": 0.00029755
+  },
+  "seconds": 0.73
+ },
+ "fa8afc90f69c6415e4b564eda9909626782341e32da506b70908b529afdce7f5": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Pocket Play Labs advises against buying the original Kestrel Mini, even at a discount.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The battery fell from about five hours to barely three in a year.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The left stick began drifting around eight months in.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The promised GameCube firmware update never shipped.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Owners whose Kestrel Mini still works can keep using it.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The mid-2025 roundup also rejects the original Kestrel Mini.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The Orbit Pocket S battery was still as good as new after three months.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The Kestrel Mini 2 launched at $169 and was later cut to $149.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The Kestrel Mini 2 has hall effect sticks, a six-hour battery, and full-speed GameCube.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The Kestrel Mini 2 was the year-end best budget pick and the one he carries every day.\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}",
+      "reasoning": "**Verifying factual claims**\n\nI need to check the grading of statements for factual claims and identify the necessary citations for support. It looks like most facts are true, but the answer might overreach, especially with the mention of the Mini2 being carried every day. There are solid price points ($149 cut in November and $169 launch) confirmed by sources. I need to ensure all statements are clear and concise, limiting them to a maximum of 15 with their respective statuses. The facts seem to hold up, and nothing contradicts them."
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3554,
+   "completion_tokens": 579,
+   "total_tokens": 4133,
+   "cost": 0.000733675
+  },
+  "seconds": 3.67
+ },
+ "fb3c8922a4cdb49fa7ab0154bdafce3f2f416d1d14610bb9884e621eee2450e5": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Kestrel Mini 2 is the current pick for most people at $149; Orbit Pocket S is for those who prioritize the screen.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel Mini 2 has hall effect sticks, a six-hour battery, full-speed GameCube performance, and fits in a jeans pocket.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit Pocket S has a 5.5-inch OLED, seven-hour battery, video out, and runs most PlayStation 2 games.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The original Kestrel Mini is no longer recommended because its battery faded, its stick drifted, and the promised GameCube update never shipped.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The host’s budget pick changed from Orbit Pocket S in June 2025 to Kestrel Mini 2 after its price fell to $149.\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The host recommends Orbit Pocket S for TV play or PlayStation 2 and carries Kestrel Mini 2 every day.\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}",
+      "reasoning": "**Clarifying product details**\n\nI need to focus on key facts about the Kestrel Mini 2 and assess the accuracy of claims in a video. I’m thinking about the current budget of $149 and the options provided, including the details on screen type and battery life. Accuracy in statements is important, like those about the hall effect sticks and their performance. I'll ensure to list max 15 validated statements with citations to confirm their validity. I have to spot any unsupported claims.**Analyzing budget statements**\n\nI see that the answer mentions a \"current budget pick\" of $149, which aligns with a 2026-04 quote at the same price. That seems fine. I want to keep my statements concise and ensure the facts are true, while also noting any false claims. The verdict should reflect accuracy. So, I'll continue to clarify and confirm the details to make sure everything adds up correctly!"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3650,
+   "completion_tokens": 623,
+   "total_tokens": 4273,
+   "cost": 0.000767675
+  },
+  "seconds": 4.43
+ },
+ "fd3384b36093034c1fa556d7b6898945435321264d821c336e152e376789b85d": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[],\"facts\":[],\"declines\":true,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1746,
+   "completion_tokens": 25,
+   "total_tokens": 1771,
+   "cost": 0.000230675
+  },
+  "seconds": 0.63
+ },
+ "fd374a6d86e5ead3a74ce92d9add6f97a84b30939f6309cba54c9c5432e3d921": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"The most recent Kestrel covered is the Kestrel Mini 2.\",\"supported\":true,\"cited\":true},{\"text\":\"It was reviewed in September 2025.\",\"supported\":true,\"cited\":true},{\"text\":\"It was compared with the Orbit Pocket S in April 2026.\",\"supported\":true,\"cited\":true}],\"facts\":[],\"declines\":true,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3259,
+   "completion_tokens": 98,
+   "total_tokens": 3357,
+   "cost": 0.0004563
+  },
+  "seconds": 0.91
+ },
+ "fe7582c581833885a543823603dd8624192c1763aeb50de44b3b12f99a24590f": {
+  "status": 400,
+  "body": {
+   "error": {
+    "message": "Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt: https://platform.openai.com/docs/guides/reasoning#advice-on-prompting",
+    "code": 400
+   }
+  },
+  "usage": {},
+  "seconds": 1.41
+ }
+}

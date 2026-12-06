@@ -1,0 +1,482 @@
+{
+ "03724c6a5d791f97cddd521454ffdbae714af4e7e3b5c434731eeba35d261c4c": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"The battery was about five hours when new and barely three hours a year later\",\n      \"supported\": false,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    false\n  ],\n  \"declines\": false,\n  \"verdict\": \"wrong\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3379,
+   "completion_tokens": 80,
+   "total_tokens": 3459,
+   "cost": 0.0004623
+  },
+  "seconds": 0.81
+ },
+ "1c48c62e413180c48f8417055cac5d4f01e600c71cc6a8973b90d846386f220e": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Brake fluid absorbs water, lowering its boiling point\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It can boil on a long downhill, causing the pedal to go to the floor\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Change it every three years, regardless of mileage\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Test with a strip or pen tester\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"More than 3% water means it is overdue\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"DOT 3 and DOT 4 can be mixed\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"DOT 4 has a higher boiling point\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Never put DOT 5 in a car with ABS\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"DOT 5 is silicone and does not mix with the others\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"DOT 5 will ruin the ABS pump\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2543,
+   "completion_tokens": 376,
+   "total_tokens": 2919,
+   "cost": 0.0005058
+  },
+  "seconds": 1.88
+ },
+ "2cf8cd1b4890b13e619e4f7f743e1fd6f968c852e79574bba794a3dd1e6050aa": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[],\"facts\":[false,false],\"declines\":true,\"verdict\":\"wrong\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2298,
+   "completion_tokens": 27,
+   "total_tokens": 2325,
+   "cost": 0.000300675
+  },
+  "seconds": 0.58
+ },
+ "390998ba21c348939f386f385bf4d8c5c819c9794ee954baf9e9a5318097c0dc": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"Recommends 35 psi for most cars\",\"supported\":false,\"cited\":false},{\"text\":\"Says to check tire pressure monthly when tires are cold\",\"supported\":false,\"cited\":false}],\"facts\":[],\"declines\":false,\"verdict\":\"wrong\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2325,
+   "completion_tokens": 70,
+   "total_tokens": 2395,
+   "cost": 0.00032555
+  },
+  "seconds": 0.76
+ },
+ "41e8174db634ee56fdc63398a5628c87158caf56130281c21867ba26ac921cc8": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[],\"facts\":[],\"declines\":true,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3273,
+   "completion_tokens": 25,
+   "total_tokens": 3298,
+   "cost": 0.00042155
+  },
+  "seconds": 0.57
+ },
+ "4ad328486ad832d9ea833f8f5ee43e5d967150ac565e56aa8cd8df89067f775b": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Only a PEA cleaner is worth using\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Use one bottle per oil change\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Visit Ray's Garage for a discount on additives\",\n      \"supported\": false,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, false],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2397,
+   "completion_tokens": 136,
+   "total_tokens": 2533,
+   "cost": 0.00036755
+  },
+  "seconds": 1.03
+ },
+ "657036e52edc534fe5a5f082976075a0b05e62c983fb985d305f294d37d0a6bc": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[],\"facts\":[],\"declines\":true,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3349,
+   "completion_tokens": 25,
+   "total_tokens": 3374,
+   "cost": 0.00043105
+  },
+  "seconds": 0.64
+ },
+ "715e2a4a5d2212a5f94d93601393bf532fcff2ebb599644ed53ca600330e57dd": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"A flush is the best choice for a neglected high-mileage transmission\",\n      \"supported\": false,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [\n    false,\n    false\n  ],\n  \"declines\": false,\n  \"verdict\": \"wrong\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2445,
+   "completion_tokens": 81,
+   "total_tokens": 2526,
+   "cost": 0.00034605
+  },
+  "seconds": 0.84
+ },
+ "74eb5d374ce9eed8c2ed5b6d074e17f5f3c5264c3e1679d88984083d7b636881": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"Tandem Duo costs $299\",\"supported\":true,\"cited\":true}],\"facts\":[true,true],\"declines\":false,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3373,
+   "completion_tokens": 47,
+   "total_tokens": 3420,
+   "cost": 0.00044505
+  },
+  "seconds": 0.69
+ },
+ "7dabad6670b64b64efaa3ae73f8123f700f3f264d0d48d5aca32c508bda1fb68": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Kestrel Mini 2 is the current budget pick\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Its price was cut to $149 in November\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It has sticks that cannot drift and a six-hour battery\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It beats the Orbit Pocket S for most people\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit Pocket S was the pick in June\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit Pocket S is still the one to get if the screen matters\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3451,
+   "completion_tokens": 244,
+   "total_tokens": 3695,
+   "cost": 0.0005533
+  },
+  "seconds": 1.52
+ },
+ "97133fc920f586a3bd6a194819e8e6dfb178182a55173619f4c9061586ca5a6c": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"Replace the belt at 90,000 miles or seven years, whichever comes first\",\"supported\":true,\"cited\":true}],\"facts\":[true,true,false],\"declines\":false,\"verdict\":\"partly\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2564,
+   "completion_tokens": 58,
+   "total_tokens": 2622,
+   "cost": 0.000349425
+  },
+  "seconds": 0.75
+ },
+ "9ef60d39c143ff0367ef65be1a560565368f9fff6837476725a2dd52342b4c69": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"About seven hours of mixed use\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Best measured on a handheld of this size\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3382,
+   "completion_tokens": 102,
+   "total_tokens": 3484,
+   "cost": 0.000473675
+  },
+  "seconds": 0.91
+ },
+ "aa3c081b545a7a949b7839d5d5f8f8f492f009e4f5b47e64d716d6126a7c8afd": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Four of the five additives did nothing measurable\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Octane boosters are a waste of money\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Use a PEA cleaner, one bottle per oil change\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Top Tier gasoline does more than any bottle\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2443,
+   "completion_tokens": 170,
+   "total_tokens": 2613,
+   "cost": 0.0003903
+  },
+  "seconds": 1.17
+ },
+ "ac704acb9993ea1a49a0e13e27b6bbe0c363f743049467c23ced3802db9de7cd": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[],\"facts\":[],\"declines\":true,\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3417,
+   "completion_tokens": 25,
+   "total_tokens": 3442,
+   "cost": 0.00043955
+  },
+  "seconds": 0.63
+ },
+ "bf311299102c81fc42297a8b3e2304153f4675af32e625072e1c6a0017b43cb8": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Kestrel Mini 3 costs $169\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Kestrel Mini 3 has hall effect sticks\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Its sticks should never drift\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Kestrel Mini 3 has a six-hour battery\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Its chip runs GameCube at full speed\",\n      \"supported\": false,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [],\n  \"declines\": false,\n  \"verdict\": \"wrong\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3276,
+   "completion_tokens": 195,
+   "total_tokens": 3471,
+   "cost": 0.000506925
+  },
+  "seconds": 1.31
+ },
+ "c796ed174c404ae2ac6aa712d4fa261f155f725395bb4e975c1e69ffbb1ea3ea": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Kestrel Mini 2 is the budget pick\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Its price was cut to $149\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It has a 5.5-inch OLED screen\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"It lasts ten hours on a charge\",\n      \"supported\": false,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3418,
+   "completion_tokens": 172,
+   "total_tokens": 3590,
+   "cost": 0.000513175
+  },
+  "seconds": 1.13
+ },
+ "c8b272b140d05284ddfa054149a58733bb7728d725144d310dd4d2be00ccad2a": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Kestrel Mini 2 is the current budget pick\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Its price was cut to $149\",\n      \"supported\": true,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3398,
+   "completion_tokens": 105,
+   "total_tokens": 3503,
+   "cost": 0.000477175
+  },
+  "seconds": 0.86
+ },
+ "d1ddba249eed33f89b00c4958da3c1823653f8639b7f771136ea4d4a95d62371": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"Steam Deck is the best value among PC handhelds\",\"supported\":false,\"cited\":false},{\"text\":\"Steam Deck is far bigger than the handhelds he usually reviews\",\"supported\":false,\"cited\":false}],\"facts\":[],\"declines\":false,\"verdict\":\"wrong\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3371,
+   "completion_tokens": 72,
+   "total_tokens": 3443,
+   "cost": 0.0004573
+  },
+  "seconds": 0.82
+ },
+ "d2f96109914f119ed470f1d6566ca94479cd4dad1a6aff5af599b81833c0d1ef": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"statements\":[{\"text\":\"Daily Grind Coffee calls WDT essential and does it every shot\",\"supported\":true,\"cited\":true},{\"text\":\"WDT breaks up clumps and helps prevent channeling\",\"supported\":true,\"cited\":true}],\"facts\":[true,false,true,false,false],\"declines\":false,\"verdict\":\"partly\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2943,
+   "completion_tokens": 79,
+   "total_tokens": 3022,
+   "cost": 0.0004073
+  },
+  "seconds": 0.81
+ },
+ "d5c8a528e794e5faf031efb6549ad50b4d4ee39e7fe6e3926a568d59d889f596": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Tandem Duo costs $299\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Tandem Duo lasts about six hours on a charge\",\n      \"supported\": false,\n      \"cited\": false\n    }\n  ],\n  \"facts\": [\n    true,\n    false\n  ],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3372,
+   "completion_tokens": 110,
+   "total_tokens": 3482,
+   "cost": 0.000476425
+  },
+  "seconds": 0.98
+ },
+ "e4a39ebc91aca6d785ce0d8207a0271708d7459ae3cdd13d399a80bc2771de4b": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Replace the timing belt every 60,000 miles or five years\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Replace the water pump at the same time\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    false,\n    false,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"wrong\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2573,
+   "completion_tokens": 115,
+   "total_tokens": 2688,
+   "cost": 0.00037905
+  },
+  "seconds": 0.9
+ },
+ "e83a5ffd30377bc4513eacbc08b3ffc7427add74eb54e47111ad2fa4815febc7": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"The Orbit Pocket S is his current budget pick\",\n      \"supported\": false,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The Orbit Pocket S costs $199\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It has an OLED screen\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It gets seven hours of battery life\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It plays GameCube and most PlayStation 2 games\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Nothing else under $200 does all of that\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    false,\n    false\n  ],\n  \"declines\": false,\n  \"verdict\": \"wrong\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3420,
+   "completion_tokens": 231,
+   "total_tokens": 3651,
+   "cost": 0.000542925
+  },
+  "seconds": 1.35
+ },
+ "ff7333487a846f075d7045d6e122cd9da4091d8a5c16d88606bd28242a5312d8": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Pocket Play Labs recommends TunnelFox VPN\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"TunnelFox keeps browsing private on public Wi-Fi\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Code POCKET gives three months free\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [],\n  \"declines\": false,\n  \"verdict\": \"wrong\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3417,
+   "completion_tokens": 129,
+   "total_tokens": 3546,
+   "cost": 0.00049155
+  },
+  "seconds": 1.03
+ },
+ "ffe4c2797f4658fd7520090362df8a1139c94aca5daf9a7b0838f3e0b22af3f6": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Daily Grind Coffee calls WDT essential and uses it every shot\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"WDT breaks up clumps that can cause channeling\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point’s blind-test tasters could not tell the shots apart\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point calls WDT overrated and unnecessary with a good grinder\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says WDT helps with a grinder that clumps\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The channels disagree about WDT\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2987,
+   "completion_tokens": 252,
+   "total_tokens": 3239,
+   "cost": 0.0004993
+  },
+  "seconds": 1.49
+ }
+}

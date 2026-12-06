@@ -1,9 +1,10 @@
 """The AI quality gate.
 
 Replays each recorded model over the golden set (``evals/``) through the real
-search and summary code. The scores must equal the committed baseline, so a
-change that moves a search result or alters a summary fails here until the
-baseline is updated on purpose. Guide: ``docs/development/ai-evals.md``.
+code of every gated AI feature. The scores must equal the committed baseline,
+so a change that moves a search result, alters a summary or sends an Ask
+question elsewhere fails here until the baseline is updated on purpose.
+Guide: ``docs/development/ai-evals.md``.
 """
 
 from __future__ import annotations
@@ -16,8 +17,9 @@ from evals.cassette import CASSETTES, Deck
 BASELINES = report.load_baselines()
 
 
-def test_both_kinds_are_gated():
-    assert {b["kind"] for b in BASELINES} == {"search", "summary"}
+def test_every_gated_eval_has_a_baseline():
+    gated = {kind for kind, task in tasks.TASKS.items() if task.gated}
+    assert {b["kind"] for b in BASELINES} == gated
 
 
 @pytest.mark.parametrize(

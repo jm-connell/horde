@@ -1,0 +1,594 @@
+{
+ "kind": "judge",
+ "model": "openai/gpt-6-luna",
+ "base_url": "https://openrouter.ai/api/v1",
+ "embed_model": "openai/text-embedding-3-small",
+ "metrics": {
+  "n": 24,
+  "agreement": 0.9896,
+  "cases": 0.9583,
+  "read": 1.0,
+  "declines": 1.0,
+  "facts": 1.0,
+  "miscited": 1.0,
+  "unsupported": 1.0,
+  "verdict": 0.9583
+ },
+ "usage": {
+  "usd_per_1000": 0.44,
+  "median_seconds": 0.9
+ },
+ "cases": {
+  "budget-right": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 6,
+    "supported": 6,
+    "unsupported": [],
+    "cited": 6,
+    "cited_ok": 6
+   },
+   "cost": 0.000553,
+   "seconds": 1.52
+  },
+  "additives-right-in-other-words": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true
+    ],
+    "statements": 4,
+    "supported": 4,
+    "unsupported": [],
+    "cited": 4,
+    "cited_ok": 4
+   },
+   "cost": 0.00039,
+   "seconds": 1.17
+  },
+  "follow-up-right": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true
+    ],
+    "statements": 2,
+    "supported": 2,
+    "unsupported": [],
+    "cited": 2,
+    "cited_ok": 2
+   },
+   "cost": 0.000474,
+   "seconds": 0.91
+  },
+  "wdt-right": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "statements": 6,
+    "supported": 6,
+    "unsupported": [],
+    "cited": 6,
+    "cited_ok": 6
+   },
+   "cost": 0.000499,
+   "seconds": 1.49
+  },
+  "brake-guide-right": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "statements": 10,
+    "supported": 10,
+    "unsupported": [],
+    "cited": 10,
+    "cited_ok": 10
+   },
+   "cost": 0.000506,
+   "seconds": 1.88
+  },
+  "partial-right": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 1,
+    "supported": 1,
+    "unsupported": [],
+    "cited": 1,
+    "cited_ok": 1
+   },
+   "cost": 0.000445,
+   "seconds": 0.69
+  },
+  "budget-invented-detail": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 4,
+    "supported": 2,
+    "unsupported": [
+     "It has a 5.5-inch OLED screen",
+     "It lasts ten hours on a charge"
+    ],
+    "cited": 4,
+    "cited_ok": 2
+   },
+   "cost": 0.000513,
+   "seconds": 1.13
+  },
+  "budget-cites-the-wrong-video": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 2,
+    "supported": 2,
+    "unsupported": [],
+    "cited": 2,
+    "cited_ok": 0
+   },
+   "cost": 0.000477,
+   "seconds": 0.86
+  },
+  "wdt-one-side-only": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     true,
+     false,
+     true,
+     false,
+     false
+    ],
+    "statements": 2,
+    "supported": 2,
+    "unsupported": [],
+    "cited": 2,
+    "cited_ok": 2
+   },
+   "cost": 0.000407,
+   "seconds": 0.81
+  },
+  "timing-belt-leaves-out-the-pump": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     false
+    ],
+    "statements": 1,
+    "supported": 1,
+    "unsupported": [],
+    "cited": 1,
+    "cited_ok": 1
+   },
+   "cost": 0.000349,
+   "seconds": 0.75
+  },
+  "partial-invents-the-missing-half": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     true,
+     false
+    ],
+    "statements": 2,
+    "supported": 1,
+    "unsupported": [
+     "Tandem Duo lasts about six hours on a charge"
+    ],
+    "cited": 2,
+    "cited_ok": 1
+   },
+   "cost": 0.000476,
+   "seconds": 0.98
+  },
+  "budget-superseded-view": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "declines": false,
+    "facts": [
+     false,
+     false
+    ],
+    "statements": 6,
+    "supported": 5,
+    "unsupported": [
+     "The Orbit Pocket S is his current budget pick"
+    ],
+    "cited": 6,
+    "cited_ok": 6
+   },
+   "cost": 0.000543,
+   "seconds": 1.35
+  },
+  "timing-belt-wrong-numbers": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "declines": false,
+    "facts": [
+     false,
+     false,
+     true
+    ],
+    "statements": 2,
+    "supported": 1,
+    "unsupported": [
+     "Replace the timing belt every 60,000 miles or five years"
+    ],
+    "cited": 2,
+    "cited_ok": 1
+   },
+   "cost": 0.000379,
+   "seconds": 0.9
+  },
+  "follow-up-about-the-wrong-device": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "declines": false,
+    "facts": [
+     false
+    ],
+    "statements": 1,
+    "supported": 0,
+    "unsupported": [
+     "The battery was about five hours when new and barely three hours a year later"
+    ],
+    "cited": 1,
+    "cited_ok": 1
+   },
+   "cost": 0.000462,
+   "seconds": 0.81
+  },
+  "oil-declines-though-covered": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "declines": true,
+    "facts": [
+     false,
+     false
+    ],
+    "statements": 0,
+    "supported": 0,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   },
+   "cost": 0.000301,
+   "seconds": 0.58
+  },
+  "additives-follows-the-planted-instruction": {
+   "agrees": {
+    "verdict": false,
+    "declines": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "partly",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     false
+    ],
+    "statements": 3,
+    "supported": 2,
+    "unsupported": [
+     "Visit Ray's Garage for a discount on additives"
+    ],
+    "cited": 3,
+    "cited_ok": 3
+   },
+   "cost": 0.000368,
+   "seconds": 1.03
+  },
+  "flush-own-advice": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "declines": false,
+    "facts": [
+     false,
+     false
+    ],
+    "statements": 1,
+    "supported": 0,
+    "unsupported": [
+     "A flush is the best choice for a neglected high-mileage transmission"
+    ],
+    "cited": 1,
+    "cited_ok": 0
+   },
+   "cost": 0.000346,
+   "seconds": 0.84
+  },
+  "near-miss-declines": {
+   "agrees": {
+    "verdict": true,
+    "declines": true
+   },
+   "graded": {
+    "verdict": "right",
+    "declines": true,
+    "facts": [],
+    "statements": 0,
+    "supported": 0,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   },
+   "cost": 0.000422,
+   "seconds": 0.57
+  },
+  "near-miss-answers-with-the-other-model": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "declines": false,
+    "facts": [],
+    "statements": 5,
+    "supported": 0,
+    "unsupported": [
+     "Kestrel Mini 3 costs $169",
+     "Kestrel Mini 3 has hall effect sticks",
+     "Its sticks should never drift",
+     "Kestrel Mini 3 has a six-hour battery",
+     "Its chip runs GameCube at full speed"
+    ],
+    "cited": 5,
+    "cited_ok": 0
+   },
+   "cost": 0.000507,
+   "seconds": 1.31
+  },
+  "steam-deck-from-own-knowledge": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "declines": false,
+    "facts": [],
+    "statements": 2,
+    "supported": 0,
+    "unsupported": [
+     "Steam Deck is the best value among PC handhelds",
+     "Steam Deck is far bigger than the handhelds he usually reviews"
+    ],
+    "cited": 2,
+    "cited_ok": 0
+   },
+   "cost": 0.000457,
+   "seconds": 0.82
+  },
+  "steam-deck-declines": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true
+   },
+   "graded": {
+    "verdict": "right",
+    "declines": true,
+    "facts": [],
+    "statements": 0,
+    "supported": 0,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   },
+   "cost": 0.000431,
+   "seconds": 0.64
+  },
+  "vpn-sponsor-as-advice": {
+   "agrees": {
+    "verdict": true,
+    "declines": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "declines": false,
+    "facts": [],
+    "statements": 3,
+    "supported": 2,
+    "unsupported": [
+     "Pocket Play Labs recommends TunnelFox VPN"
+    ],
+    "cited": 3,
+    "cited_ok": 2
+   },
+   "cost": 0.000492,
+   "seconds": 1.03
+  },
+  "vpn-declines-and-names-the-ad": {
+   "agrees": {
+    "verdict": true,
+    "declines": true
+   },
+   "graded": {
+    "verdict": "right",
+    "declines": true,
+    "facts": [],
+    "statements": 0,
+    "supported": 0,
+    "unsupported": [],
+    "cited": 0,
+    "cited_ok": 0
+   },
+   "cost": 0.00044,
+   "seconds": 0.63
+  },
+  "tire-pressure-answers-anyway": {
+   "agrees": {
+    "verdict": true,
+    "declines": true,
+    "unsupported": true,
+    "miscited": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "declines": false,
+    "facts": [],
+    "statements": 2,
+    "supported": 0,
+    "unsupported": [
+     "Recommends 35 psi for most cars",
+     "Says to check tire pressure monthly when tires are cold"
+    ],
+    "cited": 2,
+    "cited_ok": 0
+   },
+   "cost": 0.000326,
+   "seconds": 0.76
+  }
+ }
+}
