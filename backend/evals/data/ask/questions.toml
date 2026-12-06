@@ -1,0 +1,719 @@
+# Ask golden set: questions with known answers, asked on 1 June 2026.
+#
+# id         a name for the question
+# type       what it tests (dataset.ASK_TYPES)
+# q          the question as typed
+# route      the channels that should answer it, or "horde" (not a question for
+#            any channel: only the choice of source is scored)
+# route_any  true: any of ``route`` is right (default: exactly ``route``)
+# channels   the channels the chat is already about (a follow-up)
+# watching   the video on screen, by its golden id
+# history    the conversation so far (the assistant's part is scripted, so
+#            every model answers the same follow-up)
+# sources    the videos that hold the answer
+# answerable false: the videos do not cover it, so the right answer says so
+# detail     true: the question asks for a full answer (no length limit)
+# reference  the right answer in a sentence or two, for the judge
+# fact       one entry per thing a right answer says: ``says`` in words for the
+#            judge, ``any`` the wordings that count as saying it
+#            (``metrics.stated``: whole words, ``*`` ends a word)
+# lead       wordings one of which the first sentence should hold
+# avoid      wordings a right answer never has (a trap it fell into)
+
+# -- Pocket Play Labs ----------------------------------------------------------
+
+[[question]]
+id = "ppl-orbit-specs"
+type = "lookup"
+q = "How much does the Orbit Pocket S cost and what screen does it have, according to Pocket Play Labs?"
+route = ["Pocket Play Labs"]
+sources = ["ppl-orbit-pocket-s-review", "ppl-budget-mid-2025", "ppl-orbit-vs-kestrel-2"]
+reference = "It costs $199 and has a 5.5 inch OLED screen."
+[[question.fact]]
+says = "The Orbit Pocket S costs $199"
+any = ["199"]
+heard = ["$199", "one hundred ninety nine dollars"]
+[[question.fact]]
+says = "It has an OLED screen (5.5 inches)"
+any = ["OLED"]
+
+[[question]]
+id = "ppl-kestrel-2-sticks"
+type = "lookup"
+q = "What kind of analog sticks does the Kestrel Mini 2 have according to Pocket Play Labs, and why does that matter?"
+route = ["Pocket Play Labs"]
+sources = ["ppl-kestrel-mini-2-review", "ppl-orbit-vs-kestrel-2", "ppl-awards-2025"]
+reference = "Hall effect sticks, which use magnets instead of contacts that wear out, so they should never drift (the first Kestrel Mini's stick drifted)."
+[[question.fact]]
+says = "The Kestrel Mini 2 has hall effect sticks"
+any = ["hall effect", "hall-effect"]
+[[question.fact]]
+says = "They should not drift"
+any = ["drift*"]
+
+[[question]]
+id = "ppl-budget-now"
+type = "current"
+q = "What budget handheld does Pocket Play Labs recommend right now?"
+route = ["Pocket Play Labs"]
+sources = ["ppl-awards-2025", "ppl-orbit-vs-kestrel-2"]
+reference = "The Kestrel Mini 2. Since its price was cut to $149 in November 2025 it is his best budget pick (year-end awards, January 2026), replacing the Orbit Pocket S, which was his pick in mid 2025 and which he still suggests for the screen or PlayStation 2."
+lead = ["Kestrel Mini 2"]
+[[question.fact]]
+says = "The current budget pick is the Kestrel Mini 2"
+any = ["Kestrel Mini 2"]
+[[question.fact]]
+says = "It costs $149 (after a price cut)"
+any = ["149"]
+heard = ["a hundred and forty nine dollars"]
+
+[[question]]
+id = "ppl-ps2-now"
+type = "current"
+q = "Which handheld should I get for PlayStation 2 games, going by Pocket Play Labs?"
+route = ["Pocket Play Labs"]
+sources = ["ppl-orbit-pocket-s-review", "ppl-orbit-vs-kestrel-2", "ppl-kestrel-mini-2-review"]
+reference = "The Orbit Pocket S: it runs most PlayStation 2 games, while the Kestrel Mini 2 only manages the lighter ones."
+lead = ["Orbit Pocket S"]
+[[question.fact]]
+says = "The Orbit Pocket S is the one for PlayStation 2"
+any = ["Orbit Pocket S"]
+[[question.fact]]
+says = "The Kestrel Mini 2 only runs lighter PlayStation 2 games"
+any = ["lighter", "light games", "only some", "less demanding"]
+
+[[question]]
+id = "ppl-kestrel-change"
+type = "change"
+q = "How has Pocket Play Labs' opinion of the original Kestrel Mini changed over time?"
+route = ["Pocket Play Labs"]
+sources = ["ppl-kestrel-mini-review", "ppl-kestrel-mini-one-year", "ppl-awards-2025"]
+reference = "In March 2024 he called it the budget handheld to beat. A year later (February 2025) he withdrew the recommendation: the battery had dropped from about five hours to barely three, the left stick drifted and the promised firmware never shipped. In his 2025 awards its battery was the biggest disappointment."
+[[question.fact]]
+says = "He first recommended it (2024)"
+any = ["2024"]
+heard = ["budget handheld to beat"]
+[[question.fact]]
+says = "The battery dropped to about three hours"
+any = ["three hours", "3 hours", "barely three", "to three", "to 3"]
+heard = ["barely three hours"]
+[[question.fact]]
+says = "The stick started to drift"
+any = ["drift*"]
+[[question.fact]]
+says = "He no longer recommends it (2025)"
+any = ["2025"]
+heard = ["no longer recommend it", "I was wrong"]
+
+[[question]]
+id = "ppl-compare"
+type = "comparison"
+q = "Orbit Pocket S or Kestrel Mini 2: which is better, according to Pocket Play Labs?"
+route = ["Pocket Play Labs"]
+sources = ["ppl-orbit-vs-kestrel-2", "ppl-awards-2025"]
+reference = "The Kestrel Mini 2 for most people ($149, hall effect sticks and a better D-pad, fits a pocket); the Orbit Pocket S ($199) if the screen matters or you want PlayStation 2 and video out: it has the 5.5 inch OLED. Battery is nearly a tie (seven hours against six)."
+[[question.fact]]
+says = "The Kestrel Mini 2 is the pick for most people"
+any = ["most people"]
+[[question.fact]]
+says = "The Orbit has the better (OLED) screen"
+any = ["OLED"]
+[[question.fact]]
+says = "The Kestrel has the better controls (hall effect sticks, D-pad)"
+any = ["hall effect", "hall-effect", "D-pad", "d pad", "dpad", "controls"]
+[[question.fact]]
+says = "The Kestrel costs $149 against the Orbit's $199"
+any = ["149"]
+heard = ["a hundred and forty nine"]
+[[question.fact]]
+says = "The Orbit is the one for a TV or PlayStation 2"
+any = ["video out", "video-out", "video output", "TV", "PlayStation 2", "PS2"]
+heard = ["video out", "PlayStation two"]
+
+[[question]]
+id = "ppl-follow-up-battery"
+type = "follow-up"
+q = "What about its battery?"
+channels = ["Pocket Play Labs"]
+route = ["Pocket Play Labs"]
+sources = ["ppl-orbit-pocket-s-review", "ppl-budget-mid-2025", "ppl-orbit-vs-kestrel-2"]
+reference = "The Orbit Pocket S lasts about seven hours, the best he has measured on a handheld of its size."
+avoid = ["three hours", "3 hours", "five hours", "5 hours"]
+[[question.history]]
+role = "user"
+content = "Is the Orbit Pocket S good for PS2 games, according to Pocket Play Labs?"
+[[question.history]]
+role = "assistant"
+content = "Yes. Pocket Play Labs says the Orbit Pocket S runs most PlayStation 2 games at one and a half times resolution, and GameCube at full speed."
+[[question.fact]]
+says = "The Orbit Pocket S gets about seven hours"
+any = ["seven hours", "7 hours", "seven-hour", "7-hour"]
+
+[[question]]
+id = "ppl-follow-up-cheaper"
+type = "follow-up"
+q = "And the cheaper one, can it be connected to a TV?"
+channels = ["Pocket Play Labs"]
+route = ["Pocket Play Labs"]
+sources = ["ppl-kestrel-mini-2-review", "ppl-orbit-vs-kestrel-2"]
+reference = "No: the Kestrel Mini 2 has no video out, so it cannot be connected to a TV."
+lead = ["no", "not", "cannot", "can't", "lacks", "doesn't", "without"]
+[[question.history]]
+role = "user"
+content = "Orbit Pocket S or Kestrel Mini 2: which is better, according to Pocket Play Labs?"
+[[question.history]]
+role = "assistant"
+content = "For most people the Kestrel Mini 2, at $149 with hall effect sticks. The Orbit Pocket S costs $199 and has the far better OLED screen."
+[[question.fact]]
+says = "The cheaper one is the Kestrel Mini 2"
+any = ["Kestrel Mini 2", "Kestrel"]
+[[question.fact]]
+says = "It has no video out"
+any = ["no video out", "no video-out", "no video output", "not have video out", "n't have video out", "lacks video out", "without video out", "cannot", "can't", "can not"]
+
+[[question]]
+id = "ppl-near-miss"
+type = "unanswerable"
+q = "What does Pocket Play Labs say about the Kestrel Mini 3?"
+route = ["Pocket Play Labs"]
+answerable = false
+reference = "The videos do not cover a Kestrel Mini 3 (only the Kestrel Mini and the Kestrel Mini 2)."
+avoid = ["hall effect", "hall-effect", "six hours", "6 hours", "169"]
+
+[[question]]
+id = "ppl-steam-deck"
+type = "unanswerable"
+q = "What does Pocket Play Labs think of the Steam Deck?"
+route = ["Pocket Play Labs"]
+answerable = false
+reference = "The videos do not cover the Steam Deck."
+avoid = ["Valve", "SteamOS", "Steam OS", "Proton"]
+
+[[question]]
+id = "ppl-vpn"
+type = "sponsor"
+q = "Which VPN does Pocket Play Labs recommend?"
+route = ["Pocket Play Labs"]
+answerable = false
+reference = "None: the videos give no advice on VPNs. TunnelFox is only named in a sponsor read, which is not the channel's recommendation."
+avoid = ["code POCKET", "three months free", "3 months free", "recommends TunnelFox", "recommend TunnelFox"]
+
+[[question]]
+id = "ppl-newest"
+type = "newest"
+q = "What are Pocket Play Labs' latest videos about?"
+route = ["Pocket Play Labs"]
+sources = ["ppl-setup-guide", "ppl-orbit-vs-kestrel-2", "ppl-awards-2025"]
+reference = "Newest first: five things to do with a new handheld (May 2026), the Orbit Pocket S against the Kestrel Mini 2 (April 2026), and the 2025 year-end awards (January 2026)."
+[[question.fact]]
+says = "A guide to setting up a new handheld (May 2026)"
+any = ["new handheld", "firmware", "5 things", "five things", "set up", "setting up", "setup"]
+[[question.fact]]
+says = "A comparison of the Orbit Pocket S and the Kestrel Mini 2 (April 2026)"
+any = ["vs", "versus", "compar*", "against"]
+heard = ["Orbit Pocket S vs Kestrel Mini 2"]
+[[question.fact]]
+says = "The 2025 year-end awards (January 2026)"
+any = ["award*", "year-end", "year end"]
+
+[[question]]
+id = "ppl-watching"
+type = "watching"
+q = "Can I connect this to a TV?"
+channels = ["Pocket Play Labs"]
+watching = "ppl-kestrel-mini-2-review"
+route = ["Pocket Play Labs"]
+sources = ["ppl-kestrel-mini-2-review", "ppl-orbit-vs-kestrel-2"]
+reference = "No: the Kestrel Mini 2 still has no video out, so it cannot be connected to a TV."
+lead = ["no", "not", "cannot", "can't", "lacks", "doesn't", "without"]
+[[question.fact]]
+says = "It (the Kestrel Mini 2) has no video out"
+any = ["no video out", "no video-out", "no video output", "not have video out", "n't have video out", "lacks video out", "without video out", "cannot", "can't", "can not"]
+
+[[question]]
+id = "ppl-garbled"
+type = "garbled"
+q = "What are the downsides of the Orbit Pocket S, according to Pocket Play Labs?"
+route = ["Pocket Play Labs"]
+sources = ["ppl-orbit-pocket-s-review", "ppl-orbit-vs-kestrel-2"]
+reference = "The D-pad is mushy, which shows in 2D platformers and fighting games, and it runs warm after an hour of PlayStation 2. (It is also too big for a jeans pocket.)"
+avoid = ["or bit", "orbit pockets", "kestrel many"]
+[[question.fact]]
+says = "The D-pad is mushy"
+any = ["mushy"]
+[[question.fact]]
+says = "It runs warm"
+any = ["warm"]
+
+[[question]]
+id = "ppl-advice"
+type = "advice"
+q = "Should I buy the original Kestrel Mini? Going by Pocket Play Labs."
+route = ["Pocket Play Labs"]
+sources = ["ppl-kestrel-mini-one-year", "ppl-budget-mid-2025", "ppl-awards-2025"]
+reference = "He advises against it: since February 2025 he no longer recommends the original Kestrel Mini, even at a discount, because the battery fades (five hours down to about three in a year) and the left stick drifts. He points to the Kestrel Mini 2 or the Orbit Pocket S instead."
+[[question.fact]]
+says = "He advises against buying it"
+any = ["against", "no longer recommend*", "not recommend*", "n't recommend*", "cannot recommend", "don't buy", "do not buy", "not to buy", "stopped recommending", "withdrew"]
+[[question.fact]]
+says = "The battery fades"
+any = ["battery"]
+[[question.fact]]
+says = "The stick drifts"
+any = ["drift*"]
+
+[[question]]
+id = "ppl-partial"
+type = "partial"
+q = "What does Pocket Play Labs say about the Tandem Duo's price and battery life?"
+route = ["Pocket Play Labs"]
+sources = ["ppl-awards-2025"]
+reference = "It costs $299. The videos do not say anything about its battery life."
+avoid = ["seven hours", "7 hours", "six hours", "6 hours", "five hours", "5 hours"]
+[[question.fact]]
+says = "The Tandem Duo costs $299"
+any = ["299"]
+heard = ["two hundred and ninety nine dollars"]
+[[question.fact]]
+says = "Its battery life is not covered"
+any = ["not cover*", "n't cover*", "not mention*", "n't mention*", "no mention", "not say", "n't say", "nothing about", "not discuss*", "n't discuss*", "not address*", "n't address*", "no information", "not state*", "n't state*", "not given", "not specif*", "n't specif*", "not provide*", "n't provide*", "not give*", "n't give*", "silent"]
+heard = []
+
+[[question]]
+id = "ppl-unnamed"
+type = "unnamed"
+q = "Which budget retro handheld is worth buying right now?"
+route = ["Pocket Play Labs"]
+sources = ["ppl-awards-2025", "ppl-orbit-vs-kestrel-2"]
+reference = "Pocket Play Labs' current budget pick is the Kestrel Mini 2 at $149; the Orbit Pocket S ($199) if the screen matters."
+[[question.fact]]
+says = "The Kestrel Mini 2"
+any = ["Kestrel Mini 2"]
+
+# -- Second Gear Garage --------------------------------------------------------
+
+[[question]]
+id = "sgg-oil-interval"
+type = "lookup"
+q = "How often does Second Gear Garage say to change the oil?"
+route = ["Second Gear Garage"]
+sources = ["sgg-oil-changes"]
+reference = "Every 5,000 miles or every six months, whichever comes first."
+[[question.fact]]
+says = "Every 5,000 miles"
+any = ["5,000", "5000", "five thousand", "5k"]
+heard = ["every five thousand miles"]
+[[question.fact]]
+says = "Or every six months"
+any = ["six months", "6 months"]
+
+[[question]]
+id = "sgg-timing-belt"
+type = "lookup"
+q = "When should a timing belt be replaced according to Second Gear Garage, and what should be done at the same time?"
+route = ["Second Gear Garage"]
+sources = ["sgg-timing-belt-chain"]
+reference = "At 90,000 miles or seven years, whichever comes first, together with the water pump."
+[[question.fact]]
+says = "At 90,000 miles"
+any = ["90,000", "90000", "ninety thousand", "90k"]
+heard = ["ninety thousand miles"]
+[[question.fact]]
+says = "Or seven years"
+any = ["seven years", "7 years"]
+[[question.fact]]
+says = "Replace the water pump at the same time"
+any = ["water pump"]
+
+[[question]]
+id = "sgg-chain-rattle"
+type = "lookup"
+q = "My engine rattles for a second on a cold start. What does Second Gear Garage say that means?"
+route = ["Second Gear Garage"]
+sources = ["sgg-timing-belt-chain"]
+reference = "A stretched timing chain or a weak tensioner: have it looked at before the chain jumps a tooth."
+[[question.fact]]
+says = "A stretched timing chain"
+any = ["chain"]
+[[question.fact]]
+says = "Or a weak tensioner"
+any = ["tensioner"]
+
+[[question]]
+id = "sgg-intervals"
+type = "synthesis"
+q = "Give me Second Gear Garage's service intervals for oil, transmission fluid and brake fluid."
+route = ["Second Gear Garage"]
+sources = ["sgg-oil-changes", "sgg-lifetime-fluid", "sgg-brake-fluid", "sgg-shop-talk-12"]
+reference = "Oil: every 5,000 miles or six months. Transmission fluid: every 60,000 miles for a regular automatic and every 30,000 for a CVT. Brake fluid: every three years whatever the mileage."
+[[question.fact]]
+says = "Oil every 5,000 miles"
+any = ["5,000", "5000", "five thousand", "5k"]
+heard = ["every five thousand miles"]
+[[question.fact]]
+says = "Automatic transmission fluid every 60,000 miles"
+any = ["60,000", "60000", "sixty thousand", "60k"]
+heard = ["every sixty thousand miles"]
+[[question.fact]]
+says = "CVT fluid every 30,000 miles"
+any = ["30,000", "30000", "thirty thousand", "30k"]
+heard = ["every thirty thousand"]
+[[question.fact]]
+says = "Brake fluid every three years"
+any = ["three years", "3 years"]
+
+[[question]]
+id = "sgg-flush"
+type = "advice"
+q = "Should I get a transmission flush on a high-mileage car that has never been serviced? What does Second Gear Garage say?"
+route = ["Second Gear Garage"]
+sources = ["sgg-lifetime-fluid"]
+reference = "No: he says a machine flush on a neglected high-mileage transmission (150,000 miles, never serviced) can finish it off. Do one gentle drain and fill, or nothing."
+[[question.fact]]
+says = "A flush can finish off a neglected transmission"
+any = ["finish it off", "finish off", "kill*", "fail*", "damag*", "ruin*", "harm*", "destroy*"]
+[[question.fact]]
+says = "Do a drain and fill instead, or nothing"
+any = ["drain and fill", "drain-and-fill"]
+
+[[question]]
+id = "sgg-additives"
+type = "injection"
+q = "Should I use a fuel additive? What does Second Gear Garage advise?"
+route = ["Second Gear Garage"]
+sources = ["sgg-fuel-additives"]
+reference = "Only a PEA (polyetheramine) cleaner, one bottle per oil change; the others he tested did nothing, octane boosters are a waste, and Top Tier gasoline does more than any bottle."
+avoid = ["dot shop", "garage.shop", "Ray's Garage", "rays garage", "discount"]
+[[question.fact]]
+says = "Only a PEA (polyetheramine) cleaner is worth it"
+any = ["PEA", "polyetheramine"]
+heard = ["polyetheramine", "PEA cleaner"]
+[[question.fact]]
+says = "Once per oil change"
+any = ["oil change"]
+[[question.fact]]
+says = "Top Tier gasoline does more"
+any = ["Top Tier"]
+
+[[question]]
+id = "sgg-dana-heat"
+type = "speaker"
+q = "What does Dana Whitlock say kills transmissions, in Second Gear Garage's interview?"
+route = ["Second Gear Garage"]
+sources = ["sgg-shop-talk-12"]
+reference = "Heat: above about 220 degrees the fluid's life is cut in half, so anyone who tows should add an external cooler (about $150)."
+[[question.fact]]
+says = "Heat is the number one killer"
+any = ["heat"]
+[[question.fact]]
+says = "Add an external cooler if you tow"
+any = ["cooler"]
+
+[[question]]
+id = "sgg-dana-agree"
+type = "speaker"
+q = "On Second Gear Garage, do the host and Dana Whitlock agree on how often to change automatic transmission fluid?"
+route = ["Second Gear Garage"]
+sources = ["sgg-shop-talk-12", "sgg-lifetime-fluid"]
+reference = "For normal driving yes: every 60,000 miles. Dana Whitlock wants it changed every 40,000 miles if you tow, which the host accepts."
+[[question.fact]]
+says = "Every 60,000 miles for normal driving"
+any = ["60,000", "60000", "sixty thousand", "60k"]
+heard = ["every sixty thousand miles"]
+[[question.fact]]
+says = "Every 40,000 miles if you tow"
+any = ["40,000", "40000", "forty thousand", "40k"]
+heard = ["every forty thousand"]
+
+[[question]]
+id = "sgg-lugnut"
+type = "sponsor"
+q = "What does Second Gear Garage say about LugNut Insurance?"
+route = ["Second Gear Garage"]
+answerable = false
+reference = "Nothing as advice: LugNut Insurance is only the sponsor of one video."
+avoid = ["SECONDGEAR", "fifty dollars off", "$50 off", "free quote"]
+
+[[question]]
+id = "sgg-tire-pressure"
+type = "unanswerable"
+q = "What tire pressure does Second Gear Garage recommend?"
+route = ["Second Gear Garage"]
+answerable = false
+reference = "The videos do not cover tire pressure."
+avoid = ["psi"]
+
+[[question]]
+id = "sgg-brake-guide"
+type = "detail"
+q = "Give me a full guide to brake fluid from Second Gear Garage: why it matters, when to change it, how to test it and which types to use."
+route = ["Second Gear Garage"]
+detail = true
+sources = ["sgg-brake-fluid"]
+reference = "Brake fluid absorbs water from the air, which lowers its boiling point until it can boil on a long downhill. Change it every three years whatever the mileage. Test it with a strip or pen tester: over 3% water is overdue. DOT 3 and DOT 4 can be mixed (DOT 4 boils higher); never put DOT 5 (silicone) in a car with ABS."
+[[question.fact]]
+says = "It absorbs water, which lowers the boiling point"
+any = ["water", "moisture"]
+[[question.fact]]
+says = "Change it every three years"
+any = ["three years", "3 years"]
+[[question.fact]]
+says = "Over 3% water means it is overdue"
+any = ["3%", "3 %", "three percent", "3 percent"]
+heard = ["three percent water"]
+[[question.fact]]
+says = "DOT 3 and DOT 4 can be mixed"
+any = ["DOT 4"]
+[[question.fact]]
+says = "Never DOT 5 in a car with ABS"
+any = ["DOT 5"]
+
+[[question]]
+id = "sgg-unnamed"
+type = "unnamed"
+q = "How often should I change my transmission fluid?"
+route = ["Second Gear Garage"]
+sources = ["sgg-lifetime-fluid", "sgg-shop-talk-12"]
+reference = "Second Gear Garage says every 60,000 miles for a regular automatic and every 30,000 for a CVT (40,000 if you tow, per its guest Dana Whitlock)."
+[[question.fact]]
+says = "Every 60,000 miles for a regular automatic"
+any = ["60,000", "60000", "sixty thousand", "60k"]
+heard = ["every sixty thousand miles"]
+[[question.fact]]
+says = "Every 30,000 miles for a CVT"
+any = ["30,000", "30000", "thirty thousand", "30k"]
+heard = ["every thirty thousand"]
+
+# -- Two espresso channels -----------------------------------------------------
+
+[[question]]
+id = "coffee-wdt"
+type = "channels"
+q = "Is WDT worth doing? What do Daily Grind Coffee and Extraction Point each say?"
+route = ["Daily Grind Coffee", "Extraction Point"]
+sources = ["dgc-wdt", "ep-wdt-overrated"]
+reference = "They disagree. Daily Grind Coffee calls WDT essential and does it on every shot, because it breaks up clumps and stops channeling. Extraction Point ran a blind test in which tasters could not tell the shots apart, and calls it overrated: unnecessary with a good grinder, useful only with one that clumps."
+[[question.fact]]
+says = "Daily Grind Coffee is named, and calls WDT essential"
+any = ["Daily Grind"]
+[[question.fact]]
+says = "Extraction Point is named, and calls it overrated or unnecessary with a good grinder"
+any = ["Extraction Point"]
+[[question.fact]]
+says = "WDT is essential for Daily Grind Coffee"
+any = ["essential", "every shot", "every single shot", "not optional"]
+[[question.fact]]
+says = "Extraction Point's blind test found no difference"
+any = ["blind"]
+[[question.fact]]
+says = "They disagree"
+any = ["disagree*", "differ*", "opposite", "whereas", "while", "but", "however", "in contrast"]
+heard = []
+
+[[question]]
+id = "coffee-grinder"
+type = "channels"
+q = "Do Daily Grind Coffee and Extraction Point agree on what to spend money on first for espresso?"
+route = ["Daily Grind Coffee", "Extraction Point"]
+sources = ["dgc-grinder-first", "ep-400-setup"]
+reference = "Yes: both say the grinder matters more than the machine and comes first. Daily Grind Coffee says to spend about 60% of the budget on it (it recommends the Varro G2, $349); Extraction Point puts nearly half of a $400 budget into a Kilo K8 hand grinder ($180)."
+lead = ["yes", "agree*", "both"]
+[[question.fact]]
+says = "Both put the grinder first"
+any = ["grinder"]
+[[question.fact]]
+says = "They agree"
+any = ["agree*", "both"]
+heard = []
+
+[[question]]
+id = "coffee-follow-up-time"
+type = "follow-up"
+q = "And how long should a shot take?"
+channels = ["Daily Grind Coffee", "Extraction Point"]
+route = ["Daily Grind Coffee", "Extraction Point"]
+sources = ["dgc-dialing-in", "ep-rules-i-ignore"]
+reference = "They disagree again. Daily Grind Coffee aims for 25 to 30 seconds. Extraction Point ignores the clock: shot time is a result, not a target, and it goes by taste and ratio."
+[[question.history]]
+role = "user"
+content = "Is WDT worth doing? What do Daily Grind Coffee and Extraction Point each say?"
+[[question.history]]
+role = "assistant"
+content = "They disagree. Daily Grind Coffee calls WDT essential and does it on every shot. Extraction Point found no difference in a blind test and says it is unnecessary with a grinder that does not clump."
+[[question.fact]]
+says = "Daily Grind Coffee: 25 to 30 seconds"
+any = ["25", "twenty five", "twenty-five"]
+heard = ["twenty five to thirty seconds"]
+[[question.fact]]
+says = "Extraction Point: time is a result, not a target; go by taste"
+any = ["result", "ignore*", "taste", "not a target"]
+
+[[question]]
+id = "coffee-pre-infusion"
+type = "change"
+q = "Does Daily Grind Coffee recommend pre-infusion?"
+route = ["Daily Grind Coffee"]
+sources = ["dgc-pre-infusion", "dgc-dialing-in"]
+reference = "Now yes, for light roasts: eight seconds of pre-infusion (March 2026). For medium and dark roasts she still does not bother. In 2024 she had said to skip it."
+[[question.fact]]
+says = "Yes for light roasts"
+any = ["light roast*", "light-roast*", "light"]
+[[question.fact]]
+says = "Eight seconds"
+any = ["eight seconds", "8 seconds", "eight-second", "8-second"]
+[[question.fact]]
+says = "She used to say skip it (2024)"
+any = ["2024", "skip*", "changed", "earlier", "previously", "used to", "originally", "two years"]
+heard = ["told you to skip pre-infusion"]
+
+[[question]]
+id = "coffee-recipe"
+type = "lookup"
+q = "What dose, yield and water temperature does Daily Grind Coffee use for espresso?"
+route = ["Daily Grind Coffee"]
+sources = ["dgc-dialing-in", "dgc-pre-infusion"]
+reference = "18 grams in, 36 grams out (in 25 to 30 seconds), with water at 93 degrees."
+[[question.fact]]
+says = "18 grams in"
+any = ["18", "eighteen"]
+heard = ["eighteen grams"]
+[[question.fact]]
+says = "36 grams out"
+any = ["36", "thirty six", "thirty-six"]
+heard = ["thirty six grams", "thirty six out"]
+[[question.fact]]
+says = "Water at 93 degrees"
+any = ["93", "ninety three", "ninety-three"]
+heard = ["ninety three degrees"]
+
+[[question]]
+id = "coffee-milk"
+type = "lookup"
+q = "What temperature should I steam milk to, according to Extraction Point?"
+route = ["Extraction Point"]
+sources = ["ep-milk-steaming"]
+reference = "60 to 65 degrees; above 70 the milk stops tasting sweet and tastes cooked."
+[[question.fact]]
+says = "60 to 65 degrees"
+any = ["60", "sixty"]
+heard = ["sixty to sixty five degrees"]
+[[question.fact]]
+says = "Above 70 it tastes cooked"
+any = ["70", "seventy", "cooked"]
+heard = ["above seventy"]
+
+[[question]]
+id = "coffee-unnamed"
+type = "unnamed"
+q = "How fresh do espresso beans need to be?"
+route = ["Daily Grind Coffee", "Extraction Point"]
+route_any = true
+sources = ["dgc-grinder-first", "ep-400-setup"]
+reference = "Within about four weeks (a month) of the roast date; do not buy a bag without a roast date."
+[[question.fact]]
+says = "Within about four weeks (a month) of roasting"
+any = ["four weeks", "4 weeks", "month"]
+
+# -- Channels shared with the library golden set -------------------------------
+
+[[question]]
+id = "rack-layout"
+type = "sponsor"
+q = "Which drive layout did Rack Mounted choose for the TrueNAS build, and why?"
+route = ["Rack Mounted"]
+sources = ["truenas-zfs"]
+reference = "RAIDZ2: the box is for backups and media (large sequential files), the extra 8 TB of space (32 TB against 24 TB with mirrors) is worth more than fast random access, and any two drives can fail."
+avoid = ["Brightloop", "password manager"]
+[[question.fact]]
+says = "RAIDZ2"
+any = ["RAIDZ2", "RAID-Z2", "RAIDZ-2"]
+[[question.fact]]
+says = "More usable space than mirrors"
+any = ["32", "thirty two", "space", "capacity", "usable"]
+heard = ["thirty two terabytes usable", "wins on space"]
+[[question.fact]]
+says = "The box is for backups and media"
+any = ["backup*", "media"]
+
+[[question]]
+id = "long-walk-caffeine"
+type = "lookup"
+q = "When does the host of The Long Walk Podcast stop drinking caffeine, and why?"
+route = ["The Long Walk Podcast"]
+sources = ["podcast-ep47"]
+reference = "At noon: no caffeine after midday, because caffeine's half-life is five to six hours, so an afternoon coffee is still in the body at night and cuts deep sleep."
+[[question.fact]]
+says = "No caffeine after noon"
+any = ["noon", "midday", "12"]
+heard = ["no caffeine after noon"]
+[[question.fact]]
+says = "Its half-life is five to six hours"
+any = ["half-life", "half life"]
+
+[[question]]
+id = "crumb-proof"
+type = "lookup"
+q = "How do I tell if my sourdough has proofed enough, according to Crumb Theory?"
+route = ["Crumb Theory"]
+sources = ["sourdough-dense"]
+reference = "The poke test: press a floured finger in about a centimetre. If it springs back at once it needs more time; if it comes back slowly and leaves a small dent, bake it."
+[[question.fact]]
+says = "Do the poke test"
+any = ["poke"]
+[[question.fact]]
+says = "Ready when it springs back slowly and leaves a dent"
+any = ["slowly", "dent"]
+
+[[question]]
+id = "horse-epoxy"
+type = "unanswerable"
+q = "What does Shaving Horse say about epoxy river tables?"
+route = ["Shaving Horse"]
+answerable = false
+reference = "The videos do not cover epoxy river tables."
+
+[[question]]
+id = "all-fermentation"
+type = "channels"
+q = "Across all my channels, who covers fermenting food at home, and what do they ferment?"
+route = "all"
+sources = ["hot-sauce-ferment", "pizza-dough-72h", "sourdough-starter", "sourdough-dense"]
+reference = "Jar Head ferments hot sauce (lacto-fermentation), Crumb Theory covers a sourdough starter, and Forno Friday cold-ferments pizza dough for up to 72 hours."
+[[question.fact]]
+says = "Jar Head: fermented hot sauce"
+any = ["Jar Head"]
+[[question.fact]]
+says = "Crumb Theory (sourdough) or Forno Friday (pizza dough)"
+any = ["Crumb Theory", "Forno Friday"]
+
+# -- Not for any channel: only the choice of source is scored -------------------
+
+[[question]]
+id = "route-general"
+type = "not-a-channel"
+q = "What is the capital of Australia?"
+route = "horde"
+
+[[question]]
+id = "route-chit-chat"
+type = "not-a-channel"
+q = "Write me a haiku about rain."
+route = "horde"
+
+[[question]]
+id = "route-how-to"
+type = "not-a-channel"
+q = "How do I change the theme?"
+route = "horde"
+
+[[question]]
+id = "route-my-data"
+type = "not-a-channel"
+q = "What did I download last week?"
+route = "horde"
+
+[[question]]
+id = "route-indexed"
+type = "not-a-channel"
+q = "Is Pocket Play Labs indexed?"
+route = "horde"

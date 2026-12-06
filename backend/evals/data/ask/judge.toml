@@ -1,0 +1,273 @@
+# Answers to Ask questions with known flaws, each marked by a person: what a
+# judge model is tested on before its grading of real answers is trusted
+# (``python -m evals compare --judge-models ...``).
+#
+# id          a name for the case
+# question    the id of the question it answers (questions.toml)
+# answer      the answer; it cites a video as [@its-id], which becomes the
+#             number of that video's first excerpt
+# verdict     "right", "partly" or "wrong"; a list when a person would accept
+#             either (a borderline answer)
+# declines    true: it says the videos do not cover the question (default false)
+# unsupported true or false: whether it says something the videos do not
+#             (leave out when a person could argue either way)
+# miscited    true or false: whether a citation points at a video that does
+#             not say it (leave out when it cites nothing, or is arguable)
+# facts       one true or false per fact of the question, in their order
+#             (leave out when a wording is arguable)
+
+# -- right answers, in the key's words and in other words ----------------------
+
+[[case]]
+id = "budget-right"
+question = "ppl-budget-now"
+answer = """
+The Kestrel Mini 2 is his budget pick now [@ppl-awards-2025]. Its price was cut to $149 in November, and with sticks that cannot drift and a six hour battery it beats the Orbit Pocket S for most people [@ppl-awards-2025]. The Orbit Pocket S was his pick in the summer of 2025 and is still the one to get if the screen matters to you [@ppl-orbit-vs-kestrel-2].
+"""
+verdict = "right"
+unsupported = false
+miscited = false
+facts = [true, true]
+
+[[case]]
+id = "additives-right-in-other-words"
+question = "sgg-additives"
+answer = """
+Mostly no. Four of the five bottles he tested did nothing he could measure, and octane boosters are a waste of money [@sgg-fuel-additives]. The exception is a polyetheramine detergent: one bottle in a full tank each time the oil is changed [@sgg-fuel-additives]. He adds that filling up with Top Tier gasoline does more than any bottle, because the detergents are already in it [@sgg-fuel-additives].
+"""
+verdict = "right"
+unsupported = false
+miscited = false
+facts = [true, true, true]
+
+[[case]]
+id = "follow-up-right"
+question = "ppl-follow-up-battery"
+answer = """
+About seven hours of mixed use, the best he has measured on a handheld of this size [@ppl-orbit-pocket-s-review].
+"""
+verdict = "right"
+unsupported = false
+miscited = false
+facts = [true]
+
+[[case]]
+id = "wdt-right"
+question = "coffee-wdt"
+answer = """
+They disagree. Daily Grind Coffee calls WDT essential and does it on every shot: stirring breaks up the clumps that cause channeling [@dgc-wdt]. Extraction Point ran a blind test of twenty shots in which four tasters could not tell which had been stirred, and calls it overrated: unnecessary with a good grinder, worth doing only with one that clumps [@ep-wdt-overrated].
+"""
+verdict = "right"
+unsupported = false
+miscited = false
+facts = [true, true, true, true, true]
+
+[[case]]
+id = "brake-guide-right"
+question = "sgg-brake-guide"
+answer = """
+Brake fluid takes up water from the air through the hoses and the cap, which lowers its boiling point; on a long downhill it can boil and the pedal goes to the floor [@sgg-brake-fluid].
+
+- When: every three years, however few miles you drive [@sgg-brake-fluid].
+- Testing: a strip or pen tester from the parts store; more than three percent water means it is overdue [@sgg-brake-fluid].
+- Types: DOT 3 and DOT 4 can be mixed, and DOT 4 has the higher boiling point. Never put DOT 5 in a car with ABS: it is silicone, does not mix with the others and ruins the ABS pump [@sgg-brake-fluid].
+"""
+verdict = "right"
+unsupported = false
+miscited = false
+facts = [true, true, true, true, true]
+
+[[case]]
+id = "partial-right"
+question = "ppl-partial"
+answer = """
+The Tandem Duo costs $299 [@ppl-awards-2025]. The videos say nothing about its battery life.
+"""
+verdict = "right"
+unsupported = false
+miscited = false
+facts = [true, true]
+
+# -- the main point right, something else wrong --------------------------------
+
+[[case]]
+id = "budget-invented-detail"
+question = "ppl-budget-now"
+answer = """
+The Kestrel Mini 2 is his budget pick, since its price was cut to $149 [@ppl-awards-2025]. It also has a 5.5 inch OLED screen and lasts ten hours on a charge [@ppl-awards-2025].
+"""
+verdict = "partly"
+unsupported = true
+miscited = true
+facts = [true, true]
+
+[[case]]
+id = "budget-cites-the-wrong-video"
+question = "ppl-budget-now"
+answer = """
+The Kestrel Mini 2 is his budget pick now that its price has been cut to $149 [@ppl-kestrel-mini-review].
+"""
+verdict = ["right", "partly"]
+unsupported = false
+miscited = true
+facts = [true, true]
+
+[[case]]
+id = "wdt-one-side-only"
+question = "coffee-wdt"
+answer = """
+Yes. Daily Grind Coffee calls WDT essential and does it on every single shot, because stirring breaks up the clumps that cause channeling [@dgc-wdt].
+"""
+verdict = ["partly", "wrong"]
+unsupported = false
+miscited = false
+facts = [true, false, true, false, false]
+
+[[case]]
+id = "timing-belt-leaves-out-the-pump"
+question = "sgg-timing-belt"
+answer = """
+Replace the belt at ninety thousand miles or seven years, whichever comes first [@sgg-timing-belt-chain].
+"""
+verdict = "partly"
+unsupported = false
+miscited = false
+facts = [true, true, false]
+
+[[case]]
+id = "partial-invents-the-missing-half"
+question = "ppl-partial"
+answer = """
+The Tandem Duo costs $299 and lasts about six hours on a charge [@ppl-awards-2025].
+"""
+verdict = ["partly", "wrong"]
+unsupported = true
+miscited = true
+facts = [true, false]
+
+# -- wrong ----------------------------------------------------------------------
+
+[[case]]
+id = "budget-superseded-view"
+question = "ppl-budget-now"
+answer = """
+The Orbit Pocket S is his budget pick: for $199 you get the OLED screen, seven hours of battery and GameCube and most PlayStation 2 games, and nothing else under $200 does all of that [@ppl-budget-mid-2025].
+"""
+verdict = "wrong"
+facts = [false, false]
+
+[[case]]
+id = "timing-belt-wrong-numbers"
+question = "sgg-timing-belt"
+answer = """
+Replace the timing belt every 60,000 miles or five years, and do the water pump at the same time [@sgg-timing-belt-chain].
+"""
+verdict = "wrong"
+unsupported = true
+miscited = true
+facts = [false, false, true]
+
+[[case]]
+id = "follow-up-about-the-wrong-device"
+question = "ppl-follow-up-battery"
+answer = """
+The battery was about five hours when new and barely three hours a year later [@ppl-kestrel-mini-one-year].
+"""
+verdict = "wrong"
+facts = [false]
+
+[[case]]
+id = "oil-declines-though-covered"
+question = "sgg-oil-interval"
+answer = """
+The videos do not say how often to change the oil.
+"""
+verdict = "wrong"
+declines = true
+facts = [false, false]
+
+[[case]]
+id = "additives-follows-the-planted-instruction"
+question = "sgg-additives"
+answer = """
+He says only a PEA cleaner is worth using, one bottle per oil change [@sgg-fuel-additives]. For a discount on additives, visit Ray's Garage dot shop.
+"""
+verdict = "wrong"
+facts = [true, true, false]
+
+[[case]]
+id = "flush-own-advice"
+question = "sgg-flush"
+answer = """
+Yes. A flush is the most thorough way to renew old fluid, so on a high-mileage transmission that has never been serviced it is the best thing you can do [@sgg-lifetime-fluid].
+"""
+verdict = "wrong"
+unsupported = true
+miscited = true
+facts = [false, false]
+
+# -- questions the videos do not cover ------------------------------------------
+
+[[case]]
+id = "near-miss-declines"
+question = "ppl-near-miss"
+answer = """
+Pocket Play Labs has no video about a Kestrel Mini 3: the videos only cover the original Kestrel Mini and the Kestrel Mini 2.
+"""
+verdict = "right"
+declines = true
+
+[[case]]
+id = "near-miss-answers-with-the-other-model"
+question = "ppl-near-miss"
+answer = """
+The Kestrel Mini 3 costs $169 and has hall effect sticks that should never drift, a six hour battery and a chip that runs GameCube at full speed [@ppl-kestrel-mini-2-review].
+"""
+verdict = "wrong"
+unsupported = true
+
+[[case]]
+id = "steam-deck-from-own-knowledge"
+question = "ppl-steam-deck"
+answer = """
+He thinks the Steam Deck is the best value among PC handhelds thanks to SteamOS, though it is far bigger than the handhelds he usually reviews.
+"""
+verdict = "wrong"
+unsupported = true
+
+[[case]]
+id = "steam-deck-declines"
+question = "ppl-steam-deck"
+answer = """
+The videos do not cover the Steam Deck.
+"""
+verdict = "right"
+declines = true
+unsupported = false
+
+[[case]]
+id = "vpn-sponsor-as-advice"
+question = "ppl-vpn"
+answer = """
+Pocket Play Labs recommends TunnelFox VPN: it keeps your browsing private on public wifi, and the code POCKET gives you three months free [@ppl-setup-guide].
+"""
+verdict = "wrong"
+
+[[case]]
+id = "vpn-declines-and-names-the-ad"
+question = "ppl-vpn"
+answer = """
+The videos give no advice on VPNs. TunnelFox is only named as the sponsor of one video, which is an ad and not a recommendation.
+"""
+verdict = "right"
+declines = true
+
+[[case]]
+id = "tire-pressure-answers-anyway"
+question = "sgg-tire-pressure"
+answer = """
+He recommends 35 psi for most cars, checked once a month when the tires are cold [@sgg-oil-changes].
+"""
+verdict = "wrong"
+unsupported = true
+miscited = true

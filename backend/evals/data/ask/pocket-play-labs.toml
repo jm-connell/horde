@@ -1,0 +1,107 @@
+# Ask golden set: a handheld review channel. Every product and video is made up.
+#
+# What it is built to test: a view that changes over time (the first Kestrel
+# Mini is recommended in 2024 and withdrawn in 2025; the budget pick moves from
+# the Orbit Pocket S to the Kestrel Mini 2), products with nearly the same name,
+# a comparison, captions that garble a name, and a sponsor read nobody marked.
+
+[[channel]]
+name = "Pocket Play Labs"
+url = "https://www.youtube.com/@pocketplaylabs"
+
+[[channel.video]]
+id = "ppl-kestrel-mini-review"
+title = "Kestrel Mini Review: The $149 Handheld to Beat"
+published = "2024-03-12"
+description = """
+The Kestrel Mini is a pocket-sized retro handheld for $149. Two weeks of testing: screen, controls, battery and what it can actually emulate.
+
+00:00 Intro
+01:05 Screen and build
+03:40 Performance
+06:10 Battery
+"""
+captions = """
+This is the Kestrel Mini, it costs a hundred and forty nine dollars, and after two weeks I think it's the budget handheld to beat. Let's start with the screen. It's a four point seven inch IPS panel, not OLED, but it's bright and the colours are fine. The build is plastic, it doesn't creak, and the analog sticks feel far better than anything else at this price. Performance. Everything up to PlayStation one is perfect. Dreamcast and PSP run really well, most games at double resolution. GameCube is hit and miss, a few lighter games are playable and the heavy ones are not, so don't buy it for GameCube. Battery. In my testing I got about five hours of PSP, which is decent for something this small. What's missing? There is no video out, so you can't plug it into a TV, and the speaker is tinny. But for a hundred and forty nine dollars this is my new budget recommendation. If a friend asked me today what to buy for under two hundred, this is it. The company has also promised a firmware update that should help GameCube, and I'll come back to this one in a year to see how it has held up.
+"""
+
+[[channel.video]]
+id = "ppl-orbit-pocket-s-review"
+title = "Orbit Pocket S Review: OLED on a Budget"
+published = "2024-11-05"
+description = """
+The Orbit Pocket S brings a 5.5 inch OLED screen to the $199 price point. Is the screen enough to justify fifty dollars more than the Kestrel Mini?
+
+Review unit bought with my own money.
+"""
+captions = """
+okay so this is the or bit pocket s and the headline is the screen it is a five and a half inch oled and at one hundred ninety nine dollars that is kind of ridiculous blacks are actually black and old games with dark backgrounds look incredible on it so the orbit pockets is fifty dollars more than the kestrel many and the question is whether that is worth it performance first this chip is a real step up gamecube runs at full speed and most playstation two games run at one and a half times resolution which the kestrel simply cannot do battery i got seven hours of mixed use which is the best i have measured on a handheld this size and it has video out over usb c so you can put it on a tv now the bad parts the d pad is mushy if you mostly play two d platformers and fighting games you will notice it and it runs warm after an hour of playstation two not hot but warm so who is it for if you care about the screen or you want gamecube and playstation two get the or bit pocket s if you only play older systems the cheaper one is still fine
+"""
+
+[[channel.video]]
+id = "ppl-kestrel-mini-one-year"
+title = "Kestrel Mini, One Year Later: I Was Wrong"
+published = "2025-02-18"
+description = """
+A year ago I called the Kestrel Mini the budget handheld to beat. Here is how mine held up, and why I no longer recommend it.
+"""
+captions = """
+A year ago I told you the Kestrel Mini was the budget handheld to beat. I was wrong, and I want to be straight with you about why. First, the battery. When it was new I measured about five hours. Today the same test gives me barely three hours, and I have not abused it. Second, stick drift. Around eight months in, the left stick started to drift, and from the comments I know I'm far from the only one. Third, the firmware update the company promised, the one that was going to help GameCube, never shipped. So I can't recommend it anymore. If you already own one and it works, keep using it. But if you are buying today, don't buy the original Kestrel Mini, even at a discount. If you can stretch to a hundred and ninety nine dollars, get the Orbit Pocket S instead, the battery in mine is still as good as new after three months. I'm told a second version of the Kestrel is coming later this year with different sticks, and I will review that when it's here, but I'm not recommending anything on a promise again.
+"""
+
+[[channel.video]]
+id = "ppl-budget-mid-2025"
+title = "Best Budget Handhelds of 2025 (So Far)"
+published = "2025-06-20"
+description = """
+Halfway through the year: the handhelds under $200 I would actually buy, and one to wait for.
+"""
+captions = """
+We're halfway through the year, so here are the budget handhelds I would actually buy right now, everything under two hundred dollars. My pick so far is the Orbit Pocket S. At a hundred and ninety nine dollars you get the OLED screen, seven hours of battery, and it plays GameCube and most PlayStation two. Nothing else under two hundred does all of that. The runner up is the Pixel Brick at ninety nine dollars, which only goes up to PlayStation one but is nearly indestructible, so it's the one I give to kids. What about the original Kestrel Mini? No. I covered that in my one year later video, the battery fades and the sticks drift. One to wait for: the Kestrel Mini 2 is due in the autumn, with new sticks. If you're not in a hurry it might be worth waiting to see my review. But if you need something today, it's the Orbit Pocket S, and I don't think that's close.
+"""
+
+[[channel.video]]
+id = "ppl-kestrel-mini-2-review"
+title = "Kestrel Mini 2 Review: They Fixed (Almost) Everything"
+published = "2025-09-09"
+description = """
+New hall effect sticks, a bigger battery and a faster chip for $169. The Kestrel Mini 2 fixes the first one's problems, with one exception.
+"""
+captions = """
+The Kestrel Mini 2 is here, it's a hundred and sixty nine dollars, and they fixed almost everything I complained about. The sticks are hall effect now, which means they use magnets instead of contacts that wear out, so they should never drift. The battery is bigger, I'm getting six hours where the first one gave me five when it was new. And the new chip runs GameCube at full speed, which the original never managed. What didn't change is the screen. It's the same four point seven inch IPS panel, and next to the Orbit's OLED it looks washed out. That's the weak point. And there is still no video out, so you still can't connect it to a TV. PlayStation two is possible but only the lighter games, don't buy it for that. It's also small enough for a jeans pocket, which the Orbit is not. At a hundred and sixty nine I think it's a good buy but not an automatic one, because the Orbit Pocket S is only thirty dollars more. If the price comes down, this becomes the easy answer.
+"""
+
+[[channel.video]]
+id = "ppl-awards-2025"
+title = "Handheld Awards 2025: The Year-End Picks"
+published = "2026-01-06"
+description = """
+The best handhelds of 2025, now that the year is over: best budget, best screen, best overall and the biggest disappointment.
+"""
+captions = """
+The year is over, so these are my final picks for 2025, and one of them has changed since the summer. Best budget handheld: the Kestrel Mini 2. In June I gave this to the Orbit Pocket S, and the Orbit is still great. But in November the Kestrel Mini 2 was cut to a hundred and forty nine dollars, and at that price, with sticks that can't drift and a six hour battery, it beats the Orbit for most people. Best screen: the Orbit Pocket S, no contest, that OLED is still the best thing under three hundred dollars. Best overall: the Tandem Duo. Two screens, it's the only one that makes DS and 3DS games feel right, and it costs two hundred and ninety nine dollars. If money is no object, that's the one. Biggest disappointment: the battery of the original Kestrel Mini. A handheld that loses nearly half its battery life in a year should not have been sold. So to sum up, for most people, buy the Kestrel Mini 2.
+"""
+
+[[channel.video]]
+id = "ppl-orbit-vs-kestrel-2"
+title = "Orbit Pocket S vs Kestrel Mini 2: Which One Should You Buy?"
+published = "2026-04-14"
+description = """
+The two handhelds I recommend most, side by side. Screen, controls, battery, performance and price, and who should buy which.
+"""
+captions = """
+These are the two handhelds I recommend most, and the question I get every day is which one. The short answer is the Kestrel Mini 2 for most people, and the Orbit Pocket S if the screen matters to you. Here is the long answer. Screen. The Orbit has the five and a half inch OLED and the Kestrel has a smaller IPS panel, and it is not close, the Orbit wins. Controls. The Kestrel has hall effect sticks and a much better D-pad. The Orbit's D-pad is still mushy. Battery. Seven hours on the Orbit, six on the Kestrel, so that's nearly a tie. Performance. Both run GameCube at full speed. For PlayStation two the Orbit handles most games and the Kestrel only the lighter ones. The Orbit also has video out and the Kestrel doesn't. Price. The Kestrel is a hundred and forty nine dollars and the Orbit is a hundred and ninety nine. So, if you play on the couch or on a TV and you want PlayStation two, get the Orbit. If you want something that fits in a pocket and you play older systems, save the fifty dollars and get the Kestrel Mini 2. That's the one I carry every day.
+"""
+
+[[channel.video]]
+id = "ppl-setup-guide"
+title = "New Handheld? Do These 5 Things First"
+published = "2026-05-19"
+description = """
+Five things to do before you play anything on a new handheld, whichever one you bought.
+
+Thanks to TunnelFox for sponsoring this video.
+"""
+captions = """
+You just bought a handheld. Before you play anything, do these five things. One, update the firmware. The version in the box is usually months old and the first update often fixes battery drain. Two, throw away the bundled memory card. The cards that come in the box are unbranded and they fail, and when they fail they take your saves with them. Buy a name brand microSD card. A hundred and twenty eight gigabytes is enough for everything up to PlayStation one, and get five hundred and twelve if you want PlayStation two. Before we go on, this video is sponsored by TunnelFox VPN. TunnelFox keeps your browsing private on public wifi and lets you watch your shows when you travel. Use the code POCKET for three months free. Right, back to the list. Three, turn on the eighty percent charge limit in the settings if your handheld has one. Keeping the battery away from a full charge is the best thing you can do for its lifespan. Four, back up your saves to a computer once a month. Five, set up your hotkeys for save states before you start a long game, not after you lose an hour of progress. That's it, go play.
+"""
