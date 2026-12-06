@@ -7,6 +7,14 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Search and summary quality are measured.** For contributors: a set of
+  made-up videos and searches with known answers (`backend/evals/`) is run
+  through the real search and summary code. The test suite fails when a
+  search result moves, and `python -m evals compare` scores any embedding or
+  chat model on the same set before you switch to it.
+
 ### Changed
 
 - **A live stream starts before its 1440p and 2160p qualities are found.** It

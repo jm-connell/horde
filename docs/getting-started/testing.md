@@ -11,6 +11,7 @@ This is not a substitute for playing a real video on your LAN. The player still 
 | **Lint, format & types** | `ruff check`, `ruff format --check`, `mypy` (backend); ESLint, Prettier, `tsc --noEmit` (frontend) | Yes | Unused code, unsafe patterns, type errors (optional ids, wrong return types), hook-dependency and accessibility mistakes, style drift |
 | **Backend unit** | pytest against services (paths, URL clean, queue, settings clamps, yt-dlp error kinds, migrations, `update.sh` env/mount helpers) | Yes | Logic that used to regress without an HTTP server |
 | **Backend API** | pytest + FastAPI `TestClient` on a temp SQLite + temp `DOWNLOADS_DIR` | Yes | Library, review, playlists, settings, download enqueue (yt-dlp stubbed), Range streaming |
+| **AI quality** | pytest replaying recorded model answers over a golden set (`backend/evals/`) | Yes | Search finding the right video and summaries stating the facts; fails when a result moves ([AI quality evals](../development/ai-evals.md)) |
 | **Frontend unit** | Vitest (node) | Yes | Formatters, presets, catalog progress copy, URL helpers |
 | **Frontend build** | `tsc -b && vite build` | Yes | Type errors and a broken production bundle |
 | **Browser UI** | Playwright (Chromium) against the built SPA + FastAPI | Yes | Nav, library, history, download form, playlists, import, watch chrome, Shaka DASH and HLS playback and captions (tiny inline media), settings, setup wizard, 404 and error boundary, service-worker update prompt, axe accessibility scan of every main page |
@@ -19,7 +20,7 @@ This is not a substitute for playing a real video on your LAN. The player still 
 | **Player decode / Cast** | Manual | No | Real YouTube DASH/HLS in Shaka, mini-player reparenting, Cast, iOS — still [manual](../reference/video-player-smoke.md) |
 | **Live YouTube / Ollama** | Not in CI | No | Bot checks, cookies, GPU models — flaky and network-bound |
 
-CI **must not** call YouTube, OpenRouter, or a real Ollama. Download tests stub `extract_preview`; AI enqueue is a no-op. Playwright sets `HORDE_E2E=1`, which skips background workers, returns a synthetic download preview, and refuses to dispatch yt-dlp. That keeps the suite deterministic and offline.
+CI **must not** call YouTube, OpenRouter, or a real Ollama. Download tests stub `extract_preview`; AI enqueue is a no-op; the AI quality gate replays answers recorded from a model earlier. Playwright sets `HORDE_E2E=1`, which skips background workers, returns a synthetic download preview, and refuses to dispatch yt-dlp. That keeps the suite deterministic and offline.
 
 !!! tip "Write a test when you fix a bug"
     If something broke in production (queue pause, device downloads, progress expiry, settings merge, update wiping host paths), add a pytest or Vitest case next to the fix. The existing files under `backend/tests/` and `frontend/src/**/*.test.ts` are the pattern.
