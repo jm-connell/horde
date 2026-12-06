@@ -514,7 +514,7 @@ def _tags_table(results: list[dict[str, Any]]) -> list[str]:
     return [
         "## Tag quality",
         "",
-        f"{n} videos tagged from nothing (their own tags are held back), each "
+        f"{n} videos tagged from nothing (none of them keeps its tags), each "
         "with the subjects a good set of tags covers. Some also have tags "
         "that other videos of the library already carry and that fit: Horde "
         "offers those and asks for the same spelling, so related videos "

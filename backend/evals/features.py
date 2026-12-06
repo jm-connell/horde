@@ -42,9 +42,10 @@ def _result(
 def evaluate_tags(
     session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
 ) -> dict[str, Any]:
-    """Tag every keyed video with ``model``, from nothing: its own tags are
-    held back, the rest of the library keeps its tags (the ones Horde offers
-    for reuse)."""
+    """Tag every keyed video with ``model``, from nothing: no keyed video
+    keeps its tags, and the rest of the library keeps theirs (the ones Horde
+    offers for reuse; ``dataset`` checks that every tag a key expects to be
+    reused is among them)."""
     use_models(setup.base_url, chat_model=model)
     keyed = {key.video for key in dataset.tags}
     ids = seed(

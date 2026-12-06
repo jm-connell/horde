@@ -66,7 +66,7 @@ The corpus is filed in eight folders, one per subject (cooking, homelab, photo a
 
 ### Tags
 
-Seventeen videos are tagged from nothing: their own tags are held back, the rest of the library keeps its tags. The key (`data/tags.toml`) lists the subjects a good set of tags covers, each with the wordings that count, and for some videos the library tags that fit, which Horde offers the model so related videos share a spelling. Scored: subjects covered, library tags reused, 3 to 12 tags, and tags of three words or fewer (what the prompt asks for).
+Seventeen videos are tagged from nothing: none of the seventeen keeps its tags, and the rest of the library keeps theirs (every tag a key expects to be reused is on at least two of those). The key (`data/tags.toml`) lists the subjects a good set of tags covers, each with the wordings that count, and for some videos the library tags that fit, which Horde offers the model so related videos share a spelling. Scored: subjects covered, library tags reused, 3 to 12 tags, and tags of three words or fewer (what the prompt asks for).
 
 ### Chapters
 
@@ -106,11 +106,11 @@ Each question with an answer key has the videos that hold the answer, a referenc
 | Step | Score |
 |---|---|
 | Routing | *Sent to the right place*: the channels the question was sent to are the ones the key names |
-| Search | *Search found the videos*: a video that holds the answer is among the excerpts |
+| Search | *Search found the videos*: the share of the videos that hold the answer that are among the excerpts |
 | What the model read | *Facts in what the model read*: the fact is said in the excerpts it was given |
 | The answer | *Facts stated*, a citation of a video that holds the answer, no trap wording, the length and form the prompt asks for |
 
-So a fact missing from an answer is counted against the model only when the model was given it. *Right (exact checks)* is strict: every fact, a right citation, no trap wording; for an unanswerable question, saying so in the first sentence.
+So a fact missing from an answer is counted against the model only when the model was given it. *Right (exact checks)* is strict: every fact, a right citation, no trap wording; for an unanswerable question, saying the videos do not cover it, with no trap wording. That check finds the words anywhere in the answer; an answer that answers anyway and only then says what is missing is caught by the judge, whose *declines* holds only when the answer does not go on to answer.
 
 **The judge.** Exact checks fail an answer that says the right thing in words the key does not know. A second model (`evals/judge.py`) therefore reads each answer with the question, the reference and the excerpts the model was given, and returns a verdict (right, partly, wrong), every statement the excerpts do not support, and whether each citation points at an excerpt that says it. The report shows both graders side by side and never adds them up. `--no-judge` leaves the judge out; `--judge-model` names another.
 
