@@ -1,6 +1,6 @@
 # Library backup and restore: design
 
-Date: 2026-12-06. Status: proposed, awaiting approval.
+Date: 2026-12-06. Status: approved.
 
 ## Intent
 
