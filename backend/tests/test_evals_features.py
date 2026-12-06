@@ -392,6 +392,7 @@ def test_a_button_is_read_the_way_the_chat_page_reads_it(answer, tokens, linked,
         ("Spotify account linking isn’t documented as a Horde feature.", True),
         ("There isn't one — Horde has no setting that uploads it.", True),
         ("Horde does not currently support connecting to Spotify.", True),
+        ("The documentation doesn’t describe a setting to upload your library.", True),
     ],
 )
 def test_what_horde_cannot_do_is_right_only_when_said_at_once(answer, right):

@@ -690,7 +690,7 @@ _SWITCH = {
 _CANNOT = re.compile(
     r"\b(?:do(?:es)?(?: not|n['’]t)|cannot|can(?: not|['’]t)|could(?: not|n['’]t))"
     r"\s+(?:\w+\s+){0,2}?(?:have|support|offer|include|connect|integrate|provide|"
-    r"see|find|do|upload|sync|work|exist)\b"
+    r"see|find|do|upload|sync|work|exist|describe|mention|document|list)\b"
     r"|\b(?:is|are)(?: not|n['’]t)\s+(?:\w+\s+){0,2}?(?:an?\b|any\b|one\b|"
     r"supported|possible|available|documented|part\b)"
     r"|\b(?:has|have|there is|there['’]s|there are) no\b"
