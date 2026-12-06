@@ -36,7 +36,8 @@ What success looks like: on a new install, an admin opens Horde, chooses **Resto
    - in Settings → System → Backup for an admin, as "replace everything", with a typed confirmation.
 4. **Videos without files come back as "not on disk" entries (option A).** They keep their title, thumbnail, notes, tags, watch history, playlist positions and AI data. They show a "Not on disk" badge and a **Download again** button where a source exists. When the file lands they become normal videos.
 5. **After a restore, ask the admin** once: "N videos can be downloaded again (about X GB). Queue them all?" with **Queue all** and **Not now**.
-6. **Restore report** (Settings → System → Backup → Last restore, and a library filter "Not on disk"). It lists every video that isn't back, with the reason: *can't be downloaded again (imported file, not in the backup)*, *not queued*, *downloading*, or *download failed: \<reason from the job\>*. Actions: **Queue all**, **Retry failed**, **Remove from library**.
+6. **Optional passphrase, off by default.** It protects the secrets in a backup (password hashes, TOTP secrets, the secret key, API keys) when the file is downloaded or written to a shared folder.
+7. **Restore report** (Settings → System → Backup → Last restore, and a library filter "Not on disk"). It lists every video that isn't back, with the reason: *can't be downloaded again (imported file, not in the backup)*, *not queued*, *downloading*, or *download failed: \<reason from the job\>*. Actions: **Queue all**, **Retry failed**, **Remove from library**.
 
 ## Non-goals
 
@@ -46,7 +47,8 @@ What success looks like: on a new install, an admin opens Horde, chooses **Resto
 - Horde mounting SMB/NFS itself. A network location is a folder the container (or desktop app) can already see.
 - General missing-file detection during normal running. Only a restore marks videos "not on disk". (The scanner does flip one back to ready when its file appears, see below.)
 - Backing up regenerable things: sprites, H.264 copies, the feed meta cache, the server log, `update/` files, trash contents.
-- Encryption (see the open question below).
+- Encrypting video files. They hold no secrets, and encrypting terabytes on every run would be slow. With a passphrase, only the data part is encrypted.
+- Recovering a forgotten passphrase.
 
 ## Anti-goals
 
@@ -85,6 +87,11 @@ media/<file_path>     only in the video modes (stored, not deflated); each video
                       subtitle sidecars (.vtt) travel with it
 ```
 
+- **With a passphrase**, the zip holds `manifest.json`, `data.enc` and the plain `media/` tree. `data.enc` is an encrypted inner zip of everything else (database, settings, secret key, uploads, thumbnails).
+  - The manifest stays readable so the preview and mirror pruning work without the passphrase. It carries counts, versions, the media paths and an `encryption` block (KDF parameters, salt, cipher, chunk size), and nothing secret.
+  - Key: `hashlib.scrypt` (stdlib, as for passwords).
+  - Cipher: AES-256-GCM from `cryptography` (a new dependency). Fixed-size chunks, each with its own nonce built from a random prefix and a counter, and a final-chunk flag in the associated data. A reordered, truncated or tampered file fails to decrypt instead of restoring partly.
+  - A wrong passphrase fails on the first chunk, with "Wrong passphrase".
 - `manifest.json` is written **last**, so it records what was actually included: a file that vanished during the backup is skipped and logged, never listed.
 - The archive is written as a stream, so a browser download needs no second copy on disk. The only temporary file is the `VACUUM INTO` snapshot. Files over 4 GB need ZIP64, and a test must cover a member written without a known size.
 - "Can't be downloaded again" means `_effective_source_url(video)` is `None`. Move that helper into a service so the backup, the report and the redownload route share it.
@@ -92,7 +99,7 @@ media/<file_path>     only in the video modes (stored, not deflated); each video
 
 ### Scheduled backups
 
-- They are settings in `app_settings.json` (admin only): `backup_enabled`, `backup_dir`, `backup_frequency` (`daily|weekly`), `backup_hour`, `backup_keep`, `backup_media` (`none|unrecoverable|all`). "Weekly" means 7 days after the last successful backup, at the chosen hour, so there is no weekday setting. The defaults come from `HORDE_BACKUP_ENABLED/HOUR/KEEP` and `DATA_DIR/backups`, so an install that never opens the page keeps today's behaviour: daily, keep 7, same folder, no videos. The page nudges toward another disk or a share when the folder is inside `DATA_DIR`.
+- They are settings in `app_settings.json` (admin only): `backup_enabled`, `backup_dir`, `backup_frequency` (`daily|weekly`), `backup_hour`, `backup_keep`, `backup_media` (`none|unrecoverable|all`), `backup_passphrase` (empty means off). The API never returns the passphrase, only whether one is set; it is entered twice to set it. "Weekly" means 7 days after the last successful backup, at the chosen hour, so there is no weekday setting. The defaults come from `HORDE_BACKUP_ENABLED/HOUR/KEEP` and `DATA_DIR/backups`, so an install that never opens the page keeps today's behaviour: daily, keep 7, same folder, no videos. The page nudges toward another disk or a share when the folder is inside `DATA_DIR`.
 - One worker replaces `nightly-backup` under the same registry name. Old `horde-nightly-*.db` files are left alone and are no longer pruned. The docs say they can be deleted. `horde-pre-*.db` stays with the migration runner.
 - A run writes `horde-backup-….zip.part`, then renames it. Then it prunes to `backup_keep` archives.
 - **Media mirror** (`<backup_dir>/media/`), for the video modes:
@@ -111,6 +118,7 @@ A restore happens in two halves: validate and stage while Horde runs, then swap 
 - Source:
   - an **upload**, streamed to `DOWNLOADS_DIR/.horde-staging/restore/` (the media volume is usually the large one), capped by `HORDE_MAX_UPLOAD_GB` and refused early when the disk is too full;
   - or **a backup in a folder**: a server path field plus "Look for backups", which lists the archives in it from their manifests. The archive is read in place.
+- An encrypted backup asks for its passphrase first. It is decrypted into the staging folder so the checks below run on the plain data, and the passphrase is kept only in the staged `pending.json` (deleted once the restore is applied). The staging folder is removed if the restore is not started.
 - Validation, all of it before anything is touched:
   - The zip opens and member names are safe (no absolute paths, no `..`, no links).
   - Every size in the directory is checked against the free space it needs.
@@ -176,18 +184,20 @@ The report paginates (`{items, next_cursor}`) and is grouped by reason with coun
 ### API (admin unless noted; all routes go in the permissions classification)
 
 - `GET /api/backup/estimate` gives the size per mode.
-- `GET /api/backup/download?media=none|unrecoverable|all` streams the archive. This is a GET that serves data and changes nothing.
+- Downloading is two steps. A plain form post cannot carry the `X-Horde-Request` header, and a passphrase must not sit in a URL.
+  - `POST /api/backup/download` takes `{media, passphrase?}` and returns a single-use token valid for 60 seconds. The token is held on the `AppContext`, with the passphrase in memory only.
+  - `GET /api/backup/download/{token}` then streams the archive through an ordinary link, so the browser handles a download of any size.
 - `GET/PUT /api/backup/settings`, `POST /api/backup/run`, `GET /api/backup/status` (last run, running job, media-copy progress).
 - `POST /api/backup/restore/upload`, `POST /api/backup/restore/scan` (folder path → list of backups), `POST /api/backup/restore/preview`, `POST /api/backup/restore/start`.
 - The first-run variants of upload, scan, preview and start are allowed only while no user exists, the same gate as `/api/auth/bootstrap`. They are added to `PUBLIC_ROUTES` and refuse with 403 once an account exists.
 - `GET /api/backup/restore/last`, `GET /api/backup/restore/report`, `POST /api/backup/restore/queue` (all, or failed only), `POST /api/backup/restore/dismiss`.
-- Each route gets a `response_model`, errors use the envelope with codes (`backup_running`, `backup_too_new`, `backup_invalid`, `restore_not_allowed`, `not_enough_space`, ...), and `openapi.json` and `schema.d.ts` are regenerated.
+- Each route gets a `response_model`, errors use the envelope with codes (`backup_running`, `backup_too_new`, `backup_invalid`, `restore_not_allowed`, `not_enough_space`, `backup_wrong_passphrase`, ...), and `openapi.json` and `schema.d.ts` are regenerated.
 
 ### UI
 
 - **Settings → System → Backup** replaces the text section:
-  - **Create backup**: a dialog with the three modes and their estimated sizes. The "All videos" option has an explicit size warning.
-  - **Automatic backups**: the settings above, last result, **Back up now**.
+  - **Create backup**: a dialog with the three modes and their estimated sizes. The "All videos" option has an explicit size warning. An unchecked **Protect with a passphrase** box reveals two passphrase fields and the warning "Without this passphrase the backup can't be restored. Horde can't recover it."
+  - **Automatic backups**: the settings above (including the same optional passphrase), last result, **Back up now**.
   - **Restore**: upload or folder, then preview, then a typed confirm.
   - **Last restore**: the report.
 - **First-run screen** (`CreateAdmin`): a secondary "Moving from another Horde? Restore from a backup" link to the same restore flow.
@@ -196,7 +206,10 @@ The report paginates (`{items, next_cursor}`) and is grouped by reason with coun
 
 ### Security
 
-- Backups contain password hashes, TOTP secrets, the secret key and API keys. Creating, downloading, configuring and restoring are admin-only (or first-run only). The page says to treat the file like a password.
+- Backups contain password hashes, TOTP secrets, the secret key and API keys. Creating, downloading, configuring and restoring are admin-only (or first-run only).
+  - Without a passphrase, the page says to treat the file like a password.
+  - With one, the scheduled-backup passphrase lives in `app_settings.json` like the API keys. It protects copies outside `DATA_DIR`, not `DATA_DIR` itself.
+  - Passphrases are never logged and never returned by the API.
 - Every archive is untrusted input:
   - guard against zip-slip, links and absolute names;
   - check sizes against free space before extracting;
@@ -228,18 +241,27 @@ The report paginates (`{items, next_cursor}`) and is grouped by reason with coun
   - Queue all creates `replace_video_id` jobs;
   - the scanner flips a missing row to ready.
 - **Unit:** ZIP64 streaming with a member over 4 GB (a sparse file).
+- **Encryption:**
+  - round trip;
+  - a wrong passphrase gives `backup_wrong_passphrase`;
+  - truncated, reordered and bit-flipped ciphertext all fail cleanly with nothing applied;
+  - the manifest holds no secret;
+  - the settings API never returns the passphrase.
 - **Playwright:** create a backup in Settings and see the download start; the not-on-disk badge, filter and watch-page state from seeded data; the Restore finished dialog with Queue all.
 
-## Open question
+## Decided in conversation
 
-**Encryption.** The backup holds password hashes, TOTP secrets, the secret key and the AI API keys. A scheduled backup on a shared network folder can be read by anyone with access to that share. The two options:
-
-- **No encryption (current text).** The file is treated like a password, and everything stays a plain, inspectable zip. Simple, and no passphrase can be lost.
-- **Optional passphrase.** It encrypts the data part (database, settings, secret key), not the videos. This needs a new dependency (`cryptography`) and stores the passphrase in the server settings for scheduled backups. A forgotten passphrase makes the backup useless.
+- Full snapshot over an item-by-item export.
+- Videos without files come back as "not on disk" entries (option A).
+- Three video modes: none, only those that can't be downloaded again, all.
+- A restore report listing what didn't come back and why.
+- Scheduled backups to a local or network folder Horde can see, with a `media/` mirror for the video modes.
+- An optional passphrase, off by default.
 
 ## Calls made in this design (not discussed)
 
 - The file is a plain `.zip`.
+- Encryption: scrypt for the key, chunked AES-256-GCM, `cryptography` as the one new dependency (update `requirements.lock` and `THIRD-PARTY-NOTICES.md`). The manifest stays readable, and videos are never encrypted.
 - Thumbnails are included in every mode. Imports' thumbnails can't be fetched again, and they make "not on disk" entries look right.
 - Subtitle sidecars travel with their video.
 - After a restore, everyone signs in again (sessions are cleared). Unfinished downloads from the old install are dropped.
@@ -254,5 +276,6 @@ The report paginates (`{items, next_cursor}`) and is grouped by reason with coun
 - How the process triggers its own graceful shutdown.
 - The quality-preset mapping from `height_px`.
 - Whether a manual **Back up now** and a browser download share one "one at a time" lock.
+- Checking that `cryptography` installs in the desktop builds (it ships wheels for Windows, macOS and Linux).
 - Checking that the desktop app restarts the server after a restore exit without a crash notice. If it shows one, add a marker file the shell reads.
 - Settings that name hardware (encoders, GPU) come over as they are. Check that the existing code copes when the new machine lacks that hardware.
