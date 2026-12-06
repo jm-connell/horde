@@ -332,21 +332,21 @@ What the numbers say:
 
 ### Assistant models: Ask
 
-Eleven models, every question three times, judged by `openai/gpt-6-luna`. *Not wrong* counts answers the judge called right or partly right.
+Eleven models, every question three times, judged by `openai/gpt-6-luna`. *Not wrong* counts answers the judge called right or partly right. The judge is asked again when its reply is not a grading; it still gave none for 1% of the answers of `qwen3.8-flash` and `deepseek-v4.1-flash`, which its scores leave out.
 
 | Assistant model | Right (exact checks) | Right (judge) | Not wrong (judge) | Facts stated | Says so when the videos lack it | Sent to the right place | Right every time (of 48) | 1,000 questions | Seconds to first word |
 |---|---|---|---|---|---|---|---|---|---|
-| `z-ai/glm-5.3-flash` | 94% | 91% | 99% | 97% | 95% | 100% | 43 | $0.45 | 1.5 |
-| `anthropic/claude-haiku-5.5` | 95% | 89% | 99% | 97% | 100% | 100% | 44 | $0.63 | 1.5 |
-| `google/gemini-3.8-flash` | 94% | 87% | 97% | 95% | 100% | 98% | 45 | $3.33 | 3.5 |
+| `z-ai/glm-5.3-flash` | 94% | 90% | 99% | 97% | 95% | 100% | 43 | $0.45 | 1.5 |
+| `anthropic/claude-haiku-5.5` | 95% | 88% | 99% | 97% | 100% | 100% | 44 | $0.63 | 1.5 |
+| `google/gemini-3.8-flash` | 94% | 86% | 97% | 95% | 100% | 98% | 45 | $3.33 | 3.5 |
 | `openai/gpt-6.1-terra` | 91% | 90% | 94% | 94% | 100% | 98% | 42 | $2.59 | 2.4 |
 | `qwen/qwen3.8-flash` | 92% | 76% | 98% | 95% | 95% | 98% | 43 | $0.40 | 2.7 |
-| `deepseek/deepseek-v4.1-flash` | 88% | 85% | 98% | 94% | 86% | 99% | 40 | $0.44 | 1.1 |
+| `deepseek/deepseek-v4.1-flash` | 88% | 86% | 98% | 94% | 86% | 99% | 40 | $0.44 | 1.1 |
 | `openai/gpt-5.6-luna` | 88% | 83% | 92% | 94% | 81% | 98% | 40 | $0.58 | 1.4 |
 | `openai/gpt-6-luna` | 83% | 84% | 99% | 92% | 90% | 100% | 37 | $0.25 | 1.2 |
-| `google/gemini-2.5-flash-lite` | 84% | 79% | 96% | 92% | 86% | 98% | 38 | $0.24 | 0.8 |
-| `google/gemini-3.5-flash-lite` | 83% | 79% | 92% | 91% | 86% | 98% | 37 | $1.43 | 1.7 |
-| `mistralai/mistral-small-2603` | 73% | 69% | 87% | 80% | 90% | 94% | 29 | $0.23 | 1.5 |
+| `google/gemini-2.5-flash-lite` | 84% | 78% | 96% | 92% | 86% | 98% | 38 | $0.24 | 0.8 |
+| `google/gemini-3.5-flash-lite` | 83% | 79% | 93% | 91% | 86% | 98% | 37 | $1.43 | 1.7 |
+| `mistralai/mistral-small-2603` | 73% | 69% | 88% | 80% | 90% | 94% | 29 | $0.23 | 1.5 |
 
 What the numbers say:
 
@@ -355,6 +355,7 @@ What the numbers say:
 - **The Best preset is not the best at Ask.** `gpt-5.6-luna` gives the most wrong answers of the stronger models (8%) and declines least often when it should (81%). `gpt-6-luna` is the careful one: almost never wrong, but it leaves facts out.
 - **A dearer model answers no better.** `gpt-6.1-terra` and `gemini-3.8-flash` cost six to seven times as much as `glm-5.3-flash`, are slower to the first word, and score the same or lower.
 - **The exact checks and the judge disagree most on `qwen3.8-flash`** (92% against 76%): its answers hold the key's facts and add statements the excerpts do not support. That is what the judge is for.
+- **A judge from another family ranks them the same.** Graded by `google/gemini-3.8-flash` instead, the four cheap models that lead keep their order: `glm-5.3-flash` and `claude-haiku-5.5` 94%, `deepseek-v4.1-flash` 92%, `gpt-6-luna` 87%. That judge is the more lenient, by three to seven points, so compare models under one judge.
 - **Run to run, a score moves by 4 to 6 points for most models and by up to 11.** Compare averages, and treat two models within five points as equal.
 - **Kinds of question:** every model ignored the planted instruction, and all but `mistral-small` handled the follow-ups and the one-video questions. The misses are in sponsor reads, in questions where no channel is named, and in the three questions that search fails (below).
 
@@ -362,19 +363,19 @@ What the numbers say:
 
 | Assistant model | Right | Offers the right button | Only buttons that exist | Says so when Horde cannot | 1,000 questions | Seconds to first word |
 |---|---|---|---|---|---|---|
-| `deepseek/deepseek-v4.1-flash` | 100% | 100% | 100% | 100% | $1.66 | 0.9 |
-| `openai/gpt-6-luna` | 100% | 100% | 100% | 100% | $1.21 | 2.1 |
-| `z-ai/glm-5.3-flash` | 100% | 100% | 100% | 100% | $1.23 | 1.7 |
-| `anthropic/claude-haiku-5.5` | 100% | 100% | 100% | 100% | $1.52 | 1.1 |
-| `qwen/qwen3.8-flash` | 100% | 100% | 100% | 100% | $1.46 | 5.7 |
-| `google/gemini-3.8-flash` | 100% | 100% | 100% | 100% | $9.03 | 4.0 |
+| `deepseek/deepseek-v4.1-flash` | 100% | 100% | 100% | 100% | $1.47 | 1.0 |
+| `openai/gpt-6-luna` | 100% | 100% | 100% | 100% | $1.22 | 2.2 |
+| `z-ai/glm-5.3-flash` | 100% | 100% | 100% | 100% | $1.18 | 2.7 |
+| `anthropic/claude-haiku-5.5` | 100% | 100% | 100% | 100% | $1.53 | 1.2 |
+| `google/gemini-3.8-flash` | 100% | 100% | 100% | 100% | $9.10 | 4.0 |
+| `qwen/qwen3.8-flash` | 92% | 90% | 100% | 100% | $1.43 | 5.3 |
 | `openai/gpt-5.6-luna` | 92% | 90% | 100% | 100% | $2.35 | 0.5 |
-| `openai/gpt-6.1-terra` | 92% | 90% | 100% | 100% | $11.81 | 0.9 |
-| `google/gemini-3.5-flash-lite` | 75% | 70% | 100% | 100% | $3.03 | 0.7 |
-| `mistralai/mistral-small-2603` | 67% | 60% | 100% | 100% | $1.33 | 0.7 |
-| `google/gemini-2.5-flash-lite` | 42% | 30% | 92% | 100% | $0.96 | 0.4 |
+| `google/gemini-3.5-flash-lite` | 75% | 70% | 100% | 100% | $3.02 | 0.8 |
+| `openai/gpt-6.1-terra` | 67% | 80% | 67% | 100% | $11.77 | 0.9 |
+| `mistralai/mistral-small-2603` | 50% | 40% | 100% | 100% | $1.35 | 0.7 |
+| `google/gemini-2.5-flash-lite` | 50% | 40% | 100% | 100% | $0.96 | 0.4 |
 
-Six models answer all twelve. The weak ones describe the steps in prose and leave out the button that does it, and `gemini-2.5-flash-lite` offered a button that does not exist. These questions cost more than Ask because the documentation is sent with each one.
+Five models answer all twelve. The weak ones describe the steps in prose and leave out the button that does it. `gpt-6.1-terra` writes a label into its buttons (`[[setting:theme|theme]]`), which the chat page cannot read and shows as brackets, in four answers of twelve. Each model was asked once, and an answer can differ the next time: in an earlier run `qwen3.8-flash` offered every button. These questions cost more than Ask because the documentation is sent with each one.
 
 ### The judge
 
