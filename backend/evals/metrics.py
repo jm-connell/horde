@@ -500,6 +500,34 @@ CHAPTER_NEAR_SEC = 15
 CHAPTER_TITLE_WORDS = 6
 
 
+_Pairing = tuple[int, float, tuple[tuple[int, Mapping[str, Any]], ...]]
+
+
+def _at_parts(
+    starts: Sequence[float], chapters: Sequence[Mapping[str, Any]]
+) -> dict[int, Mapping[str, Any]]:
+    """The chapters that start at a part (within ``CHAPTER_NEAR_SEC``), by
+    the part's index, one each: as many as any pairing allows, then the
+    nearest. Every chapter reaches as far, so a best pairing never crosses
+    (a later chapter at an earlier part) and is found in time order."""
+    order = sorted(range(len(starts)), key=lambda n: starts[n])
+    timed = sorted(chapters, key=lambda c: c["start_sec"])
+    # best[i][j]: the first i chapters paired with the first j parts, as
+    # (pairs, minus the seconds they are off by, the pairs).
+    best: list[list[_Pairing]] = [
+        [(0, 0.0, ())] * (len(order) + 1) for _ in range(len(timed) + 1)
+    ]
+    for i, chapter in enumerate(timed, 1):
+        for j, n in enumerate(order, 1):
+            options = [best[i - 1][j], best[i][j - 1]]
+            off = abs(chapter["start_sec"] - starts[n])
+            if off <= CHAPTER_NEAR_SEC:
+                pairs, seconds, made = best[i - 1][j - 1]
+                options.append((pairs + 1, seconds - off, (*made, (n, chapter))))
+            best[i][j] = max(options, key=lambda option: option[:2])
+    return dict(best[-1][-1][2])
+
+
 def chapters_record(
     parts: Sequence[tuple[float, ChapterPart]],
     chapters: Sequence[Mapping[str, Any]],
@@ -516,15 +544,7 @@ def chapters_record(
     ``titled``: of those, the ones whose title names their part.
     """
     later = [c for c in chapters if c["start_sec"] > 0]
-    at: dict[int, Mapping[str, Any]] = {}
-    for chapter in later:
-        near = [
-            (abs(chapter["start_sec"] - start), n)
-            for n, (start, _part) in enumerate(parts)
-            if n not in at and abs(chapter["start_sec"] - start) <= CHAPTER_NEAR_SEC
-        ]
-        if near:
-            at[min(near)[1]] = chapter
+    at = _at_parts([start for start, _part in parts], later)
     main = [n for n, (_start, part) in enumerate(parts) if part.main]
     record: dict[str, Any] = {
         # Kept so that a change to the chapters themselves shows.

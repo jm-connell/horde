@@ -101,6 +101,24 @@ def test_a_chapter_counts_for_one_part_and_the_limit_caps_what_is_owed():
     one = metrics.chapters_record(close, _chapters((0, "Intro"), (112, "x")), limit=6)
     assert (one["found"], one["precise"]) == (0.5, 1.0)
 
+    # One chapter between two parts goes to the nearer one.
+    named = metrics.chapters_record(
+        close, _chapters((0, "Intro"), (114, "The second")), limit=6
+    )
+    assert named["titled"] == 1.0
+
+    # Each chapter in reach of both parts: paired so that both are found,
+    # not the first chapter to the part nearest it and the second to none.
+    both = [(76.0, _part("first")), (92.0, _part("second"))]
+    shifted = metrics.chapters_record(
+        both, _chapters((0, "Intro"), (85, "first"), (100, "second")), limit=6
+    )
+    assert (shifted["found"], shifted["precise"], shifted["titled"]) == (
+        1.0,
+        1.0,
+        1.0,
+    )
+
     # Horde allows this video three chapters: two changes of subject at most.
     parts = [(s, _part("x")) for s in (60.0, 120.0, 180.0)]
     capped = metrics.chapters_record(
