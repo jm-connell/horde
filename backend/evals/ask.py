@@ -437,11 +437,15 @@ def evaluate_help(
     _models(setup, help_model=model, chat_model=model)
     user = _user(session)
     catalog = help_catalog.load()
-    known = (
-        [f"page:{page.id}" for page in catalog.pages]
-        + [f"setting:{setting.id}" for setting in catalog.settings]
-        + [f"set:{s.id}" for s in catalog.settings if s.chat == "change"]
-    )
+    known = {f"page:{page.id}": f"page:{page.id}" for page in catalog.pages}
+    # By id before by storage key, as the chat page looks a setting up.
+    for named in ("id", "key"):
+        for setting in catalog.settings:
+            name = getattr(setting, named)
+            kinds = ("setting", "set") if setting.chat == "change" else ("setting",)
+            for kind in kinds if name else ():
+                button = f"{kind}:{setting.id}"
+                known.setdefault(metrics.help_button(f"{kind}:{name}"), button)
     asked = deck.tested.chat_log
     records: dict[str, dict[str, Any]] = {}
     with deck.serving():

@@ -122,7 +122,7 @@ The channels are small, so nearly a whole channel fits in what the model reads. 
 
 ### Questions about Horde
 
-Twelve questions about Horde itself (`data/ask/help.toml`), answered from the shipped documentation and the settings catalog the way the Ask page does it. Ten can be answered, and the key names the button a right answer offers: a setting to open, a page, or a change to apply (`set:theme=nord`). Two ask for things Horde does not do. Scored: the right button, the facts, only buttons that exist in `help_catalog.json`, and saying so at once when Horde cannot. Compared only: the documentation is part of what the model is sent, so a recording would go stale with every docs change.
+Twelve questions about Horde itself (`data/ask/help.toml`), answered from the shipped documentation and the settings catalog the way the Ask page does it. Ten can be answered, and the key names the button a right answer offers: a setting to open, a page, or a change to apply (`set:theme=nord`). Two ask for things Horde does not do. Scored: the right button, the facts, only buttons that exist in `help_catalog.json`, and saying so at once when Horde cannot. A button is read the way the chat page reads it (`frontend/src/components/helpTokens.ts`): a setting may be named by its id or storage key in any casing, and a token the page would show as text (no value for a change, a label after the id) is no button. Compared only: the documentation is part of what the model is sent, so a recording would go stale with every docs change.
 
 ## Commands
 

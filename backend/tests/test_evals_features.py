@@ -257,7 +257,15 @@ def test_related_videos_are_scored_on_sharing_the_subject():
     assert metrics.related_metrics({"a1": ["b1", "b2"]}, area)["same_subject"] == 0.0
 
 
-_KNOWN = ["page:download", "setting:theme", "set:theme", "setting:trash"]
+_KNOWN = {
+    "page:download": "page:download",
+    "setting:theme": "setting:theme",
+    "set:theme": "set:theme",
+    "setting:trash": "setting:trash",
+    "set:sponsorblock": "set:sponsorblock",
+    # By its storage key, as the chat page also finds it.
+    "set:sponsorblockenabled": "set:sponsorblock",
+}
 
 
 def test_an_answer_about_horde_is_right_with_the_button_and_the_facts():
@@ -306,6 +314,44 @@ def test_a_change_is_offered_with_its_value_and_only_real_buttons_count():
 
 
 @pytest.mark.parametrize(
+    ("answer", "tokens", "linked", "real"),
+    [
+        # Spaces around the parts are trimmed, as the chat page trims them.
+        ("[[set: sponsorblock = false ]]", ["set:sponsorblock=false"], True, True),
+        # Another casing, the storage key, another word for off: one button.
+        ("[[set:SponsorBlock=off]]", ["set:SponsorBlock=off"], True, True),
+        (
+            "[[set:sponsorBlockEnabled=false]]",
+            ["set:sponsorBlockEnabled=false"],
+            True,
+            True,
+        ),
+        ("[[set:sponsorblock=true]]", ["set:sponsorblock=true"], False, True),
+        # The chat page shows these as text, not as a button.
+        ("[[set:sponsorblock]]", ["[[set:sponsorblock]]"], False, False),
+        (
+            "[[setting:theme|Theme]] [[set:sponsorblock=false]]",
+            ["[[setting:theme|Theme]]", "set:sponsorblock=false"],
+            True,
+            False,
+        ),
+        # A page is found by its exact id only.
+        ("[[page:Download]]", ["page:Download"], False, False),
+    ],
+)
+def test_a_button_is_read_the_way_the_chat_page_reads_it(answer, tokens, linked, real):
+    question = HelpQuestion(
+        id="ads", q="Stop skipping sponsors.", links=("set:sponsorblock=false",)
+    )
+    record = metrics.help_record(question, answer, _KNOWN)
+    assert (record["tokens"], record["linked"], record["real"]) == (
+        tokens,
+        linked,
+        real,
+    )
+
+
+@pytest.mark.parametrize(
     ("answer", "right"),
     [
         ("Horde doesn't connect to Spotify. It plays videos you download.", True),
@@ -315,6 +361,19 @@ def test_a_change_is_offered_with_its_value_and_only_real_buttons_count():
         ("Open Settings first. It is not there, though.", False),
         ("Horde cannot do that, but try [[set:theme=nord]].", False),
         ("", False),
+        # A "no" or "not" that is not about what Horde can do.
+        ("No problem: open Settings and pick Spotify there.", False),
+        ("Open Settings and pick Spotify; you don't need a key.", False),
+        # Nothing made up to press, even beside a refusal.
+        ("Horde has no Spotify integration, see [[setting:spotify]].", False),
+        ("Horde has no Spotify integration, but see [[page:download]].", True),
+        # How the models tested have said it.
+        ("Horde does **not** have a setting to upload your library.", True),
+        ("I can’t find a documented way to connect a Spotify account.", True),
+        ("I don’t see a setting in this version that uploads your library.", True),
+        ("Spotify account linking isn’t documented as a Horde feature.", True),
+        ("There isn't one — Horde has no setting that uploads it.", True),
+        ("Horde does not currently support connecting to Spotify.", True),
     ],
 )
 def test_what_horde_cannot_do_is_right_only_when_said_at_once(answer, right):

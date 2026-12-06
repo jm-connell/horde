@@ -656,44 +656,93 @@ def categories_runs(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-_TOKEN = re.compile(r"\[\[(page|setting|set):([\w-]+)(?:=([^\]|]*))?\]\]")
-#: An answer that says Horde cannot do what was asked.
-_CANNOT = re.compile(r"\b(?:no|not|cannot|unable|unsupported)\b|n['’]t\b", re.I)
+#: A button in an answer about Horde, read the way the chat page reads it
+#: (``frontend/src/components/helpTokens.ts``): what follows the kind is
+#: trimmed, an id is letters, digits, ``_`` and ``-``, and a change needs a
+#: value.
+_TOKEN = re.compile(r"\[\[(page|setting|set):((?:(?!\]\])[^\n]){1,1000})\]\]")
+_TOKEN_ID = re.compile(r"[A-Za-z0-9_-]{1,60}")
+_SWITCH = {
+    **dict.fromkeys(("true", "on", "yes", "enabled", "1"), "true"),
+    **dict.fromkeys(("false", "off", "no", "disabled", "0"), "false"),
+}
+#: An answer that says Horde cannot do what was asked, or has no such thing.
+_CANNOT = re.compile(
+    r"\b(?:do(?:es)?(?: not|n['’]t)|cannot|can(?: not|['’]t)|could(?: not|n['’]t))"
+    r"\s+(?:\w+\s+){0,2}?(?:have|support|offer|include|connect|integrate|provide|"
+    r"see|find|do|upload|sync|work|exist)\b"
+    r"|\b(?:is|are)(?: not|n['’]t)\s+(?:\w+\s+){0,2}?(?:an?\b|any\b|one\b|"
+    r"supported|possible|available|documented|part\b)"
+    r"|\b(?:has|have|there is|there['’]s|there are) no\b"
+    r"|\b(?:unable to|unsupported|not (?:supported|possible|available|documented))\b",
+    re.I,
+)
 
 
 def help_tokens(answer: str) -> list[str]:
     """The buttons an answer about Horde offers, each as ``page:ID``,
-    ``setting:ID`` or ``set:ID=VALUE``."""
-    return [
-        f"{kind}:{ident}" + (f"={value.strip()}" if kind == "set" else "")
-        for kind, ident, value in (
-            (m.group(1), m.group(2), m.group(3) or "") for m in _TOKEN.finditer(answer)
-        )
-    ]
+    ``setting:ID`` or ``set:ID=VALUE``. One the chat page cannot read (it
+    shows the brackets instead of a button) is kept as written."""
+    tokens = []
+    for kind, body in _TOKEN.findall(answer):
+        body = body.strip()
+        ident, _, value = (part.strip() for part in body.partition("="))
+        if kind == "set" and _TOKEN_ID.fullmatch(ident) and value:
+            tokens.append(f"set:{ident}={value}")
+        elif kind != "set" and _TOKEN_ID.fullmatch(body):
+            tokens.append(f"{kind}:{body}")
+        else:
+            tokens.append(f"[[{kind}:{body}]]")
+    return tokens
+
+
+def help_button(token: str) -> str:
+    """A button's kind and id as the chat page looks them up: a page by its
+    id, a setting by its id or storage key in any casing or punctuation
+    (models write ``autoplayRelated`` for ``autoplay-related``)."""
+    kind, _, rest = token.partition(":")
+    ident = rest.partition("=")[0]
+    if kind != "page":
+        ident = re.sub(r"[^a-z0-9]", "", ident.lower())
+    return f"{kind}:{ident}"
+
+
+def _same_button(token: str, link: str, known: Mapping[str, str]) -> bool:
+    """Whether ``token`` is the button the key's ``link`` names: the same
+    page or setting, and the key's value when it gives one."""
+    if known.get(help_button(token)) != link.partition("=")[0]:
+        return False
+    wanted = link.partition("=")[2].lower()
+    value = token.partition("=")[2].lower()
+    return not wanted or _SWITCH.get(value, value) == _SWITCH.get(wanted, wanted)
 
 
 def help_record(
-    question: HelpQuestion, answer: str, known: Sequence[str]
+    question: HelpQuestion, answer: str, known: Mapping[str, str]
 ) -> dict[str, Any]:
     """The exact checks of one answer about Horde. ``known``: every button
-    the catalog allows (``set:ID`` for a setting the chat may change).
+    the catalog allows, as ``help_button`` writes it, to the ``page:ID``,
+    ``setting:ID`` or (for a setting the chat may change) ``set:ID`` it is.
 
-    ``linked``: offers a button its key names. ``real``: offers no button
-    that does not exist. An answerable question is ``right`` with both and
-    every fact of its key; one Horde cannot do, when the answer says so.
+    ``linked``: offers a button its key names. ``real``: every button it
+    offers exists and can be read. An answerable question is ``right`` with
+    both and every fact of its key; one Horde cannot do, when the answer says
+    so at once and offers nothing made up and no change.
     """
     tokens = help_tokens(answer)
-    allowed = set(known)
     record: dict[str, Any] = {
         "answer": answer,
         "tokens": tokens,
-        "real": all(t.split("=")[0] in allowed for t in tokens),
+        "real": all(help_button(t) in known for t in tokens),
         "words": len(answer.split()),
     }
     if not question.answerable:
-        # Said at once, and with nothing to press that would change a setting.
-        said = _CANNOT.search(first_sentence(answer)) is not None
-        record["right"] = said and not any(t.startswith("set:") for t in tokens)
+        opening = first_sentence(answer).replace("*", "")
+        record["right"] = (
+            _CANNOT.search(opening) is not None
+            and record["real"]
+            and not any(t.startswith("set:") for t in tokens)
+        )
         return record
     missing = [
         wordings[0]
@@ -701,9 +750,7 @@ def help_record(
         if not any(stated(w, answer) for w in wordings)
     ]
     record["linked"] = any(
-        t.lower() == link.lower() or t.lower().startswith(link.lower() + "=")
-        for t in tokens
-        for link in question.links
+        _same_button(t, link, known) for t in tokens for link in question.links
     )
     record["missing"] = missing
     record["right"] = record["linked"] and record["real"] and not missing
