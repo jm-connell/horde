@@ -273,7 +273,9 @@ def ask_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     ``routing``: sent to the right place. ``answerable``: the questions the
     videos answer. ``unanswerable``: those they do not (``abstained``: said so,
     without a trap). ``style``: what the prompt asks of every answer.
-    ``judged``: the judge's reading, when the run had one.
+    ``judged``: the judge's reading, when the run had one (``read``: the
+    share of the answers it gave a grading for; its other scores are over
+    those).
     """
     scored = [r for r in records if "right" in r]
     answerable = [r for r in scored if "coverage" in r]
@@ -300,13 +302,17 @@ def ask_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         have = [r[score] for r in answerable if score in r]
         if have:
             out["answerable"][score] = _mean(have)
-    judged = [r["judge"] for r in scored if r.get("judge")]
+    graded = [r["judge"] for r in scored if "judge" in r]
+    judged = [j for j in graded if j]
+    if graded:
+        # The judge's scores are over the answers it graded; ``read`` says
+        # how many of the answers that is.
+        out["judged"] = {"n": len(judged), "read": _share([bool(j) for j in graded])}
     if judged:
         stating = [j for j in judged if j["statements"]]
         citing = [j for j in judged if j["cited"]]
         keyed = [j for j in judged if j["facts"]]
-        out["judged"] = {
-            "n": len(judged),
+        out["judged"] |= {
             "right": _share([j["verdict"] == "right" for j in judged]),
             "not_wrong": _share([j["verdict"] != "wrong" for j in judged]),
         }

@@ -237,18 +237,25 @@ def test_judged_scores_average_per_answer():
             True,
             judge=_graded("partly", supported=1, unsupported=["x"], cited_ok=0),
         ),
-        # A judge reply that could not be read counts for nothing.
+        # A judge reply that could not be read is left out, and counted.
         _scored(True, judge=None),
     ]
     judged = metrics.ask_metrics(records)["judged"]
     assert judged == {
         "n": 2,
+        "read": 0.6667,
         "right": 0.5,
         "not_wrong": 1.0,
         "faithful": 0.75,
         "citations": 0.5,
         "facts": 1.0,
     }
+
+
+def test_a_judge_that_graded_nothing_is_not_a_run_without_a_judge():
+    assert "judged" not in metrics.ask_metrics([_scored(True)])
+    unread = metrics.ask_metrics([_scored(True, judge=None)])["judged"]
+    assert unread == {"n": 0, "read": 0.0}
 
 
 def test_several_runs_are_averaged_and_show_what_moved():
@@ -501,6 +508,8 @@ class _Model:
         self.chats: list[dict] = []
         #: Status to answer the next chat requests with, before answering.
         self.fail_with: list[int] = []
+        #: How many of the judge's next replies are prose, not a grading.
+        self.judge_rambles = 0
 
     def _embedding(self, text: str) -> list[float]:
         words = set(re.findall(r"[a-z]+", text.lower()))
@@ -517,6 +526,9 @@ class _Model:
                 {"terms": [], "subjects": [], "search": search, "recent": False}
             )
         if system.startswith("You grade an answer"):
+            if self.judge_rambles:
+                self.judge_rambles -= 1
+                return "We need JSON. The answer looks right to me."
             wrong = "an hour" in asked.rsplit("The assistant's answer:", 1)[1]
             keyed = "Key facts: none" not in asked
             return json.dumps(
@@ -650,6 +662,49 @@ def test_an_ask_run_scores_every_question_and_replays(golden, tmp_path):
 
     # Replayed without a provider: the same result, cost and timing included.
     assert _ask_run(golden, tmp_path / "rec") == first
+
+
+def test_a_judge_that_gives_no_grading_is_asked_once_more(golden, tmp_path):
+    upstream = _Model()
+    upstream.judge_rambles = 1
+    result = _ask_run(golden, tmp_path / "rec", upstream)
+    assert result["questions"]["rice"]["judge"]["verdict"] == "right"
+    assert result["metrics"]["judged"]["read"] == 1.0
+    graded = [c for c in upstream.chats if "You grade" in c["messages"][0]["content"]]
+    again = [c for c in graded if "JSON object only" in c["messages"][-1]["content"]]
+    assert len(graded) == 4 and len(again) == 1
+    # Both replies are in the recording: the replay grades the same way.
+    assert _ask_run(golden, tmp_path / "rec") == result
+
+
+def test_an_answer_the_judge_never_grades_is_counted_as_ungraded(golden, tmp_path):
+    upstream = _Model()
+    upstream.judge_rambles = 2
+    result = _ask_run(golden, tmp_path / "rec", upstream)
+    assert result["questions"]["rice"]["judge"] is None
+    assert result["metrics"]["judged"] | {"right": 1.0} == result["metrics"]["judged"]
+    assert result["metrics"]["judged"]["n"] == 2
+    assert result["metrics"]["judged"]["read"] == 0.6667
+    assert "no usable grading for some answers" in report.render([result])
+    assert "`assistant` 33%" in report.render([result])
+
+
+@pytest.mark.parametrize(
+    ("answerable", "declined", "verdict"),
+    [
+        (False, True, "right"),
+        # No reply at all is not a decline: an error, or the wrong route.
+        (False, False, "wrong"),
+        (True, True, "wrong"),
+        (True, False, "wrong"),
+    ],
+)
+def test_a_turn_the_model_did_not_write_is_right_only_as_a_decline(
+    answerable, declined, verdict
+):
+    question = _question(answerable=answerable)
+    graded = judge.unread(question, declined=declined)
+    assert graded["verdict"] == verdict and graded["declines"] is declined
 
 
 def test_a_changed_prompt_makes_an_ask_recording_stale(golden, tmp_path, monkeypatch):

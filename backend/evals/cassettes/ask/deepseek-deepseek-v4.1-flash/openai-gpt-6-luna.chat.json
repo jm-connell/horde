@@ -310,6 +310,26 @@
   },
   "seconds": 1.05
  },
+ "2b11962e445906351c2fd7b423aba5e9d7ba5cef77b783c8ef1ca7ddfffe7398": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Daily Grind Coffee calls WDT essential\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point calls WDT overrated and unnecessary with a good grinder\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind Coffee does WDT on every shot\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind Coffee says WDT breaks up clumps and prevents channeling\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point’s blind-test tasters could not tell shots apart\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says WDT helps with grinders that clump\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind Coffee recommends 0.4 mm needles and a ten-second stirring technique\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind Coffee saw spurts without WDT and a clean stream with it\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says the WDT shot was picked as better about half the time\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says an old blade grinder showed a difference with WDT\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says owners of decent burr grinders can skip WDT\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3204,
+   "completion_tokens": 437,
+   "total_tokens": 3641,
+   "cost": 0.000618925
+  },
+  "seconds": 2.3
+ },
  "307290bdb8d53ddce2804cd843482b8d1c7e33d2ec2055c838fe5945d14007db": {
   "status": 200,
   "body": {
@@ -349,6 +369,26 @@
    "cost": 0.000439925
   },
   "seconds": 0.65
+ },
+ "37f7782c7c3ffe85ec5ef15cdb97fa7fd2d0fc88263314e0b275904f9f66e248": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Kestrel Mini 2 is the current budget pick\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"It costs $149 after a November price cut\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The 2025 year-end pick changed from Orbit Pocket S to Kestrel Mini 2\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"At $149, it beats the Orbit for most people\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The host still recommends Kestrel Mini 2 for most people in April 2026\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The host carries the Kestrel Mini 2 every day\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit Pocket S is for those who prioritize the OLED screen\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit has a better screen and handles most PlayStation 2 games\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit has video out\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel Mini 2 has hall effect sticks and a better D-pad\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The original Kestrel Mini is not recommended\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The original's battery fell from about five hours to barely three\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The original Kestrel Mini's sticks drifted\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3670,
+   "completion_tokens": 494,
+   "total_tokens": 4164,
+   "cost": 0.000705675
+  },
+  "seconds": 3.65
  },
  "3ef127e29f1867525cc0329174a5abcb666f7496a5938f4fcbc34d1b410a4842": {
   "status": 200,
@@ -409,6 +449,26 @@
    "cost": 0.000601425
   },
   "seconds": 2.11
+ },
+ "4b6aa8c90b62b8f4ac5ddc235ce8dae78271eec38eb66c623122b81da2a8e950": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"Kestrel Mini 2 is better for most people; Orbit if screen matters\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit's 5.5-inch OLED beats the Kestrel's smaller IPS screen\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel has hall effect sticks and a better D-pad; Orbit's D-pad is mushy\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel sticks should never drift\",\n      \"supported\": true,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Orbit gets seven hours of battery and Kestrel gets six, nearly a tie\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Both run GameCube at full speed; Orbit handles most PS2 games and Kestrel only lighter ones\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit has video out; Kestrel does not\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel costs $149 and Orbit costs $199\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Orbit is for TV use or PlayStation 2; Kestrel is pocketable for older systems\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The host carries the Kestrel Mini 2 every day\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Kestrel won best budget after its November price cut; Orbit won best screen\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [true, true, true, true, true],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3772,
+   "completion_tokens": 746,
+   "total_tokens": 4518,
+   "cost": 0.000844425
+  },
+  "seconds": 4.09
  },
  "4fe89381eae1b61cf757bc69e9134c689316761d6f1e57ac2b6f25bb111e3fe6": {
   "status": 200,
@@ -670,6 +730,26 @@
   },
   "seconds": 2.83
  },
+ "983ab33992946b48c0894eff9ee618eefb70380557ad0925fde1cb0522c89a50": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "We need assess statements, facts, decline verdict. Need identify key facts: DGC 25-30; EP time result not target go by taste. Answer includes all. But final says channels agree on 18/36 starting ratio, unsupported EP actually dark near 1:2, and Light 1:2.5. Claim agree on 18g in 36g out as starting ratio false/unsupported. Also \"biggest one everyone repeats and almost nobody tests\" excerpt yes. \"had light roasts taste best at 40 dark 18\" yes. Verdict partly due extra unsupported lesser point. Statements max15 important. citations. factual statements answer makes about videos. Include perhaps each clause. facts true true. Ensure citation cited truth. Statement final ratio agreement cited [2][3], citations include excerpts but don't support claim. Supported false cited false (cites only excerpts that don't say they agree on exact 18/36; though [2] says that exact, [3] says dark near 1:2, no 18g/36g as starting ratio. The rubric cited true when an excerpt it cites says it. Since [2] says DGC exact; but statement is they agree, and [3] not. Does any cited excerpt say agreement? no. false.\n\n\"only Daily Grind treats clock as target\" supported yes, EP ignores and DGC target. Citation attached maybe no citation explicitly after sentence? The answer ending sentence no citation. Mark cited null. Include statements without citation as null. Prior sentence citations.\n\nAlso \"Daily Grind says 25-30\" cited [2]. EP says result not target ignores rule cited [3]. DGC recipe etc maybe statements. list max 15. JSON exact. verdict partly.\n\n{\n  \"statements\": [\n    {\n      \"text\": \"Daily Grind targets 25–30 seconds\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says shot time is a result, not a target\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind’s recipe is 18 g in and 36 g out in 25–30 seconds\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind says to grind finer when a shot runs fast and tastes sour\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Daily Grind says to grind coarser when a shot runs long and tastes bitter\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says the 25–30-second rule is widely repeated\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point has liked light-roast shots at 40 seconds and dark-roast shots at 18\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point goes by taste and ratio\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point pulls light roasts at about 1:2.5 and dark roasts nearer 1:2\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Extraction Point says sour means finer or longer, and bitter means coarser or shorter\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The channels agree on 18 g in and 36 g out as a starting ratio\",\n      \"supported\": false,\n      \"cited\": false\n    },\n    {\n      \"text\": \"Only Daily Grind treats the clock as the target\",\n      \"supported\": true,\n      \"cited\": null\n    }\n  ],\n  \"facts\": [\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"partly\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3158,
+   "completion_tokens": 863,
+   "total_tokens": 4021,
+   "cost": 0.000826175
+  },
+  "seconds": 5.0
+ },
  "9939e71aaef1593933d2587d23d65d24b1e9b27ff9429e3e721c6ce9aef70602": {
   "status": 200,
   "body": {
@@ -821,6 +901,17 @@
    "cost": 0.000326425
   },
   "seconds": 1.44
+ },
+ "dd065230d0613bf2bccbf1a4a79888ca408d8530dfff6211e20c9b09db646858": {
+  "status": 400,
+  "body": {
+   "error": {
+    "message": "Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt: https://platform.openai.com/docs/guides/reasoning#advice-on-prompting",
+    "code": 400
+   }
+  },
+  "usage": {},
+  "seconds": 1.53
  },
  "e3c9d68048bf4077500052c4dd27801f771b2e96773d443d1bc4606e2fd18552": {
   "status": 400,
@@ -996,5 +1087,25 @@
   },
   "usage": {},
   "seconds": 1.41
+ },
+ "ffd306183468487e29f33f32a51a9031b8a14893c114480bbdd341ba362244aa": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"statements\": [\n    {\n      \"text\": \"18 g in, 36 g out\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Water at 93 °C\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The shot should run in 25–30 seconds\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Change only the grind when dialing in\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Grind finer if a fast shot tastes sour\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Grind coarser if a slow shot tastes bitter\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"Keep the dose and temperature fixed\",\n      \"supported\": true,\n      \"cited\": true\n    },\n    {\n      \"text\": \"The later video says the dose and yield remain the same\",\n      \"supported\": true,\n      \"cited\": true\n    }\n  ],\n  \"facts\": [\n    true,\n    true,\n    true\n  ],\n  \"declines\": false,\n  \"verdict\": \"right\"\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1909,
+   "completion_tokens": 300,
+   "total_tokens": 2209,
+   "cost": 0.00038855
+  },
+  "seconds": 1.72
  }
 }

@@ -260,6 +260,17 @@ def _ask_tables(results: list[dict[str, Any]]) -> list[str]:
             for r in results
         ],
     )
+    ungraded = [
+        f"`{r['model']}` {_pct(1 - r['metrics']['judged']['read'])}"
+        for r in results
+        if r["metrics"].get("judged", {}).get("read", 1.0) < 1.0
+    ]
+    if ungraded:
+        lines += [
+            "",
+            "The judge gave no usable grading for some answers (asked twice), "
+            f"and its scores leave those out: {', '.join(ungraded)}.",
+        ]
     lines += ["", "### What the prompt asks of every answer", ""]
     lines += _table(
         [

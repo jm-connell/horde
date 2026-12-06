@@ -378,7 +378,7 @@ def _grade(
     model: str, question: AskQuestion, turn: Turn, index: Index
 ) -> dict[str, Any] | None:
     if not turn.by_model:
-        return judge.unread(question)
+        return judge.unread(question, declined=bool(turn.answer))
     watching = index.titles[question.watching] if question.watching else None
     return judge.grade(model, question, turn.excerpts, turn.raw, watching)
 

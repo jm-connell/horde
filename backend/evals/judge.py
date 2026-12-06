@@ -34,6 +34,10 @@ logger = logging.getLogger(__name__)
 MODEL = "openai/gpt-6-luna"
 _MAX_STATEMENTS = 15
 _TIMEOUT_SEC = 180.0
+#: Added to the request when a judge is asked again: a provider now and then
+#: refuses a grading or replies in prose, and the same request would only be
+#: answered the same way.
+_AGAIN = "\n\nReply with the JSON object only."
 
 _SYSTEM = f"""You grade an answer that an assistant gave from numbered excerpts \
 of YouTube videos' captions. You get the question, its answer key, the excerpts \
@@ -144,37 +148,46 @@ def grade(
     watching: str | None = None,
 ) -> dict[str, Any] | None:
     """``model``'s grading of ``answer`` (as the assistant wrote it, with its
-    own excerpt numbers); None when the judge gave nothing readable."""
+    own excerpt numbers); None when the judge gave nothing readable, asked
+    twice."""
     provider = get_llm_provider()
     if provider is None:
         raise RuntimeError("no chat provider is configured")
-    try:
-        raw = provider.chat(
-            _prompt(question, excerpts, answer, watching),
-            model,
-            system=_SYSTEM,
-            format="json",
-            temperature=0.0,
-            num_predict=4000,
-            timeout=_TIMEOUT_SEC,
-            usage_kind="eval_judge",
-            think=False,
-        )
-    except Exception:
-        # A stale or failed recording is reported by the deck when the run ends.
-        logger.warning(
-            "judge %s gave no reply for %s", model, question.id, exc_info=True
-        )
-        return None
-    return _read(raw, len(question.facts))
+    prompt = _prompt(question, excerpts, answer, watching)
+    for asked in (prompt, prompt + _AGAIN):
+        try:
+            raw = provider.chat(
+                asked,
+                model,
+                system=_SYSTEM,
+                format="json",
+                temperature=0.0,
+                num_predict=4000,
+                timeout=_TIMEOUT_SEC,
+                usage_kind="eval_judge",
+                think=False,
+            )
+        except Exception:
+            # A stale or failed recording is reported by the deck when the
+            # run ends; a refusal is a reply like any other.
+            logger.warning(
+                "judge %s gave no reply for %s", model, question.id, exc_info=True
+            )
+            continue
+        graded = _read(raw, len(question.facts))
+        if graded is not None:
+            return graded
+    return None
 
 
-def unread(question: AskQuestion) -> dict[str, Any]:
-    """The grading of a reply the model did not write (nothing was found, so
-    Horde said so itself; or no reply came): it states nothing."""
+def unread(question: AskQuestion, *, declined: bool) -> dict[str, Any]:
+    """The grading of a turn the model did not write: it states nothing.
+    ``declined``: Horde found nothing to read and said so itself, which is
+    the right answer to a question the videos do not cover. Otherwise there
+    was no reply at all (an error, or the question went elsewhere)."""
     return {
-        "verdict": "wrong" if question.answerable else "right",
-        "declines": True,
+        "verdict": "right" if declined and not question.answerable else "wrong",
+        "declines": declined,
         "facts": [False] * len(question.facts),
         "statements": 0,
         "supported": 0,

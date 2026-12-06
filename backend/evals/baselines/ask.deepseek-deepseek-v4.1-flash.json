@@ -36,24 +36,25 @@
    "lead_ok": 1.0
   },
   "judged": {
-   "n": 43,
-   "right": 0.8372,
-   "not_wrong": 0.9767,
-   "faithful": 0.9665,
-   "citations": 0.866,
-   "facts": 0.9074
+   "n": 47,
+   "read": 0.9792,
+   "right": 0.8511,
+   "not_wrong": 0.9787,
+   "faithful": 0.9698,
+   "citations": 0.8771,
+   "facts": 0.9167
   }
  },
  "by_type": {
   "lookup": {
    "n": 9,
    "right": 8,
-   "judged_right": 7
+   "judged_right": 8
   },
   "current": {
    "n": 2,
    "right": 2,
-   "judged_right": 1
+   "judged_right": 2
   },
   "change": {
    "n": 2,
@@ -62,7 +63,8 @@
   },
   "comparison": {
    "n": 1,
-   "right": 1
+   "right": 1,
+   "judged_right": 1
   },
   "follow-up": {
    "n": 3,
@@ -132,7 +134,7 @@
   "channels": {
    "n": 3,
    "right": 2,
-   "judged_right": 0
+   "judged_right": 1
   },
   "not-a-channel": {
    "n": 5,
@@ -265,7 +267,19 @@
    "cost": 0.00154,
    "seconds": 1.75,
    "first_seconds": 1.05,
-   "judge": null
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true
+    ],
+    "statements": 13,
+    "supported": 13,
+    "unsupported": [],
+    "cited": 13,
+    "cited_ok": 13
+   }
   },
   "ppl-ps2-now": {
    "type": "current",
@@ -383,7 +397,22 @@
    "cost": 0.000338,
    "seconds": 2.3,
    "first_seconds": 1.27,
-   "judge": null
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "statements": 11,
+    "supported": 11,
+    "unsupported": [],
+    "cited": 11,
+    "cited_ok": 10
+   }
   },
   "ppl-follow-up-battery": {
    "type": "follow-up",
@@ -1318,7 +1347,22 @@
    "cost": 0.000525,
    "seconds": 2.76,
    "first_seconds": 1.17,
-   "judge": null
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "statements": 11,
+    "supported": 11,
+    "unsupported": [],
+    "cited": 11,
+    "cited_ok": 11
+   }
   },
   "coffee-grinder": {
    "type": "channels",
@@ -1465,7 +1509,20 @@
    "cost": 0.000326,
    "seconds": 2.49,
    "first_seconds": 1.8,
-   "judge": null
+   "judge": {
+    "verdict": "right",
+    "declines": false,
+    "facts": [
+     true,
+     true,
+     true
+    ],
+    "statements": 8,
+    "supported": 8,
+    "unsupported": [],
+    "cited": 8,
+    "cited_ok": 8
+   }
   },
   "coffee-milk": {
    "type": "lookup",
@@ -1533,7 +1590,7 @@
    "seconds": 0.35,
    "judge": {
     "verdict": "wrong",
-    "declines": true,
+    "declines": false,
     "facts": [
      false
     ],
