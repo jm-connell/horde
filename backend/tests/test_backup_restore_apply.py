@@ -381,3 +381,23 @@ def test_lifespan_puts_the_old_data_back_when_init_db_fails_on_a_restore(
         assert len(s.exec(select(Video)).all()) == 2
     report = last_restore(paths)
     assert report is not None and "cannot upgrade" in (report.error or "")
+
+
+def test_request_restart_takes_the_graceful_shutdown_path(monkeypatch):
+    """SIGTERM raised in the process reaches uvicorn's handler on every platform.
+    ``os.kill`` of our own pid would be ``TerminateProcess`` on Windows (the
+    desktop app): no lifespan shutdown at all."""
+    import os
+    import signal
+
+    from app.services.backup.restore import request_restart
+
+    raised: list[int] = []
+    killed: list[tuple[int, int]] = []
+    monkeypatch.setattr(signal, "raise_signal", raised.append)
+    monkeypatch.setattr(os, "kill", lambda pid, sig: killed.append((pid, sig)))
+
+    request_restart()
+
+    assert raised == [signal.SIGTERM]
+    assert killed == []

@@ -646,8 +646,13 @@ def start(paths: Paths, prepared: Prepared, *, requested_by: str) -> None:
 
 
 def request_restart() -> None:
-    """Stop the way SIGTERM does; Docker and the desktop app start Horde again."""
-    os.kill(os.getpid(), signal.SIGTERM)
+    """Stop the way SIGTERM does; Docker and the desktop app start Horde again.
+
+    Raised in the process rather than sent with ``os.kill``, which on Windows
+    ends the process at once: uvicorn handles SIGTERM there too, so the lifespan
+    shutdown runs on every platform.
+    """
+    signal.raise_signal(signal.SIGTERM)
 
 
 def _exists(path: Path) -> bool:
