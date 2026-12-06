@@ -1,0 +1,106 @@
+{
+ "01e7381c4dc4040383f570a02eb0895744bf210bc5e10da57218ed81d708ddde": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"summary\": \"On 20 July 1969, four minutes before touchdown, Eagle's computer flashed a 1202 alarm nobody recognised. The Apollo Guidance Computer had only ~70KB of hand-woven core memory; 1202 meant executive overflow — too many jobs for available memory. The culprit was the rendezvous radar, left powered as an abort precaution, flooding the computer with thousands of interrupts a second, stealing ~15% of capacity.\\n\\nMIT's software, led by Margaret Hamilton, was built to restart and shed low-priority jobs rather than crash. Guidance officer Steve Bales, backed by Jack Garman's handwritten alarm sheet, called \\\"go.\\\" The alarm recurred four more times, then Armstrong flew manually past a boulder field to land with under 30 seconds of fuel.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  }
+ },
+ "1e7f199d5bcf2b818eba220b37bcddab2b7566e7b05a0d577192be8155a24653": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"summary\": \"Daily Experiments spent 30 days starting every morning with a completely cold shower, tracking weight, sleep, resting heart rate and a mood score out of ten. Week one was miserable at thirty seconds; by week three he held three minutes. The results undercut the thumbnail claims: weight went from 81.4 to 81.2 kilos, resting heart rate didn't budge, and he caught a cold in week three. What did shift was mood — his first-hour score rose from five to seven, and he felt awake within a minute without coffee. He now finishes warm showers with thirty seconds of cold.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  }
+ },
+ "59fa213391c2aff306011c55555b730d193807eb2428688a92ec029d302ec6e3": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"summary\": \"Rack Mounted weighs three mirrored pairs against one RAIDZ2 group across six 8TB drives. Mirrors give 24TB usable; RAIDZ2 gives 32TB and survives any two failures. A mirror resilver took about five hours, while RAIDZ2 took nearly nineteen with all five drives working flat out. Mirrors win on random reads and two-drive growth; RAIDZ2 wins on space. He chose RAIDZ2 for backups and media, since sequential files don't need fast random access. Before loading data, he burned in every drive with a full write/read pass and long SMART test — four days, and one drive failed on day three. He also covers ECC memory, monthly scrubs, hourly and daily snapshots, and buying drives from two shops.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  }
+ },
+ "6126ee5015a26b685d9af255c9f0c086f89f6839027e6d5fa8775640728fcf4a": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"summary\": \"The Long Walk Podcast's solo Episode 47 covers three changes that made a real difference this year. First, sleep: a fixed 6:30 wake time every day, morning outdoor light, and a bedroom at 18 degrees. Second, caffeine: no coffee after noon, since its five-to-six-hour half-life still hides adenosine at night. Third, Hannah Okafor's book The Quiet Ledger, which doubled his focused work after two weeks of tracking attention. He also walks ten to fifteen minutes after dinner to blunt glucose spikes.\\n\\nListener questions close it out: Priya on twenty-minute naps, Marcus on sleep trackers.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  }
+ },
+ "6ad84f4deacbc8101f3db461e3f5ea06876f76977d6769f1dad0eab4a175c309": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"summary\": \"Late Starter documents 365 days of learning piano from scratch at 35, with monthly recordings tracking the progress. The first three months were self-taught: 20–30 minutes daily using a microphone-based app and a beginner method book. In month four, wrist pain led to a teacher, who immediately spotted dropped wrists, raised shoulders, and a locked arm. Three lessons on posture and arm weight fixed it in a fortnight. Practice shifted from restarting at every mistake to slow metronome work on the hardest two bars. Month seven brought a five-week plateau, broken by revisiting month-two recordings. Satie's first Gymnopédie arrived in month nine.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  }
+ },
+ "71a04bd28ab25bae13ac531cc0623a4ac82afc81d4fc661dc23b160d641e458f": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"summary\": \"Noodle Lab tackles tonkotsu ramen broth, starting with three kilos of pork trotters and neck bones. The bones get blanched for ten minutes, scrubbed clean, then boiled hard—not simmered—for twelve hours, since constant agitation emulsifies fat and collagen into that milky white soup. Toppings include a soy, mirin, kombu and bonito tare, plus rolled chashu belly braised two hours in soy, sake and sugar, and a garlic-lard aroma oil. Three kilos of bones yield roughly two litres. Verdict: worth it once, though a pressure cooker gets most of the way there in two hours.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  }
+ },
+ "8fadb67c0762392e680dfae1b51d1f066905164f36a38be79e27352c2ef3aabc": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"summary\": \"Compile Time spent a weekend building Pebble, a small language with numbers, strings, variables, if/while, and functions, in about 900 lines with no parser generators or libraries. The lexer turns text into tokens; the parser builds an AST via recursive descent, where a precedence bug made 2 + 3 * 4 equal 20 instead of 14. A tree-walking interpreter evaluates nodes directly, with environments chaining to parents to support closures. Recursive Fibonacci ran about 60x slower than Python. Next: compiling to bytecode for a stack-based VM.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  }
+ },
+ "df0e1f0b3975516076b170443de36d6d697ccb39dd8a0ea97b50ac82ffe383ee": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"summary\": \"Fix It Saturday recounts a table saw kickback that sent him to the emergency room. Ripping a metre-long oak board, he'd removed the riving knife the day before and never replaced it; the cut closed, pinched the blade, and threw the board into his ribs. Ten centimetres higher, the doctor said, would have been a different conversation. His hand kept moving toward the blade — only a push stick saved it. He lays out five rules: keep the riving knife on, always use a push stick, stand off to the side, never cut freehand, and add a featherboard. Complacency, not rushing, caused it.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  }
+ }
+}

@@ -83,6 +83,11 @@ jobs:
         run: PYTHONPATH=. python -m app.export_openapi --check openapi.json
       - name: Run pytest
         run: PYTHONPATH=. pytest -q -n auto --durations=20
+      # The gate itself is tests/test_ai_quality.py; this puts the scores in
+      # the job summary, also when it failed.
+      - name: AI quality report
+        if: success() || failure()
+        run: PYTHONPATH=. python -m evals check >> "$GITHUB_STEP_SUMMARY"
 
   frontend:
     runs-on: ubuntu-latest

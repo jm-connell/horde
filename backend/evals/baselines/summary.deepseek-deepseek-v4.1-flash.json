@@ -1,0 +1,81 @@
+{
+ "kind": "summary",
+ "model": "deepseek/deepseek-v4.1-flash",
+ "base_url": "https://openrouter.ai/api/v1",
+ "length": "short",
+ "metrics": {
+  "n": 8,
+  "coverage": 0.9792,
+  "clean": 1.0,
+  "length_ok": 1.0,
+  "opening_ok": 1.0
+ },
+ "videos": {
+  "tonkotsu-ramen": {
+   "coverage": 0.8333,
+   "missing": [
+    "rolling boil"
+   ],
+   "avoid": [],
+   "words": 94,
+   "length_ok": true,
+   "opening_ok": true
+  },
+  "cold-shower-month": {
+   "coverage": 1.0,
+   "missing": [],
+   "avoid": [],
+   "words": 99,
+   "length_ok": true,
+   "opening_ok": true
+  },
+  "piano-adult": {
+   "coverage": 1.0,
+   "missing": [],
+   "avoid": [],
+   "words": 102,
+   "length_ok": true,
+   "opening_ok": true
+  },
+  "podcast-ep47": {
+   "coverage": 1.0,
+   "missing": [],
+   "avoid": [],
+   "words": 94,
+   "length_ok": true,
+   "opening_ok": true
+  },
+  "truenas-zfs": {
+   "coverage": 1.0,
+   "missing": [],
+   "avoid": [],
+   "words": 116,
+   "length_ok": true,
+   "opening_ok": true
+  },
+  "tiny-interpreter": {
+   "coverage": 1.0,
+   "missing": [],
+   "avoid": [],
+   "words": 86,
+   "length_ok": true,
+   "opening_ok": true
+  },
+  "apollo-1202": {
+   "coverage": 1.0,
+   "missing": [],
+   "avoid": [],
+   "words": 115,
+   "length_ok": true,
+   "opening_ok": true
+  },
+  "table-saw-kickback": {
+   "coverage": 1.0,
+   "missing": [],
+   "avoid": [],
+   "words": 103,
+   "length_ok": true,
+   "opening_ok": true
+  }
+ }
+}

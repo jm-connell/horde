@@ -1,0 +1,3667 @@
+{
+ "kind": "search",
+ "model": "openai/text-embedding-3-small",
+ "base_url": "https://openrouter.ai/api/v1",
+ "dim": 1536,
+ "metrics": {
+  "keyword": {
+   "keyword": {
+    "n": 60,
+    "top1": 1.0,
+    "top3": 1.0,
+    "top10": 1.0,
+    "mrr": 1.0,
+    "recall10": 1.0
+   },
+   "paraphrase": {
+    "n": 36,
+    "top1": 0.0,
+    "top3": 0.0,
+    "top10": 0.0,
+    "mrr": 0.0,
+    "recall10": 0.0
+   },
+   "caption": {
+    "n": 52,
+    "top1": 0.0,
+    "top3": 0.0,
+    "top10": 0.0,
+    "mrr": 0.0,
+    "recall10": 0.0
+   },
+   "topic": {
+    "n": 14,
+    "top1": 0.0,
+    "top3": 0.0,
+    "top10": 0.0,
+    "mrr": 0.0,
+    "recall10": 0.0
+   },
+   "all": {
+    "n": 162,
+    "top1": 0.3704,
+    "top3": 0.3704,
+    "top10": 0.3704,
+    "mrr": 0.3704,
+    "recall10": 0.3704
+   },
+   "none": {
+    "n": 15,
+    "returned": 0.0
+   }
+  },
+  "semantic": {
+   "keyword": {
+    "n": 60,
+    "top1": 1.0,
+    "top3": 1.0,
+    "top10": 1.0,
+    "mrr": 1.0,
+    "recall10": 1.0
+   },
+   "paraphrase": {
+    "n": 36,
+    "top1": 0.9722,
+    "top3": 1.0,
+    "top10": 1.0,
+    "mrr": 0.9861,
+    "recall10": 1.0
+   },
+   "caption": {
+    "n": 52,
+    "top1": 0.9615,
+    "top3": 1.0,
+    "top10": 1.0,
+    "mrr": 0.9808,
+    "recall10": 1.0
+   },
+   "topic": {
+    "n": 14,
+    "top1": 1.0,
+    "top3": 1.0,
+    "top10": 1.0,
+    "mrr": 1.0,
+    "recall10": 1.0
+   },
+   "all": {
+    "n": 162,
+    "top1": 0.9815,
+    "top3": 1.0,
+    "top10": 1.0,
+    "mrr": 0.9907,
+    "recall10": 1.0
+   },
+   "none": {
+    "n": 15,
+    "returned": 65.0
+   }
+  },
+  "hybrid": {
+   "keyword": {
+    "n": 60,
+    "top1": 1.0,
+    "top3": 1.0,
+    "top10": 1.0,
+    "mrr": 1.0,
+    "recall10": 1.0
+   },
+   "paraphrase": {
+    "n": 36,
+    "top1": 0.9444,
+    "top3": 0.9722,
+    "top10": 0.9722,
+    "mrr": 0.9583,
+    "recall10": 0.9722
+   },
+   "caption": {
+    "n": 52,
+    "top1": 0.9231,
+    "top3": 0.9423,
+    "top10": 0.9423,
+    "mrr": 0.9327,
+    "recall10": 0.9423
+   },
+   "topic": {
+    "n": 14,
+    "top1": 0.8571,
+    "top3": 0.8571,
+    "top10": 0.8571,
+    "mrr": 0.8571,
+    "recall10": 0.7738
+   },
+   "all": {
+    "n": 162,
+    "top1": 0.9506,
+    "top3": 0.963,
+    "top10": 0.963,
+    "mrr": 0.9568,
+    "recall10": 0.9558
+   },
+   "none": {
+    "n": 15,
+    "returned": 0.07
+   }
+  }
+ },
+ "queries": {
+  "sourdough dense": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "my homemade loaf comes out heavy and gummy inside": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 4
+   }
+  },
+  "how do I do the poke test for proofing": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 3
+   }
+  },
+  "sourdough starter from scratch": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 5
+   }
+  },
+  "the jar stopped bubbling on day three, is it dead": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "no knead bread": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "simple loaf for a beginner baked in a lidded pot": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 5
+   }
+  },
+  "72 hour pizza dough": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "does resting the base in the fridge for days improve the taste": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     2
+    ],
+    "returned": 3
+   }
+  },
+  "cast iron": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how to make a rusty skillet non-stick again": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "what oven temperature cures the oil layer on a pan": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "whetstone sharpening": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "getting a blunt blade to cut tomatoes again": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "pork bones 12 hours": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "creamy white japanese noodle soup": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   }
+  },
+  "why is ramen broth boiled hard instead of simmered": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "fermented hot sauce": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how salty should the brine be for fermenting peppers": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "opnsense mini pc": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "replace the box my internet provider gave me with something better": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "why intel network cards instead of realtek": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "vlan smart devices": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "stop a cheap wifi camera from reaching my computers": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "casting to the tv broke after I separated the networks": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "pi-hole setup": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "get rid of adverts on the television and phones for the whole house": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "wireguard": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "connect securely to my server while I am travelling": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "which port do I forward for the tunnel": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "truenas mirrors raidz2": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how should I arrange six hard disks so one can fail": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how long does a resilver take": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   }
+  },
+  "testing new hard drives before trusting them with data": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "reverse proxy caddy": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how to get a wildcard certificate without opening ports": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     2
+    ],
+    "returned": 2
+   }
+  },
+  "10 gigabit networking": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "faster link between my computer and the file server with cheap used parts": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 4
+   }
+  },
+  "a power cut corrupted my storage pool": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "how big a battery backup do I need for a small server": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "rust ownership": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "what is the difference between String and str": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "why can I not have two mutable references at once": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "asyncio event loop": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "a sleep call freezes my whole async program": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "git rebase vs merge": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "tidy up messy commits before opening a pull request": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "database indexes explained": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "speeding up a lookup on a table with millions of records": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "which column goes first in a composite index": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "regular expressions": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "pattern syntax for searching and matching strings": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "docker images": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "my container is over a gigabyte, how do I make it smaller": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "what is a distroless base": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "wrote a programming language": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "two plus three times four gave the wrong answer in my parser": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how does an inner function remember variables after the outer one returns": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "the service kept restarting at night because memory grew until it was killed": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "handlers that are never removed when a connection closes": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "knee pain saddle height": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "the front of my kneecap hurts when I ride": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "tubeless setup": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "wheels that fix their own flats with liquid inside": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "zone 2 training": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "why do easy efforts build stamina better than hard ones": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 3
+   }
+  },
+  "what share of sessions do elite athletes do hard": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 3
+   }
+  },
+  "first marathon plan": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "when should I take gels during the race": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "skipping gears": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "my chain hesitates and clicks when I shift": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "which way do I turn the barrel adjuster": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "run-walk method": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "I have never jogged in my life, where do I begin": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 3
+   }
+  },
+  "exercises runners need": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "gym work so I stop getting hurt from jogging": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "does standing under freezing water every day help you slim down": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "cold showers for a month, what changed": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "exposure triangle": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "why are my pictures grainy in dim rooms": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "photograph the milky way": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how long can the shutter stay open before stars turn into streaks": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 4
+   }
+  },
+  "davinci resolve color grading": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "make flat washed-out clips look like a film in post": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 4
+   }
+  },
+  "35mm vs 50mm": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 3
+   }
+  },
+  "which fixed focal length is better for portraits and which for travel": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 3
+   }
+  },
+  "develop black and white film": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how many minutes in the fixer": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "drone moves cinematic": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "aerial shots that look like a movie": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "light an interview": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "which side of the face should the lamp be on": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "I sold my heavy full frame kit for a pocket compact": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "regret buying an expensive camera I never carried": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "end grain cutting board": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "is it safe to run a chopping block through a thickness planer": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "hand-cut dovetails": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "traditional corner joint for a box made without power tools": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 5
+   }
+  },
+  "dripping faucet": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "the tap in my kitchen will not stop leaking": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "patch hole in drywall": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "repair the plasterboard where the door handle went through": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "workbench 2x4": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "a cheap solid table for my garage made from framing timber": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "french cleat": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "hang my gear up so it can be moved around later": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "oil or polyurethane": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "what coating stops a dining surface getting rings from wet glasses": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "the board was thrown back at me while ripping": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "why you should never take the riving knife off": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "how gps works": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how many satellites does a phone need to fix its position": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "james webb telescope": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "why are the mirror segments coated in gold": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "roman concrete": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "an ancient building material that repairs its own cracks": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "moon landing alarm": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "who told the crew they were go on the program alarm": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "the guidance software dropped low priority jobs and restarted itself": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "fall into a black hole": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "crossing the point of no return around a collapsed star": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "crispr": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how do scientists cut and rewrite DNA": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "the first approved treatment for sickle cell disease": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "bridge tore itself apart": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "what really brought down galloping gertie": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "bell labs 1947": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "which invention made the old glass valves obsolete": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "lubing mechanical keyboard switches": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "make my typing sound deeper and less scratchy": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "guitar pedal order": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "should the echo effect go before or after the distortion": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "learning piano": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "my wrist aches from playing with bad posture": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   }
+  },
+  "oscillators filters envelopes": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how do the knobs on an analogue keyboard shape a sound": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "london system": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "what do I play when black attacks b2 with the queen": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "main bus": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "laying out conveyors in a base building game": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "dead handheld 1989": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "cleaning leaked battery corrosion off an old console": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 2
+   }
+  },
+  "monstera root rot": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "what potting mix should I use so water drains through": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "episode 47": {
+   "keyword": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "how long does coffee stay in your system": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   }
+  },
+  "a short walk after dinner lowers blood sugar": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "is a sleep tracker worth buying": {
+   "keyword": {
+    "ranks": [
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1
+    ],
+    "returned": 1
+   }
+  },
+  "baking bread at home": {
+   "keyword": {
+    "ranks": [
+     null,
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1,
+     3,
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1,
+     3,
+     2
+    ],
+    "returned": 4
+   }
+  },
+  "looking after kitchen equipment": {
+   "keyword": {
+    "ranks": [
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1,
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     null,
+     null
+    ],
+    "returned": 0
+   }
+  },
+  "making my home network more secure": {
+   "keyword": {
+    "ranks": [
+     null,
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     3,
+     1,
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     3,
+     1,
+     2
+    ],
+    "returned": 6
+   }
+  },
+  "keeping the data on a home server safe": {
+   "keyword": {
+    "ranks": [
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1,
+     3
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1,
+     3
+    ],
+    "returned": 4
+   }
+  },
+  "working with docker containers": {
+   "keyword": {
+    "ranks": [
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1,
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1,
+     2
+    ],
+    "returned": 2
+   }
+  },
+  "finding out why software is slow or misbehaving": {
+   "keyword": {
+    "ranks": [
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1,
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1,
+     null
+    ],
+    "returned": 1
+   }
+  },
+  "bicycle repair and maintenance": {
+   "keyword": {
+    "ranks": [
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1,
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1,
+     2
+    ],
+    "returned": 2
+   }
+  },
+  "training for distance running": {
+   "keyword": {
+    "ranks": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "returned": 4
+   }
+  },
+  "choosing camera gear": {
+   "keyword": {
+    "ranks": [
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     2,
+     1
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     null,
+     null
+    ],
+    "returned": 0
+   }
+  },
+  "tips for shooting better video": {
+   "keyword": {
+    "ranks": [
+     null,
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1,
+     7,
+     5
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1,
+     7,
+     5
+    ],
+    "returned": 7
+   }
+  },
+  "woodworking projects for the workshop": {
+   "keyword": {
+    "ranks": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     2,
+     3,
+     1,
+     4
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     2,
+     3,
+     1,
+     4
+    ],
+    "returned": 6
+   }
+  },
+  "fixing things around the house": {
+   "keyword": {
+    "ranks": [
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1,
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1,
+     2
+    ],
+    "returned": 4
+   }
+  },
+  "videos about space and astronomy": {
+   "keyword": {
+    "ranks": [
+     null,
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     1,
+     2,
+     4
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     1,
+     2,
+     4
+    ],
+    "returned": 4
+   }
+  },
+  "playing and making music": {
+   "keyword": {
+    "ranks": [
+     null,
+     null,
+     null
+    ],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [
+     3,
+     1,
+     2
+    ],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [
+     null,
+     1,
+     null
+    ],
+    "returned": 1
+   }
+  },
+  "how do I change a flat tyre on a car": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 1
+   }
+  },
+  "a recipe for sushi rice": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "upgrading a kubernetes cluster without downtime": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "how to conjugate spanish verbs in the past tense": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "what can a freelancer deduct on a tax return": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "how to knit a scarf for beginners": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "how fast do electric car batteries wear out": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "yoga stretches for lower back pain": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "the fall of the byzantine empire": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "how to build a redstone door in minecraft": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "how do vaccines train the immune system": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "what is the best budget smartphone": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "how to teach a puppy to sit": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "election results": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  },
+  "stock market crash 1929": {
+   "keyword": {
+    "ranks": [],
+    "returned": 0
+   },
+   "semantic": {
+    "ranks": [],
+    "returned": 65
+   },
+   "hybrid": {
+    "ranks": [],
+    "returned": 0
+   }
+  }
+ }
+}
