@@ -9352,6 +9352,11 @@ export interface components {
          * @description How far the user got in a video they streamed without downloading it.
          */
         StreamWatchWrite: {
+            /**
+             * Began Live
+             * @default false
+             */
+            began_live: boolean;
             /** Channel */
             channel?: string | null;
             /** Channel Url */

@@ -924,6 +924,11 @@ class UserStreamState(SQLModel, table=True):
     position_sec: float = 0.0
     last_watched_at: datetime = Field(default_factory=utcnow)
     finished_at: datetime | None = None
+    #: What is saved comes from a playback that began on the broadcast while
+    #: it was live, and went on with its recording by itself once it ended: the
+    #: user watched it live, so it is not offered in Continue watching. A watch
+    #: of the finished stream clears it.
+    began_live: bool = False
 
 
 class DiscoveryVideo(SQLModel, table=True):

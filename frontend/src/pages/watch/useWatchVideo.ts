@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { queryKeys } from "../../queries/keys";
@@ -36,8 +36,14 @@ export function useWatchVideo({
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const { playVideo, playStream, suspendPlaybackMedia, updateCurrentVideo } =
-    usePlaybackActions();
+  const {
+    playVideo,
+    playStream,
+    suspendPlaybackMedia,
+    updateCurrentVideo,
+    streamBeganLive,
+    forgetStreamBeganLive,
+  } = usePlaybackActions();
   const [source, setSource] = useState<WatchSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -157,6 +163,35 @@ export function useWatchVideo({
     setSource(null);
   }, [streamUrlParam, libraryValid, suspendPlaybackMedia]);
 
+  // A stream opened from a link and found finished is a watch of its
+  // recording, also while the player still holds the live broadcast it was
+  // (left in the mini player): that playback is over. Expanding the mini
+  // player, Back and a reload go on with it instead. Judged once per visit,
+  // on details read for it (a copy cached while it was live says nothing).
+  const navigationType = useNavigationType();
+  const samePlayback = Boolean(
+    (location.state as { samePlayback?: boolean } | null)?.samePlayback
+  );
+  const openedMeta =
+    metaQuery.isFetchedAfterMount || !metaQuery.isStale ? metaQuery.data : null;
+  const judgedVisitRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!streamMode || !openedMeta) return;
+    if (judgedVisitRef.current === location.key) return;
+    judgedVisitRef.current = location.key;
+    if (navigationType === "PUSH" && !samePlayback && !openedMeta.is_live) {
+      forgetStreamBeganLive(streamUrlParam);
+    }
+  }, [
+    streamMode,
+    openedMeta,
+    location.key,
+    navigationType,
+    samePlayback,
+    streamUrlParam,
+    forgetStreamBeganLive,
+  ]);
+
   useEffect(() => {
     if (!streamMode) return;
     if (metaQuery.isLoadingError) {
@@ -167,7 +202,10 @@ export function useWatchVideo({
     }
     const meta = metaQuery.data;
     if (!meta) return;
-    if (meta.library_video_id != null) {
+    // A broadcast watched live that has since been downloaded goes on as the
+    // stream it is: moving to the library copy would start that playing, and
+    // count as a watch of it.
+    if (meta.library_video_id != null && !streamBeganLive(streamUrlParam)) {
       const t = startRef.current;
       const start = t != null ? `?t=${t}` : "";
       navigate(`/watch/${meta.library_video_id}${start}`, { replace: true });
@@ -183,6 +221,7 @@ export function useWatchVideo({
     metaQuery.error,
     streamUrlParam,
     navigate,
+    streamBeganLive,
   ]);
 
   // Start stream playback

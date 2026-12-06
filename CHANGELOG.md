@@ -51,6 +51,16 @@ All notable changes to Horde are documented here. The format follows
   addresses expire or are refused.** Horde fetches new ones once for every
   viewer and keeps serving the last playlist meanwhile, instead of
   making each waiting request fetch them again in turn.
+- **A live stream you tuned into no longer turns up in Continue watching.**
+  A broadcast goes on as a recording once it ends, and a page or mini player
+  left on the broadcast played that recording from the start by itself when
+  it read the stream's details again (the mini player expanded, the
+  connection back, the page reloaded, a sleeping tab woken), which put a
+  stream you had only seen live in the row as a video left part-way. Horde
+  now keeps track of a playback that began live: what the recording plays
+  on from it is still saved, but stays out of the row. A finished stream you
+  open yourself, to catch up on a broadcast you missed or saw part of, joins
+  the row like any other video.
 
 ## [1.5.1] - 2026-11-30
 

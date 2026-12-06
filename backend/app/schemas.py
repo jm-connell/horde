@@ -1695,6 +1695,9 @@ class StreamWatchWrite(BaseModel):
     position_sec: float = Field(ge=0, le=7 * 86400)
     duration_sec: float | None = Field(default=None, ge=0, le=7 * 86400)
     finished: bool = False
+    #: This playback began on the broadcast while it was live and is going on
+    #: with its recording: saved, but not offered in Continue watching.
+    began_live: bool = False
 
 
 class HistoryKeysWrite(BaseModel):

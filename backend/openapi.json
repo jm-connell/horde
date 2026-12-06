@@ -13047,6 +13047,11 @@
       "StreamWatchWrite": {
         "description": "How far the user got in a video they streamed without downloading it.",
         "properties": {
+          "began_live": {
+            "default": false,
+            "title": "Began Live",
+            "type": "boolean"
+          },
           "channel": {
             "anyOf": [
               {

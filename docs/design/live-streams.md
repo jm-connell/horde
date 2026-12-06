@@ -81,6 +81,20 @@ The seek bar maps onto Shaka's seek range (`useLiveWindow`), so it grows as the 
 - **Stopping.** Polling stops 60 s after the last read, when YouTube sends no further token (the broadcast ended), on a rate limit (which pauses every chat read for 30 minutes) and at shutdown. The buffer is still served, and a later read restarts polling with the same sequence; a buffer nobody has read for 10 minutes is dropped. Deleted messages (`removeChatItemAction`) are removed and reported in `removed`.
 - Top chat (YouTube's default view), as chat replay. Under `HORDE_E2E` the route answers `none`.
 
+## After the broadcast
+
+Live playback is not history: it has no position to resume, so nothing goes to `user_stream_state` and History does not list it. The same video goes on as a recording once the broadcast ends. The player shows **Stream ended** and does not switch by itself, but the stream's details are read again while the same playback is still open (the mini player is expanded onto the watch page, the connection comes back, the page is reloaded or the browser restores a discarded tab), and then the page loads the recording and plays it from the start. Thirty seconds of that used to put a stream the user had only tuned into live in Continue watching, as a video left part-way.
+
+What tells such a playback from someone opening a finished stream is how it began, and only the page knows that. `StreamWatchReporter` (`hooks/useStreamWatchReporter.ts`) remembers the stream whose playback began as a live broadcast, until that stream is closed or something else plays (`end`, called when `PlaybackContext`'s stream changes). The tab's `sessionStorage` keeps it across a reload, and it is only taken up again when the page that loads is that stream's watch page. While it holds, the recording's progress is reported with `began_live: true`:
+
+- The server saves it as usual (resume position, History, watch time) and sets `user_stream_state.began_live`, and `watch_history.continue_streams` leaves such rows out.
+- A report without the flag, from the finished stream opened afresh, clears it: that watch counts like any other.
+- A `began_live` report never replaces a watch made by opening the finished stream (on another device, say): the handler returns what is saved and writes nothing.
+- The watch page does not move to the library copy while the playback began live (`useWatchVideo`), because that copy would start playing and count as a watch of the library video.
+- Opening the stream from a link while the player still holds that playback (the ended broadcast left in the mini player) ends it, when the details read for that visit say the stream is finished: the user opened a finished stream. The mini player's own Expand (navigation state `samePlayback`), Back and a reload go on with the playback instead (`useWatchVideo`).
+
+[ADR 0048](../adr/0048-a-playback-that-began-live.md) has the alternatives.
+
 ## Limits
 
 - **Extraction can break.** When YouTube changes something, starting a stream can fail until yt-dlp is updated (the same is true of normal stream previews). Once a stream plays, playback no longer goes through yt-dlp, except for the URL refreshes described above.
