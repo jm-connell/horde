@@ -128,7 +128,9 @@ class Manifest:
                 format=_typed(data["format"], int),
                 horde_version=_typed(data["horde_version"], str),
                 schema_revision=_typed(data["schema_revision"], str, optional=True),
-                created_at=datetime.fromisoformat(_typed(data["created_at"], str)),
+                created_at=_aware(
+                    datetime.fromisoformat(_typed(data["created_at"], str))
+                ),
                 mode=_mode(data["mode"]),
                 data_dir=_typed(data["data_dir"], str),
                 counts={
@@ -153,6 +155,11 @@ def _typed(value: Any, kind: type, *, optional: bool = False) -> Any:
     if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
         raise TypeError(f"expected {kind.__name__}")
     return value
+
+
+def _aware(when: datetime) -> datetime:
+    """Horde writes UTC; read a time without a zone as UTC so backups sort."""
+    return when if when.tzinfo is not None else when.replace(tzinfo=UTC)
 
 
 def _mode(value: Any) -> MediaMode:

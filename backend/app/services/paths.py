@@ -203,9 +203,14 @@ def is_manual_import(video: Video) -> bool:
 def effective_source_url(video: Video) -> str | None:
     """Where the video can be downloaded again: its source URL, else the YouTube id
     in its file name. None for a file that came from nowhere Horde can fetch."""
-    if video.source_url and video.source_url.strip():
-        return video.source_url.strip()
-    match = re.search(r"\[([A-Za-z0-9_-]{11})\]", video.file_path)
+    return redownload_url(video.source_url, video.file_path)
+
+
+def redownload_url(source_url: str | None, file_path: str) -> str | None:
+    """``effective_source_url`` for a row read without the model (a backup's database)."""
+    if source_url and source_url.strip():
+        return source_url.strip()
+    match = re.search(r"\[([A-Za-z0-9_-]{11})\]", file_path)
     if match:
         return f"https://www.youtube.com/watch?v={match.group(1)}"
     return None

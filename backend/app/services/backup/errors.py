@@ -9,3 +9,14 @@ class BackupInvalid(ValueError):
 
 class WrongPassphrase(ValueError):
     """The passphrase does not open this backup."""
+
+
+class BackupTooNew(ValueError):
+    """The backup's database comes from a newer Horde than this one."""
+
+    def __init__(self, revision: str) -> None:
+        super().__init__(
+            "This backup was made by a newer version of Horde (database revision "
+            f"{revision}). Update Horde, then restore it."
+        )
+        self.revision = revision
