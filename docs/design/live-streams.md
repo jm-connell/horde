@@ -91,6 +91,7 @@ What tells such a playback from someone opening a finished stream is how it bega
 - A report without the flag, from the finished stream opened afresh, clears it: that watch counts like any other.
 - A `began_live` report never replaces a watch made by opening the finished stream (on another device, say): the handler returns what is saved and writes nothing.
 - The watch page does not move to the library copy while the playback began live (`useWatchVideo`), because that copy would start playing and count as a watch of the library video.
+- Opening the stream from a link while the player still holds that playback (the ended broadcast left in the mini player) ends it, when the details read for that visit say the stream is finished: the user opened a finished stream. The mini player's own Expand (navigation state `samePlayback`), Back and a reload go on with the playback instead (`useWatchVideo`).
 
 [ADR 0048](../adr/0048-a-playback-that-began-live.md) has the alternatives.
 

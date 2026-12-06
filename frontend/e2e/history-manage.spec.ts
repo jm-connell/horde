@@ -206,14 +206,17 @@ ${Array.from(
 ).join("\n")}
 </MPD>`;
 
-test("a broadcast watched live stays out of Continue watching", async ({
-  page,
-}) => {
-  test.slow();
-  const id = "livewatch01";
+/**
+ * A broadcast that plays in the page: live at first, and its two-minute
+ * recording once `live` is cleared. `libraryId` says it has been downloaded.
+ */
+async function mockBroadcast(page: Page, id: string) {
   const url = `https://www.youtube.com/watch?v=${id}`;
-  const watchPath = `/watch?url=${encodeURIComponent(url)}`;
-  let live = true;
+  const state = {
+    live: true,
+    libraryId: null as number | null,
+    watchPath: `/watch?url=${encodeURIComponent(url)}`,
+  };
   await page.route(/\/api\/preview\/meta\?/, (route) =>
     route.fulfill({
       json: {
@@ -222,14 +225,14 @@ test("a broadcast watched live stays out of Continue watching", async ({
         channel: "Stream Channel",
         channel_url: null,
         description: "",
-        duration: live ? null : 120,
+        duration: state.live ? null : 120,
         thumbnail_url: null,
         source_url: url,
-        library_video_id: null,
+        library_video_id: state.libraryId,
         subtitles: [],
         available_presets: [],
         view_count: 10,
-        is_live: live,
+        is_live: state.live,
       },
     })
   );
@@ -257,61 +260,80 @@ test("a broadcast watched live stays out of Continue watching", async ({
       body: Buffer.from(H264_MEDIA[name], "base64"),
     });
   });
+  return state;
+}
+
+/**
+ * Tune into the broadcast, leave it in the mini player until it ends, then
+ * expand the mini player: that reads the details again, and the recording
+ * plays by itself.
+ */
+async function watchLiveUntilItEnds(
+  page: Page,
+  broadcast: Awaited<ReturnType<typeof mockBroadcast>>
+) {
+  await page.goto(broadcast.watchPath);
+  await expect(
+    page.getByRole("heading", { name: "On air now", level: 1 })
+  ).toBeVisible();
+  // The quality button lists Shaka's variant ladder, so it proves a load.
+  await expect(page.getByRole("button", { name: "Auto · 144p" })).toBeVisible();
+  await page.getByRole("link", { name: "Home", exact: true }).first().click();
+  const mini = page.locator(".player-mini");
+  await expect(mini).toBeVisible();
+  broadcast.live = false;
+  await mini.hover();
+  await mini.getByRole("button", { name: "Expand" }).click();
+  return mini;
+}
+
+/** Play the recording up to `sec`, and return what the app saved of it. */
+async function watchRecordingTo(page: Page, sec: number) {
   const video = page.locator("video").first();
-  /** Play the recording up to `sec`, and return what the app saved of it. */
-  const watchRecordingTo = async (sec: number) => {
-    await expect
-      .poll(() => video.evaluate((v: HTMLVideoElement) => v.duration))
-      .toBeGreaterThan(100);
-    const saved = page.waitForResponse(
-      (response) =>
-        response.url().endsWith("/api/discover/history") &&
-        response.request().postDataJSON()?.position_sec >= sec
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.duration))
+    .toBeGreaterThan(100);
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/discover/history") &&
+      response.request().postDataJSON()?.position_sec >= sec
+  );
+  await video.evaluate(async (v: HTMLVideoElement, to) => {
+    const noted = new Promise((resolve) =>
+      v.addEventListener("timeupdate", resolve, { once: true })
     );
-    await video.evaluate(async (v: HTMLVideoElement, to) => {
-      const noted = new Promise((resolve) =>
-        v.addEventListener("timeupdate", resolve, { once: true })
-      );
-      v.currentTime = to;
-      await noted;
-      // A position is sent every 30 s at most, and when the page is hidden.
-      window.dispatchEvent(new Event("pagehide"));
-    }, sec);
-    const response = await saved;
-    expect(response.ok()).toBe(true);
-    return response.request().postDataJSON() as { began_live: boolean };
-  };
+    v.currentTime = to;
+    await noted;
+    // A position is sent every 30 s at most, and when the page is hidden.
+    window.dispatchEvent(new Event("pagehide"));
+  }, sec);
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  return response.request().postDataJSON() as { began_live: boolean };
+}
+
+test("a broadcast watched live stays out of Continue watching", async ({
+  page,
+}) => {
+  test.slow();
+  const id = "livewatch01";
+  const broadcast = await mockBroadcast(page, id);
   const continued = page.locator(`[data-continue-stream='${id}']`);
 
   try {
     await streamWatch(page, "vodwatch001", "A finished stream");
-    await page.goto(watchPath);
-    await expect(
-      page.getByRole("heading", { name: "On air now", level: 1 })
-    ).toBeVisible();
-    // The quality button lists Shaka's variant ladder, so it proves a load.
-    await expect(
-      page.getByRole("button", { name: "Auto · 144p" })
-    ).toBeVisible();
-
-    // Left in the mini player, the broadcast ends. Expanding it reads the
-    // details again, and the recording plays by itself.
-    await page.getByRole("link", { name: "Home", exact: true }).first().click();
-    const mini = page.locator(".player-mini");
-    await expect(mini).toBeVisible();
-    live = false;
-    await mini.hover();
-    await mini.getByRole("button", { name: "Expand" }).click();
-    expect((await watchRecordingTo(40)).began_live).toBe(true);
-    // So does a reload of the page (or a tab the browser woke up).
+    await watchLiveUntilItEnds(page, broadcast);
+    expect((await watchRecordingTo(page, 40)).began_live).toBe(true);
+    // So does a reload of the page (or a tab the browser woke up), and a
+    // recording downloaded meanwhile does not move it to the library copy.
+    broadcast.libraryId = 987654;
     await page.reload();
-    expect((await watchRecordingTo(45)).began_live).toBe(true);
+    expect((await watchRecordingTo(page, 45)).began_live).toBe(true);
+    await expect(page).toHaveURL(/\/watch\?url=/);
+    broadcast.libraryId = null;
 
-    // Closing the player ends that playback, with nothing to continue.
     await page.getByRole("link", { name: "Home", exact: true }).first().click();
-    await mini.hover();
-    await mini.getByRole("button", { name: "Close" }).click();
-    await expect(mini).toHaveCount(0);
+    await expect(page.locator(".player-mini")).toBeVisible();
     await page.getByRole("tab", { name: "Recommended", exact: true }).click();
     await expect(
       page
@@ -320,13 +342,14 @@ test("a broadcast watched live stays out of Continue watching", async ({
     ).toBeVisible();
     await expect(continued).toHaveCount(0);
 
-    // Opened as the finished stream it is by now, it counts like any other.
+    // Opened as the finished stream it is by now, it counts like any other,
+    // even with that playback still in the mini player.
     await page
       .getByRole("link", { name: "History", exact: true })
       .first()
       .click();
     await card(page, id).getByRole("link").first().click();
-    expect((await watchRecordingTo(50)).began_live).toBe(false);
+    expect((await watchRecordingTo(page, 50)).began_live).toBe(false);
     await page.goto("/");
     await page.getByRole("tab", { name: "Recommended", exact: true }).click();
     await expect(continued.getByText("On air now")).toBeVisible();
@@ -334,6 +357,29 @@ test("a broadcast watched live stays out of Continue watching", async ({
     await page.request.post("/api/history/watches/remove", {
       headers: CSRF_HEADERS,
       data: { keys: [id, "vodwatch001"] },
+    });
+  }
+});
+
+test("closing the player ends a playback that began live", async ({ page }) => {
+  test.slow();
+  const id = "liveclose01";
+  const broadcast = await mockBroadcast(page, id);
+  try {
+    const mini = await watchLiveUntilItEnds(page, broadcast);
+    expect((await watchRecordingTo(page, 40)).began_live).toBe(true);
+
+    await page.getByRole("link", { name: "Home", exact: true }).first().click();
+    await mini.hover();
+    await mini.getByRole("button", { name: "Close" }).click();
+    await expect(mini).toHaveCount(0);
+    // Back on its page it starts as the finished stream it is.
+    await page.goBack();
+    expect((await watchRecordingTo(page, 45)).began_live).toBe(false);
+  } finally {
+    await page.request.post("/api/history/watches/remove", {
+      headers: CSRF_HEADERS,
+      data: { keys: [id] },
     });
   }
 });

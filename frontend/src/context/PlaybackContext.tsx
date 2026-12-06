@@ -172,6 +172,11 @@ export interface PlaybackActions {
    * live broadcast (it may be showing the recording by now).
    */
   streamBeganLive: (url: string) => boolean;
+  /**
+   * The stream at `url` was opened anew as the finished stream it is by now:
+   * what plays of it no longer counts as a playback that began live.
+   */
+  forgetStreamBeganLive: (url: string) => void;
   /** Live stream: seconds the playhead is behind the live edge (null if not live). */
   getStreamBehindLive: () => number | null;
   /** Show the clip being picked on the stream's seek bar (null hides it). */
@@ -566,6 +571,12 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     (url: string) => streamWatch.beganLive(url),
     [streamWatch]
   );
+  const forgetStreamBeganLive = useCallback(
+    (url: string) => {
+      if (streamWatch.beganLive(url)) streamWatch.end(url);
+    },
+    [streamWatch]
+  );
   const getStreamBehindLive = useCallback(
     () => (streamRef.current?.liveVideoId ? streamBehindLiveRef.current : null),
     []
@@ -942,6 +953,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       playStream,
       getStreamPosition,
       streamBeganLive,
+      forgetStreamBeganLive,
       getStreamBehindLive,
       setClipMarkers,
       setAsideOpener,
@@ -964,6 +976,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       playStream,
       getStreamPosition,
       streamBeganLive,
+      forgetStreamBeganLive,
       getStreamBehindLive,
       setClipMarkers,
       setAsideOpener,
@@ -1193,7 +1206,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           src: previewSubtitleUrl(stream.url, t.lang),
         }))}
         onEnded={handleEnded}
-        onExpand={() => navigate(streamExpandPath(stream))}
+        // The watch page goes on with this playback (`useWatchVideo`).
+        onExpand={() =>
+          navigate(streamExpandPath(stream), { state: { samePlayback: true } })
+        }
         onClose={close}
         subtitleSize={settings.subtitleSize}
         subtitleLeft={settings.subtitleLeft}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { queryKeys } from "../../queries/keys";
@@ -42,6 +42,7 @@ export function useWatchVideo({
     suspendPlaybackMedia,
     updateCurrentVideo,
     streamBeganLive,
+    forgetStreamBeganLive,
   } = usePlaybackActions();
   const [source, setSource] = useState<WatchSource | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -161,6 +162,35 @@ export function useWatchVideo({
     setError(null);
     setSource(null);
   }, [streamUrlParam, libraryValid, suspendPlaybackMedia]);
+
+  // A stream opened from a link and found finished is a watch of its
+  // recording, also while the player still holds the live broadcast it was
+  // (left in the mini player): that playback is over. Expanding the mini
+  // player, Back and a reload go on with it instead. Judged once per visit,
+  // on details read for it (a copy cached while it was live says nothing).
+  const navigationType = useNavigationType();
+  const samePlayback = Boolean(
+    (location.state as { samePlayback?: boolean } | null)?.samePlayback
+  );
+  const openedMeta =
+    metaQuery.isFetchedAfterMount || !metaQuery.isStale ? metaQuery.data : null;
+  const judgedVisitRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!streamMode || !openedMeta) return;
+    if (judgedVisitRef.current === location.key) return;
+    judgedVisitRef.current = location.key;
+    if (navigationType === "PUSH" && !samePlayback && !openedMeta.is_live) {
+      forgetStreamBeganLive(streamUrlParam);
+    }
+  }, [
+    streamMode,
+    openedMeta,
+    location.key,
+    navigationType,
+    samePlayback,
+    streamUrlParam,
+    forgetStreamBeganLive,
+  ]);
 
   useEffect(() => {
     if (!streamMode) return;

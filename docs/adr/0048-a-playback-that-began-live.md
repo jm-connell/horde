@@ -25,12 +25,13 @@ Ways that were weighed:
 - **A report without the flag clears the mark.** The finished stream opened afresh counts like any other watch.
 - **A `began_live` report does not replace a watch made by opening the finished stream.** The handler returns what is saved and writes nothing, so a page left on the broadcast cannot move the place reached on another device.
 - **The watch page does not move to the library copy while the playback began live.** That copy would start playing and count as a watch of the library video, which has no such mark.
+- **Opening the stream from a link ends a playback that began live**, when the details read for that visit say it is finished. The ended broadcast may still sit in the mini player when the user clicks the finished stream on a channel page: that is a watch of the recording. Expanding the mini player, Back and a reload are not: they return to the playback that is there.
 
 ## Consequences
 
 - Tuning into a broadcast and leaving saves nothing, whatever the page does afterwards.
 - Opening a finished stream is a normal watch, also right after its broadcast and also for a stream the user had tuned into live.
-- Someone who deliberately keeps watching the recording in the playback that began live keeps their place and sees it in History, but not in the row until they open the stream again.
+- Someone who deliberately keeps watching the recording in the playback that began live keeps their place and sees it in History, but not in the row until they open the stream again (from a card or a link, or after closing the player).
 - A recording opened afresh after the live playback was closed counts as a normal watch, even by mistake (a sidebar entry that still lists the channel as live).
 - The mark is kept per browser tab. A reload is recognised only when it reloads that stream's watch page in the same tab; a broadcast left in the mini player on another page starts afresh after a reload.
 - A playback that began live and whose recording has been downloaded since stays on the stream until it is closed.

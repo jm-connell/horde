@@ -40,7 +40,8 @@ interface Pending {
  * connection comes back, the page is reloaded). Whoever tuned in live did not
  * open a finished stream, so from then on that playback is reported as one
  * that began live (`began_live`), which keeps it out of Continue watching. It
- * lasts until `end`: the stream is closed, or something else plays.
+ * lasts until `end`: the stream is closed, something else plays, or the
+ * finished stream is opened from a link.
  */
 export class StreamWatchReporter {
   private pending: Pending | null = null;
@@ -103,7 +104,10 @@ export class StreamWatchReporter {
     );
   }
 
-  /** The stream at `url` stopped being what plays: closed, or replaced. */
+  /**
+   * The playback of the stream at `url` is over: closed, replaced, or opened
+   * anew as the finished stream it is by now.
+   */
   end(url: string | undefined): void {
     this.flush();
     if (url && this.liveUrl === url) this.setLiveUrl(null);
