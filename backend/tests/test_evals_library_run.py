@@ -407,3 +407,18 @@ def test_without_an_embedding_model_the_judge_still_grades_answers_about_horde(
     assert graded
     assert all("Answer key." in json.dumps(p["messages"]) for p in graded)
     assert report["results"]["a1"]["help"]["judge_model"] == "j/udge"
+
+
+def test_a_help_job_the_provider_failed_pays_no_judge(tmp_path: Path) -> None:
+    # The job fails whatever the judge says: grading what it got is money
+    # spent on a result nobody sees.
+    seen: list[dict[str, Any]] = []
+    spec = replace(
+        _spec(tmp_path, "assistant", ("a1",)), embed_model="", judge_model="j/udge"
+    )
+    with pytest.raises(RuntimeError, match="provider failed"):
+        run.run_tests(
+            spec, lambda _: None, live=_provider(seen, fail="make the subtitles bigger")
+        )
+    assert any(p.get("model") == "a1" for p in seen)
+    assert not [p for p in seen if p.get("model") == "j/udge"]

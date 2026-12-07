@@ -615,7 +615,9 @@ def evaluate_help(
             *dataset.help_questions,
             *dataset.data_questions,
         ]
-        if setup.judge_model:
+        # A run the provider failed is an error whatever the grades: no
+        # judge is paid for it.
+        if setup.judge_model and deck.problem() is None:
             switches = _switches()
             for key in (k for k in keyed if k.id in records):
                 record = records[key.id]
