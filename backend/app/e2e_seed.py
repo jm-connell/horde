@@ -48,6 +48,8 @@ def prepare(ctx: AppContext, mode: str) -> None:
     # Before anything is deleted: only folders a test launcher made are emptied.
     require_test_runtime(paths.data, paths.downloads)
     _empty_dir(paths.downloads)
+    from .services.backup.restore import restore_dir
+
     for extra in (
         paths.thumbnails,
         paths.sprites,
@@ -55,6 +57,8 @@ def prepare(ctx: AppContext, mode: str) -> None:
         paths.fonts,
         paths.avatars,
         paths.data / "trash",
+        # A seeded restore (seed_restored) must not show its dialog in later specs.
+        restore_dir(paths),
     ):
         _empty_dir(extra)
 
@@ -362,6 +366,62 @@ def _write_settings(data_dir: Path, *, setup_completed: bool) -> None:
         },
     }
     (data_dir / "app_settings.json").write_text(json.dumps(payload, indent=2))
+
+
+def seed_restored(ctx: AppContext) -> None:
+    """What a restore leaves behind: two videos whose file did not come back
+    (one can be downloaded again, one was imported) and the Restore finished
+    prompt, not answered yet."""
+    from sqlmodel import Session
+
+    from .models import Video, VideoStatus
+    from .services.backup.restore import LAST_RESTORE_FILE, LastRestore, restore_dir
+    from .services.comments import fetch, store
+
+    with Session(ctx.engine) as session:
+        talk = Video(
+            title="Restored talk",
+            channel="Northwind",
+            file_path="Northwind/2023/Restored talk.mp4",
+            source_url="https://www.youtube.com/watch?v=e2erestor01",
+            live_status="not_live",
+            status=VideoStatus.missing,
+            tags="[]",
+            duration_sec=240.0,
+            file_size=50_000_000,
+            height_px=720,
+        )
+        session.add(talk)
+        session.add(
+            Video(
+                title="Home movie",
+                channel=None,
+                file_path="imports/Home movie.mp4",
+                status=VideoStatus.missing,
+                tags="[]",
+                duration_sec=60.0,
+                file_size=20_000_000,
+            )
+        )
+        session.commit()
+        # Its comments are "turned off", so its watch page doesn't ask YouTube.
+        store.apply_result(session, talk, fetch.FetchResult(fetch.DISABLED))
+    now = datetime.now(UTC)
+    report = LastRestore(
+        at=now,
+        backup_created_at=now - timedelta(days=2),
+        horde_version="1.0.0",
+        counts={"videos": 8, "users": 3, "playlists": 2, "unrecoverable": 1},
+        missing=2,
+        media_pending=0,
+        error=None,
+        answered=False,
+    )
+    root = restore_dir(ctx.paths)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / LAST_RESTORE_FILE).write_text(
+        json.dumps(report.to_dict()), encoding="utf-8"
+    )
 
 
 def _seed_library(downloads: Path, engine: Engine) -> None:

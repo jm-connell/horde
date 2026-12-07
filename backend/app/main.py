@@ -706,6 +706,14 @@ if E2E:
         add_bulk_videos(ctx_for_app(request.app).engine, count)
         return {"ok": True}
 
+    @app.post("/api/e2e/restored", response_model=OkResponse)
+    def e2e_restored(request: Request):
+        """Leave the library as a restore would: not-on-disk videos and the prompt."""
+        from .e2e_seed import seed_restored
+
+        seed_restored(ctx_for_app(request.app))
+        return {"ok": True}
+
 
 class _ImmutableStaticFiles(StaticFiles):
     """Vite emits content-hashed asset names, so they never change in place."""
