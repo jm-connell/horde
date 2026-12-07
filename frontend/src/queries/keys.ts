@@ -138,4 +138,15 @@ export const queryKeys = {
     search: (q: string, channelIds: number[]) =>
       ["ask", "search", q, channelIds] as const,
   },
+  backup: {
+    all: ["backup"] as const,
+    estimate: ["backup", "estimate"] as const,
+    settings: ["backup", "settings"] as const,
+    status: ["backup", "status"] as const,
+    lastRestore: ["backup", "last-restore"] as const,
+    /** Every page of the report, for any reason. */
+    reportAll: ["backup", "report"] as const,
+    report: (reason: string | null) =>
+      ["backup", "report", reason ?? "all"] as const,
+  },
 };

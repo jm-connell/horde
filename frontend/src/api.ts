@@ -28,6 +28,7 @@ export * from "./api/urls";
 
 import { aiApi } from "./api/ai";
 import { authApi } from "./api/auth";
+import { backupApi } from "./api/backup";
 import { channelsApi } from "./api/channels";
 import { chatReplayApi } from "./api/chatReplay";
 import { commentsApi } from "./api/comments";
@@ -63,4 +64,5 @@ export const api = {
   ...downloadsApi,
   ...playlistsApi,
   ...takeoutApi,
+  ...backupApi,
 };

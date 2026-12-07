@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { describeError } from "../../apiErrors";
 import { useSettingsPage } from "./context";
 import { useAiCore } from "./ai/useAiCore";
+import BackupSection from "./system/BackupSection";
 import ResetHordePanel from "./system/ResetHordePanel";
 import StatusSection from "./system/StatusSection";
 import StorageSection from "./system/StorageSection";
@@ -47,6 +48,8 @@ export default function SystemTab() {
       <UpdatesSection system={system} />
 
       <StorageSection storage={storage} />
+
+      <BackupSection />
 
       <Section
         anchor="resources"
