@@ -133,20 +133,23 @@ def run_tests(
                     # A deck per job: a provider failure stays with the deck
                     # it happened on, not the jobs after it.
                     with tempfile.TemporaryDirectory(prefix="horde-model-test-") as tmp:
-                        deck = Deck(Path(tmp), model, live=chat, embed_live=embed)
+                        # Each reply's cost is reported as it arrives (for
+                        # the model it came from): a cancel kills this
+                        # process without warning.
+                        deck = Deck(
+                            Path(tmp),
+                            model,
+                            live=chat,
+                            embed_live=embed,
+                            on_cost=lambda name, spent: emit(
+                                {"event": "cost", "model": name, "cost_usd": spent}
+                            ),
+                        )
                         try:
                             results[model][kind] = _job(
                                 kind, sets[source], deck, model, setup
                             )
                         finally:
-                            for name, spent in deck.costs.items():
-                                emit(
-                                    {
-                                        "event": "cost",
-                                        "model": name,
-                                        "cost_usd": round(spent, 6),
-                                    }
-                                )
                             cost[model] += deck.cost_usd
                 done += 1
             cost[model] = round(cost[model], 6)

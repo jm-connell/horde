@@ -280,6 +280,30 @@ def test_cost_events_are_printed_even_when_a_model_fails(
     assert "upstream broke" in events[-1]["detail"]
 
 
+def test_cost_is_reported_as_each_reply_arrives(tmp_path: Path) -> None:
+    # A cancel kills the run at once: what each reply cost must already be
+    # reported, not added up when its job ends.
+    spec = _spec(tmp_path, "background", ("m1",))
+    events: list[dict[str, Any]] = []
+    reported: list[float] = []
+    inner = _provider([])
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method != "GET":
+            reported.append(sum(e["cost_usd"] for e in events if e["event"] == "cost"))
+        return inner._transport.handle_request(request)
+
+    live = httpx.Client(
+        base_url="https://chat.test/v1", transport=httpx.MockTransport(handle)
+    )
+    report = run.run_tests(spec, events.append, live=live)
+    # Every request costs 0.001 (``_provider``).
+    assert len(reported) > 10
+    assert reported == pytest.approx([0.001 * n for n in range(len(reported))])
+    costs = [e for e in events if e["event"] == "cost"]
+    assert sum(e["cost_usd"] for e in costs) == pytest.approx(report["cost_usd"]["m1"])
+
+
 def test_keys_come_from_the_environment_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

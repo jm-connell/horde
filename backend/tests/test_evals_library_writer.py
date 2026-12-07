@@ -341,11 +341,29 @@ def test_write_builds_a_test_set_and_says_what_it_did(tmp_path: Path) -> None:
     assert about["cost_usd"] == pytest.approx(0.004)
     assert json.loads((tmp_path / "test-set" / "about.json").read_text()) == about
     assert [e["done"] for e in events if e["event"] == "progress"][-1] == 2
-    assert {
-        "event": "cost",
-        "model": "writer/model",
-        "cost_usd": pytest.approx(0.004),
-    } in events
+    costs = [e for e in events if e["event"] == "cost"]
+    assert {e["model"] for e in costs} == {"writer/model"}
+    assert sum(e["cost_usd"] for e in costs) == pytest.approx(0.004)
+
+
+def test_cost_is_reported_as_each_reply_arrives(tmp_path: Path) -> None:
+    # A cancel kills the writer at once: what it spent by then must already
+    # be reported, not added up at the end.
+    events: list[dict[str, Any]] = []
+    reported: list[float] = []
+    inner = _provider([_reply()], [])
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method != "GET":
+            reported.append(sum(e["cost_usd"] for e in events if e["event"] == "cost"))
+        return inner._transport.handle_request(request)
+
+    live = httpx.Client(
+        base_url="https://chat.test/v1", transport=httpx.MockTransport(handle)
+    )
+    videos = [_video(id=f"v{n}", title=f"Loaf number {n}") for n in range(3)]
+    writer.write_test_set(_spec(tmp_path, videos), events.append, live=live)
+    assert reported == pytest.approx([0.0, 0.002, 0.004])
 
 
 def test_a_reply_that_is_not_json_is_asked_again(tmp_path: Path) -> None:
@@ -425,7 +443,8 @@ def test_the_command_prints_progress_and_done(
     monkeypatch.setattr(spec_mod, "chat_client", lambda base_url: client)
     assert cli.main(["library", "write", "--spec", str(path)]) == 0
     events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert events[0]["event"] == "progress"
+    # The reply's cost is printed as it arrives, before the video's progress.
+    assert [e["event"] for e in events] == ["cost", "progress", "done"]
     assert events[-1] == {"event": "done", "cost_usd": pytest.approx(0.002)}
 
 

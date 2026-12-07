@@ -539,6 +539,12 @@ def _ask_writer(
     return None
 
 
+def _cost(emit: Emit) -> Callable[[str, float], None]:
+    return lambda model, spent: emit(
+        {"event": "cost", "model": model, "cost_usd": spent}
+    )
+
+
 def write_test_set(
     spec: WriteSpec, emit: Emit, *, live: httpx.Client | None = None
 ) -> dict[str, Any]:
@@ -555,7 +561,9 @@ def write_test_set(
     kept: list[tuple[SampleVideo, VideoKeys]] = []
     dropped: list[dict[str, str]] = []
     with tempfile.TemporaryDirectory(prefix="horde-writer-") as tmp:
-        deck = Deck(Path(tmp), spec.writer_model, live=client)
+        # Each reply's cost is reported as it arrives: a cancel kills this
+        # process without warning.
+        deck = Deck(Path(tmp), spec.writer_model, live=client, on_cost=_cost(emit))
         try:
             with harness.scratch_library():
                 harness.use_models(spec.chat_base_url, chat_model=spec.writer_model)
@@ -587,7 +595,6 @@ def write_test_set(
                         )
         finally:
             cost = round(deck.cost_usd, 6)
-            emit({"event": "cost", "model": spec.writer_model, "cost_usd": cost})
             if live is None:
                 client.close()
     if not kept:

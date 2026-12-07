@@ -205,7 +205,8 @@ class Cassette:
     """One model's recorded vectors and chat replies.
 
     ``sample`` asks for another answer to the same chat requests (a model does
-    not say the same thing twice): replies are kept per sample.
+    not say the same thing twice): replies are kept per sample. ``on_cost``
+    hears what each live reply cost, as it arrives.
     """
 
     def __init__(
@@ -216,8 +217,10 @@ class Cassette:
         live: httpx.Client | None = None,
         embed_live: httpx.Client | None = None,
         sample: int = 0,
+        on_cost: Callable[[str, float], None] | None = None,
     ):
         self.model = model
+        self._on_cost = on_cost
         self._live = live
         #: Where ``/embeddings`` goes: its own endpoint, else the chat one.
         self._embed_live = embed_live or live
@@ -275,7 +278,10 @@ class Cassette:
         usage = body.get("usage") if isinstance(body, dict) else None
         if isinstance(usage, dict):
             self.tokens += int(usage.get("total_tokens") or 0)
-            self.cost_usd += float(usage.get("cost") or 0.0)
+            spent = float(usage.get("cost") or 0.0)
+            self.cost_usd += spent
+            if spent > 0 and self._on_cost is not None:
+                self._on_cost(self.model, spent)
 
     def _fetch(self, texts: list[str], params: dict[str, Any]) -> httpx.Response:
         """Ask the live endpoint for the vectors of ``texts`` and keep them."""
@@ -513,7 +519,8 @@ class Deck:
     folder, each request answered by the cassette of the model it names.
 
     ``model`` is the one the run tests; ``sample`` asks it (and only it) for
-    another answer to the same requests.
+    another answer to the same requests. ``on_cost`` hears what each live
+    reply cost and for which model, as it arrives.
     """
 
     def __init__(
@@ -524,8 +531,10 @@ class Deck:
         live: httpx.Client | None = None,
         embed_live: httpx.Client | None = None,
         sample: int = 0,
+        on_cost: Callable[[str, float], None] | None = None,
     ):
         self.model = model
+        self._on_cost = on_cost
         self._directory = directory
         self._live = live
         self._embed_live = embed_live
@@ -540,6 +549,7 @@ class Deck:
                 live=self._live,
                 embed_live=self._embed_live,
                 sample=self._sample if model == self.model else 0,
+                on_cost=self._on_cost,
             )
         return self._cassettes[model]
 
