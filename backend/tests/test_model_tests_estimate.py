@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import statistics
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -164,23 +165,66 @@ def test_writing_costs_by_the_captions_read() -> None:
 
 def test_a_sample_is_counted_as_if_every_key_passed() -> None:
     sample = [
-        {"captions": "x" * 1_000, "duration_sec": 600.0},
-        {"captions": "y" * 500, "duration_sec": 100.0},
+        {"channel": "Bakes", "captions": "x" * 1_000, "duration_sec": 600.0},
+        {"channel": "", "captions": "y" * 500, "duration_sec": 100.0},
+        {"channel": "Bakes", "captions": "z" * 30_000, "duration_sec": 900.0},
     ]
     assert Counts.planned(sample) == Counts(
-        videos=2,
-        summary=2,
-        tags=2,
-        chapters=1,
-        search=4,
-        ask=4,
-        caption_chars=1_500,
+        videos=3,
+        summary=3,
+        tags=3,
+        chapters=2,
+        search=6,
+        # Each question is asked from its video's page and over its channel,
+        # when it has one.
+        ask=2 * 2 + 2 + 2 * 2,
+        # The writer reads at most 24,000 characters of a video.
+        caption_chars=1_000 + 500 + 24_000,
     )
+
+
+def test_the_planned_counts_are_what_a_full_set_holds() -> None:
+    def sample_video(n: int, channel: str, words: int) -> SampleVideo:
+        return SampleVideo(
+            id=f"v{n}",
+            title=f"Video {n}",
+            channel=channel,
+            description="",
+            tags=(),
+            captions=" ".join(["word"] * words),
+            duration_sec=600.0 * n,
+            published="2026-01-01",
+        )
+
+    videos = [sample_video(1, "Bakes", 200), sample_video(2, "", 30_000)]
+    full = writer.VideoKeys(
+        facts=[["a"]],
+        subjects=[["b"]],
+        parts=[("c", ["d"])],
+        searches=[("e", "paraphrase"), ("f", "caption")],
+        questions=[writer.WrittenQuestion("q?", "r", [("s", ["t"])])] * 2,
+    )
+    kept = [(replace(v, captions=writer.capped(v.captions)), full) for v in videos]
+    tables = writer.tables_for(kept)
+    planned = Counts.planned(
+        [
+            {
+                "channel": v.channel,
+                "captions": v.captions,
+                "duration_sec": v.duration_sec,
+            }
+            for v in videos
+        ]
+    )
+    assert planned.ask == len(tables["ask/questions.toml"]["question"])
+    assert planned.caption_chars >= sum(len(v.captions) for v, _ in kept)
+    assert planned.caption_chars - sum(len(v.captions) for v, _ in kept) < 10
 
 
 def test_the_planned_counts_follow_the_writer() -> None:
     assert estimate.CHAPTER_MIN_SEC == writer.CHAPTER_MIN_SEC
     assert estimate.QUESTIONS_PER_VIDEO == writer.QUESTIONS
+    assert estimate.WRITER_CAPTION_CHARS == writer.CAPTION_CAP_CHARS
     # One search of each kind the writer is asked for.
     kinds = writer.WRITER_SYSTEM.split('"searches": {')[1].split("}")[0].split(",")
     assert len(kinds) == estimate.SEARCHES_PER_VIDEO

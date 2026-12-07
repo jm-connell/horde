@@ -162,8 +162,15 @@ class Counts:
                 if float(video.get("duration_sec") or 0.0) >= CHAPTER_MIN_SEC
             ),
             search=SEARCHES_PER_VIDEO * videos,
-            ask=QUESTIONS_PER_VIDEO * videos,
-            caption_chars=sum(len(video["captions"]) for video in sample),
+            # Each question is asked from its video's page and over its
+            # channel, when it has one.
+            ask=QUESTIONS_PER_VIDEO
+            * sum(
+                2 if str(video.get("channel") or "").strip() else 1 for video in sample
+            ),
+            caption_chars=sum(
+                min(len(video["captions"]), WRITER_CAPTION_CHARS) for video in sample
+            ),
         )
 
 
