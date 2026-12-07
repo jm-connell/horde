@@ -49,7 +49,7 @@ from .mirror import (
     sync_mirror,
 )
 from .restore import MIRROR_DIR, prune_previous
-from .state import BackupRunResult, RunReason
+from .state import SETTINGS_KEY, BackupRunResult, RunReason
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,6 @@ __all__ = [
 
 Frequency = Literal["daily", "weekly"]
 FREQUENCIES: tuple[Frequency, ...] = ("daily", "weekly")
-SETTINGS_KEY = "backup"
 WORKER_NAME = "nightly-backup"
 MANUAL_WORKER_NAME = "backup-now"
 DEFAULT_HOUR = 4
@@ -178,9 +177,10 @@ def load_settings(paths: Paths) -> BackupSettings:
     return _merged(stored if isinstance(stored, dict) else {}, _defaults(paths))
 
 
-def check_dir(paths: Paths, folder: str) -> Path:
+def check_dir(paths: Paths, folder: str, *, create: bool = True) -> Path:
     """``folder`` resolved, once Horde has written a file there; else
-    ``BackupDirError`` with the reason."""
+    ``BackupDirError`` with the reason. ``create=False``: a missing folder is
+    refused, not made (a share that isn't mounted, another machine's path)."""
     path = Path(folder)
     if not path.is_absolute():
         raise BackupDirError("Use a full path to the folder, starting with /.")
@@ -205,6 +205,11 @@ def check_dir(paths: Paths, folder: str) -> Path:
         )
     if foreign_mirror(mirror_root):
         raise BackupDirError(FOREIGN_MIRROR)
+    if not create and not resolved.is_dir():
+        raise BackupDirError(
+            f"Horde can't find {folder}. Connect the disk or share it is on, or "
+            "choose another folder."
+        )
     try:
         resolved.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=resolved, prefix=".horde-write-test-"):
@@ -275,8 +280,10 @@ def _write_backup(
     ctx: AppContext, settings: BackupSettings, when: datetime, stop: threading.Event
 ) -> Path:
     # Checked on every run, not only when saved: a restore brings the setting
-    # from another machine, whose folder may be inside this library.
-    folder = check_dir(ctx.paths, settings.dir)
+    # from another machine, whose folder may be inside this library or missing.
+    folder = check_dir(
+        ctx.paths, settings.dir, create=settings.dir == _defaults(ctx.paths).dir
+    )
     # A crash mid-run leaves a .part behind (possibly from an earlier day).
     for stale in folder.glob(ARCHIVE_GLOB + PART_SUFFIX):
         stale.unlink(missing_ok=True)

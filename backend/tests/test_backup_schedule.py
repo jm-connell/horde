@@ -324,6 +324,22 @@ def test_a_run_rechecks_a_stored_folder_inside_the_library(init_db, add_video):
     assert not inside.exists()
 
 
+def test_a_run_does_not_create_a_missing_backup_folder(init_db, tmp_path):
+    """A folder from another machine (a restore) or an unmounted share: the run
+    says so instead of filling the local disk."""
+    ctx = init_db["ctx"]
+    gone = tmp_path / "unmounted" / "backups"
+    app_settings.save(
+        {"backup": {**asdict(load_settings(ctx.paths)), "dir": str(gone)}}
+    )
+
+    result = run_backup(ctx, reason="manual", now=_at())
+
+    assert not result.ok
+    assert str(gone) in (result.error or "")
+    assert not gone.exists()
+
+
 def test_unwritable_dir_is_refused_with_a_reason(init_db, tmp_path):
     paths = init_db["ctx"].paths
     current = load_settings(paths)

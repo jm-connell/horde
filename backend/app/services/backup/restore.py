@@ -38,7 +38,7 @@ import zlib
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import IO, Any
 
 from sqlalchemy import delete
@@ -56,6 +56,7 @@ from ...models import (
     Video,
     VideoStatus,
 )
+from .. import app_settings
 from ..fsutil import is_within
 from ..paths import (
     RESTORE_UPLOAD_DIR_NAME,
@@ -75,6 +76,7 @@ from .archive import (
 )
 from .crypto import EncryptionInfo, decrypt_to
 from .errors import BackupInvalid, BackupTooNew, WrongPassphrase
+from .state import SETTINGS_KEY
 
 __all__ = [
     "RESTORE_DIR",
@@ -837,6 +839,35 @@ def _finish_undo(paths: Paths, pending: dict[str, Any]) -> None:
     paths.ensure()
 
 
+def _flavour(value: str) -> type[PurePath]:
+    return PureWindowsPath if "\\" in value else PurePosixPath
+
+
+def _parts_under(value: str, old_data: str) -> tuple[str, ...] | None:
+    """``value``'s parts below the backed-up install's ``DATA_DIR`` (possibly
+    another system's path), or None when it is not under it."""
+    flavour = _flavour(value)
+    try:
+        rel = flavour(value).relative_to(flavour(old_data)).parts
+    except ValueError:
+        return None
+    return None if ".." in rel else rel
+
+
+def _fit_backup_folder(paths: Paths, old_data: str) -> None:
+    """A scheduled-backup folder inside the old ``DATA_DIR`` (the default one
+    is) moves with it; one elsewhere is kept, and a run says if it is missing."""
+    stored = app_settings.load().get(SETTINGS_KEY)
+    if not isinstance(stored, dict) or not isinstance(stored.get("dir"), str):
+        return
+    rel = _parts_under(stored["dir"], old_data)
+    if rel is None:
+        return
+    moved = str(paths.data.joinpath(*rel))
+    if moved != stored["dir"]:
+        app_settings.save({SETTINGS_KEY: {**stored, "dir": moved}})
+
+
 def _rebase(value: str | None, old_data: str, paths: Paths) -> str | None:
     """A ``DATA_DIR`` file path stored by the backed-up install, as a path in this
     one: under the old ``DATA_DIR`` it keeps its place, else (another system's
@@ -844,16 +875,9 @@ def _rebase(value: str | None, old_data: str, paths: Paths) -> str | None:
     the file is not here."""
     if not value:
         return None
-    flavour = PureWindowsPath if "\\" in value else PurePosixPath
-    stored = flavour(value)
-    candidates = []
-    try:
-        rel = stored.relative_to(flavour(old_data)).parts
-    except ValueError:
-        rel = ()
-    if rel and ".." not in rel:
-        candidates.append(paths.data.joinpath(*rel))
-    candidates.append(paths.thumbnails / stored.name)
+    rel = _parts_under(value, old_data)
+    candidates = [paths.data.joinpath(*rel)] if rel else []
+    candidates.append(paths.thumbnails / _flavour(value)(value).name)
     for candidate in candidates:
         if is_within(candidate, paths.data) and candidate.is_file():
             return str(candidate)
@@ -903,6 +927,7 @@ def finish_pending(engine: Engine, paths: Paths) -> None:
         with Session(engine) as session:
             missing = _fix_up(session, paths, prepared.manifest.data_dir)
             session.commit()
+        _fit_backup_folder(paths, prepared.manifest.data_dir)
     except Exception:
         logger.exception(
             "finishing the restore failed; it runs again at the next start"

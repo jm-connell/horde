@@ -11,6 +11,8 @@ from .archive import MediaMode
 
 #: What started a backup run.
 RunReason = Literal["scheduled", "manual"]
+#: The scheduled-backup block in ``app_settings.json``.
+SETTINGS_KEY = "backup"
 
 
 @dataclass

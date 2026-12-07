@@ -90,6 +90,7 @@ While starting, Horde moves the current data aside into `DATA_DIR/restore/previo
 - **Video files in the backup are copied back** in the background (Settings shows the progress, as does **Background activity**). Each video turns ready as its file lands. Restore with a backup's `media/` folder unavailable and the copy waits: make it available and restart Horde.
 - **The next time an administrator opens Horde**, a **Restore finished** dialog says what came back and how many videos can be downloaded again, and offers **Queue all**. It waits until the video files from the backup are copied back.
 - **Settings → System → Backup → Last restore** lists every video that isn't back, and why: it *can't be downloaded again* (imported, and the file wasn't in the backup), it is *not queued*, it is *downloading*, or its *download failed* with the reason. From there: **Queue all**, **Retry failed**, **Show in library**, and **Remove from library**. Queued videos download at the quality closest to the one they had.
+- **Automatic backups** keep their settings. A backup folder inside the data folder (the default one is) moves with it; a folder elsewhere is kept as it was, and backups fail with a reason until it exists on this machine. Horde doesn't create it.
 - Settings that name hardware (a GPU encoder, for example) come over as they were. Check them on a new machine.
 
 ## Volume snapshots instead

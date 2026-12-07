@@ -7,6 +7,7 @@ into install B (the ``install_b`` fixture) with ``restore_helpers``.
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -44,6 +45,7 @@ from app.services.backup.restore import (
     start,
     undo_swapped,
 )
+from app.services.backup.schedule import load_settings, save_settings
 from app.services.paths import TRASH_DIR_NAME
 
 
@@ -172,6 +174,19 @@ def test_thumbnail_paths_are_rewritten_to_this_data_dir(
         assert s.get(Video, gone_thumb.id).thumbnail_path is None
         cover = s.exec(select(Playlist)).one().cover_path
         assert cover == str(b_thumbs / "playlist_1.jpg")
+
+
+def test_a_backup_folder_inside_the_data_folder_moves_with_it(
+    init_db, tmp_path, install_b
+):
+    a = init_db["ctx"].paths
+    save_settings(a, replace(load_settings(a), dir=str(a.data / "backups" / "nightly")))
+
+    _restore(init_db, tmp_path, install_b)
+
+    with _active(install_b):
+        moved = load_settings(install_b.paths).dir
+    assert moved == str(install_b.paths.data / "backups" / "nightly")
 
 
 def test_trash_entries_without_a_folder_are_dropped(
