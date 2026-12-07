@@ -1,0 +1,405 @@
+"""Model tests run one at a time, oldest first, each in a child process
+(``python -m evals library write|run``): the eval engine replaces the
+process's app context and patches the clock, so it cannot run inside the
+server. The child prints its progress and spending as JSON lines; the job's
+row and the AI cost ledger follow them."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from sqlmodel import Session, col, select
+
+from ...context import AppContext, current, get_engine
+from ...models import ModelTestKind, ModelTestRun, ModelTestStatus, require_id, utcnow
+from .. import app_settings
+from ..ai import cost_ledger, provider
+from ..workers import BackgroundWorker
+from . import sample, store
+from .estimate import RunEstimate
+from .runtime import ModelTestsRuntime
+
+logger = logging.getLogger(__name__)
+
+WORKER_NAME = "model-tests"
+#: The keys reach the child only in its environment (``evals/library/spec.py``).
+KEY_ENV = "HORDE_EVAL_API_KEY"
+EMBED_KEY_ENV = "HORDE_EVAL_EMBED_API_KEY"
+#: The end of a failed child's error output kept as the job's error.
+ERROR_TAIL_CHARS = 2_000
+#: How long the worker sleeps when nothing wakes it.
+IDLE_SEC = 60.0
+#: The folder holding ``app/`` and ``evals/``: where ``-m evals`` is found.
+BACKEND_ROOT = Path(__file__).resolve().parents[3]
+
+INTERRUPTED = "Interrupted by a restart"
+NO_TEST_SET = "Write a test set first"
+NO_CAPTIONS = (
+    "No video has captions long enough to write a test set from "
+    f"(at least {sample.MIN_CAPTION_WORDS} words)."
+)
+AI_OFF = "Turn on AI in Settings first"
+
+
+class _Refused(Exception):
+    """A job that cannot start; its message is the job's error."""
+
+
+def child_command(verb: str, spec: Path) -> list[str]:
+    return [sys.executable, "-m", "evals", "library", verb, "--spec", str(spec)]
+
+
+def _wake() -> None:
+    current().model_tests.wake.set()
+
+
+def queue_test_set(
+    session: Session, *, writer: str, sample_size: int, estimate: RunEstimate | None
+) -> ModelTestRun:
+    """Queue writing a test set; the sample is picked when it starts."""
+    row = ModelTestRun(
+        kind=ModelTestKind.test_set,
+        models=json.dumps([writer]),
+        writer_model=writer,
+        sample_size=sample_size,
+        estimate_low_usd=estimate.low_usd if estimate else None,
+        estimate_high_usd=estimate.high_usd if estimate else None,
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    _wake()
+    return row
+
+
+def queue_runs(
+    session: Session,
+    choices: Sequence[tuple[ModelTestKind, list[str], RunEstimate | None]],
+    *,
+    judge: str | None,
+) -> list[ModelTestRun]:
+    """Queue one run per setting, in the order given. Each keeps its estimate
+    so its report can show what it cost beside it."""
+    rows = [
+        ModelTestRun(
+            kind=kind,
+            models=json.dumps(models),
+            judge_model=judge if kind == ModelTestKind.assistant else None,
+            estimate_low_usd=estimate.low_usd if estimate else None,
+            estimate_high_usd=estimate.high_usd if estimate else None,
+        )
+        for kind, models, estimate in choices
+    ]
+    session.add_all(rows)
+    session.commit()
+    for row in rows:
+        session.refresh(row)
+    _wake()
+    return rows
+
+
+def _kill(runtime: ModelTestsRuntime, run_id: int | None = None) -> None:
+    """Stop the running child (only if it runs ``run_id``, when given)."""
+    with runtime.lock:
+        child = runtime.child
+        if child is None or (run_id is not None and runtime.running_id != run_id):
+            return
+    child.kill()
+
+
+def cancel(session: Session, run_id: int) -> ModelTestRun:
+    """Cancel a queued or running job (a running one's child is killed); a
+    finished one is left as it is. Raises ``LookupError`` for no such job."""
+    row = session.get(ModelTestRun, run_id)
+    if row is None:
+        raise LookupError(run_id)
+    if row.status in (ModelTestStatus.queued, ModelTestStatus.running):
+        row.status = ModelTestStatus.cancelled
+        row.finished_at = utcnow()
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+        _kill(current().model_tests, run_id)
+    return row
+
+
+def _update(run_id: int, **fields: Any) -> ModelTestRun | None:
+    with Session(get_engine()) as session:
+        row = session.get(ModelTestRun, run_id)
+        if row is None:
+            return None
+        for name, value in fields.items():
+            setattr(row, name, value)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+        return row
+
+
+def _spend(run_id: int, event: dict[str, Any]) -> None:
+    try:
+        cost = float(event.get("cost_usd") or 0.0)
+    except TypeError, ValueError:
+        return
+    if not cost > 0:
+        return
+    model = str(event.get("model") or "")
+    with Session(get_engine()) as session:
+        row = session.get(ModelTestRun, run_id)
+        if row is not None:
+            row.cost_usd = round(row.cost_usd + cost, 6)
+            session.add(row)
+            session.commit()
+    cost_ledger.record_cost(cost=cost, kind="model_test", model=model or None)
+
+
+def _write_json(path: Path, data: Any) -> None:
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def _prepare(session: Session, row: ModelTestRun, job: Path) -> tuple[str, Path]:
+    """Write the job's spec (and sample) into ``job``: the child's verb and
+    its spec file. No key is written: the child gets them in its environment."""
+    chat = provider.chat_connection()
+    if chat is None:
+        raise _Refused(AI_OFF)
+    spec = job / "spec.json"
+    if row.kind == ModelTestKind.test_set:
+        picked = sample.pick_sample(session, row.sample_size or 0)
+        if not picked:
+            raise _Refused(NO_CAPTIONS)
+        _write_json(job / "sample.json", picked)
+        _write_json(
+            spec,
+            {
+                "kind": "write",
+                "chat_base_url": chat.base_url,
+                "writer_model": row.writer_model or "",
+                "sample": str(job / "sample.json"),
+                "out_dir": str(job / "test-set"),
+            },
+        )
+        return "write", spec
+    if store.read_about() is None:
+        raise _Refused(NO_TEST_SET)
+    ai = app_settings.ai_settings()
+    embed = provider.embed_endpoint()
+    store.report_path(require_id(row)).parent.mkdir(parents=True, exist_ok=True)
+    _write_json(
+        spec,
+        {
+            "kind": "run",
+            "setting": row.kind.value,
+            "models": json.loads(row.models),
+            "chat_base_url": chat.base_url,
+            "embed_base_url": embed.base_url if embed is not None else "",
+            "embed_model": str(ai.get("embed_model") or ""),
+            "judge_model": row.judge_model,
+            "summary_length": ai.get("summary_length") or None,
+            "test_set": str(store.test_set_dir()),
+            "out": str(store.report_path(require_id(row))),
+        },
+    )
+    return "run", spec
+
+
+def _child_env() -> dict[str, str]:
+    env = dict(os.environ)
+    chat = provider.chat_connection()
+    embed = provider.embed_endpoint()
+    env[KEY_ENV] = chat.api_key if chat is not None else ""
+    env[EMBED_KEY_ENV] = embed.api_key if embed is not None else ""
+    return env
+
+
+def _swap_in(written: Path) -> None:
+    """Put a new test set in place of the old one, which stays until then."""
+    target = store.test_set_dir()
+    old = target.with_name(target.name + ".old")
+    shutil.rmtree(old, ignore_errors=True)
+    if target.exists():
+        target.rename(old)
+    try:
+        written.rename(target)
+    except OSError:
+        if old.exists():
+            old.rename(target)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
+
+
+def _tail(path: Path) -> str:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    return text.strip()[-ERROR_TAIL_CHARS:]
+
+
+def _run_child(ctx: AppContext, run_id: int, verb: str, spec: Path, job: Path) -> None:
+    """Run the job's child to its end and record how it ended."""
+    runtime = ctx.model_tests
+    done = False
+    detail = ""
+    with (job / "stderr.log").open("wb") as errors:
+        child = subprocess.Popen(
+            child_command(verb, spec),
+            cwd=BACKEND_ROOT,
+            stdout=subprocess.PIPE,
+            stderr=errors,
+            env=_child_env(),
+        )
+        with runtime.lock:
+            runtime.child = child
+            runtime.running_id = run_id
+        try:
+            # Cancelled before the child was there to kill.
+            with Session(get_engine()) as session:
+                row = session.get(ModelTestRun, run_id)
+                if row is None or row.status == ModelTestStatus.cancelled:
+                    child.kill()
+            for line in child.stdout or ():
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    logger.debug("Model tests: not an event: %r", line[:200])
+                    continue
+                if not isinstance(event, dict):
+                    continue
+                name = event.get("event")
+                if name == "progress":
+                    _update(
+                        run_id,
+                        progress_step=str(event.get("step") or ""),
+                        progress_done=int(event.get("done") or 0),
+                        progress_total=int(event.get("total") or 0),
+                    )
+                elif name == "cost":
+                    _spend(run_id, event)
+                elif name == "done":
+                    done = True
+                elif name == "error":
+                    detail = str(event.get("detail") or "")
+            code = child.wait()
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+            with runtime.lock:
+                runtime.child = None
+                runtime.running_id = None
+    with Session(get_engine()) as session:
+        row = session.get(ModelTestRun, run_id)
+        if row is None or row.status == ModelTestStatus.cancelled:
+            return
+        kind = row.kind
+    if runtime.stopping.is_set():
+        _update(
+            run_id,
+            status=ModelTestStatus.failed,
+            error=INTERRUPTED,
+            finished_at=utcnow(),
+        )
+        return
+    if done and code == 0:
+        if kind == ModelTestKind.test_set:
+            _swap_in(job / "test-set")
+        _update(run_id, status=ModelTestStatus.done, error=None, finished_at=utcnow())
+        return
+    error = (
+        detail or _tail(job / "stderr.log") or f"The test stopped (exit code {code})"
+    )
+    _update(run_id, status=ModelTestStatus.failed, error=error, finished_at=utcnow())
+
+
+def run_next(ctx: AppContext) -> bool:
+    """Run the oldest queued job to its end. False when none is queued."""
+    with Session(ctx.engine) as session:
+        row = session.exec(
+            select(ModelTestRun)
+            .where(ModelTestRun.status == ModelTestStatus.queued)
+            .order_by(col(ModelTestRun.created_at), col(ModelTestRun.id))
+        ).first()
+        if row is None:
+            return False
+        row.status = ModelTestStatus.running
+        row.started_at = utcnow()
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+        run_id = require_id(row)
+        job = store.job_dir(run_id)
+        shutil.rmtree(job, ignore_errors=True)
+        job.mkdir(parents=True)
+        try:
+            verb, spec = _prepare(session, row, job)
+        except _Refused as exc:
+            _update(
+                run_id,
+                status=ModelTestStatus.failed,
+                error=str(exc),
+                finished_at=utcnow(),
+            )
+            shutil.rmtree(job, ignore_errors=True)
+            return True
+    try:
+        _run_child(ctx, run_id, verb, spec, job)
+    except Exception as exc:
+        logger.warning("Model test %s could not run", run_id, exc_info=True)
+        _update(
+            run_id,
+            status=ModelTestStatus.failed,
+            error=f"The test could not run: {exc}",
+            finished_at=utcnow(),
+        )
+    finally:
+        shutil.rmtree(job, ignore_errors=True)
+    return True
+
+
+def recover_model_tests() -> None:
+    """At startup: a job left running was cut off by the restart. Queued
+    jobs stay queued and the worker takes them."""
+    with Session(get_engine()) as session:
+        rows = session.exec(
+            select(ModelTestRun).where(ModelTestRun.status == ModelTestStatus.running)
+        ).all()
+        for row in rows:
+            row.status = ModelTestStatus.failed
+            row.error = INTERRUPTED
+            row.finished_at = utcnow()
+            session.add(row)
+        session.commit()
+    shutil.rmtree(store.root() / "jobs", ignore_errors=True)
+    if rows:
+        logger.info("Model tests: %d job(s) interrupted by the restart", len(rows))
+
+
+def create_worker() -> BackgroundWorker:
+    ctx = current()
+    runtime = ctx.model_tests
+
+    def loop(worker: BackgroundWorker) -> None:
+        runtime.stopping.clear()
+        while not worker.stopping:
+            try:
+                ran = run_next(ctx)
+            except Exception:
+                logger.warning("Model tests: a job could not start", exc_info=True)
+                ran = False
+            if not ran and worker.wait_for_wake(IDLE_SEC):
+                return
+
+    def stop() -> None:
+        runtime.stopping.set()
+        _kill(runtime)
+
+    return BackgroundWorker(WORKER_NAME, loop, wake_event=runtime.wake, on_stop=stop)

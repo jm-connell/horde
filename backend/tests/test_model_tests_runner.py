@@ -1,0 +1,443 @@
+"""The model-tests worker: one job at a time in a child process, its events
+read into the job's row and the cost ledger, cancel and restarts, the keys
+handed over in the environment only, and the library sample a test set is
+written from. The child here is a small script standing in for the eval
+engine (``python -m evals library``)."""
+
+from __future__ import annotations
+
+import json
+import sys
+import textwrap
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sqlmodel import Session, select
+
+from app.models import ModelTestKind, ModelTestRun, ModelTestStatus, OpenRouterUsage
+from app.services import app_settings
+from app.services.model_tests import runner, sample, store
+from evals.library import spec as spec_mod
+
+FAKE_CHILD = textwrap.dedent(
+    """
+    import json, os, sys, time
+    from pathlib import Path
+
+    verb, spec_path = sys.argv[1], Path(sys.argv[2])
+    spec = json.loads(spec_path.read_text())
+    plan = os.environ.get("FAKE_PLAN", "done")
+
+    def emit(event):
+        print(json.dumps(event), flush=True)
+
+    if plan == "env":
+        Path(os.environ["FAKE_OUT"]).write_text(json.dumps({
+            "chat": os.environ.get("HORDE_EVAL_API_KEY"),
+            "embed": os.environ.get("HORDE_EVAL_EMBED_API_KEY"),
+            "spec": spec_path.read_text(),
+            "argv": sys.argv[1:],
+        }))
+    emit({"event": "progress", "step": "summary", "done": 0, "total": 2})
+    emit({"event": "cost", "model": "m1", "cost_usd": 0.003})
+    if plan == "fail":
+        print("Traceback: something\\n401 invalid key", file=sys.stderr)
+        sys.exit(1)
+    if plan == "error":
+        emit({"event": "error", "detail": "the provider said no"})
+        sys.exit(1)
+    if plan == "sleep":
+        time.sleep(60)
+    if verb == "write":
+        out = Path(spec["out_dir"])
+        out.mkdir(parents=True)
+        (out / "queries.toml").write_text('[[query]]\\nq = "new"\\n')
+        (out / "about.json").write_text(json.dumps({"writer_model": spec["writer_model"]}))
+    else:
+        Path(spec["out"]).write_text(json.dumps({"results": {"m1": {}}, "setting": spec["setting"]}))
+    emit({"event": "progress", "step": "done", "done": 2, "total": 2})
+    emit({"event": "done", "cost_usd": 0.003})
+    """
+)
+
+
+@pytest.fixture
+def ctx(tmp_dirs: dict[str, Any], init_db: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    script = tmp_dirs["data"].parent / "fake_child.py"
+    script.write_text(FAKE_CHILD)
+    monkeypatch.setattr(
+        runner,
+        "child_command",
+        lambda verb, spec: [sys.executable, str(script), verb, str(spec)],
+    )
+    app_settings.save(
+        {"ai": {"base_url": "https://openrouter.ai/api/v1", "api_key": "sk-chat"}}
+    )
+    return tmp_dirs["ctx"]
+
+
+def _test_set(about: dict[str, Any] | None = None) -> None:
+    folder = store.test_set_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "queries.toml").write_text('[[query]]\nq = "old"\n')
+    (folder / "about.json").write_text(json.dumps(about or {"writer_model": "old"}))
+
+
+def _run(session: Session, kind: ModelTestKind = ModelTestKind.background) -> int:
+    (row,) = runner.queue_runs(session, [(kind, ["m1"], None)], judge=None)
+    assert row.id is not None
+    return row.id
+
+
+def _row(session: Session, run_id: int) -> ModelTestRun:
+    session.expire_all()
+    row = session.get(ModelTestRun, run_id)
+    assert row is not None
+    return row
+
+
+def test_run_next_marks_done_and_stores_the_report(ctx: Any, session: Session) -> None:
+    _test_set()
+    run_id = _run(session)
+    assert runner.run_next(ctx) is True
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.done
+    assert row.cost_usd == pytest.approx(0.003)
+    assert (row.progress_done, row.progress_total) == (2, 2)
+    assert row.started_at is not None and row.finished_at is not None
+    assert store.read_report(run_id) == {
+        "results": {"m1": {}},
+        "setting": "background",
+    }
+    assert not store.job_dir(run_id).exists()
+    assert runner.run_next(ctx) is False
+
+
+def test_failed_child_records_partial_cost_and_error(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _test_set()
+    monkeypatch.setenv("FAKE_PLAN", "fail")
+    run_id = _run(session)
+    runner.run_next(ctx)
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.failed
+    assert row.cost_usd == pytest.approx(0.003)
+    assert row.error is not None and "401 invalid key" in row.error
+    spent = session.exec(
+        select(OpenRouterUsage).where(OpenRouterUsage.kind == "model_test")
+    ).all()
+    assert [(u.model, u.cost) for u in spent] == [("m1", pytest.approx(0.003))]
+    assert store.read_report(run_id) is None
+
+
+def test_an_error_event_is_the_error_shown(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _test_set()
+    monkeypatch.setenv("FAKE_PLAN", "error")
+    run_id = _run(session)
+    runner.run_next(ctx)
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.failed
+    assert row.error == "the provider said no"
+
+
+def test_cancel_kills_the_child(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _test_set()
+    monkeypatch.setenv("FAKE_PLAN", "sleep")
+    run_id = _run(session)
+    worker = threading.Thread(target=runner.run_next, args=(ctx,))
+    worker.start()
+    try:
+        deadline = time.monotonic() + 10
+        while ctx.model_tests.child is None or _row(session, run_id).cost_usd == 0:
+            assert time.monotonic() < deadline, "the child never started"
+            time.sleep(0.05)
+        child = ctx.model_tests.child
+        started = time.monotonic()
+        runner.cancel(session, run_id)
+        worker.join(5)
+        assert not worker.is_alive()
+        assert time.monotonic() - started < 5
+        assert child.poll() is not None
+    finally:
+        if ctx.model_tests.child is not None:
+            ctx.model_tests.child.kill()
+        worker.join(10)
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.cancelled
+    assert row.cost_usd == pytest.approx(0.003)
+    assert row.finished_at is not None
+    assert ctx.model_tests.child is None
+
+
+def test_cancel_takes_a_queued_job_off_the_queue(ctx: Any, session: Session) -> None:
+    _test_set()
+    run_id = _run(session)
+    assert runner.cancel(session, run_id).status == ModelTestStatus.cancelled
+    assert runner.run_next(ctx) is False
+
+
+def test_recover_marks_running_as_failed(ctx: Any, session: Session) -> None:
+    row = ModelTestRun(kind=ModelTestKind.assistant, status=ModelTestStatus.running)
+    session.add(row)
+    session.commit()
+    assert row.id is not None
+    store.job_dir(row.id).mkdir(parents=True)
+    runner.recover_model_tests()
+    row = _row(session, row.id)
+    assert row.status == ModelTestStatus.failed
+    assert row.error == "Interrupted by a restart"
+    assert row.finished_at is not None
+    assert not store.job_dir(row.id).exists()
+
+
+def test_jobs_run_one_at_a_time_oldest_first(ctx: Any, session: Session) -> None:
+    _test_set()
+    first, second = runner.queue_runs(
+        session,
+        [
+            (ModelTestKind.embedding, ["e1"], None),
+            (ModelTestKind.background, ["m1"], None),
+        ],
+        judge=None,
+    )
+    assert first.id is not None and second.id is not None
+    runner.run_next(ctx)
+    assert _row(session, first.id).status == ModelTestStatus.done
+    assert _row(session, second.id).status == ModelTestStatus.queued
+    runner.run_next(ctx)
+    assert _row(session, second.id).status == ModelTestStatus.done
+
+
+def test_a_run_without_a_test_set_fails_with_a_reason(
+    ctx: Any, session: Session
+) -> None:
+    run_id = _run(session)
+    runner.run_next(ctx)
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.failed
+    assert row.error == "Write a test set first"
+
+
+def test_keys_are_passed_in_the_environment_not_the_spec(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    app_settings.save(
+        {
+            "ai": {
+                "base_url": "https://openrouter.ai/api/v1",
+                "api_key": "sk-chat",
+                "embed_base_url": "http://embed.lan/v1",
+                "embed_api_key": "sk-embed",
+                "embed_model": "nomic-embed-text",
+            }
+        }
+    )
+    _test_set()
+    seen = tmp_path / "seen.json"
+    monkeypatch.setenv("FAKE_PLAN", "env")
+    monkeypatch.setenv("FAKE_OUT", str(seen))
+    run_id = _run(session, ModelTestKind.embedding)
+    runner.run_next(ctx)
+    assert _row(session, run_id).status == ModelTestStatus.done
+    got = json.loads(seen.read_text())
+    assert got["chat"] == "sk-chat"
+    assert got["embed"] == "sk-embed"
+    assert "sk-" not in got["spec"]
+    spec = json.loads(got["spec"])
+    assert spec["kind"] == "run" and spec["setting"] == "embedding"
+    assert spec["chat_base_url"] == "https://openrouter.ai/api/v1"
+    assert spec["embed_base_url"] == "http://embed.lan/v1"
+    assert spec["embed_model"] == "nomic-embed-text"
+    assert spec["models"] == ["m1"]
+    assert got["argv"][0] == "run"
+    # The names the engine reads its keys from.
+    assert (runner.KEY_ENV, runner.EMBED_KEY_ENV) == (
+        spec_mod.KEY_ENV,
+        spec_mod.EMBED_KEY_ENV,
+    )
+
+
+def test_new_test_set_replaces_the_old_only_when_done(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch, add_video: Any
+) -> None:
+    _captioned(add_video, "Alpha", "Kept", words=400)
+    _test_set({"writer_model": "old"})
+    monkeypatch.setenv("FAKE_PLAN", "fail")
+    failed = runner.queue_test_set(session, writer="w1", sample_size=10, estimate=None)
+    runner.run_next(ctx)
+    assert failed.id is not None
+    assert _row(session, failed.id).status == ModelTestStatus.failed
+    assert store.read_about() == {"writer_model": "old"}
+    monkeypatch.setenv("FAKE_PLAN", "done")
+    row = runner.queue_test_set(session, writer="w1", sample_size=10, estimate=None)
+    runner.run_next(ctx)
+    assert row.id is not None
+    assert _row(session, row.id).status == ModelTestStatus.done
+    assert store.read_about() == {"writer_model": "w1"}
+    assert "new" in (store.test_set_dir() / "queries.toml").read_text()
+    assert not store.test_set_dir().with_name("test-set.old").exists()
+
+
+def test_writing_a_test_set_needs_captioned_videos(ctx: Any, session: Session) -> None:
+    row = runner.queue_test_set(session, writer="w1", sample_size=10, estimate=None)
+    runner.run_next(ctx)
+    assert row.id is not None
+    failed = _row(session, row.id)
+    assert failed.status == ModelTestStatus.failed
+    assert failed.error is not None and "captions" in failed.error
+
+
+# -- the sample -----------------------------------------------------------------
+
+
+def _captioned(
+    add_video: Any,
+    channel: str,
+    title: str,
+    *,
+    words: int,
+    auto: bool = False,
+    write: bool = True,
+    **fields: Any,
+) -> Any:
+    from app.context import get_paths
+
+    rel = f"{channel}/{title}.en.vtt"
+    if write:
+        path = get_paths().downloads / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        word = title.lower().replace(" ", "")
+        text = " ".join(f"{word}{n}" for n in range(words))
+        path.write_text(f"WEBVTT\n\n00:00:00.000 --> 00:00:04.000\n{text}\n")
+    return add_video(
+        channel=channel,
+        title=title,
+        subtitles=json.dumps([{"lang": "en", "path": rel, "auto": auto}]),
+        **fields,
+    )
+
+
+def test_pick_sample_spreads_channels_and_skips_short_captions(
+    ctx: Any, session: Session, add_video: Any
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    day = datetime(2025, 1, 1, tzinfo=UTC)
+    _captioned(add_video, "Alpha", "A old", words=400, added_at=day)
+    _captioned(add_video, "Alpha", "A new", words=400, added_at=day + timedelta(3))
+    _captioned(add_video, "Alpha", "A mid", words=400, added_at=day + timedelta(2))
+    _captioned(add_video, "Beta", "B one", words=400, added_at=day + timedelta(1))
+    _captioned(add_video, "Beta", "B short", words=50, added_at=day + timedelta(4))
+    _captioned(
+        add_video,
+        "Gamma",
+        "G gone",
+        words=400,
+        write=False,
+        added_at=day + timedelta(5),
+    )
+    picked = sample.pick_sample(session, 3)
+    # One from each channel in turn, each channel's newest usable one first.
+    assert {v["title"] for v in picked[:2]} == {"A new", "B one"}
+    assert picked[2]["title"] == "A mid"
+    (first,) = [v for v in picked if v["title"] == "A new"]
+    assert first["channel"] == "Alpha"
+    assert len(first["captions"].split()) == 400
+    assert set(first) == {
+        "id",
+        "title",
+        "channel",
+        "description",
+        "tags",
+        "captions",
+        "duration_sec",
+        "published",
+    }
+    assert len(sample.pick_sample(session, 10)) == 4
+
+
+# -- the test set, read back ------------------------------------------------------
+
+
+def test_read_test_set_groups_the_keys_by_video(ctx: Any) -> None:
+    from evals import tomlw
+    from evals.library import writer
+    from evals.library.spec import SampleVideo
+
+    words = " ".join(f"word{n}" for n in range(700))
+    captions = (
+        "Do the poke test with a floured finger. "
+        + words
+        + " Okay now let's talk about shaping the loaf. "
+        + words
+        + " Finally the bake itself in a dutch oven."
+    )
+    video = SampleVideo(
+        id="7",
+        title="Why Your Sourdough Is Dense",
+        channel="Crumb Theory",
+        description="Three fixes.",
+        tags=(),
+        captions=captions,
+        duration_sec=900.0,
+        published="",
+    )
+    keys, _ = writer.check_keys(
+        video,
+        {
+            "facts": [["poke test"], ["floured finger"], ["dutch oven"]],
+            "subjects": [["loaf"], ["shaping"]],
+            "parts": [
+                {"at": "Okay now let's talk about shaping", "about": ["shaping"]},
+                {"at": "Finally the bake itself", "about": ["bake"]},
+            ],
+            "searches": {"describes": "", "captions_only": "poke test floured finger"},
+            "questions": [
+                {
+                    "q": "How do you tell the dough is proofed?",
+                    "reference": "The poke test.",
+                    "facts": [{"says": "The poke test", "any": ["poke test"]}],
+                }
+            ],
+        },
+    )
+    assert keys is not None
+    folder = store.test_set_dir()
+    for relative, doc in writer.tables_for([(video, keys)]).items():
+        path = folder / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(tomlw.dumps(doc))
+    (folder / "about.json").write_text(json.dumps({"writer_model": "w"}))
+    read = store.read_test_set()
+    assert read is not None
+    assert read["about"] == {"writer_model": "w"}
+    (got,) = read["videos"]
+    assert got["id"] == "7" and got["channel"] == "Crumb Theory"
+    assert got["facts"] == [["poke test"], ["floured finger"], ["dutch oven"]]
+    assert got["topics"] == [["loaf"], ["shaping"]]
+    assert [p["at"] for p in got["parts"]] == [
+        "Okay now let's talk about shaping",
+        "Finally the bake itself",
+    ]
+    assert got["searches"] == [{"q": "poke test floured finger", "kind": "caption"}]
+    # Asked from the page and over the channel: shown once.
+    assert got["questions"] == [
+        {
+            "q": "How do you tell the dough is proofed?",
+            "reference": "The poke test.",
+            "facts": ["The poke test"],
+        }
+    ]
+
+
+def test_no_test_set_reads_as_none(ctx: Any) -> None:
+    assert store.read_test_set() is None
+    assert store.read_about() is None
