@@ -46,6 +46,12 @@ export function startingModels(
   return out;
 }
 
+/** The models a setting's slots name: trimmed, blanks left out, and each
+ * once (the same model picked twice is tested once). */
+export function chosenModels(slots: string[]): string[] {
+  return [...new Set(slots.map((m) => m.trim()).filter(Boolean))];
+}
+
 type Priced = Pick<ModelTestEstimateLine, "low_usd" | "high_usd" | "reason">;
 
 /** "about $0.04, up to $0.07"; "free" when every model runs on the server;

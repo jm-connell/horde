@@ -2253,16 +2253,33 @@ class ModelTestsOverview(BaseModel):
     runs: ModelTestRunPage
 
 
+def _model_name(name: str) -> str:
+    name = name.strip()
+    if not name:
+        raise ValueError("A model name is required")
+    return name
+
+
+ModelName = Annotated[
+    str, Field(min_length=1, max_length=200), AfterValidator(_model_name)
+]
+
+
 class WriteTestSetRequest(BaseModel):
-    writer_model: str = Field(min_length=1, max_length=200)
+    writer_model: ModelName
     sample_size: int = Field(30, ge=10, le=100)
 
 
 class RunChoice(BaseModel):
     setting: ModelTestSetting
-    models: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
-        min_length=1, max_length=4
-    )
+    models: list[ModelName] = Field(min_length=1, max_length=4)
+
+    @field_validator("models")
+    @classmethod
+    def _each_model_once(cls, models: list[str]) -> list[str]:
+        if len(set(models)) != len(models):
+            raise ValueError("Each model is tested once per run")
+        return models
 
 
 class StartRunsRequest(BaseModel):

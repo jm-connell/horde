@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelTestRun } from "../../../types";
 import {
+  chosenModels,
   costRange,
   progressText,
   providerHost,
@@ -82,6 +83,12 @@ describe("model tests text", () => {
     } as ModelTestRun;
     expect(progressText(run)).toBe("summary 3/12");
     expect(progressText({ ...run, status: "done" })).toBe("");
+  });
+
+  it("sends each model once, without blank slots", () => {
+    expect(
+      chosenModels(["a/one", " a/one ", "", "  ", "b/two", "a/one"])
+    ).toEqual(["a/one", "b/two"]);
   });
 
   it("names the provider's host", () => {

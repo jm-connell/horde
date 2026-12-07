@@ -148,6 +148,28 @@ def test_five_models_are_refused(client: Any, openrouter: None) -> None:
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize(
+    "models", [["m/one", "m/one"], ["m/one", " m/one "], ["m/one", "  "]]
+)
+def test_a_blank_or_repeated_model_is_refused(
+    client: Any, session: Session, openrouter: None, models: list[str]
+) -> None:
+    # The run would fail at once in the engine, after the job was queued.
+    _test_set()
+    runs = [{"setting": "background", "models": models}]
+    response = client.post("/api/model-tests/runs", json={"runs": runs})
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert _runs(session) == []
+
+
+def test_a_blank_writer_is_refused(client: Any, openrouter: None) -> None:
+    response = client.post(
+        "/api/model-tests/test-set", json={"writer_model": "   ", "sample_size": 10}
+    )
+    assert response.status_code == 422
+
+
 def test_runs_are_queued_one_per_setting_with_the_judge_on_the_assistant(
     client: Any, session: Session, openrouter: None
 ) -> None:

@@ -36,6 +36,7 @@ import {
   MAX_MODELS,
   SETTINGS,
   SETTING_TEXT,
+  chosenModels,
   costRange,
   progressText,
   runCost,
@@ -322,8 +323,7 @@ function RunSection({
   const [details, setDetails] = useState(false);
   const start = useStartModelTests();
   const blocked = offReason ?? (hasTestSet ? null : "Write a test set first.");
-  const chosen = (setting: ModelTestSetting) =>
-    models[setting].map((m) => m.trim()).filter(Boolean);
+  const chosen = (setting: ModelTestSetting) => chosenModels(models[setting]);
   const runs = SETTINGS.filter((s) => chosen(s).length > 0).map((setting) => ({
     setting,
     models: chosen(setting),
