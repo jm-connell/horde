@@ -306,12 +306,13 @@ def test_several_runs_are_averaged_and_show_what_moved():
     assert combined["metrics"]["answers"]["score"] == pytest.approx(
         (0.625 + 0.6667) / 2, abs=1e-4
     )
-    # Only the questions graded in every run are compared.
+    # Verdicts are compared on the questions graded in every run; the lowest
+    # and highest are each run's own score, so they hold the average.
     assert combined["stability"] == {
         "same": 2,
         "varies": ["b"],
-        "lowest": 0.6667,
-        "highest": 0.8333,
+        "lowest": 0.625,
+        "highest": 0.6667,
     }
 
 

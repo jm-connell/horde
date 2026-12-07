@@ -374,10 +374,10 @@ def _averaged(runs: Sequence[Any]) -> Any:
 
 def ask_runs(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
     """Several runs of one model over the Ask questions as one result: every
-    score averaged, and over the answers the judge graded in every run, how
-    many got the same verdict each time (``varies``: those that did not) and
-    the lowest and highest run's score. The questions shown are the first
-    run's."""
+    score averaged; over the answers the judge graded in every run, how many
+    got the same verdict each time (``varies``: those that did not); and the
+    lowest and highest run's own score, which hold the average. The questions
+    shown are the first run's."""
     first = results[0]
     compared = [
         qid
@@ -390,10 +390,7 @@ def ask_runs(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
     }
     stability: dict[str, Any] = {}
     if compared:
-        scores = [
-            _score([run["questions"][qid] for qid in compared])["score"]
-            for run in results
-        ]
+        scores = [run["metrics"]["answers"]["score"] for run in results]
         stability = {
             "same": sum(1 for seen in verdicts.values() if len(seen) == 1),
             "varies": sorted(qid for qid, seen in verdicts.items() if len(seen) > 1),
