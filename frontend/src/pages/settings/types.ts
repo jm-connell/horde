@@ -4,7 +4,7 @@ export type SettingsTab =
 /** Legacy tab id redirected to library */
 export type LegacySettingsTab = "downloads";
 
-export type AiPane = "providers" | "features" | "jobs";
+export type AiPane = "providers" | "features" | "jobs" | "tests";
 
 export type AiProcessAction =
   | "all_recent"

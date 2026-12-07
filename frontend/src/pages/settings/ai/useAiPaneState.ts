@@ -4,7 +4,7 @@ import { resolveAiPaneParam } from "../search";
 import type { AiPane } from "../types";
 
 /**
- * Which AI pane (Providers / Features / Jobs) is showing. The settings page
+ * Which AI pane (Providers / Features / Jobs / Model tests) is showing. The settings page
  * holds this, so it survives switching to another tab and back.
  */
 export function useAiPaneState() {
@@ -14,7 +14,8 @@ export function useAiPaneState() {
     );
     if (fromUrl) return fromUrl;
     const v = getItem("horde.aiPane");
-    if (v === "providers" || v === "features" || v === "jobs") return v;
+    const saved = resolveAiPaneParam(v);
+    if (saved) return saved;
     return "providers";
   });
   return { aiPane, setAiPane };

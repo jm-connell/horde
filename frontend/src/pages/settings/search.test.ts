@@ -39,6 +39,8 @@ describe("settings search routing", () => {
     expect(firstMatchingAiPane("ai video chat")).toBe("features");
     expect(firstMatchingAiPane("video chat")).toBe("features");
     expect(firstMatchingAiPane("index missing")).toBe("jobs");
+    expect(firstMatchingAiPane("model tests")).toBe("tests");
+    expect(firstMatchingAiPane("compare models")).toBe("tests");
     expect(firstMatchingTab("index missing")).toBe("ai");
     expect(firstMatchingTab("direct youtube search")).toBe("library");
     expect(firstMatchingTab("youtube video search")).toBe("library");
@@ -78,6 +80,7 @@ describe("settings search routing", () => {
   });
   it("resolves AI pane params", () => {
     expect(resolveAiPaneParam("jobs")).toBe("jobs");
+    expect(resolveAiPaneParam("tests")).toBe("tests");
     expect(resolveAiPaneParam("nope")).toBeNull();
   });
 });

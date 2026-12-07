@@ -3,6 +3,7 @@ import type { AiPaneState } from "./useAiPaneState";
 import ProvidersPane from "./ProvidersPane";
 import FeaturesPane from "./FeaturesPane";
 import JobsPane from "./JobsPane";
+import TestsPane from "./TestsPane";
 import { AiPageContext } from "./aiPageContext";
 import { useAiCore } from "./useAiCore";
 import { useAiPanes } from "./useAiPanes";
@@ -12,6 +13,7 @@ const PANES: { id: AiPane; label: string }[] = [
   { id: "providers", label: "Providers" },
   { id: "features", label: "Features" },
   { id: "jobs", label: "Jobs" },
+  { id: "tests", label: "Model tests" },
 ];
 
 /** The pane is routing (`?pane=`), so the settings page owns it and passes it in. */
@@ -47,6 +49,7 @@ export default function AiTab({ paneState }: { paneState: AiPaneState }) {
       {aiPane === "providers" && <ProvidersPane />}
       {aiPane === "features" && <FeaturesPane />}
       {aiPane === "jobs" && <JobsPane />}
+      {aiPane === "tests" && <TestsPane />}
     </AiPageContext.Provider>
   );
 }

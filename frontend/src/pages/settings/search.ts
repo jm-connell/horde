@@ -194,6 +194,12 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   },
   {
     tab: "ai",
+    pane: "tests",
+    keywords:
+      "model tests test models compare models evaluation evals benchmark test set judge test writer which model best model cost estimate report",
+  },
+  {
+    tab: "ai",
     pane: "features",
     keywords:
       "features ai video chat ask conversation subtitles enrich tags duplicate confirmation llm category match strictness score summary summarize captions chapters timestamps transcript short medium long length 3 minutes lyrics on download watch page generate automatic button",
@@ -280,7 +286,7 @@ export function firstMatchingTab(
 
 export function firstMatchingAiPane(query: string): AiPane | null {
   if (!query) return null;
-  for (const pane of ["providers", "features", "jobs"] as AiPane[]) {
+  for (const pane of ["providers", "features", "jobs", "tests"] as AiPane[]) {
     if (
       SEARCH_REGISTRY.some(
         (entry) =>
@@ -296,6 +302,12 @@ export function firstMatchingAiPane(query: string): AiPane | null {
 }
 
 export function resolveAiPaneParam(raw: string | null): AiPane | null {
-  if (raw === "providers" || raw === "features" || raw === "jobs") return raw;
+  if (
+    raw === "providers" ||
+    raw === "features" ||
+    raw === "jobs" ||
+    raw === "tests"
+  )
+    return raw;
   return null;
 }
