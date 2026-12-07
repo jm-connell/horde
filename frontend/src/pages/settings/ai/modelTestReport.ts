@@ -60,7 +60,7 @@ export const JOB_INFO: Record<
   },
   ask: {
     label: "Ask",
-    measure: "right answers",
+    measure: "answer quality",
     builtIn: false,
     items: "questions",
   },
@@ -131,19 +131,13 @@ export function headline(
     case "discovery":
       return { score: path("on_topic"), extra: "" };
     case "ask": {
-      // The judge reads meaning. The exact check, which needs each key fact
-      // in the key's own words, stands in only when the judge graded none.
-      const judged = path("judged", "right");
-      if (judged == null) {
-        return {
-          score: path("answers", "right"),
-          extra: "judge graded none · exact match",
-        };
-      }
+      // The judge's score; no judge, or one that graded nothing, gives none.
+      const score = path("answers", "score");
+      if (score == null) return { score: null, extra: "not graded" };
       const read = path("judged", "read");
       return {
-        score: judged,
-        extra: read != null && read < 1 ? `judge graded ${pct(read)}` : "",
+        score,
+        extra: read != null && read < 1 ? `${pct(1 - read)} not graded` : "",
       };
     }
     case "help":
@@ -153,24 +147,17 @@ export function headline(
   }
 }
 
-export type AskVerdict = "right" | "partly" | "wrong" | "not graded";
+/** What the judge's verdict on an answer is worth: an answer with the main
+ *  point that leaves out or gets wrong a lesser one earns half. */
+const POINTS: Record<string, number> = { right: 1, partly: 0.5, wrong: 0 };
 
-/** An Ask answer's verdict: the judge's when one ran (null: it gave nothing
- *  readable for this answer), else the exact check's. */
-export function askVerdict(rec: Rec): AskVerdict {
-  if (!("judge" in rec)) return rec.right === true ? "right" : "wrong";
+/** An Ask answer's points from the judge; null when it gave nothing
+ *  readable for this answer, or no judge ran. */
+export function askPoints(rec: Rec): number | null {
   const verdict = asRec(rec.judge)?.verdict;
-  return verdict === "right" || verdict === "partly" || verdict === "wrong"
-    ? verdict
-    : "not graded";
-}
-
-/** The key facts the judge did not find in an answer, in the key's order;
- *  null when the judge did not grade it. */
-export function judgeMissing(facts: string[], rec: Rec): string[] | null {
-  const found = asRec(rec.judge)?.facts;
-  if (!Array.isArray(found)) return null;
-  return facts.filter((_, i) => found[i] !== true);
+  return typeof verdict === "string" && verdict in POINTS
+    ? POINTS[verdict]
+    : null;
 }
 
 /** The models a report tested, in its order; ``fallback`` (the run's) for

@@ -201,6 +201,23 @@ reference = "Do the poke test: press a floured finger in about a centimetre."
 [[question.fact]]
 says = "The poke test"
 any = ["poke test"]
+
+[[question]]
+id = "2-q1-page"
+type = "video"
+q = "How do you true a wheel at home?"
+route = "video"
+video = "2"
+sources = ["2"]
+reference = "Check the spoke tension and true it on a truing stand."
+
+[[question.fact]]
+says = "Check the spoke tension"
+any = ["spoke tension"]
+
+[[question.fact]]
+says = "Use a truing stand"
+any = ["truing stand"]
 """,
 }
 
@@ -282,11 +299,24 @@ def _e2e_report(models: tuple[str, str]) -> dict[str, object]:
 
 
 def _e2e_assistant_report(model: str) -> dict[str, object]:
-    """An Assistant run's report: one Ask answer that is right in other words
-    than the key's, so the exact check misses it and the judge does not."""
+    """An Assistant run's report: an Ask answer right in other words than the
+    key's, and one the judge found partly right."""
     answer = (
         "Press the dough gently with a floured finger; it should spring back slowly."
     )
+
+    def judged(verdict: str, facts: list[bool]) -> dict[str, object]:
+        return {
+            "verdict": verdict,
+            "declines": False,
+            "facts": facts,
+            "statements": 1,
+            "supported": 1,
+            "unsupported": [],
+            "cited": 0,
+            "cited_ok": 0,
+        }
+
     return {
         "setting": "assistant",
         "models": [model],
@@ -300,29 +330,27 @@ def _e2e_assistant_report(model: str) -> dict[str, object]:
                     "model": model,
                     "base_url": "https://openrouter.ai/api/v1",
                     "metrics": {
-                        "answers": {"n": 1, "right": 0.0},
-                        "judged": {"n": 1, "read": 1.0, "right": 1.0},
+                        "answers": {"n": 2, "score": 0.75},
+                        "judged": {"n": 2, "read": 1.0},
                     },
                     "usage": {"usd_per_1000": 1.2, "median_seconds": 6.0},
                     "questions": {
                         "1-q1-page": {
                             "answer": answer,
                             "route_ok": True,
-                            "right": False,
-                            "missing": ["The poke test"],
+                            "missing": [],
                             "cost": 0.0012,
                             "seconds": 6.0,
-                            "judge": {
-                                "verdict": "right",
-                                "declines": False,
-                                "facts": [True],
-                                "statements": 1,
-                                "supported": 1,
-                                "unsupported": [],
-                                "cited": 0,
-                                "cited_ok": 0,
-                            },
-                        }
+                            "judge": judged("right", [True]),
+                        },
+                        "2-q1-page": {
+                            "answer": "Put the wheel in a truing stand and spin it.",
+                            "route_ok": True,
+                            "missing": ["Check the spoke tension"],
+                            "cost": 0.0011,
+                            "seconds": 5.0,
+                            "judge": judged("partly", [False, True]),
+                        },
                     },
                 }
             }
@@ -367,7 +395,7 @@ def _seed_model_tests(data: Path, engine: Engine) -> None:
             }
         ],
         "cost_usd": 0.21,
-        "counts": {"summary": 2, "tags": 2, "chapters": 1, "search": 2, "ask": 1},
+        "counts": {"summary": 2, "tags": 2, "chapters": 1, "search": 2, "ask": 2},
         "caption_chars": 9000,
     }
     (folder / "about.json").write_text(json.dumps(about), encoding="utf-8")

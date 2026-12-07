@@ -360,7 +360,7 @@ test("the report puts the models side by side", async ({ page }) => {
   await expect(item.getByText(SECOND, { exact: true })).toBeVisible();
 });
 
-test("Ask is scored by the judge, not by the key's wording", async ({
+test("Ask is scored by the judge, with half a point for partly", async ({
   page,
 }) => {
   await openPane(page);
@@ -373,20 +373,28 @@ test("Ask is scored by the judge, not by the key's wording", async ({
   await expect(
     page.getByRole("heading", { name: "Assistant", exact: true })
   ).toBeVisible();
-  // The answer is right in other words: the judge says so, the exact check
-  // does not, and the headline is the judge's, named on Ask's section.
+  // One answer is right in other words than the key's: the judge gives it
+  // the full point. The other is partly right and earns half.
   const summary = page.getByRole("table");
-  await expect(summary).toContainText("100%");
+  await expect(summary).toContainText("75%");
   await expect(
-    page.getByText("right answers · Judge: openai/gpt-6-luna")
+    page.getByText("answer quality · Judge: openai/gpt-6-luna")
   ).toBeVisible();
 
-  const item = page
-    .getByTestId("model-test-item")
-    .filter({ hasText: "How do you tell if the dough is proofed?" });
-  await expect(item).toContainText("right");
-  await item.getByRole("button", { expanded: false }).click();
-  await expect(item).not.toContainText("Missing:");
+  const items = page.getByTestId("model-test-item");
+  const full = items.filter({
+    hasText: "How do you tell if the dough is proofed?",
+  });
+  await expect(full).toContainText("100%");
+  await full.getByRole("button", { expanded: false }).click();
+  await expect(full).not.toContainText("Missing:");
+
+  const half = items.filter({ hasText: "How do you true a wheel at home?" });
+  await expect(half).toContainText("50%");
+  await half.getByRole("button", { expanded: false }).click();
+  await expect(half).toContainText("Missing: Check the spoke tension");
+  // Each answer shows its points, never a right-or-wrong label.
+  await expect(items.getByText(/^(right|partly|wrong)$/)).toHaveCount(0);
 });
 
 test("report shows model output as text", async ({ page }) => {

@@ -15,10 +15,9 @@ import { UseModel, Verdict } from "./ModelVerdict";
 import {
   JOB_INFO,
   asRec,
-  askVerdict,
+  askPoints,
   headline,
   jobsOf,
-  judgeMissing,
   modelsOf,
   needsClip,
   num,
@@ -27,7 +26,6 @@ import {
   rankText,
   recordsOf,
   rowIds,
-  type AskVerdict,
   type Job,
   type Rec,
 } from "./modelTestReport";
@@ -54,13 +52,6 @@ const TONE: Record<Tone, string> = {
   bad: "text-danger",
   plain: "text-gray-200",
 };
-const VERDICT_TONE: Record<AskVerdict, Tone> = {
-  right: "good",
-  partly: "warn",
-  wrong: "bad",
-  "not graded": "plain",
-};
-
 interface Kept {
   videos: Map<string, TestSetVideo>;
   questions: Map<string, ReportQuestion>;
@@ -540,12 +531,7 @@ function ItemRow({
               >
                 <p className="font-mono text-xs break-all text-muted">{m}</p>
                 {records[i] ? (
-                  <ItemDetail
-                    job={job}
-                    id={id}
-                    rec={records[i] ?? {}}
-                    kept={kept}
-                  />
+                  <ItemDetail job={job} rec={records[i] ?? {}} kept={kept} />
                 ) : (
                   <p className="text-xs text-muted">Not run.</p>
                 )}
@@ -658,8 +644,12 @@ function cell(job: Job, rec: Rec | undefined): { text: string; tone: Tone } {
     case "discovery":
       return fraction("on_topic");
     case "ask": {
-      const said = askVerdict(rec);
-      return { text: said, tone: VERDICT_TONE[said] };
+      const points = askPoints(rec);
+      if (points == null) return { text: "not graded", tone: "plain" };
+      return {
+        text: pct(points),
+        tone: points === 0.5 ? "warn" : fractionTone(points),
+      };
     }
     case "duplicates":
     case "help":
@@ -677,17 +667,7 @@ function cell(job: Job, rec: Rec | undefined): { text: string; tone: Tone } {
   }
 }
 
-function ItemDetail({
-  job,
-  id,
-  rec,
-  kept,
-}: {
-  job: Job;
-  id: string;
-  rec: Rec;
-  kept: Kept;
-}) {
+function ItemDetail({ job, rec, kept }: { job: Job; rec: Rec; kept: Kept }) {
   const error = str(rec.error);
   const title = (id: string) => kept.videos.get(id)?.title || id;
   return (
@@ -804,13 +784,7 @@ function ItemDetail({
             <p className="text-muted">Did not link the setting.</p>
           )}
           {job === "ask" && <Unsupported rec={rec} />}
-          <Missing
-            items={
-              (job === "ask" &&
-                judgeMissing(kept.questions.get(id)?.facts ?? [], rec)) ||
-              strs(rec.missing)
-            }
-          />
+          <Missing items={strs(rec.missing)} />
         </>
       )}
       <Spent rec={rec} />

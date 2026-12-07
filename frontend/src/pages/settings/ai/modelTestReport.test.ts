@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  askVerdict,
+  askPoints,
   headline,
   jobsOf,
-  judgeMissing,
   modelsOf,
   needsClip,
   overall,
@@ -44,43 +43,32 @@ describe("model test report", () => {
     expect(headline("tags", undefined)).toEqual({ score: null, extra: "" });
   });
 
-  it("scores Ask by the judge, saying only when it graded less", () => {
-    const answers = { right: 0.25 };
+  it("scores Ask by the judge alone, saying when it graded less", () => {
+    const answers = { n: 4, score: 0.75 };
     expect(
-      headline("ask", { metrics: { answers, judged: { read: 1, right: 1 } } })
-    ).toEqual({ score: 1, extra: "" });
+      headline("ask", { metrics: { answers, judged: { n: 4, read: 1 } } })
+    ).toEqual({ score: 0.75, extra: "" });
     expect(
-      headline("ask", { metrics: { answers, judged: { read: 0.5, right: 1 } } })
-    ).toEqual({ score: 1, extra: "judge graded 50%" });
-    // A judge that graded nothing leaves the exact check, said as such.
+      headline("ask", { metrics: { answers, judged: { n: 2, read: 0.5 } } })
+    ).toEqual({ score: 0.75, extra: "50% not graded" });
+    // No judge, or one that graded nothing: no score, and nothing stands in.
+    const unscored = { answers: { n: 4 } };
     expect(
-      headline("ask", { metrics: { answers, judged: { read: 0, n: 0 } } })
-    ).toEqual({ score: 0.25, extra: "judge graded none · exact match" });
-    expect(headline("ask", { metrics: { answers } })).toEqual({
-      score: 0.25,
-      extra: "judge graded none · exact match",
+      headline("ask", { metrics: { ...unscored, judged: { n: 0, read: 0 } } })
+    ).toEqual({ score: null, extra: "not graded" });
+    expect(headline("ask", { metrics: unscored })).toEqual({
+      score: null,
+      extra: "not graded",
     });
   });
 
-  it("takes an Ask answer's verdict from the judge", () => {
-    const judge = (verdict: string) => ({ verdict, facts: [true, false] });
-    expect(askVerdict({ right: false, judge: judge("right") })).toBe("right");
-    expect(askVerdict({ right: true, judge: judge("partly") })).toBe("partly");
-    expect(askVerdict({ right: true, judge: judge("wrong") })).toBe("wrong");
-    // The judge gave nothing readable for this answer.
-    expect(askVerdict({ right: true, judge: null })).toBe("not graded");
-    // No judge ran: the exact check is all there is.
-    expect(askVerdict({ right: true })).toBe("right");
-    expect(askVerdict({ right: false })).toBe("wrong");
-  });
-
-  it("lists the key facts the judge did not find", () => {
-    const facts = ["poke test", "maple glaze"];
-    expect(judgeMissing(facts, { judge: { facts: [true, false] } })).toEqual([
-      "maple glaze",
-    ]);
-    expect(judgeMissing(facts, { judge: null })).toBeNull();
-    expect(judgeMissing(facts, {})).toBeNull();
+  it("gives an Ask answer the points of the judge's verdict", () => {
+    expect(askPoints({ judge: { verdict: "right" } })).toBe(1);
+    expect(askPoints({ judge: { verdict: "partly" } })).toBe(0.5);
+    expect(askPoints({ judge: { verdict: "wrong" } })).toBe(0);
+    // The judge gave nothing readable for this answer, or none ran.
+    expect(askPoints({ judge: null })).toBeNull();
+    expect(askPoints({})).toBeNull();
   });
 
   it("finds a job's items under the name it keeps them", () => {
