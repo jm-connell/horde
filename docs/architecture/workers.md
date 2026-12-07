@@ -98,7 +98,7 @@ Design note: [Single-flight AI](../design/single-flight-ai.md).
 
 **Recover:** `recover_model_tests()` on startup: a job left `running` was cut off by the restart and is marked `failed` ("Interrupted by a restart"); queued jobs stay queued.
 
-**Start:** `model_tests.runner.create_worker()` (`model-tests`): **one job at a time**, in the order queued, for [Settings → AI → Model tests](../settings/ai.md#model-tests-panetests). A job writes the test set or tests one setting's models.
+**Start:** `model_tests.runner.create_worker()` (`model-tests`): **one job at a time**, in the order queued, for [Settings → AI → Compare models](../settings/ai.md#compare-models-panetests). A job writes the test set or tests one setting's models.
 
 | Behavior | Detail |
 |----------|--------|

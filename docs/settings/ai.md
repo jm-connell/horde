@@ -139,9 +139,24 @@ Backend-only bookkeeping: `last_daily_run` (`YYYY-MM-DD` when `set_time` last ra
 
 Duplicate LLM scoring is **on-demand** during Import when `ai_duplicates` is enabled — there is no batch Settings job for duplicates.
 
-## Model tests (`?pane=tests`)
+## Compare models (`?pane=tests`)
 
-Admin only. Compares models on your own library, with your provider, before you switch to one. It runs the same scoring as Horde's [AI evals](../development/ai-evals.md), on a sample of your videos instead of the made-up set. Nothing it does touches the library, its AI data or your settings, unless you press **Use this model**.
+Admin only. Compares models on your own library, with your provider, before you switch to one. It runs the same scoring as Horde's [AI evals](../development/ai-evals.md), on a sample of your videos instead of the made-up set. Nothing it does touches the library, its AI data or your settings, unless you press **Use**.
+
+### Basic and Advanced
+
+The pane opens in **Basic**; the **Advanced** switch at the top shows every choice, and the browser remembers which you left it on.
+
+**Basic** lists the three settings (Embedding, Background, Assistant), each with its models as chips: the model you use now and Horde's recommended one, marked **In use** and **Recommended**. Remove a chip with **×**, or add one (up to four) with **+ Add**, which lists Horde's recommended models first. **Start** tests every setting that has a model, with the estimated cost beside it. With no test set yet, Start writes one first, from 30 videos with the default writer, and says so (the captions of those videos go to your provider); the estimate includes it. The judge is the default one; Advanced changes the writer, the sample and the judge. While the tests run, their progress shows in place of Start, with **Cancel**.
+
+Each setting then gets a card from its latest finished test:
+
+- **Which model to use**, and why: "Best score.", or "About as good as X (81% vs 84%), for $0.04 instead of $0.12." A failed test shows its error instead.
+- **Each model's score and cost**, best first, with **Use** beside each (for an embedding model, it offers to re-embed the library as Providers does). **Full report →** opens the report.
+
+A model's score is the mean of its job scores (each job's headline score below, 0 to 100%). A job a model failed counts as 0; a job some model has no score for (Ask and categories without an embedding model) is left out, so every model is scored on the same jobs. The card recommends the **cheapest model within 5 points of the best score**: a small loss on a sample of 30 videos is within its noise, and the price is not. When a model's cost is unknown, the best score wins; a tie goes to the model in use.
+
+**Advanced** is the test set, a run per setting with its own models and judge, and the list of every run, described below. Its model fields carry the same **In use** and **Recommended** marks.
 
 ### The test set
 
@@ -159,11 +174,11 @@ Every key is then checked against the captions, with no model call: a fact must 
 | Test writer | `openai/gpt-6.1-terra` on OpenRouter; the Assistant model elsewhere | Any chat model; a strong one writes better keys |
 | Videos to sample | 30 | 10 to 100 videos with a caption track of at least 300 words, one channel at a time (newest first), so one big channel does not fill it |
 
-Writing sends the captions of the sampled videos (up to 24,000 characters each) to your provider, which the form says before you start, with the estimated cost: about $0.20 to $0.60 on OpenRouter for 30 videos. **Regenerate** writes a new set from a new sample and swaps it in when done; reports made on the old set keep their own copy of its keys.
+Writing sends the captions of the sampled videos (up to 24,000 characters each) to your provider, which the form says before you start, with the estimated cost: about $0.20 to $0.60 on OpenRouter for 30 videos. In Advanced, **Regenerate** writes a new set from a new sample and swaps it in when done; reports made on the old set keep their own copy of its keys.
 
 ### Running a test
 
-There is a run for each setting, with up to four models each, prefilled with the model you use now and the recommended one:
+In Advanced, there is a run for each setting, with up to four models each, prefilled with the model you use now and the recommended one:
 
 | Run | Tests | On |
 |---|---|---|
@@ -173,16 +188,17 @@ There is a run for each setting, with up to four models each, prefilled with the
 | Assistant | Ask, graded by the judge | Your test set |
 | Assistant | Questions about Horde, and the library's categories | Horde's built-in test set |
 
-Chat and Assistant models are tested on your chat connection, embedding models on your embedding connection. The **Judge** grades each Ask answer against the test set's reference; it defaults to `openai/gpt-6-luna` on OpenRouter (the judge the evals calibrated) and to the test writer elsewhere. The pane warns when the judge is also one of the models tested, since it would grade its own answers. Ask and categories need an embedding model: without one, an Assistant test runs only the questions about Horde, and its estimate counts only those. **Run all** queues one run per setting that has models. Runs go one at a time, in the background; the list shows their progress, and a queued or running one can be cancelled.
+Chat and Assistant models are tested on your chat connection, embedding models on your embedding connection. The **Judge** grades each Ask answer against the test set's reference; it defaults to `openai/gpt-6-luna` on OpenRouter (the judge the evals calibrated) and to the test writer elsewhere. The pane warns when the judge is also one of the models tested, since it would grade its own answers; the judge is named on the report's Ask section. Ask and categories need an embedding model: without one, an Assistant test runs only the questions about Horde, and its estimate counts only those. **Run all** queues one run per setting that has models. Runs go one at a time, in the background; the list shows their progress, and a queued or running one can be cancelled.
 
-The **estimated cost** updates as you pick models, the judge, the writer or the sample size: a total, a line per setting and per model (under **Details**). It is a range, because a model that reasons writes more than it shows, and comes from your provider's published prices. On OpenRouter, a model is priced as its routing charges: OpenRouter lists a model's cheapest provider, but spreads requests over all of them, the cheaper ones more often, so a model with many providers usually costs 1.5 to 3 times its listed price. A provider that publishes none shows "no price" instead of a guess. On OpenRouter, a model name its catalog does not list is marked as such, and the run is refused until you correct it. What a run actually cost is in its report and counts toward the spend under [Costs](#costs); a provider that reports no cost (anything but OpenRouter) shows "cost not reported" rather than $0. With **Stop AI calls when exceeded** on, writing a test set or starting a run is refused once the budget is spent, and a queued job that reaches its turn after that fails with the budget's message; a job already running finishes.
+The **estimated cost** updates as you pick models, the judge, the writer or the sample size: a total, a line per setting and per model (under **Details**). When a start writes the test set first, each run is estimated on the sample as if every key the writer is asked for passed its checks, the most that set can hold. It is a range, because a model that reasons writes more than it shows, and comes from your provider's published prices. On OpenRouter, a model is priced as its routing charges: OpenRouter lists a model's cheapest provider, but spreads requests over all of them, the cheaper ones more often, so a model with many providers usually costs 1.5 to 3 times its listed price. A provider that publishes none shows "no price" instead of a guess. On OpenRouter, a model name its catalog does not list is marked as such, and the run is refused until you correct it. What a run actually cost is in its report and counts toward the spend under [Costs](#costs); a provider that reports no cost (anything but OpenRouter) shows "cost not reported" rather than $0. With **Stop AI calls when exceeded** on, writing a test set or starting a run is refused once the budget is spent, and a queued job that reaches its turn after that fails with the budget's message; a job already running finishes.
 
 ### Reading a report
 
-**Open** on a finished run shows its report:
+**Open** on a finished run (or **Full report →** in Basic) shows its report:
 
-- **A score per model for each job**, with cost per 1,000 items and seconds per item; the best score is highlighted. Jobs on the built-in test set are labeled so. Then the run's cost per model, its time, and **Use this model**, which saves that model for the setting (for an embedding model, it offers to re-embed the library as Providers does).
-- **One list per job**, one row per item (a video, a search, a question). A row opens to every model's output side by side, stacked on a phone: the key it was scored against, what it found or missed, the verdict, cost and seconds. Long output is clipped behind **Show all**. Model output is shown as plain text.
+- **The model to use**, as Basic's card says it, with each model's overall score and cost.
+- **A score per model for each job**, with cost per 1,000 items and seconds per item; the best score is highlighted. Jobs on the built-in test set are marked "built-in". Then each model's cost, its time, and **Use**, which saves that model for the setting (for an embedding model, it offers to re-embed the library as Providers does).
+- **One list per job**, one row per item (a video, a search, a question). A row opens to every model's output side by side, stacked on a phone: what was expected, what it found or missed, cost and seconds; the row shows the verdict. Long output is clipped behind **Show all**. Model output is shown as plain text.
 
 Reports are kept until you delete the run. A failed run shows its error; the runs list keeps it so you can see what went wrong.
 

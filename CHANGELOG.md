@@ -9,14 +9,17 @@ All notable changes to Horde are documented here. The format follows
 
 ### Added
 
-- **Model tests: compare models on your own library before you switch.**
-  Under Settings → AI → Model tests, an administrator has a strong model
-  write a test set from a sample of their videos (30 by default; about $0.20
-  to $0.60 once on OpenRouter), then tests up to four embedding, background
-  or Assistant models on it with their own provider. The estimated cost
-  shows before anything starts. Each run's report gives every model's score
-  per job, its cost and time, and every answer side by side, with **Use
-  this model** to switch.
+- **Compare models on your own library before you switch.** Under
+  Settings → AI → Compare models, an administrator picks the models to try
+  for each setting (the one in use and the recommended one are already
+  there) and presses Start, which shows the estimated cost. The first time,
+  a strong model writes a test set from 30 of their videos (about $0.20 to
+  $0.60 once on OpenRouter). Each setting then gets a card saying which
+  model to use: the cheapest within 5 points of the best score, with every
+  model's score and cost and a **Use** button. **Advanced** shows the test
+  set, the writer, the judge and every run, and each run's full report has
+  every model's score per job, its cost and time, and every answer side by
+  side.
 - **The quality of every AI feature is measured.** For contributors: a set of
   made-up videos, channels and questions with known answers
   (`backend/evals/`) is run through the real code for search, related videos,

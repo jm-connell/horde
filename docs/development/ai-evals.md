@@ -220,7 +220,7 @@ The set is small on purpose, and it is easy for strong models: several embedding
 
 ## On a user's library
 
-[Settings → AI → Model tests](../settings/ai.md#model-tests-panetests) runs these evals on a sample of the user's own library ([ADR 0052](../adr/0052-model-tests-on-the-users-library.md)). The app never imports `evals`: the `model-tests` worker starts a child process, one job at a time, and reads its events. That is why `backend/evals` ships in the image (without `cassettes/` and `baselines/`, see `.dockerignore`).
+[Settings → AI → Compare models](../settings/ai.md#compare-models-panetests) runs these evals on a sample of the user's own library ([ADR 0052](../adr/0052-model-tests-on-the-users-library.md)). The app never imports `evals`: the `model-tests` worker starts a child process, one job at a time, and reads its events. That is why `backend/evals` ships in the image (without `cassettes/` and `baselines/`, see `.dockerignore`).
 
 ```bash
 PYTHONPATH=. python -m evals library write --spec write.json

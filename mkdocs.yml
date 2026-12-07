@@ -166,6 +166,7 @@ nav:
       - 0050 Every AI feature is evaluated: adr/0050-every-ai-feature-is-evaluated.md
       - 0051 Ask and categories use the evals' best model: adr/0051-ask-and-categories-use-the-evals-best-model.md
       - 0052 Model tests on the user's library: adr/0052-model-tests-on-the-users-library.md
+      - 0053 Compare models recommends the cheapest near the best: adr/0053-compare-models-recommends-the-cheapest-near-the-best.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md

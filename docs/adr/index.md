@@ -58,6 +58,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0050](0050-every-ai-feature-is-evaluated.md) | Every AI feature has an eval under the model setting it tests; Ask answers are scored by exact checks and by a judge model that is itself checked against marked answers | Accepted |
 | [0051](0051-ask-and-categories-use-the-evals-best-model.md) | On OpenRouter an empty Assistant model is `z-ai/glm-5.3-flash` while the background model is a preset, and the library's categories are invented by the Assistant model | Accepted |
 | [0052](0052-model-tests-on-the-users-library.md) | Model tests score models on the user's own library against keys a strong model writes once and the captions confirm, with the eval engine as a child process shipped in the image | Accepted |
+| [0053](0053-compare-models-recommends-the-cheapest-near-the-best.md) | Compare models opens in a Basic view that recommends, per setting, the cheapest model within 5 points of the best score; Start writes the test set first when there is none | Accepted |
 
 ## Writing a new record
 

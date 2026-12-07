@@ -43,7 +43,7 @@ Horde is **one OS process**: a uvicorn server running one FastAPI app. There is 
 | `scanner-watchdog`, `scanner-poller` | Filesystem events plus a periodic walk of `DOWNLOADS_DIR` |
 | `metadata-sync` | Refresh stale source metadata and subscribed playlists |
 | `horde-ai-worker`, `horde-ai-timer` | Single-flight AI job runner and its scheduler |
-| `model-tests` | Model tests: writes a test set or tests models, one job at a time, as a child process (`python -m evals library`) |
+| `model-tests` | Compare models: writes a test set or tests models, one job at a time, as a child process (`python -m evals library`) |
 | `horde-channel-catalog` | One channel index at a time |
 | `autodownload-poller`, `subtitle-retry`, `stream-ai`, `job-metadata`, `channel-retention`, `codec-probe-backfill`, `nightly-backup` | The remaining loops |
 
