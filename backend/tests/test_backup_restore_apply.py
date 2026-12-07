@@ -189,6 +189,21 @@ def test_a_backup_folder_inside_the_data_folder_moves_with_it(
     assert moved == str(install_b.paths.data / "backups" / "nightly")
 
 
+def test_a_second_restore_drops_the_first_ones_files_to_copy(
+    init_db, add_video, tmp_path, install_b
+):
+    """Otherwise the copy-back puts the first backup's videos into the second
+    backup's library."""
+    add_video(file_path="imports/a.mp4", write_file=True, file_bytes=b"A" * 10)
+    _restore(init_db, tmp_path, install_b, mode="unrecoverable")
+    to_copy = install_b.paths.data / "restore" / "pending-media.json"
+    assert to_copy.is_file()
+
+    _restore(init_db, tmp_path, install_b)  # without videos
+
+    assert not to_copy.exists()
+
+
 def test_trash_entries_without_a_folder_are_dropped(
     init_db, session, tmp_path, install_b
 ):

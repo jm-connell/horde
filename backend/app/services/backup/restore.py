@@ -944,8 +944,11 @@ def finish_pending(engine: Engine, paths: Paths) -> None:
                 "delete_archive_after": prepared.delete_archive_after,
             },
         )
-    elif prepared.delete_archive_after:
-        prepared.archive.unlink(missing_ok=True)
+    else:
+        # An earlier restore's files still to copy belong to data that is gone.
+        (root / PENDING_MEDIA_FILE).unlink(missing_ok=True)
+        if prepared.delete_archive_after:
+            prepared.archive.unlink(missing_ok=True)
     _write_last(
         paths,
         LastRestore(
