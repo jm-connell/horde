@@ -1,10 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../../api";
 import { describeError } from "../../../apiErrors";
 import { button } from "../../../components/buttons";
 import { isActive, useModelTestReport } from "../../../queries/modelTests";
-import { queryKeys } from "../../../queries/keys";
 import type {
   ModelTestRun,
   ModelTestSetting,
@@ -12,9 +10,8 @@ import type {
   TestSetVideo,
 } from "../../../types";
 import { formatUsdCost } from "../../../utils";
-import { useSettingsPage } from "../context";
 import { Section } from "../ui";
-import { useAiPage } from "./aiPageContext";
+import { UseModel, Verdict } from "./ModelVerdict";
 import {
   JOB_INFO,
   asRec,
@@ -22,8 +19,10 @@ import {
   headline,
   jobsOf,
   judgeMissing,
+  modelsOf,
   needsClip,
   num,
+  overall,
   pct,
   rankText,
   recordsOf,
@@ -33,16 +32,6 @@ import {
   type Rec,
 } from "./modelTestReport";
 import { KIND_LABEL, progressText, runCost } from "./modelTestsText";
-
-/** The model setting each run tests, as Settings saves it. */
-const SAVE_FIELD: Record<
-  ModelTestSetting,
-  "embed_model" | "chat_model" | "help_model"
-> = {
-  embedding: "embed_model",
-  background: "chat_model",
-  assistant: "help_model",
-};
 
 /** Item rows: the item, then one column per model (stacked under 640 px). */
 const ROW_COLS: Record<number, string> = {
@@ -191,12 +180,19 @@ function ReportBody({
   current: string | undefined;
 }) {
   const results = asRec(report.results) ?? {};
-  const models = strs(report.models).length ? strs(report.models) : run.models;
+  const models = modelsOf(report, run.models);
   const jobs = jobsOf(results);
   const resultOf = (model: string, job: Job): Rec | undefined =>
     asRec(asRec(results[model])?.[job]);
   return (
     <>
+      {run.kind !== "test_set" && (
+        <Verdict
+          setting={run.kind}
+          scores={overall(report, models)}
+          current={current}
+        />
+      )}
       <Summary
         run={run}
         report={report}
@@ -424,47 +420,6 @@ function ScoreCell({
         </span>
       )}
     </div>
-  );
-}
-
-function UseModel({
-  setting,
-  model,
-  inUse,
-}: {
-  setting: ModelTestSetting;
-  model: string;
-  inUse: boolean;
-}) {
-  const { saveModels } = useAiPage();
-  const { showError } = useSettingsPage();
-  const client = useQueryClient();
-  const [saving, setSaving] = useState(false);
-  if (inUse) {
-    return <span className="text-xs text-success">In use</span>;
-  }
-  return (
-    <button
-      type="button"
-      className={button("secondary", "xs")}
-      disabled={saving}
-      aria-label={`Use ${model}`}
-      onClick={async () => {
-        setSaving(true);
-        try {
-          await saveModels({ [SAVE_FIELD[setting]]: model });
-          await client.invalidateQueries({
-            queryKey: queryKeys.modelTests.overview,
-          });
-        } catch (err) {
-          showError(describeError(err));
-        } finally {
-          setSaving(false);
-        }
-      }}
-    >
-      Use
-    </button>
   );
 }
 

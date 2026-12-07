@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getItem, setItem } from "../../../storage";
 import { useSearchParams } from "react-router-dom";
 import { describeError } from "../../../apiErrors";
 import { button } from "../../../components/buttons";
@@ -25,15 +26,18 @@ import type {
 import { formatUsdCost } from "../../../utils";
 import { INPUT_COMPACT, PANEL_BTN } from "../constants";
 import { useSettingsPage } from "../context";
-import { Section } from "../ui";
+import { Section, Toggle } from "../ui";
+import BasicCompare from "./BasicCompare";
 import ModelField from "./ModelField";
 import ModelTestReport from "./ModelTestReport";
+import { ModelBadges } from "./ModelVerdict";
 import ReindexPrompt from "./ReindexPrompt";
 import TestSetView from "./TestSetView";
 import { useAiPage } from "./aiPageContext";
 import {
   KIND_LABEL,
   MAX_MODELS,
+  SAMPLE_DEFAULT,
   SETTINGS,
   SETTING_TEXT,
   chosenModels,
@@ -47,7 +51,8 @@ import {
 
 const SAMPLE_MIN = 10;
 const SAMPLE_MAX = 100;
-const SAMPLE_DEFAULT = 30;
+/** Where the browser remembers Basic or Advanced. */
+const VIEW_KEY = "horde.compareModelsView";
 
 const STATUS_PILL: Record<ModelTestRun["status"], string> = {
   queued: "bg-ink-800 text-muted ring-ink-700",
@@ -57,9 +62,14 @@ const STATUS_PILL: Record<ModelTestRun["status"], string> = {
   cancelled: "bg-ink-800 text-muted ring-ink-700",
 };
 
-/** Settings → AI → Compare models: the test set, a run per setting, the runs. */
+/** Settings → AI → Compare models. Basic: models per setting, Start, and
+ *  the model to use. Advanced: the test set, a run per setting with its
+ *  judge, and every run. */
 export default function TestsPane() {
   const [params, setParams] = useSearchParams();
+  const [advanced, setAdvanced] = useState(
+    () => getItem(VIEW_KEY) === "advanced"
+  );
   const runId = Number(params.get("run")) || null;
   const view = params.get("view");
   // A report or the test set opens at the top of the page.
@@ -113,8 +123,46 @@ export default function TestsPane() {
       </p>
     );
   }
+  const switchView = (
+    <label className="flex max-w-3xl items-center justify-end gap-2 text-sm text-gray-200">
+      Advanced
+      <Toggle
+        checked={advanced}
+        onChange={() => {
+          setAdvanced(!advanced);
+          setItem(VIEW_KEY, advanced ? "basic" : "advanced");
+        }}
+      />
+    </label>
+  );
+  if (!advanced) {
+    return (
+      <>
+        {switchView}
+        <ReindexPrompt />
+        <BasicCompare
+          key={JSON.stringify(overview.defaults)}
+          overview={overview}
+          runs={tests.runs}
+          chatModels={chatModels}
+          embedModels={embedModels}
+          host={providerHost(aiDraft.base_url)}
+          offReason={offReason}
+          onOpenRun={(id) =>
+            setParams((p) => {
+              p.set("run", String(id));
+              return p;
+            })
+          }
+          onToast={showToast}
+          onError={showError}
+        />
+      </>
+    );
+  }
   return (
     <>
+      {switchView}
       <TestSetSection
         summary={overview.test_set ?? null}
         writer={overview.defaults.writer}
@@ -388,6 +436,16 @@ function RunSection({
                   <ModelField
                     label={`${title} model ${index + 1}`}
                     tip="Up to four per setting."
+                    badges={
+                      value && (
+                        <ModelBadges
+                          inUse={value === defaults.settings[setting].current}
+                          recommended={
+                            value === defaults.settings[setting].recommended
+                          }
+                        />
+                      )
+                    }
                     value={value}
                     models={list}
                     pinRecommended

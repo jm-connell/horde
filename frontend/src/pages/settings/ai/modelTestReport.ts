@@ -173,6 +173,15 @@ export function judgeMissing(facts: string[], rec: Rec): string[] | null {
   return facts.filter((_, i) => found[i] !== true);
 }
 
+/** The models a report tested, in its order; ``fallback`` (the run's) for
+ *  a report that does not list them. */
+export function modelsOf(report: Rec, fallback: string[]): string[] {
+  const listed = Array.isArray(report.models)
+    ? report.models.filter((m): m is string => typeof m === "string")
+    : [];
+  return listed.length ? listed : fallback;
+}
+
 /** A model's name without its provider ("openai/gpt-x" -> "gpt-x"). */
 export function shortModel(model: string): string {
   return model.split("/").pop() || model;

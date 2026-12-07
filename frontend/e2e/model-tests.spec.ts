@@ -8,9 +8,59 @@ const PANE = "/settings?tab=ai&pane=tests";
 const FIRST = "deepseek/deepseek-v4.1-flash";
 const SECOND = "z-ai/glm-5.3-flash";
 
+/** The pane in Advanced, which lists every run. */
 async function openPane(page: Page) {
   await page.goto(PANE);
+  await page.getByRole("switch", { name: "Advanced" }).click();
   await expect(page.getByRole("heading", { name: "Runs" })).toBeVisible();
+}
+
+/** AI on with OpenRouter, so the pane can start tests. */
+async function openRouter(page: Page) {
+  const saved = await page.request.patch("/api/settings", {
+    headers: CSRF_HEADERS,
+    data: {
+      ai: {
+        enabled: true,
+        base_url: "https://openrouter.ai/api/v1",
+        api_key: "sk-or-e2e",
+        chat_model: FIRST,
+        embed_model: "openai/text-embedding-3-small",
+      },
+    },
+  });
+  expect(saved.ok()).toBe(true);
+}
+
+/** e2e has no provider to price models: each is priced at 1 to 2 cents. */
+async function priceEach(page: Page, asked: EstimateBody[] = []) {
+  await page.route("**/api/model-tests/estimate", async (route: Route) => {
+    const body = route.request().postDataJSON() as EstimateBody;
+    asked.push(body);
+    const lines = body.runs.flatMap((run) =>
+      run.models.map((model) => ({
+        setting: run.setting,
+        model,
+        role: "tested",
+        low_usd: 0.01,
+        high_usd: 0.02,
+        reason: null,
+      }))
+    );
+    await route.fulfill({
+      json: {
+        low_usd: 0.01 * lines.length,
+        high_usd: 0.02 * lines.length,
+        lines,
+      },
+    });
+  });
+  return asked;
+}
+
+interface EstimateBody {
+  write?: { writer_model: string; sample_size: number } | null;
+  runs: { setting: string; models: string[] }[];
 }
 
 async function openBackgroundReport(page: Page) {
@@ -51,43 +101,100 @@ test("the pane lists the seeded runs", async ({ page }) => {
   await expect(page.getByText("2 videos · written")).toBeVisible();
 });
 
+test("Basic says which model to use from each setting's last test", async ({
+  page,
+}) => {
+  await page.goto(PANE);
+  // The seeded Background run: FIRST covers every fact and tag, SECOND half
+  // the facts and fails tags.
+  const background = page.getByTestId("verdict-background");
+  await expect(background).toContainText(`Background: use ${FIRST}`);
+  await expect(background).toContainText("Best score.");
+  await expect(background).toContainText("100%");
+  await expect(background).toContainText("25%");
+  await background.getByRole("button", { name: "Full report →" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Background", exact: true })
+  ).toBeVisible();
+  await expect(page.getByTestId("verdict-background")).toContainText(
+    `Use ${FIRST}`
+  );
+  // The Assistant's newest run failed: that is what it shows.
+  await page.getByRole("button", { name: "← Compare models" }).click();
+  await expect(page.getByTestId("verdict-assistant")).toContainText(
+    "Assistant: the test failed"
+  );
+});
+
+test("Basic starts with the models picked, writing a test set first when there is none", async ({
+  page,
+}) => {
+  await openRouter(page);
+  const asked = await priceEach(page);
+  await page.route(
+    (url) => url.pathname === "/api/model-tests",
+    async (route: Route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.test_set = null;
+      body.defaults.writer = "openai/gpt-6.1-terra";
+      body.defaults.settings.background = { current: FIRST, recommended: "" };
+      await route.fulfill({ response, json: body });
+    }
+  );
+  // e2e runs no worker: the start is answered here, so nothing is queued.
+  const started: EstimateBody[] = [];
+  await page.route("**/api/model-tests/runs", async (route: Route) => {
+    started.push(route.request().postDataJSON() as EstimateBody);
+    await route.fulfill({ json: { items: [] } });
+  });
+  await page.goto(PANE);
+  const background = page.getByTestId("compare-background");
+  await expect(background.getByText("In use")).toBeVisible();
+  await expect(
+    page.getByText("First writes a test set from 30 of your videos")
+  ).toBeVisible();
+
+  await page
+    .getByTestId("compare-embedding")
+    .getByRole("button", { name: "Remove openai/text-embedding-3-small" })
+    .click();
+  await background.getByRole("button", { name: "+ Add" }).click();
+  await background.getByRole("button", { name: "Type a model name" }).click();
+  const added = background.getByRole("textbox", {
+    name: "Add a background model",
+  });
+  await added.fill(SECOND);
+  await added.press("Enter");
+  await expect(background.getByText(SECOND)).toBeVisible();
+  await expect.poll(() => asked[asked.length - 1]?.runs.length).toBeTruthy();
+  await expect(page.getByText("Estimated cost:")).toBeVisible();
+
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.poll(() => started.length).toBe(1);
+  expect(started[0].write).toEqual({
+    writer_model: "openai/gpt-6.1-terra",
+    sample_size: 30,
+  });
+  expect(started[0].runs.map((r) => r.setting)).not.toContain("embedding");
+  expect(
+    started[0].runs.find((r) => r.setting === "background")?.models
+  ).toEqual([FIRST, SECOND]);
+});
+
+test("the browser remembers Advanced", async ({ page }) => {
+  await openPane(page);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Runs" })).toBeVisible();
+  await page.getByRole("switch", { name: "Advanced" }).click();
+  await expect(page.getByTestId("compare-background")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("compare-background")).toBeVisible();
+});
+
 test("the estimate updates when a model is added", async ({ page }) => {
-  const saved = await page.request.patch("/api/settings", {
-    headers: CSRF_HEADERS,
-    data: {
-      ai: {
-        enabled: true,
-        base_url: "https://openrouter.ai/api/v1",
-        api_key: "sk-or-e2e",
-        chat_model: FIRST,
-        embed_model: "openai/text-embedding-3-small",
-      },
-    },
-  });
-  expect(saved.ok()).toBe(true);
-  // e2e has no provider to price models: each model is priced at 1 to 2 cents.
-  const asked: { runs: { setting: string; models: string[] }[] }[] = [];
-  await page.route("**/api/model-tests/estimate", async (route: Route) => {
-    const body = route.request().postDataJSON() as (typeof asked)[number];
-    asked.push(body);
-    const lines = body.runs.flatMap((run) =>
-      run.models.map((model) => ({
-        setting: run.setting,
-        model,
-        role: "tested",
-        low_usd: 0.01,
-        high_usd: 0.02,
-        reason: null,
-      }))
-    );
-    await route.fulfill({
-      json: {
-        low_usd: 0.01 * lines.length,
-        high_usd: 0.02 * lines.length,
-        lines,
-      },
-    });
-  });
+  await openRouter(page);
+  const asked = await priceEach(page);
   await openPane(page);
   const background = page.getByTestId("model-test-background");
   await expect(background).toContainText("$0.010–$0.020");
@@ -146,6 +253,7 @@ test("the pane warns before a test that would mislead", async ({ page }) => {
   // Without an embedding model Ask is left out, and with it the judge.
   embedding = "";
   await page.reload();
+  await expect(page.getByRole("heading", { name: "Runs" })).toBeVisible();
   await expect(assistant.getByText("No embedding model is set")).toBeVisible();
   await expect(selfJudged).toBeHidden();
 });

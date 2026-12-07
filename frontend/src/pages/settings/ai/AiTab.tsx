@@ -23,7 +23,7 @@ export default function AiTab({ paneState }: { paneState: AiPaneState }) {
   const panes = useAiPanes(core, paneState);
   return (
     <AiPageContext.Provider value={{ ...core, ...panes }}>
-      <div className="flex max-w-md rounded-lg border border-ink-700 bg-ink-900 p-0.5">
+      <div className="flex max-w-lg rounded-lg border border-ink-700 bg-ink-900 p-0.5">
         {PANES.map((pane) => {
           const active = aiPane === pane.id;
           return (
@@ -37,8 +37,8 @@ export default function AiTab({ paneState }: { paneState: AiPaneState }) {
               }}
               className={
                 active
-                  ? "flex-1 rounded-md bg-accent/15 px-3 py-1.5 text-sm font-medium text-accent"
-                  : "flex-1 rounded-md px-3 py-1.5 text-sm font-medium text-gray-400 hover:text-gray-200"
+                  ? "flex-1 rounded-md bg-accent/15 px-3 py-1.5 text-sm font-medium text-accent sm:whitespace-nowrap"
+                  : "flex-1 rounded-md px-3 py-1.5 text-sm font-medium text-gray-400 hover:text-gray-200 sm:whitespace-nowrap"
               }
             >
               {pane.label}

@@ -4,6 +4,7 @@ import {
   headline,
   jobsOf,
   judgeMissing,
+  modelsOf,
   needsClip,
   overall,
   rankText,
@@ -110,6 +111,14 @@ describe("model test report", () => {
     expect(needsClip("short")).toBe(false);
     expect(needsClip(Array(13).fill("line").join("\n"))).toBe(true);
     expect(needsClip("word ".repeat(400))).toBe(true);
+  });
+});
+
+describe("a report's models", () => {
+  it("are the report's own, else the run's", () => {
+    expect(modelsOf({ models: ["b", 3, "a"] }, ["x"])).toEqual(["b", "a"]);
+    expect(modelsOf({}, ["x"])).toEqual(["x"]);
+    expect(modelsOf({ models: [] }, ["x"])).toEqual(["x"]);
   });
 });
 

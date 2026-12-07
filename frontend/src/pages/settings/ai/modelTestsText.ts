@@ -15,6 +15,9 @@ export const SETTINGS: ModelTestSetting[] = [
 /** Models a run may compare. */
 export const MAX_MODELS = 4;
 
+/** Videos a test set is written from unless Advanced says otherwise. */
+export const SAMPLE_DEFAULT = 30;
+
 export const KIND_LABEL: Record<ModelTestRun["kind"], string> = {
   test_set: "Test set",
   embedding: "Embedding",
