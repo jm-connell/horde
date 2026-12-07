@@ -66,6 +66,26 @@ export function costRange(lines: Priced[]): string {
   return unpriced ? `${range} (${unpriced} without a price)` : range;
 }
 
+/** What a run cost, beside what it was estimated to: no estimate means its
+ *  provider publishes no prices, and then a cost of 0 is not known to be 0. */
+export function runCost(
+  run: Pick<ModelTestRun, "cost_usd" | "estimate_low_usd" | "estimate_high_usd">
+): string {
+  const spent = run.cost_usd > 0 ? formatUsdCost(run.cost_usd) : "";
+  if (run.estimate_high_usd == null) {
+    return spent ? `cost ${spent}` : "cost not reported by this provider";
+  }
+  if (run.estimate_high_usd === 0 && !spent) return "free";
+  const estimated = costRange([
+    {
+      low_usd: run.estimate_low_usd ?? null,
+      high_usd: run.estimate_high_usd,
+      reason: null,
+    },
+  ]);
+  return `cost ${spent || "$0"} (estimated ${estimated})`;
+}
+
 /** "summary 3/12" while a job runs. */
 export function progressText(run: ModelTestRun): string {
   if (run.status !== "running") return "";

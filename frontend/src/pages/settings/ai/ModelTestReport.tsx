@@ -32,7 +32,7 @@ import {
   type Job,
   type Rec,
 } from "./modelTestReport";
-import { KIND_LABEL, costRange, progressText } from "./modelTestsText";
+import { KIND_LABEL, progressText, runCost } from "./modelTestsText";
 
 /** The model setting each run tests, as Settings saves it. */
 const SAVE_FIELD: Record<
@@ -174,18 +174,7 @@ function RunHeader({ run, report }: { run: ModelTestRun; report: Rec | null }) {
         {KIND_LABEL[run.kind]} run
       </h2>
       <p className="text-xs text-muted">
-        {new Date(run.created_at).toLocaleString()} · cost{" "}
-        <span className="text-gray-200">
-          {formatUsdCost(run.cost_usd) || "$0"}
-        </span>
-        {run.estimate_high_usd != null &&
-          ` (estimated ${costRange([
-            {
-              low_usd: run.estimate_low_usd ?? null,
-              high_usd: run.estimate_high_usd,
-              reason: null,
-            },
-          ])})`}
+        {new Date(run.created_at).toLocaleString()} · {runCost(run)}
         {writer && ` · scored against the test set written by ${writer}`}
       </p>
       {run.judge_model && (

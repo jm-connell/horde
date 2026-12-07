@@ -61,17 +61,26 @@ def _wake() -> None:
     current().model_tests.wake.set()
 
 
+def _kept(estimate: RunEstimate | None) -> tuple[float | None, float | None]:
+    """The estimate a job keeps (low, high): none when no line has a price,
+    since a 0 would read as free."""
+    if estimate is None or all(line.low_usd is None for line in estimate.lines):
+        return None, None
+    return estimate.low_usd, estimate.high_usd
+
+
 def queue_test_set(
     session: Session, *, writer: str, sample_size: int, estimate: RunEstimate | None
 ) -> ModelTestRun:
     """Queue writing a test set; the sample is picked when it starts."""
+    low, high = _kept(estimate)
     row = ModelTestRun(
         kind=ModelTestKind.test_set,
         models=json.dumps([writer]),
         writer_model=writer,
         sample_size=sample_size,
-        estimate_low_usd=estimate.low_usd if estimate else None,
-        estimate_high_usd=estimate.high_usd if estimate else None,
+        estimate_low_usd=low,
+        estimate_high_usd=high,
     )
     session.add(row)
     session.commit()
@@ -93,8 +102,8 @@ def queue_runs(
             kind=kind,
             models=json.dumps(models),
             judge_model=judge if kind == ModelTestKind.assistant else None,
-            estimate_low_usd=estimate.low_usd if estimate else None,
-            estimate_high_usd=estimate.high_usd if estimate else None,
+            estimate_low_usd=_kept(estimate)[0],
+            estimate_high_usd=_kept(estimate)[1],
         )
         for kind, models, estimate in choices
     ]

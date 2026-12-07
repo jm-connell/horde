@@ -38,6 +38,7 @@ import {
   SETTING_TEXT,
   costRange,
   progressText,
+  runCost,
   providerHost,
   startingModels,
 } from "./modelTestsText";
@@ -197,7 +198,7 @@ function TestSetSection({
               <span className="font-mono text-xs">{summary.writer_model}</span>
               <span className="text-muted">
                 {" "}
-                · {formatUsdCost(summary.cost_usd) || "$0"}
+                {summary.cost_usd > 0 && `· ${formatUsdCost(summary.cost_usd)}`}
                 {summary.dropped
                   ? ` · ${summary.dropped} ${summary.dropped === 1 ? "key" : "keys"} dropped`
                   : ""}
@@ -598,16 +599,7 @@ function RunsSection({
                   {run.models.join(", ")}
                 </p>
                 <p className="text-xs text-muted">
-                  {new Date(run.created_at).toLocaleString()} · cost{" "}
-                  {formatUsdCost(run.cost_usd) || "$0"}
-                  {run.estimate_high_usd != null &&
-                    ` (estimated ${costRange([
-                      {
-                        low_usd: run.estimate_low_usd ?? null,
-                        high_usd: run.estimate_high_usd,
-                        reason: null,
-                      },
-                    ])})`}
+                  {new Date(run.created_at).toLocaleString()} · {runCost(run)}
                 </p>
                 {run.error && (
                   <p className="text-xs break-words text-danger">{run.error}</p>

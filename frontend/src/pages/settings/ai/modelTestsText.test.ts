@@ -4,10 +4,29 @@ import {
   costRange,
   progressText,
   providerHost,
+  runCost,
   startingModels,
 } from "./modelTestsText";
 
 describe("model tests text", () => {
+  it("says what a run cost against its estimate", () => {
+    const run = (cost: number, low: number | null, high: number | null) =>
+      runCost({
+        cost_usd: cost,
+        estimate_low_usd: low,
+        estimate_high_usd: high,
+      });
+    expect(run(0.0019, 0.001, 0.004)).toBe(
+      "cost $0.0019 (estimated about $0.0010, up to $0.0040)"
+    );
+    // Ollama: every line is free.
+    expect(run(0, 0, 0)).toBe("free");
+    // A provider that publishes no prices and reports no cost: not "$0".
+    expect(run(0, null, null)).toBe("cost not reported by this provider");
+    // Prices could not be read when it was queued, but the cost came back.
+    expect(run(0.02, null, null)).toBe("cost $0.020");
+  });
+
   it("starts each setting from the model in use and the recommended one", () => {
     const models = startingModels({
       writer: "w",

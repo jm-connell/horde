@@ -302,6 +302,20 @@ def test_a_model_the_provider_does_not_list_is_refused(
     assert _runs(session) == []
 
 
+def test_a_run_without_any_price_stores_no_estimate(
+    client: Any, session: Session, serve_ai: Any
+) -> None:
+    # A provider that publishes no prices: a stored 0 would read as "free".
+    app_settings.save({"ai": {"base_url": "http://llm.lan:8000/v1", "api_key": "k"}})
+    serve_ai(lambda request: httpx.Response(404))
+    _test_set()
+    response = client.post("/api/model-tests/runs", json={"runs": [BACKGROUND]})
+    assert response.status_code == 200, response.text
+    (item,) = response.json()["items"]
+    assert item["estimate_low_usd"] is None
+    assert item["estimate_high_usd"] is None
+
+
 def test_overview_has_the_test_set_the_defaults_and_the_runs(
     client: Any, session: Session, openrouter: None
 ) -> None:
