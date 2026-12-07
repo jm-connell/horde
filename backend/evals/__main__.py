@@ -321,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         sub.add_argument(
             "--judge-models",
-            help="models to test as the judge of Ask answers, comma separated",
+            help="models to test as the judge of the Assistant's answers, comma separated",
         )
         sub.add_argument(
             "--tasks",
@@ -336,12 +336,12 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument(
             "--judge-model",
             metavar="MODEL",
-            help=f"the model that grades Ask answers (default {judge.MODEL})",
+            help=f"the model that grades the Assistant's answers (default {judge.MODEL})",
         )
         sub.add_argument(
             "--no-judge",
             action="store_true",
-            help="do not grade Ask answers: they get no score",
+            help="do not grade the Assistant's answers: they get no score",
         )
         sub.add_argument(
             "--base-url",

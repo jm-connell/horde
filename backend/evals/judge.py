@@ -1,6 +1,6 @@
-"""A model that grades Ask answers by what they mean.
+"""A model that grades the Assistant's answers by what they mean.
 
-An answer can be right in words its key never thought of, so no wording
+An answer can be good in words its key never thought of, so no wording
 check grades one: a second model reads the question, its answer key, the
 excerpts and the answer, and returns a verdict (right, partly or wrong:
 ``metrics.POINTS`` is what each is worth). What else it measures is standard

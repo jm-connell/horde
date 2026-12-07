@@ -1,6 +1,6 @@
 # 0050: Every AI feature is evaluated, and Ask answers are also graded by a checked judge
 
-Status: Accepted
+Status: Accepted; the two graders are superseded by [0054](0054-the-judge-alone-scores-the-assistants-answers.md), where the judge alone scores
 
 ## Context
 

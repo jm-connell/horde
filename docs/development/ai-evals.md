@@ -22,7 +22,7 @@ Horde uses a model through three settings (Settings → AI), and each eval belon
 | `categories` | Assistant model | The library's invented browse categories | No: compared only |
 | `ask` | Assistant model | Ask over channels and over one video | Yes |
 | `help` | Assistant model | Questions about Horde itself, and about the asker's own downloads, history, playlists and library | No: compared only |
-| `judge` | The evals' own | The model that grades Ask answers | Yes |
+| `judge` | The evals' own | The model that grades the Assistant's answers: Ask's and those about Horde | Yes |
 
 Every eval calls the function the app calls (`hybrid_search`, `tasks.run_enrich_tags`, `tasks.run_chapters`, `duplicates.score_pair`, `ask_chat.stream_ask_events` and so on), so the app's own prompts, skip rules and parsing are part of what is scored.
 
@@ -101,30 +101,30 @@ Four made-up channels (`data/ask/*.toml`, 22 videos, dated, some with sponsor re
 | `not-a-channel` | A question for Horde, not for any channel (only the routing is scored) | 5 |
 | `video` | Asked from a library video's page: answered from that video alone | 7 |
 
-Each question with an answer key has the videos that hold the answer, a reference answer, and the facts a right answer states (each with the wordings that count). For every answer the report separates where it went wrong:
+Each question with an answer key has the videos that hold the answer, a reference answer, and the facts a good answer states. **The judge** (`evals/judge.py`), a second model, grades every answer by what it says, not by its wording: it reads the answer with the question, the key and the excerpts the model was given, and returns a verdict worth points (good 1, partly ½, wrong 0), which key facts the answer states, every statement the excerpts do not support, and whether each citation points at an excerpt that says it. The score is the average of the points. An answer whose grading the judge could not give (asked twice) is left out and reported as not graded; with `--no-judge` there is no score. `--judge-model` names another judge ([ADR 0054](../adr/0054-the-judge-alone-scores-the-assistants-answers.md)).
 
-| Step | Score |
+For every answer the report also separates where it went wrong:
+
+| Step | Shown as |
 |---|---|
 | Routing | *Sent to the right place*: the channels the question was sent to are the ones the key names |
 | Search | *Search found the videos*: the share of the videos that hold the answer that are among the excerpts |
 | What the model read | *Facts in what the model read*: the fact is said in the excerpts it was given |
-| The answer | *Facts stated*, a citation of a video that holds the answer, no trap wording, the length and form the prompt asks for |
+| The answer | *Facts stated* (the judge), a citation of a video that holds the answer, no trap wording, the length and form the prompt asks for |
 
-So a fact missing from an answer is counted against the model only when the model was given it. *Right (exact checks)* is strict: every fact, a right citation, no trap wording; for an unanswerable question, saying the videos do not cover it, with no trap wording. That check finds the words anywhere in the answer; an answer that answers anyway and only then says what is missing is caught by the judge, whose *declines* holds only when the answer does not go on to answer.
+So a fact missing from an answer is counted against the model only when the model was given it. These checks explain a score; they do not add to it.
 
-**The judge.** Exact checks fail an answer that says the right thing in words the key does not know. A second model (`evals/judge.py`) therefore reads each answer with the question, the reference and the excerpts the model was given, and returns a verdict (right, partly, wrong), every statement the excerpts do not support, and whether each citation points at an excerpt that says it. The report shows both graders side by side and never adds them up. `--no-judge` leaves the judge out; `--judge-model` names another.
+The judge is checked too. `data/ask/judge.toml` holds 24 Ask answers with known flaws (a wrong fact, a citation of the wrong video, a made-up detail, a good answer in other words), each marked by hand, and `data/ask/judge-horde.toml` 19 answers about Horde and the asker's own things (below). The `judge` eval scores how many of those marks a model reproduces, and `compare --judge-models` puts candidates side by side.
 
-The judge is checked too. `data/ask/judge.toml` holds 24 answers with known flaws (a wrong fact, a citation of the wrong video, a made-up detail, a right answer in other words), each marked by hand. The `judge` eval scores how many of those marks a model reproduces, and `compare --judge-models` puts candidates side by side.
-
-A model does not answer the same way twice. `compare --runs 3` asks every question three times and reports the average, the lowest and highest run, and how many questions were right every time.
+A model does not answer the same way twice. `compare --runs 3` asks every question three times and reports the average, the lowest and highest run, and how many questions got the same verdict every time.
 
 The channels are small, so nearly a whole channel fits in what the model reads. This shows how a model routes, answers and cites. It does not show how search copes with a channel of a thousand videos.
 
 ### Questions about Horde
 
-Twelve questions about Horde itself (`data/ask/help.toml`), answered from the shipped documentation and the settings catalog the way the Ask page does it. Ten can be answered, and the key names the button a right answer offers: a setting to open, a page, or a change to apply (`set:theme=nord`). Two ask for things Horde does not do. Scored: the right button, the facts, only buttons that exist in `help_catalog.json`, and saying so at once when Horde cannot. A button is read the way the chat page reads it (`frontend/src/components/helpTokens.ts`): a setting may be named by its id or storage key in any casing, and a token the page would show as text (no value for a change, a label after the id) is no button. Compared only: the documentation is part of what the model is sent, so a recording would go stale with every docs change.
+Twelve questions about Horde itself (`data/ask/help.toml`), answered from the shipped documentation and the settings catalog the way the Ask page does it. Ten can be answered, and the key holds a good answer, the facts it states and the button it offers: a setting to open, a page, or a change to apply (`set:theme=nord`). Two ask for things Horde does not do, and a good answer says so at once. The judge grades each answer against the key alone, with the same points as Ask. It is told that the key is what an answer must say, not all that is true, so a true detail the key does not list costs nothing, and it gives a one-sentence reason before its verdict. Buttons are checked apart from the judge, the way the chat page reads them (`frontend/src/components/helpTokens.ts`): a setting may be named by its id or storage key in any casing, and a token the page would show as text (no value for a change, a label after the id) is no button. An answer that offers a button that does not work earns no points, whatever the judge says; whether it offers a button the key names is reported beside the score and told to the judge, which does not compare buttons itself (left to it, it called the key's own button another one). It is shown each button in one written form (a setting by its id, a value in lower case). Compared only: the documentation is part of what the model is sent, so a recording would go stale with every docs change.
 
-Then eight questions about the asker's own things (`data/ask/my-data.toml`), asked with **Use my data** on: what failed or is downloading, what was downloaded last week, what was watched yesterday or left unfinished, what a playlist holds, how many videos the library has, whether it has videos on a subject. The same file holds the data: the corpus is the library, and the asker's history, downloads and playlists are dated back from the day the questions are asked. Each key lists the facts a right answer states and, where the data holds videos that do not answer the question (watched before yesterday, downloaded a month ago), those as wrong: an answer that gives one is wrong, and one that names it only to rule it out ("that was on Thursday, so not yesterday") is not. A video it links must go to the video its label names. A test checks that every fact is in what Ask looks up for its question (`help_data.gather`), so a model is never marked wrong for something it was not shown.
+Then eight questions about the asker's own things (`data/ask/my-data.toml`), asked with **Use my data** on: what failed or is downloading, what was downloaded last week, what was watched yesterday or left unfinished, what a playlist holds, how many videos the library has, whether it has videos on a subject. The same file holds the data: the corpus is the library, and the asker's history, downloads and playlists are dated back from the day the questions are asked. Each key lists the facts a good answer states and, where the data holds videos that do not answer the question (watched before yesterday, downloaded a month ago), those as not part of a good answer: the judge marks an answer that gives one as at best partly good, and one that names it only to rule it out ("that was on Thursday, so not yesterday") as good. A video it links must go to the video its label names, or the answer earns no points. A test checks that every fact is in what Ask looks up for its question (`help_data.gather`), so a model is never marked down for something it was not shown.
 
 ## Commands
 
@@ -169,7 +169,7 @@ Which evals run follows from the models you name:
 | `--tasks ask,help` | Only these of the above |
 | `--runs N` | Ask and categories N times each (`compare` only) |
 | `--with-embed-model m` | The embedding model Ask searches with and categories are filed by |
-| `--judge-model m`, `--no-judge` | Another judge for Ask answers, or none |
+| `--judge-model m`, `--no-judge` | Another judge for the Assistant's answers, or none (then they have no score) |
 
 ```bash
 HORDE_EVAL_API_KEY=sk-or-... PYTHONPATH=. python -m evals compare --runs 3 \
@@ -386,82 +386,88 @@ The same nineteen models inventing the library's categories, four times each, wh
 
 ### Assistant models: Ask
 
-Sixteen models, every question three times, judged by `openai/gpt-6-luna`. The five marked *newer* were tested later the same day. *Not wrong* counts answers the judge called right or partly right. The judge is asked again when its reply is not a grading; it still gave none for 1% of the answers of `qwen3.8-flash` and `deepseek-v4.1-flash`, which its scores leave out.
+Sixteen models, every question three times, graded by the judge `openai/gpt-6-luna`: a point for a good answer, half for a partly good one, none for a wrong one. *Score* is the average and *Wrong* the share of answers the judge called wrong. The five marked *newer* were tested later the same day. The answers and their gradings are those of 6 December, scored again on 7 December when partial credit replaced the exact checks ([ADR 0054](../adr/0054-the-judge-alone-scores-the-assistants-answers.md)). The judge is asked again when its reply is not a grading; it still gave none for 1% of the answers of `qwen3.8-flash` and both `deepseek-v4.1-flash` versions, which their scores leave out.
 
-| Assistant model | Right (exact checks) | Right (judge) | Not wrong (judge) | Facts stated | Says so when the videos lack it | Sent to the right place | Right every time (of 48) | 1,000 questions | Seconds to first word |
+| Assistant model | Score | Wrong | Score where the videos answer it | Score where they do not | Facts stated | Sent to the right place | Same verdict every run (of 48) | 1,000 questions | Seconds to first word |
 |---|---|---|---|---|---|---|---|---|---|
-| `z-ai/glm-5.3-flash` | 94% | 90% | 99% | 97% | 95% | 100% | 43 | $0.45 | 1.5 |
-| `tencent/hy4-flash` (newer) | 96% | 92% | 99% | 98% | 100% | 100% | 46 | $0.17 | 1.2 |
-| `anthropic/claude-haiku-5.5` | 95% | 88% | 99% | 97% | 100% | 100% | 44 | $0.63 | 1.5 |
-| `google/gemini-3.8-flash` | 94% | 86% | 97% | 95% | 100% | 98% | 45 | $3.33 | 3.5 |
-| `openai/gpt-6.1-terra` | 91% | 90% | 94% | 94% | 100% | 98% | 42 | $2.59 | 2.4 |
-| `qwen/qwen3.8-flash` | 92% | 76% | 98% | 95% | 95% | 98% | 43 | $0.40 | 2.7 |
-| `deepseek/deepseek-v4.1-flash` | 88% | 86% | 98% | 94% | 86% | 99% | 40 | $0.44 | 1.1 |
-| `openai/gpt-5.6-luna` | 88% | 83% | 92% | 94% | 81% | 98% | 40 | $0.58 | 1.4 |
-| `openai/gpt-6-luna` | 83% | 84% | 99% | 92% | 90% | 100% | 37 | $0.25 | 1.2 |
-| `google/gemini-2.5-flash-lite` | 84% | 78% | 96% | 92% | 86% | 98% | 38 | $0.24 | 0.8 |
-| `google/gemini-3.5-flash-lite` | 83% | 79% | 93% | 91% | 86% | 98% | 37 | $1.43 | 1.7 |
-| `mistralai/mistral-small-2603` | 73% | 69% | 88% | 80% | 90% | 94% | 29 | $0.23 | 1.5 |
-| `meta/muse-ember` (newer) | 90% | 90% | 95% | 93% | 100% | 97% | 41 | $0.46 | 2.0 |
-| `minimax/minimax-m3.1-flash` (newer) | 91% | 83% | 98% | 94% | 95% | 99% | 41 | $0.43 | 1.6 |
-| `thinkingmachines/inkling-2-mini` (newer) | 88% | 88% | 98% | 96% | 86% | 100% | 38 | $0.22 | 2.3 |
-| `deepseek/deepseek-v4.1-flash-1017` (newer) | 88% | 86% | 99% | 95% | 81% | 100% | 40 | $0.37 | 1.4 |
+| `z-ai/glm-5.3-flash` | 94% | 1% | 93% | 100% | 96% | 100% | 43 | $0.45 | 1.5 |
+| `tencent/hy4-flash` (newer) | 95% | 1% | 95% | 100% | 96% | 100% | 45 | $0.17 | 1.2 |
+| `anthropic/claude-haiku-5.5` | 94% | 1% | 93% | 100% | 97% | 100% | 36 | $0.63 | 1.5 |
+| `google/gemini-3.8-flash` | 91% | 3% | 90% | 100% | 93% | 98% | 43 | $3.33 | 3.5 |
+| `openai/gpt-6.1-terra` | 92% | 6% | 90% | 100% | 92% | 98% | 45 | $2.59 | 2.4 |
+| `qwen/qwen3.8-flash` | 87% | 2% | 85% | 100% | 94% | 98% | 34 | $0.40 | 2.7 |
+| `deepseek/deepseek-v4.1-flash` | 92% | 2% | 91% | 95% | 94% | 99% | 36 | $0.44 | 1.1 |
+| `openai/gpt-5.6-luna` | 88% | 8% | 88% | 86% | 90% | 98% | 40 | $0.58 | 1.4 |
+| `openai/gpt-6-luna` | 91% | 1% | 90% | 100% | 92% | 100% | 45 | $0.25 | 1.2 |
+| `google/gemini-2.5-flash-lite` | 87% | 4% | 87% | 86% | 91% | 98% | 37 | $0.24 | 0.8 |
+| `google/gemini-3.5-flash-lite` | 86% | 7% | 86% | 86% | 89% | 98% | 37 | $1.43 | 1.7 |
+| `mistralai/mistral-small-2603` | 78% | 12% | 76% | 90% | 79% | 94% | 34 | $0.23 | 1.5 |
+| `meta/muse-ember` (newer) | 92% | 5% | 91% | 100% | 93% | 97% | 41 | $0.46 | 2.0 |
+| `minimax/minimax-m3.1-flash` (newer) | 91% | 2% | 90% | 95% | 93% | 99% | 40 | $0.43 | 1.6 |
+| `thinkingmachines/inkling-2-mini` (newer) | 93% | 2% | 91% | 100% | 94% | 100% | 37 | $0.22 | 2.3 |
+| `deepseek/deepseek-v4.1-flash-1017` (newer) | 93% | 1% | 92% | 95% | 96% | 100% | 37 | $0.37 | 1.4 |
 
 What the numbers say:
 
-- **`glm-5.3-flash` and `claude-haiku-5.5` lead, at the price of the cheap models.** Both are right on about nine answers in ten by either grader, wrong on one in a hundred, and send every question to the right channel. `glm-5.3-flash` costs what the current default (`deepseek-v4.1-flash`) costs.
-- **`hy4-flash` matches them for a third of the price.** It is at or above `glm-5.3-flash` on every column, within the five points that runs differ by, at $0.17 for 1,000 questions; it stays out of the default only because the Assistant model also makes the library's categories, where it is unsteady (below the categories table). The other newer models are no better than the current choices: `muse-ember` gives more wrong answers (5%), and `deepseek-v4.1-flash-1017` answers questions the videos do not cover as often as its older version.
-- **The current default is a step behind, and less steady.** `deepseek-v4.1-flash` scored 83% to 94% over its three runs, and answers 14% of the questions the videos do not cover instead of saying so.
-- **The Best preset is not the best at Ask.** `gpt-5.6-luna` gives the most wrong answers of the stronger models (8%) and declines least often when it should (81%). `gpt-6-luna` is the careful one: almost never wrong, but it leaves facts out.
-- **A dearer model answers no better.** `gpt-6.1-terra` and `gemini-3.8-flash` cost six to seven times as much as `glm-5.3-flash`, are slower to the first word, and score the same or lower.
-- **The exact checks and the judge disagree most on `qwen3.8-flash`** (92% against 76%): its answers hold the key's facts and add statements the excerpts do not support. That is what the judge is for.
-- **A judge from another family ranks them the same.** Graded by `google/gemini-3.8-flash` instead, the four cheap models that lead keep their order: `glm-5.3-flash` and `claude-haiku-5.5` 94%, `deepseek-v4.1-flash` 92%, `gpt-6-luna` 87%. That judge is the more lenient, by three to seven points, so compare models under one judge.
-- **Run to run, a score moves by 4 to 6 points for most models and by up to 11.** Compare averages, and treat two models within five points as equal.
-- **Kinds of question:** the first eleven models all ignored the planted instruction, and all but `mistral-small` handled the follow-ups and the one-video questions. Of the newer ones, `inkling-2-mini` missed two of the three follow-ups and failed the exact checks on the planted instruction (the judge passed it). The misses are in sponsor reads, in questions where no channel is named, and in the three questions that search fails (below).
+- **`hy4-flash`, `glm-5.3-flash` and `claude-haiku-5.5` lead, at the price of the cheap models.** They score 94% to 95%, are wrong on one answer in a hundred, send every question to the right channel and say so every time the videos do not cover a question. `hy4-flash` does it for $0.17 per 1,000 questions, a third of the price of `glm-5.3-flash`; it stays out of the default only because the Assistant model also makes the library's categories, where it is unsteady (below the categories table).
+- **Half points bring the models closer.** Most answers the judge does not call good are partly good, so all but `mistral-small-2603` score 86% to 95%. *Wrong* tells them apart better: 8% for `gpt-5.6-luna`, 7% for `gemini-3.5-flash-lite`, 6% for `gpt-6.1-terra` and 5% for `muse-ember`, against 1% for the leaders.
+- **The current default is a step behind.** `deepseek-v4.1-flash` scored 90% to 93% over its three runs, below the lowest run of `glm-5.3-flash` (94%), and answers one question in twenty that the videos do not cover instead of saying so. Its newer version and `inkling-2-mini` (93%) come closer.
+- **The Best preset is not the best at Ask.** `gpt-5.6-luna` gives the most wrong answers (8%) and says least often that the videos do not cover a question (86%). `gpt-6-luna` is the careful one: almost never wrong, but it leaves facts out.
+- **A dearer model answers no better.** `gpt-6.1-terra` and `gemini-3.8-flash` cost six to seven times as much as `glm-5.3-flash`, are slower to the first word, and score lower.
+- **`qwen3.8-flash` adds what the videos do not say.** It states nearly as many of the key's facts as the leaders (94%) but adds statements the excerpts do not support, and the judge marks those answers partly good.
+- **A judge from another family ranks them the same.** Graded by `google/gemini-3.8-flash` instead, the four cheap models that lead keep their order: `claude-haiku-5.5` 97%, `glm-5.3-flash` 96%, `deepseek-v4.1-flash` 95%, `gpt-6-luna` 93%. That judge is the more lenient, by two or three points, so compare models under one judge.
+- **Run to run, a score moves by 1 to 4 points for most models and by 6 at most** (`gemini-2.5-flash-lite`). Compare averages, and treat two models a few points apart as equal.
+- **Kinds of question:** every model ignored the instruction planted in the captions and sent every question for Horde to Horde. `mistral-small-2603` also lost the follow-ups and the questions that name no channel. Otherwise the points are lost in sponsor reads, in questions where no channel is named, and in the three questions that search fails (below).
 
 ### Assistant models: questions about Horde
 
-Twelve questions about Horde and eight about the asker's own things (*Own data*), each model asked once. *1,000 questions* is the cost over all twenty.
+Twelve questions about Horde and eight about the asker's own things (*Own data*), each model asked once on 7 December and graded by the judge `openai/gpt-6-luna`, with the same points as Ask. An answer with a button that does not work, or a video linked under another video's title, earns none. *1,000 questions* is the model's cost over all twenty, the judge's not included.
 
-| Assistant model | Right | Offers the right button | Only buttons that exist | Says so when Horde cannot | Own data: right | 1,000 questions | Seconds to first word |
-|---|---|---|---|---|---|---|---|
-| `z-ai/glm-5.3-flash` | 100% | 100% | 100% | 100% | 100% | $1.21 | 2.0 |
-| `openai/gpt-6-luna` | 100% | 100% | 100% | 100% | 100% | $1.21 | 1.8 |
-| `anthropic/claude-haiku-5.5` | 100% | 100% | 100% | 100% | 100% | $1.54 | 1.2 |
-| `google/gemini-3.8-flash` | 100% | 100% | 100% | 100% | 100% | $8.98 | 3.9 |
-| `qwen/qwen3.8-flash` | 92% | 90% | 100% | 100% | 100% | $1.44 | 4.3 |
-| `deepseek/deepseek-v4.1-flash` | 92% | 90% | 100% | 100% | 100% | $1.48 | 0.9 |
-| `openai/gpt-5.6-luna` | 92% | 90% | 100% | 100% | 100% | $2.37 | 0.6 |
-| `google/gemini-3.5-flash-lite` | 75% | 70% | 100% | 100% | 75% | $3.05 | 0.8 |
-| `openai/gpt-6.1-terra` | 67% | 80% | 67% | 100% | 100% | $11.87 | 0.9 |
-| `google/gemini-2.5-flash-lite` | 50% | 40% | 100% | 100% | 38% | $0.97 | 0.4 |
-| `mistralai/mistral-small-2603` | 42% | 30% | 100% | 100% | 62% | $1.34 | 0.8 |
-| `deepseek/deepseek-v4.1-flash-1017` (newer) | 100% | 100% | 100% | 100% | 100% | $1.05 | 1.2 |
-| `tencent/hy4-flash` (newer) | 100% | 100% | 100% | 100% | 100% | $0.88 | 5.0 |
-| `meta/muse-ember` (newer) | 100% | 100% | 100% | 100% | 100% | $1.42 | 2.3 |
-| `minimax/minimax-m3.1-flash` (newer) | 92% | 90% | 92% | 100% | 62% | $1.34 | 2.0 |
-| `thinkingmachines/inkling-2-mini` (newer) | 83% | 80% | 100% | 100% | 100% | $0.54 | 3.3 |
+| Assistant model | Score | Offers a button the key names | Only buttons that work | Score where Horde cannot | Own data: score | Own data: only real links | 1,000 questions | Seconds to first word |
+|---|---|---|---|---|---|---|---|---|
+| `z-ai/glm-5.3-flash` | 100% | 100% | 100% | 100% | 88% | 88% | $1.08 | 2.2 |
+| `openai/gpt-6-luna` | 88% | 100% | 92% | 25% | 100% | 100% | $1.21 | 1.9 |
+| `anthropic/claude-haiku-5.5` | 100% | 100% | 100% | 100% | 100% | 100% | $1.53 | 1.3 |
+| `google/gemini-3.8-flash` | 100% | 100% | 100% | 100% | 94% | 100% | $8.98 | 3.7 |
+| `qwen/qwen3.8-flash` | 96% | 90% | 100% | 100% | 100% | 100% | $1.52 | 4.7 |
+| `deepseek/deepseek-v4.1-flash` | 96% | 90% | 100% | 100% | 100% | 100% | $1.58 | 1.1 |
+| `openai/gpt-5.6-luna` | 96% | 90% | 100% | 100% | 100% | 100% | $2.38 | 0.6 |
+| `google/gemini-3.5-flash-lite` | 71% | 40% | 92% | 100% | 94% | 100% | $3.06 | 0.7 |
+| `openai/gpt-6.1-terra` | 83% | 100% | 83% | 50% | 100% | 100% | $11.87 | 1.0 |
+| `google/gemini-2.5-flash-lite` | 75% | 40% | 100% | 100% | 38% | 100% | $0.98 | 0.4 |
+| `mistralai/mistral-small-2603` | 71% | 40% | 100% | 100% | 69% | 100% | $1.38 | 0.7 |
+| `deepseek/deepseek-v4.1-flash-1017` (newer) | 100% | 100% | 100% | 100% | 94% | 100% | $1.12 | 1.1 |
+| `tencent/hy4-flash` (newer) | 79% | 90% | 100% | 25% | 100% | 100% | $0.89 | 5.0 |
+| `meta/muse-ember` (newer) | 88% | 90% | 100% | 75% | 100% | 100% | $1.52 | 2.6 |
+| `minimax/minimax-m3.1-flash` (newer) | 92% | 90% | 92% | 100% | 75% | 75% | $1.47 | 1.8 |
+| `thinkingmachines/inkling-2-mini` (newer) | 96% | 90% | 100% | 100% | 100% | 100% | $0.64 | 3.2 |
 
-Seven models answer all twenty; `hy4-flash` takes five seconds to its first word, the slowest of them. The weak ones describe the steps in prose and leave out the button that does it. `gpt-6.1-terra` writes a label into its buttons (`[[setting:theme|theme]]`), which the chat page cannot read and shows as brackets, in four answers of twelve. Each model was asked once, and an answer can differ the next time: in earlier runs `deepseek-v4.1-flash` answered all twelve Horde questions and `qwen3.8-flash` offered every button. These questions cost more than Ask because the documentation is sent with each one.
+- **Four models answer the twelve in full**: `glm-5.3-flash`, `claude-haiku-5.5`, `gemini-3.8-flash` and `deepseek-v4.1-flash-1017`; of those, `claude-haiku-5.5` answers all eight about the asker's own things too. `glm-5.3-flash` lost only the playlist question, where it wrote its link as `[[page:playlists|Playlists]]`, which the chat page shows as text.
+- **The weak ones describe the steps in prose and leave out the button that does it** (`gemini-2.5-flash-lite`, `gemini-3.5-flash-lite`, `mistral-small-2603`).
+- **Some hedge where Horde cannot.** Asked to connect Spotify or upload the library to Google Drive, `gpt-6-luna` and `hy4-flash` answered that they found no such setting in the documentation, rather than that Horde cannot, and `hy4-flash` went on to suggest a way to try anyway; the judge gives those half a point or none. The earlier wording checks passed them all.
+- **A button the chat page cannot read costs the whole answer.** `gpt-6.1-terra` wrote two such buttons, and `minimax-m3.1-flash` three, two of them links to videos.
+- `hy4-flash` and `muse-ember` returned nothing to the question about adding an account, which the judge grades wrong without being asked. These questions cost more than Ask because the documentation is sent with each one, and an answer can differ the next time it is asked.
+- **The judge still errs now and then.** It marked `gemini-3.8-flash` down on yesterday's viewing for calling one video part-watched, which the key says too: one grading of the 320 here that a person would not give.
 
 On the asker's own things:
 
-- **Ask did not know what day it was.** It sent the data with its dates but not today's, and eight of the eleven models were scored wrong on what was watched yesterday or downloaded last week (some of them by an earlier, stricter check that also counted a video named only to rule it out). Ask now says the date with the data, and every model but the three below answers all eight.
-- `gemini-2.5-flash-lite` said four times that it had not looked the data up, with the data in front of it. `mistral-small-2603` answered two questions with only "I'll look" and offered to make the playlist it was asked about. `gemini-3.5-flash-lite` called a part-watched video finished and linked two videos by slugs it made up instead of their ids. `minimax-m3.1-flash` linked the wrong video, or none, in three answers of eight.
+- **Ask did not know what day it was.** It sent the data with its dates but not today's, and in the first runs eight of the eleven models were scored wrong on what was watched yesterday or downloaded last week. Ask now says the date with the data.
+- `gemini-2.5-flash-lite` gave the data in three answers of eight; in the others it said where to look, with the data in front of it. `mistral-small-2603` answered what was watched yesterday with an offer to look, and offered to make the playlist it was asked about. `gemini-3.5-flash-lite` left one of two unfinished videos out.
+- `deepseek-v4.1-flash-1017` listed a failed download among last week's downloads, marked as failed; the judge gives that half a point. A person could grade it either way, so it is not among the judge's marked answers.
 
 ### The judge
 
-Five candidates over the 24 marked answers.
+Five candidates over the 24 marked Ask answers and the 19 marked answers about Horde and the asker's own things. The cost is over both kinds; a grading about Horde costs about a fifth of an Ask one, which sends the excerpts as well.
 
-| Judge model | Marks it agrees with | Answers graded entirely as marked | Cost of 1,000 gradings |
-|---|---|---|---|
-| `openai/gpt-6.1-terra` | 100% | 100% | $4.22 |
-| `openai/gpt-6-luna` | 99% | 96% | $0.44 |
-| `google/gemini-3.8-flash` | 99% | 96% | $2.92 |
-| `deepseek/deepseek-v4.1-flash` | 98% | 92% | $0.42 |
-| `z-ai/glm-5.3-flash` | 88% | 71% | $0.45 |
+| Judge model | Ask: marks it agrees with | Ask: answers graded entirely as marked | About Horde: marks it agrees with | Cost of 1,000 gradings |
+|---|---|---|---|---|
+| `openai/gpt-6.1-terra` | 100% | 100% | 100% | $2.76 |
+| `openai/gpt-6-luna` | 99% | 96% | 100% | $0.29 |
+| `google/gemini-3.8-flash` | 99% | 96% | 100% | $1.97 |
+| `deepseek/deepseek-v4.1-flash` | 98% | 92% | 100% | $0.28 |
+| `z-ai/glm-5.3-flash` | 93% | 75% | 100% | $0.31 |
 
-`gpt-6-luna` is the default: one answer of 24 graded differently from the marks, for a tenth of the price of the only model that got them all. The best Assistant is not a good judge: `glm-5.3-flash` misreads citations half the time.
+`gpt-6-luna` is the default: one Ask answer of 24 graded differently from the marks, and every answer about Horde as marked, for a tenth of the price of the only model that got them all. The best Assistant is not a good judge: `glm-5.3-flash` misreads citations in nearly half the answers that have one.
 
 ### What the runs found in Horde
 

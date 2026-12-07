@@ -19,24 +19,28 @@ All notable changes to Horde are documented here. The format follows
   model's score and cost and a **Use** button. **Advanced** shows the test
   set, the writer, the judge and every run, and each run's full report has
   every model's score per job, its cost and time, and every answer side by
-  side.
+  side. The Assistant's answers are graded by a stronger model, the judge, on
+  what they say rather than their wording: a point for a good answer, half
+  for a partly good one, none for a wrong one.
 - **The quality of every AI feature is measured.** For contributors: a set of
   made-up videos, channels and questions with known answers
   (`backend/evals/`) is run through the real code for search, related videos,
   summaries, tags, chapters, the duplicate check, Recommended's searches,
   categories and Ask, including its answers about your own downloads,
-  history, playlists and library. The test suite fails when a result moves,
-  and `python -m evals compare` scores any embedding, chat or Assistant model
-  on the same set before you switch to it.
+  history, playlists and library. Every answer the Assistant model gives is
+  graded by a judge model that is itself checked against answers a person
+  marked. The test suite fails when a result moves, and
+  `python -m evals compare` scores any embedding, chat or Assistant model on
+  the same set before you switch to it.
 
 ### Changed
 
 - **On OpenRouter, Ask answers with `z-ai/glm-5.3-flash` by default.** While
   the background model is a preset (Budget, Best or the former Budget) and no
-  Assistant model is set, Ask now uses it: it was the best cheap model at Ask in
-  the new evals, right on nine answers in ten and wrong on one in a hundred,
-  for about what Budget costs. A background model you picked yourself still
-  answers Ask too.
+  Assistant model is set, Ask now uses it: it was among the best cheap models
+  at Ask in the new evals, scoring 94% as graded by a stronger model and wrong
+  on one answer in a hundred, for about what Budget costs. A background model
+  you picked yourself still answers Ask too.
 - **The library's AI categories are invented by the Assistant model.** It is
   one request per refresh over a sample of the whole library, and it must
   keep to a format: name 8 to 15 categories and point to the sample videos in
