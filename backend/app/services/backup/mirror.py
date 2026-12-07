@@ -3,7 +3,9 @@
 A scheduled backup in a video mode lists its files in the manifest and keeps them
 here instead of inside the zip, so each run copies only what changed. A mirror file
 is deleted only when no kept archive lists it, so restoring from any kept archive
-finds every file it expects, even after a video was renamed or deleted.
+finds every file it expects, even after a video was renamed or deleted. Horde marks
+the mirror it made (``MIRROR_MARKER``) and never writes to or prunes a ``media/``
+folder without that mark: it may be someone else's.
 """
 
 from __future__ import annotations
@@ -21,13 +23,57 @@ from .restore import MIRROR_DIR, inspect
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["ARCHIVE_GLOB", "list_archives", "prune", "sync_mirror"]
+__all__ = [
+    "ARCHIVE_GLOB",
+    "FOREIGN_MIRROR",
+    "MIRROR_MARKER",
+    "MirrorNotOwned",
+    "foreign_mirror",
+    "list_archives",
+    "prune",
+    "sync_mirror",
+]
 
 ARCHIVE_GLOB = "horde-backup-*.zip"
 PART_SUFFIX = ".part"
 _CHUNK = 1 << 20
 #: Network shares keep modification times to the second or coarser.
 _MTIME_SLACK_SEC = 2.0
+MIRROR_MARKER = ".horde-backup-mirror"
+FOREIGN_MIRROR = (
+    "This folder already has a media folder that Horde didn't make. Horde keeps "
+    "the video files of scheduled backups there and deletes the ones no backup "
+    "needs, so choose another folder."
+)
+
+
+class MirrorNotOwned(Exception):
+    """``media/`` beside the backups holds files Horde didn't put there."""
+
+    def __init__(self) -> None:
+        super().__init__(FOREIGN_MIRROR)
+
+
+def _owned(root: Path) -> bool:
+    return (root / MIRROR_MARKER).is_file()
+
+
+def foreign_mirror(root: Path) -> bool:
+    """True when ``root`` exists, holds something and lacks Horde's mark."""
+    if not root.is_dir():
+        return root.exists() or root.is_symlink()
+    return not _owned(root) and any(root.iterdir())
+
+
+def _claim(root: Path) -> None:
+    if _owned(root):
+        return
+    if foreign_mirror(root):
+        raise MirrorNotOwned
+    root.mkdir(parents=True, exist_ok=True)
+    (root / MIRROR_MARKER).write_text(
+        "Horde keeps the video files of its scheduled backups here.\n"
+    )
 
 
 def list_archives(folder: Path) -> list[Path]:
@@ -69,6 +115,8 @@ def sync_mirror(
     mirror copy. Returns how many were copied. A file that left the library since
     the archive listed it is skipped (its earlier copy, if any, stays)."""
     root = folder / MIRROR_DIR
+    if entries:
+        _claim(root)
     copied = 0
     for entry in entries:
         if stop.is_set():
@@ -125,15 +173,15 @@ def _remove_empty_dirs(root: Path) -> None:
 
 
 def prune(folder: Path, keep: int) -> list[Path]:
-    """Delete all but the newest ``keep`` backups, then every mirror file that no
-    kept backup lists. Returns the backups deleted."""
+    """Delete all but the newest ``keep`` backups, then every file in Horde's
+    mirror that no kept backup lists. Returns the backups deleted."""
     archives = list_archives(folder)
     removed = archives[:-keep] if keep > 0 else archives
     for old in removed:
         old.unlink(missing_ok=True)
     kept = archives[len(removed) :]
     root = folder / MIRROR_DIR
-    if not root.is_dir():
+    if not _owned(root):
         return removed
     wanted = _referenced(kept)
     if wanted is None:
@@ -143,7 +191,7 @@ def prune(folder: Path, keep: int) -> list[Path]:
         if path.is_dir() and not path.is_symlink():
             continue
         rel = path.relative_to(root).as_posix()
-        if rel not in wanted:
+        if rel != MIRROR_MARKER and rel not in wanted:
             path.unlink(missing_ok=True)
             dropped += 1
     _remove_empty_dirs(root)

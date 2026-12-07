@@ -9,7 +9,7 @@ import sqlite3
 import threading
 import time
 import zipfile
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -19,7 +19,7 @@ from sqlmodel import Session
 
 from app import main
 from app.models import Video
-from app.services import activity
+from app.services import activity, app_settings
 from app.services.backup import mirror, schedule
 from app.services.backup.archive import FORMAT_VERSION, Manifest, MediaEntry
 from app.services.backup.mirror import prune, sync_mirror
@@ -254,6 +254,74 @@ def test_a_kept_archive_that_cannot_be_read_stops_mirror_pruning(tmp_path):
     prune(folder, 2)
 
     assert (folder / "media/kept.mp4").exists()
+
+
+def test_prune_leaves_a_media_folder_horde_did_not_make(tmp_path):
+    folder = tmp_path / "nas"
+    (folder / "media/movies").mkdir(parents=True)
+    (folder / "media/movies/film.mkv").write_bytes(b"film")
+    _manifest_archive(folder, "horde-backup-20261001-040000.zip", [])
+
+    prune(folder, 7)
+
+    assert (folder / "media/movies/film.mkv").read_bytes() == b"film"
+
+
+def test_sync_mirror_refuses_a_media_folder_horde_did_not_make(tmp_path):
+    downloads = tmp_path / "downloads"
+    folder = tmp_path / "nas"
+    downloads.mkdir()
+    (downloads / "x.mp4").write_bytes(b"x")
+    (folder / "media/movies").mkdir(parents=True)
+    (folder / "media/movies/film.mkv").write_bytes(b"film")
+
+    with pytest.raises(mirror.MirrorNotOwned):
+        sync_mirror(folder, [MediaEntry("x.mp4", 1)], downloads, threading.Event())
+
+    assert not (folder / "media/x.mp4").exists()
+
+
+def test_a_folder_with_someone_elses_media_folder_is_refused(init_db, tmp_path):
+    paths = init_db["ctx"].paths
+    folder = tmp_path / "nas"
+    (folder / "media/movies").mkdir(parents=True)
+    (folder / "media/movies/film.mkv").write_bytes(b"film")
+
+    with pytest.raises(BackupDirError, match="media"):
+        schedule.check_dir(paths, str(folder))
+
+
+def test_a_folder_whose_media_folder_holds_horde_s_folders_is_refused(
+    init_db, tmp_path
+):
+    paths = init_db["ctx"].paths
+    srv = tmp_path / "srv"
+    # An empty library, so only the overlap (not foreign files) can refuse it.
+    (srv / "media").mkdir(parents=True)
+    library_is_media = replace(paths, downloads=srv / "media")
+    data_in_media = replace(paths, data=srv / "media/data")
+
+    with pytest.raises(BackupDirError, match="library"):
+        schedule.check_dir(library_is_media, str(srv))
+    with pytest.raises(BackupDirError, match="data folder"):
+        schedule.check_dir(data_in_media, str(srv))
+    assert not (srv / "media" / mirror.MIRROR_MARKER).exists()
+
+
+def test_a_run_rechecks_a_stored_folder_inside_the_library(init_db, add_video):
+    ctx = init_db["ctx"]
+    add_video(file_path="imports/a.mp4", write_file=True, file_bytes=b"A" * 10)
+    inside = init_db["downloads"] / "bk"
+    # Stored without the check, as a restored settings file would be.
+    app_settings.save(
+        {"backup": {**asdict(load_settings(ctx.paths)), "dir": str(inside)}}
+    )
+
+    result = run_backup(ctx, reason="manual", now=_at())
+
+    assert not result.ok
+    assert "library" in (result.error or "")
+    assert not inside.exists()
 
 
 def test_unwritable_dir_is_refused_with_a_reason(init_db, tmp_path):

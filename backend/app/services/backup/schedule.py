@@ -39,8 +39,16 @@ from .archive import (
     archive_name,
     write_archive,
 )
-from .mirror import ARCHIVE_GLOB, PART_SUFFIX, list_archives, prune, sync_mirror
-from .restore import prune_previous
+from .mirror import (
+    ARCHIVE_GLOB,
+    FOREIGN_MIRROR,
+    PART_SUFFIX,
+    foreign_mirror,
+    list_archives,
+    prune,
+    sync_mirror,
+)
+from .restore import MIRROR_DIR, prune_previous
 from .state import BackupRunResult, RunReason
 
 logger = logging.getLogger(__name__)
@@ -177,11 +185,26 @@ def check_dir(paths: Paths, folder: str) -> Path:
     if not path.is_absolute():
         raise BackupDirError("Use a full path to the folder, starting with /.")
     resolved = path.resolve()
-    if is_within(resolved, paths.downloads.resolve()):
+    downloads = paths.downloads.resolve()
+    if is_within(resolved, downloads):
         raise BackupDirError(
             "Choose a folder outside the library folder: Horde would import the "
             "backup's copies of your videos as new videos."
         )
+    # Horde deletes mirror files no backup lists: never where its own files live.
+    mirror_root = (resolved / MIRROR_DIR).resolve()
+    if is_within(downloads, mirror_root):
+        raise BackupDirError(
+            "Choose another folder: its media folder holds the library folder, and "
+            "Horde deletes files there that no backup needs."
+        )
+    if is_within(paths.data.resolve(), mirror_root):
+        raise BackupDirError(
+            "Choose another folder: its media folder holds Horde's data folder, "
+            "and Horde deletes files there that no backup needs."
+        )
+    if foreign_mirror(mirror_root):
+        raise BackupDirError(FOREIGN_MIRROR)
     try:
         resolved.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=resolved, prefix=".horde-write-test-"):
@@ -251,8 +274,9 @@ def _describe(exc: BaseException) -> str:
 def _write_backup(
     ctx: AppContext, settings: BackupSettings, when: datetime, stop: threading.Event
 ) -> Path:
-    folder = Path(settings.dir)
-    folder.mkdir(parents=True, exist_ok=True)
+    # Checked on every run, not only when saved: a restore brings the setting
+    # from another machine, whose folder may be inside this library.
+    folder = check_dir(ctx.paths, settings.dir)
     # A crash mid-run leaves a .part behind (possibly from an earlier day).
     for stale in folder.glob(ARCHIVE_GLOB + PART_SUFFIX):
         stale.unlink(missing_ok=True)
