@@ -88,6 +88,40 @@ verdict = "right"
 facts = [true, true]
 
 [[case]]
+id = "channels-with-how-this-server-is-set-up"
+question = "ask-which-channels"
+answer = """
+Channels are indexed in **Settings → Library → Channels Ask can answer from** ([[setting:ask-channels]]):
+
+1. Open **Settings**, **Library** tab, then **Channels Ask can answer from**.
+2. Press **Add channel** and look the channel up by link or `@handle` — indexing of its captions starts right away.
+3. Once listed, each channel has **Pause** / **Resume** and **Turn off** (which deletes everything indexed for it), plus **Index past live streams** for channels that have any.
+
+A few things happen on their own:
+
+- **Subscribing** to a channel (by hand or through a download) adds it here automatically. What a finished download does is up to **New channels from downloads** ([[setting:new-channel-subscribe]]) — yours is set to subscribe, so any download from a channel you don't yet follow will index it.
+- Each channel's own settings sheet has the same switch in its **Ask** section, and its own index limit there too (how many of its newest videos get indexed — 500 unless changed; see [[setting:ask-limit]]).
+- Once a channel is indexed, its words turn up in search (**Said in videos**) and Ask answers questions when you name the channel or ask from its page.
+
+Right now no channel is indexed on this server yet, so **Add channel** is where to start.
+"""
+verdict = "right"
+facts = []
+
+[[case]]
+id = "subtitles-both-buttons"
+question = "subtitles-bigger"
+answer = """
+**Settings → Playback → Subtitle size** ([[setting:subtitle-size]]): pick **Small**, **Medium** or **Large**. It's at the default, **Medium**, right now.
+
+You can also drag captions on the player itself to reposition them, but that only moves them — size is the setting above.
+
+Want me to set it to Large? [[set:subtitle-size=large]]
+"""
+verdict = "right"
+facts = []
+
+[[case]]
 id = "library-size-with-more"
 question = "my-library-size"
 answer = "65 videos, from 29 channels. Together they take almost no space yet."

@@ -204,15 +204,16 @@ answer key and the answer.
 The key says what a good answer must say; it is not all that is true. Grade by \
 the key, never by what you know yourself, and do not mark an answer down for \
 saying more than the key asks: steps on how to do it, a related setting, a tip, \
-or more from the user's data given as such. What the key does not mention costs \
-nothing unless it contradicts the key.
+how the user's own Horde is set up, or more from the user's data given as such. \
+What the key does not mention costs nothing unless it contradicts the key.
 
 The answer offers buttons, written [[page:ID]] (opens a page), [[setting:ID]] \
 (opens a setting) or [[set:ID=VALUE]] (changes a setting to that value), and \
 links videos, written [[video:ID|Title]]. The key names buttons the same way; \
-[[set:ID]] in the key, without a value, is that setting changed to any value. A \
-button is the one the key names only when it is written the same way. Whether a \
-button works is checked apart from you: grade what the answer says and offers.
+[[set:ID]] in the key, without a value, is that setting changed to any value. \
+Whether the answer offers one of the buttons the key names, and whether its \
+buttons work, are checked apart from you; the first is given after the answer. \
+Take it as given: do not compare buttons yourself.
 
 Return JSON with exactly these fields:
 
@@ -233,13 +234,16 @@ instead of one the key names.
 point to what Horde has instead); "wrong" when it explains how to do it anyway, \
 or offers a button as if Horde could.
 - About the user's own things: "partly" as well when the answer gives, as part \
-of its answer, something the key lists as not part of a good answer; "wrong" \
-when that is most of what it gives. Only what the key lists counts, and only \
-when it is given as an answer: naming something to set it apart (a video \
-watched on another day, one already finished, a download that failed) is fine."""
+of its answer, a thing the key lists under "Not part of a good answer"; "wrong" \
+when that is most of what it gives. Nothing else counts against it this way: a \
+thing that list does not name, or one named to set it apart from the answer (a \
+video watched on another day, one already finished, a download that failed), \
+is fine."""
 
 
-def _horde_prompt(question: HelpQuestion | DataQuestion, answer: str) -> str:
+def _horde_prompt(
+    question: HelpQuestion | DataQuestion, answer: str, offers: bool | None
+) -> str:
     key = []
     if isinstance(question, HelpQuestion):
         can = "can" if question.answerable else "cannot"
@@ -261,13 +265,15 @@ def _horde_prompt(question: HelpQuestion | DataQuestion, answer: str) -> str:
         key += [f"Not part of a good answer: {wrong}" for wrong in question.wrong] or [
             "Not part of a good answer: none listed."
         ]
-    return "\n\n".join(
-        [
-            f"Question: {question.q}",
-            "\n".join(key),
-            f"The assistant's answer:\n\n{answer}",
-        ]
-    )
+    parts = [f"Question: {question.q}", "\n".join(key)]
+    parts.append(f"The assistant's answer:\n\n{answer}")
+    if isinstance(question, HelpQuestion) and question.links and offers is not None:
+        does = "offers" if offers else "does not offer"
+        parts.append(
+            f"Checked apart from you: the answer {does} one of the buttons the "
+            "key names."
+        )
+    return "\n\n".join(parts)
 
 
 def _read_horde(raw: str, facts: int) -> dict[str, Any] | None:
@@ -293,13 +299,20 @@ def _read_horde(raw: str, facts: int) -> dict[str, Any] | None:
 
 
 def grade_horde(
-    model: str, question: HelpQuestion | DataQuestion, answer: str
+    model: str,
+    question: HelpQuestion | DataQuestion,
+    answer: str,
+    *,
+    offers: bool | None,
 ) -> dict[str, Any] | None:
     """``model``'s grading of ``answer`` to a question about Horde or the
     asker's own things, with its buttons written the way the key writes them
     (``metrics.help_canonical``): a verdict, per key fact whether it is
     stated, and the judge's reason, which it gives first and grades more
-    steadily for. An answer with nothing in it is wrong without asking; None
+    steadily for. ``offers``: whether the answer offers a button the key names
+    (``metrics.help_record``'s ``linked``), told to the judge rather than left
+    to it, which misread buttons written another way; None when there are
+    none to offer. An answer with nothing in it is wrong without asking; None
     when the judge gave nothing readable, asked twice."""
     if not answer.strip():
         return {
@@ -307,7 +320,7 @@ def grade_horde(
             "facts": [False] * len(question.facts),
             "why": "It gives no answer.",
         }
-    prompt = _horde_prompt(question, answer)
+    prompt = _horde_prompt(question, answer, offers)
     return _ask(
         model,
         _HORDE_SYSTEM,

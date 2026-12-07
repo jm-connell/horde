@@ -609,9 +609,10 @@ def evaluate_help(
             for key in (k for k in keyed if k.id in records):
                 record = records[key.id]
                 shown = metrics.help_canonical(record["answer"], known)
-                record |= metrics.help_judged(
-                    key, record, judge.grade_horde(setup.judge_model, key, shown)
+                graded = judge.grade_horde(
+                    setup.judge_model, key, shown, offers=record.get("linked")
                 )
+                record |= metrics.help_judged(key, record, graded)
     scored = list(records.values())
     return {
         "kind": "help",
@@ -709,8 +710,14 @@ def evaluate_judge(
             if deck.problem() is not None:
                 break
             before = len(asked)
+            keyed_by = about[case.question]
             shown = metrics.help_canonical(case.answer, known)
-            graded = judge.grade_horde(model, about[case.question], shown)
+            offers = (
+                metrics.help_record(keyed_by, case.answer, known).get("linked")
+                if isinstance(keyed_by, HelpQuestion)
+                else None
+            )
+            graded = judge.grade_horde(model, keyed_by, shown, offers=offers)
             cases[case.id] = {
                 "about": "horde",
                 "agrees": judge.horde_agreement(case, graded),

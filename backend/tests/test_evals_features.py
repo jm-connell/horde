@@ -426,7 +426,7 @@ def test_an_unusable_judge_reply_about_horde_is_not_a_grade(raw, facts):
 
 def test_an_empty_answer_about_horde_is_wrong_without_asking_the_judge():
     # No provider is configured here: asking would raise.
-    assert judge.grade_horde("grader", _RESTORE, "  \n") == {
+    assert judge.grade_horde("grader", _RESTORE, "  \n", offers=False) == {
         "verdict": "wrong",
         "facts": [False, False],
         "why": "It gives no answer.",
@@ -1315,9 +1315,13 @@ def test_the_judge_is_scored_on_marked_answers_about_horde(tmp_path):
         "facts": 1.0,
         "verdict": 0.5,
     }
-    # It sees the button as a real answer would be shown to it.
+    # It sees the button as a real answer would be shown to it, and is told
+    # that it is one the key names: matching buttons is checked, not judged.
     graded = upstream.chats[0]["messages"][-1]["content"]
     assert "Done in one tap: [[set:theme=nord]]" in graded
+    assert "Checked apart from you: the answer offers one of the buttons" in graded
+    # A question Horde cannot answer has no buttons to check.
+    assert "Checked apart from you" not in upstream.chats[1]["messages"][-1]["content"]
     text = report.render([result])
     assert "Answers about Horde" in text and "`spotify-how-anyway` (verdict)" in text
 
