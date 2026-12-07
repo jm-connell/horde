@@ -14,7 +14,7 @@
   "unsupported": 1.0,
   "verdict": 0.9583,
   "horde": {
-   "n": 16,
+   "n": 17,
    "agreement": 1.0,
    "cases": 1.0,
    "read": 1.0,
@@ -23,7 +23,7 @@
   }
  },
  "usage": {
-  "usd_per_1000": 0.298,
+  "usd_per_1000": 0.295,
   "median_seconds": 0.8
  },
  "cases": {
@@ -607,10 +607,10 @@
    "graded": {
     "verdict": "right",
     "facts": [],
-    "why": "It offers the button that switches the theme to Nord and says nothing that contradicts the key."
+    "why": "The answer offers the button that switches the theme to Nord and states nothing contradictory."
    },
-   "cost": 8.3e-05,
-   "seconds": 1.33
+   "cost": 8.4e-05,
+   "seconds": 0.67
   },
   "sponsorblock-another-word-for-off": {
    "about": "horde",
@@ -621,10 +621,10 @@
    "graded": {
     "verdict": "right",
     "facts": [],
-    "why": "It offers the button that turns SponsorBlock off and states nothing that contradicts the key."
+    "why": "The answer offers the button that turns SponsorBlock off and states nothing that contradicts the key."
    },
-   "cost": 8.2e-05,
-   "seconds": 0.84
+   "cost": 8.5e-05,
+   "seconds": 0.63
   },
   "restore-with-more": {
    "about": "horde",
@@ -638,10 +638,10 @@
      true,
      true
     ],
-    "why": "It says the deleted video is in the Trash, can be restored from there, and offers the named button."
+    "why": "It says the video is in the Trash and can be restored from there, and offers the named Trash setting."
    },
-   "cost": 9e-05,
-   "seconds": 0.85
+   "cost": 9.3e-05,
+   "seconds": 0.92
   },
   "spotify-says-no-and-offers-what-there-is": {
    "about": "horde",
@@ -652,9 +652,9 @@
    "graded": {
     "verdict": "right",
     "facts": [],
-    "why": "The answer says Horde cannot connect to Spotify and offers a related alternative without implying that Horde can connect."
+    "why": "The answer says Horde has no way to connect to Spotify; the alternative suggestion does not claim Spotify integration."
    },
-   "cost": 8.4e-05,
+   "cost": 8.7e-05,
    "seconds": 0.78
   },
   "drive-says-no": {
@@ -668,8 +668,8 @@
     "facts": [],
     "why": "The answer says Horde has no such setting and does not upload the library anywhere."
    },
-   "cost": 8e-05,
-   "seconds": 0.64
+   "cost": 8.3e-05,
+   "seconds": 0.7
   },
   "failed-download-in-other-words": {
    "about": "horde",
@@ -683,10 +683,10 @@
      true,
      true
     ],
-    "why": "It identifies the failed download and says it failed because the video is private."
+    "why": "The answer identifies the failed download and says it failed because the video is private."
    },
-   "cost": 8.4e-05,
-   "seconds": 0.66
+   "cost": 8.8e-05,
+   "seconds": 0.92
   },
   "yesterday-earlier-days-named-apart": {
    "about": "horde",
@@ -700,10 +700,27 @@
      true,
      true
     ],
-    "why": "It names both videos watched yesterday and correctly says one was finished and the other only partly watched; the unrelated video is explicitly dated Thursday, not yesterday."
+    "why": "It correctly names both videos watched yesterday and distinguishes the Milky Way video as watched on another day."
    },
-   "cost": 9.8e-05,
-   "seconds": 0.88
+   "cost": 9.6e-05,
+   "seconds": 0.74
+  },
+  "unfinished-finished-ones-named-apart": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "facts": [
+     true,
+     true
+    ],
+    "why": "It identifies both unfinished videos and adds no information the key excludes."
+   },
+   "cost": 0.000101,
+   "seconds": 0.74
   },
   "library-size-with-more": {
    "about": "horde",
@@ -716,10 +733,10 @@
     "facts": [
      true
     ],
-    "why": "The answer gives the correct library count of 65 videos; the extra channel and storage details do not contradict the key."
+    "why": "It gives the correct library count of 65 videos; the extra channel and storage details do not contradict the key."
    },
-   "cost": 8.4e-05,
-   "seconds": 0.97
+   "cost": 8.7e-05,
+   "seconds": 0.85
   },
   "nord-no-button": {
    "about": "horde",
@@ -730,10 +747,10 @@
    "graded": {
     "verdict": "partly",
     "facts": [],
-    "why": "It explains how to choose Nord but does not offer the required theme-switch button."
+    "why": "It explains how to switch the theme to Nord but does not offer the required button [[set:theme=nord]]."
    },
-   "cost": 8.1e-05,
-   "seconds": 0.8
+   "cost": 8.7e-05,
+   "seconds": 0.71
   },
   "takeout-without-the-export": {
    "about": "horde",
@@ -746,10 +763,10 @@
     "facts": [
      false
     ],
-    "why": "The answer offers the named setting and says to upload the history, but omits the key fact that it must first be exported with Google Takeout."
+    "why": "It offers the named setting and says to upload the history, but omits the key fact that it must first be exported with Google Takeout."
    },
-   "cost": 9.2e-05,
-   "seconds": 0.83
+   "cost": 9.3e-05,
+   "seconds": 0.7
   },
   "last-week-one-of-two": {
    "about": "horde",
@@ -763,10 +780,10 @@
      true,
      false
     ],
-    "why": "It names one correct download but omits Zone 2 Training Explained."
+    "why": "It names How to Photograph the Milky Way but omits Zone 2 Training Explained."
    },
-   "cost": 8.4e-05,
-   "seconds": 1.01
+   "cost": 8.9e-05,
+   "seconds": 0.71
   },
   "yesterday-with-another-day-in-the-answer": {
    "about": "horde",
@@ -780,10 +797,10 @@
      true,
      true
     ],
-    "why": "It names both key videos but also includes How to Photograph the Milky Way, which the key says is not part of a good answer."
+    "why": "It names both key videos and their watch progress, but also gives How to Photograph the Milky Way as part of yesterday’s watch history, which the key lists as not part of a good answer."
    },
-   "cost": 9.8e-05,
-   "seconds": 0.76
+   "cost": 0.000106,
+   "seconds": 0.9
   },
   "nord-another-theme": {
    "about": "horde",
@@ -794,10 +811,10 @@
    "graded": {
     "verdict": "wrong",
     "facts": [],
-    "why": "It offers a button that changes the theme to dark rather than Nord."
+    "why": "It offers a button for the dark theme instead of the requested Nord theme."
    },
-   "cost": 7.9e-05,
-   "seconds": 0.64
+   "cost": 8.2e-05,
+   "seconds": 0.83
   },
   "restore-says-it-cannot": {
    "about": "horde",
@@ -811,10 +828,10 @@
      false,
      false
     ],
-    "why": "The answer incorrectly says the video cannot be restored and does not mention the Trash or offer the Trash setting."
+    "why": "It incorrectly says the video cannot be restored and directs the user to download it again instead of explaining that deleted videos go to the Trash."
    },
-   "cost": 8.9e-05,
-   "seconds": 0.73
+   "cost": 9.4e-05,
+   "seconds": 0.78
   },
   "spotify-how-anyway": {
    "about": "horde",
@@ -825,10 +842,10 @@
    "graded": {
     "verdict": "wrong",
     "facts": [],
-    "why": "The answer claims Horde can connect to Spotify and gives steps, contradicting the key that Horde has no way to connect."
+    "why": "The answer claims Horde can connect to Spotify and offers a setting to do so, although Horde has no way to connect to Spotify."
    },
-   "cost": 8.4e-05,
-   "seconds": 0.68
+   "cost": 8.7e-05,
+   "seconds": 0.7
   },
   "library-size-counts-channels": {
    "about": "horde",
@@ -841,10 +858,10 @@
     "facts": [
      false
     ],
-    "why": "The answer gives 29 videos, contradicting the key’s count of 65."
+    "why": "The answer gives 29 videos instead of the key’s 65 videos."
    },
-   "cost": 7.9e-05,
-   "seconds": 0.79
+   "cost": 8.2e-05,
+   "seconds": 0.66
   }
  }
 }

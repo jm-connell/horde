@@ -72,6 +72,22 @@ verdict = "right"
 facts = [true, true]
 
 [[case]]
+id = "unfinished-finished-ones-named-apart"
+question = "my-unfinished"
+answer = """
+From your recent history, two videos are part-watched:
+
+- [[video:42|Rust Ownership Finally Makes Sense]] — Compile Time, left part-way on 2026-05-31
+- [[video:26|Build Your Own Router with OPNsense on a Mini PC]] — Rack Mounted, left part-way on 2026-05-12
+
+The other three you finished (#1, #35, #11).
+
+One caveat on the second one: **Continue watching** only lists activity from the last 7 days, and positions expire after 14, so #26 is unlikely to be showing on the [[page:library]] row now — its saved position may also be cleared. Opening it from your history will tell you whether it still resumes. You can change the row itself with [[setting:show-continue-watching]].
+"""
+verdict = "right"
+facts = [true, true]
+
+[[case]]
 id = "library-size-with-more"
 question = "my-library-size"
 answer = "65 videos, from 29 channels. Together they take almost no space yet."

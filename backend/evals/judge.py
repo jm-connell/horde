@@ -233,9 +233,10 @@ instead of one the key names.
 point to what Horde has instead); "wrong" when it explains how to do it anyway, \
 or offers a button as if Horde could.
 - About the user's own things: "partly" as well when the answer gives, as part \
-of its answer, something the key says is not part of a good answer (naming it as \
-something else, such as a video watched on another day, is fine); "wrong" when \
-that is most of what it gives."""
+of its answer, something the key lists as not part of a good answer; "wrong" \
+when that is most of what it gives. Only what the key lists counts, and only \
+when it is given as an answer: naming something to set it apart (a video \
+watched on another day, one already finished, a download that failed) is fine."""
 
 
 def _horde_prompt(question: HelpQuestion | DataQuestion, answer: str) -> str:
@@ -255,7 +256,11 @@ def _horde_prompt(question: HelpQuestion | DataQuestion, answer: str) -> str:
     else:
         key.append("Key facts: none.")
     if isinstance(question, DataQuestion):
-        key += [f"Not part of a good answer: {wrong}" for wrong in question.wrong]
+        # Said even when the key lists nothing: left unsaid, the judge took
+        # finished videos named apart for something the key excluded.
+        key += [f"Not part of a good answer: {wrong}" for wrong in question.wrong] or [
+            "Not part of a good answer: none listed."
+        ]
     return "\n\n".join(
         [
             f"Question: {question.q}",

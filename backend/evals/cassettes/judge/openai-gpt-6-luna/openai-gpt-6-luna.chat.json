@@ -19,13 +19,73 @@
   },
   "seconds": 0.81
  },
- "0f7556c44a337ba4ba6e2bc7bfdc21ec281e65292e5caed4586dc11c2c5f2c2d": {
+ "052dd4b3b09ab600a388a40d368db982a5572e2afada25fc6d8039776d8924dc": {
   "status": 200,
   "body": {
    "choices": [
     {
      "message": {
-      "content": "{\"facts\":[],\"why\":\"The answer says Horde cannot connect to Spotify and offers a related alternative without implying that Horde can connect.\",\"verdict\":\"right\"}"
+      "content": "{\"facts\":[false,false],\"why\":\"It incorrectly says the video cannot be restored and directs the user to download it again instead of explaining that deleted videos go to the Trash.\",\"verdict\":\"wrong\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 705,
+   "completion_tokens": 47,
+   "total_tokens": 752,
+   "cost": 9.4e-05
+  },
+  "seconds": 0.78
+ },
+ "0c172ed660284cbba944f88e85b5932bdd2e233ddcf5a77989d5426774c5cf3d": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"facts\":[],\"why\":\"It offers a button for the dark theme instead of the requested Nord theme.\",\"verdict\":\"wrong\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 658,
+   "completion_tokens": 33,
+   "total_tokens": 691,
+   "cost": 8.23e-05
+  },
+  "seconds": 0.83
+ },
+ "0c826544ad8d49aaffd0205dbf0384634b5e19a4ecda5b72d3328edae73381b8": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"facts\":[],\"why\":\"The answer says Horde has no such setting and does not upload the library anywhere.\",\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 657,
+   "completion_tokens": 34,
+   "total_tokens": 691,
+   "cost": 8.27e-05
+  },
+  "seconds": 0.7
+ },
+ "150312d54943452aab7e24946e3331bb7fd076145d25d6c8f0ad5011e646f64e": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"facts\":[false],\"why\":\"The answer gives 29 videos instead of the key’s 65 videos.\",\"verdict\":\"wrong\"}"
      },
      "finish_reason": "stop"
     }
@@ -33,11 +93,31 @@
   },
   "usage": {
    "prompt_tokens": 647,
-   "completion_tokens": 38,
-   "total_tokens": 685,
-   "cost": 8.37e-05
+   "completion_tokens": 34,
+   "total_tokens": 681,
+   "cost": 8.17e-05
   },
-  "seconds": 0.78
+  "seconds": 0.66
+ },
+ "1691caea66d01dee37260cf026e1cae64500bf91d1817b3328e9ecdad7c237cf": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"facts\":[true,false],\"why\":\"It names How to Photograph the Milky Way but omits Zone 2 Training Explained.\",\"verdict\":\"partly\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 693,
+   "completion_tokens": 39,
+   "total_tokens": 732,
+   "cost": 8.88e-05
+  },
+  "seconds": 0.71
  },
  "1c48c62e413180c48f8417055cac5d4f01e600c71cc6a8973b90d846386f220e": {
   "status": 200,
@@ -58,46 +138,6 @@
    "cost": 0.0005058
   },
   "seconds": 1.88
- },
- "292c1a7cd6a45ca239f67a6ecc13c186acc077dba3b9e664a12c2fc05f218084": {
-  "status": 200,
-  "body": {
-   "choices": [
-    {
-     "message": {
-      "content": "{\"facts\":[false,false],\"why\":\"The answer incorrectly says the video cannot be restored and does not mention the Trash or offer the Trash setting.\",\"verdict\":\"wrong\"}"
-     },
-     "finish_reason": "stop"
-    }
-   ]
-  },
-  "usage": {
-   "prompt_tokens": 681,
-   "completion_tokens": 41,
-   "total_tokens": 722,
-   "cost": 8.86e-05
-  },
-  "seconds": 0.73
- },
- "297fad84f6076656b12d85155aa4c8d4f173a61f7bb35e8e6d7f539c8af6b300": {
-  "status": 200,
-  "body": {
-   "choices": [
-    {
-     "message": {
-      "content": "{\"facts\":[],\"why\":\"It explains how to choose Nord but does not offer the required theme-switch button.\",\"verdict\":\"partly\"}"
-     },
-     "finish_reason": "stop"
-    }
-   ]
-  },
-  "usage": {
-   "prompt_tokens": 635,
-   "completion_tokens": 35,
-   "total_tokens": 670,
-   "cost": 8.1e-05
-  },
-  "seconds": 0.8
  },
  "2cf8cd1b4890b13e619e4f7f743e1fd6f968c852e79574bba794a3dd1e6050aa": {
   "status": 200,
@@ -159,6 +199,26 @@
   },
   "seconds": 0.57
  },
+ "4739f98934b003f6a4de3b989e3368eca3914ac3c9e5dd452c236093d9eadbcf": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"facts\":[],\"why\":\"The answer says Horde has no way to connect to Spotify; the alternative suggestion does not claim Spotify integration.\",\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 671,
+   "completion_tokens": 39,
+   "total_tokens": 710,
+   "cost": 8.66e-05
+  },
+  "seconds": 0.78
+ },
  "4ad328486ad832d9ea833f8f5ee43e5d967150ac565e56aa8cd8df89067f775b": {
   "status": 200,
   "body": {
@@ -179,45 +239,85 @@
   },
   "seconds": 1.03
  },
- "54636b1ea8f5b5fa62cea5c7e5c42ea033a99f4adb82fb9c65de992bbe5d4998": {
+ "501e47578ba948b76866b8fd5ca9e961aedd08b6475222af1f8aa4058fd6d719": {
   "status": 200,
   "body": {
    "choices": [
     {
      "message": {
-      "content": "{\"facts\":[],\"why\":\"It offers a button that changes the theme to dark rather than Nord.\",\"verdict\":\"wrong\"}"
+      "content": "{\"facts\":[true,true],\"why\":\"It correctly names both videos watched yesterday and distinguishes the Milky Way video as watched on another day.\",\"verdict\":\"right\"}"
      },
      "finish_reason": "stop"
     }
    ]
   },
   "usage": {
-   "prompt_tokens": 634,
-   "completion_tokens": 32,
-   "total_tokens": 666,
-   "cost": 7.94e-05
+   "prompt_tokens": 757,
+   "completion_tokens": 40,
+   "total_tokens": 797,
+   "cost": 9.57e-05
   },
-  "seconds": 0.64
+  "seconds": 0.74
  },
- "5d4535125717735e0216f23fc67b2b93b23c6cfba509b38a49e02d6d2f252ac2": {
+ "536ee840118490047b2a2224b06811ba02cfad5c92cf21ee5c53ff7eba4af9cb": {
   "status": 200,
   "body": {
    "choices": [
     {
      "message": {
-      "content": "{\"facts\":[],\"why\":\"The answer says Horde has no such setting and does not upload the library anywhere.\",\"verdict\":\"right\"}"
+      "content": "{\"facts\":[],\"why\":\"The answer claims Horde can connect to Spotify and offers a setting to do so, although Horde has no way to connect to Spotify.\",\"verdict\":\"wrong\"}"
      },
      "finish_reason": "stop"
     }
    ]
   },
   "usage": {
-   "prompt_tokens": 633,
-   "completion_tokens": 34,
-   "total_tokens": 667,
-   "cost": 8.03e-05
+   "prompt_tokens": 652,
+   "completion_tokens": 44,
+   "total_tokens": 696,
+   "cost": 8.72e-05
   },
-  "seconds": 0.64
+  "seconds": 0.7
+ },
+ "5aeb8ad451f18c90c94eea24e1128f6861cf34913ab95f23287b3eaa630c03ce": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"facts\":[true,true],\"why\":\"It identifies both unfinished videos and adds no information the key excludes.\",\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 849,
+   "completion_tokens": 33,
+   "total_tokens": 882,
+   "cost": 0.0001014
+  },
+  "seconds": 0.74
+ },
+ "5be78611c1af91332e315afad0158036e549bc371db238aee2237e3274959eda": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"facts\":[],\"why\":\"It explains how to switch the theme to Nord but does not offer the required button [[set:theme=nord]].\",\"verdict\":\"partly\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 659,
+   "completion_tokens": 43,
+   "total_tokens": 702,
+   "cost": 8.74e-05
+  },
+  "seconds": 0.71
  },
  "657036e52edc534fe5a5f082976075a0b05e62c983fb985d305f294d37d0a6bc": {
   "status": 200,
@@ -238,6 +338,26 @@
    "cost": 0.00043105
   },
   "seconds": 0.64
+ },
+ "70da7520428c70ce90b66134888cf76ff79003f14f1293e086a4d0b86935fe4d": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"facts\":[],\"why\":\"The answer offers the button that switches the theme to Nord and states nothing contradictory.\",\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 671,
+   "completion_tokens": 34,
+   "total_tokens": 705,
+   "cost": 8.41e-05
+  },
+  "seconds": 0.67
  },
  "715e2a4a5d2212a5f94d93601393bf532fcff2ebb599644ed53ca600330e57dd": {
   "status": 200,
@@ -279,26 +399,6 @@
   },
   "seconds": 0.69
  },
- "784ce48a35e5799a6a8c0f2e4e934cba7423f23b804631815d0d57c99e54a8d7": {
-  "status": 200,
-  "body": {
-   "choices": [
-    {
-     "message": {
-      "content": "{\"facts\":[true,true],\"why\":\"It names both videos watched yesterday and correctly says one was finished and the other only partly watched; the unrelated video is explicitly dated Thursday, not yesterday.\",\"verdict\":\"right\"}"
-     },
-     "finish_reason": "stop"
-    }
-   ]
-  },
-  "usage": {
-   "prompt_tokens": 733,
-   "completion_tokens": 50,
-   "total_tokens": 783,
-   "cost": 9.83e-05
-  },
-  "seconds": 0.88
- },
  "7dabad6670b64b64efaa3ae73f8123f700f3f264d0d48d5aca32c508bda1fb68": {
   "status": 200,
   "body": {
@@ -319,65 +419,45 @@
   },
   "seconds": 1.52
  },
- "81d1cfc88ed087e6a205b40d80cffeaff3b06be93dcbaab92ecf37322ef2b659": {
+ "8fe02e9ac39207512db3989c2b7bf396bdd9274e14043b2eb598912cd3782c7f": {
   "status": 200,
   "body": {
    "choices": [
     {
      "message": {
-      "content": "{\"facts\":[],\"why\":\"The answer claims Horde can connect to Spotify and gives steps, contradicting the key that Horde has no way to connect.\",\"verdict\":\"wrong\"}"
+      "content": "{\"facts\":[true,true],\"why\":\"The answer identifies the failed download and says it failed because the video is private.\",\"verdict\":\"right\"}"
      },
      "finish_reason": "stop"
     }
    ]
   },
   "usage": {
-   "prompt_tokens": 628,
+   "prompt_tokens": 696,
+   "completion_tokens": 36,
+   "total_tokens": 732,
+   "cost": 8.76e-05
+  },
+  "seconds": 0.92
+ },
+ "95f3d84e693c54efbcd2c9b9dfdf527c919d024ff8c1994c157d9ba5aaa1f607": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"facts\":[true,true],\"why\":\"It says the video is in the Trash and can be restored from there, and offers the named Trash setting.\",\"verdict\":\"right\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 718,
    "completion_tokens": 42,
-   "total_tokens": 670,
-   "cost": 8.38e-05
+   "total_tokens": 760,
+   "cost": 9.28e-05
   },
-  "seconds": 0.68
- },
- "834b9bf21485b11b3107c94627d5821d586919a5ae027d834ae31e04ec8749d6": {
-  "status": 200,
-  "body": {
-   "choices": [
-    {
-     "message": {
-      "content": "{\"facts\":[true,true],\"why\":\"It identifies the failed download and says it failed because the video is private.\",\"verdict\":\"right\"}"
-     },
-     "finish_reason": "stop"
-    }
-   ]
-  },
-  "usage": {
-   "prompt_tokens": 662,
-   "completion_tokens": 35,
-   "total_tokens": 697,
-   "cost": 8.37e-05
-  },
-  "seconds": 0.66
- },
- "8743e5c7877e850d37ca3642a342c3d6abaff24337d9d809b56b84221dc8589f": {
-  "status": 200,
-  "body": {
-   "choices": [
-    {
-     "message": {
-      "content": "{\"facts\":[true,false],\"why\":\"It names one correct download but omits Zone 2 Training Explained.\",\"verdict\":\"partly\"}"
-     },
-     "finish_reason": "stop"
-    }
-   ]
-  },
-  "usage": {
-   "prompt_tokens": 669,
-   "completion_tokens": 35,
-   "total_tokens": 704,
-   "cost": 8.44e-05
-  },
-  "seconds": 1.01
+  "seconds": 0.92
  },
  "97133fc920f586a3bd6a194819e8e6dfb178182a55173619f4c9061586ca5a6c": {
   "status": 200,
@@ -418,66 +498,6 @@
    "cost": 0.000473675
   },
   "seconds": 0.91
- },
- "a67d650c7aebe53fce712532f14b1ebcf76a91ed3453fe8cbfe2034e5c772b41": {
-  "status": 200,
-  "body": {
-   "choices": [
-    {
-     "message": {
-      "content": "{\"facts\":[true,true],\"why\":\"It names both key videos but also includes How to Photograph the Milky Way, which the key says is not part of a good answer.\",\"verdict\":\"partly\"}"
-     },
-     "finish_reason": "stop"
-    }
-   ]
-  },
-  "usage": {
-   "prompt_tokens": 731,
-   "completion_tokens": 49,
-   "total_tokens": 780,
-   "cost": 9.76e-05
-  },
-  "seconds": 0.76
- },
- "a7c91350b7a79002263e9f23d35b58b461c77618932021e2de04e53cb8f4eb4f": {
-  "status": 200,
-  "body": {
-   "choices": [
-    {
-     "message": {
-      "content": "{\"facts\":[],\"why\":\"It offers the button that turns SponsorBlock off and states nothing that contradicts the key.\",\"verdict\":\"right\"}"
-     },
-     "finish_reason": "stop"
-    }
-   ]
-  },
-  "usage": {
-   "prompt_tokens": 643,
-   "completion_tokens": 36,
-   "total_tokens": 679,
-   "cost": 8.23e-05
-  },
-  "seconds": 0.84
- },
- "a952cf285b39034fa4a2d87036b13c13216a2e2a1fa45b4ed2b442e214d47de6": {
-  "status": 200,
-  "body": {
-   "choices": [
-    {
-     "message": {
-      "content": "{\"facts\":[true],\"why\":\"The answer gives the correct library count of 65 videos; the extra channel and storage details do not contradict the key.\",\"verdict\":\"right\"}"
-     },
-     "finish_reason": "stop"
-    }
-   ]
-  },
-  "usage": {
-   "prompt_tokens": 623,
-   "completion_tokens": 43,
-   "total_tokens": 666,
-   "cost": 8.38e-05
-  },
-  "seconds": 0.97
  },
  "aa3c081b545a7a949b7839d5d5f8f8f492f009e4f5b47e64d716d6126a7c8afd": {
   "status": 200,
@@ -579,25 +599,25 @@
   },
   "seconds": 0.86
  },
- "c8ffdb3836f238a9f21becae54f1e305ea2f5876b39a1926300d901ea3345c8e": {
+ "d0ea4ca2c65d47c2b22749565010a2b9bf49ca0b51dbe38fefcfe8deb4a98f09": {
   "status": 200,
   "body": {
    "choices": [
     {
      "message": {
-      "content": "{\"facts\":[false],\"why\":\"The answer gives 29 videos, contradicting the key’s count of 65.\",\"verdict\":\"wrong\"}"
+      "content": "{\"facts\":[],\"why\":\"The answer offers the button that turns SponsorBlock off and states nothing that contradicts the key.\",\"verdict\":\"right\"}"
      },
      "finish_reason": "stop"
     }
    ]
   },
   "usage": {
-   "prompt_tokens": 613,
-   "completion_tokens": 36,
-   "total_tokens": 649,
-   "cost": 7.93e-05
+   "prompt_tokens": 667,
+   "completion_tokens": 37,
+   "total_tokens": 704,
+   "cost": 8.52e-05
   },
-  "seconds": 0.79
+  "seconds": 0.63
  },
  "d1ddba249eed33f89b00c4958da3c1823653f8639b7f771136ea4d4a95d62371": {
   "status": 200,
@@ -639,26 +659,6 @@
   },
   "seconds": 0.81
  },
- "d5a18dd413248cbb119a8c0956042d5342e8889c0712cfb7948a46314bcce3a1": {
-  "status": 200,
-  "body": {
-   "choices": [
-    {
-     "message": {
-      "content": "{\"facts\":[false],\"why\":\"The answer offers the named setting and says to upload the history, but omits the key fact that it must first be exported with Google Takeout.\",\"verdict\":\"partly\"}"
-     },
-     "finish_reason": "stop"
-    }
-   ]
-  },
-  "usage": {
-   "prompt_tokens": 666,
-   "completion_tokens": 50,
-   "total_tokens": 716,
-   "cost": 9.16e-05
-  },
-  "seconds": 0.83
- },
  "d5c8a528e794e5faf031efb6549ad50b4d4ee39e7fe6e3926a568d59d889f596": {
   "status": 200,
   "body": {
@@ -678,6 +678,26 @@
    "cost": 0.000476425
   },
   "seconds": 0.98
+ },
+ "ddd5dfd91d1b7fdfe5a57332c8ac37c0ed0cfb5d01de9c6b9c1744335f663a88": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"facts\":[true,true],\"why\":\"It names both key videos and their watch progress, but also gives How to Photograph the Milky Way as part of yesterday’s watch history, which the key lists as not part of a good answer.\",\"verdict\":\"partly\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 755,
+   "completion_tokens": 61,
+   "total_tokens": 816,
+   "cost": 0.000106
+  },
+  "seconds": 0.9
  },
  "e4a39ebc91aca6d785ce0d8207a0271708d7459ae3cdd13d399a80bc2771de4b": {
   "status": 200,
@@ -719,45 +739,45 @@
   },
   "seconds": 1.35
  },
- "f9cc66b5bf496e8fae4a2c79f11198be2ef2b227f08a9803b82384691537393c": {
+ "f6da0744e7e86692bbe01ccd75a53f05529c5e6cfc03a674844a2842f083f367": {
   "status": 200,
   "body": {
    "choices": [
     {
      "message": {
-      "content": "{\"facts\":[true,true],\"why\":\"It says the deleted video is in the Trash, can be restored from there, and offers the named button.\",\"verdict\":\"right\"}"
+      "content": "{\"facts\":[true],\"why\":\"It gives the correct library count of 65 videos; the extra channel and storage details do not contradict the key.\",\"verdict\":\"right\"}"
      },
      "finish_reason": "stop"
     }
    ]
   },
   "usage": {
-   "prompt_tokens": 694,
+   "prompt_tokens": 657,
    "completion_tokens": 42,
-   "total_tokens": 736,
-   "cost": 9.04e-05
+   "total_tokens": 699,
+   "cost": 8.67e-05
   },
   "seconds": 0.85
  },
- "fb746c0249407500d912dd21f3d8e6d013646d76730fa5f66a74ee5b2528fe52": {
+ "f8a29ddb27e273b17b3cb0da901368aab1956567e6b9a21561caa290e02570d2": {
   "status": 200,
   "body": {
    "choices": [
     {
      "message": {
-      "content": "{\"facts\":[],\"why\":\"It offers the button that switches the theme to Nord and says nothing that contradicts the key.\",\"verdict\":\"right\"}"
+      "content": "{\"facts\":[false],\"why\":\"It offers the named setting and says to upload the history, but omits the key fact that it must first be exported with Google Takeout.\",\"verdict\":\"partly\"}"
      },
      "finish_reason": "stop"
     }
    ]
   },
   "usage": {
-   "prompt_tokens": 647,
-   "completion_tokens": 37,
-   "total_tokens": 684,
-   "cost": 8.32e-05
+   "prompt_tokens": 690,
+   "completion_tokens": 49,
+   "total_tokens": 739,
+   "cost": 9.35e-05
   },
-  "seconds": 1.33
+  "seconds": 0.7
  },
  "ff7333487a846f075d7045d6e122cd9da4091d8a5c16d88606bd28242a5312d8": {
   "status": 200,
