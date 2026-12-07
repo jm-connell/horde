@@ -32,6 +32,9 @@ HIGH_SENT = 1.2
 HIGH_RECEIVED = 3.0
 #: How long a provider's prices are kept before they are read again.
 PRICE_TTL_SEC = 600.0
+#: How long a failed read stands before the prices are read again: a slow
+#: provider would otherwise hold each setting's estimate for its timeout.
+PRICE_RETRY_SEC = 60.0
 
 FREE = "free: runs on your server"
 NO_PRICE = "no price from this provider for this model"
@@ -315,13 +318,20 @@ def prices_for(ctx: AppContext, *, embedding: bool) -> Pricing:
     # The chat catalog lists every model; the embedding one can be a guess
     # from the ids (``list_embedding_models``).
     whole = not embedding
-    if cached is not None and time.monotonic() - cached[0] < PRICE_TTL_SEC:
-        return Pricing(cached[1], False, None, lists_every_model=whole)
+    if cached is not None:
+        read_at, kept = cached
+        age = time.monotonic() - read_at
+        if kept is None and age < PRICE_RETRY_SEC:
+            return Pricing(None, False, UNREADABLE)
+        if kept is not None and age < PRICE_TTL_SEC:
+            return Pricing(kept, False, None, lists_every_model=whole)
     api = provider.OpenAICompatProvider(conn, timeout=10.0)
     try:
         rows = api.list_embedding_models() if embedding else api.list_models()
     except Exception:
         logger.warning("Could not read the provider's prices", exc_info=True)
+        with runtime.lock:
+            runtime.prices[key] = (time.monotonic(), None)
         return Pricing(None, False, UNREADABLE)
     book: PriceBook = {str(row["id"]): _price(row) for row in rows}
     with runtime.lock:

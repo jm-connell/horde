@@ -317,6 +317,37 @@ def test_an_unreachable_catalog_is_a_reason_not_an_error(
     assert pricing.reason == "the provider's prices could not be read just now"
 
 
+def test_a_failed_catalog_read_is_not_retried_at_once(
+    tmp_dirs: dict[str, Any],
+    init_db: Any,
+    serve_ai: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A slow or failing provider: each setting of one start would wait for
+    # it again, so the start route could take a minute and more.
+    app_settings.save(
+        {"ai": {"base_url": "https://openrouter.ai/api/v1", "api_key": "sk-x"}}
+    )
+    calls: list[str] = []
+
+    def down(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        return httpx.Response(503, json={"error": {"message": "overloaded"}})
+
+    serve_ai(down)
+    now = [1_000.0]
+    monkeypatch.setattr(estimate.time, "monotonic", lambda: now[0])
+    for _ in range(3):
+        pricing = estimate.prices_for(tmp_dirs["ctx"], embedding=False)
+        assert pricing.reason == estimate.UNREADABLE
+    assert len(calls) == 1
+    # A minute on, it is read again (and found this time).
+    now[0] += estimate.PRICE_RETRY_SEC
+    serve_ai(_catalog(calls))
+    pricing = estimate.prices_for(tmp_dirs["ctx"], embedding=False)
+    assert pricing.book is not None and "z-ai/glm-5.3-flash" in pricing.book
+
+
 def test_an_ollama_connection_is_free(
     tmp_dirs: dict[str, Any], init_db: Any, serve_ai: Any
 ) -> None:

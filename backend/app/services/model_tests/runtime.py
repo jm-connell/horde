@@ -22,5 +22,6 @@ class ModelTestsRuntime:
     running_id: int | None = None
     #: Set while the worker shuts down: a job it cuts off was interrupted.
     stopping: threading.Event = field(default_factory=threading.Event)
-    #: Catalog prices by endpoint: when they were read (monotonic) and the book.
-    prices: dict[str, tuple[float, PriceBook]] = field(default_factory=dict)
+    #: Catalog prices by endpoint: when they were read (monotonic) and the
+    #: book, None when the read failed.
+    prices: dict[str, tuple[float, PriceBook | None]] = field(default_factory=dict)
