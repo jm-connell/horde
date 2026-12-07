@@ -141,7 +141,6 @@ export default function TestsPane() {
         {switchView}
         <ReindexPrompt />
         <BasicCompare
-          key={JSON.stringify(overview.defaults)}
           overview={overview}
           runs={tests.runs}
           chatModels={chatModels}

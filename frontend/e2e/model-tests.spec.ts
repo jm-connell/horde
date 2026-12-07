@@ -224,6 +224,38 @@ test("Cancel stops the newest job first, the running one last", async ({
   await expect.poll(() => cancelled).toEqual([903, 902, 901]);
 });
 
+test("Basic keeps the models picked: Cancel adds none, Use drops none", async ({
+  page,
+}) => {
+  await page.goto(PANE);
+  const background = page.getByTestId("compare-background");
+  const add = async (model: string) => {
+    await background.getByRole("button", { name: "+ Add" }).click();
+    await background
+      .getByRole("textbox", { name: "Add a background model" })
+      .fill(model);
+  };
+  await add("x/typed-then-cancelled");
+  await background.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    background.getByRole("textbox", { name: "Add a background model" })
+  ).toBeHidden();
+  await expect(background.getByText("x/typed-then-cancelled")).toHaveCount(0);
+
+  await add("x/kept");
+  await background
+    .getByRole("textbox", { name: "Add a background model" })
+    .press("Enter");
+  await expect(background.getByText("x/kept")).toBeVisible();
+  // Using a model changes what is in use: the models picked stay.
+  const verdict = page.getByTestId("verdict-background");
+  await verdict.getByRole("button", { name: `Use ${SECOND}` }).click();
+  await expect(
+    verdict.getByRole("listitem").filter({ hasText: SECOND })
+  ).toContainText("In use");
+  await expect(background.getByText("x/kept")).toBeVisible();
+});
+
 test("the browser remembers Advanced", async ({ page }) => {
   await openPane(page);
   await page.reload();

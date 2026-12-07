@@ -76,13 +76,13 @@ export default function BasicCompare({
       ? null
       : { write, runs: picked, judge_model: null };
   const estimate = useModelTestEstimate(body);
-  const finished = SETTINGS.map((setting) =>
-    runs.find(
-      (run) =>
-        run.kind === setting &&
-        (run.status === "done" || run.status === "failed")
-    )
-  ).filter((run): run is ModelTestRun => run !== undefined);
+  const finished = SETTINGS.flatMap((setting) => {
+    const run = runs.find(
+      (r) =>
+        r.kind === setting && (r.status === "done" || r.status === "failed")
+    );
+    return run ? [{ setting, run }] : [];
+  });
 
   const run = async () => {
     if (!body) return;
@@ -152,9 +152,12 @@ export default function BasicCompare({
                   {models[setting].map((model) => (
                     <li
                       key={model}
-                      className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-2xl bg-ink-800 py-1 pr-1 pl-3"
+                      className="flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-ink-800 py-1 pr-1 pl-3"
                     >
-                      <span className="min-w-0 font-mono text-xs break-words text-gray-200">
+                      <span
+                        className="min-w-0 truncate font-mono text-xs text-gray-200"
+                        title={model}
+                      >
                         {model}
                       </span>
                       <ModelBadges
@@ -206,6 +209,8 @@ export default function BasicCompare({
                     <button
                       type="button"
                       className={button("quiet", "xs")}
+                      // Not a blur first: the typed name would be added.
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setAdding(null)}
                     >
                       Cancel
@@ -277,15 +282,12 @@ export default function BasicCompare({
       {finished.length > 0 && (
         <Section title="Results">
           <div className="max-w-3xl space-y-3">
-            {finished.map((job) => (
+            {finished.map(({ setting, run: job }) => (
               <Result
                 key={job.id}
+                setting={setting}
                 run={job}
-                current={
-                  job.kind === "test_set"
-                    ? undefined
-                    : defaults.settings[job.kind].current
-                }
+                current={defaults.settings[setting].current}
                 onOpen={() => onOpenRun(job.id)}
               />
             ))}
@@ -298,16 +300,17 @@ export default function BasicCompare({
 
 /** A setting's latest finished test: the model to use, or why it failed. */
 function Result({
+  setting,
   run,
   current,
   onOpen,
 }: {
+  setting: ModelTestSetting;
   run: ModelTestRun;
   current: string | undefined;
   onOpen: () => void;
 }) {
   const query = useModelTestReport(run.status === "done" ? run.id : null);
-  if (run.kind === "test_set") return null;
   const open = (
     <button
       type="button"
@@ -320,11 +323,11 @@ function Result({
   if (run.status === "failed" || query.isError) {
     return (
       <div
-        data-testid={`verdict-${run.kind}`}
+        data-testid={`verdict-${setting}`}
         className="ui-panel space-y-1 rounded-lg border border-ink-700 bg-ink-900 px-4 py-3"
       >
         <h3 className="text-sm font-semibold text-gray-100">
-          {KIND_LABEL[run.kind]}: the test failed
+          {KIND_LABEL[setting]}: the test failed
         </h3>
         <p className="text-xs break-words text-danger">
           {run.error ??
@@ -339,7 +342,7 @@ function Result({
   }
   return (
     <Verdict
-      setting={run.kind}
+      setting={setting}
       scores={overall(report, modelsOf(report, run.models))}
       current={current}
       named
