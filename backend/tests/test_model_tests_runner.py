@@ -177,6 +177,48 @@ def test_cancel_kills_the_child(
     assert ctx.model_tests.child is None
 
 
+def test_a_queued_run_stops_at_the_hard_budget(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Run all queues several runs; the first can spend the budget, and the
+    # hard limit must then stop the rest before they start.
+    from app.services.ai import cost_ledger
+
+    _test_set()
+    run_id = _run(session)
+
+    def blocked() -> None:
+        raise cost_ledger.OpenRouterBudgetExceeded("AI weekly budget of $1 exceeded")
+
+    monkeypatch.setattr(cost_ledger, "assert_budget_allows", blocked)
+    assert runner.run_next(ctx) is True
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.failed
+    assert row.error == "AI weekly budget of $1 exceeded"
+    assert row.cost_usd == 0
+    assert not store.job_dir(run_id).exists()
+
+
+def test_a_job_that_cannot_be_prepared_fails(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A full disk while writing the spec: the job must not stay "running",
+    # which nothing would end before a restart and which cannot be deleted.
+    _test_set()
+    run_id = _run(session)
+
+    def full(*_args: Any) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(runner, "_prepare", full)
+    assert runner.run_next(ctx) is True
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.failed
+    assert row.error is not None and "No space left on device" in row.error
+    assert row.finished_at is not None
+    assert not store.job_dir(run_id).exists()
+
+
 def test_cancel_takes_a_queued_job_off_the_queue(ctx: Any, session: Session) -> None:
     _test_set()
     run_id = _run(session)

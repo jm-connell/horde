@@ -53,6 +53,21 @@ class _Refused(Exception):
     """A job that cannot start; its message is the job's error."""
 
 
+def budget_refusal() -> str | None:
+    """Why the weekly budget's hard limit stops a job now, or None. Only
+    OpenRouter reports what a request cost, so only it is held to it."""
+    if not any(
+        conn is not None and conn.is_openrouter
+        for conn in (provider.chat_connection(), provider.embed_endpoint())
+    ):
+        return None
+    try:
+        cost_ledger.assert_budget_allows()
+    except cost_ledger.OpenRouterBudgetExceeded as exc:
+        return str(exc)
+    return None
+
+
 def child_command(verb: str, spec: Path) -> list[str]:
     return [sys.executable, "-m", "evals", "library", verb, "--spec", str(spec)]
 
@@ -346,15 +361,24 @@ def run_next(ctx: AppContext) -> bool:
         session.refresh(row)
         run_id = require_id(row)
         job = store.job_dir(run_id)
-        shutil.rmtree(job, ignore_errors=True)
-        job.mkdir(parents=True)
         try:
+            # The hard budget is checked when a job is queued and again
+            # here: the runs queued with it may have spent it since.
+            refused = budget_refusal()
+            if refused is not None:
+                raise _Refused(refused)
+            shutil.rmtree(job, ignore_errors=True)
+            job.mkdir(parents=True)
             verb, spec = _prepare(session, row, job)
-        except _Refused as exc:
+        except Exception as exc:
+            if not isinstance(exc, _Refused):
+                logger.warning("Model test %s could not start", run_id, exc_info=True)
             _update(
                 run_id,
                 status=ModelTestStatus.failed,
-                error=str(exc),
+                error=str(exc)
+                if isinstance(exc, _Refused)
+                else f"The test could not start: {exc}",
                 finished_at=utcnow(),
             )
             shutil.rmtree(job, ignore_errors=True)

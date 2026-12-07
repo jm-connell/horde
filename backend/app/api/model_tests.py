@@ -34,7 +34,7 @@ from ..schemas import (
     TestSetVideo,
     WriteTestSetRequest,
 )
-from ..services.ai import cost_ledger, provider
+from ..services.ai import provider
 from ..services.model_tests import choices, runner, store
 from ..services.model_tests.estimate import RunEstimate, unknown_models
 from ..services.pagination import InvalidCursor, keyset_cursor, parse_cursor
@@ -100,16 +100,10 @@ def _require_ai() -> None:
 
 def _require_budget() -> None:
     """The weekly budget's hard limit, as every OpenRouter request checks it
-    (only OpenRouter reports what a request cost)."""
-    if not any(
-        conn is not None and conn.is_openrouter
-        for conn in (provider.chat_connection(), provider.embed_endpoint())
-    ):
-        return
-    try:
-        cost_ledger.assert_budget_allows()
-    except cost_ledger.OpenRouterBudgetExceeded as exc:
-        raise CodedHTTPException(409, str(exc), "ai_budget_exceeded") from exc
+    (the worker checks it again when it takes the job)."""
+    refused = runner.budget_refusal()
+    if refused is not None:
+        raise CodedHTTPException(409, refused, "ai_budget_exceeded")
 
 
 def _require_known_models(estimates: list[RunEstimate]) -> None:
