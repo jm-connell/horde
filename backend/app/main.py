@@ -193,6 +193,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     from .services.knowledge import worker as knowledge_worker
     from .services.live import directory as live_directory
     from .services.metadata_sync import create_sync_worker
+    from .services.model_tests import runner as model_tests_runner
     from .services.sprites import sprite_pool
 
     registry.start(ffmpeg_progress.children_worker())
@@ -209,6 +210,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     run_boot_cleanup()
     recover_ai_jobs()
     recover_catalog_jobs()
+    model_tests_runner.recover_model_tests()
     registry.start(sprite_pool)
     for worker in create_scanner_workers():
         registry.start(worker)
@@ -216,6 +218,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     registry.start(create_sync_worker(settings.get("metadata_sync_interval_hours", 24)))
     for worker in ai_worker.create_workers():
         registry.start(worker)
+    registry.start(model_tests_runner.create_worker())
     registry.start(channel_catalog.create_catalog_worker())
     registry.start(channel_autodownload.create_worker())
     if LIVE_POLL_SEC > 0:
