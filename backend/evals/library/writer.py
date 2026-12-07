@@ -104,7 +104,17 @@ _STOP = frozenset(
 
 Emit = Callable[[dict[str, Any]], None]
 
-WRITER_SYSTEM = """You write the answer key for testing AI features on one video, from its captions.
+#: Heads the captions tagging reads, shown on their own so the writer takes a
+#: tag's subjects from them.
+TAGS_HEADING = (
+    "Opening captions (tagging reads only these, the title and the description):"
+)
+#: Marks where a summary stops reading long captions (``SUMMARY_READS``).
+SUMMARY_STOP = "[A summary reads no further than this line.]"
+
+
+WRITER_SYSTEM = (
+    """You write the answer key for testing AI features on one video, from its captions.
 
 A program checks every wording you give against the captions and drops any it cannot find, so copy wordings exactly as the captions say them: the same words, the same spelling, short (one to four words).
 
@@ -117,11 +127,14 @@ Reply with one JSON object and nothing else:
   "questions": [{"q": "...", "reference": "...", "facts": [{"says": "...", "any": ["wording", ...]}]}]
 }
 
-- facts: 3 to 6 things a good summary of the video states, most important first. Each is a list of wordings, any one of which shows a summary stated it: a number, a name, a key term.
-- subjects: 2 to 4 subjects the video's tags should cover, each a list of words from the captions that a fitting tag would contain.
+- facts: 3 to 6 things a good summary of the video states, most important first, from the captions above the line """
+    + f'"{SUMMARY_STOP}"'
+    + """ when there is one. Each is a list of wordings, any one of which shows a summary stated it: a number, a name, a key term.
+- subjects: 2 to 4 subjects the video's tags should cover, each a list of words that a fitting tag would contain, from the title, the description or the opening captions: tagging reads nothing else.
 - parts: only when asked for. Where the video moves to a new subject: "at" quotes the first 4 to 8 words of the new part exactly as the captions say them, "about" lists words a fitting chapter title would use. Leave out the opening. An empty list when the subject never changes.
 - searches: what a person might type to find this video. "describes" says what it is about without any word from its title. "captions_only" asks about something said only in the captions, with no word from the title, description or tags.
 - questions: two questions someone might ask about what the video says, answered by the captions. Do not say "this video" or "the creator" in them. "reference" is the right answer in a sentence or two; each fact has "says" in your own words and "any", the wordings from the captions that show an answer stated it."""
+)
 
 
 @dataclass(frozen=True)
@@ -149,14 +162,18 @@ class VideoKeys:
         )
 
 
+def _at_word(text: str, size: int) -> str:
+    """``text`` cut to ``size`` characters at most, at a word."""
+    if len(text) <= size:
+        return text
+    cut = text[:size]
+    space = cut.rfind(" ")
+    return (cut[:space] if space > size // 2 else cut).rstrip()
+
+
 def capped(captions: str) -> str:
     """``captions`` cut to what the writer reads, at a word."""
-    text = captions.strip()
-    if len(text) <= CAPTION_CAP_CHARS:
-        return text
-    cut = text[:CAPTION_CAP_CHARS]
-    space = cut.rfind(" ")
-    return (cut[:space] if space > CAPTION_CAP_CHARS // 2 else cut).strip()
+    return _at_word(captions.strip(), CAPTION_CAP_CHARS).strip()
 
 
 def _unchaptered(video: SampleVideo) -> str | None:
@@ -172,7 +189,15 @@ def _unchaptered(video: SampleVideo) -> str | None:
 
 
 def writer_prompt(video: SampleVideo) -> str:
+    """The writer's message for ``video``. Each key is checked against what its
+    feature reads, so the message shows where tagging and a summary stop."""
     parts = video.duration_sec >= CHAPTER_MIN_SEC and _unchaptered(video) is None
+    captions = capped(video.captions)
+    summarized = _at_word(captions, SUMMARY_READS)
+    if summarized != captions:
+        captions = "\n".join(
+            (summarized, SUMMARY_STOP, captions[len(summarized) :].strip())
+        )
     return "\n".join(
         (
             f"Title: {video.title}",
@@ -181,8 +206,11 @@ def writer_prompt(video: SampleVideo) -> str:
             f"Description: {video.description[:_DESCRIPTION_CAP_CHARS] or '(none)'}",
             f"Write parts: {'yes' if parts else 'no (leave parts empty)'}",
             "",
+            TAGS_HEADING,
+            _at_word(video.captions.strip(), TAGS_READ),
+            "",
             "Captions:",
-            capped(video.captions),
+            captions,
         )
     )
 

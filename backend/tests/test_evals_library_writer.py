@@ -125,6 +125,31 @@ def test_tag_subjects_come_from_what_tagging_reads() -> None:
     assert any("zebra pancake" in r and "tags" in r for r in reasons)
 
 
+def test_the_writer_is_shown_what_tagging_and_summaries_read() -> None:
+    # Told nothing, the writer took tag subjects from anywhere in the captions
+    # and most were dropped (24 of 29 in a live run).
+    pad = " ".join(f"Rest {n} keeps the dough covered." for n in range(400))
+    captions = CAPTIONS + " " + pad
+    assert len(captions) > writer.SUMMARY_READS
+    prompt = writer.writer_prompt(_video(captions=captions))
+    opening = prompt.split(writer.TAGS_HEADING + "\n", 1)[1].split("\n\n", 1)[0]
+    assert len(opening) <= writer.TAGS_READ
+    assert captions.startswith(opening) and len(opening) > writer.TAGS_READ - 40
+    body = prompt.split("Captions:\n", 1)[1]
+    before, after = body.split("\n" + writer.SUMMARY_STOP + "\n")
+    assert captions.startswith(before)
+    assert len(before) <= writer.SUMMARY_READS
+    assert (before + " " + after).strip() == writer.capped(captions)
+    assert "tagging" in writer.WRITER_SYSTEM and writer.SUMMARY_STOP in (
+        writer.WRITER_SYSTEM
+    )
+
+
+def test_short_captions_carry_no_summary_mark() -> None:
+    prompt = writer.writer_prompt(_video())
+    assert writer.SUMMARY_STOP not in prompt.split("Captions:\n", 1)[1]
+
+
 def test_describing_search_sharing_a_title_word_is_dropped() -> None:
     raw = _reply(searches={"describes": "dense bread fixes", "captions_only": ""})
     keys, reasons = writer.check_keys(_video(), raw)
@@ -411,7 +436,8 @@ def test_long_captions_are_cut_to_what_the_writer_read(tmp_path: Path) -> None:
     )
     stored = dataset.load(tmp_path / "test-set").videos[0].captions
     assert len(stored) <= writer.CAPTION_CAP_CHARS
-    assert stored in calls[0]["messages"][-1]["content"]
+    shown = calls[0]["messages"][-1]["content"].split("Captions:\n", 1)[1]
+    assert shown.replace(f"\n{writer.SUMMARY_STOP}\n", " ") == stored
 
 
 # -- the spec and the command ----------------------------------------------------

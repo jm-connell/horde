@@ -97,8 +97,11 @@ def estimate_write(
     picked = sample.pick_sample(session, sample_size)
     if not picked:
         return None
+    # The writer is shown the opening captions tagging reads, then the captions.
     chars = sum(
-        min(len(video["captions"]), estimate.WRITER_CAPTION_CHARS) for video in picked
+        min(len(video["captions"]), estimate.TAG_CAPTION_CHARS)
+        + min(len(video["captions"]), estimate.WRITER_CAPTION_CHARS)
+        for video in picked
     )
     pricing = estimate.prices_for(ctx, embedding=False)
     return estimate.estimate_write(writer, chars, len(picked), pricing)

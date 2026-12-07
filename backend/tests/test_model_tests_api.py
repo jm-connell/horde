@@ -589,6 +589,8 @@ def test_cancel_a_queued_run(client: Any, session: Session, openrouter: None) ->
 
 def test_the_writer_caption_cut_matches_the_engine() -> None:
     assert estimate.WRITER_CAPTION_CHARS == eval_writer.CAPTION_CAP_CHARS
+    # The writer is also shown the opening captions tagging reads.
+    assert estimate.TAG_CAPTION_CHARS == eval_writer.TAGS_READ
 
 
 def _captioned(add_video: Any, *, words: int) -> Video:
