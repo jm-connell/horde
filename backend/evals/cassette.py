@@ -236,6 +236,7 @@ class Cassette:
         #: What the live calls of this run cost, when the provider reports it.
         self.cost_usd = 0.0
         self.tokens = 0
+        self.priced = False
         #: One entry per chat reply served in this run: what it cost and how
         #: long the model took when it was recorded (``first_seconds``: until
         #: the first word of a streamed reply).
@@ -280,6 +281,8 @@ class Cassette:
             self.tokens += int(usage.get("total_tokens") or 0)
             spent = float(usage.get("cost") or 0.0)
             self.cost_usd += spent
+            # Providers other than OpenRouter say nothing of cost.
+            self.priced = self.priced or isinstance(usage.get("cost"), int | float)
             if spent > 0 and self._on_cost is not None:
                 self._on_cost(self.model, spent)
 

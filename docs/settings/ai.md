@@ -197,7 +197,7 @@ The **estimated cost** updates as you pick models, the judge, the writer or the 
 **Open** on a finished run (or **Full report →** in Basic) shows its report:
 
 - **The model to use**, as Basic's card says it, with each model's overall score and cost.
-- **A score per model for each job**, with cost per 1,000 items and seconds per item; the best score is highlighted. Jobs on the built-in test set are marked "built-in". Then each model's cost, its time, and **Use**, which saves that model for the setting (for an embedding model, it offers to re-embed the library as Providers does).
+- **A score per model for each job**, with cost per 1,000 items and seconds per item; the best score is highlighted. Jobs on the built-in test set are marked "built-in". Then each model's cost (its own requests: the judge and the embedding model count only in the run's total; – when the provider reports no cost), its time, and **Use**, which saves that model for the setting (for an embedding model, it offers to re-embed the library as Providers does).
 - **One list per job**, one row per item (a video, a search, a question). A row opens to every model's output side by side, stacked on a phone: what was expected, what it found or missed, cost and seconds; the row shows the verdict. Long output is clipped behind **Show all**. Model output is shown as plain text.
 
 Reports are kept until you delete the run. A failed run shows its error; the runs list keeps it so you can see what went wrong.

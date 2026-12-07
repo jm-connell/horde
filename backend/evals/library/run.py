@@ -112,14 +112,16 @@ def run_tests(
     )
     started_at = datetime.now(UTC).isoformat(timespec="seconds")
     results: dict[str, dict[str, Any]] = {}
-    cost: dict[str, float] = {}
+    # A model's own spend (not a judge's or the embedding model's); None when
+    # the provider says nothing of cost.
+    cost: dict[str, float | None] = {}
     seconds: dict[str, float] = {}
     done, total = 0, len(spec.models) * len(jobs)
     try:
         for model in spec.models:
             clock = time.monotonic()
             results[model] = {}
-            cost[model] = 0.0
+            spent, priced = 0.0, False
             for kind, source in jobs:
                 emit(
                     {
@@ -157,9 +159,10 @@ def run_tests(
                                 kind, sets[source], deck, model, setup
                             )
                         finally:
-                            cost[model] += deck.cost_usd
+                            spent += deck.tested.cost_usd
+                            priced = priced or deck.tested.priced
                 done += 1
-            cost[model] = round(cost[model], 6)
+            cost[model] = round(spent, 6) if priced else None
             seconds[model] = round(time.monotonic() - clock, 1)
         emit({"event": "progress", "step": "done", "done": done, "total": total})
     finally:

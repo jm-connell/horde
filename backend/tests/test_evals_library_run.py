@@ -122,10 +122,12 @@ def _provider(
     fail: str | None = None,
     fail_after: int | None = None,
     key: list[str] | None = None,
+    cost: float | None = 0.001,
 ) -> httpx.Client:
     """An OpenAI-compatible endpoint with canned replies. ``fail``: a chat
     request whose messages hold this text gets a 500; ``fail_after``: every
-    request after that many gets one."""
+    request after that many gets one. ``cost``: what each reply says it cost
+    (None: it says nothing, as providers other than OpenRouter)."""
 
     def handle(request: httpx.Request) -> httpx.Response:
         if key is not None:
@@ -136,7 +138,9 @@ def _provider(
         seen.append(payload)
         if fail_after is not None and len(seen) > fail_after:
             return httpx.Response(500, json={"error": {"message": "upstream broke"}})
-        usage = {"cost": 0.001, "total_tokens": 50}
+        usage: dict[str, Any] = {"total_tokens": 50}
+        if cost is not None:
+            usage["cost"] = cost
         if request.url.path.endswith("/embeddings"):
             texts = payload["input"]
             texts = [texts] if isinstance(texts, str) else texts
@@ -303,6 +307,23 @@ def test_cost_is_reported_as_each_reply_arrives(tmp_path: Path) -> None:
     assert reported == pytest.approx([0.001 * n for n in range(len(reported))])
     costs = [e for e in events if e["event"] == "cost"]
     assert sum(e["cost_usd"] for e in costs) == pytest.approx(report["cost_usd"]["m1"])
+
+
+def test_a_models_cost_is_its_own_spend(tmp_path: Path) -> None:
+    # Not the embedding model finding its passages, nor a judge grading its
+    # answers: the recommendation picks the cheapest on this number.
+    seen: list[dict[str, Any]] = []
+    spec = _spec(tmp_path, "assistant", ("a1",))
+    report = run.run_tests(spec, lambda _: None, live=_provider(seen))
+    by_model = [p.get("model") for p in seen]
+    assert "embed/model" in by_model
+    assert report["cost_usd"]["a1"] == pytest.approx(0.001 * by_model.count("a1"))
+
+
+def test_a_provider_that_reports_no_cost_leaves_it_unknown(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, "background", ("m1",))
+    report = run.run_tests(spec, lambda _: None, live=_provider([], cost=None))
+    assert report["cost_usd"] == {"m1": None}
 
 
 def test_keys_come_from_the_environment_only(

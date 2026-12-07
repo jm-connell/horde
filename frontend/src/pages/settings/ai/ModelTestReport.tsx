@@ -248,7 +248,10 @@ function Summary({
   const setting = run.kind === "test_set" ? null : run.kind;
   const costs = asRec(report.cost_usd) ?? {};
   const seconds = asRec(report.seconds) ?? {};
-  const costOf = (m: string) => formatUsdCost(num(costs[m])) || "$0";
+  const costOf = (m: string) => {
+    const cost = num(costs[m]);
+    return cost == null ? "–" : formatUsdCost(cost) || "$0";
+  };
   const timeOf = (m: string) => {
     const sec = num(seconds[m]);
     return sec != null ? `${Math.round(sec)} s` : "–";
