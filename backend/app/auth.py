@@ -72,6 +72,15 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/backup/first-run/start"),
     }
 )
+#: Public only while there is no account: ``AuthMiddleware`` refuses them once
+#: one exists, before reading the body, so an installed server never spools an
+#: anonymous upload to disk.
+FIRST_RUN_ROUTES = frozenset(
+    r for r in PUBLIC_ROUTES if r[1].startswith("/api/backup/first-run/")
+)
+RESTORE_NOT_ALLOWED = (
+    "Horde already has an account: sign in as an administrator to restore"
+)
 #: All that an account which must set up two-step sign-in may do until it has:
 #: read its state, sign out, and enroll.
 ENROLLMENT_ROUTES: frozenset[tuple[str, str]] = frozenset(
@@ -119,6 +128,10 @@ def signed_media_video_id(path: str) -> int | None:
 
 def auth_required_response() -> JSONResponse:
     return error_response(401, "Sign in to continue", "auth_required")
+
+
+def restore_not_allowed_response() -> JSONResponse:
+    return error_response(403, RESTORE_NOT_ALLOWED, "restore_not_allowed")
 
 
 def enrollment_required_response() -> JSONResponse:
@@ -181,8 +194,13 @@ class AuthMiddleware:
 
         runtime: AuthRuntime = scope["app"].state.auth
         request = Request(scope)
-        user = await anyio.to_thread.run_sync(self.identify, runtime, request)
         method, path = scope["method"], scope["path"]
+        if (method, path) in FIRST_RUN_ROUTES and await anyio.to_thread.run_sync(
+            self._has_accounts, request
+        ):
+            await restore_not_allowed_response()(scope, receive, send)
+            return
+        user = await anyio.to_thread.run_sync(self.identify, runtime, request)
         if user is not None:
             scope.setdefault("state", {})["user"] = user
             if user.must_enroll_two_factor and not self._open_to_enrollment(
@@ -207,6 +225,11 @@ class AuthMiddleware:
         return (read, path) in ENROLLMENT_ROUTES
 
     # --- Identification (runs in a worker thread: it touches SQLite) -------
+
+    @staticmethod
+    def _has_accounts(request: Request) -> bool:
+        with get_ctx(request).session() as session:
+            return accounts.count_users(session) > 0
 
     @staticmethod
     def identify(

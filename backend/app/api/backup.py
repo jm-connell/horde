@@ -1,8 +1,9 @@
 """Backups and restore: Settings → System → Backup, and the first-run screen.
 
 Every route is for administrators except the four under ``/first-run/``. Those are
-public (``PUBLIC_ROUTES``) and answer only while no account exists, under the same
-trust as creating the first administrator (``/api/auth/bootstrap``).
+public (``FIRST_RUN_ROUTES``) and answer only while no account exists, under the
+same trust as creating the first administrator (``/api/auth/bootstrap``).
+``AuthMiddleware`` refuses them once one does, before reading the body.
 
 A browser download takes two steps: a token (the request carries the CSRF header
 and keeps the passphrase out of the URL), then an ordinary link the browser can
@@ -36,6 +37,7 @@ from sqlmodel import Session
 from starlette.concurrency import iterate_in_threadpool
 
 from ..auth import (
+    RESTORE_NOT_ALLOWED,
     AuthUser,
     CodedHTTPException,
     current_user,
@@ -180,11 +182,7 @@ def _last_read(report: LastRestore | None) -> LastRestoreRead | None:
 def _ensure_first_run(session: Session) -> None:
     """403 ``restore_not_allowed`` once any account exists."""
     if accounts.count_users(session) > 0:
-        raise CodedHTTPException(
-            403,
-            "Horde already has an account: sign in as an administrator to restore",
-            "restore_not_allowed",
-        )
+        raise CodedHTTPException(403, RESTORE_NOT_ALLOWED, "restore_not_allowed")
 
 
 async def _closing(chunks: Generator[bytes]) -> AsyncIterator[bytes]:

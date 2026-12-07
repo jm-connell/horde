@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.routing import APIRoute, iter_route_contexts
+from fastapi.testclient import TestClient
 from sqlalchemy import delete, update
 from sqlmodel import Session
 
@@ -26,6 +27,7 @@ from app.services.backup.restore import (
 )
 from app.services.backup.schedule import load_settings
 from app.services.backup.state import DownloadToken, MediaRestoreProgress
+from tests.conftest import CSRF
 
 FIRST_RUN = "/api/backup/first-run/"
 
@@ -429,6 +431,32 @@ def test_first_run_routes_work_only_without_accounts(
     assert pending["requested_by"] == "first run"
     uploaded = _upload(anon_client, archive, first_run=True)
     assert uploaded.status_code == 200, uploaded.text
+
+
+def test_first_run_upload_is_refused_before_its_body_is_read(
+    anon_client, admin_user, app
+):
+    """Once an account exists, an anonymous upload must not reach the multipart
+    parser, which would spool up to the upload limit to disk first."""
+    consumed = 0
+
+    async def counting(scope, receive, send):
+        async def counted():
+            nonlocal consumed
+            message = await receive()
+            consumed += len(message.get("body", b""))
+            return message
+
+        await app(scope, counted, send)
+
+    resp = TestClient(counting, headers=CSRF).post(
+        FIRST_RUN + "upload",
+        files={"file": ("b.zip", b"x" * (1 << 20), "application/zip")},
+    )
+
+    assert resp.status_code == 403, resp.text
+    assert resp.json()["code"] == "restore_not_allowed"
+    assert consumed == 0
 
 
 def test_the_admin_routes_are_not_open_on_first_run(anon_client, init_db):
