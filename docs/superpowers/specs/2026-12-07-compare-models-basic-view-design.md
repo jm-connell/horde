@@ -20,7 +20,8 @@ to use.
 - A card per setting from its latest finished run: which model to use and
   why, each model's score and cost, **Use**, **Full report →**. The same
   card heads the full report.
-- Recommendation: the cheapest model within 5 points of the best mean score;
+- Recommendation: the cheapest model within 5 points of the best mean score
+  (costs within 10% of the cheapest count as the same);
   a failed job counts as 0; jobs some model lacks are left out; unknown cost
   in that group means the best score wins; ties go to the model in use.
 - Advanced is the old pane after a wording pass: "Judge: X" on the report's

@@ -224,12 +224,17 @@ export function overall(report: Rec, models: string[]): ModelScore[] {
 
 /** A cheaper model this far below the best score is still recommended. */
 export const ABOUT_AS_GOOD = 0.05;
+/** Costs this far apart are the same: a model priced alike costs a little
+ *  more or less by its replies' length or the provider OpenRouter picked. */
+export const SAME_COST = 0.1;
 /** Scores and costs this close are equal (they are sums of floats). */
 const SAME = 1e-9;
 
 /** The model to use of those tested: the cheapest within ``ABOUT_AS_GOOD``
- *  of the best score (the best score when a cost is unknown), a tie going to
- *  the model in use. None when no model scored above 0. */
+ *  of the best score (costs within ``SAME_COST`` of the cheapest count as
+ *  the same, and then the better score wins; the best score when a cost is
+ *  unknown), a tie going to the model in use. None when no model scored
+ *  above 0. */
 export function recommend(
   scores: ModelScore[],
   current: string | undefined
@@ -240,16 +245,23 @@ export function recommend(
   const best = Math.max(0, ...scored.map((s) => s.score));
   if (best <= 0) return null;
   const near = scored.filter((s) => s.score >= best - ABOUT_AS_GOOD - SAME);
-  const byCost = near.every((s) => s.cost != null);
-  const better = (a: (typeof near)[number], b: (typeof near)[number]) => {
-    if (byCost) {
-      const cheaper = (a.cost ?? 0) - (b.cost ?? 0);
-      if (Math.abs(cheaper) > SAME) return cheaper < 0;
-    }
-    if (Math.abs(a.score - b.score) > SAME) return a.score > b.score;
-    return a.model === current;
-  };
-  const pick = near.reduce((kept, s) => (better(s, kept) ? s : kept));
+  const costs = near.map((s) => s.cost);
+  const cheapest = costs.every((c) => c != null)
+    ? Math.min(...(costs as number[]))
+    : null;
+  const tier =
+    cheapest == null
+      ? near
+      : near.filter((s) => (s.cost ?? 0) <= cheapest * (1 + SAME_COST) + SAME);
+  const pick = tier.reduce((kept, s) =>
+    Math.abs(s.score - kept.score) > SAME
+      ? s.score > kept.score
+        ? s
+        : kept
+      : s.model === current
+        ? s
+        : kept
+  );
   const others = scored.filter((s) => s.model !== pick.model);
   if (others.length === 0)
     return { model: pick.model, reason: "Only model tested." };

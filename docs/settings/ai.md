@@ -154,7 +154,7 @@ Each setting then gets a card from its latest finished test:
 - **Which model to use**, and why: "Best score.", or "About as good as X (81% vs 84%), for $0.04 instead of $0.12." A failed test shows its error instead.
 - **Each model's score and cost**, best first, with **Use** beside each (for an embedding model, it offers to re-embed the library as Providers does). **Full report →** opens the report.
 
-A model's score is the mean of its job scores (each job's headline score below, 0 to 100%). A job a model failed counts as 0; a job some model has no score for (Ask and categories without an embedding model) is left out, so every model is scored on the same jobs. The card recommends the **cheapest model within 5 points of the best score**: a small loss on a sample of 30 videos is within its noise, and the price is not. When a model's cost is unknown, the best score wins; a tie goes to the model in use.
+A model's score is the mean of its job scores (each job's headline score below, 0 to 100%). A job a model failed counts as 0; a job some model has no score for (Ask and categories without an embedding model) is left out, so every model is scored on the same jobs. The card recommends the **cheapest model within 5 points of the best score**: a small loss on a sample of 30 videos is within its noise, and the price is not. Costs within 10% of the cheapest count as the same, since models priced alike cost a little more or less from run to run, and then the better score wins. When a model's cost is unknown, the best score wins; a tie goes to the model in use.
 
 **Advanced** is the test set, a run per setting with its own models and judge, and the list of every run, described below. Its model fields carry the same **In use** and **Recommended** marks.
 

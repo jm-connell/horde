@@ -200,6 +200,32 @@ describe("the model to use", () => {
     expect(pick).toEqual({ model: "a", reason: "Best score." });
   });
 
+  it("counts costs within 10% as the same, so the better score wins", () => {
+    // Models priced alike differ by a reply's length or the provider
+    // OpenRouter picked: that is no reason to give up four points.
+    const pick = recommend(
+      [
+        { model: "a/better", score: 0.84, cost: 0.1201 },
+        { model: "b/worse", score: 0.8, cost: 0.1199 },
+        { model: "c/close", score: 0.82, cost: 0.11 },
+      ],
+      undefined
+    );
+    expect(pick).toEqual({ model: "a/better", reason: "Best score." });
+  });
+
+  it("picks a model 10% cheaper or more, the better of those first", () => {
+    const pick = recommend(
+      [
+        { model: "a", score: 0.84, cost: 0.1 },
+        { model: "b", score: 0.83, cost: 0.09 },
+        { model: "c", score: 0.8, cost: 0.085 },
+      ],
+      undefined
+    );
+    expect(pick?.model).toBe("b");
+  });
+
   it("gives a tie to the model in use", () => {
     const scores = [
       { model: "a", score: 0.8, cost: 0.02 },
