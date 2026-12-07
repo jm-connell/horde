@@ -278,6 +278,17 @@ def test_tables_load_as_a_dataset(tmp_path: Path) -> None:
     assert channel.sources == ("v1",)
 
 
+def test_a_video_without_a_channel_gets_no_channel_question() -> None:
+    # A local file has no channel: "..., according to ?" routed to a channel
+    # named "" would mark every model wrong.
+    video = _video(channel="")
+    keys, _ = writer.check_keys(video, _reply())
+    assert keys is not None
+    tables = writer.tables_for([(video, keys)])
+    questions = tables["ask/questions.toml"]["question"]
+    assert [q["id"] for q in questions] == ["v1-q1-page"]
+
+
 def test_a_search_two_videos_share_is_kept_once(tmp_path: Path) -> None:
     tables = writer.tables_for(_kept())
     texts = [q["q"] for q in tables["queries.toml"]["query"]]

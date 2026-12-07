@@ -413,7 +413,8 @@ def tables_for(
     kept: Sequence[tuple[SampleVideo, VideoKeys]],
 ) -> dict[str, dict[str, Any]]:
     """The test set's files (path → TOML document), in the golden set's format.
-    Each question is asked from its video's page and over its channel."""
+    Each question is asked from its video's page and over its channel, when
+    it has one."""
     corpus: list[dict[str, Any]] = []
     queries: list[dict[str, Any]] = []
     tags: list[dict[str, Any]] = []
@@ -466,6 +467,8 @@ def tables_for(
                     **key,
                 }
             )
+            if not video.channel.strip():
+                continue  # no channel to ask over (a local file)
             questions.append(
                 {
                     "id": f"{video.id}-q{n}-channel",
