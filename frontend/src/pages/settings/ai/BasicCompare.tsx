@@ -95,7 +95,9 @@ export default function BasicCompare({
   };
   const stop = async () => {
     try {
-      for (const job of active) await cancel.mutateAsync(job.id);
+      // Newest first, the running one last: the worker would start the
+      // next queued job as soon as the running one stopped.
+      for (const job of [...active].reverse()) await cancel.mutateAsync(job.id);
     } catch (err) {
       onError(describeError(err, "Could not cancel"));
     }

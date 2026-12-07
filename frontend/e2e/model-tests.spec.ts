@@ -182,6 +182,48 @@ test("Basic starts with the models picked, writing a test set first when there i
   ).toEqual([FIRST, SECOND]);
 });
 
+test("Cancel stops the newest job first, the running one last", async ({
+  page,
+}) => {
+  // Each cancel waits for the lists to refresh: cancelling the running one
+  // first would let the worker start the next before its cancel came.
+  await page.route(
+    (url) => url.pathname === "/api/model-tests",
+    async (route: Route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const like = body.runs.items[0];
+      const job = (id: number, kind: string, status: string) => ({
+        ...like,
+        id,
+        kind,
+        status,
+        error: null,
+        finished_at: null,
+      });
+      body.runs.items = [
+        job(903, "assistant", "queued"),
+        job(902, "background", "queued"),
+        job(901, "test_set", "running"),
+        ...body.runs.items,
+      ];
+      await route.fulfill({ response, json: body });
+    }
+  );
+  const cancelled: number[] = [];
+  await page.route("**/api/model-tests/runs/*/cancel", async (route: Route) => {
+    const id = Number(route.request().url().split("/").at(-2));
+    cancelled.push(id);
+    await route.fulfill({ json: {} });
+  });
+  await page.goto(PANE);
+  await page
+    .getByTestId("compare-progress")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  await expect.poll(() => cancelled).toEqual([903, 902, 901]);
+});
+
 test("the browser remembers Advanced", async ({ page }) => {
   await openPane(page);
   await page.reload();
