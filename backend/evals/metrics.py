@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 import statistics
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
 
 from .dataset import (
@@ -707,24 +707,25 @@ def _token(kind: str, body: str) -> str:
     return f"[[{kind}:{body}]]"
 
 
-def help_canonical(answer: str, known: Mapping[str, str]) -> str:
+def help_canonical(
+    answer: str, known: Mapping[str, str], switches: Collection[str]
+) -> str:
     """``answer`` with each button it offers written the way an answer key
     writes it (a setting by its id, its value in lower case as the chat page
-    reads it in any case, a switch as ``true`` or ``false``), so the judge can
-    tell it is the one the key names. One that does not exist, or that the
-    chat page cannot read, stays as written."""
+    reads it in any case, and for a setting in ``switches``, ``set:ID`` of
+    the on-or-off ones, its value as ``true`` or ``false``), so the judge
+    reads it as the key would. One that does not exist, or that the chat
+    page cannot read, stays as written."""
 
     def written(match: re.Match[str]) -> str:
         token = _token(match.group(1), match.group(2))
         button = known.get(help_button(token))
         if token.startswith("[[") or button is None:
             return match.group(0)
-        value = token.partition("=")[2]
-        return (
-            f"[[{button}={_SWITCH.get(value.lower(), value.lower())}]]"
-            if value
-            else (f"[[{button}]]")
-        )
+        value = token.partition("=")[2].lower()
+        if button in switches:
+            value = _SWITCH.get(value, value)
+        return f"[[{button}={value}]]" if value else f"[[{button}]]"
 
     return _TOKEN.sub(written, answer)
 

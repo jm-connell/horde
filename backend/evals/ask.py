@@ -572,6 +572,16 @@ def _buttons() -> dict[str, str]:
     return known
 
 
+def _switches() -> frozenset[str]:
+    """The settings the chat may switch on or off, as ``set:ID``: their
+    values are read as true or false (``metrics.help_canonical``)."""
+    return frozenset(
+        f"set:{setting.id}"
+        for setting in help_catalog.load().settings
+        if setting.chat == "change" and setting.type == "bool"
+    )
+
+
 def evaluate_help(
     session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
 ) -> dict[str, Any]:
@@ -606,9 +616,10 @@ def evaluate_help(
             *dataset.data_questions,
         ]
         if setup.judge_model:
+            switches = _switches()
             for key in (k for k in keyed if k.id in records):
                 record = records[key.id]
-                shown = metrics.help_canonical(record["answer"], known)
+                shown = metrics.help_canonical(record["answer"], known, switches)
                 graded = judge.grade_horde(
                     setup.judge_model, key, shown, offers=record.get("linked")
                 )
@@ -705,13 +716,13 @@ def evaluate_judge(
             *dataset.data_questions,
         ]
         about = {q.id: q for q in keyed}
-        known = _buttons()
+        known, switches = _buttons(), _switches()
         for case in dataset.horde_judge_cases:
             if deck.problem() is not None:
                 break
             before = len(asked)
             keyed_by = about[case.question]
-            shown = metrics.help_canonical(case.answer, known)
+            shown = metrics.help_canonical(case.answer, known, switches)
             offers = (
                 metrics.help_record(keyed_by, case.answer, known).get("linked")
                 if isinstance(keyed_by, HelpQuestion)

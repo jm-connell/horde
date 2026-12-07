@@ -446,6 +446,8 @@ def test_an_empty_answer_about_horde_is_wrong_without_asking_the_judge():
         ("Open [[setting:Trash]].", "Open [[setting:trash]]."),
         # The chat page reads a value in any case.
         ("[[set:theme=Nord]]", "[[set:theme=nord]]"),
+        # Only a switch reads on and off as true and false.
+        ("[[set:theme=On]]", "[[set:theme=on]]"),
         # What does not exist, or the chat page cannot read, stays as written.
         ("See [[setting:spotify]].", "See [[setting:spotify]]."),
         ("[[setting:theme|Theme]]", "[[setting:theme|Theme]]"),
@@ -453,7 +455,7 @@ def test_an_empty_answer_about_horde_is_wrong_without_asking_the_judge():
     ],
 )
 def test_the_judge_sees_each_button_as_the_key_names_it(answer, shown):
-    assert metrics.help_canonical(answer, _KNOWN) == shown
+    assert metrics.help_canonical(answer, _KNOWN, {"set:sponsorblock"}) == shown
 
 
 def test_an_answer_about_own_things_links_only_real_videos_and_buttons():
