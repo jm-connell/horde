@@ -106,6 +106,7 @@ Design note: [Single-flight AI](../design/single-flight-ai.md).
 | Progress | The child's JSON-line events update the row's progress; each `cost` event goes to the AI cost ledger (kind `model_test`) as it is paid |
 | Files | The test set in `DATA_DIR/model-tests/test-set/` (a new one is written beside it and swapped in when done); each run's report in `DATA_DIR/model-tests/runs/<id>.json` until the run is deleted |
 | Cancel / stop | Cancel kills the child and marks the job `cancelled`. Shutdown kills it too and marks the job failed ("Interrupted by a restart"); a job the process died under is marked so at the next start |
+| Runs behind a write | Runs queued after a test-set write (up to the next write) are tested on what it writes. When it fails, they fail with its reason ("The test set was not written: …"); when it is cancelled or deleted, they are cancelled. Jobs are taken by id, so a clock that steps back cannot reorder them |
 
 ## Catalog worker
 

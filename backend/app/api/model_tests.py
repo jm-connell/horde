@@ -352,7 +352,7 @@ def cancel_run(
 @router.delete("/runs/{run_id}", status_code=204)
 def delete_run(run_id: int, session: Session = Depends(get_session)) -> None:
     """Delete a job and its report. A running one must be cancelled first."""
-    _row_or_404(session, run_id)
+    kind = _row_or_404(session, run_id).kind
     # In one statement: the worker may be taking the job now.
     removed = session.execute(
         delete(ModelTestRun).where(
@@ -360,6 +360,9 @@ def delete_run(run_id: int, session: Session = Depends(get_session)) -> None:
             col(ModelTestRun.status) != ModelTestStatus.running,
         )
     )
+    # Then the runs queued behind a write: they were to be tested on it.
+    if rowcount(removed) and kind == ModelTestKind.test_set:
+        session.execute(runner.runs_behind(run_id, ModelTestStatus.cancelled))
     session.commit()
     if not rowcount(removed):
         raise CodedHTTPException(

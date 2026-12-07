@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import Update, func, or_, update
 from sqlmodel import Session, col, select
 
 from ...context import AppContext, current, get_engine
@@ -132,6 +132,37 @@ def queue_runs(
     return rows
 
 
+def runs_behind(
+    write_id: int, status: ModelTestStatus, error: str | None = None
+) -> Update:
+    """End, as ``status``, the runs queued behind the test-set write
+    ``write_id`` (up to the next write): they were to be tested on what it
+    writes, so when it ends without writing they end with it."""
+    later = (
+        select(func.min(ModelTestRun.id))
+        .where(
+            col(ModelTestRun.kind) == ModelTestKind.test_set,
+            col(ModelTestRun.id) > write_id,
+        )
+        .scalar_subquery()
+    )
+    return (
+        update(ModelTestRun)
+        .where(
+            col(ModelTestRun.id) > write_id,
+            or_(later.is_(None), col(ModelTestRun.id) < later),
+            col(ModelTestRun.kind) != ModelTestKind.test_set,
+            col(ModelTestRun.status) == ModelTestStatus.queued,
+        )
+        .values(status=status, error=error, finished_at=utcnow())
+    )
+
+
+def not_written(error: str | None) -> str:
+    """Why a run queued behind a write that failed did not run."""
+    return f"The test set was not written: {error or 'it failed'}"
+
+
 def _kill(runtime: ModelTestsRuntime, run_id: int | None = None) -> None:
     """Stop the running child (only if it runs ``run_id``, when given)."""
     with runtime.lock:
@@ -158,6 +189,9 @@ def cancel(session: Session, run_id: int) -> ModelTestRun:
         )
         .values(status=ModelTestStatus.cancelled, finished_at=utcnow())
     )
+    # In the same transaction, so the worker cannot take one of them first.
+    if rowcount(cancelled) and row.kind == ModelTestKind.test_set:
+        session.execute(runs_behind(run_id, ModelTestStatus.cancelled))
     session.commit()
     session.refresh(row)
     if rowcount(cancelled):
@@ -195,9 +229,10 @@ def _claim(run_id: int) -> bool:
 
 
 def _finish(run_id: int, status: ModelTestStatus, error: str | None = None) -> None:
-    """End the running job ``run_id``; one cancelled meanwhile stays so."""
+    """End the running job ``run_id``; one cancelled meanwhile stays so. A
+    write that fails takes the runs queued behind it with it."""
     with Session(get_engine()) as session:
-        session.execute(
+        ended = session.execute(
             update(ModelTestRun)
             .where(
                 col(ModelTestRun.id) == run_id,
@@ -205,6 +240,16 @@ def _finish(run_id: int, status: ModelTestStatus, error: str | None = None) -> N
             )
             .values(status=status, error=error, finished_at=utcnow())
         )
+        row = session.get(ModelTestRun, run_id)
+        if (
+            rowcount(ended)
+            and status != ModelTestStatus.done
+            and row is not None
+            and row.kind == ModelTestKind.test_set
+        ):
+            session.execute(
+                runs_behind(run_id, ModelTestStatus.failed, not_written(error))
+            )
         session.commit()
 
 
@@ -391,7 +436,7 @@ def _run_child(ctx: AppContext, run_id: int, verb: str, spec: Path, job: Path) -
 
 
 def run_next(ctx: AppContext) -> bool:
-    """Run the oldest queued job to its end. False when none is queued (or
+    """Run the first job queued to its end. False when none is queued (or
     the server is stopping: the job waits for the restart)."""
     if ctx.model_tests.stopping.is_set():
         return False
@@ -399,7 +444,9 @@ def run_next(ctx: AppContext) -> bool:
         run_id = session.exec(
             select(ModelTestRun.id)
             .where(ModelTestRun.status == ModelTestStatus.queued)
-            .order_by(col(ModelTestRun.created_at), col(ModelTestRun.id))
+            # By id, not time: a clock that steps back must not put the runs
+            # queued behind a write before it.
+            .order_by(col(ModelTestRun.id))
         ).first()
     if run_id is None:
         return False
@@ -453,6 +500,14 @@ def recover_model_tests() -> None:
             row.error = INTERRUPTED
             row.finished_at = utcnow()
             session.add(row)
+            if row.kind == ModelTestKind.test_set:
+                session.execute(
+                    runs_behind(
+                        require_id(row),
+                        ModelTestStatus.failed,
+                        not_written(INTERRUPTED),
+                    )
+                )
         session.commit()
     shutil.rmtree(store.root() / "jobs", ignore_errors=True)
     # A crash in the middle of ``_swap_in``: the old test set stands until the

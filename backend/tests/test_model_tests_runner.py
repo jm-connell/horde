@@ -464,6 +464,114 @@ def test_writing_a_test_set_needs_captioned_videos(ctx: Any, session: Session) -
     assert failed.error is not None and "captions" in failed.error
 
 
+def _write_then_runs(session: Session) -> tuple[int, list[int]]:
+    """A test-set write with two runs queued behind it, as a start that
+    writes first queues them."""
+    write = runner.queue_test_set(session, writer="w1", sample_size=10, estimate=None)
+    runs = runner.queue_runs(
+        session,
+        [
+            (ModelTestKind.background, ["m1"], None),
+            (ModelTestKind.assistant, ["m2"], None),
+        ],
+        judge=None,
+    )
+    assert write.id is not None and all(r.id is not None for r in runs)
+    return write.id, [r.id for r in runs if r.id is not None]
+
+
+def test_runs_behind_a_failed_write_fail_with_its_reason(
+    ctx: Any, session: Session
+) -> None:
+    # They were to be tested on what it wrote: not on the old set, and not
+    # with a reason ("Write a test set first") that hides what went wrong.
+    _test_set()
+    write, runs = _write_then_runs(session)
+    later = runner.queue_test_set(session, writer="w1", sample_size=10, estimate=None)
+    (behind_later,) = runner.queue_runs(
+        session, [(ModelTestKind.background, ["m3"], None)], judge=None
+    )
+    runner.run_next(ctx)  # no captioned video: the write fails as it starts
+    assert _row(session, write).status == ModelTestStatus.failed
+    for run_id in runs:
+        row = _row(session, run_id)
+        assert row.status == ModelTestStatus.failed
+        assert row.error is not None
+        assert row.error.startswith("The test set was not written:")
+        assert "captions" in row.error
+        assert row.finished_at is not None
+    # Those behind the next write wait for it.
+    assert later.id is not None and behind_later.id is not None
+    assert _row(session, later.id).status == ModelTestStatus.queued
+    assert _row(session, behind_later.id).status == ModelTestStatus.queued
+
+
+def test_runs_behind_a_write_whose_child_fails_fail_too(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch, add_video: Any
+) -> None:
+    _captioned(add_video, "Alpha", "Kept", words=400)
+    _test_set()
+    monkeypatch.setenv("FAKE_PLAN", "fail")
+    write, runs = _write_then_runs(session)
+    runner.run_next(ctx)
+    assert _row(session, write).status == ModelTestStatus.failed
+    assert [_row(session, r).status for r in runs] == [ModelTestStatus.failed] * 2
+    assert runner.run_next(ctx) is False
+
+
+def test_cancelling_a_write_cancels_the_runs_behind_it(
+    ctx: Any, session: Session
+) -> None:
+    _test_set()
+    write, runs = _write_then_runs(session)
+    runner.cancel(session, write)
+    assert [_row(session, r).status for r in runs] == [ModelTestStatus.cancelled] * 2
+    assert runner.run_next(ctx) is False
+
+
+def test_deleting_a_queued_write_cancels_the_runs_behind_it(
+    client: Any, ctx: Any, session: Session
+) -> None:
+    _test_set()
+    write, runs = _write_then_runs(session)
+    assert client.delete(f"/api/model-tests/runs/{write}").status_code == 204
+    assert [_row(session, r).status for r in runs] == [ModelTestStatus.cancelled] * 2
+
+
+def test_runs_behind_a_write_cut_off_by_a_restart_fail(
+    ctx: Any, session: Session
+) -> None:
+    _test_set()
+    write, runs = _write_then_runs(session)
+    row = _row(session, write)
+    row.status = ModelTestStatus.running
+    session.add(row)
+    session.commit()
+    runner.recover_model_tests()
+    assert _row(session, write).status == ModelTestStatus.failed
+    for run_id in runs:
+        failed = _row(session, run_id)
+        assert failed.status == ModelTestStatus.failed
+        assert failed.error == "The test set was not written: Interrupted by a restart"
+
+
+def test_jobs_run_in_the_order_queued_whatever_the_clock_says(
+    ctx: Any, session: Session
+) -> None:
+    from datetime import timedelta
+
+    _test_set()
+    first, second = _run(session), _run(session)
+    # The clock stepped back between the two.
+    row = _row(session, second)
+    row.created_at = _row(session, first).created_at - timedelta(hours=1)
+    session.add(row)
+    session.commit()
+    runner.run_next(ctx)
+    assert _row(session, first).status == ModelTestStatus.done
+    assert _row(session, second).status == ModelTestStatus.queued
+
+
 # -- the sample -----------------------------------------------------------------
 
 
