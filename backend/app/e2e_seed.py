@@ -281,9 +281,63 @@ def _e2e_report(models: tuple[str, str]) -> dict[str, object]:
     }
 
 
+def _e2e_assistant_report(model: str) -> dict[str, object]:
+    """An Assistant run's report: one Ask answer that is right in other words
+    than the key's, so the exact check misses it and the judge does not."""
+    answer = (
+        "Press the dough gently with a floured finger; it should spring back slowly."
+    )
+    return {
+        "setting": "assistant",
+        "models": [model],
+        "judge_model": "openai/gpt-6-luna",
+        "test_set": {"writer_model": "openai/gpt-6.1-terra"},
+        "keys": dict(_E2E_TEST_SET),
+        "results": {
+            model: {
+                "ask": {
+                    "kind": "ask",
+                    "model": model,
+                    "base_url": "https://openrouter.ai/api/v1",
+                    "metrics": {
+                        "answers": {"n": 1, "right": 0.0},
+                        "judged": {"n": 1, "read": 1.0, "right": 1.0},
+                    },
+                    "usage": {"usd_per_1000": 1.2, "median_seconds": 6.0},
+                    "questions": {
+                        "1-q1-page": {
+                            "answer": answer,
+                            "route_ok": True,
+                            "right": False,
+                            "missing": ["The poke test"],
+                            "cost": 0.0012,
+                            "seconds": 6.0,
+                            "judge": {
+                                "verdict": "right",
+                                "declines": False,
+                                "facts": [True],
+                                "statements": 1,
+                                "supported": 1,
+                                "unsupported": [],
+                                "cited": 0,
+                                "cited_ok": 0,
+                            },
+                        }
+                    },
+                }
+            }
+        },
+        "cost_usd": {model: 0.0019},
+        "seconds": {model: 9.0},
+        "started_at": "2026-12-06T10:06:00+00:00",
+        "finished_at": "2026-12-06T10:06:30+00:00",
+    }
+
+
 def _seed_model_tests(data: Path, engine: Engine) -> None:
     """Settings -> AI -> Model tests: a two-video test set, the job that wrote
-    it, a finished Background run with its report and a failed Assistant run."""
+    it, finished Background and Assistant runs with their reports and a
+    failed Assistant run."""
     from sqlmodel import Session
 
     from .models import ModelTestKind, ModelTestRun, ModelTestStatus, require_id
@@ -350,6 +404,21 @@ def _seed_model_tests(data: Path, engine: Engine) -> None:
             ),
             ModelTestRun(
                 kind=ModelTestKind.assistant,
+                status=ModelTestStatus.done,
+                models=json.dumps([models[0]]),
+                judge_model="openai/gpt-6-luna",
+                progress_step="done",
+                progress_done=3,
+                progress_total=3,
+                cost_usd=0.0019,
+                estimate_low_usd=0.001,
+                estimate_high_usd=0.004,
+                created_at=at + timedelta(minutes=6),
+                started_at=at + timedelta(minutes=6),
+                finished_at=at + timedelta(minutes=6, seconds=30),
+            ),
+            ModelTestRun(
+                kind=ModelTestKind.assistant,
                 status=ModelTestStatus.failed,
                 models=json.dumps(["z-ai/glm-5.3-flash"]),
                 judge_model="openai/gpt-6-luna",
@@ -362,12 +431,14 @@ def _seed_model_tests(data: Path, engine: Engine) -> None:
         ]
         session.add_all(rows)
         session.commit()
-        report_id = require_id(rows[1])
+        reports_of = {
+            require_id(rows[1]): _e2e_report(models),
+            require_id(rows[2]): _e2e_assistant_report(models[0]),
+        }
     reports = root / "runs"
     reports.mkdir(parents=True, exist_ok=True)
-    (reports / f"{report_id}.json").write_text(
-        json.dumps(_e2e_report(models)), encoding="utf-8"
-    )
+    for run_id, report in reports_of.items():
+        (reports / f"{run_id}.json").write_text(json.dumps(report), encoding="utf-8")
 
 
 def _seed_ask(engine: Engine) -> None:

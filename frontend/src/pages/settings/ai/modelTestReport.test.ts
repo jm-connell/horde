@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  askVerdict,
   headline,
   jobsOf,
+  judgeMissing,
   needsClip,
   rankText,
   recordsOf,
@@ -22,7 +24,7 @@ describe("model test report", () => {
       score: 0.8,
       extra: "",
     });
-    expect(headline("ask", { metrics: { answers: { right: 0.5 } } })).toEqual({
+    expect(headline("help", { metrics: { answers: { right: 0.5 } } })).toEqual({
       score: 0.5,
       extra: "",
     });
@@ -37,6 +39,45 @@ describe("model test report", () => {
       extra: "",
     });
     expect(headline("tags", undefined)).toEqual({ score: null, extra: "" });
+  });
+
+  it("scores Ask by the judge, with the exact wording beside it", () => {
+    const answers = { right: 0.25 };
+    expect(
+      headline("ask", { metrics: { answers, judged: { read: 1, right: 1 } } })
+    ).toEqual({ score: 1, extra: "exact wording 25%" });
+    expect(
+      headline("ask", { metrics: { answers, judged: { read: 0.5, right: 1 } } })
+    ).toEqual({ score: 1, extra: "the judge graded 50% · exact wording 25%" });
+    // A judge that graded nothing leaves the exact check, said as such.
+    expect(
+      headline("ask", { metrics: { answers, judged: { read: 0, n: 0 } } })
+    ).toEqual({ score: 0.25, extra: "exact wording; the judge graded none" });
+    expect(headline("ask", { metrics: { answers } })).toEqual({
+      score: 0.25,
+      extra: "exact wording; the judge graded none",
+    });
+  });
+
+  it("takes an Ask answer's verdict from the judge", () => {
+    const judge = (verdict: string) => ({ verdict, facts: [true, false] });
+    expect(askVerdict({ right: false, judge: judge("right") })).toBe("right");
+    expect(askVerdict({ right: true, judge: judge("partly") })).toBe("partly");
+    expect(askVerdict({ right: true, judge: judge("wrong") })).toBe("wrong");
+    // The judge gave nothing readable for this answer.
+    expect(askVerdict({ right: true, judge: null })).toBe("not graded");
+    // No judge ran: the exact check is all there is.
+    expect(askVerdict({ right: true })).toBe("right");
+    expect(askVerdict({ right: false })).toBe("wrong");
+  });
+
+  it("lists the key facts the judge did not find", () => {
+    const facts = ["poke test", "maple glaze"];
+    expect(judgeMissing(facts, { judge: { facts: [true, false] } })).toEqual([
+      "maple glaze",
+    ]);
+    expect(judgeMissing(facts, { judge: null })).toBeNull();
+    expect(judgeMissing(facts, {})).toBeNull();
   });
 
   it("finds a job's items under the name it keeps them", () => {

@@ -18,14 +18,17 @@ import { useAiPage } from "./aiPageContext";
 import {
   JOB_INFO,
   asRec,
+  askVerdict,
   headline,
   jobsOf,
+  judgeMissing,
   needsClip,
   num,
   pct,
   rankText,
   recordsOf,
   rowIds,
+  type AskVerdict,
   type Job,
   type Rec,
 } from "./modelTestReport";
@@ -55,11 +58,18 @@ const SIDE_COLS: Record<number, string> = {
   4: "sm:grid-cols-4",
 };
 
-type Tone = "good" | "bad" | "plain";
+type Tone = "good" | "warn" | "bad" | "plain";
 const TONE: Record<Tone, string> = {
   good: "text-success",
+  warn: "text-warning",
   bad: "text-danger",
   plain: "text-gray-200",
+};
+const VERDICT_TONE: Record<AskVerdict, Tone> = {
+  right: "good",
+  partly: "warn",
+  wrong: "bad",
+  "not graded": "plain",
 };
 
 interface Kept {
@@ -593,7 +603,12 @@ function ItemRow({
               >
                 <p className="font-mono text-xs break-all text-muted">{m}</p>
                 {records[i] ? (
-                  <ItemDetail job={job} rec={records[i] ?? {}} kept={kept} />
+                  <ItemDetail
+                    job={job}
+                    id={id}
+                    rec={records[i] ?? {}}
+                    kept={kept}
+                  />
                 ) : (
                   <p className="text-xs text-muted">Not run.</p>
                 )}
@@ -705,8 +720,11 @@ function cell(job: Job, rec: Rec | undefined): { text: string; tone: Tone } {
       return fraction("found");
     case "discovery":
       return fraction("on_topic");
+    case "ask": {
+      const said = askVerdict(rec);
+      return { text: said, tone: VERDICT_TONE[said] };
+    }
     case "duplicates":
-    case "ask":
     case "help":
       return verdict(rec.right);
     case "search": {
@@ -722,7 +740,17 @@ function cell(job: Job, rec: Rec | undefined): { text: string; tone: Tone } {
   }
 }
 
-function ItemDetail({ job, rec, kept }: { job: Job; rec: Rec; kept: Kept }) {
+function ItemDetail({
+  job,
+  id,
+  rec,
+  kept,
+}: {
+  job: Job;
+  id: string;
+  rec: Rec;
+  kept: Kept;
+}) {
   const error = str(rec.error);
   const title = (id: string) => kept.videos.get(id)?.title || id;
   return (
@@ -838,11 +866,39 @@ function ItemDetail({ job, rec, kept }: { job: Job; rec: Rec; kept: Kept }) {
           {job === "help" && rec.linked === false && (
             <p className="text-muted">Did not link the setting.</p>
           )}
-          <Missing items={strs(rec.missing)} />
+          {job === "ask" && <JudgeSays rec={rec} />}
+          <Missing
+            items={
+              (job === "ask" &&
+                judgeMissing(kept.questions.get(id)?.facts ?? [], rec)) ||
+              strs(rec.missing)
+            }
+          />
         </>
       )}
       <Spent rec={rec} />
     </div>
+  );
+}
+
+/** The judge's reading of an Ask answer, beside the answer itself. */
+function JudgeSays({ rec }: { rec: Rec }) {
+  if (!("judge" in rec)) return null;
+  const said = askVerdict(rec);
+  const unsupported = strs(asRec(rec.judge)?.unsupported);
+  return (
+    <>
+      <p className={TONE[VERDICT_TONE[said]]}>
+        {said === "not graded"
+          ? "The judge could not grade this answer."
+          : `The judge: ${said === "partly" ? "partly right" : said}.`}
+      </p>
+      {unsupported.length > 0 && (
+        <p className="text-danger">
+          Not in the videos: {unsupported.join("; ")}
+        </p>
+      )}
+    </>
   );
 }
 

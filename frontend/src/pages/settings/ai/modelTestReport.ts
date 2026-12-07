@@ -127,12 +127,51 @@ export function headline(
       return { score: path("right"), extra: "" };
     case "discovery":
       return { score: path("on_topic"), extra: "" };
-    case "ask":
+    case "ask": {
+      // The judge reads meaning; the exact check needs each key fact in the
+      // key's own words, so it marks right answers wrong. It stays beside.
+      const exact = pct(path("answers", "right"));
+      const judged = path("judged", "right");
+      if (judged == null) {
+        return {
+          score: path("answers", "right"),
+          extra: "exact wording; the judge graded none",
+        };
+      }
+      const read = path("judged", "read");
+      return {
+        score: judged,
+        extra:
+          read != null && read < 1
+            ? `the judge graded ${pct(read)} · exact wording ${exact}`
+            : `exact wording ${exact}`,
+      };
+    }
     case "help":
       return { score: path("answers", "right"), extra: "" };
     case "categories":
       return { score: path("filed"), extra: "" };
   }
+}
+
+export type AskVerdict = "right" | "partly" | "wrong" | "not graded";
+
+/** An Ask answer's verdict: the judge's when one ran (null: it gave nothing
+ *  readable for this answer), else the exact check's. */
+export function askVerdict(rec: Rec): AskVerdict {
+  if (!("judge" in rec)) return rec.right === true ? "right" : "wrong";
+  const verdict = asRec(rec.judge)?.verdict;
+  return verdict === "right" || verdict === "partly" || verdict === "wrong"
+    ? verdict
+    : "not graded";
+}
+
+/** The key facts the judge did not find in an answer, in the key's order;
+ *  null when the judge did not grade it. */
+export function judgeMissing(facts: string[], rec: Rec): string[] | null {
+  const found = asRec(rec.judge)?.facts;
+  if (!Array.isArray(found)) return null;
+  return facts.filter((_, i) => found[i] !== true);
 }
 
 /** A job's items for one model, by id. */

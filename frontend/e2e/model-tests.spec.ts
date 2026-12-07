@@ -38,15 +38,16 @@ async function openFirstSummary(page: Page) {
 test("the pane lists the seeded runs", async ({ page }) => {
   await openPane(page);
   const runs = page.getByTestId("model-test-run");
-  await expect(runs).toHaveCount(3);
+  await expect(runs).toHaveCount(4);
   await expect(runs.nth(0)).toContainText("Assistant");
   await expect(runs.nth(0)).toContainText("failed");
   await expect(runs.nth(0)).toContainText(
     "AI provider rejected credentials (auth)"
   );
-  await expect(runs.nth(1)).toContainText("Background");
-  await expect(runs.nth(1)).toContainText(`${FIRST}, ${SECOND}`);
-  await expect(runs.nth(2)).toContainText("Test set");
+  await expect(runs.nth(1)).toContainText("Assistant");
+  await expect(runs.nth(2)).toContainText("Background");
+  await expect(runs.nth(2)).toContainText(`${FIRST}, ${SECOND}`);
+  await expect(runs.nth(3)).toContainText("Test set");
   await expect(page.getByText("2 videos · written")).toBeVisible();
 });
 
@@ -134,6 +135,34 @@ test("the report puts the models side by side", async ({ page }) => {
   await expect(item).toContainText("Missing: weak starter");
   await expect(item.getByText(FIRST, { exact: true })).toBeVisible();
   await expect(item.getByText(SECOND, { exact: true })).toBeVisible();
+});
+
+test("Ask is scored by the judge, not by the key's wording", async ({
+  page,
+}) => {
+  await openPane(page);
+  await page
+    .getByTestId("model-test-run")
+    .filter({ hasText: "Assistant" })
+    .filter({ hasText: FIRST })
+    .getByRole("button", { name: "Open" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Assistant run" })
+  ).toBeVisible();
+  // The answer is right in other words: the judge says so, the exact check
+  // does not, and the headline is the judge's.
+  const summary = page.getByRole("table");
+  await expect(summary).toContainText("100%");
+  await expect(summary).toContainText("exact wording 0%");
+
+  const item = page
+    .getByTestId("model-test-item")
+    .filter({ hasText: "How do you tell if the dough is proofed?" });
+  await expect(item).toContainText("right");
+  await item.getByRole("button", { expanded: false }).click();
+  await expect(item).toContainText("The judge: right.");
+  await expect(item).not.toContainText("Missing:");
 });
 
 test("report shows model output as text", async ({ page }) => {
