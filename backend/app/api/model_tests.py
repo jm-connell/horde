@@ -36,7 +36,7 @@ from ..schemas import (
 )
 from ..services.ai import cost_ledger, provider
 from ..services.model_tests import choices, runner, store
-from ..services.model_tests.estimate import RunEstimate
+from ..services.model_tests.estimate import RunEstimate, unknown_models
 from ..services.pagination import InvalidCursor, keyset_cursor, parse_cursor
 
 logger = logging.getLogger(__name__)
@@ -110,6 +110,18 @@ def _require_budget() -> None:
         cost_ledger.assert_budget_allows()
     except cost_ledger.OpenRouterBudgetExceeded as exc:
         raise CodedHTTPException(409, str(exc), "ai_budget_exceeded") from exc
+
+
+def _require_known_models(estimates: list[RunEstimate]) -> None:
+    """OpenRouter answers a model it does not have with a 400, which the
+    tests would read as that model's own refusal; refuse it here instead."""
+    unknown = list(dict.fromkeys(m for part in estimates for m in unknown_models(part)))
+    if unknown:
+        raise CodedHTTPException(
+            409,
+            f"Your provider does not list {', '.join(unknown)}: check the name",
+            "model_tests_unknown_model",
+        )
 
 
 def _require_test_set() -> None:
@@ -223,6 +235,7 @@ def write_test_set(
     estimate = choices.estimate_write(ctx, session, writer, body.sample_size)
     if estimate is None:
         raise CodedHTTPException(409, runner.NO_CAPTIONS, "model_tests_no_captions")
+    _require_known_models([estimate])
     row = runner.queue_test_set(
         session, writer=writer, sample_size=body.sample_size, estimate=estimate
     )
@@ -267,13 +280,13 @@ def start_runs(
     _require_test_set()
     _require_budget()
     judge = _judge(body.judge_model)
+    estimates = _run_estimates(ctx, body.runs, judge)
+    _require_known_models(estimates)
     rows = runner.queue_runs(
         session,
         [
-            (ModelTestKind(choice.setting), choice.models, estimate)
-            for choice, estimate in zip(
-                body.runs, _run_estimates(ctx, body.runs, judge), strict=True
-            )
+            (ModelTestKind(choice.setting), choice.models, part)
+            for choice, part in zip(body.runs, estimates, strict=True)
         ],
         judge=judge,
     )

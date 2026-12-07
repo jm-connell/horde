@@ -262,12 +262,44 @@ def test_estimate_prices_from_the_catalog(
     }
     assert lines[("background", "m/one")]["low_usd"] > 0
     assert lines[("test_set", "w/riter")]["low_usd"] > 0
-    unpriced = lines[("background", "not/listed")]
-    assert unpriced["low_usd"] is None
-    assert unpriced["reason"] == estimate.NO_PRICE
+    unknown = lines[("background", "not/listed")]
+    assert unknown["low_usd"] is None
+    assert unknown["reason"] == estimate.UNKNOWN_MODEL
     priced = [line for line in body["lines"] if line["low_usd"] is not None]
     assert body["low_usd"] == pytest.approx(sum(line["low_usd"] for line in priced))
     assert body["high_usd"] >= body["low_usd"]
+
+
+def test_a_model_the_provider_does_not_list_is_refused(
+    client: Any, session: Session, openrouter: None, serve_ai: Any, add_video: Any
+) -> None:
+    # OpenRouter answers an unknown model with a 400, which reads as the
+    # model's own refusal: the run would end "done" with every score at 0.
+    serve_ai(_catalog)
+    _test_set()
+    _captioned(add_video, words=400)
+    refused = [
+        (
+            "/api/model-tests/runs",
+            {"runs": [{"setting": "background", "models": ["m/one", "not/listed"]}]},
+            "not/listed",
+        ),
+        (
+            "/api/model-tests/runs",
+            {
+                "runs": [{"setting": "assistant", "models": ["m/one"]}],
+                "judge_model": "no/judge",
+            },
+            "no/judge",
+        ),
+        ("/api/model-tests/test-set", {"writer_model": "w/ritr"}, "w/ritr"),
+    ]
+    for path, body, model in refused:
+        response = client.post(path, json=body)
+        assert response.status_code == 409, response.text
+        assert response.json()["code"] == "model_tests_unknown_model"
+        assert model in response.json()["detail"]
+    assert _runs(session) == []
 
 
 def test_overview_has_the_test_set_the_defaults_and_the_runs(

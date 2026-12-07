@@ -83,6 +83,24 @@ def test_unknown_price_is_left_out_with_a_reason() -> None:
     assert run.low_usd == 0
 
 
+def test_a_model_the_catalog_does_not_list_is_named() -> None:
+    listed = Pricing(
+        book={"a": Price(0.1, 0.4), "b": None},
+        free=False,
+        reason=None,
+        lists_every_model=True,
+    )
+    run = estimate.estimate_run(
+        "background", ["a", "b", "x", "a:nitro"], COUNTS, listed, judge=None
+    )
+    assert _line(run, "x").reason == estimate.UNKNOWN_MODEL
+    assert _line(run, "x").low_usd is None
+    assert _line(run, "b").reason == estimate.NO_PRICE
+    # OpenRouter's variants (":nitro", ":floor") are the listed model.
+    assert _line(run, "a:nitro").low_usd == _line(run, "a").low_usd
+    assert estimate.unknown_models(run) == ["x"]
+
+
 def test_a_provider_without_prices_says_why() -> None:
     none = Pricing(
         book=None, free=False, reason="this provider does not publish prices"

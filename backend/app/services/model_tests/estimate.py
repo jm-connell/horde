@@ -37,6 +37,7 @@ FREE = "free: runs on your server"
 NO_PRICE = "no price from this provider for this model"
 NOT_PUBLISHED = "this provider does not publish prices"
 UNREADABLE = "the provider's prices could not be read just now"
+UNKNOWN_MODEL = "not a model this provider lists"
 
 #: Tokens one request sends besides the captions it reads (the instructions,
 #: the video's title and description; for Ask, the passages it found).
@@ -101,11 +102,14 @@ PriceBook = dict[str, Price | None]
 @dataclass(frozen=True)
 class Pricing:
     """A provider's prices: ``book`` None when it has none (``reason`` says
-    why), ``free`` for a server that runs the models itself."""
+    why), ``free`` for a server that runs the models itself.
+    ``lists_every_model``: the book is the provider's whole catalog, so a
+    model it lacks does not exist there."""
 
     book: PriceBook | None
     free: bool
     reason: str | None
+    lists_every_model: bool = False
 
 
 @dataclass(frozen=True)
@@ -209,7 +213,13 @@ def _line(model: str, role: Role, tokens: _Tokens, pricing: Pricing) -> Estimate
         return EstimateLine(model, role, 0.0, 0.0, FREE)
     if pricing.book is None:
         return EstimateLine(model, role, None, None, pricing.reason or NOT_PUBLISHED)
-    price = pricing.book.get(model)
+    # OpenRouter's variants (":nitro", ":floor") route the listed model.
+    listed = next(
+        (name for name in (model, model.split(":")[0]) if name in pricing.book), None
+    )
+    if listed is None and pricing.lists_every_model:
+        return EstimateLine(model, role, None, None, UNKNOWN_MODEL)
+    price = pricing.book.get(listed) if listed is not None else None
     if price is None:
         return EstimateLine(model, role, None, None, NO_PRICE)
 
@@ -235,6 +245,11 @@ def _estimate(lines: list[EstimateLine]) -> RunEstimate:
         high_usd=round(sum(line.high_usd or 0.0 for line in lines), 6),
         lines=lines,
     )
+
+
+def unknown_models(result: RunEstimate) -> list[str]:
+    """The models of ``result`` that its provider does not list."""
+    return [line.model for line in result.lines if line.reason == UNKNOWN_MODEL]
 
 
 def estimate_run(
@@ -290,8 +305,11 @@ def prices_for(ctx: AppContext, *, embedding: bool) -> Pricing:
     runtime = ctx.model_tests
     with runtime.lock:
         cached = runtime.prices.get(key)
+    # The chat catalog lists every model; the embedding one can be a guess
+    # from the ids (``list_embedding_models``).
+    whole = not embedding
     if cached is not None and time.monotonic() - cached[0] < PRICE_TTL_SEC:
-        return Pricing(cached[1], False, None)
+        return Pricing(cached[1], False, None, lists_every_model=whole)
     api = provider.OpenAICompatProvider(conn, timeout=10.0)
     try:
         rows = api.list_embedding_models() if embedding else api.list_models()
@@ -301,4 +319,4 @@ def prices_for(ctx: AppContext, *, embedding: bool) -> Pricing:
     book: PriceBook = {str(row["id"]): _price(row) for row in rows}
     with runtime.lock:
         runtime.prices[key] = (time.monotonic(), book)
-    return Pricing(book, False, None)
+    return Pricing(book, False, None, lists_every_model=whole)
