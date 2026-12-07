@@ -1342,3 +1342,49 @@ class VideoCommentState(SQLModel, table=True):
     attempts: int = 0
     # Fetch (again) once this passes: a retry, or the refresh of a new upload.
     next_attempt_at: datetime | None = Field(default=None, index=True)
+
+
+class ModelTestKind(str, Enum):
+    #: Writing the test set from a sample of the library.
+    test_set = "test_set"
+    #: Testing models for one setting.
+    embedding = "embedding"
+    background = "background"
+    assistant = "assistant"
+
+
+class ModelTestStatus(str, Enum):
+    queued = "queued"
+    running = "running"
+    done = "done"
+    failed = "failed"
+    cancelled = "cancelled"
+
+
+class ModelTestRun(SQLModel, table=True):
+    """A model-test job: writing the test set, or testing models for one
+    setting. Its report is a file (``services/model_tests/store.py``)."""
+
+    __tablename__ = "model_test_runs"
+    __table_args__ = _AUTOINCREMENT
+
+    id: int | None = Field(default=None, primary_key=True)
+    kind: ModelTestKind
+    status: ModelTestStatus = Field(default=ModelTestStatus.queued, index=True)
+    # JSON list of the models tested (the writer alone for a test set).
+    models: str = Field(default="[]")
+    judge_model: str | None = None
+    writer_model: str | None = None
+    # Videos asked for, for a test set.
+    sample_size: int | None = None
+    progress_step: str = Field(default="")
+    progress_done: int = 0
+    progress_total: int = 0
+    # What it has cost so far, as the provider reported it.
+    cost_usd: float = 0.0
+    estimate_low_usd: float | None = None
+    estimate_high_usd: float | None = None
+    error: str | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
