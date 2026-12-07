@@ -865,8 +865,10 @@ def help_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]
     """The scores of a run of the questions about Horde and about the asker's
     own things (``my_data``): the judge's ``score`` (``_score``), and what
     was checked without it: ``real`` (no made-up button or video link) and,
-    where Horde can answer, ``linked`` (a button the key names). ``judged``:
-    how many answers the judge gave a grading for, when the run had one."""
+    where Horde can answer, ``linked`` (a button the key names). ``overall``:
+    the judge's score over every answer, the one Compare models shows.
+    ``judged``: how many answers the judge gave a grading for, when the run
+    had one."""
     horde = [r for r in records if not r.get("data")]
     answerable = [r for r in horde if r["answerable"]]
     unanswerable = [r for r in horde if not r["answerable"]]
@@ -884,6 +886,7 @@ def help_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]
         metrics["my_data"] = (
             _group(mine, real=lambda r: r["real"]) | _score(mine) | _facts(mine)
         )
+    metrics["overall"] = _group(records) | _score(records)
     graded = [r["judge"] for r in records if "judge" in r]
     if graded:
         metrics["judged"] = {

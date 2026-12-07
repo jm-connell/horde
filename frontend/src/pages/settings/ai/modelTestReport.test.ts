@@ -58,13 +58,23 @@ describe("model test report", () => {
   });
 
   it("scores the questions about Horde by the judge too", () => {
-    const answers = { n: 2, real: 0.5, score: 0.5 };
-    expect(
-      headline("help", { metrics: { answers, judged: { n: 2, read: 1 } } })
-    ).toEqual({ score: 0.5, extra: "" });
+    // Over every answer graded: those about Horde and about the asker's own
+    // things alike, as the share not graded is.
+    const metrics = {
+      answers: { n: 12, real: 1, score: 1 },
+      my_data: { n: 8, real: 1, score: 0 },
+      overall: { n: 20, score: 0.6 },
+      judged: { n: 20, read: 0.9 },
+    };
+    expect(headline("help", { metrics })).toEqual({
+      score: 0.6,
+      extra: "10% not graded",
+    });
     // How many answers offered only real buttons is not their score.
     expect(
-      headline("help", { metrics: { answers: { n: 2, real: 1 } } })
+      headline("help", {
+        metrics: { answers: { n: 2, real: 1 }, overall: { n: 2 } },
+      })
     ).toEqual({ score: null, extra: "not graded" });
   });
 

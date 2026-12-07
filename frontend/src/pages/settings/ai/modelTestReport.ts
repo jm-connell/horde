@@ -132,8 +132,10 @@ export function headline(
       return { score: path("on_topic"), extra: "" };
     case "ask":
     case "help": {
-      // The judge's score; no judge, or one that graded nothing, gives none.
-      const score = path("answers", "score");
+      // The judge's score, over every answer it graded (for help, the
+      // questions about the asker's own things too); no judge, or one that
+      // graded nothing, gives none.
+      const score = path(job === "help" ? "overall" : "answers", "score");
       if (score == null) return { score: null, extra: "not graded" };
       const read = path("judged", "read");
       return {

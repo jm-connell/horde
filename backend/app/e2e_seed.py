@@ -363,6 +363,7 @@ def _e2e_assistant_report(model: str) -> dict[str, object]:
                     "judge_model": "openai/gpt-6-luna",
                     "metrics": {
                         "answers": {"n": 2, "real": 0.5, "score": 0.25},
+                        "overall": {"n": 2, "score": 0.25},
                         "judged": {"n": 2, "read": 1.0},
                     },
                     "usage": {"usd_per_1000": 0.9, "median_seconds": 4.0},

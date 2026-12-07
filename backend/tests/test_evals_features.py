@@ -510,6 +510,7 @@ def test_help_metrics_score_by_the_judge():
         "answerable": {"n": 2, "linked": 0.5, "score": 0.75, "facts": 0.5},
         "unanswerable": {"n": 1, "score": 0.0},
         "my_data": {"n": 2, "real": 1.0, "score": 1.0, "facts": 1.0},
+        "overall": {"n": 5, "score": 0.625},
         "judged": {"n": 4, "read": 0.8},
     }
     unjudged = [
@@ -1240,6 +1241,9 @@ def test_a_help_run_asks_about_the_askers_own_things_with_their_data(tmp_path):
         "score": 0.75,
         "facts": 1.0,
     }
+    # One score over every answer, as Compare models shows it: the two about
+    # Horde (a point each) and the two about the asker's things.
+    assert first["metrics"]["overall"] == {"n": 4, "score": 0.875}
     # The questions about Horde were asked without the asker's data; those
     # about it with the data, and the day they were asked on.
     assert first["metrics"]["answers"]["n"] == 2
@@ -1263,6 +1267,7 @@ def test_a_help_run_is_graded_by_the_judge_against_the_key(golden, tmp_path):
         "answers": {"n": 2, "real": 1.0, "score": 1.0},
         "answerable": {"n": 1, "linked": 1.0, "score": 1.0},
         "unanswerable": {"n": 1, "score": 1.0},
+        "overall": {"n": 2, "score": 1.0},
         "judged": {"n": 2, "read": 1.0},
     }
     # Answered from Horde's own documentation and settings catalog, and graded
