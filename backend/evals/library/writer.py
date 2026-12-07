@@ -19,12 +19,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import httpx
 
 from app.services import chapters as chapter_rules
 from app.services.ai import provider
+from app.services.ai.text import SummaryLength, summary_caption_chars
 
 from .. import dataset, harness, tomlw
 from ..cassette import Deck
@@ -212,8 +213,24 @@ def _lists(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
-def _checked(wordings: Any, captions: str, reasons: list[str], what: str) -> list[str]:
-    """The wordings that are in the captions and say enough to be checked."""
+#: The captions a summary reads at its shortest length: a summary key's facts
+#: come from here, so a summary of any length could say them.
+SUMMARY_READS = min(summary_caption_chars(n) for n in get_args(SummaryLength))
+#: The captions tagging reads, after the title and description
+#: (``ai.text.tag_enrich_prompt``).
+TAGS_READ = 1500
+TAGS_READ_DESCRIPTION = 2000
+
+
+def _checked(
+    wordings: Any,
+    captions: str,
+    reasons: list[str],
+    what: str,
+    where: str = "the captions",
+) -> list[str]:
+    """The wordings that are in ``captions`` (which a reason calls ``where``)
+    and say enough to be checked."""
     kept: list[str] = []
     for raw in _strings(wordings):
         wording = raw.strip()
@@ -222,14 +239,16 @@ def _checked(wordings: Any, captions: str, reasons: list[str], what: str) -> lis
         if not _content(wording):
             reasons.append(f"{what}: {wording!r} says too little to check")
         elif not dataset.stated(wording, captions):
-            reasons.append(f"{what}: {wording!r} is not in the captions")
+            reasons.append(f"{what}: {wording!r} is not in {where}")
         else:
             kept.append(wording)
     return kept
 
 
-def _groups(raw: Any, captions: str, reasons: list[str], what: str) -> list[list[str]]:
-    groups = [_checked(group, captions, reasons, what) for group in _lists(raw)]
+def _groups(
+    raw: Any, captions: str, reasons: list[str], what: str, where: str
+) -> list[list[str]]:
+    groups = [_checked(group, captions, reasons, what, where) for group in _lists(raw)]
     return [group for group in groups if group]
 
 
@@ -338,13 +357,34 @@ def check_keys(video: SampleVideo, raw: Any) -> tuple[VideoKeys | None, list[str
         return None, ["the reply is not a JSON object"]
     reasons: list[str] = []
     captions = video.captions
-    facts = _groups(raw.get("facts"), captions, reasons, "summary")[: FACTS[1]]
+    # Each key is checked against what its feature reads, so no model is
+    # marked as missing what it was never shown.
+    facts = _groups(
+        raw.get("facts"),
+        captions[:SUMMARY_READS],
+        reasons,
+        "summary",
+        f"the first {SUMMARY_READS:,} characters of the captions, which a summary reads",
+    )[: FACTS[1]]
     if facts and len(facts) < FACTS[0]:
         reasons.append(
             f"summary: {len(facts)} fact(s) checked out, a summary key needs {FACTS[0]}"
         )
         facts = []
-    subjects = _groups(raw.get("subjects"), captions, reasons, "tags")[: SUBJECTS[1]]
+    tagged = "\n".join(
+        (
+            video.title,
+            video.description[:TAGS_READ_DESCRIPTION],
+            captions[:TAGS_READ],
+        )
+    )
+    subjects = _groups(
+        raw.get("subjects"),
+        tagged,
+        reasons,
+        "tags",
+        "the title, the description or the opening captions, which tagging reads",
+    )[: SUBJECTS[1]]
     if subjects and len(subjects) < SUBJECTS[0]:
         reasons.append(
             f"tags: {len(subjects)} subject(s) checked out, a tag key needs {SUBJECTS[0]}"

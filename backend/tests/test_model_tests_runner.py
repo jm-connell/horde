@@ -374,7 +374,10 @@ def test_read_test_set_groups_the_keys_by_video(ctx: Any) -> None:
 
     words = " ".join(f"word{n}" for n in range(700))
     captions = (
-        "Do the poke test with a floured finger. "
+        # Summary facts and tag subjects come from the opening, which both
+        # features read; the parts need a long video.
+        "Do the poke test with a floured finger before shaping the loaf for a "
+        "dutch oven. "
         + words
         + " Okay now let's talk about shaping the loaf. "
         + words

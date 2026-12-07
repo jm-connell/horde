@@ -152,7 +152,7 @@ A strong model reads the captions of a sample of your library once and writes do
 - two searches that should find the video: one that describes it without its title's words, and one that only its captions answer;
 - two questions it answers, each with a reference answer. Ask is asked each one from the video's page and over its channel.
 
-Every key is then checked against the captions, with no model call: a fact must be worded in the captions, a quoted opening must appear there exactly once, and the searches must not just repeat the title. Whatever fails a check is **dropped** with the reason, so a model is never marked wrong against a wrong key. **View** shows each video's keys and what was dropped.
+Every key is then checked against the captions, with no model call: a fact must be worded in the part of the captions its feature reads (a summary's facts in the first 10,000 characters, a tag's subject in the title, the description or the first 1,500 characters), a quoted opening must appear there exactly once, and the searches must not just repeat the title. Whatever fails a check is **dropped** with the reason, so a model is never marked wrong against a wrong key. **View** shows each video's keys and what was dropped.
 
 | Choice | Default | Notes |
 |---|---|---|

@@ -98,6 +98,33 @@ def test_a_wording_of_small_words_only_is_not_kept() -> None:
     assert len(keys.facts) == 3
 
 
+def test_summary_facts_come_from_the_captions_a_summary_reads() -> None:
+    # A summary reads only the opening of long captions (the least at the
+    # shortest length): a fact first said past it would mark every model
+    # as missing it.
+    from app.services.ai.text import summary_caption_chars
+
+    pad = " ".join("Rest keeps the dough covered." for _ in range(400))
+    captions = CAPTIONS + " " + pad
+    assert len(captions) > summary_caption_chars("short")
+    late = captions + " The zebra pancake trick comes last."
+    raw = _reply(facts=[["poke test"], ["starter"], ["hydration"], ["zebra pancake"]])
+    keys, reasons = writer.check_keys(_video(captions=late), raw)
+    assert keys is not None
+    assert keys.facts == [["poke test"], ["starter"], ["hydration"]]
+    assert any("zebra pancake" in r and "summary" in r for r in reasons)
+
+
+def test_tag_subjects_come_from_what_tagging_reads() -> None:
+    # Tagging reads the title, the description and the opening captions.
+    late = CAPTIONS + " The zebra pancake trick comes last."
+    raw = _reply(subjects=[["sourdough"], ["zebra pancake"], ["hydration"]])
+    keys, reasons = writer.check_keys(_video(captions=late), raw)
+    assert keys is not None
+    assert keys.subjects == [["sourdough"], ["hydration"]]
+    assert any("zebra pancake" in r and "tags" in r for r in reasons)
+
+
 def test_describing_search_sharing_a_title_word_is_dropped() -> None:
     raw = _reply(searches={"describes": "dense bread fixes", "captions_only": ""})
     keys, reasons = writer.check_keys(_video(), raw)
