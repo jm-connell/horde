@@ -570,6 +570,12 @@ class Deck:
         return sum(cassette.cost_usd for cassette in self._cassettes.values())
 
     @property
+    def costs(self) -> dict[str, float]:
+        """What each model it talked to cost (the tested one, a judge, the
+        embedding model), by model."""
+        return {model: c.cost_usd for model, c in self._cassettes.items()}
+
+    @property
     def tokens(self) -> int:
         return sum(cassette.tokens for cassette in self._cassettes.values())
 
