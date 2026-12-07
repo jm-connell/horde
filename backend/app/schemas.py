@@ -2306,7 +2306,8 @@ class ReportQuestion(TestSetQuestion):
 
 class ModelTestReport(BaseModel):
     run: ModelTestRunRead
-    #: The run's report, once it is done.
+    #: The run's report, once it is done, without its copy of the keys
+    #: (every caption): ``items`` and ``questions`` carry what it shows.
     report: dict[str, Any] | None = None
     #: The keys the run was scored against (the report's own copy), by video.
     items: list[TestSetVideo] = []

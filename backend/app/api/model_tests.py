@@ -293,11 +293,15 @@ def start_runs(
 def run_report(run_id: int, session: Session = Depends(get_session)) -> ModelTestReport:
     """A run and, once it is done, its report."""
     row = _row_or_404(session, run_id)
-    report = store.read_report(run_id)
+    report = store.read_report(run_id) if row.status == ModelTestStatus.done else None
     kept = store.report_keys(report or {})
     return ModelTestReport(
         run=_run_read(row),
-        report=report,
+        # The keys' copy holds every caption: ``items`` and ``questions`` are
+        # what the report shows of it.
+        report={k: v for k, v in report.items() if k != "keys"}
+        if report is not None
+        else None,
         items=[TestSetVideo.model_validate(video) for video in kept["videos"]],
         questions=[ReportQuestion.model_validate(q) for q in kept["questions"]],
     )

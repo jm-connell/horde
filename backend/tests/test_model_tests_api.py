@@ -418,6 +418,22 @@ def test_report_of_a_done_run(client: Any, session: Session, openrouter: None) -
     assert missing.json()["code"] == "model_test_not_found"
 
 
+def test_only_a_done_run_has_a_report(
+    client: Any, session: Session, openrouter: None
+) -> None:
+    # Cancelled just after its child wrote the report: the run did not end
+    # as done, so its report is not shown as if it had.
+    run_id = _done_run(session, {"setting": "background", "results": {}})
+    row = session.get(ModelTestRun, run_id)
+    assert row is not None
+    row.status = ModelTestStatus.cancelled
+    session.add(row)
+    session.commit()
+    body = client.get(f"/api/model-tests/runs/{run_id}").json()
+    assert body["run"]["status"] == "cancelled"
+    assert body["report"] is None
+
+
 KEPT_LIBRARY = """
 [[video]]
 id = "v1"
@@ -476,6 +492,9 @@ def test_report_reads_the_keys_it_kept(
         "results": {},
     }
     body = client.get(f"/api/model-tests/runs/{_done_run(session, report)}").json()
+    # The copy (captions and all) is read here, not sent: items and questions
+    # carry what the report shows.
+    assert "keys" not in body["report"]
     (video,) = body["items"]
     assert video["title"] == "Why Your Sourdough Is Dense"
     assert video["facts"] == [["poke test"]]
@@ -502,7 +521,7 @@ def test_report_with_broken_keys_still_reads(
 ) -> None:
     report = {"setting": "background", "keys": {"tags.toml": "not = [toml"}}
     body = client.get(f"/api/model-tests/runs/{_done_run(session, report)}").json()
-    assert body["report"] == report
+    assert body["report"] == {"setting": "background"}
     assert body["items"] == [] and body["questions"] == []
 
 
