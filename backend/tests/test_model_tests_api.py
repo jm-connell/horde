@@ -142,6 +142,68 @@ def test_run_before_a_test_set_is_refused(
     assert _runs(session) == []
 
 
+def test_a_start_can_write_the_test_set_first(
+    client: Any, session: Session, openrouter: None, add_video: Any
+) -> None:
+    _captioned(add_video, words=400)
+    response = client.post(
+        "/api/model-tests/runs",
+        json={
+            "write": {"writer_model": "w/riter", "sample_size": 30},
+            "runs": [BACKGROUND],
+        },
+    )
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert [item["kind"] for item in items] == ["test_set", "background"]
+    assert items[0]["models"] == ["w/riter"] and items[0]["sample_size"] == 30
+    # Queued in that order: the worker takes the oldest first.
+    assert [row.kind for row in sorted(_runs(session), key=lambda r: r.id or 0)] == [
+        ModelTestKind.test_set,
+        ModelTestKind.background,
+    ]
+
+
+def test_a_start_that_writes_needs_a_captioned_video(
+    client: Any, session: Session, openrouter: None, add_video: Any
+) -> None:
+    add_video(title="no captions")
+    response = client.post(
+        "/api/model-tests/runs",
+        json={"write": {"writer_model": "w/riter"}, "runs": [BACKGROUND]},
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "model_tests_no_captions"
+    assert _runs(session) == []
+
+
+def test_runs_after_a_write_are_estimated_on_its_sample(
+    client: Any, session: Session, openrouter: None, serve_ai: Any, add_video: Any
+) -> None:
+    serve_ai(_catalog)
+    _captioned(add_video, words=4_000)
+    write = {"writer_model": "w/riter", "sample_size": 30}
+
+    def background(body: dict[str, Any]) -> float:
+        response = client.post("/api/model-tests/estimate", json=body)
+        assert response.status_code == 200, response.text
+        (line,) = [
+            line for line in response.json()["lines"] if line["setting"] == "background"
+        ]
+        return float(line["low_usd"])
+
+    # With no test set, a run alone counts only the built-in jobs.
+    alone = background({"runs": [BACKGROUND]})
+    planned = background({"write": write, "runs": [BACKGROUND]})
+    assert planned > alone
+    started = client.post(
+        "/api/model-tests/runs", json={"write": write, "runs": [BACKGROUND]}
+    )
+    assert started.status_code == 200, started.text
+    (run,) = [row for row in _runs(session) if row.kind == ModelTestKind.background]
+    assert run.estimate_low_usd == pytest.approx(planned)
+
+
 def test_five_models_are_refused(client: Any, openrouter: None) -> None:
     runs = [{"setting": "background", "models": [f"m/{n}" for n in range(5)]}]
     response = client.post("/api/model-tests/runs", json={"runs": runs})

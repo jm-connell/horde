@@ -2283,6 +2283,8 @@ class RunChoice(BaseModel):
 
 
 class StartRunsRequest(BaseModel):
+    #: Write a new test set first; the runs are tested on it.
+    write: WriteTestSetRequest | None = None
     runs: list[RunChoice] = Field(min_length=1, max_length=3)
     #: The Assistant run's judge; its default when left out.
     judge_model: str | None = Field(None, max_length=200)

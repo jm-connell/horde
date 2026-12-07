@@ -13153,6 +13153,16 @@
             "minItems": 1,
             "title": "Runs",
             "type": "array"
+          },
+          "write": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WriteTestSetRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -24774,7 +24784,7 @@
     },
     "/api/model-tests/estimate": {
       "post": {
-        "description": "What the jobs chosen would cost. Changes nothing.",
+        "description": "What the jobs chosen would cost, the runs on the test set ``write``\nwould write when it is given. Changes nothing.",
         "operationId": "estimate_cost_api_model_tests_estimate_post",
         "requestBody": {
           "content": {
@@ -24826,7 +24836,7 @@
     },
     "/api/model-tests/runs": {
       "post": {
-        "description": "Queue one run per setting chosen, in the order given.",
+        "description": "Queue one run per setting chosen, in the order given; with ``write``,\na new test set first, which the runs are tested on.",
         "operationId": "start_runs_api_model_tests_runs_post",
         "requestBody": {
           "content": {

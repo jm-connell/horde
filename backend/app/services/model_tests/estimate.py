@@ -91,6 +91,11 @@ EMBED_QUERY_TOKENS = 10
 #: Captions the test writer reads from one video (the engine's
 #: ``CAPTION_CAP_CHARS``; a test keeps the two equal).
 WRITER_CAPTION_CHARS = 24_000
+#: What the writer is asked for (the engine's ``CHAPTER_MIN_SEC`` and
+#: ``QUESTIONS``, and its two kinds of search; a test keeps them equal).
+CHAPTER_MIN_SEC = 480
+QUESTIONS_PER_VIDEO = 2
+SEARCHES_PER_VIDEO = 2
 
 Role = Literal["tested", "judge", "writer"]
 
@@ -140,6 +145,25 @@ class Counts:
                 name: int(counts.get(name) or 0)
                 for name in ("summary", "tags", "chapters", "search", "ask")
             },
+        )
+
+    @classmethod
+    def planned(cls, sample: Sequence[Mapping[str, Any]]) -> Counts:
+        """What a test set written from ``sample`` holds if every key the
+        writer is asked for passes its check: the most it can hold."""
+        videos = len(sample)
+        return cls(
+            videos=videos,
+            summary=videos,
+            tags=videos,
+            chapters=sum(
+                1
+                for video in sample
+                if float(video.get("duration_sec") or 0.0) >= CHAPTER_MIN_SEC
+            ),
+            search=SEARCHES_PER_VIDEO * videos,
+            ask=QUESTIONS_PER_VIDEO * videos,
+            caption_chars=sum(len(video["captions"]) for video in sample),
         )
 
 

@@ -2505,7 +2505,8 @@ export interface paths {
         put?: never;
         /**
          * Estimate Cost
-         * @description What the jobs chosen would cost. Changes nothing.
+         * @description What the jobs chosen would cost, the runs on the test set ``write``
+         *     would write when it is given. Changes nothing.
          */
         post: operations["estimate_cost_api_model_tests_estimate_post"];
         delete?: never;
@@ -2525,7 +2526,8 @@ export interface paths {
         put?: never;
         /**
          * Start Runs
-         * @description Queue one run per setting chosen, in the order given.
+         * @description Queue one run per setting chosen, in the order given; with ``write``,
+         *     a new test set first, which the runs are tested on.
          */
         post: operations["start_runs_api_model_tests_runs_post"];
         delete?: never;
@@ -9512,6 +9514,7 @@ export interface components {
             judge_model?: string | null;
             /** Runs */
             runs: components["schemas"]["RunChoice"][];
+            write?: components["schemas"]["WriteTestSetRequest"] | null;
         };
         /** StorageStats */
         StorageStats: {

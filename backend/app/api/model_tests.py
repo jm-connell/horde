@@ -130,12 +130,37 @@ def _judge(request_judge: str | None) -> str:
 
 
 def _run_estimates(
-    ctx: AppContext, runs: list[RunChoice], judge: str
+    ctx: AppContext,
+    runs: list[RunChoice],
+    judge: str,
+    plan: choices.WritePlan | None = None,
 ) -> list[RunEstimate]:
+    """Each run's estimate, on the test set ``plan`` writes when there is one."""
+    counts = plan.counts if plan is not None else None
     return [
-        choices.estimate_run(ctx, choice.setting, choice.models, judge)
+        choices.estimate_run(ctx, choice.setting, choice.models, judge, counts)
         for choice in runs
     ]
+
+
+def _plan_write(
+    ctx: AppContext, session: Session, body: WriteTestSetRequest
+) -> choices.WritePlan:
+    plan = choices.plan_write(ctx, session, body.writer_model.strip(), body.sample_size)
+    if plan is None:
+        raise CodedHTTPException(409, runner.NO_CAPTIONS, "model_tests_no_captions")
+    return plan
+
+
+def _queue_write(
+    session: Session, body: WriteTestSetRequest, plan: choices.WritePlan
+) -> ModelTestRun:
+    return runner.queue_test_set(
+        session,
+        writer=body.writer_model.strip(),
+        sample_size=body.sample_size,
+        estimate=plan.estimate,
+    )
 
 
 def _lines(setting: ModelTestJob, estimate: RunEstimate) -> list[EstimateLineRead]:
@@ -227,15 +252,9 @@ def write_test_set(
     """Queue writing a new test set; the current one stays until it is done."""
     _require_ai()
     _require_budget()
-    writer = body.writer_model.strip()
-    estimate = choices.estimate_write(ctx, session, writer, body.sample_size)
-    if estimate is None:
-        raise CodedHTTPException(409, runner.NO_CAPTIONS, "model_tests_no_captions")
-    _require_known_models([estimate])
-    row = runner.queue_test_set(
-        session, writer=writer, sample_size=body.sample_size, estimate=estimate
-    )
-    return _run_read(row)
+    plan = _plan_write(ctx, session, body)
+    _require_known_models([plan.estimate])
+    return _run_read(_queue_write(session, body, plan))
 
 
 @router.post("/estimate", response_model=EstimateRead)
@@ -244,18 +263,22 @@ def estimate_cost(
     ctx: AppContext = Depends(get_ctx),
     session: Session = Depends(get_session),
 ) -> EstimateRead:
-    """What the jobs chosen would cost. Changes nothing."""
+    """What the jobs chosen would cost, the runs on the test set ``write``
+    would write when it is given. Changes nothing."""
     parts: list[tuple[ModelTestJob, RunEstimate]] = []
-    if body.write is not None:
-        written = choices.estimate_write(
+    plan = (
+        choices.plan_write(
             ctx, session, body.write.writer_model.strip(), body.write.sample_size
         )
-        if written is not None:
-            parts.append(("test_set", written))
+        if body.write is not None
+        else None
+    )
+    if plan is not None:
+        parts.append(("test_set", plan.estimate))
     judge = _judge(body.judge_model)
     parts += zip(
         (choice.setting for choice in body.runs),
-        _run_estimates(ctx, body.runs, judge),
+        _run_estimates(ctx, body.runs, judge, plan),
         strict=True,
     )
     return EstimateRead(
@@ -271,14 +294,24 @@ def start_runs(
     ctx: AppContext = Depends(get_ctx),
     session: Session = Depends(get_session),
 ) -> ModelTestRunPage:
-    """Queue one run per setting chosen, in the order given."""
+    """Queue one run per setting chosen, in the order given; with ``write``,
+    a new test set first, which the runs are tested on."""
     _require_ai()
-    _require_test_set()
+    if body.write is None:
+        _require_test_set()
     _require_budget()
+    plan = _plan_write(ctx, session, body.write) if body.write is not None else None
     judge = _judge(body.judge_model)
-    estimates = _run_estimates(ctx, body.runs, judge)
-    _require_known_models(estimates)
-    rows = runner.queue_runs(
+    estimates = _run_estimates(ctx, body.runs, judge, plan)
+    _require_known_models(
+        [plan.estimate, *estimates] if plan is not None else estimates
+    )
+    rows = (
+        [_queue_write(session, body.write, plan)]
+        if body.write is not None and plan is not None
+        else []
+    )
+    rows += runner.queue_runs(
         session,
         [
             (ModelTestKind(choice.setting), choice.models, part)

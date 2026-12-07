@@ -162,6 +162,30 @@ def test_writing_costs_by_the_captions_read() -> None:
     assert free.low_usd == 0 and free.lines[0].reason == "free: runs on your server"
 
 
+def test_a_sample_is_counted_as_if_every_key_passed() -> None:
+    sample = [
+        {"captions": "x" * 1_000, "duration_sec": 600.0},
+        {"captions": "y" * 500, "duration_sec": 100.0},
+    ]
+    assert Counts.planned(sample) == Counts(
+        videos=2,
+        summary=2,
+        tags=2,
+        chapters=1,
+        search=4,
+        ask=4,
+        caption_chars=1_500,
+    )
+
+
+def test_the_planned_counts_follow_the_writer() -> None:
+    assert estimate.CHAPTER_MIN_SEC == writer.CHAPTER_MIN_SEC
+    assert estimate.QUESTIONS_PER_VIDEO == writer.QUESTIONS
+    # One search of each kind the writer is asked for.
+    kinds = writer.WRITER_SYSTEM.split('"searches": {')[1].split("}")[0].split(",")
+    assert len(kinds) == estimate.SEARCHES_PER_VIDEO
+
+
 # -- the token numbers against the recordings -----------------------------------
 
 

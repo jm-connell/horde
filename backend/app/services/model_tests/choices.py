@@ -89,11 +89,20 @@ def defaults() -> Defaults:
     )
 
 
-def estimate_write(
+@dataclass(frozen=True)
+class WritePlan:
+    """Writing a test set: what it costs, and what the test set will hold at
+    most (for the runs queued after it)."""
+
+    estimate: RunEstimate
+    counts: Counts
+
+
+def plan_write(
     ctx: AppContext, session: Session, writer: str, sample_size: int
-) -> RunEstimate | None:
-    """What writing a test set from ``sample_size`` videos costs; None when no
-    video qualifies for the sample."""
+) -> WritePlan | None:
+    """Writing a test set from ``sample_size`` videos; None when no video
+    qualifies for the sample."""
     picked = sample.pick_sample(session, sample_size)
     if not picked:
         return None
@@ -104,13 +113,21 @@ def estimate_write(
         for video in picked
     )
     pricing = estimate.prices_for(ctx, embedding=False, models=[writer])
-    return estimate.estimate_write(writer, chars, len(picked), pricing)
+    return WritePlan(
+        estimate.estimate_write(writer, chars, len(picked), pricing),
+        Counts.planned(picked),
+    )
 
 
 def estimate_run(
-    ctx: AppContext, setting: Setting, models: Sequence[str], judge: str | None
+    ctx: AppContext,
+    setting: Setting,
+    models: Sequence[str],
+    judge: str | None,
+    counts: Counts | None = None,
 ) -> RunEstimate:
-    """What testing ``models`` for ``setting`` on the current test set costs."""
+    """What testing ``models`` for ``setting`` costs, on the current test set
+    or on one that will hold ``counts``."""
     pricing = estimate.prices_for(
         ctx,
         embedding=setting == "embedding",
@@ -120,7 +137,7 @@ def estimate_run(
     return estimate.estimate_run(
         setting,
         models,
-        Counts.of(store.read_about() or {}),
+        counts if counts is not None else Counts.of(store.read_about() or {}),
         pricing,
         judge=judge if setting == "assistant" else None,
         summary_length=str(summary_length) if summary_length else None,
