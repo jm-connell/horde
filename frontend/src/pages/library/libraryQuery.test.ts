@@ -16,6 +16,7 @@ describe("readLibraryParams", () => {
       channel: "Kiln",
       tag: "craft",
       legacyFeedTab: false,
+      missing: false,
     });
   });
 
@@ -24,7 +25,17 @@ describe("readLibraryParams", () => {
       channel: null,
       tag: null,
       legacyFeedTab: false,
+      missing: false,
     });
+  });
+
+  it("reads the Not on disk filter", () => {
+    expect(readLibraryParams(new URLSearchParams("missing=1")).missing).toBe(
+      true
+    );
+    expect(readLibraryParams(new URLSearchParams("missing=0")).missing).toBe(
+      false
+    );
   });
 
   it("flags the old feed tab only when a channel is open", () => {
@@ -93,6 +104,7 @@ describe("buildVideoFilters", () => {
         search: "",
         channel: null,
         tag: null,
+        missing: false,
         sort: "title",
         order: "asc",
         randomSeed: 3,
@@ -101,10 +113,25 @@ describe("buildVideoFilters", () => {
       q: undefined,
       channel: undefined,
       tag: undefined,
+      missing: undefined,
       sort: "title",
       order: "asc",
       seed: undefined,
     });
+  });
+
+  it("asks only for the videos not on disk when that filter is on", () => {
+    expect(
+      buildVideoFilters({
+        search: "",
+        channel: null,
+        tag: null,
+        missing: true,
+        sort: "title",
+        order: "asc",
+        randomSeed: undefined,
+      }).missing
+    ).toBe(true);
   });
 
   it("passes the seed only for a random sort", () => {
@@ -112,6 +139,7 @@ describe("buildVideoFilters", () => {
       search: "kiln",
       channel: "Kiln",
       tag: "craft",
+      missing: false,
       order: "desc" as const,
       randomSeed: 3,
     };

@@ -7,6 +7,7 @@ import { button } from "../../../components/buttons";
 import { useConfirm } from "../../../context/ConfirmContext";
 import {
   useBackupStatus,
+  useCopyingBack,
   useLastRestore,
   useRestoreQueue,
   useRestoreReport,
@@ -43,12 +44,15 @@ function plural(n: number, one: string, many: string): string {
 function MediaCopy() {
   const copy = useBackupStatus().data?.media_restore;
   if (!copy) return null;
+  const progress = `${copy.done.toLocaleString()} of ${copy.total.toLocaleString()}${
+    copy.failed ? `, ${copy.failed.toLocaleString()} failed` : ""
+  }`;
   return (
     <div className="text-xs text-muted" role="status">
       <p>
-        Copying video files from the backup: {copy.done.toLocaleString()} of{" "}
-        {copy.total.toLocaleString()}
-        {copy.failed ? `, ${copy.failed.toLocaleString()} failed` : ""}
+        {copy.running
+          ? `Copying video files from the backup: ${progress}`
+          : `Video files copied from the backup: ${progress}`}
       </p>
       {copy.error ? <p className="text-danger">{copy.error}</p> : null}
     </div>
@@ -64,6 +68,7 @@ export default function LastRestoreReport() {
   const [reason, setReason] = useState<RestoreReason | null>(null);
   const report = useRestoreReport(reason, !!last.data && !last.data.error);
   const queue = useRestoreQueue();
+  const copying = useCopyingBack();
   const [removing, setRemoving] = useState(false);
 
   const restore = last.data;
@@ -165,7 +170,7 @@ export default function LastRestoreReport() {
             <button
               type="button"
               className={button("primary", "sm")}
-              disabled={!counts.not_queued || queue.isPending}
+              disabled={!counts.not_queued || queue.isPending || copying}
               onClick={() => void runQueue(false)}
             >
               Queue all ({counts.not_queued.toLocaleString()}
@@ -177,7 +182,7 @@ export default function LastRestoreReport() {
             <button
               type="button"
               className={button("secondary", "sm")}
-              disabled={!counts.failed || queue.isPending}
+              disabled={!counts.failed || queue.isPending || copying}
               onClick={() => void runQueue(true)}
             >
               Retry failed ({counts.failed.toLocaleString()})
@@ -194,6 +199,12 @@ export default function LastRestoreReport() {
               {removing ? "Removing…" : "Remove from library…"}
             </button>
           </div>
+          {copying ? (
+            <p className="text-xs text-muted">
+              Queuing waits until the video files from the backup are copied
+              back.
+            </p>
+          ) : null}
           <ul className="divide-y divide-ink-700 rounded-lg border border-ink-700">
             {report.items.map((item) => (
               <li key={item.video_id} className="px-3 py-2">

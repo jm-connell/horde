@@ -31,6 +31,7 @@ import ChatReplayPanel, {
 import { chatPlacement, chatTarget } from "./watch/chatReplay/model";
 import { useChatReplay } from "./watch/chatReplay/useChatReplay";
 import { useLiveChat } from "./watch/chatReplay/useLiveChat";
+import MissingFilePanel from "./watch/MissingFilePanel";
 import RedownloadDialog from "./watch/RedownloadDialog";
 import StreamActions from "./watch/StreamActions";
 import WatchActions from "./watch/WatchActions";
@@ -303,6 +304,16 @@ export default function Watch() {
           streamDownload={streamDownload}
           onVideoUpdated={setVideo}
           dockRef={dockRef}
+          unavailable={
+            video?.status === "missing" ? (
+              <MissingFilePanel
+                video={video}
+                canDownload={can("download")}
+                downloading={actions.redownloading}
+                onDownloadAgain={actions.onDownloadAgain}
+              />
+            ) : null
+          }
           sideways={
             !sideways ? undefined : chatShown ? (
               <ChatReplayPanel

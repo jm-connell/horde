@@ -39,6 +39,7 @@ export function useWatchVideo({
   const {
     playVideo,
     playStream,
+    close,
     suspendPlaybackMedia,
     updateCurrentVideo,
     streamBeganLive,
@@ -113,7 +114,10 @@ export function useWatchVideo({
     appliedStartRef.current = startParam;
     clearWatchResume(libraryId);
     setSource({ kind: "library", video: merged });
-    playVideo(merged);
+    // Restored without its file: nothing to play (the page says so), and what
+    // played before stops, as it would for any other video opened here.
+    if (v.status === "missing") close();
+    else playVideo(merged);
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional handoff once per video; the resume position comes from the navigation state at that moment
   }, [libraryQuery.data, libraryQuery.isLoadingError, libraryId, libraryValid]);

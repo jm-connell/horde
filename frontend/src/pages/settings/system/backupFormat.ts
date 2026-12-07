@@ -3,6 +3,7 @@
 import { downloadErrorLabel } from "../../../downloadErrors";
 import { parseApiDate } from "../../../utils";
 import type {
+  BackupCounts,
   BackupMode,
   ModeEstimate,
   RestoreReason,
@@ -38,6 +39,26 @@ export function describeEstimate(est: ModeEstimate): string {
   if (est.videos === 0) return size;
   const noun = est.videos === 1 ? "video" : "videos";
   return `${size} (${est.videos.toLocaleString("en-US")} ${noun})`;
+}
+
+function count(n: number, one: string, many: string): string {
+  return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+}
+
+/** What a backup brought back: "1,204 videos, 3 accounts and 12 playlists". */
+export function describeRestoredCounts(counts: BackupCounts): string {
+  return `${count(counts.videos, "video", "videos")}, ${count(
+    counts.users,
+    "account",
+    "accounts"
+  )} and ${count(counts.playlists, "playlist", "playlists")}`;
+}
+
+/** The Restore finished dialog's question; the size is left out when unknown. */
+export function queueAllPrompt(videos: number, bytes: number): string {
+  const size = bytes > 0 ? ` (about ${formatBackupSize(bytes)})` : "";
+  const ask = videos === 1 ? "Queue it?" : "Queue them all?";
+  return `${count(videos, "video", "videos")} can be downloaded again${size}. ${ask}`;
 }
 
 const REASON_TITLES: Record<RestoreReason, string> = {

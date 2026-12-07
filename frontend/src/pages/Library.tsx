@@ -64,6 +64,8 @@ function OnlineLibrary() {
     setActiveChannel,
     activeTag,
     setActiveTag,
+    missingOnly,
+    clearMissing,
     sort,
     order,
     debouncedSearch,
@@ -87,7 +89,7 @@ function OnlineLibrary() {
     else clearSearch();
   }, [search, activeChannel, setActiveChannel, clearSearch]);
 
-  const isHome = !activeChannel && !activeTag;
+  const isHome = !activeChannel && !activeTag && !missingOnly;
   // On the Library tab, load Recommended ahead so it opens at once.
   usePrefetchDiscover(isHome && homeTab === "library" && !search.trim());
   const onChannelPage = Boolean(activeChannel);
@@ -261,6 +263,7 @@ function OnlineLibrary() {
     settings.showContinueWatching &&
     !activeChannel &&
     !activeTag &&
+    !missingOnly &&
     !debouncedSearch &&
     visibleContinueWatching.length +
       continueStreams.length +
@@ -288,7 +291,9 @@ function OnlineLibrary() {
     ? activeChannel
     : activeTag
       ? `#${activeTag}`
-      : "Home";
+      : missingOnly
+        ? "Library"
+        : "Home";
 
   return (
     <div className={`flex gap-6${queueDock.dockedBottom ? " pb-4" : ""}`}>
@@ -356,6 +361,8 @@ function OnlineLibrary() {
             isHome={isHome}
             showHomeTabs={showHomeTabs}
             homeTab={homeTab}
+            missingOnly={missingOnly}
+            onClearMissing={clearMissing}
             onHomeTab={(tab) => {
               // During a search the library's results show; picking a tab
               // means leaving the search for that tab.
@@ -471,6 +478,10 @@ function OnlineLibrary() {
               retrying={libraryRetrying}
               onRetry={retryLibrary}
             />
+          ) : !debouncedSearch && videos.length === 0 && missingOnly ? (
+            <div className="py-20 text-center text-muted">
+              <p className="text-lg">Every video's file is on disk.</p>
+            </div>
           ) : !debouncedSearch && videos.length === 0 && !activeTag ? (
             <GettingStarted />
           ) : !debouncedSearch && videos.length === 0 ? (

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   describeEstimate,
+  describeRestoredCounts,
   formatModeLabel,
+  queueAllPrompt,
   passphraseReady,
   reportItemLabel,
   restartedSince,
@@ -135,5 +137,46 @@ describe("passphraseReady", () => {
     expect(passphraseReady("horse", "horse")).toBe(true);
     expect(passphraseReady("horse", "horsE")).toBe(false);
     expect(passphraseReady("", "")).toBe(false);
+  });
+});
+
+describe("describeRestoredCounts", () => {
+  it("lists videos, accounts and playlists", () => {
+    expect(
+      describeRestoredCounts({
+        videos: 1204,
+        users: 3,
+        playlists: 12,
+        unrecoverable: 0,
+      })
+    ).toBe("1,204 videos, 3 accounts and 12 playlists");
+  });
+  it("uses the singular for one of each", () => {
+    expect(
+      describeRestoredCounts({
+        videos: 1,
+        users: 1,
+        playlists: 1,
+        unrecoverable: 0,
+      })
+    ).toBe("1 video, 1 account and 1 playlist");
+  });
+});
+
+describe("queueAllPrompt", () => {
+  it("gives the number of videos and their size", () => {
+    expect(queueAllPrompt(1200, 3.2e11)).toBe(
+      "1,200 videos can be downloaded again (about 320 GB). Queue them all?"
+    );
+  });
+  it("speaks of one video in the singular", () => {
+    expect(queueAllPrompt(1, 1.5e9)).toBe(
+      "1 video can be downloaded again (about 1.5 GB). Queue it?"
+    );
+  });
+  it("leaves the size out when no size is known", () => {
+    expect(queueAllPrompt(4, 0)).toBe(
+      "4 videos can be downloaded again. Queue them all?"
+    );
   });
 });

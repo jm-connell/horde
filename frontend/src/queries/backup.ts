@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -51,17 +51,41 @@ export function useSaveBackupSettings() {
 }
 
 function isBusy(status: BackupStatus | undefined): boolean {
-  return !!status?.running || !!status?.media_restore;
+  return !!status?.running || !!status?.media_restore?.running;
 }
 
 /** The last automatic backup, a run in progress and the copy-back of restored files. */
-export function useBackupStatus() {
+export function useBackupStatus(enabled = true) {
   return useQuery({
     queryKey: queryKeys.backup.status,
     queryFn: ({ signal }) => api.backupStatus({ signal }),
+    enabled,
     refetchInterval: (query) =>
       isBusy(query.state.data) ? BUSY_POLL_MS : false,
   });
+}
+
+/**
+ * True while a restore copies its video files back. Until a file lands its
+ * video counts as not queued, and the server refuses to queue it. When the copy
+ * ends, the report and the last restore are read again.
+ */
+export function useCopyingBack(enabled = true): boolean {
+  const queryClient = useQueryClient();
+  const copying = !!useBackupStatus(enabled).data?.media_restore?.running;
+  const was = useRef(copying);
+  useEffect(() => {
+    if (was.current && !copying) {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.backup.reportAll,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.backup.lastRestore,
+      });
+    }
+    was.current = copying;
+  }, [copying, queryClient]);
+  return copying;
 }
 
 export function useRunBackupNow() {
