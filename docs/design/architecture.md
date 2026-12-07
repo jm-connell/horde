@@ -43,6 +43,7 @@ Horde is **one OS process**: a uvicorn server running one FastAPI app. There is 
 | `scanner-watchdog`, `scanner-poller` | Filesystem events plus a periodic walk of `DOWNLOADS_DIR` |
 | `metadata-sync` | Refresh stale source metadata and subscribed playlists |
 | `horde-ai-worker`, `horde-ai-timer` | Single-flight AI job runner and its scheduler |
+| `model-tests` | Model tests: writes a test set or tests models, one job at a time, as a child process (`python -m evals library`) |
 | `horde-channel-catalog` | One channel index at a time |
 | `autodownload-poller`, `subtitle-retry`, `stream-ai`, `job-metadata`, `channel-retention`, `codec-probe-backfill`, `nightly-backup` | The remaining loops |
 
@@ -56,7 +57,7 @@ Details per worker: [Background workers](../architecture/workers.md).
 2. Create the shutdown event and the registry; wrap SIGINT/SIGTERM so SSE streams end the moment the signal lands.
 3. Under `HORDE_E2E` the app seeds test data and **skips everything below**.
 4. Storage warning (network filesystem under `DATA_DIR`), `cleanup_orphans()`, load yt-dlp plugins, create the preview HTTP client.
-5. `_start_workers`: ffmpeg-children, POT probe, download queue, ffmpeg queue, reaper, then **recovery** (`download_queue.recover()` turns `downloading` into `queued`, orphaned device dirs and temp files are swept, `recover_ai_jobs()` turns `running` into `queued`, `recover_catalog_jobs()` turns `indexing` into `queued`), then sprites, scanner, metadata sync, AI, catalog, autodownload, subtitle retry, job metadata, codec probe backfill, nightly backup.
+5. `_start_workers`: ffmpeg-children, POT probe, download queue, ffmpeg queue, reaper, then **recovery** (`download_queue.recover()` turns `downloading` into `queued`, orphaned device dirs and temp files are swept, `recover_ai_jobs()` turns `running` into `queued`, `recover_catalog_jobs()` turns `indexing` into `queued`, `recover_model_tests()` marks a `running` model test failed), then sprites, scanner, metadata sync, AI, model tests, catalog, autodownload, subtitle retry, job metadata, codec probe backfill, nightly backup.
 
 Recovery runs before any job is dispatched, so a crash cannot strand work.
 

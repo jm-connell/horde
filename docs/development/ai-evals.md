@@ -218,6 +218,22 @@ To add a case, add the query (and a video if it needs one), then run `record`. G
 
 The set is small on purpose, and it is easy for strong models: several embedding models score 98% or more alone, and most chat models state nearly every fact, so it cannot rank the best ones against each other. What it shows clearly is a weak model, a model that ignores the prompt's rules, and how a model behaves under Horde's cut-offs.
 
+## On a user's library
+
+[Settings → AI → Model tests](../settings/ai.md#model-tests-panetests) runs these evals on a sample of the user's own library ([ADR 0052](../adr/0052-model-tests-on-the-users-library.md)). The app never imports `evals`: the `model-tests` worker starts a child process, one job at a time, and reads its events. That is why `backend/evals` ships in the image (without `cassettes/` and `baselines/`, see `.dockerignore`).
+
+```bash
+PYTHONPATH=. python -m evals library write --spec write.json
+PYTHONPATH=. python -m evals library run --spec run.json
+```
+
+The spec is a JSON file the worker writes in `DATA_DIR/model-tests/jobs/<id>/` (`evals/library/spec.py`):
+
+- **write**: `chat_base_url`, `writer_model`, `sample` (a JSON file of the sampled videos with their captions) and `out_dir`. One request per video to the writer, which returns the keys; `evals/library/writer.py` checks them against the captions, drops what fails with a reason, and writes the golden set's own files (`corpus/library.toml`, `tags.toml`, `chapters.toml`, `queries.toml`, `ask/questions.toml`) plus `about.json`. `evals.dataset.load` reads it with the golden set's validation.
+- **run**: `setting` (`embedding`, `background` or `assistant`), up to four `models`, `chat_base_url`, `embed_base_url`, `embed_model`, `judge_model`, `summary_length`, `test_set` and `out`. `evals/library/run.py` runs that setting's evals on the test set and the built-in jobs on the golden set (the duplicate check, Recommended's searches, questions about Horde and categories), and writes one JSON report. The report keeps a copy of the keys it was scored against.
+
+Provider keys come from the environment, never from the spec: `HORDE_EVAL_API_KEY` for the chat endpoint and `HORDE_EVAL_EMBED_API_KEY` for a separate embedding endpoint (the chat key is never sent there). Stdout carries one JSON event per line: `progress` (`step`, `done`, `total`), `cost` (`model`, `cost_usd`, as each request is paid for, so the worker records it in the cost ledger as it goes), then `done` (`cost_usd`) or `error` (`detail`). Logs go to stderr.
+
 ## Results (6 December 2026)
 
 Recorded through OpenRouter, at its list prices that day.

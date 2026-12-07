@@ -24,7 +24,7 @@ The registry also feeds [`GET /api/ready`](../ops/monitoring.md#ready) and the `
 | `download-queue`, `ffmpeg-queue`, `download-reaper` | Download threads (bounded by `MAX_DOWNLOAD_CONCURRENCY`), the postprocess pool and the stuck-job reaper (which also re-checks held downloads every 30 s). |
 | `sprites` | One bounded pool of `SPRITE_CONCURRENCY` threads fed from a queue; a bulk import queues entries, not threads. Stopping the pool cancels the running ffmpeg. Sprite ffmpeg (and the scanner's thumbnail grab) runs under `nice -n 15` where `nice` exists, so it yields CPU to playback and streaming on small servers. |
 | `scanner-watchdog`, `scanner-poller` | File watcher and the polling walk. |
-| `metadata-sync`, `horde-ai-worker`, `horde-ai-timer`, `horde-channel-catalog`, `autodownload-poller`, `subtitle-retry`, `ask`, `comments`, `stream-ai`, `discovery`, `discovery-rank`, `job-metadata`, `trash-purge`, `channel-retention`, `notifications`, `media-sidecars`, `codec-probe-backfill`, `pot-probe`, `nightly-backup` | The loops described below. |
+| `metadata-sync`, `horde-ai-worker`, `horde-ai-timer`, `model-tests`, `horde-channel-catalog`, `autodownload-poller`, `subtitle-retry`, `ask`, `comments`, `stream-ai`, `discovery`, `discovery-rank`, `job-metadata`, `trash-purge`, `channel-retention`, `notifications`, `media-sidecars`, `codec-probe-backfill`, `pot-probe`, `nightly-backup` | The loops described below. |
 
 Short-lived threads started by a request (bulk metadata sync, playlist sync, H.264 copies) are not registered; they are daemon threads and every database write they make is transactional.
 
@@ -93,6 +93,19 @@ The loop itself ticks about hourly; playlist membership is cheap compared to per
 | Cleanup | The timer deletes **completed** jobs older than 7 days, hourly; failed and cancelled ones stay for retry and review |
 
 Design note: [Single-flight AI](../design/single-flight-ai.md).
+
+## Model tests
+
+**Recover:** `recover_model_tests()` on startup: a job left `running` was cut off by the restart and is marked `failed` ("Interrupted by a restart"); queued jobs stay queued.
+
+**Start:** `model_tests.runner.create_worker()` (`model-tests`): **one job at a time**, in the order queued, for [Settings → AI → Model tests](../settings/ai.md#model-tests-panetests). A job writes the test set or tests one setting's models.
+
+| Behavior | Detail |
+|----------|--------|
+| Process | The job runs as a child process, `python -m evals library write|run --spec FILE`, so the eval engine never runs inside the app. Provider keys go in its environment only. It works on its own scratch library in `DATA_DIR/model-tests/jobs/<id>/`, deleted when it ends |
+| Progress | The child's JSON-line events update the row's progress; each `cost` event goes to the AI cost ledger (kind `model_test`) as it is paid |
+| Files | The test set in `DATA_DIR/model-tests/test-set/` (a new one is written beside it and swapped in when done); each run's report in `DATA_DIR/model-tests/runs/<id>.json` until the run is deleted |
+| Cancel / stop | Cancel kills the child and marks the job `cancelled`. Shutdown kills it too and marks the job failed ("Interrupted by a restart"); a job the process died under is marked so at the next start |
 
 ## Catalog worker
 

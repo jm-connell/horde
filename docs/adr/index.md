@@ -57,6 +57,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0049](0049-ai-quality-is-measured-on-a-golden-set.md) | Search and summary quality are measured on a golden set, replayed from recorded model answers and gated on an exact baseline | Accepted |
 | [0050](0050-every-ai-feature-is-evaluated.md) | Every AI feature has an eval under the model setting it tests; Ask answers are scored by exact checks and by a judge model that is itself checked against marked answers | Accepted |
 | [0051](0051-ask-and-categories-use-the-evals-best-model.md) | On OpenRouter an empty Assistant model is `z-ai/glm-5.3-flash` while the background model is a preset, and the library's categories are invented by the Assistant model | Accepted |
+| [0052](0052-model-tests-on-the-users-library.md) | Model tests score models on the user's own library against keys a strong model writes once and the captions confirm, with the eval engine as a child process shipped in the image | Accepted |
 
 ## Writing a new record
 

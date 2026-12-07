@@ -1,6 +1,6 @@
 # AI
 
-Controls under **Settings → AI** (`?tab=ai`). Deep-link panes with `?pane=providers`, `?pane=features`, or `?pane=jobs`.
+Controls under **Settings → AI** (`?tab=ai`). Deep-link panes with `?pane=providers`, `?pane=features`, `?pane=jobs`, or `?pane=tests`.
 
 All AI preferences live in the top-level **`ai`** object in `app_settings.json` (see [All settings](all-settings.md#ai_defaults)). They are **not** part of the client `ui` blob.
 
@@ -138,6 +138,53 @@ Backend-only bookkeeping: `last_daily_run` (`YYYY-MM-DD` when `set_time` last ra
 `pending_category_refresh` is a backend flag set when a category refresh should run after embedding — not a Settings toggle.
 
 Duplicate LLM scoring is **on-demand** during Import when `ai_duplicates` is enabled — there is no batch Settings job for duplicates.
+
+## Model tests (`?pane=tests`)
+
+Admin only. Compares models on your own library, with your provider, before you switch to one. It runs the same scoring as Horde's [AI evals](../development/ai-evals.md), on a sample of your videos instead of the made-up set. Nothing it does touches the library, its AI data or your settings, unless you press **Use this model**.
+
+### The test set
+
+A strong model reads the captions of a sample of your library once and writes down what each feature should find in each video:
+
+- the facts a summary should state, and the subjects its tags should cover;
+- where a new part begins, quoted from the captions, for videos of 8 minutes or more;
+- two searches that should find the video: one that describes it without its title's words, and one that only its captions answer;
+- two questions it answers, each with a reference answer. Ask is asked each one from the video's page and over its channel.
+
+Every key is then checked against the captions, with no model call: a fact must be worded in the captions, a quoted opening must appear there exactly once, and the searches must not just repeat the title. Whatever fails a check is **dropped** with the reason, so a model is never marked wrong against a wrong key. **View** shows each video's keys and what was dropped.
+
+| Choice | Default | Notes |
+|---|---|---|
+| Test writer | `openai/gpt-6.1-terra` on OpenRouter; the Assistant model elsewhere | Any chat model; a strong one writes better keys |
+| Videos to sample | 30 | 10 to 100 videos with a caption track of at least 300 words, one channel at a time (newest first), so one big channel does not fill it |
+
+Writing sends the captions of the sampled videos (up to 24,000 characters each) to your provider, which the form says before you start, with the estimated cost: about $0.20 to $0.60 on OpenRouter for 30 videos. **Regenerate** writes a new set from a new sample and swaps it in when done; reports made on the old set keep their own copy of its keys.
+
+### Running a test
+
+There is a run for each setting, with up to four models each, prefilled with the model you use now and the recommended one:
+
+| Run | Tests | On |
+|---|---|---|
+| Embedding | Search: where the right video ranks (first, top 3, top 10) | Your test set |
+| Background | Summaries, tags and chapters | Your test set |
+| Background | The duplicate check and Recommended's searches | Horde's built-in test set, which needs no library |
+| Assistant | Ask, graded by the judge | Your test set |
+| Assistant | Questions about Horde, and the library's categories | Horde's built-in test set |
+
+Chat and Assistant models are tested on your chat connection, embedding models on your embedding connection. The **Judge** grades each Ask answer against the test set's reference; it defaults to `openai/gpt-6-luna` on OpenRouter (the judge the evals calibrated) and to the test writer elsewhere. **Run all** queues one run per setting that has models. Runs go one at a time, in the background; the list shows their progress, and a queued or running one can be cancelled.
+
+The **estimated cost** updates as you pick models, the judge, the writer or the sample size: a total, a line per setting and per model (under **Details**). It is a range, because a model that reasons writes more than it shows, and comes from your provider's published prices. A provider that publishes none shows "no price" instead of a guess. What a run actually cost is in its report and counts toward the spend under [Costs](#costs). With **Stop AI calls when exceeded** on, writing a test set or starting a run is refused once the budget is spent; runs already queued or running finish.
+
+### Reading a report
+
+**Open** on a finished run shows its report:
+
+- **A score per model for each job**, with cost per 1,000 items and seconds per item; the best score is highlighted. Jobs on the built-in test set are labeled so. Then the run's cost per model, its time, and **Use this model**, which saves that model for the setting (for an embedding model, it offers to re-embed the library as Providers does).
+- **One list per job**, one row per item (a video, a search, a question). A row opens to every model's output side by side, stacked on a phone: the key it was scored against, what it found or missed, the verdict, cost and seconds. Long output is clipped behind **Show all**. Model output is shown as plain text.
+
+Reports are kept until you delete the run. A failed run shows its error; the runs list keeps it so you can see what went wrong.
 
 ## See also
 
