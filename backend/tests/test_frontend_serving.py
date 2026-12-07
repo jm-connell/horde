@@ -28,9 +28,11 @@ def _client(tmp_path) -> TestClient:
 
 
 def test_ping_is_uncached(tmp_path):
+    from app.main import BOOT_ID
+
     resp = _client(tmp_path).get("/api/ping")
     assert resp.status_code == 200
-    assert resp.json() == {"ok": True}
+    assert resp.json() == {"ok": True, "boot": BOOT_ID}
     assert resp.headers["cache-control"] == "no-store"
 
 

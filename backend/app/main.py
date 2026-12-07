@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import secrets
 import shutil
 import signal
 import threading
@@ -412,10 +413,15 @@ def _health_cache(app_: FastAPI) -> HealthCache:
     return cache
 
 
-def ping(ctx: AppContext = Depends(get_ctx)):
+#: Random per process. ``/api/ping`` returns it, so a page that waits for a
+#: restart (after a restore) can tell the new process from the old one.
+BOOT_ID = secrets.token_urlsafe(9)
+
+
+def ping():
     """Liveness probe for the PWA: no DB or disk work, never cached."""
     return JSONResponse(
-        {"ok": True, "boot": ctx.boot_id}, headers={"Cache-Control": "no-store"}
+        {"ok": True, "boot": BOOT_ID}, headers={"Cache-Control": "no-store"}
     )
 
 

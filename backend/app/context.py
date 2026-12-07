@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import logging
 import os
-import secrets
 import threading
 from collections.abc import Generator
 from dataclasses import dataclass, field
@@ -159,9 +158,6 @@ class AppContext:
     desktop: DesktopRuntime = field(default_factory=lambda: _new_desktop())
     #: Backup runs, browser download tokens and the copy-back of restored files.
     backup: BackupState = field(default_factory=lambda: _new_backup_state())
-    #: Random per process: ``/api/ping`` returns it, so a page that waits for a
-    #: restart (after a restore) can tell the new process from the old one.
-    boot_id: str = field(default_factory=lambda: secrets.token_urlsafe(9))
     #: The app's ``AuthRuntime`` (``install_context`` copies it from ``app.state``).
     auth: AuthRuntime | None = None
     #: The server log file handler while ``lifespan`` runs (services/server_log).

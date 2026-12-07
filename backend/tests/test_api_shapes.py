@@ -6,7 +6,7 @@ once and compared with the keys the SPA reads.
 
 from __future__ import annotations
 
-from app.context import ctx_for_app
+from app import main
 
 
 def test_health_full_and_public(client, anon_client):
@@ -53,7 +53,7 @@ def test_ping(client):
     # The same process answers with the same boot, so a page waiting for a
     # restart (a restore) reloads only once a new process answers.
     assert client.get("/api/ping").json()["boot"] == first["boot"]
-    assert first["boot"] == ctx_for_app(client.app).boot_id
+    assert first["boot"] == main.BOOT_ID
 
 
 def test_system_stats_and_activity(client):
