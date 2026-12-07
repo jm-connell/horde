@@ -8431,6 +8431,11 @@ export interface components {
             error?: string | null;
             /** Failed */
             failed: number;
+            /**
+             * Running
+             * @default false
+             */
+            running: boolean;
             /** Total */
             total: number;
         };

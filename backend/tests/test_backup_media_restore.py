@@ -242,6 +242,10 @@ def test_the_worker_exists_only_while_files_are_pending(
 
     worker = create_worker(install_b)
     assert worker is not None and worker.name == "backup-media-restore"
+    # Running from the moment the worker exists, so nothing is queued to
+    # download in the moment before its thread starts.
+    created = install_b.backup.media_progress
+    assert created is not None and created.running
     with active(install_b):
         worker.start()
         deadline = time.monotonic() + 10
@@ -252,6 +256,7 @@ def test_the_worker_exists_only_while_files_are_pending(
     assert worker.healthy
     progress = install_b.backup.media_progress
     assert progress is not None and progress.done == 1
+    assert not progress.running
     assert (install_b.paths.downloads / "imports/a.mp4").exists()
     finished = [
         t for t in activity.snapshot()["recent"] if t["kind"] == "restore_media"

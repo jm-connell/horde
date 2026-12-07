@@ -292,6 +292,7 @@ def test_status_reports_a_running_backup_and_the_media_copy(client, init_db):
         "failed": 0,
         "current": "Alpha/a.mp4",
         "error": None,
+        "running": False,
     }
     assert body["last"] is None
 
@@ -514,3 +515,20 @@ def test_report_and_queue_routes(client, add_video, monkeypatch):
     assert counts["downloading"] == 2
     retry = client.post("/api/backup/restore/queue", json={"only_failed": True})
     assert retry.json() == {"queued": 0}
+
+
+def test_queue_waits_for_the_files_being_copied_back(client, init_db, add_video):
+    """A video whose file is on its way from the backup must not be fetched
+    from YouTube as well."""
+    add_video(status=VideoStatus.missing, title="On its way")
+    init_db["ctx"].backup.media_progress = MediaRestoreProgress(
+        total=1, done=0, failed=0, current=None, running=True
+    )
+
+    resp = client.post("/api/backup/restore/queue", json={"only_failed": False})
+
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["code"] == "restore_copy_running"
+    counts = client.get("/api/backup/restore/report").json()["counts"]
+    assert counts["not_queued"] == 1
+    assert client.get("/api/backup/status").json()["media_restore"]["running"] is True

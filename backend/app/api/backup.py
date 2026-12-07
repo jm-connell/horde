@@ -421,6 +421,7 @@ def get_status(ctx: AppContext = Depends(get_ctx)):
             failed=progress.failed,
             current=progress.current,
             error=progress.error,
+            running=progress.running,
         ),
     )
 
@@ -572,8 +573,19 @@ def get_restore_report(
 
 
 @router.post("/restore/queue", response_model=RestoreQueueRead, dependencies=ADMIN)
-def queue_restored(body: RestoreQueueRequest, session: Session = Depends(get_session)):
+def queue_restored(
+    body: RestoreQueueRequest,
+    ctx: AppContext = Depends(get_ctx),
+    session: Session = Depends(get_session),
+):
     """**Queue all** (every video not queued yet) or **Retry failed**."""
+    copying = ctx.backup.media_progress
+    if copying is not None and copying.running:
+        raise CodedHTTPException(
+            409,
+            "Wait until the video files from the backup are copied back",
+            "restore_copy_running",
+        )
     return RestoreQueueRead(
         queued=report_svc.queue_missing(session, only_failed=body.only_failed)
     )

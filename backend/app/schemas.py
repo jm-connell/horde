@@ -2210,6 +2210,8 @@ class MediaRestoreRead(BaseModel):
     current: str | None = None
     #: Why the copy stopped early (it runs again at the next start).
     error: str | None = None
+    #: Still copying: Queue all waits until it ends.
+    running: bool = False
 
 
 class BackupStatusRead(BaseModel):

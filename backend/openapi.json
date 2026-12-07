@@ -9570,6 +9570,11 @@
             "title": "Failed",
             "type": "integer"
           },
+          "running": {
+            "default": false,
+            "title": "Running",
+            "type": "boolean"
+          },
           "total": {
             "title": "Total",
             "type": "integer"

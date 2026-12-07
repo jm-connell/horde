@@ -268,9 +268,15 @@ def create_worker(ctx: AppContext) -> BackgroundWorker | None:
     if not _pending_path(ctx.paths).is_file():
         return None
 
+    progress = MediaRestoreProgress(
+        total=0, done=0, failed=0, current=None, running=True
+    )
+    ctx.backup.media_progress = progress
+
     def run(worker: BackgroundWorker) -> None:
-        progress = MediaRestoreProgress(total=0, done=0, failed=0, current=None)
-        ctx.backup.media_progress = progress
-        run_media_restore(ctx.paths, ctx.engine, progress, worker.stop_event)
+        try:
+            run_media_restore(ctx.paths, ctx.engine, progress, worker.stop_event)
+        finally:
+            progress.running = False
 
     return BackgroundWorker(WORKER_NAME, run)

@@ -24,6 +24,9 @@ class MediaRestoreProgress:
     current: str | None
     #: Why the copy stopped before the end (it runs again at the next start).
     error: str | None = None
+    #: The copy job is on (from when it is created until it ends): its videos
+    #: count as "not queued" meanwhile, and must not be queued to download.
+    running: bool = False
 
 
 @dataclass(frozen=True)
