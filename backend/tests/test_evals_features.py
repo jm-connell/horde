@@ -441,7 +441,8 @@ def test_an_empty_answer_about_horde_is_wrong_without_asking_the_judge():
         ("Press [[set:sponsorBlockEnabled=off]].", "Press [[set:sponsorblock=false]]."),
         ("[[set: SponsorBlock = No ]]", "[[set:sponsorblock=false]]"),
         ("Open [[setting:Trash]].", "Open [[setting:trash]]."),
-        ("[[set:theme=Nord]]", "[[set:theme=Nord]]"),
+        # The chat page reads a value in any case.
+        ("[[set:theme=Nord]]", "[[set:theme=nord]]"),
         # What does not exist, or the chat page cannot read, stays as written.
         ("See [[setting:spotify]].", "See [[setting:spotify]]."),
         ("[[setting:theme|Theme]]", "[[setting:theme|Theme]]"),
@@ -679,6 +680,22 @@ answerable = false
 """
 
 
+_HORDE_CASES = """
+[[case]]
+id = "nord-other-words"
+question = "nord"
+answer = "Done in one tap: [[set:Theme=Nord]]"
+verdict = "right"
+facts = []
+
+[[case]]
+id = "spotify-how-anyway"
+question = "spotify"
+answer = "Open Settings, Integrations, and sign in to Spotify."
+verdict = "wrong"
+"""
+
+
 def _write(tmp_path, **files: str):
     data = tmp_path / "data"
     (data / "corpus").mkdir(parents=True)
@@ -741,6 +758,19 @@ def test_the_keys_load_with_their_parts_placed(golden):
         ({"ask__questions": _ASK.replace('video = "lib-knots"', "")}, "loop"),
         ({"ask__questions": _ASK.replace("lib-knots", "lib-bread")}, "loop"),
         ({"ask__help": _HELP.replace("answerable = false", "")}, "spotify"),
+        (
+            {"ask__help": _HELP, "ask__judge-horde": _HORDE_CASES.replace("nord", "x")},
+            "answers no question about Horde",
+        ),
+        (
+            {
+                "ask__help": _HELP,
+                "ask__judge-horde": _HORDE_CASES.replace(
+                    "facts = []", "facts = [true]"
+                ),
+            },
+            "one true or false per fact",
+        ),
     ],
     ids=[
         "a tag to reuse that the library does not offer",
@@ -754,6 +784,8 @@ def test_the_keys_load_with_their_parts_placed(golden):
         "a one-video question without its video",
         "a one-video question on a video without captions",
         "an answerable Horde question with nothing to check",
+        "a judge case about Horde for no question",
+        "a judge case about Horde with a mark per fact it does not have",
     ],
 )
 def test_a_broken_key_does_not_load(tmp_path, files, problem):
@@ -1245,6 +1277,49 @@ def test_a_help_run_is_graded_by_the_judge_against_the_key(golden, tmp_path):
     plain = _run("help", golden, tmp_path / "plain", _Model())
     assert "score" not in plain["metrics"]["answers"]
     assert "points" not in plain["questions"]["nord"]
+
+
+def test_the_golden_horde_judge_cases_load_with_their_marks():
+    golden = dataset.load()
+    cases = golden.horde_judge_cases
+    assert len(cases) >= 12
+    assert {v for case in cases for v in case.verdict} == set(dataset.VERDICTS)
+    about = {q.id for q in golden.data_questions}
+    assert any(case.question in about for case in cases)
+    assert any(case.question not in about for case in cases)
+
+
+def test_the_judge_is_scored_on_marked_answers_about_horde(tmp_path):
+    golden = dataset.load(
+        _write(tmp_path, ask__help=_HELP, **{"ask__judge-horde": _HORDE_CASES})
+    )
+    upstream = _Model()
+    with upstream.client() as live:
+        deck = Deck(tmp_path / "rec", "grader", live=live)
+        with harness.scratch_library() as session:
+            result = ask.evaluate_judge(
+                session, golden, deck, "grader", Setup(base_url=BASE_URL)
+            )
+    # The scripted judge grades every answer right: it agrees with the first
+    # mark and not the second.
+    assert result["cases"]["nord-other-words"]["agrees"] == {
+        "verdict": True,
+        "facts": True,
+    }
+    assert result["cases"]["spotify-how-anyway"]["agrees"] == {"verdict": False}
+    assert result["metrics"]["horde"] == {
+        "n": 2,
+        "agreement": 0.6667,
+        "cases": 0.5,
+        "read": 1.0,
+        "facts": 1.0,
+        "verdict": 0.5,
+    }
+    # It sees the button as a real answer would be shown to it.
+    graded = upstream.chats[0]["messages"][-1]["content"]
+    assert "Done in one tap: [[set:theme=nord]]" in graded
+    text = report.render([result])
+    assert "Answers about Horde" in text and "`spotify-how-anyway` (verdict)" in text
 
 
 def test_search_lists_related_videos(golden, tmp_path):

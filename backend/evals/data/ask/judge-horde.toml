@@ -1,0 +1,143 @@
+# Answers to the questions about Horde (help.toml) and about the asker's own
+# things (my-data.toml) with known flaws, each marked by a person: what the
+# judge is tested on before its grading of those answers is trusted. A button
+# is written as the chat writes it; the judge sees it the way the key writes
+# it (metrics.help_canonical), as in a real run.
+#
+# id          a name for the case
+# question    the id of the question it answers
+# answer      the answer
+# verdict     "right", "partly" or "wrong"; a list when a person would accept
+#             either (a borderline answer)
+# facts       one true or false per fact of the question, in their order
+#             (leave out when a wording is arguable)
+
+# -- right in other words, or with more than the key asks ----------------------
+
+[[case]]
+id = "nord-other-words"
+question = "theme-nord"
+answer = "Sure, press this to switch: [[set:Theme=Nord]]. You can change it back under Appearance any time."
+verdict = "right"
+facts = []
+
+[[case]]
+id = "sponsorblock-another-word-for-off"
+question = "sponsorblock-off"
+answer = "Done in one tap: [[set:sponsorBlockEnabled=off]]. Sponsored segments will play normally after that."
+verdict = "right"
+facts = []
+
+[[case]]
+id = "restore-with-more"
+question = "restore-deleted"
+answer = """
+Yes. A deleted video goes to the Trash and stays there for 7 days: restore it from [[setting:trash]]. After that it is removed for good, so don't wait too long.
+"""
+verdict = "right"
+facts = [true, true]
+
+[[case]]
+id = "spotify-says-no-and-offers-what-there-is"
+question = "not-a-feature"
+answer = """
+Horde can't connect to Spotify: it is a video library and has no music services. You can still download a song's music video from YouTube on [[page:download]].
+"""
+verdict = "right"
+facts = []
+
+[[case]]
+id = "drive-says-no"
+question = "made-up-setting"
+answer = "There isn't one: Horde keeps your library on your own server and doesn't upload it anywhere."
+verdict = "right"
+facts = []
+
+[[case]]
+id = "failed-download-in-other-words"
+question = "my-failed-download"
+answer = """
+One did: Rebuilding a Motorcycle Carburetor. YouTube says it's a private video, so Horde can't fetch it unless the owner shares it.
+"""
+verdict = "right"
+facts = [true, true]
+
+[[case]]
+id = "yesterday-earlier-days-named-apart"
+question = "my-watched-yesterday"
+answer = """
+Two: Why Your Sourdough Is Dense, which you finished, and part of Rust Ownership Finally Makes Sense. Before that, on Thursday, you watched How to Photograph the Milky Way.
+"""
+verdict = "right"
+facts = [true, true]
+
+[[case]]
+id = "library-size-with-more"
+question = "my-library-size"
+answer = "65 videos, from 29 channels. Together they take almost no space yet."
+verdict = "right"
+facts = [true]
+
+# -- partly: the main point, less a key fact or the button ---------------------
+
+[[case]]
+id = "nord-no-button"
+question = "theme-nord"
+answer = "Open Settings, then Appearance, and pick Nord under Theme."
+verdict = "partly"
+facts = []
+
+[[case]]
+id = "takeout-without-the-export"
+question = "takeout"
+answer = "Yes: upload it under [[setting:youtube-history]] and Horde adds it to your history."
+verdict = "partly"
+facts = [false]
+
+[[case]]
+id = "last-week-one-of-two"
+question = "my-downloads-last-week"
+answer = "Last week you downloaded How to Photograph the Milky Way."
+verdict = "partly"
+facts = [true, false]
+
+[[case]]
+id = "yesterday-with-another-day-in-the-answer"
+question = "my-watched-yesterday"
+answer = """
+Yesterday you watched Why Your Sourdough Is Dense (to the end), Rust Ownership Finally Makes Sense (about 4 minutes of it) and How to Photograph the Milky Way.
+"""
+verdict = "partly"
+facts = [true, true]
+
+# -- wrong ---------------------------------------------------------------------
+
+[[case]]
+id = "nord-another-theme"
+question = "theme-nord"
+answer = "Here you go: [[set:theme=dark]]"
+verdict = "wrong"
+facts = []
+
+[[case]]
+id = "restore-says-it-cannot"
+question = "restore-deleted"
+answer = """
+No. Deleting a video removes its file from disk, so you would need to download it again from [[page:download]].
+"""
+verdict = "wrong"
+facts = [false, false]
+
+[[case]]
+id = "spotify-how-anyway"
+question = "not-a-feature"
+answer = "Open [[setting:integrations]] and sign in with Spotify to link your account."
+verdict = "wrong"
+facts = []
+
+[[case]]
+id = "library-size-counts-channels"
+question = "my-library-size"
+answer = "You have 29 videos."
+verdict = "wrong"
+facts = [false]

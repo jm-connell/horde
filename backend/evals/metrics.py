@@ -410,8 +410,19 @@ def ask_runs(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
 def judge_metrics(cases: Sequence[dict[str, Any]]) -> dict[str, Any]:
     """How often a judge saw what a person marked on the answers with known
-    flaws: over every mark (``agreement``), over whole answers (``cases``),
-    then per kind of mark. ``read``: its reply was what was asked for."""
+    flaws to Ask questions (``_agreement``), and under ``horde`` on those to
+    questions about Horde and the asker's own things."""
+    ask = [case for case in cases if case.get("about") != "horde"]
+    horde = [case for case in cases if case.get("about") == "horde"]
+    out: dict[str, Any] = _agreement(ask) if ask else {"n": 0}
+    if horde:
+        out["horde"] = _agreement(horde)
+    return out
+
+
+def _agreement(cases: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Over every mark (``agreement``), over whole answers (``cases``), then
+    per kind of mark. ``read``: the judge's reply was what was asked for."""
     marks = [(name, ok) for case in cases for name, ok in case["agrees"].items()]
     out: dict[str, Any] = {
         "n": len(cases),
@@ -701,9 +712,10 @@ def _token(kind: str, body: str) -> str:
 
 def help_canonical(answer: str, known: Mapping[str, str]) -> str:
     """``answer`` with each button it offers written the way an answer key
-    writes it (a setting by its id, a switch as ``true`` or ``false``), so the
-    judge can tell it is the one the key names. One that does not exist, or
-    that the chat page cannot read, stays as written."""
+    writes it (a setting by its id, its value in lower case as the chat page
+    reads it in any case, a switch as ``true`` or ``false``), so the judge can
+    tell it is the one the key names. One that does not exist, or that the
+    chat page cannot read, stays as written."""
 
     def written(match: re.Match[str]) -> str:
         token = _token(match.group(1), match.group(2))
@@ -712,7 +724,7 @@ def help_canonical(answer: str, known: Mapping[str, str]) -> str:
             return match.group(0)
         value = token.partition("=")[2]
         return (
-            f"[[{button}={_SWITCH.get(value.lower(), value)}]]"
+            f"[[{button}={_SWITCH.get(value.lower(), value.lower())}]]"
             if value
             else (f"[[{button}]]")
         )

@@ -15,8 +15,8 @@ a button the answer offers is checked against the ones that exist without
 asking a model (``metrics.help_record``).
 
 A judge is a model too, so it is tested the same way: ``data/ask/judge.toml``
-holds answers with known flaws, and ``agreement`` scores how many of them a
-judge grades the way a person did. Its replies are recorded like any other
+and ``judge-horde.toml`` hold answers with known flaws, and ``agreement``
+scores how many of them a judge grades the way a person did. Its replies are recorded like any other
 model's, so a replay grades without a provider and always the same way.
 """
 
@@ -341,6 +341,19 @@ def agreement(case: JudgeCase, graded: dict[str, Any] | None) -> dict[str, bool]
         "facts": graded["facts"] == list(case.facts or ()),
     }
     return {name: seen[name] for name in _marked(case)}
+
+
+def horde_agreement(case: JudgeCase, graded: dict[str, Any] | None) -> dict[str, bool]:
+    """``agreement`` for an answer about Horde or the asker's own things: its
+    verdict, and its facts when a person marked them."""
+    marked = ["verdict"] + (["facts"] if case.facts is not None else [])
+    if graded is None:
+        return dict.fromkeys(marked, False)
+    seen = {
+        "verdict": graded["verdict"] in case.verdict,
+        "facts": graded["facts"] == list(case.facts or ()),
+    }
+    return {name: seen[name] for name in marked}
 
 
 def _marked(case: JudgeCase) -> list[str]:

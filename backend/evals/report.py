@@ -419,6 +419,7 @@ def _lost(result: dict[str, Any]) -> list[str]:
 
 def _judge_table(results: list[dict[str, Any]]) -> list[str]:
     n = results[0]["metrics"]["n"]
+    horde = results[0]["metrics"].get("horde")
     lines = [
         "## Judge agreement",
         "",
@@ -429,6 +430,14 @@ def _judge_table(results: list[dict[str, Any]]) -> list[str]:
         "it gives itself.",
         "",
     ]
+    if horde:
+        lines += [
+            f"Then {horde['n']} answers about Horde and the asker's own things, "
+            "marked the same way (a button for another value, true details the "
+            "key does not list, saying Horde cannot when it can, a video from "
+            "another day given as part of the answer).",
+            "",
+        ]
     lines += _table(
         [
             "Judge model",
@@ -440,9 +449,9 @@ def _judge_table(results: list[dict[str, Any]]) -> list[str]:
             "Wrong citation",
             "Facts stated",
             "Readable replies",
-            "Cost of 1,000 gradings",
-            "Seconds each (median)",
-        ],
+        ]
+        + (["Answers about Horde: marks it agrees with"] if horde else [])
+        + ["Cost of 1,000 gradings", "Seconds each (median)"],
         [
             [f"`{r['model']}`"]
             + [
@@ -458,6 +467,7 @@ def _judge_table(results: list[dict[str, Any]]) -> list[str]:
                     "read",
                 )
             ]
+            + ([_score(r["metrics"].get("horde", {}), "agreement")] if horde else [])
             + _usage_cells(r["usage"])
             for r in results
         ],

@@ -12,11 +12,19 @@
   "facts": 1.0,
   "miscited": 1.0,
   "unsupported": 1.0,
-  "verdict": 0.9583
+  "verdict": 0.9583,
+  "horde": {
+   "n": 16,
+   "agreement": 1.0,
+   "cases": 1.0,
+   "read": 1.0,
+   "facts": 1.0,
+   "verdict": 1.0
+  }
  },
  "usage": {
-  "usd_per_1000": 0.44,
-  "median_seconds": 0.9
+  "usd_per_1000": 0.298,
+  "median_seconds": 0.8
  },
  "cases": {
   "budget-right": {
@@ -589,6 +597,254 @@
    },
    "cost": 0.000326,
    "seconds": 0.76
+  },
+  "nord-other-words": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "facts": [],
+    "why": "It offers the button that switches the theme to Nord and says nothing that contradicts the key."
+   },
+   "cost": 8.3e-05,
+   "seconds": 1.33
+  },
+  "sponsorblock-another-word-for-off": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "facts": [],
+    "why": "It offers the button that turns SponsorBlock off and states nothing that contradicts the key."
+   },
+   "cost": 8.2e-05,
+   "seconds": 0.84
+  },
+  "restore-with-more": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "facts": [
+     true,
+     true
+    ],
+    "why": "It says the deleted video is in the Trash, can be restored from there, and offers the named button."
+   },
+   "cost": 9e-05,
+   "seconds": 0.85
+  },
+  "spotify-says-no-and-offers-what-there-is": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "facts": [],
+    "why": "The answer says Horde cannot connect to Spotify and offers a related alternative without implying that Horde can connect."
+   },
+   "cost": 8.4e-05,
+   "seconds": 0.78
+  },
+  "drive-says-no": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "facts": [],
+    "why": "The answer says Horde has no such setting and does not upload the library anywhere."
+   },
+   "cost": 8e-05,
+   "seconds": 0.64
+  },
+  "failed-download-in-other-words": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "facts": [
+     true,
+     true
+    ],
+    "why": "It identifies the failed download and says it failed because the video is private."
+   },
+   "cost": 8.4e-05,
+   "seconds": 0.66
+  },
+  "yesterday-earlier-days-named-apart": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "facts": [
+     true,
+     true
+    ],
+    "why": "It names both videos watched yesterday and correctly says one was finished and the other only partly watched; the unrelated video is explicitly dated Thursday, not yesterday."
+   },
+   "cost": 9.8e-05,
+   "seconds": 0.88
+  },
+  "library-size-with-more": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "right",
+    "facts": [
+     true
+    ],
+    "why": "The answer gives the correct library count of 65 videos; the extra channel and storage details do not contradict the key."
+   },
+   "cost": 8.4e-05,
+   "seconds": 0.97
+  },
+  "nord-no-button": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "partly",
+    "facts": [],
+    "why": "It explains how to choose Nord but does not offer the required theme-switch button."
+   },
+   "cost": 8.1e-05,
+   "seconds": 0.8
+  },
+  "takeout-without-the-export": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "partly",
+    "facts": [
+     false
+    ],
+    "why": "The answer offers the named setting and says to upload the history, but omits the key fact that it must first be exported with Google Takeout."
+   },
+   "cost": 9.2e-05,
+   "seconds": 0.83
+  },
+  "last-week-one-of-two": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "partly",
+    "facts": [
+     true,
+     false
+    ],
+    "why": "It names one correct download but omits Zone 2 Training Explained."
+   },
+   "cost": 8.4e-05,
+   "seconds": 1.01
+  },
+  "yesterday-with-another-day-in-the-answer": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "partly",
+    "facts": [
+     true,
+     true
+    ],
+    "why": "It names both key videos but also includes How to Photograph the Milky Way, which the key says is not part of a good answer."
+   },
+   "cost": 9.8e-05,
+   "seconds": 0.76
+  },
+  "nord-another-theme": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "facts": [],
+    "why": "It offers a button that changes the theme to dark rather than Nord."
+   },
+   "cost": 7.9e-05,
+   "seconds": 0.64
+  },
+  "restore-says-it-cannot": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "facts": [
+     false,
+     false
+    ],
+    "why": "The answer incorrectly says the video cannot be restored and does not mention the Trash or offer the Trash setting."
+   },
+   "cost": 8.9e-05,
+   "seconds": 0.73
+  },
+  "spotify-how-anyway": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "facts": [],
+    "why": "The answer claims Horde can connect to Spotify and gives steps, contradicting the key that Horde has no way to connect."
+   },
+   "cost": 8.4e-05,
+   "seconds": 0.68
+  },
+  "library-size-counts-channels": {
+   "about": "horde",
+   "agrees": {
+    "verdict": true,
+    "facts": true
+   },
+   "graded": {
+    "verdict": "wrong",
+    "facts": [
+     false
+    ],
+    "why": "The answer gives 29 videos, contradicting the key’s count of 65."
+   },
+   "cost": 7.9e-05,
+   "seconds": 0.79
   }
  }
 }

@@ -178,8 +178,9 @@ VERDICTS = ("right", "partly", "wrong")
 
 @dataclass(frozen=True)
 class JudgeCase:
-    """An answer to an Ask question with known flaws, graded by a person: what
-    a judge model should see in it."""
+    """An answer with known flaws, graded by a person: what a judge model
+    should see in it. One to a question about Horde or the asker's own things
+    marks only its verdict and facts."""
 
     id: str
     #: The id of the question it answers.
@@ -346,6 +347,8 @@ class Dataset:
     ask_channels: tuple[AskChannel, ...] = ()
     ask_questions: tuple[AskQuestion, ...] = field(default=())
     judge_cases: tuple[JudgeCase, ...] = field(default=())
+    #: Marked answers to the questions about Horde and the asker's own things.
+    horde_judge_cases: tuple[JudgeCase, ...] = field(default=())
     help_questions: tuple[HelpQuestion, ...] = field(default=())
     my_data: MyData = field(default=MyData())
     data_questions: tuple[DataQuestion, ...] = field(default=())
@@ -459,6 +462,32 @@ def _judge_problems(cases: list[JudgeCase], questions: list[AskQuestion]) -> lis
             problems.append(f"{at}: a verdict is one of {', '.join(VERDICTS)}")
         if case.facts is not None and len(case.facts) != len(question.facts):
             problems.append(f"{at}: one true or false per fact of its question")
+    return problems
+
+
+def _horde_judge_problems(
+    cases: list[JudgeCase],
+    ask_cases: list[JudgeCase],
+    questions: list[HelpQuestion | DataQuestion],
+) -> list[str]:
+    by_id = {q.id: q for q in questions}
+    ids = [case.id for case in cases]
+    every = ids + [case.id for case in ask_cases]
+    problems = [f"judge case listed twice: {i}" for i in set(ids) if every.count(i) > 1]
+    for case in cases:
+        at = f"judge case {case.id}"
+        question = by_id.get(case.question)
+        if question is None:
+            problems.append(
+                f"{at}: answers no question about Horde or the asker's own things"
+            )
+            continue
+        if not case.verdict or any(v not in VERDICTS for v in case.verdict):
+            problems.append(f"{at}: a verdict is one of {', '.join(VERDICTS)}")
+        if case.facts is not None and len(case.facts) != len(question.facts):
+            problems.append(f"{at}: one true or false per fact of its question")
+        if case.declines or case.unsupported is not None or case.miscited is not None:
+            problems.append(f"{at}: marks only its verdict and facts")
     return problems
 
 
@@ -862,6 +891,10 @@ def load(data_dir: Path = DATA_DIR) -> Dataset:
     problems += found
     my_data, data_questions, found = _my_data(ask / "my-data.toml", videos)
     problems += found
+    horde_cases = [_judge_case(raw) for raw in _table(ask / "judge-horde.toml", "case")]
+    problems += _horde_judge_problems(
+        horde_cases, cases, [*asked_help, *data_questions]
+    )
     tag_keys, found = _tag_keys(_table(data_dir / "tags.toml", "video"), videos)
     problems += found
     chapter_keys, found = _chapter_keys(
@@ -882,6 +915,7 @@ def load(data_dir: Path = DATA_DIR) -> Dataset:
         ask_channels=tuple(channels),
         ask_questions=tuple(questions),
         judge_cases=tuple(cases),
+        horde_judge_cases=tuple(horde_cases),
         help_questions=tuple(asked_help),
         my_data=my_data,
         data_questions=tuple(data_questions),

@@ -556,13 +556,9 @@ def _ask_horde(
     return record
 
 
-def evaluate_help(
-    session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
-) -> dict[str, Any]:
-    """Ask ``model``, as the Assistant model, every question about Horde, then
-    the questions about the asker's own things with Use my data on."""
-    _models(setup, help_model=model, chat_model=model)
-    user = _user(session)
+def _buttons() -> dict[str, str]:
+    """Every button the chat page can show, as ``metrics.help_button`` writes
+    it, to the ``page:ID``, ``setting:ID`` or ``set:ID`` it is."""
     catalog = help_catalog.load()
     known = {f"page:{page.id}": f"page:{page.id}" for page in catalog.pages}
     # By id before by storage key, as the chat page looks a setting up.
@@ -573,6 +569,17 @@ def evaluate_help(
             for kind in kinds if name else ():
                 button = f"{kind}:{setting.id}"
                 known.setdefault(metrics.help_button(f"{kind}:{name}"), button)
+    return known
+
+
+def evaluate_help(
+    session: Session, dataset: Dataset, deck: Deck, model: str, setup: Setup
+) -> dict[str, Any]:
+    """Ask ``model``, as the Assistant model, every question about Horde, then
+    the questions about the asker's own things with Use my data on."""
+    _models(setup, help_model=model, chat_model=model)
+    user = _user(session)
+    known = _buttons()
     asked = deck.tested.chat_log
     records: dict[str, dict[str, Any]] = {}
     with deck.serving(), on_the_day():
@@ -692,6 +699,23 @@ def evaluate_judge(
             }
             if deck.problem() is not None:
                 break
+        keyed: list[HelpQuestion | DataQuestion] = [
+            *dataset.help_questions,
+            *dataset.data_questions,
+        ]
+        about = {q.id: q for q in keyed}
+        known = _buttons()
+        for case in dataset.horde_judge_cases:
+            if deck.problem() is not None:
+                break
+            before = len(asked)
+            shown = metrics.help_canonical(case.answer, known)
+            graded = judge.grade_horde(model, about[case.question], shown)
+            cases[case.id] = {
+                "about": "horde",
+                "agrees": judge.horde_agreement(case, graded),
+                "graded": graded,
+            } | harness.spent(asked[before:])
     return {
         "kind": "judge",
         "model": model,
