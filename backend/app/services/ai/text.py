@@ -293,6 +293,12 @@ def summary_max_chars(length: SummaryLength | str | None = None) -> int:
     return int(spec["max_chars"])
 
 
+def summary_caption_chars(length: SummaryLength | str | None = None) -> int:
+    """How much of the captions a summary of this length reads."""
+    spec = _SUMMARY_LENGTH_SPEC[normalize_summary_length(length)]
+    return int(spec["sub_chars"])
+
+
 def summary_num_predict(length: SummaryLength | str | None = None) -> int:
     spec = _SUMMARY_LENGTH_SPEC[normalize_summary_length(length)]
     return int(spec["num_predict"])

@@ -1,0 +1,297 @@
+"""The cost estimate of a model test: what each job sends and gets back, priced
+from the provider's catalog, and the token numbers checked against the evals'
+own recordings."""
+
+from __future__ import annotations
+
+import json
+import statistics
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+
+from app.services import app_settings
+from app.services.model_tests import estimate
+from app.services.model_tests.estimate import Counts, Price, Pricing
+from evals import dataset
+from evals.library import writer
+from evals.library.spec import SampleVideo
+
+CASSETTES = Path(__file__).resolve().parents[1] / "evals" / "cassettes"
+
+COUNTS = Counts(
+    videos=30,
+    summary=28,
+    tags=30,
+    chapters=12,
+    search=45,
+    ask=40,
+    caption_chars=30 * 12_000,
+)
+PRICED = Pricing(
+    book={
+        "a": Price(0.1, 0.4),
+        "b": Price(0.1, 0.4),
+        "judge": Price(0.1, 0.5),
+        "embed": Price(0.02, 0.0),
+    },
+    free=False,
+    reason=None,
+)
+
+
+def _line(result: estimate.RunEstimate, model: str) -> estimate.EstimateLine:
+    (line,) = [line for line in result.lines if line.model == model]
+    return line
+
+
+def test_two_models_cost_twice_one() -> None:
+    one = estimate.estimate_run("background", ["a"], COUNTS, PRICED, judge=None)
+    two = estimate.estimate_run("background", ["a", "b"], COUNTS, PRICED, judge=None)
+    assert one.low_usd > 0
+    assert two.low_usd == pytest.approx(2 * one.low_usd)
+    assert two.high_usd == pytest.approx(2 * one.high_usd)
+    assert [line.role for line in two.lines] == ["tested", "tested"]
+
+
+def test_judge_is_counted_once_for_assistant_runs() -> None:
+    one = estimate.estimate_run("assistant", ["a"], COUNTS, PRICED, judge="judge")
+    two = estimate.estimate_run("assistant", ["a", "b"], COUNTS, PRICED, judge="judge")
+    judges = [line for line in two.lines if line.role == "judge"]
+    assert len(judges) == 1 and judges[0].model == "judge"
+    # It grades every tested model's answers.
+    assert judges[0].low_usd == pytest.approx(2 * (_line(one, "judge").low_usd or 0))
+    assert two.low_usd == pytest.approx(sum(line.low_usd or 0 for line in two.lines))
+
+
+def test_a_judge_is_only_for_assistant_runs() -> None:
+    run = estimate.estimate_run("background", ["a"], COUNTS, PRICED, judge="judge")
+    assert [line.role for line in run.lines] == ["tested"]
+
+
+def test_unknown_price_is_left_out_with_a_reason() -> None:
+    run = estimate.estimate_run("background", ["a", "x"], COUNTS, PRICED, judge=None)
+    missing = _line(run, "x")
+    assert missing.low_usd is None and missing.high_usd is None
+    assert missing.reason == "no price from this provider for this model"
+    assert run.low_usd == pytest.approx(_line(run, "a").low_usd or 0)
+    unpriced = Pricing(book={"a": None}, free=False, reason=None)
+    run = estimate.estimate_run("background", ["a"], COUNTS, unpriced, judge=None)
+    assert _line(run, "a").reason == "no price from this provider for this model"
+    assert run.low_usd == 0
+
+
+def test_a_provider_without_prices_says_why() -> None:
+    none = Pricing(
+        book=None, free=False, reason="this provider does not publish prices"
+    )
+    run = estimate.estimate_run("assistant", ["a"], COUNTS, none, judge="judge")
+    assert all(line.low_usd is None for line in run.lines)
+    assert {line.reason for line in run.lines} == {
+        "this provider does not publish prices"
+    }
+    assert run.low_usd == run.high_usd == 0
+
+
+def test_ollama_is_free() -> None:
+    free = Pricing(book={}, free=True, reason=None)
+    run = estimate.estimate_run("assistant", ["a", "b"], COUNTS, free, judge="j")
+    assert run.low_usd == run.high_usd == 0
+    for line in run.lines:
+        assert line.low_usd == line.high_usd == 0
+        assert line.reason == "free: runs on your server"
+
+
+@pytest.mark.parametrize("setting", ["embedding", "background", "assistant"])
+def test_high_is_at_least_low(setting: str) -> None:
+    model = "embed" if setting == "embedding" else "a"
+    run = estimate.estimate_run(setting, [model], COUNTS, PRICED, judge="judge")
+    assert 0 < run.low_usd <= run.high_usd
+    for line in run.lines:
+        assert line.low_usd is not None and line.high_usd is not None
+        assert 0 < line.low_usd <= line.high_usd
+
+
+def test_longer_summaries_read_more_captions() -> None:
+    short = estimate.estimate_run(
+        "background", ["a"], COUNTS, PRICED, judge=None, summary_length="short"
+    )
+    long = estimate.estimate_run(
+        "background", ["a"], COUNTS, PRICED, judge=None, summary_length="long"
+    )
+    assert long.low_usd > short.low_usd
+
+
+def test_writing_costs_by_the_captions_read() -> None:
+    small = estimate.estimate_write("a", 10 * 5_000, 10, PRICED)
+    large = estimate.estimate_write("a", 30 * 20_000, 30, PRICED)
+    assert [line.role for line in small.lines] == ["writer"]
+    assert 0 < small.low_usd < large.low_usd <= large.high_usd
+    free = estimate.estimate_write("a", 50_000, 10, Pricing({}, True, None))
+    assert free.low_usd == 0 and free.lines[0].reason == "free: runs on your server"
+
+
+# -- the token numbers against the recordings -----------------------------------
+
+
+def _usage(path: Path) -> list[dict[str, Any]]:
+    return [
+        entry
+        for entry in json.loads(path.read_text()).values()
+        if isinstance(entry, dict) and entry.get("usage")
+    ]
+
+
+def _tested(kind: str) -> list[dict[str, Any]]:
+    """The tested model's calls in the committed recording of ``kind``."""
+    (path,) = [
+        p
+        for p in CASSETTES.glob(f"{kind}/*/*.chat.json")
+        if p.parent.name == p.name.removesuffix(".chat.json")
+    ]
+    return _usage(path)
+
+
+def _within(measured: float, constant: float) -> bool:
+    return abs(constant - measured) <= 0.3 * measured
+
+
+def test_reply_lengths_match_the_recordings() -> None:
+    ask = _tested("ask")
+    replies = {
+        "summary": _tested("summary"),
+        "tags": _tested("tags"),
+        "chapters": _tested("chapters"),
+        # Answers stream (they have a first word); the routing calls do not.
+        "ask_route": [e for e in ask if "first_seconds" not in e],
+        "ask_answer": [e for e in ask if "first_seconds" in e],
+        "judge": _usage(next(CASSETTES.glob("ask/*/openai-gpt-6-luna.chat.json"))),
+    }
+    for job, calls in replies.items():
+        median = statistics.median(e["usage"]["completion_tokens"] for e in calls)
+        assert _within(median, estimate.REPLY_TOKENS[job]), (job, median)
+
+
+def test_prompt_overheads_match_the_recordings() -> None:
+    golden = dataset.load()
+    by_id = {v.id: v for v in golden.videos}
+    read = {
+        "summary": [len(v.captions) for v in golden.videos if v.summary],
+        "tags": [min(len(by_id[k.video].captions), 1500) for k in golden.tags],
+        "chapters": [len(k.captions) for k in golden.chapters],
+    }
+    for job, chars in read.items():
+        prompts = statistics.mean(e["usage"]["prompt_tokens"] for e in _tested(job))
+        overhead = prompts - statistics.mean(chars) / estimate.CHARS_PER_TOKEN
+        assert _within(overhead, estimate.PROMPT_TOKENS[job]), (job, overhead)
+    ask = _tested("ask")
+    for job, calls in {
+        "ask_route": [e for e in ask if "first_seconds" not in e],
+        "ask_answer": [e for e in ask if "first_seconds" in e],
+    }.items():
+        median = statistics.median(e["usage"]["prompt_tokens"] for e in calls)
+        assert _within(median, estimate.PROMPT_TOKENS[job]), (job, median)
+
+
+def test_builtin_totals_match_the_recordings() -> None:
+    for job in ("duplicates", "discovery"):
+        calls = _tested(job)
+        sent = sum(e["usage"]["prompt_tokens"] for e in calls)
+        got = sum(e["usage"]["completion_tokens"] for e in calls)
+        assert _within(sent, estimate.BUILTIN_TOKENS[job][0]), job
+        assert _within(got, estimate.BUILTIN_TOKENS[job][1]), job
+
+
+def test_writer_prompt_tokens_match_the_writer() -> None:
+    video = SampleVideo(
+        id="v1",
+        title="A title of usual length here",
+        channel="A Channel",
+        description="A description of a few lines. " * 10,
+        tags=("one", "two", "three"),
+        captions="",
+        duration_sec=900.0,
+        published="2025-01-01",
+    )
+    fixed = (len(writer.WRITER_SYSTEM) + len(writer.writer_prompt(video))) / (
+        estimate.CHARS_PER_TOKEN
+    )
+    assert _within(fixed, estimate.PROMPT_TOKENS["writer"])
+
+
+# -- prices from the provider -----------------------------------------------------
+
+
+def _catalog(calls: list[str]) -> Any:
+    def handle(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if not request.url.path.endswith("/models"):
+            return httpx.Response(404)
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "z-ai/glm-5.3-flash",
+                        "name": "GLM",
+                        "architecture": {"output_modalities": ["text"]},
+                        "pricing": {"prompt": "0.00000022", "completion": "0.00000075"},
+                    },
+                    {
+                        "id": "no/price",
+                        "name": "No price",
+                        "architecture": {"output_modalities": ["text"]},
+                    },
+                ]
+            },
+        )
+
+    return handle
+
+
+def test_prices_come_from_the_catalog_and_are_kept_a_while(
+    tmp_dirs: dict[str, Any], init_db: Any, serve_ai: Any
+) -> None:
+    app_settings.save(
+        {"ai": {"base_url": "https://openrouter.ai/api/v1", "api_key": "sk-x"}}
+    )
+    calls: list[str] = []
+    serve_ai(_catalog(calls))
+    pricing = estimate.prices_for(tmp_dirs["ctx"], embedding=False)
+    assert pricing.free is False and pricing.reason is None
+    assert pricing.book is not None
+    assert pricing.book["z-ai/glm-5.3-flash"] == Price(0.22, 0.75)
+    assert pricing.book["no/price"] is None
+    again = estimate.prices_for(tmp_dirs["ctx"], embedding=False)
+    assert again.book == pricing.book
+    assert calls.count("/api/v1/models") == 1
+
+
+def test_a_provider_that_publishes_no_prices_is_named(
+    tmp_dirs: dict[str, Any], init_db: Any, serve_ai: Any
+) -> None:
+    app_settings.save({"ai": {"base_url": "http://llm.lan:8000/v1"}})
+    serve_ai(_catalog([]))
+    pricing = estimate.prices_for(tmp_dirs["ctx"], embedding=False)
+    assert pricing.book is None
+    assert pricing.reason == "this provider does not publish prices"
+
+
+def test_an_unreachable_catalog_is_a_reason_not_an_error(
+    tmp_dirs: dict[str, Any], init_db: Any
+) -> None:
+    app_settings.save({"ai": {"base_url": "https://openrouter.ai/api/v1"}})
+    pricing = estimate.prices_for(tmp_dirs["ctx"], embedding=False)
+    assert pricing.book is None
+    assert pricing.reason == "the provider's prices could not be read just now"
+
+
+def test_an_ollama_connection_is_free(
+    tmp_dirs: dict[str, Any], init_db: Any, serve_ai: Any
+) -> None:
+    app_settings.save({"ai": {"base_url": "http://ollama.lan:11434/v1"}})
+    serve_ai(lambda request: httpx.Response(200, json={"version": "0.9.0"}))
+    pricing = estimate.prices_for(tmp_dirs["ctx"], embedding=False)
+    assert pricing.free is True and pricing.reason is None

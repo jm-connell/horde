@@ -916,7 +916,7 @@ def chat_connection() -> Connection | None:
     return Connection(url, key)
 
 
-def _embed_endpoint() -> Connection | None:
+def embed_endpoint() -> Connection | None:
     """Where embeddings go, whether or not an embedding model is set."""
     ai = app_settings.ai_settings()
     if not ai.get("enabled", True):
@@ -936,7 +936,7 @@ def embed_connection() -> Connection | None:
     """The embeddings endpoint (its own when set, else the chat one) with a model."""
     if not str(app_settings.ai_settings().get("embed_model") or ""):
         return None
-    return _embed_endpoint()
+    return embed_endpoint()
 
 
 def connection_for(target: Target) -> Connection | None:
@@ -1244,7 +1244,7 @@ def test_connection(
     sent to a different host.
     """
     invalidate_resolved_url()
-    saved = chat_connection() if target == "chat" else _embed_endpoint()
+    saved = chat_connection() if target == "chat" else embed_endpoint()
     url = normalize_base_url(base_url) if base_url is not None else ""
     if not url:
         if saved is None:
