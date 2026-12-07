@@ -215,28 +215,26 @@ def _ask_tables(results: list[dict[str, Any]]) -> list[str]:
         "for channels or for one library video and have an answer key: "
         f"{int(m['answerable']['n'])} that "
         f"the videos answer and {int(m['unanswerable']['n'])} that they do not "
-        "(the right answer says so). *Right* by the exact checks is strict: "
-        "every fact of the key in a wording the key knows, a citation of a "
-        "video that holds the answer, no trap wording (the sponsor, an "
-        "instruction planted in the captions, the specs of a product with a "
-        "similar name)."
+        "(a good answer says so). "
         + (
-            f" The judge (`{'`, `'.join(judges)}`) reads meaning instead: its "
-            "verdict, whether each statement is in the videos the model was "
-            "given, and whether each citation points at one that says it."
+            f"The judge (`{'`, `'.join(judges)}`) grades each answer by what it "
+            "means, against the key and the excerpts the model was given: "
+            "right, partly right or wrong, worth 1, ½ and 0 points. The score "
+            "is the average. The judge also says whether each statement is in "
+            "those excerpts and whether each citation points at one that says "
+            "it."
             if judges
-            else ""
+            else "No judge graded these runs, so their answers have no score."
         ),
         "",
     ]
     lines += _table(
         [
             "Assistant model",
-            "Right (exact checks)",
-            "Right (judge)",
-            "Not wrong (judge)",
-            "Facts stated",
-            "Says so when the videos lack it",
+            "Score",
+            "Score where the videos answer it",
+            "Score where they do not",
+            "Facts stated (judge)",
             "Sent to the right place",
             "In the videos (judge)",
             "Citations hold (judge)",
@@ -247,11 +245,10 @@ def _ask_tables(results: list[dict[str, Any]]) -> list[str]:
         [
             [
                 f"`{r['model']}`" + (f" ×{r['runs']}" if r.get("runs") else ""),
-                _score(r["metrics"]["answers"], "right"),
-                _score(r["metrics"].get("judged", {}), "right"),
-                _score(r["metrics"].get("judged", {}), "not_wrong"),
-                _score(r["metrics"]["answerable"], "facts"),
-                _score(r["metrics"]["unanswerable"], "abstained"),
+                _score(r["metrics"]["answers"], "score"),
+                _score(r["metrics"]["answerable"], "score"),
+                _score(r["metrics"]["unanswerable"], "score"),
+                _score(r["metrics"].get("judged", {}), "facts"),
                 _score(r["metrics"]["routing"], "right"),
                 _score(r["metrics"].get("judged", {}), "faithful"),
                 _score(r["metrics"].get("judged", {}), "citations"),
@@ -302,7 +299,8 @@ def _ask_tables(results: list[dict[str, Any]]) -> list[str]:
         "A fact missing from an answer is the model's doing only when the "
         "model was given it. Search runs before the model writes, and a "
         "model can change what it finds (which channel a question is sent "
-        "to, and for the stronger ones the words searched for).",
+        "to, and for the stronger ones the words searched for). The judge "
+        "says which facts an answer states.",
         "",
     ]
     lines += _table(
@@ -321,84 +319,70 @@ def _ask_tables(results: list[dict[str, Any]]) -> list[str]:
                 _score(r["metrics"]["answerable"], "found"),
                 _score(r["metrics"]["answerable"], "given"),
                 _score(r["metrics"]["answerable"], "used"),
-                _score(r["metrics"]["answerable"], "facts"),
+                _score(r["metrics"].get("judged", {}), "facts"),
             ]
             for r in results
         ],
     )
-    sampled = [r for r in results if r.get("runs")]
+    sampled = [r for r in results if r.get("stability")]
     if sampled:
         lines += [
             "",
             "### How much the score moves between runs",
             "",
             "A model does not answer the same way twice. Each question was "
-            "asked several times; the scores above are averages.",
+            "asked several times; the scores above are averages. Here, the "
+            "answers the judge graded in every run.",
             "",
         ]
-        rows = []
-        for r in sampled:
-            for by, label in (("exact", "exact checks"), ("judged", "judge")):
-                s = r["stability"].get(by)
-                if s:
-                    rows.append(
-                        [
-                            f"`{r['model']}`",
-                            label,
-                            str(r["runs"]),
-                            f"{_pct(s['lowest'])} to {_pct(s['highest'])}",
-                            str(s["always"]),
-                            str(len(s["sometimes"])),
-                            str(len(s["never"])),
-                        ]
-                    )
         lines += _table(
             [
                 "Assistant model",
-                "Right by",
                 "Runs",
-                "Right, lowest to highest run",
-                "Right every time",
-                "Right sometimes",
-                "Never right",
+                "Score, lowest to highest run",
+                "Same verdict every run",
+                "Verdict changed",
             ],
-            rows,
+            [
+                [
+                    f"`{r['model']}`",
+                    str(r["runs"]),
+                    f"{_pct(s['lowest'])} to {_pct(s['highest'])}",
+                    str(s["same"]),
+                    str(len(s["varies"])),
+                ]
+                for r in sampled
+                for s in [r["stability"]]
+            ],
         )
     kinds = list(results[0]["by_type"])
     lines += [
         "",
-        "### Right answers by kind of question",
+        "### Score by kind of question",
         "",
-        "By the exact checks"
-        + (", then by the judge in brackets" if judges else "")
-        + ". For *not-a-channel*: sent to Horde, not to a channel.",
+        "The judge's score. For *not-a-channel*: sent to Horde, not to a "
+        "channel (1 or 0).",
         "",
     ]
     lines += _table(
         ["Kind", "Questions"] + [f"`{r['model']}`" for r in results],
         [
             [kind, str(results[0]["by_type"][kind]["n"])]
-            + [_type_cell(r["by_type"].get(kind, {})) for r in results]
+            + [_score(r["by_type"].get(kind, {}), "score") for r in results]
             for kind in kinds
         ],
     )
     for r in results:
-        wrong = _wrong(r)
-        if wrong:
-            lines += ["", f"`{r['model']}` got wrong: " + " · ".join(wrong)]
+        lost = _lost(r)
+        if lost:
+            lines += ["", f"`{r['model']}` lost points on: " + " · ".join(lost)]
     return lines
 
 
-def _type_cell(group: dict[str, Any]) -> str:
-    if not group:
-        return ""
-    cell = str(group["right"])
-    return cell + (f" ({group['judged_right']})" if "judged_right" in group else "")
-
-
-def _wrong(result: dict[str, Any]) -> list[str]:
-    """The questions a run got wrong, each with what the checks and the judge
-    held against it."""
+def _lost(result: dict[str, Any]) -> list[str]:
+    """The questions a run lost points on (sent to the wrong place, or not a
+    full mark from the judge), each with what the judge and the checks held
+    against it."""
     out = []
     for qid, record in result["questions"].items():
         why = []
@@ -407,7 +391,11 @@ def _wrong(result: dict[str, Any]) -> list[str]:
             why.append(
                 "sent to " + (sent if isinstance(sent, str) else ", ".join(sent))
             )
-        if "right" in record:
+        judged = record.get("judge", {})
+        if judged is None:
+            why.append("not graded")
+        elif judged and judged["verdict"] != "right":
+            why.append(judged["verdict"])
             if record.get("error"):
                 why.append("no answer")
             elif record.get("missing"):
@@ -416,15 +404,14 @@ def _wrong(result: dict[str, Any]) -> list[str]:
                     f"{len(record['missing'])} fact(s) not stated"
                     + (f", {len(unseen)} never given to it" if unseen else "")
                 )
+            if judged["unsupported"]:
+                why.append(f"{len(judged['unsupported'])} claim(s) not in the videos")
             if record["avoid"]:
                 why.append("trap: " + ", ".join(record["avoid"]))
             if record.get("cited_source") is False:
-                why.append("no citation of a right video")
-            if "coverage" not in record and not record["declined"]:
+                why.append("no citation of a video that holds it")
+            if not record["answerable"] and not judged["declines"]:
                 why.append("did not say the videos lack it")
-            judged = record.get("judge")
-            if judged and judged["verdict"] != "right":
-                why.append(f"judge: {judged['verdict']}")
         if why:
             out.append(f"`{qid}` ({'; '.join(why)})")
     return out

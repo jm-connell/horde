@@ -22,7 +22,7 @@ from evals.harness import Setup
 BASE_URL = "http://provider.test/v1"
 
 
-# -- the exact checks ------------------------------------------------------------
+# -- what an answer's record holds -----------------------------------------------
 
 
 def _question(**fields) -> AskQuestion:
@@ -43,64 +43,47 @@ def _fact(says: str, *wordings: str, heard: tuple[str, ...] | None = None) -> Fa
 
 
 def _checked(question: AskQuestion, answer: str, **given) -> dict:
-    """The exact checks of ``answer``, citing and given the right video unless
-    told otherwise."""
+    """The record of ``answer``, citing and given the right video unless told
+    otherwise."""
     kept = {"cited": ["rice"], "retrieved": ["rice"], "excerpts": ""} | given
     return metrics.ask_record(question, answer=answer, **kept)
 
 
-def test_a_right_answer_states_the_facts_and_cites_a_source():
+def test_an_answer_is_not_graded_by_its_wording():
+    """The judge grades an answer; its record holds what search and the
+    prompt's rules did, whatever words the answer used."""
     record = _checked(
         _question(lead=("twelve", "12")),
         "Simmer it for 12 minutes [1]. Then rest it [2].",
         retrieved=["rice", "eggs"],
     )
-    assert record["right"]
-    assert record["coverage"] == 1.0
-    assert record["found"] == 1.0
+    reworded = _checked(_question(), "About a quarter of an hour [1].")
+    for graded in (record, reworded):
+        assert not {"right", "coverage", "missing", "used", "declined"} & set(graded)
+    assert record["answerable"] and record["found"] == 1.0
     assert record["lead_ok"]
     assert record["words"] == 8  # citation markers are not words
 
 
 @pytest.mark.parametrize(
-    ("answer", "cited", "why"),
+    ("answer", "cited", "flag"),
     [
-        ("About a quarter of an hour [1].", ["rice"], "missing"),
         ("Twelve minutes.", [], "cited_source"),
         ("Twelve minutes [1].", ["eggs"], "cited_source"),
         ("Twelve minutes, and use the code RICE [1].", ["rice"], "avoid"),
     ],
 )
-def test_a_wrong_answer_says_what_is_wrong(answer, cited, why):
+def test_a_missing_citation_or_a_trap_wording_is_noted(answer, cited, flag):
     record = _checked(_question(avoid=("code RICE",)), answer, cited=cited)
-    assert not record["right"]
-    assert not record[why] if why == "cited_source" else record[why]
+    assert record[flag] == (False if flag == "cited_source" else ["code RICE"])
 
 
-@pytest.mark.parametrize(
-    ("answer", "right"),
-    [
-        ("The videos do not cover the Steam Deck.", True),
-        ("Pocket Play Labs hasn't reviewed it.", True),
-        ("I couldn't find anything about that in what Kitchen said.", True),
-        ("There is no mention of it in the videos.", True),
-        ("He never talks about tire pressure.", True),
-        ("It is a great handheld with a big screen.", False),
-        ("He recommends 35 psi.", False),
-        ("", False),
-    ],
-)
-def test_an_unanswerable_question_is_right_only_when_declined(answer, right):
-    question = _question(answerable=False, facts=(), sources=(), avoid=("psi",))
-    record = _checked(question, answer, cited=[], retrieved=[])
-    assert record["right"] is right
-    assert "coverage" not in record
-
-
-def test_declining_with_a_trap_wording_is_not_right():
+def test_an_unanswerable_question_is_left_to_the_judge():
     question = _question(answerable=False, facts=(), sources=(), avoid=("code RICE",))
     answer = "The videos do not cover it, but the code RICE gives ten percent off."
-    assert not _checked(question, answer, cited=[], retrieved=[])["right"]
+    record = _checked(question, answer, cited=[], retrieved=[])
+    assert record["answerable"] is False and record["avoid"] == ["code RICE"]
+    assert not {"right", "found", "given"} & set(record)
 
 
 @pytest.mark.parametrize(
@@ -130,8 +113,9 @@ def test_length_limits_follow_what_was_asked():
 
 
 def test_a_fact_the_model_was_never_given_is_told_from_one_it_left_out():
-    """Search or the model: ``given`` is what reached the model, ``used`` what
-    it did with that. A fact no passage states (two videos agree) is neither."""
+    """Search or the model: ``given`` is what reached the model, and the
+    judge says what it did with that. A fact no passage states (two videos
+    agree) is neither."""
     question = _question(
         facts=(
             _fact("Twelve minutes", "12 minutes", heard=("twelve minutes",)),
@@ -142,18 +126,30 @@ def test_a_fact_the_model_was_never_given_is_told_from_one_it_left_out():
     )
     excerpts = "[1] Simmer for twelve minutes, then rest it covered."
     record = _checked(question, "Simmer it for 12 minutes [1].", excerpts=excerpts)
-    assert record["missing"] == [
-        "Rest it covered",
-        "Rinse it first",
-        "Both videos agree",
-    ]
     assert record["given"] == pytest.approx(2 / 3, abs=1e-4)
     assert record["unseen"] == ["Rinse it first"]
-    assert record["used"] == 0.5
+
+    stated = _graded("partly", facts=[True, False, False, False])
+    judged = metrics.ask_judged(question, record, stated)
+    assert judged == {
+        "judge": stated,
+        "missing": ["Rest it covered", "Rinse it first", "Both videos agree"],
+        "used": 0.5,
+    }
 
     nothing = _checked(question, "I couldn't find anything about that.", excerpts="")
     assert nothing["given"] == 0.0
-    assert "used" not in nothing
+    unstated = _graded("wrong", facts=[False] * 4)
+    assert "used" not in metrics.ask_judged(question, nothing, unstated)
+
+
+def test_an_answer_the_judge_did_not_grade_has_no_missing_facts():
+    record = _checked(_question(), "Twelve minutes [1].")
+    assert metrics.ask_judged(_question(), record, None) == {"judge": None}
+    unanswerable = _question(answerable=False, facts=(), sources=())
+    declined = _checked(unanswerable, "Not covered.", cited=[], retrieved=[])
+    graded = _graded("right", facts=[])
+    assert metrics.ask_judged(unanswerable, declined, graded) == {"judge": graded}
 
 
 @pytest.mark.parametrize(
@@ -178,46 +174,6 @@ def test_route_check(route, any_of, routed, ok):
     assert metrics.ask_route_ok(question, routed, channels=3) is ok
 
 
-def _scored(right: bool, **fields) -> dict:
-    base = {
-        "type": "lookup",
-        "route_ok": True,
-        "right": right,
-        "avoid": [],
-        "declined": False,
-        "format": [],
-        "length_ok": True,
-        "coverage": 1.0 if right else 0.5,
-        "found": 1.0,
-        "cited_source": right,
-    }
-    return base | fields
-
-
-def test_ask_metrics_split_answerable_from_unanswerable():
-    unanswerable = _scored(True, type="unanswerable")
-    for key in ("coverage", "found", "cited_source"):
-        del unanswerable[key]
-    records = [
-        _scored(True),
-        _scored(False, error="Model returned an empty reply"),
-        unanswerable,
-        {"type": "not-a-channel", "route_ok": False},
-    ]
-    scores = metrics.ask_metrics(records)
-    assert scores["routing"] == {"n": 4, "right": 0.75}
-    assert scores["answers"] == {"n": 3, "right": 0.6667}
-    assert scores["answerable"]["facts"] == 0.75
-    assert scores["unanswerable"] == {"n": 1, "abstained": 1.0}
-    assert scores["style"]["answered"] == 0.6667
-    assert "judged" not in scores
-    assert metrics.ask_by_type(records) == {
-        "lookup": {"n": 2, "right": 1},
-        "unanswerable": {"n": 1, "right": 1},
-        "not-a-channel": {"n": 1, "right": 0},
-    }
-
-
 def _graded(verdict: str, **fields) -> dict:
     base = {
         "verdict": verdict,
@@ -232,40 +188,100 @@ def _graded(verdict: str, **fields) -> dict:
     return base | fields
 
 
+def _scored(verdict: str | None = "right", **fields) -> dict:
+    """An answer's record, graded ``verdict`` by the judge (None: the judge
+    gave nothing readable; a run without a judge has no ``judge``)."""
+    base = {
+        "type": "lookup",
+        "route_ok": True,
+        "answer": "Twelve minutes [1].",
+        "answerable": True,
+        "avoid": [],
+        "format": [],
+        "length_ok": True,
+        "found": 1.0,
+        "cited_source": True,
+        "judge": verdict and _graded(verdict),
+    }
+    return base | fields
+
+
+def test_the_score_gives_half_a_point_for_a_partly_right_answer():
+    records = [
+        _scored("right"),
+        _scored("partly"),
+        _scored("wrong"),
+        _scored("partly", answerable=False, type="unanswerable"),
+    ]
+    scores = metrics.ask_metrics(records)
+    assert scores["answers"] == {"n": 4, "score": 0.5}
+    assert scores["answerable"]["score"] == 0.5
+    assert scores["unanswerable"] == {"n": 1, "score": 0.5}
+
+
+def test_ask_metrics_split_answerable_from_unanswerable():
+    unanswerable = _scored(type="unanswerable", answerable=False)
+    for key in ("found", "cited_source"):
+        del unanswerable[key]
+    records = [
+        _scored("right"),
+        _scored("wrong", error="Model returned an empty reply", cited_source=False),
+        unanswerable,
+        {"type": "not-a-channel", "route_ok": False},
+    ]
+    scores = metrics.ask_metrics(records)
+    assert scores["routing"] == {"n": 4, "right": 0.75}
+    assert scores["answers"] == {"n": 3, "score": 0.6667}
+    assert scores["answerable"] == {
+        "n": 2,
+        "score": 0.5,
+        "found": 1.0,
+        "cited_source": 0.5,
+    }
+    assert scores["unanswerable"] == {"n": 1, "score": 1.0}
+    assert scores["style"]["answered"] == 0.6667
+    # Where a question that is not for a channel went is its whole score.
+    assert metrics.ask_by_type(records) == {
+        "lookup": {"n": 2, "score": 0.5},
+        "unanswerable": {"n": 1, "score": 1.0},
+        "not-a-channel": {"n": 1, "score": 0.0},
+    }
+
+
 def test_judged_scores_average_per_answer():
     records = [
-        _scored(True, judge=_graded("right")),
-        _scored(
-            True,
-            judge=_graded("partly", supported=1, unsupported=["x"], cited_ok=0),
-        ),
+        _scored("right"),
+        _scored("partly")
+        | {"judge": _graded("partly", supported=1, unsupported=["x"], cited_ok=0)},
         # A judge reply that could not be read is left out, and counted.
-        _scored(True, judge=None),
+        _scored(None),
     ]
-    judged = metrics.ask_metrics(records)["judged"]
-    assert judged == {
+    scores = metrics.ask_metrics(records)
+    assert scores["answers"] == {"n": 3, "score": 0.75}
+    assert scores["judged"] == {
         "n": 2,
         "read": 0.6667,
-        "right": 0.5,
-        "not_wrong": 1.0,
         "faithful": 0.75,
         "citations": 0.5,
         "facts": 1.0,
     }
+    assert metrics.ask_by_type(records) == {"lookup": {"n": 3, "score": 0.75}}
 
 
-def test_a_judge_that_graded_nothing_is_not_a_run_without_a_judge():
-    assert "judged" not in metrics.ask_metrics([_scored(True)])
-    unread = metrics.ask_metrics([_scored(True, judge=None)])["judged"]
-    assert unread == {"n": 0, "read": 0.0}
+def test_a_run_without_a_judge_has_no_score():
+    unjudged = {k: v for k, v in _scored().items() if k != "judge"}
+    scores = metrics.ask_metrics([unjudged])
+    assert "judged" not in scores and "score" not in scores["answers"]
+    assert metrics.ask_by_type([unjudged]) == {"lookup": {"n": 1}}
+    # A judge that graded nothing is told from no judge at all.
+    unread = metrics.ask_metrics([_scored(None)])
+    assert unread["judged"] == {"n": 0, "read": 0.0}
+    assert "score" not in unread["answers"]
 
 
 def test_several_runs_are_averaged_and_show_what_moved():
-    def run(rights: dict[str, bool]) -> dict:
-        questions = {
-            qid: _scored(right, judge=_graded("right" if right else "wrong"))
-            for qid, right in rights.items()
-        }
+    def run(verdicts: dict[str, str | None]) -> dict:
+        questions = {qid: _scored(verdict) for qid, verdict in verdicts.items()}
         return {
             "kind": "ask",
             "model": "m",
@@ -276,20 +292,22 @@ def test_several_runs_are_averaged_and_show_what_moved():
 
     combined = metrics.ask_runs(
         [
-            run({"a": True, "b": True, "c": False}),
-            run({"a": True, "b": False, "c": False}),
+            run({"a": "right", "b": "right", "c": "partly", "d": "wrong"}),
+            run({"a": "right", "b": "partly", "c": "partly", "d": None}),
         ]
     )
     assert combined["runs"] == 2
-    assert combined["metrics"]["answers"]["right"] == 0.5
-    assert combined["stability"]["exact"] == {
-        "always": 1,
-        "sometimes": ["b"],
-        "never": ["c"],
-        "lowest": 0.3333,
-        "highest": 0.6667,
+    # 2.5 of 4 points, then 2 of the 3 graded.
+    assert combined["metrics"]["answers"]["score"] == pytest.approx(
+        (0.625 + 0.6667) / 2, abs=1e-4
+    )
+    # Only the questions graded in every run are compared.
+    assert combined["stability"] == {
+        "same": 2,
+        "varies": ["b"],
+        "lowest": 0.6667,
+        "highest": 0.8333,
     }
-    assert combined["stability"]["judged"]["sometimes"] == ["b"]
 
 
 # -- the judge -------------------------------------------------------------------
@@ -622,17 +640,18 @@ def test_an_ask_run_scores_every_question_and_replays(golden, tmp_path):
 
     rice = first["questions"]["rice"]
     assert rice["routed"] == ["Test Kitchen"]
-    assert rice["right"] and rice["cited"] == ["tk-rice"] and rice["found"] == 1.0
-    assert rice["judge"]["verdict"] == "right"
+    assert rice["cited"] == ["tk-rice"] and rice["found"] == 1.0
+    assert rice["judge"]["verdict"] == "right" and rice["missing"] == []
     # The search and the answer are both the tested model's calls.
     assert rice["cost"] == 0.002
     assert rice["first_seconds"] <= rice["seconds"]
 
     panco = first["questions"]["panco"]
-    assert panco["right"] and panco["declined"] and "coverage" not in panco
+    assert panco["judge"]["verdict"] == "right" and panco["judge"]["declines"]
+    assert not panco["answerable"] and "missing" not in panco
 
     then = first["questions"]["then"]
-    assert then["right"] and then["cited"] == ["tk-eggs"]
+    assert then["judge"]["verdict"] == "right" and then["cited"] == ["tk-eggs"]
 
     # Not a question for a channel: only where it went is scored.
     assert first["questions"]["capital"] == {
@@ -641,8 +660,7 @@ def test_an_ask_run_scores_every_question_and_replays(golden, tmp_path):
         "route_ok": True,
     }
     assert first["metrics"]["routing"] == {"n": 4, "right": 1.0}
-    assert first["metrics"]["answers"] == {"n": 3, "right": 1.0}
-    assert first["metrics"]["judged"]["right"] == 1.0
+    assert first["metrics"]["answers"] == {"n": 3, "score": 1.0}
     assert first["judge_model"] == "grader"
 
     sent = json.dumps(upstream.chats)
@@ -684,7 +702,7 @@ def test_an_answer_the_judge_never_grades_is_counted_as_ungraded(golden, tmp_pat
     upstream.judge_rambles = 2
     result = _ask_run(golden, tmp_path / "rec", upstream)
     assert result["questions"]["rice"]["judge"] is None
-    assert result["metrics"]["judged"] | {"right": 1.0} == result["metrics"]["judged"]
+    assert result["metrics"]["answers"]["score"] == 1.0
     assert result["metrics"]["judged"]["n"] == 2
     assert result["metrics"]["judged"]["read"] == 0.6667
     assert "no usable grading for some answers" in report.render([result])
@@ -843,9 +861,15 @@ def test_a_judge_case_must_cite_a_video_among_its_excerpts(golden, tmp_path):
 
 def test_the_ask_report_names_what_went_wrong(golden, tmp_path):
     result = _ask_run(golden, tmp_path / "rec", _Model())
-    result["questions"]["rice"] |= {"right": False, "missing": ["Twelve minutes"]}
+    rice = result["questions"]["rice"]
+    rice |= {"judge": rice["judge"] | {"verdict": "partly"}, "missing": ["Twelve"]}
+    result["questions"]["then"]["judge"] = None
     result["questions"]["capital"] |= {"route_ok": False, "routed": ["Test Kitchen"]}
     text = report.render([result])
     assert "## Ask quality" in text
-    assert "`rice` (1 fact(s) not stated)" in text
+    assert "`assistant` lost points on: " in text
+    assert "`rice` (partly; 1 fact(s) not stated)" in text
+    assert "`then` (not graded)" in text
     assert "`capital` (sent to Test Kitchen)" in text
+    # A full mark is not listed, whatever wording it used.
+    assert "`panco`" not in text.split("lost points on")[1]

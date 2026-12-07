@@ -127,7 +127,8 @@ class Fact:
 
     #: In words, for the judge.
     says: str
-    #: The wordings that count as saying it (``stated``).
+    #: Wordings that say it (``stated``). No answer is graded by them: the
+    #: judge reads meaning. They are what ``heard`` is unless given.
     any: tuple[str, ...]
     #: The wordings its source videos use (``any`` unless given). Empty for a
     #: fact no passage states, such as that two videos agree.

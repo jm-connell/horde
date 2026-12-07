@@ -341,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument(
             "--no-judge",
             action="store_true",
-            help="score Ask answers by the exact checks only",
+            help="do not grade Ask answers: they get no score",
         )
         sub.add_argument(
             "--base-url",

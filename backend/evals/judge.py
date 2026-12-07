@@ -1,15 +1,13 @@
-"""A model that grades Ask answers where wording cannot.
+"""A model that grades Ask answers by what they mean.
 
-The exact checks (``metrics.ask_record``) see whether an answer holds the
-wordings of its key. They cannot see whether each thing it says is in the
-excerpts it was given, whether a citation points at an excerpt that says it,
-or whether a fact was stated in words the key does not know. For those a
-second model reads the question, its answer key, the excerpts and the answer,
-and returns a verdict. What it measures is standard for answers from
-retrieved text: the share of statements the excerpts support (faithfulness),
-the share of citations that point at a supporting excerpt (citation
-precision), the share of the key's facts stated (fact recall), whether the
-answer declines, and an overall verdict.
+An answer can be right in words its key never thought of, so no wording
+check grades one: a second model reads the question, its answer key, the
+excerpts and the answer, and returns a verdict (right, partly or wrong:
+``metrics.POINTS`` is what each is worth). What else it measures is standard
+for answers from retrieved text: the share of statements the excerpts
+support (faithfulness), the share of citations that point at a supporting
+excerpt (citation precision), the share of the key's facts stated (fact
+recall) and whether the answer declines.
 
 A judge is a model too, so it is tested the same way: ``data/ask/judge.toml``
 holds answers with known flaws, and ``agreement`` scores how many of them a

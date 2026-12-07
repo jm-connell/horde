@@ -53,7 +53,7 @@ class Setup:
     summary_length: str | None = None
     #: The embedding model, for an eval of a chat model whose feature searches.
     embed_model: str = EMBED_MODEL
-    #: The model that grades answers (None: exact checks only).
+    #: The model that grades answers (None: they are not graded).
     judge_model: str | None = None
 
 

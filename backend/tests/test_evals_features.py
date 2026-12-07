@@ -461,20 +461,26 @@ def test_a_one_video_answer_needs_no_citation():
         excerpts="a book called the quiet ledger",
     )
 
-    assert record["right"] and record["given"] == 1.0
+    assert record["given"] == 1.0
     assert "found" not in record and "cited_source" not in record
     assert metrics.ask_route_ok(question, VIDEO, 5)
     assert not metrics.ask_route_ok(question, "horde", 5)
     assert not metrics.ask_route_ok(question, ["Rope Works"], 5)
+    graded = {
+        "verdict": "right",
+        "declines": False,
+        "facts": [True],
+        "statements": 1,
+        "supported": 1,
+        "unsupported": [],
+        "cited": 0,
+        "cited_ok": 0,
+    }
+    record |= metrics.ask_judged(question, record, graded)
     # Averages that need a search or a citation leave such an answer out.
     scores = metrics.ask_metrics([record | {"route_ok": True}])
-    assert scores["answerable"] == {
-        "n": 1,
-        "right": 1.0,
-        "facts": 1.0,
-        "given": 1.0,
-        "used": 1.0,
-    }
+    assert scores["answerable"] == {"n": 1, "score": 1.0, "given": 1.0, "used": 1.0}
+    assert "citations" not in scores["judged"]
 
 
 # -- the answer keys ------------------------------------------------------------
@@ -1025,7 +1031,7 @@ def test_a_one_video_question_is_answered_from_that_video(golden, tmp_path):
 
     loop = first["questions"]["loop"]
     assert loop["routed"] == VIDEO and loop["route_ok"]
-    assert loop["right"] and loop["answer"] == "The bowline makes a fixed loop."
+    assert loop["answer"] == "The bowline makes a fixed loop."
     # What the model read is the video's own captions, not a channel's index.
     assert loop["given"] == 1.0 and "found" not in loop
     answering = next(chat for chat in upstream.chats if chat.get("stream"))

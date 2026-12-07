@@ -439,8 +439,11 @@ def evaluate(
         if setup.judge_model:
             for question in dataset.ask_questions:
                 if question.id in records and question.scored:
-                    records[question.id]["judge"] = _grade(
-                        setup.judge_model, question, turns[question.id], index
+                    record = records[question.id]
+                    record |= metrics.ask_judged(
+                        question,
+                        record,
+                        _grade(setup.judge_model, question, turns[question.id], index),
                     )
     scored = list(records.values())
     return {

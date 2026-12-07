@@ -133,21 +133,6 @@ ASK_DECLINE_MAX_WORDS = 60
 
 _MARKER = re.compile(r"\s?\[\d+\]")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s|\n")
-#: An answer that says the videos do not hold it.
-_DECLINES = re.compile(
-    r"\b(?:do(?:es)?|did|ha(?:s|ve)|is|are|was|were)(?: not|n['’]t)\s+"
-    r"(?:\w+\s+){0,3}?(?:cover|mention|discuss|address|review|say|talk|include|"
-    r"contain|recommend|answer|touch|go into|provid|give|settle|compare|appear|"
-    r"come up)"
-    r"|\bnever\s+(?:\w+\s+){0,2}?(?:cover|mention|discuss|address|review|say|"
-    r"talk|recommend|compare)"
-    r"|\bno (?:mention|information|video|videos|coverage|discussion|"
-    r"recommendation|review|advice)\b"
-    r"|\bnothing (?:about|on|regarding|as advice)\b"
-    r"|\b(?:couldn['’]t|could not|can(?:not|['’]t)|unable to) find\b"
-    r"|\bnot (?:covered|mentioned|discussed|addressed|reviewed)\b",
-    re.I,
-)
 #: What Ask's prompt forbids in an answer.
 _ASK_FORMAT = {
     "mentions excerpts": re.compile(r"\b(?:excerpts?|passages?)\b", re.I),
@@ -161,11 +146,6 @@ _ASK_FORMAT = {
 
 def first_sentence(text: str) -> str:
     return _SENTENCE_END.split(text.strip(), maxsplit=1)[0]
-
-
-def declines(answer: str) -> bool:
-    """Whether ``answer`` says the videos do not cover what was asked."""
-    return _DECLINES.search(answer) is not None
 
 
 def ask_route_ok(
@@ -191,18 +171,17 @@ def ask_record(
     retrieved: Sequence[str],
     excerpts: str,
 ) -> dict[str, Any]:
-    """The exact checks of one answer. ``cited`` and ``retrieved`` are the
-    golden ids of the videos its references point at and of the videos whose
-    passages the model was given; ``excerpts`` is what it read.
+    """What an answer did that its wording can be checked for. ``cited`` and
+    ``retrieved`` are the golden ids of the videos its references point at
+    and of the videos whose passages the model was given; ``excerpts`` is
+    what it read.
 
-    ``given`` and ``used`` tell search from the model: the share of the key's
-    facts that were in what the model read (``unseen``: those that were not),
-    and the share of those it went on to state.
-
-    ``right`` is strict: an answerable question needs every fact of its key in
-    the wording the key knows, a citation of a video that holds the answer and
-    no trap wording; an unanswerable one needs the answer to say the videos do
-    not cover it, without a trap wording. The judge reads meaning instead.
+    None of it grades the answer: the judge does, by meaning
+    (``ask_judged``). ``given`` tells search from the model: the share of the
+    key's facts that were in what the model read (``unseen``: those that were
+    not). ``avoid`` lists the trap wordings it holds, ``found`` and
+    ``cited_source`` whether search found and the answer cited a video that
+    holds the answer, and the rest whether it kept to the prompt's rules.
 
     A question about one video is answered from that video without citations:
     nothing was searched for or cited, so it has no ``found`` or
@@ -210,11 +189,9 @@ def ask_record(
     """
     text = _MARKER.sub("", answer)
     words = len(text.split())
-    avoid = [w for w in question.avoid if stated(w, text)]
-    said_no = declines(text)
     record: dict[str, Any] = {
-        "avoid": avoid,
-        "declined": said_no,
+        "answerable": question.answerable,
+        "avoid": [w for w in question.avoid if stated(w, text)],
         "words": words,
         "format": [rule for rule, found in _ASK_FORMAT.items() if found.search(text)],
         # Kept so that a change to the answer itself shows, whatever it scores.
@@ -226,34 +203,45 @@ def ask_record(
         record["lead_ok"] = any(stated(w, opening) for w in question.lead)
     if not question.answerable:
         record["length_ok"] = words <= ASK_DECLINE_MAX_WORDS
-        record["right"] = bool(text) and said_no and not avoid
         return record
-    missing = [
-        fact.says
-        for fact in question.facts
-        if not any(stated(w, text) for w in fact.any)
-    ]
     heard = [fact for fact in question.facts if fact.heard]
-    seen = [fact for fact in heard if any(stated(w, excerpts) for w in fact.heard)]
     if heard:
+        seen = [f for f in heard if any(stated(w, excerpts) for w in f.heard)]
         record["given"] = round(len(seen) / len(heard), 4)
         record["unseen"] = [fact.says for fact in heard if fact not in seen]
-    if seen:
-        record["used"] = round(
-            sum(fact.says not in missing for fact in seen) / len(seen), 4
-        )
-    record |= {
-        "coverage": round(1 - len(missing) / len(question.facts), 4),
-        "missing": missing,
-        "length_ok": question.detail or words <= ASK_MAX_WORDS,
-    }
-    record["right"] = not missing and not avoid
+    record["length_ok"] = question.detail or words <= ASK_MAX_WORDS
     if question.video is None:
         sources = set(question.sources)
         record["found"] = round(len(sources & set(retrieved)) / len(sources), 4)
         record["cited_source"] = bool(sources & set(cited))
-        record["right"] = record["right"] and record["cited_source"]
     return record
+
+
+#: What the judge's verdict on an answer is worth: an answer with the main
+#: point that leaves out or gets wrong a lesser one earns half.
+POINTS = {"right": 1.0, "partly": 0.5, "wrong": 0.0}
+
+
+def ask_judged(
+    question: AskQuestion, record: dict[str, Any], graded: dict[str, Any] | None
+) -> dict[str, Any]:
+    """What the judge's grading (``judge.grade``; None: it gave nothing
+    readable) adds to an answer's ``record``: the grading itself, the key
+    facts it found missing, and of the facts the model read (not ``unseen``),
+    the share the answer states (``used``)."""
+    out: dict[str, Any] = {"judge": graded}
+    if graded is None or not question.answerable:
+        return out
+    out["missing"] = [
+        fact.says
+        for fact, said in zip(question.facts, graded["facts"], strict=True)
+        if not said
+    ]
+    unseen = record.get("unseen", ())
+    seen = [f.says for f in question.facts if f.heard and f.says not in unseen]
+    if seen:
+        out["used"] = _mean([float(says not in out["missing"]) for says in seen])
+    return out
 
 
 def _mean(values: Sequence[float]) -> float:
@@ -271,28 +259,37 @@ def _group(
     return out
 
 
+def _score(records: Sequence[dict[str, Any]]) -> dict[str, float]:
+    """The judge's score of ``records``: the mean of its verdicts' ``POINTS``
+    over the answers it gave a readable grading. Nothing when it graded none
+    of them, or no judge ran."""
+    graded = [r["judge"] for r in records if r.get("judge")]
+    if not graded:
+        return {}
+    return {"score": _mean([POINTS[j["verdict"]] for j in graded])}
+
+
 def ask_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """The headline scores of an Ask run, from its records (``route_ok`` on
     every question; the rest on those whose answer is scored).
 
-    ``routing``: sent to the right place. ``answerable``: the questions the
-    videos answer. ``unanswerable``: those they do not (``abstained``: said so,
-    without a trap). ``style``: what the prompt asks of every answer.
-    ``judged``: the judge's reading, when the run had one (``read``: the
-    share of the answers it gave a grading for; its other scores are over
-    those).
+    ``answers``: every scored answer, and its ``score``, the judge's (see
+    ``_score``): the run has none without a judge. ``answerable``: the
+    questions the videos answer, with what search found. ``unanswerable``:
+    those they do not. ``routing``: sent to the right place. ``style``: what
+    the prompt asks of every answer. ``judged``: the judge's reading, when
+    the run had one (``read``: the share of the answers it gave a grading
+    for; its other scores are over those).
     """
-    scored = [r for r in records if "right" in r]
-    answerable = [r for r in scored if "coverage" in r]
-    unanswerable = [r for r in scored if "coverage" not in r]
+    scored = [r for r in records if "answer" in r]
+    answerable = [r for r in scored if r["answerable"]]
+    unanswerable = [r for r in scored if not r["answerable"]]
     led = [r for r in scored if "lead_ok" in r]
     out: dict[str, dict[str, Any]] = {
         "routing": _group(records, right=lambda r: r["route_ok"]),
-        "answers": _group(scored, right=lambda r: r["right"]),
-        "answerable": _group(
-            answerable, right=lambda r: r["right"], facts=lambda r: r["coverage"]
-        ),
-        "unanswerable": _group(unanswerable, abstained=lambda r: r["right"]),
+        "answers": _group(scored) | _score(scored),
+        "answerable": _group(answerable) | _score(answerable),
+        "unanswerable": _group(unanswerable) | _score(unanswerable),
         "style": _group(
             scored,
             no_trap=lambda r: not r["avoid"],
@@ -313,42 +310,37 @@ def ask_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         # The judge's scores are over the answers it graded; ``read`` says
         # how many of the answers that is.
         out["judged"] = {"n": len(judged), "read": _share([bool(j) for j in graded])}
-    if judged:
-        stating = [j for j in judged if j["statements"]]
-        citing = [j for j in judged if j["cited"]]
-        keyed = [j for j in judged if j["facts"]]
-        out["judged"] |= {
-            "right": _share([j["verdict"] == "right" for j in judged]),
-            "not_wrong": _share([j["verdict"] != "wrong" for j in judged]),
-        }
-        if stating:
-            out["judged"]["faithful"] = _mean(
-                [j["supported"] / j["statements"] for j in stating]
-            )
-        if citing:
-            out["judged"]["citations"] = _mean(
-                [j["cited_ok"] / j["cited"] for j in citing]
-            )
-        if keyed:
-            out["judged"]["facts"] = _mean(
-                [sum(j["facts"]) / len(j["facts"]) for j in keyed]
-            )
+    stating = [j for j in judged if j["statements"]]
+    citing = [j for j in judged if j["cited"]]
+    keyed = [j for j in judged if j["facts"]]
+    if stating:
+        out["judged"]["faithful"] = _mean(
+            [j["supported"] / j["statements"] for j in stating]
+        )
+    if citing:
+        out["judged"]["citations"] = _mean([j["cited_ok"] / j["cited"] for j in citing])
+    if keyed:
+        out["judged"]["facts"] = _mean(
+            [sum(j["facts"]) / len(j["facts"]) for j in keyed]
+        )
     return out
 
 
 def ask_by_type(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Per kind of question: how many, and how many were right (the exact
-    checks, and the judge when the run had one)."""
-    out: dict[str, dict[str, Any]] = {}
+    """Per kind of question: how many, and their score: the judge's for the
+    answers it graded, and where it was sent (1 or 0) for a question whose
+    answer is not scored."""
+    kinds: dict[str, list[dict[str, Any]]] = {}
     for record in records:
-        group = out.setdefault(record["type"], {"n": 0, "right": 0})
-        group["n"] += 1
-        right = record.get("right", record["route_ok"])
-        group["right"] += int(right)
-        if record.get("judge"):
-            group["judged_right"] = group.get("judged_right", 0) + int(
-                record["judge"]["verdict"] == "right"
-            )
+        kinds.setdefault(record["type"], []).append(record)
+    out: dict[str, dict[str, Any]] = {}
+    for kind, of_kind in kinds.items():
+        points = [
+            POINTS[r["judge"]["verdict"]] if "answer" in r else float(r["route_ok"])
+            for r in of_kind
+            if r.get("judge") or "answer" not in r
+        ]
+        out[kind] = {"n": len(of_kind)} | ({"score": _mean(points)} if points else {})
     return out
 
 
@@ -381,35 +373,31 @@ def _averaged(runs: Sequence[Any]) -> Any:
 
 def ask_runs(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
     """Several runs of one model over the Ask questions as one result: every
-    score averaged, and for each scored question in how many runs it was right
-    (``stability``: by the exact checks, and by the judge when there was one).
-    The questions shown are the first run's."""
+    score averaged, and over the answers the judge graded in every run, how
+    many got the same verdict each time (``varies``: those that did not) and
+    the lowest and highest run's score. The questions shown are the first
+    run's."""
     first = results[0]
-    stability: dict[str, dict[str, Any]] = {}
-    for by, right in (
-        ("exact", lambda r: r["right"]),
-        ("judged", lambda r: r["judge"]["verdict"] == "right"),
-    ):
-        counts = {
-            qid: sum(1 for run in results if right(run["questions"][qid]))
-            for qid, record in first["questions"].items()
-            if "right" in record
-            and all(
-                by == "exact" or run["questions"][qid].get("judge") for run in results
-            )
-        }
-        if not counts:
-            continue
-        shares = [
-            _share([right(r) for q, r in run["questions"].items() if q in counts])
+    compared = [
+        qid
+        for qid in first["questions"]
+        if all(run["questions"][qid].get("judge") for run in results)
+    ]
+    verdicts = {
+        qid: {run["questions"][qid]["judge"]["verdict"] for run in results}
+        for qid in compared
+    }
+    stability: dict[str, Any] = {}
+    if compared:
+        scores = [
+            _score([run["questions"][qid] for qid in compared])["score"]
             for run in results
         ]
-        stability[by] = {
-            "always": sum(1 for n in counts.values() if n == len(results)),
-            "sometimes": sorted(q for q, n in counts.items() if 0 < n < len(results)),
-            "never": sorted(q for q, n in counts.items() if n == 0),
-            "lowest": min(shares),
-            "highest": max(shares),
+        stability = {
+            "same": sum(1 for seen in verdicts.values() if len(seen) == 1),
+            "varies": sorted(qid for qid, seen in verdicts.items() if len(seen) > 1),
+            "lowest": min(scores),
+            "highest": max(scores),
         }
     return first | {
         "runs": len(results),
