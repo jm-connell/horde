@@ -594,11 +594,23 @@ def evaluate_help(
             records[about_mine.id] = _ask_horde(
                 user, about_mine, known, asked, data_consent="cloud", titles=titles
             )
+        keyed: list[HelpQuestion | DataQuestion] = [
+            *dataset.help_questions,
+            *dataset.data_questions,
+        ]
+        if setup.judge_model:
+            for key in (k for k in keyed if k.id in records):
+                record = records[key.id]
+                shown = metrics.help_canonical(record["answer"], known)
+                record |= metrics.help_judged(
+                    key, record, judge.grade_horde(setup.judge_model, key, shown)
+                )
     scored = list(records.values())
     return {
         "kind": "help",
         "model": model,
         "base_url": setup.base_url,
+        "judge_model": setup.judge_model,
         "metrics": metrics.help_metrics(scored),
         "usage": metrics.ask_usage(scored),
         "questions": records,

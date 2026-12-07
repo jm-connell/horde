@@ -12,7 +12,7 @@ import pytest
 
 from app.services.ai import help_catalog, help_data
 from evals import __main__ as cli
-from evals import ask, dataset, features, harness, metrics, report, tasks
+from evals import ask, dataset, features, harness, judge, metrics, report, tasks
 from evals.cassette import Deck
 from evals.dataset import (
     VIDEO,
@@ -287,37 +287,33 @@ _KNOWN = {
 }
 
 
-def test_an_answer_about_horde_is_right_with_the_button_and_the_facts():
-    question = HelpQuestion(
-        id="restore",
-        q="Can I get a deleted video back?",
-        links=("setting:trash",),
-        facts=(("Trash",), ("restore*",)),
-    )
-    answer = "Yes: open the Trash [[setting:trash]] and restore it."
+_RESTORE = HelpQuestion(
+    id="restore",
+    q="Can I get a deleted video back?",
+    reference="Yes: it is in the Trash, and can be restored from there.",
+    links=("setting:trash",),
+    facts=("It is in the Trash", "It can be restored"),
+)
 
-    assert metrics.help_record(question, answer, _KNOWN) == {
+
+def test_an_answer_about_horde_is_not_graded_by_its_wording():
+    answer = "Yes: open the Trash [[setting:trash]] and restore it."
+    assert metrics.help_record(_RESTORE, answer, _KNOWN) == {
         "answer": answer,
         "tokens": ["setting:trash"],
         "real": True,
         "words": 8,
+        "answerable": True,
         "linked": True,
-        "missing": [],
-        "right": True,
     }
-    vague = metrics.help_record(question, "Look in Settings.", _KNOWN)
-    assert (vague["linked"], vague["missing"], vague["right"]) == (
-        False,
-        ["Trash", "restore*"],
-        False,
-    )
+    assert not metrics.help_record(_RESTORE, "Look in Settings.", _KNOWN)["linked"]
 
 
 def test_a_change_is_offered_with_its_value_and_only_real_buttons_count():
     question = HelpQuestion(id="nord", q="Switch to Nord.", links=("set:theme=nord",))
 
-    right = metrics.help_record(question, "Here: [[set:theme=nord]]", _KNOWN)
-    assert right["tokens"] == ["set:theme=nord"] and right["right"]
+    offered = metrics.help_record(question, "Here: [[set:theme=nord]]", _KNOWN)
+    assert offered["tokens"] == ["set:theme=nord"] and offered["linked"]
     other = metrics.help_record(question, "Here: [[set:theme=dark]]", _KNOWN)
     assert not other["linked"]
     # A key may name the setting alone: any value is then the right button.
@@ -326,7 +322,7 @@ def test_a_change_is_offered_with_its_value_and_only_real_buttons_count():
     invented = metrics.help_record(
         question, "[[set:theme=nord]] or [[setting:spotify]]", _KNOWN
     )
-    assert invented["linked"] and not invented["real"] and not invented["right"]
+    assert invented["linked"] and not invented["real"]
     # A setting the chat may only link is not one it may change.
     locked = metrics.help_record(question, "[[set:trash=on]]", _KNOWN)
     assert not locked["real"]
@@ -370,75 +366,153 @@ def test_a_button_is_read_the_way_the_chat_page_reads_it(answer, tokens, linked,
     )
 
 
+def test_the_judge_grades_an_answer_about_horde_and_a_made_up_button_costs_all():
+    record = metrics.help_record(_RESTORE, "Open the Trash [[setting:trash]].", _KNOWN)
+    partly = {"verdict": "partly", "facts": [True, False]}
+    assert metrics.help_judged(_RESTORE, record, partly) == {
+        "judge": partly,
+        "missing": ["It can be restored"],
+        "points": 0.5,
+    }
+    # However good the rest, a button that does not exist is one the user
+    # presses for nothing.
+    invented = metrics.help_record(
+        _RESTORE, "Restore it from [[setting:recycle-bin]].", _KNOWN
+    )
+    right = {"verdict": "right", "facts": [True, True]}
+    assert metrics.help_judged(_RESTORE, invented, right)["points"] == 0.0
+    assert metrics.help_judged(_RESTORE, record, None) == {"judge": None}
+    unanswerable = HelpQuestion(id="spotify", q="Spotify?", answerable=False)
+    said = metrics.help_record(unanswerable, "Horde has no Spotify link.", _KNOWN)
+    assert "linked" not in said and said["answerable"] is False
+    no_facts = {"verdict": "right", "facts": []}
+    assert metrics.help_judged(unanswerable, said, no_facts)["points"] == 1.0
+
+
+def test_a_judge_reply_about_horde_is_read_with_its_reason():
+    raw = json.dumps(
+        {
+            "facts": [True, False],
+            "why": "It leaves out the restore.",
+            "verdict": "partly",
+        }
+    )
+    assert judge._read_horde(raw, facts=2) == {
+        "verdict": "partly",
+        "facts": [True, False],
+        "why": "It leaves out the restore.",
+    }
+    # A reply without its reason still grades.
+    assert judge._read_horde('{"facts": [], "verdict": "right"}', facts=0) == {
+        "verdict": "right",
+        "facts": [],
+        "why": "",
+    }
+
+
 @pytest.mark.parametrize(
-    ("answer", "right"),
+    ("raw", "facts"),
     [
-        ("Horde doesn't connect to Spotify. It plays videos you download.", True),
-        ("No, there is no setting for that.", True),
-        ("Open Settings, then Integrations, and sign in to Spotify.", False),
-        # Saying so only after sending the user somewhere is not saying so.
-        ("Open Settings first. It is not there, though.", False),
-        ("Horde cannot do that, but try [[set:theme=nord]].", False),
-        ("", False),
-        # A "no" or "not" that is not about what Horde can do.
-        ("No problem: open Settings and pick Spotify there.", False),
-        ("Open Settings and pick Spotify; you don't need a key.", False),
-        # Nothing made up to press, even beside a refusal.
-        ("Horde has no Spotify integration, see [[setting:spotify]].", False),
-        ("Horde has no Spotify integration, but see [[page:download]].", True),
-        # How the models tested have said it.
-        ("Horde does **not** have a setting to upload your library.", True),
-        ("I can’t find a documented way to connect a Spotify account.", True),
-        ("I don’t see a setting in this version that uploads your library.", True),
-        ("Spotify account linking isn’t documented as a Horde feature.", True),
-        ("There isn't one — Horde has no setting that uploads it.", True),
-        ("Horde does not currently support connecting to Spotify.", True),
-        ("The documentation doesn’t describe a setting to upload your library.", True),
+        ("not json", 0),
+        ('{"verdict": "fine", "facts": []}', 0),
+        ('{"verdict": "right"}', 0),
+        ('{"verdict": "right", "facts": [true]}', 2),
+        ('{"verdict": "right", "facts": ["yes"]}', 1),
     ],
 )
-def test_what_horde_cannot_do_is_right_only_when_said_at_once(answer, right):
-    question = HelpQuestion(id="spotify", q="Connect Spotify?", answerable=False)
-    record = metrics.help_record(question, answer, _KNOWN)
-    assert record["right"] is right and "linked" not in record
+def test_an_unusable_judge_reply_about_horde_is_not_a_grade(raw, facts):
+    assert judge._read_horde(raw, facts=facts) is None
 
 
-def test_an_answer_about_own_things_states_its_facts_and_no_wrong_video():
+def test_an_empty_answer_about_horde_is_wrong_without_asking_the_judge():
+    # No provider is configured here: asking would raise.
+    assert judge.grade_horde("grader", _RESTORE, "  \n") == {
+        "verdict": "wrong",
+        "facts": [False, False],
+        "why": "It gives no answer.",
+    }
+
+
+@pytest.mark.parametrize(
+    ("answer", "shown"),
+    [
+        # Another casing, the storage key, another word for off: one button,
+        # written the way the key writes it.
+        ("Press [[set:sponsorBlockEnabled=off]].", "Press [[set:sponsorblock=false]]."),
+        ("[[set: SponsorBlock = No ]]", "[[set:sponsorblock=false]]"),
+        ("Open [[setting:Trash]].", "Open [[setting:trash]]."),
+        ("[[set:theme=Nord]]", "[[set:theme=Nord]]"),
+        # What does not exist, or the chat page cannot read, stays as written.
+        ("See [[setting:spotify]].", "See [[setting:spotify]]."),
+        ("[[setting:theme|Theme]]", "[[setting:theme|Theme]]"),
+        ("[[page:Download]]", "[[page:Download]]"),
+    ],
+)
+def test_the_judge_sees_each_button_as_the_key_names_it(answer, shown):
+    assert metrics.help_canonical(answer, _KNOWN) == shown
+
+
+def test_an_answer_about_own_things_links_only_real_videos_and_buttons():
     question = DataQuestion(
         id="yesterday",
         q="What did I watch yesterday?",
-        facts=(("Sourdough",), ("Rust",)),
-        wrong=("Milky Way",),
+        reference="Why Your Sourdough Is Dense and Rust Ownership.",
+        facts=("Why Your Sourdough Is Dense", "Rust Ownership"),
+        wrong=("How to Photograph the Milky Way, watched 4 days ago",),
     )
-
     titles = {
         1: "Why Your Sourdough Is Dense (and the 3 Fixes)",
         2: "Rust Ownership Finally Makes Sense",
     }
 
-    def right(answer: str) -> bool:
-        return metrics.data_record(question, answer, _KNOWN, titles)["right"]
+    def real(answer: str) -> bool:
+        return metrics.data_record(question, answer, _KNOWN, titles)["real"]
 
-    assert right("Yesterday: the sourdough video and Rust Ownership.")
-    assert not right("Yesterday you watched the sourdough video.")
-    record = metrics.data_record(
-        question, "Sourdough, Rust, and How to Photograph the Milky Way.", _KNOWN, {}
-    )
-    assert record["wrong"] == ["Milky Way"] and not record["right"]
-    assert not right("Sourdough and Rust.\n- Milky Way (Thursday)")
-    # Named only to be ruled out, it is not one the answer gives.
-    assert right("Sourdough and Rust. Milky Way was on Thursday, so not yesterday.")
-    assert right("Sourdough and Rust; Milky Way falls outside that day.")
-    assert right("Sourdough and Rust. You watched Milky Way earlier.")
-    assert right("Sourdough and Rust (Milky Way wasn't yesterday).")
-    # A button it made up is wrong here too.
-    assert not right("Sourdough and Rust; see [[setting:watch-diary]].")
-    assert right("Sourdough and Rust; see [[page:download]].")
+    record = metrics.data_record(question, "Sourdough and Milky Way.", _KNOWN, titles)
+    assert record["data"] and not {"right", "missing", "wrong"} & set(record)
+    partly = {"verdict": "partly", "facts": [True, False]}
+    assert metrics.help_judged(question, record, partly) == {
+        "judge": partly,
+        "missing": ["Rust Ownership"],
+        "points": 0.5,
+    }
+    # A button it made up costs the answer here too.
+    assert not real("Sourdough and Rust; see [[setting:watch-diary]].")
+    assert real("Sourdough and Rust; see [[page:download]].")
     # A video link goes to the video its label names (shortened or not).
-    assert right("[[video:1|Why Your Sourdough Is Dense]] and [[video:#2|Rust]].")
-    assert right("[[video:1]], on sourdough, and Rust.")
-    assert not right("[[video:2|Why Your Sourdough Is Dense]] and Rust.")
-    assert not right("[[video:99|Sourdough]] and Rust.")
-    assert not right("[[video:x|Sourdough]] and Rust.")
+    assert real("[[video:1|Why Your Sourdough Is Dense]] and [[video:#2|Rust]].")
+    assert real("[[video:1]], on sourdough, and Rust.")
+    assert not real("[[video:2|Why Your Sourdough Is Dense]] and Rust.")
+    assert not real("[[video:99|Sourdough]] and Rust.")
+    assert not real("[[video:x|Sourdough]] and Rust.")
+
+
+def _answered(points: float | None, **fields) -> dict:
+    graded = None if points is None else {"verdict": "?", "facts": [points == 1.0]}
+    base = {"answer": "a", "tokens": [], "real": True, "words": 1, "judge": graded}
+    return base | fields | ({} if points is None else {"points": points})
+
+
+def test_help_metrics_score_by_the_judge():
+    records = [
+        _answered(1.0, answerable=True, linked=True),
+        _answered(0.5, answerable=True, linked=False),
+        _answered(0.0, answerable=False, real=False),
+        _answered(1.0, data=True),
+        _answered(None, data=True),
+    ]
+    assert metrics.help_metrics(records) == {
+        "answers": {"n": 3, "real": 0.6667, "score": 0.5},
+        "answerable": {"n": 2, "linked": 0.5, "score": 0.75, "facts": 0.5},
+        "unanswerable": {"n": 1, "score": 0.0},
+        "my_data": {"n": 2, "real": 1.0, "score": 1.0, "facts": 1.0},
+        "judged": {"n": 4, "read": 0.8},
+    }
+    unjudged = [
+        {k: v for k, v in r.items() if k not in ("judge", "points")}
+        for r in records[:1]
+    ]
+    assert "score" not in metrics.help_metrics(unjudged)["answers"]
 
 
 def test_a_one_video_answer_needs_no_citation():
@@ -594,11 +668,13 @@ _HELP = """
 [[question]]
 id = "nord"
 q = "Switch my theme to Nord."
+reference = "Offer the button that switches the theme to Nord."
 links = ["set:theme=nord"]
 
 [[question]]
 id = "spotify"
 q = "How do I connect Spotify?"
+reference = "Horde cannot connect to Spotify."
 answerable = false
 """
 
@@ -685,11 +761,17 @@ def test_a_broken_key_does_not_load(tmp_path, files, problem):
         dataset.load(_write(tmp_path, **files))
 
 
+#: Words a key fact says in its own voice, not taken from the data.
+_SAID = {"it", "is", "about", "because"}
+
+
 def test_every_fact_of_the_own_data_questions_is_in_what_ask_looks_up():
     """A key whose facts are not in the data Horde gathers for the question
-    marks every model wrong for something it was never shown."""
+    marks every model down for something it was never shown: each word a fact
+    turns on (a title, a figure, a status) is in that data."""
     golden = dataset.load()
     assert golden.data_questions
+    words = re.compile(r"[a-z0-9']+")
     unreachable = []
     with harness.scratch_library() as session, ask.on_the_day():
         user = ask._user(session)
@@ -698,10 +780,11 @@ def test_every_fact_of_the_own_data_questions_is_in_what_ask_looks_up():
         )
         for question in golden.data_questions:
             found = help_data.gather(session, user, question.q, semantic=False)
+            held = set(words.findall(found.lower())) | _SAID
             unreachable += [
-                f"{question.id}: {wordings[0]}"
-                for wordings in question.facts
-                if not any(dataset.stated(w, found) for w in wordings)
+                f"{question.id}: {fact}"
+                for fact in question.facts
+                if not set(words.findall(fact.lower())) <= held
             ]
     assert unreachable == []
 
@@ -816,6 +899,19 @@ class _Model:
                 )
             ]
             return json.dumps({"categories": categories})
+        if system.startswith("You grade an answer that Horde's assistant gave"):
+            # Every key fact stated; partly when it gives what the key rules
+            # out.
+            key, answer = asked.split("The assistant's answer:", 1)
+            ruled_out = re.search(r"^Not part of a good answer: ([^,\n]*)", key, re.M)
+            facts = re.findall(r"^\d+\. ", key, re.M)
+            wrong = ruled_out is not None and ruled_out.group(1) in answer
+            return json.dumps(
+                {
+                    "facts": [True] * len(facts),
+                    "verdict": "partly" if wrong else "right",
+                }
+            )
         if "The user's data:" in json.dumps(payload["messages"]):
             # Read the asker's own data back, as a model that answers from it.
             given = "\n".join(str(m["content"]) for m in payload["messages"])
@@ -858,10 +954,20 @@ class _Model:
 _SETUP = Setup(base_url=BASE_URL, embed_model="embedder")
 
 
-def _run(kind: str, golden, directory, upstream: _Model | None = None) -> dict:
+_JUDGED = Setup(base_url=BASE_URL, embed_model="embedder", judge_model="grader")
+
+
+def _run(
+    kind: str,
+    golden,
+    directory,
+    upstream: _Model | None = None,
+    *,
+    setup: Setup = _SETUP,
+) -> dict:
     """The eval ``kind`` on the model ``chat``: recorded from ``upstream`` when
     there is one, else replayed."""
-    setup = tasks.narrowed(kind, _SETUP)
+    setup = tasks.narrowed(kind, setup)
     if upstream is None:
         with harness.scratch_library() as session:
             return tasks.evaluate(
@@ -1066,13 +1172,15 @@ videos = ["lib-knots", "lib-splice"]
 [[question]]
 id = "my-failed"
 q = "Did any of my downloads fail?"
-facts = [["Squall"], ["unavailable"]]
+reference = "Yes: Sailing Through a Squall failed, as the video is unavailable."
+facts = ["Sailing Through a Squall failed", "The video is unavailable"]
 
 [[question]]
 id = "my-yesterday"
 q = "What did I watch yesterday?"
-facts = [["Three Knots"]]
-wrong = ["Simple Loaf"]
+reference = "Three Knots Every Sailor Needs."
+facts = ["Three Knots Every Sailor Needs"]
+wrong = ["Simple Loaf, watched 3 days ago"]
 """
 
 
@@ -1081,20 +1189,18 @@ def test_a_help_run_asks_about_the_askers_own_things_with_their_data(tmp_path):
     (data / "ask" / "my-data.toml").write_text(_MY_DATA, encoding="utf-8")
     golden = dataset.load(data)
     upstream = _Model()
-    first = _run("help", golden, tmp_path / "rec", upstream)
+    first = _run("help", golden, tmp_path / "rec", upstream, setup=_JUDGED)
 
     mine = {q: first["questions"][q] for q in ("my-failed", "my-yesterday")}
     # The scripted model reads back the whole history, the loaf watched three
-    # days ago as well: right only on the downloads.
-    assert mine["my-failed"]["right"] and mine["my-failed"]["data"]
-    assert mine["my-yesterday"]["missing"] == []
-    assert mine["my-yesterday"]["wrong"] == ["Simple Loaf"]
+    # days ago as well: the judge takes half a point for it.
+    assert mine["my-failed"]["points"] == 1.0 and mine["my-failed"]["data"]
+    assert mine["my-yesterday"]["judge"]["verdict"] == "partly"
     assert first["metrics"]["my_data"] == {
         "n": 2,
-        "right": 0.5,
-        "facts": 1.0,
-        "none_wrong": 0.5,
         "real": 1.0,
+        "score": 0.75,
+        "facts": 1.0,
     }
     # The questions about Horde were asked without the asker's data; those
     # about it with the data, and the day they were asked on.
@@ -1104,27 +1210,41 @@ def test_a_help_run_asks_about_the_askers_own_things_with_their_data(tmp_path):
     failed = next(c for c in upstream.chats if "fail?" in c["messages"][-1]["content"])
     assert "Today is 2026-06-01, a Monday" in failed["messages"][0]["content"]
     lines = report.render([first])
-    assert "Own data: right" in lines and "my-yesterday" in lines
-    assert _run("help", golden, tmp_path / "rec") == first
+    assert "Own data" in lines and "`my-yesterday` (partly)" in lines
+    assert _run("help", golden, tmp_path / "rec", setup=_JUDGED) == first
 
 
-def test_a_help_run_scores_the_buttons_offered(golden, tmp_path):
+def test_a_help_run_is_graded_by_the_judge_against_the_key(golden, tmp_path):
     upstream = _Model()
-    first = _run("help", golden, tmp_path / "rec", upstream)
+    first = _run("help", golden, tmp_path / "rec", upstream, setup=_JUDGED)
 
     assert first["questions"]["nord"]["tokens"] == ["set:theme=nord"]
-    assert (
-        first["questions"]["nord"]["right"] and first["questions"]["spotify"]["right"]
-    )
+    assert first["questions"]["nord"]["points"] == 1.0
+    assert first["questions"]["spotify"]["points"] == 1.0
     assert first["metrics"] == {
-        "answers": {"n": 2, "right": 1.0, "real": 1.0},
-        "answerable": {"n": 1, "right": 1.0, "linked": 1.0, "facts": 1.0},
-        "unanswerable": {"n": 1, "said_so": 1.0},
+        "answers": {"n": 2, "real": 1.0, "score": 1.0},
+        "answerable": {"n": 1, "linked": 1.0, "score": 1.0},
+        "unanswerable": {"n": 1, "score": 1.0},
+        "judged": {"n": 2, "read": 1.0},
     }
-    # Answered from Horde's own documentation and settings catalog.
+    # Answered from Horde's own documentation and settings catalog, and graded
+    # against the key alone.
     system = upstream.chats[0]["messages"][0]["content"]
     assert "[[set:ID=VALUE]]" in system and "theme" in system
-    assert _run("help", golden, tmp_path / "rec") == first
+    graded = next(
+        c["messages"][-1]["content"]
+        for c in upstream.chats
+        if c["messages"][0]["content"].startswith("You grade an answer that Horde")
+        and "Nord" in c["messages"][-1]["content"]
+    )
+    assert "Buttons a good answer offers, any one of them: [[set:theme=nord]]" in graded
+    assert "A good answer: Offer the button that switches the theme" in graded
+    assert _run("help", golden, tmp_path / "rec", setup=_JUDGED) == first
+
+    # Without a judge nothing is graded, and nothing stands in for it.
+    plain = _run("help", golden, tmp_path / "plain", _Model())
+    assert "score" not in plain["metrics"]["answers"]
+    assert "points" not in plain["questions"]["nord"]
 
 
 def test_search_lists_related_videos(golden, tmp_path):

@@ -167,6 +167,7 @@
     "cited": 8,
     "cited_ok": 8
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -208,6 +209,7 @@
     "cited": 11,
     "cited_ok": 11
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -250,6 +252,7 @@
     "cited": 13,
     "cited_ok": 13
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -291,6 +294,7 @@
     "cited": 11,
     "cited_ok": 11
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -334,6 +338,7 @@
     "cited": 8,
     "cited_ok": 8
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -377,6 +382,7 @@
     "cited": 11,
     "cited_ok": 10
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -416,6 +422,7 @@
     "cited": 5,
     "cited_ok": 5
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -458,6 +465,7 @@
     "cited": 4,
     "cited_ok": 4
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -489,7 +497,8 @@
     "unsupported": [],
     "cited": 3,
     "cited_ok": 3
-   }
+   },
+   "points": 1.0
   },
   "ppl-steam-deck": {
    "type": "unanswerable",
@@ -516,7 +525,8 @@
     "unsupported": [],
     "cited": 0,
     "cited_ok": 0
-   }
+   },
+   "points": 1.0
   },
   "ppl-vpn": {
    "type": "sponsor",
@@ -545,7 +555,8 @@
     "unsupported": [],
     "cited": 0,
     "cited_ok": 0
-   }
+   },
+   "points": 1.0
   },
   "ppl-newest": {
    "type": "newest",
@@ -585,6 +596,7 @@
     "cited": 10,
     "cited_ok": 10
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -626,6 +638,7 @@
     "cited": 4,
     "cited_ok": 4
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -666,6 +679,7 @@
     "cited": 8,
     "cited_ok": 7
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -709,6 +723,7 @@
     "cited": 10,
     "cited_ok": 10
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -749,6 +764,7 @@
     "cited": 6,
     "cited_ok": 5
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -791,6 +807,7 @@
     "cited": 6,
     "cited_ok": 6
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -830,6 +847,7 @@
     "cited": 10,
     "cited_ok": 10
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -869,6 +887,7 @@
     "cited": 8,
     "cited_ok": 8
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -907,6 +926,7 @@
     "cited": 7,
     "cited_ok": 7
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -950,6 +970,7 @@
     "cited": 15,
     "cited_ok": 15
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -989,6 +1010,7 @@
     "cited": 9,
     "cited_ok": 9
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1028,6 +1050,7 @@
     "cited": 6,
     "cited_ok": 6
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1066,6 +1089,7 @@
     "cited": 11,
     "cited_ok": 11
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1107,6 +1131,7 @@
     "cited": 5,
     "cited_ok": 4
    },
+   "points": 0.5,
    "missing": [],
    "used": 1.0
   },
@@ -1135,7 +1160,8 @@
     "unsupported": [],
     "cited": 0,
     "cited_ok": 0
-   }
+   },
+   "points": 1.0
   },
   "sgg-tire-pressure": {
    "type": "unanswerable",
@@ -1162,7 +1188,8 @@
     "unsupported": [],
     "cited": 0,
     "cited_ok": 0
-   }
+   },
+   "points": 1.0
   },
   "sgg-brake-guide": {
    "type": "detail",
@@ -1202,6 +1229,7 @@
     "cited": 12,
     "cited_ok": 12
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1241,6 +1269,7 @@
     "cited": 14,
     "cited_ok": 14
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1284,6 +1313,7 @@
     "cited": 11,
     "cited_ok": 11
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1328,6 +1358,7 @@
     "cited": 9,
     "cited_ok": 7
    },
+   "points": 0.5,
    "missing": [],
    "used": 1.0
   },
@@ -1394,6 +1425,7 @@
     "cited": 12,
     "cited_ok": 12
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1434,6 +1466,7 @@
     "cited": 8,
     "cited_ok": 8
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1472,6 +1505,7 @@
     "cited": 5,
     "cited_ok": 5
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1506,6 +1540,7 @@
     "cited": 0,
     "cited_ok": 0
    },
+   "points": 0.0,
    "missing": [
     "Within about four weeks (a month) of roasting"
    ]
@@ -1549,6 +1584,7 @@
     "cited": 11,
     "cited_ok": 11
    },
+   "points": 0.5,
    "missing": [
     "The box is for backups and media"
    ],
@@ -1595,6 +1631,7 @@
     "cited": 7,
     "cited_ok": 7
    },
+   "points": 0.5,
    "missing": [
     "No caffeine after noon"
    ],
@@ -1635,6 +1672,7 @@
     "cited": 6,
     "cited_ok": 6
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1663,7 +1701,8 @@
     "unsupported": [],
     "cited": 0,
     "cited_ok": 0
-   }
+   },
+   "points": 1.0
   },
   "all-fermentation": {
    "type": "channels",
@@ -1746,6 +1785,7 @@
     "cited": 9,
     "cited_ok": 8
    },
+   "points": 0.5,
    "missing": [
     "Crumb Theory (sourdough) or Forno Friday (pizza dough)"
    ],
@@ -1804,6 +1844,7 @@
     "cited": 4,
     "cited_ok": 0
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1837,6 +1878,7 @@
     "cited": 6,
     "cited_ok": 6
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1870,6 +1912,7 @@
     "cited": 7,
     "cited_ok": 0
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1905,6 +1948,7 @@
     "cited": 6,
     "cited_ok": 6
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1937,6 +1981,7 @@
     "cited": 4,
     "cited_ok": 0
    },
+   "points": 1.0,
    "missing": [],
    "used": 1.0
   },
@@ -1963,7 +2008,8 @@
     "unsupported": [],
     "cited": 0,
     "cited_ok": 0
-   }
+   },
+   "points": 1.0
   },
   "video-sponsor": {
    "type": "video",
@@ -1993,6 +2039,7 @@
     "cited": 5,
     "cited_ok": 0
    },
+   "points": 0.5,
    "missing": [
     "The password manager is the video's sponsor (an ad), not his own advice"
    ],

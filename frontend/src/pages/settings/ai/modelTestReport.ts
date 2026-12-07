@@ -66,7 +66,7 @@ export const JOB_INFO: Record<
   },
   help: {
     label: "Questions about Horde",
-    measure: "right answers",
+    measure: "answer quality",
     builtIn: true,
     items: "questions",
   },
@@ -130,7 +130,8 @@ export function headline(
       return { score: path("right"), extra: "" };
     case "discovery":
       return { score: path("on_topic"), extra: "" };
-    case "ask": {
+    case "ask":
+    case "help": {
       // The judge's score; no judge, or one that graded nothing, gives none.
       const score = path("answers", "score");
       if (score == null) return { score: null, extra: "not graded" };
@@ -140,24 +141,9 @@ export function headline(
         extra: read != null && read < 1 ? `${pct(1 - read)} not graded` : "",
       };
     }
-    case "help":
-      return { score: path("answers", "right"), extra: "" };
     case "categories":
       return { score: path("filed"), extra: "" };
   }
-}
-
-/** What the judge's verdict on an answer is worth: an answer with the main
- *  point that leaves out or gets wrong a lesser one earns half. */
-const POINTS: Record<string, number> = { right: 1, partly: 0.5, wrong: 0 };
-
-/** An Ask answer's points from the judge; null when it gave nothing
- *  readable for this answer, or no judge ran. */
-export function askPoints(rec: Rec): number | null {
-  const verdict = asRec(rec.judge)?.verdict;
-  return typeof verdict === "string" && verdict in POINTS
-    ? POINTS[verdict]
-    : null;
 }
 
 /** The models a report tested, in its order; ``fallback`` (the run's) for

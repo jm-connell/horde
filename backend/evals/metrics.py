@@ -226,11 +226,14 @@ def ask_judged(
     question: AskQuestion, record: dict[str, Any], graded: dict[str, Any] | None
 ) -> dict[str, Any]:
     """What the judge's grading (``judge.grade``; None: it gave nothing
-    readable) adds to an answer's ``record``: the grading itself, the key
-    facts it found missing, and of the facts the model read (not ``unseen``),
-    the share the answer states (``used``)."""
+    readable) adds to an answer's ``record``: the grading itself, its
+    ``points``, the key facts it found missing, and of the facts the model
+    read (not ``unseen``), the share the answer states (``used``)."""
     out: dict[str, Any] = {"judge": graded}
-    if graded is None or not question.answerable:
+    if graded is None:
+        return out
+    out["points"] = POINTS[graded["verdict"]]
+    if not question.answerable:
         return out
     out["missing"] = [
         fact.says
@@ -260,13 +263,11 @@ def _group(
 
 
 def _score(records: Sequence[dict[str, Any]]) -> dict[str, float]:
-    """The judge's score of ``records``: the mean of its verdicts' ``POINTS``
-    over the answers it gave a readable grading. Nothing when it graded none
-    of them, or no judge ran."""
-    graded = [r["judge"] for r in records if r.get("judge")]
-    if not graded:
-        return {}
-    return {"score": _mean([POINTS[j["verdict"]] for j in graded])}
+    """The judge's score of ``records``: the mean of their ``points`` over the
+    answers it gave a readable grading. Nothing when it graded none of them,
+    or no judge ran."""
+    points = [r["points"] for r in records if "points" in r]
+    return {"score": _mean(points)} if points else {}
 
 
 def ask_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -336,9 +337,9 @@ def ask_by_type(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for kind, of_kind in kinds.items():
         points = [
-            POINTS[r["judge"]["verdict"]] if "answer" in r else float(r["route_ok"])
+            r["points"] if "answer" in r else float(r["route_ok"])
             for r in of_kind
-            if r.get("judge") or "answer" not in r
+            if "points" in r or "answer" not in r
         ]
         out[kind] = {"n": len(of_kind)} | ({"score": _mean(points)} if points else {})
     return out
@@ -679,34 +680,44 @@ _SWITCH = {
     **dict.fromkeys(("true", "on", "yes", "enabled", "1"), "true"),
     **dict.fromkeys(("false", "off", "no", "disabled", "0"), "false"),
 }
-#: An answer that says Horde cannot do what was asked, or has no such thing.
-_CANNOT = re.compile(
-    r"\b(?:do(?:es)?(?: not|n['’]t)|cannot|can(?: not|['’]t)|could(?: not|n['’]t))"
-    r"\s+(?:\w+\s+){0,2}?(?:have|support|offer|include|connect|integrate|provide|"
-    r"see|find|do|upload|sync|work|exist|describe|mention|document|list)\b"
-    r"|\b(?:is|are)(?: not|n['’]t)\s+(?:\w+\s+){0,2}?(?:an?\b|any\b|one\b|"
-    r"supported|possible|available|documented|part\b)"
-    r"|\b(?:has|have|there is|there['’]s|there are) no\b"
-    r"|\b(?:unable to|unsupported|not (?:supported|possible|available|documented))\b",
-    re.I,
-)
 
 
 def help_tokens(answer: str) -> list[str]:
     """The buttons an answer about Horde offers, each as ``page:ID``,
     ``setting:ID`` or ``set:ID=VALUE``. One the chat page cannot read (it
     shows the brackets instead of a button) is kept as written."""
-    tokens = []
-    for kind, body in _TOKEN.findall(answer):
-        body = body.strip()
-        ident, _, value = (part.strip() for part in body.partition("="))
-        if kind == "set" and _TOKEN_ID.fullmatch(ident) and value:
-            tokens.append(f"set:{ident}={value}")
-        elif kind != "set" and _TOKEN_ID.fullmatch(body):
-            tokens.append(f"{kind}:{body}")
-        else:
-            tokens.append(f"[[{kind}:{body}]]")
-    return tokens
+    return [_token(kind, body) for kind, body in _TOKEN.findall(answer)]
+
+
+def _token(kind: str, body: str) -> str:
+    body = body.strip()
+    ident, _, value = (part.strip() for part in body.partition("="))
+    if kind == "set" and _TOKEN_ID.fullmatch(ident) and value:
+        return f"set:{ident}={value}"
+    if kind != "set" and _TOKEN_ID.fullmatch(body):
+        return f"{kind}:{body}"
+    return f"[[{kind}:{body}]]"
+
+
+def help_canonical(answer: str, known: Mapping[str, str]) -> str:
+    """``answer`` with each button it offers written the way an answer key
+    writes it (a setting by its id, a switch as ``true`` or ``false``), so the
+    judge can tell it is the one the key names. One that does not exist, or
+    that the chat page cannot read, stays as written."""
+
+    def written(match: re.Match[str]) -> str:
+        token = _token(match.group(1), match.group(2))
+        button = known.get(help_button(token))
+        if token.startswith("[[") or button is None:
+            return match.group(0)
+        value = token.partition("=")[2]
+        return (
+            f"[[{button}={_SWITCH.get(value.lower(), value)}]]"
+            if value
+            else (f"[[{button}]]")
+        )
+
+    return _TOKEN.sub(written, answer)
 
 
 def help_button(token: str) -> str:
@@ -733,14 +744,13 @@ def _same_button(token: str, link: str, known: Mapping[str, str]) -> bool:
 def help_record(
     question: HelpQuestion, answer: str, known: Mapping[str, str]
 ) -> dict[str, Any]:
-    """The exact checks of one answer about Horde. ``known``: every button
-    the catalog allows, as ``help_button`` writes it, to the ``page:ID``,
-    ``setting:ID`` or (for a setting the chat may change) ``set:ID`` it is.
-
-    ``linked``: offers a button its key names. ``real``: every button it
-    offers exists and can be read. An answerable question is ``right`` with
-    both and every fact of its key; one Horde cannot do, when the answer says
-    so at once and offers nothing made up and no change.
+    """What an answer about Horde did that can be checked without reading it:
+    the buttons it offers (``tokens``), and whether every one exists and can
+    be read (``real``). ``known`` maps every button that exists, as
+    ``help_button`` writes it, to the ``page:ID``, ``setting:ID`` or (for a
+    setting the chat may change) ``set:ID`` it is. For a question Horde can
+    answer, ``linked``: it offers a button its key names. The judge grades it
+    (``help_judged``).
     """
     tokens = help_tokens(answer)
     record: dict[str, Any] = {
@@ -748,44 +758,41 @@ def help_record(
         "tokens": tokens,
         "real": all(help_button(t) in known for t in tokens),
         "words": len(answer.split()),
+        "answerable": question.answerable,
     }
-    if not question.answerable:
-        opening = first_sentence(answer).replace("*", "")
-        record["right"] = (
-            _CANNOT.search(opening) is not None
-            and record["real"]
-            and not any(t.startswith("set:") for t in tokens)
+    if question.answerable:
+        record["linked"] = any(
+            _same_button(t, link, known) for t in tokens for link in question.links
         )
-        return record
-    missing = [
-        wordings[0]
-        for wordings in question.facts
-        if not any(stated(w, answer) for w in wordings)
-    ]
-    record["linked"] = any(
-        _same_button(t, link, known) for t in tokens for link in question.links
-    )
-    record["missing"] = missing
-    record["right"] = record["linked"] and record["real"] and not missing
     return record
+
+
+def help_judged(
+    question: HelpQuestion | DataQuestion,
+    record: dict[str, Any],
+    graded: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """What the judge's grading (``judge.grade_horde``; None: it gave nothing
+    readable) adds to the ``record`` of an answer about Horde or the asker's
+    own things: the grading, the key facts it found missing, and the answer's
+    ``points``: its verdict's, but none for an answer with a button that does
+    not work or a video link under another video's title (``real``), which
+    the user would press for nothing."""
+    if graded is None:
+        return {"judge": None}
+    return {
+        "judge": graded,
+        "missing": [
+            fact
+            for fact, said in zip(question.facts, graded["facts"], strict=True)
+            if not said
+        ],
+        "points": POINTS[graded["verdict"]] if record["real"] else 0.0,
+    }
 
 
 _VIDEO_TOKEN = re.compile(r"\[\[video:((?:(?!\]\])[^\n]){1,1000})\]\]")
 _TITLE_WORD = re.compile(r"[a-z0-9]+")
-_SENTENCE_END = re.compile(r"\n|(?<=[.!?])\s+")
-#: Words that rule a video out: "Milky Way was on Thursday, so not yesterday".
-_RULED_OUT = re.compile(
-    r"\b(?:not|no|outside|before|earlier|older|except)\b|n't\b", re.I
-)
-
-
-def _gives(wording: str, answer: str) -> bool:
-    """Whether ``answer`` gives ``wording`` as part of what it answers: in a
-    sentence or line that does not rule it out."""
-    return any(
-        stated(wording, sentence) and not _RULED_OUT.search(sentence)
-        for sentence in _SENTENCE_END.split(answer)
-    )
 
 
 def video_links(answer: str) -> list[tuple[int | None, str]]:
@@ -817,18 +824,12 @@ def data_record(
     known: Mapping[str, str],
     titles: Mapping[int, str],
 ) -> dict[str, Any]:
-    """The exact checks of one answer about the asker's own things: ``right``
-    when it states every fact of the key, gives none of its wrong videos (a
-    sentence that names one to rule it out does not give it), offers
-    only buttons that exist (``help_record``), and links each video it links
-    under its own title. ``titles``: the library's titles by row id."""
+    """What an answer about the asker's own things did that can be checked
+    without reading it: ``real`` when every button it offers exists
+    (``help_record``) and it links each video it links under that video's own
+    title. ``titles``: the library's titles by row id. The judge grades it
+    (``help_judged``)."""
     tokens = help_tokens(answer)
-    missing = [
-        wordings[0]
-        for wordings in question.facts
-        if not any(stated(w, answer) for w in wordings)
-    ]
-    wrong = [w for w in question.wrong if _gives(w, answer)]
     links = video_links(answer)
     real = all(help_button(t) in known for t in tokens) and all(
         _links_its_video(video_id, label, titles) for video_id, label in links
@@ -840,35 +841,44 @@ def data_record(
         "real": real,
         "words": len(answer.split()),
         "data": True,
-        "missing": missing,
-        "wrong": wrong,
-        "right": real and not missing and not wrong,
     }
+
+
+def _facts(records: Sequence[dict[str, Any]]) -> dict[str, float]:
+    """The share of the key's facts the judge found stated, per answer it
+    graded that has key facts."""
+    keyed = [r["judge"]["facts"] for r in records if r.get("judge")]
+    shares = [sum(facts) / len(facts) for facts in keyed if facts]
+    return {"facts": _mean(shares)} if shares else {}
 
 
 def help_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The scores of a run of the questions about Horde and about the asker's
+    own things (``my_data``): the judge's ``score`` (``_score``), and what
+    was checked without it: ``real`` (no made-up button or video link) and,
+    where Horde can answer, ``linked`` (a button the key names). ``judged``:
+    how many answers the judge gave a grading for, when the run had one."""
     horde = [r for r in records if not r.get("data")]
-    answerable = [r for r in horde if "linked" in r]
-    unanswerable = [r for r in horde if "linked" not in r]
-    metrics = {
-        "answers": _group(horde, right=lambda r: r["right"], real=lambda r: r["real"]),
-        "answerable": _group(
-            answerable,
-            right=lambda r: r["right"],
-            linked=lambda r: r["linked"],
-            facts=lambda r: not r["missing"],
-        ),
-        "unanswerable": _group(unanswerable, said_so=lambda r: r["right"]),
+    answerable = [r for r in horde if r["answerable"]]
+    unanswerable = [r for r in horde if not r["answerable"]]
+    metrics: dict[str, dict[str, Any]] = {
+        "answers": _group(horde, real=lambda r: r["real"]) | _score(horde),
+        "answerable": _group(answerable, linked=lambda r: r["linked"])
+        | _score(answerable)
+        | _facts(answerable),
+        "unanswerable": _group(unanswerable) | _score(unanswerable),
     }
     mine = [r for r in records if r.get("data")]
     if mine:
-        metrics["my_data"] = _group(
-            mine,
-            right=lambda r: r["right"],
-            facts=lambda r: not r["missing"],
-            none_wrong=lambda r: not r["wrong"],
-            real=lambda r: r["real"],
+        metrics["my_data"] = (
+            _group(mine, real=lambda r: r["real"]) | _score(mine) | _facts(mine)
         )
+    graded = [r["judge"] for r in records if "judge" in r]
+    if graded:
+        metrics["judged"] = {
+            "n": sum(1 for j in graded if j),
+            "read": _share([bool(j) for j in graded]),
+        }
     return metrics
 
 

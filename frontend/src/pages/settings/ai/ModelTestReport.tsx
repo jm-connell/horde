@@ -15,7 +15,6 @@ import { UseModel, Verdict } from "./ModelVerdict";
 import {
   JOB_INFO,
   asRec,
-  askPoints,
   headline,
   jobsOf,
   modelsOf,
@@ -197,9 +196,10 @@ function ReportBody({
           key={job}
           title={JOB_INFO[job].label}
           description={
-            job === "ask" && run.judge_model
-              ? `${JOB_INFO[job].measure} · Judge: ${run.judge_model}`
-              : `${JOB_INFO[job].measure}${JOB_INFO[job].builtIn ? " · built-in set" : ""}`
+            `${JOB_INFO[job].measure}${JOB_INFO[job].builtIn ? " · built-in set" : ""}` +
+            ((job === "ask" || job === "help") && run.judge_model
+              ? ` · Judge: ${run.judge_model}`
+              : "")
           }
         >
           {job === "categories" ? (
@@ -643,8 +643,11 @@ function cell(job: Job, rec: Rec | undefined): { text: string; tone: Tone } {
       return fraction("found");
     case "discovery":
       return fraction("on_topic");
-    case "ask": {
-      const points = askPoints(rec);
+    case "ask":
+    case "help": {
+      // The judge's points: 1, ½ or 0, and none for an answer about Horde
+      // that offers a button that does not exist.
+      const points = num(rec.points);
       if (points == null) return { text: "not graded", tone: "plain" };
       return {
         text: pct(points),
@@ -652,7 +655,6 @@ function cell(job: Job, rec: Rec | undefined): { text: string; tone: Tone } {
       };
     }
     case "duplicates":
-    case "help":
       return verdict(rec.right);
     case "search": {
       const ranks = asRec(rec.hybrid)?.ranks;
@@ -780,8 +782,17 @@ function ItemDetail({ job, rec, kept }: { job: Job; rec: Rec; kept: Kept }) {
               Cited: {strs(rec.cited).map(title).join(" · ")}
             </p>
           )}
+          {job === "help" && rec.real === false && (
+            <p className="text-danger">
+              Offers a button that does not work, or links a video under
+              another&apos;s title: no points.
+            </p>
+          )}
+          {job === "help" && <JudgeReason rec={rec} />}
           {job === "help" && rec.linked === false && (
-            <p className="text-muted">Did not link the setting.</p>
+            <p className="text-muted">
+              Does not offer the button a good answer offers.
+            </p>
           )}
           {job === "ask" && <Unsupported rec={rec} />}
           <Missing items={strs(rec.missing)} />
@@ -790,6 +801,14 @@ function ItemDetail({ job, rec, kept }: { job: Job; rec: Rec; kept: Kept }) {
       <Spent rec={rec} />
     </div>
   );
+}
+
+/** Why the judge took points from an answer about Horde, in its words. */
+function JudgeReason({ rec }: { rec: Rec }) {
+  const judge = asRec(rec.judge);
+  const why = str(judge?.why);
+  if (!why || judge?.verdict === "right") return null;
+  return <p className="text-muted">Judge: {why}</p>;
 }
 
 /** What the judge found an Ask answer claims that the videos do not say

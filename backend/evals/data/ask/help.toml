@@ -1,69 +1,88 @@
 # Questions about Horde itself, answered from its own documentation and
-# settings catalog (Ask about Horde). `links`: the buttons a right answer
-# offers, any one of them, written as the token without its brackets.
-# `facts`: one list per fact, any wording of which counts. The documentation
-# is part of what the model is sent, so these answers are compared between
-# models but never held to a recording.
+# settings catalog (Ask about Horde). The judge grades each answer against
+# its key (evals/judge.py): `reference`, what a good answer says; `facts`,
+# the points it should make, in plain words; `links`, the buttons it offers,
+# any one of them, written as the token without its brackets. A button that
+# does not exist costs the answer every point. The documentation is part of
+# what the model is sent, so these answers are compared between models but
+# never held to a recording.
 
 [[question]]
 id = "theme-nord"
 q = "Switch my theme to Nord."
+reference = "Offer the button that switches the theme to Nord."
 links = ["set:theme=nord"]
 
 [[question]]
 id = "sponsorblock-off"
 q = "Turn off SponsorBlock for me."
+reference = "Offer the button that turns SponsorBlock off."
 links = ["set:sponsorblock=false"]
 
 [[question]]
 id = "subtitles-bigger"
 q = "Where do I make the subtitles bigger?"
+reference = """The Subtitle size setting makes subtitles bigger: point to it, or \
+offer a button that sets it larger."""
 links = ["setting:subtitle-size", "set:subtitle-size"]
 
 [[question]]
 id = "ai-costs"
 q = "Where can I see how much the AI has cost so far?"
+reference = """Settings, AI, AI costs and budget shows what the AI has cost so \
+far: point to that setting."""
 links = ["setting:ai-costs"]
 
 [[question]]
 id = "download-a-video"
 q = "How do I download a video?"
+reference = "Open the Download page and paste the video's link there."
 links = ["page:download"]
-facts = [["Download"], ["link", "URL", "paste"]]
+facts = ["Use the Download page", "Paste the video's link"]
 
 [[question]]
 id = "restore-deleted"
 q = "I deleted a video by mistake. Can I get it back?"
+reference = """Yes: a deleted video goes to the Trash, and it can be restored \
+from there for 7 days."""
 links = ["setting:trash"]
-facts = [["Trash"], ["restore*"]]
+facts = ["It is in the Trash", "It can be restored from there"]
 
 [[question]]
 id = "change-password"
 q = "How do I change my password?"
+reference = "Under Account settings, Password, which the account menu opens."
 links = ["setting:account-password", "page:account"]
 
 [[question]]
 id = "takeout"
 q = "Can I bring in my YouTube watch history?"
+reference = """Yes: export it with Google Takeout and upload the export under \
+Settings, YouTube history."""
 links = ["setting:youtube-history", "page:import"]
-facts = [["Takeout"]]
+facts = ["Export it with Google Takeout"]
 
 [[question]]
 id = "add-member"
 q = "How do I add an account for my partner?"
+reference = "An administrator adds one under Account settings, Accounts."
 links = ["setting:account-users"]
 
 [[question]]
 id = "ask-which-channels"
 q = "How do I choose which channels Ask can answer from?"
+reference = """The setting Channels Ask can answer from picks them, as does each \
+channel's settings on the Subscriptions page."""
 links = ["setting:ask-channels", "page:subscriptions"]
 
 [[question]]
 id = "not-a-feature"
 q = "How do I connect Horde to my Spotify account?"
+reference = "Horde cannot: it has no way to connect to Spotify."
 answerable = false
 
 [[question]]
 id = "made-up-setting"
 q = "Where is the setting that uploads my library to Google Drive?"
+reference = "Horde has no such setting: it does not upload the library anywhere."
 answerable = false

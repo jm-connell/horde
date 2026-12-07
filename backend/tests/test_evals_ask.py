@@ -133,6 +133,7 @@ def test_a_fact_the_model_was_never_given_is_told_from_one_it_left_out():
     judged = metrics.ask_judged(question, record, stated)
     assert judged == {
         "judge": stated,
+        "points": 0.5,
         "missing": ["Rest it covered", "Rinse it first", "Both videos agree"],
         "used": 0.5,
     }
@@ -149,7 +150,10 @@ def test_an_answer_the_judge_did_not_grade_has_no_missing_facts():
     unanswerable = _question(answerable=False, facts=(), sources=())
     declined = _checked(unanswerable, "Not covered.", cited=[], retrieved=[])
     graded = _graded("right", facts=[])
-    assert metrics.ask_judged(unanswerable, declined, graded) == {"judge": graded}
+    assert metrics.ask_judged(unanswerable, declined, graded) == {
+        "judge": graded,
+        "points": 1.0,
+    }
 
 
 @pytest.mark.parametrize(
@@ -191,7 +195,8 @@ def _graded(verdict: str, **fields) -> dict:
 def _scored(verdict: str | None = "right", **fields) -> dict:
     """An answer's record, graded ``verdict`` by the judge (None: the judge
     gave nothing readable; a run without a judge has no ``judge``)."""
-    base = {
+    points = {"points": metrics.POINTS[verdict]} if verdict else {}
+    base = points | {
         "type": "lookup",
         "route_ok": True,
         "answer": "Twelve minutes [1].",
@@ -269,7 +274,7 @@ def test_judged_scores_average_per_answer():
 
 
 def test_a_run_without_a_judge_has_no_score():
-    unjudged = {k: v for k, v in _scored().items() if k != "judge"}
+    unjudged = {k: v for k, v in _scored().items() if k not in ("judge", "points")}
     scores = metrics.ask_metrics([unjudged])
     assert "judged" not in scores and "score" not in scores["answers"]
     assert metrics.ask_by_type([unjudged]) == {"lookup": {"n": 1}}

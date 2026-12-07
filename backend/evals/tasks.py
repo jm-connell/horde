@@ -19,7 +19,7 @@ class Task:
     #: The kind of model it tests: ``embed`` (the embedding model), ``chat``
     #: (the chat model: background work), ``assistant`` (the Assistant model:
     #: Ask and the library's categories) or ``judge`` (the model that grades
-    #: Ask answers).
+    #: the Assistant's answers).
     slot: str
     run: Callable[[Session, Dataset, Deck, str, Setup], dict[str, Any]]
     #: The parts of a ``Setup`` it reads, besides the endpoint.
@@ -56,7 +56,7 @@ TASKS: dict[str, Task] = {
     ),
     # Horde's documentation is part of what the model is sent: a recording
     # would go stale with every change to the docs.
-    "help": Task("assistant", ask.evaluate_help, gated=False),
+    "help": Task("assistant", ask.evaluate_help, ("judge_model",), gated=False),
     "judge": Task("judge", ask.evaluate_judge, ("embed_model",)),
 }
 

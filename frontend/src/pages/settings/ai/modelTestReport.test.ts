@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  askPoints,
   headline,
   jobsOf,
   modelsOf,
@@ -24,10 +23,6 @@ describe("model test report", () => {
   it("reads each job's headline score", () => {
     expect(headline("summary", { metrics: { coverage: 0.8 } })).toEqual({
       score: 0.8,
-      extra: "",
-    });
-    expect(headline("help", { metrics: { answers: { right: 0.5 } } })).toEqual({
-      score: 0.5,
       extra: "",
     });
     expect(
@@ -62,13 +57,15 @@ describe("model test report", () => {
     });
   });
 
-  it("gives an Ask answer the points of the judge's verdict", () => {
-    expect(askPoints({ judge: { verdict: "right" } })).toBe(1);
-    expect(askPoints({ judge: { verdict: "partly" } })).toBe(0.5);
-    expect(askPoints({ judge: { verdict: "wrong" } })).toBe(0);
-    // The judge gave nothing readable for this answer, or none ran.
-    expect(askPoints({ judge: null })).toBeNull();
-    expect(askPoints({})).toBeNull();
+  it("scores the questions about Horde by the judge too", () => {
+    const answers = { n: 2, real: 0.5, score: 0.5 };
+    expect(
+      headline("help", { metrics: { answers, judged: { n: 2, read: 1 } } })
+    ).toEqual({ score: 0.5, extra: "" });
+    // How many answers offered only real buttons is not their score.
+    expect(
+      headline("help", { metrics: { answers: { n: 2, real: 1 } } })
+    ).toEqual({ score: null, extra: "not graded" });
   });
 
   it("finds a job's items under the name it keeps them", () => {

@@ -660,42 +660,50 @@ def _categories_table(results: list[dict[str, Any]]) -> list[str]:
 
 def _help_table(results: list[dict[str, Any]]) -> list[str]:
     m = results[0]["metrics"]
+    judges = sorted({r["judge_model"] for r in results if r.get("judge_model")})
     lines = [
         "## Questions about Horde",
         "",
         f"{m['answers']['n']} questions about Horde itself, answered from its "
         f"documentation: {m['answerable']['n']} that it can answer, each with "
-        "the button a right answer offers (a setting, a page, a change to "
+        "the buttons a good answer offers (a setting, a page, a change to "
         f"apply), and {m['unanswerable']['n']} about things Horde does not do "
-        "(the right answer says so at once). A button that does not exist "
-        "is one the model made up.",
+        "(a good answer says so). "
+        + (
+            f"The judge (`{'`, `'.join(judges)}`) grades each answer by what it "
+            "means, against the key alone: right, partly right or wrong, worth "
+            "1, ½ and 0 points. A button that does not work (one the model made "
+            "up, or wrote so that the chat page cannot read it) is one the user "
+            "would press for nothing: it costs the answer every point."
+            if judges
+            else "No judge graded these runs, so their answers have no score."
+        ),
         "",
     ]
     mine = m.get("my_data")
     if mine:
         lines += [
             f"Then {mine['n']} questions about the asker's own downloads, "
-            "history, playlists and library, with Use my data on: right when "
-            "the answer states every fact of the key, gives none of the "
-            "videos in the data that do not answer it, and links each video "
-            "it links under that video's own title.",
+            "history, playlists and library, with Use my data on, graded the "
+            "same way. Giving a video from the data that does not answer the "
+            "question costs part of the point; a link to a video under another "
+            "video's title costs all of it.",
             "",
         ]
     lines += _table(
         [
             "Assistant model",
-            "Right",
-            "Offers the right button",
-            "Facts stated",
-            "Only buttons that exist",
-            "Says so when Horde cannot",
+            "Score",
+            "Offers a button the key names",
+            "Facts stated (judge)",
+            "Only buttons that work",
+            "Score where Horde cannot",
         ]
         + (
             [
-                "Own data: right",
-                "Own data: facts",
-                "Own data: none wrong",
-                "Own data: links right",
+                "Own data: score",
+                "Own data: facts stated (judge)",
+                "Own data: only real links",
             ]
             if mine
             else []
@@ -708,17 +716,16 @@ def _help_table(results: list[dict[str, Any]]) -> list[str]:
         [
             [
                 f"`{r['model']}`",
-                _score(r["metrics"]["answers"], "right"),
+                _score(r["metrics"]["answers"], "score"),
                 _score(r["metrics"]["answerable"], "linked"),
                 _score(r["metrics"]["answerable"], "facts"),
                 _score(r["metrics"]["answers"], "real"),
-                _score(r["metrics"]["unanswerable"], "said_so"),
+                _score(r["metrics"]["unanswerable"], "score"),
             ]
             + (
                 [
-                    _score(r["metrics"].get("my_data", {}), "right"),
+                    _score(r["metrics"].get("my_data", {}), "score"),
                     _score(r["metrics"].get("my_data", {}), "facts"),
-                    _score(r["metrics"].get("my_data", {}), "none_wrong"),
                     _score(r["metrics"].get("my_data", {}), "real"),
                 ]
                 if mine
@@ -729,12 +736,37 @@ def _help_table(results: list[dict[str, Any]]) -> list[str]:
         ],
     )
     for r in results:
-        wrong = [
-            f"`{q}`" for q, record in r["questions"].items() if not record["right"]
-        ]
-        if wrong:
-            lines += ["", f"`{r['model']}` got wrong: " + " · ".join(wrong)]
+        lost = _help_lost(r)
+        if lost:
+            lines += ["", f"`{r['model']}` lost points on: " + " · ".join(lost)]
     return lines
+
+
+def _help_lost(result: dict[str, Any]) -> list[str]:
+    """The questions about Horde a run lost points on, each with why."""
+    out = []
+    for qid, record in result["questions"].items():
+        if "judge" not in record:
+            continue
+        judged = record["judge"]
+        why = []
+        if judged is None:
+            why.append("not graded")
+        else:
+            if judged["verdict"] != "right":
+                said = judged.get("why")
+                why.append(judged["verdict"] + (f": {said}" if said else ""))
+            if record.get("error"):
+                why.append("no answer")
+            elif record.get("missing"):
+                why.append(f"{len(record['missing'])} fact(s) not stated")
+            if not record["real"]:
+                why.append(
+                    "a button that does not work or a video link under another title"
+                )
+        if why:
+            out.append(f"`{qid}` ({'; '.join(why)})")
+    return out
 
 
 _SECTIONS = {

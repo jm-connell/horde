@@ -204,12 +204,14 @@ class HelpQuestion:
 
     id: str
     q: str
-    #: The buttons a right answer offers: one of these tokens, written without
+    #: What a good answer says, for the judge.
+    reference: str = ""
+    #: The buttons a good answer offers: one of these tokens, written without
     #: the brackets (``setting:trash``, ``set:theme=nord``, ``page:download``).
     links: tuple[str, ...] = ()
-    #: One entry per fact; each lists the wordings that count as stating it.
-    facts: tuple[tuple[str, ...], ...] = ()
-    #: False when Horde cannot do it: the right answer says so.
+    #: The points a good answer makes, in plain words, for the judge.
+    facts: tuple[str, ...] = ()
+    #: False when Horde cannot do it: a good answer says so.
     answerable: bool = True
 
 
@@ -256,10 +258,12 @@ class DataQuestion:
 
     id: str
     q: str
-    #: One entry per fact; each lists the wordings that count as stating it.
-    facts: tuple[tuple[str, ...], ...]
-    #: Wordings a right answer never gives (``metrics.data_record``): videos
-    #: in the data that do not answer the question.
+    #: What a good answer says, for the judge.
+    reference: str
+    #: The points a good answer makes, in plain words, for the judge.
+    facts: tuple[str, ...]
+    #: What the data holds that does not answer the question: a good answer
+    #: does not give it as part of its answer.
     wrong: tuple[str, ...] = ()
 
 
@@ -547,8 +551,9 @@ def _help_questions(rows: list[dict[str, Any]]) -> tuple[list[HelpQuestion], lis
         HelpQuestion(
             id=raw["id"],
             q=raw["q"],
+            reference=raw.get("reference", ""),
             links=tuple(raw.get("links", ())),
-            facts=_groups(raw.get("facts", ())),
+            facts=tuple(raw.get("facts", ())),
             answerable=bool(raw.get("answerable", True)),
         )
         for raw in rows
@@ -562,6 +567,9 @@ def _help_questions(rows: list[dict[str, Any]]) -> tuple[list[HelpQuestion], lis
         "an unanswerable one neither"
         for q in questions
         if q.answerable != bool(q.links or q.facts)
+    ]
+    problems += [
+        f"help question {q.id}: no reference" for q in questions if not q.reference
     ]
     return questions, problems
 
@@ -596,7 +604,8 @@ def _my_data(
         DataQuestion(
             id=raw["id"],
             q=raw["q"],
-            facts=_groups(raw["facts"]),
+            reference=raw.get("reference", ""),
+            facts=tuple(raw["facts"]),
             wrong=tuple(raw.get("wrong", ())),
         )
         for raw in _table(path, "question")
@@ -619,6 +628,9 @@ def _my_data(
         f"my-data question listed twice: {i}" for i in set(asked) if asked.count(i) > 1
     ]
     problems += [f"my-data question {q.id}: no facts" for q in questions if not q.facts]
+    problems += [
+        f"my-data question {q.id}: no reference" for q in questions if not q.reference
+    ]
     return mine, questions, problems
 
 

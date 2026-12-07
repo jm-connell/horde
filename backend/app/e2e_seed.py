@@ -300,7 +300,8 @@ def _e2e_report(models: tuple[str, str]) -> dict[str, object]:
 
 def _e2e_assistant_report(model: str) -> dict[str, object]:
     """An Assistant run's report: an Ask answer right in other words than the
-    key's, and one the judge found partly right."""
+    key's, one the judge found partly right, and two answers about Horde: one
+    with a button that does not work, one the judge gave half a point."""
     answer = (
         "Press the dough gently with a floured finger; it should spring back slowly."
     )
@@ -342,6 +343,7 @@ def _e2e_assistant_report(model: str) -> dict[str, object]:
                             "cost": 0.0012,
                             "seconds": 6.0,
                             "judge": judged("right", [True]),
+                            "points": 1.0,
                         },
                         "2-q1-page": {
                             "answer": "Put the wheel in a truing stand and spin it.",
@@ -350,9 +352,57 @@ def _e2e_assistant_report(model: str) -> dict[str, object]:
                             "cost": 0.0011,
                             "seconds": 5.0,
                             "judge": judged("partly", [False, True]),
+                            "points": 0.5,
                         },
                     },
-                }
+                },
+                "help": {
+                    "kind": "help",
+                    "model": model,
+                    "base_url": "https://openrouter.ai/api/v1",
+                    "judge_model": "openai/gpt-6-luna",
+                    "metrics": {
+                        "answers": {"n": 2, "real": 0.5, "score": 0.25},
+                        "judged": {"n": 2, "read": 1.0},
+                    },
+                    "usage": {"usd_per_1000": 0.9, "median_seconds": 4.0},
+                    "questions": {
+                        "restore-deleted": {
+                            "answer": "Restore it from [[setting:recycle-bin]].",
+                            "tokens": ["setting:recycle-bin"],
+                            "real": False,
+                            "words": 4,
+                            "answerable": True,
+                            "linked": False,
+                            "cost": 0.0009,
+                            "seconds": 4.0,
+                            "judge": {
+                                "verdict": "right",
+                                "facts": [True, True],
+                                "why": "It says where the video is.",
+                            },
+                            "missing": [],
+                            "points": 0.0,
+                        },
+                        "change-password": {
+                            "answer": "Open your account: [[page:account]].",
+                            "tokens": ["page:account"],
+                            "real": True,
+                            "words": 4,
+                            "answerable": True,
+                            "linked": True,
+                            "cost": 0.0008,
+                            "seconds": 3.0,
+                            "judge": {
+                                "verdict": "partly",
+                                "facts": [],
+                                "why": "It opens the account page but not Password.",
+                            },
+                            "missing": [],
+                            "points": 0.5,
+                        },
+                    },
+                },
             }
         },
         "cost_usd": {model: 0.0019},

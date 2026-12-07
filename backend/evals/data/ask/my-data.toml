@@ -4,12 +4,13 @@
 # questions are asked (Monday 1 June 2026, `TODAY` in evals/ask.py), and every
 # video named is a corpus video, ten minutes long.
 #
-# `facts`: one list per fact a right answer states, any wording of which
-# counts. `wrong`: wordings a right answer never gives, because those videos
-# are in the data and do not answer the question (a sentence that names one
-# to rule it out, "so not yesterday", does not give it). Ask is sent the
-# documentation as well, so these answers are compared between models but
-# never held to a recording.
+# The judge grades each answer against its key (evals/judge.py): `reference`,
+# what a good answer says; `facts`, the points it should make, in plain words;
+# `wrong`, what the data holds that does not answer the question, which a
+# good answer does not give as part of its answer. A link to a video under
+# another video's title, or a button that does not exist, costs the answer
+# every point. Ask is sent the documentation as well, so these answers are
+# compared between models but never held to a recording.
 
 [[watched]]
 video = "sourdough-dense"
@@ -76,42 +77,60 @@ videos = ["vlan-iot", "wireguard-vpn"]
 [[question]]
 id = "my-failed-download"
 q = "Did any of my downloads fail?"
-facts = [["Carburetor"], ["private"]]
+reference = """Yes: Rebuilding a Motorcycle Carburetor failed, because the video is private."""
+facts = ["Rebuilding a Motorcycle Carburetor failed", "Because the video is private"]
 
 [[question]]
 id = "my-downloading-now"
 q = "What's downloading right now?"
-facts = [["Chisels"], ["40"]]
+reference = "Sharpening Chisels by Hand, about 40% done."
+facts = ["Sharpening Chisels by Hand is downloading", "It is about 40% done"]
 
 [[question]]
 id = "my-downloads-last-week"
 q = "What did I download last week?"
-facts = [["Milky Way"], ["Zone 2"]]
-wrong = ["OPNsense"]
+reference = """How to Photograph the Milky Way (2 days ago) and Zone 2 Training Explained (6 days ago)."""
+facts = ["How to Photograph the Milky Way", "Zone 2 Training Explained"]
+wrong = ["the OPNsense router video, downloaded 30 days ago"]
 
 [[question]]
 id = "my-watched-yesterday"
 q = "What did I watch yesterday?"
-facts = [["Sourdough"], ["Rust"]]
-wrong = ["Milky Way", "Zone 2", "OPNsense"]
+reference = """Why Your Sourdough Is Dense, to the end, and part of Rust Ownership Finally Makes Sense."""
+facts = ["Why Your Sourdough Is Dense", "Rust Ownership Finally Makes Sense"]
+wrong = [
+  "How to Photograph the Milky Way, watched 4 days ago",
+  "Zone 2 Training Explained, watched 9 days ago",
+  "the OPNsense router video, watched 20 days ago",
+]
 
 [[question]]
 id = "my-unfinished"
 q = "Which videos have I not finished watching?"
-facts = [["Rust"], ["OPNsense"]]
+reference = """Rust Ownership Finally Makes Sense (4 of 10 minutes) and the OPNsense router video (6 of 10 minutes)."""
+facts = ["Rust Ownership Finally Makes Sense", "Build Your Own Router with OPNsense"]
 
 [[question]]
 id = "my-playlist"
 q = "What's in my Weekend Bakes playlist?"
-facts = [["Sourdough"], ["Easiest Bread", "No Knead*", "No-Knead*"], ["Pizza"]]
-wrong = ["Ramen", "Hot Sauce", "Cast Iron", "Starter"]
+reference = """Why Your Sourdough Is Dense, The Easiest Bread You'll Ever Make (No Kneading) and 72-Hour Pizza Dough."""
+facts = [
+  "Why Your Sourdough Is Dense",
+  "The Easiest Bread You'll Ever Make",
+  "72-Hour Pizza Dough",
+]
+wrong = [
+  "other cooking videos in the library: ramen, hot sauce, cast iron, the sourdough starter",
+]
 
 [[question]]
 id = "my-library-size"
 q = "How many videos are in my library?"
-facts = [["65"]]
+reference = "65 videos."
+facts = ["65 videos"]
 
 [[question]]
 id = "my-sourdough-videos"
 q = "Do I have any videos about sourdough?"
-facts = [["Dense"], ["Starter"]]
+reference = """Yes, two: Why Your Sourdough Is Dense and Sourdough Starter From Scratch."""
+facts = ["Why Your Sourdough Is Dense", "Sourdough Starter From Scratch"]

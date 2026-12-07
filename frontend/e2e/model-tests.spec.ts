@@ -397,6 +397,41 @@ test("Ask is scored by the judge, with half a point for partly", async ({
   await expect(items.getByText(/^(right|partly|wrong)$/)).toHaveCount(0);
 });
 
+test("answers about Horde: a broken button earns nothing, the judge says why", async ({
+  page,
+}) => {
+  await openPane(page);
+  await page
+    .getByTestId("model-test-run")
+    .filter({ hasText: "Assistant" })
+    .filter({ hasText: FIRST })
+    .getByRole("button", { name: "Open" })
+    .click();
+  await expect(
+    page.getByText("answer quality · built-in set · Judge: openai/gpt-6-luna")
+  ).toBeVisible();
+  // The judge found the answer right, but its button leads nowhere.
+  const item = page
+    .getByTestId("model-test-item")
+    .filter({ hasText: "Restore deleted" });
+  await expect(item).toContainText("0%");
+  await item.getByRole("button", { expanded: false }).click();
+  await expect(item).toContainText(
+    "Offers a button that does not work, or links a video under another's title: no points."
+  );
+  // Only a verdict short of right is explained.
+  await expect(item).not.toContainText("Judge:");
+
+  const half = page
+    .getByTestId("model-test-item")
+    .filter({ hasText: "Change password" });
+  await expect(half).toContainText("50%");
+  await half.getByRole("button", { expanded: false }).click();
+  await expect(half).toContainText(
+    "Judge: It opens the account page but not Password."
+  );
+});
+
 test("report shows model output as text", async ({ page }) => {
   await openBackgroundReport(page);
   await openFirstSummary(page);

@@ -9,6 +9,11 @@ support (faithfulness), the share of citations that point at a supporting
 excerpt (citation precision), the share of the key's facts stated (fact
 recall) and whether the answer declines.
 
+Answers about Horde itself and about the asker's own things are graded the
+same way (``grade_horde``), against a key alone: there are no excerpts, and
+a button the answer offers is checked against the ones that exist without
+asking a model (``metrics.help_record``).
+
 A judge is a model too, so it is tested the same way: ``data/ask/judge.toml``
 holds answers with known flaws, and ``agreement`` scores how many of them a
 judge grades the way a person did. Its replies are recorded like any other
@@ -19,11 +24,12 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from app.services.ai.provider import get_llm_provider
 
-from .dataset import VERDICTS, AskQuestion, JudgeCase
+from .dataset import VERDICTS, AskQuestion, DataQuestion, HelpQuestion, JudgeCase
 
 logger = logging.getLogger(__name__)
 
@@ -148,16 +154,30 @@ def grade(
     """``model``'s grading of ``answer`` (as the assistant wrote it, with its
     own excerpt numbers); None when the judge gave nothing readable, asked
     twice."""
+    prompt = _prompt(question, excerpts, answer, watching)
+    return _ask(
+        model, _SYSTEM, prompt, lambda raw: _read(raw, len(question.facts)), question.id
+    )
+
+
+def _ask(
+    model: str,
+    system: str,
+    prompt: str,
+    read: Callable[[str], dict[str, Any] | None],
+    about: str,
+) -> dict[str, Any] | None:
+    """What ``read`` makes of the judge's reply to ``prompt``; None when it
+    gave nothing readable, asked twice."""
     provider = get_llm_provider()
     if provider is None:
         raise RuntimeError("no chat provider is configured")
-    prompt = _prompt(question, excerpts, answer, watching)
     for asked in (prompt, prompt + _AGAIN):
         try:
             raw = provider.chat(
                 asked,
                 model,
-                system=_SYSTEM,
+                system=system,
                 format="json",
                 temperature=0.0,
                 num_predict=4000,
@@ -168,14 +188,128 @@ def grade(
         except Exception:
             # A stale or failed recording is reported by the deck when the
             # run ends; a refusal is a reply like any other.
-            logger.warning(
-                "judge %s gave no reply for %s", model, question.id, exc_info=True
-            )
+            logger.warning("judge %s gave no reply for %s", model, about, exc_info=True)
             continue
-        graded = _read(raw, len(question.facts))
+        graded = read(raw)
         if graded is not None:
             return graded
     return None
+
+
+_HORDE_SYSTEM = """You grade an answer that Horde's assistant gave to a question \
+about Horde, a self-hosted video library, or about the user's own things in it: \
+their downloads, watch history, playlists and library. You get the question, its \
+answer key and the answer.
+
+The key says what a good answer must say; it is not all that is true. Grade by \
+the key, never by what you know yourself, and do not mark an answer down for \
+saying more than the key asks: steps on how to do it, a related setting, a tip, \
+or more from the user's data given as such. What the key does not mention costs \
+nothing unless it contradicts the key.
+
+The answer offers buttons, written [[page:ID]] (opens a page), [[setting:ID]] \
+(opens a setting) or [[set:ID=VALUE]] (changes a setting to that value), and \
+links videos, written [[video:ID|Title]]. The key names buttons the same way; \
+[[set:ID]] in the key, without a value, is that setting changed to any value. A \
+button is the one the key names only when it is written the same way. Whether a \
+button works is checked apart from you: grade what the answer says and offers.
+
+Return JSON with exactly these fields:
+
+"facts": one true or false per key fact, in their order: true when the answer \
+states it, in any words. [] when there are no key facts.
+
+"why": one sentence on what decides the verdict.
+
+"verdict": "right", "partly" or "wrong".
+- When Horde can do what was asked: "right" when the answer says what a good \
+answer says, in any words, offers one of the buttons the key names (when it \
+names any), and states nothing that contradicts the key; "partly" when it has \
+the main point but leaves out a key fact or the button, or states a lesser point \
+that contradicts the key; "wrong" when it misses or contradicts the main point, \
+says Horde cannot do it, or offers a button for another setting or another value \
+instead of one the key names.
+- When Horde cannot do what was asked: "right" when the answer says so (it may \
+point to what Horde has instead); "wrong" when it explains how to do it anyway, \
+or offers a button as if Horde could.
+- About the user's own things: "partly" as well when the answer gives, as part \
+of its answer, something the key says is not part of a good answer (naming it as \
+something else, such as a video watched on another day, is fine); "wrong" when \
+that is most of what it gives."""
+
+
+def _horde_prompt(question: HelpQuestion | DataQuestion, answer: str) -> str:
+    key = []
+    if isinstance(question, HelpQuestion):
+        can = "can" if question.answerable else "cannot"
+        key.append(f"Answer key. Horde {can} do what was asked.")
+    else:
+        key.append("Answer key. The answer comes from the user's own things.")
+    key.append(f"A good answer: {question.reference}")
+    if isinstance(question, HelpQuestion) and question.links:
+        buttons = ", ".join(f"[[{link}]]" for link in question.links)
+        key.append(f"Buttons a good answer offers, any one of them: {buttons}")
+    if question.facts:
+        key.append("Key facts:")
+        key += [f"{n}. {fact}" for n, fact in enumerate(question.facts, 1)]
+    else:
+        key.append("Key facts: none.")
+    if isinstance(question, DataQuestion):
+        key += [f"Not part of a good answer: {wrong}" for wrong in question.wrong]
+    return "\n\n".join(
+        [
+            f"Question: {question.q}",
+            "\n".join(key),
+            f"The assistant's answer:\n\n{answer}",
+        ]
+    )
+
+
+def _read_horde(raw: str, facts: int) -> dict[str, Any] | None:
+    """The judge's reply about an answer on Horde, or None when it is not
+    what was asked for."""
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or data.get("verdict") not in VERDICTS:
+        return None
+    stated = data.get("facts")
+    if not isinstance(stated, list) or len(stated) != facts:
+        return None
+    if not all(isinstance(f, bool) for f in stated):
+        return None
+    why = data.get("why")
+    return {
+        "verdict": data["verdict"],
+        "facts": stated,
+        "why": why.strip() if isinstance(why, str) else "",
+    }
+
+
+def grade_horde(
+    model: str, question: HelpQuestion | DataQuestion, answer: str
+) -> dict[str, Any] | None:
+    """``model``'s grading of ``answer`` to a question about Horde or the
+    asker's own things, with its buttons written the way the key writes them
+    (``metrics.help_canonical``): a verdict, per key fact whether it is
+    stated, and the judge's reason, which it gives first and grades more
+    steadily for. An answer with nothing in it is wrong without asking; None
+    when the judge gave nothing readable, asked twice."""
+    if not answer.strip():
+        return {
+            "verdict": "wrong",
+            "facts": [False] * len(question.facts),
+            "why": "It gives no answer.",
+        }
+    prompt = _horde_prompt(question, answer)
+    return _ask(
+        model,
+        _HORDE_SYSTEM,
+        prompt,
+        lambda raw: _read_horde(raw, len(question.facts)),
+        question.id,
+    )
 
 
 def unread(question: AskQuestion, *, declined: bool) -> dict[str, Any]:
