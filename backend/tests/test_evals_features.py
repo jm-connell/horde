@@ -945,9 +945,12 @@ class _Model:
                 }
             )
         if "The user's data:" in json.dumps(payload["messages"]):
-            # Read the asker's own data back, as a model that answers from it.
+            # Read the asker's own data back, as a model that answers from it:
+            # the data alone, not the documentation sent after it, whose text
+            # would make the answer depend on what the docs say today.
             given = "\n".join(str(m["content"]) for m in payload["messages"])
-            return given.split("The user's data:", 1)[1]
+            data = given.split("The user's data:", 1)[1]
+            return data.split("\n\nFeature overview (docs/features.md):", 1)[0]
         if "Spotify" in asked:
             return "Horde doesn't connect to Spotify."
         if "Nord" in asked:
