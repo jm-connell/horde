@@ -219,7 +219,7 @@ def _ask_tables(results: list[dict[str, Any]]) -> list[str]:
         + (
             f"The judge (`{'`, `'.join(judges)}`) grades each answer by what it "
             "means, against the key and the excerpts the model was given: "
-            "right, partly right or wrong, worth 1, ½ and 0 points. The score "
+            "good, partly good or wrong, worth 1, ½ and 0 points. The score "
             "is the average. The judge also says whether each statement is in "
             "those excerpts and whether each citation points at one that says "
             "it."
@@ -425,7 +425,7 @@ def _judge_table(results: list[dict[str, Any]]) -> list[str]:
         "",
         f"{n} answers to Ask questions with known flaws (an invented detail, a "
         "citation of the wrong video, the sponsor reported as advice, an "
-        "answer from outside the videos, a right answer in other words), each "
+        "answer from outside the videos, a good answer in other words), each "
         "marked by a person. A judge is as good as the share of those marks "
         "it gives itself.",
         "",
@@ -442,7 +442,7 @@ def _judge_table(results: list[dict[str, Any]]) -> list[str]:
         [
             "Judge model",
             "Marks it agrees with",
-            "Answers graded all right",
+            "Answers graded entirely as marked",
             "Verdict",
             "Declines",
             "Unsupported statement",
@@ -681,7 +681,7 @@ def _help_table(results: list[dict[str, Any]]) -> list[str]:
         "(a good answer says so). "
         + (
             f"The judge (`{'`, `'.join(judges)}`) grades each answer by what it "
-            "means, against the key alone: right, partly right or wrong, worth "
+            "means, against the key alone: good, partly good or wrong, worth "
             "1, ½ and 0 points. A button that does not work (one the model made "
             "up, or wrote so that the chat page cannot read it) is one the user "
             "would press for nothing: it costs the answer every point."
