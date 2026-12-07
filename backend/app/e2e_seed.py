@@ -55,6 +55,7 @@ def prepare(ctx: AppContext, mode: str) -> None:
         paths.fonts,
         paths.avatars,
         paths.data / "trash",
+        paths.data / "model-tests",
     ):
         _empty_dir(extra)
 
@@ -76,6 +77,7 @@ def prepare(ctx: AppContext, mode: str) -> None:
     _seed_live(ctx)
     _seed_ask(engine)
     _seed_comments(engine)
+    _seed_model_tests(paths.data, engine)
 
 
 #: Saved YouTube comments of "Cedar Notes" (e2ecedar001): a pinned note from the
@@ -135,6 +137,237 @@ E2E_ASK_VTT = "WEBVTT\n\n" + "\n".join(
     + "\n"
     for s in range(0, 60, 3)
 )
+
+
+#: Model output the report must show as text, never as markup.
+E2E_HOSTILE_OUTPUT = "<b>bold</b><script>window.__pwned=1</script>"
+#: An answer long enough to be clipped behind "Show all".
+E2E_LONG_OUTPUT = "The crumb is gummy because the dough was underproofed. " * 360
+
+_E2E_TEST_SET = {
+    "corpus/library.toml": """[[video]]
+id = "1"
+title = "Why Your Sourdough Is Dense"
+channel = "Crumb Theory"
+captions = "Do the poke test. A weak starter. Shaping the loaf. The bake."
+
+[video.summary]
+facts = [["poke test"], ["weak starter", "starter"]]
+
+[[video]]
+id = "2"
+title = "Truing a Wheel at Home"
+channel = "Spoke & Chain"
+captions = "Spoke tension. A truing stand. Dish the wheel."
+
+[video.summary]
+facts = [["spoke tension"], ["truing stand"]]
+""",
+    "tags.toml": """[[video]]
+video = "1"
+topics = [["sourdough", "bread"], ["proofing"]]
+
+[[video]]
+video = "2"
+topics = [["wheel truing"], ["spokes"]]
+""",
+    "chapters.toml": """[[video]]
+video = "1"
+
+[[video.part]]
+at = "Okay now let's talk about shaping"
+about = ["shaping"]
+main = true
+""",
+    "queries.toml": """[[query]]
+q = "gummy bread crumb problems"
+kind = "paraphrase"
+expect = ["1"]
+
+[[query]]
+q = "how tight should spokes be"
+kind = "caption"
+expect = ["2"]
+""",
+    "ask/questions.toml": """[[question]]
+id = "1-q1-page"
+type = "video"
+q = "How do you tell if the dough is proofed?"
+route = "video"
+video = "1"
+sources = ["1"]
+reference = "Do the poke test: press a floured finger in about a centimetre."
+
+[[question.fact]]
+says = "The poke test"
+any = ["poke test"]
+""",
+}
+
+
+def _e2e_report(models: tuple[str, str]) -> dict[str, object]:
+    """A background run's report as ``evals/library/run.py`` writes it."""
+    first, second = models
+
+    def summary(text: str, coverage: float, missing: list[str]) -> dict[str, object]:
+        return {
+            "coverage": coverage,
+            "missing": missing,
+            "avoid": [],
+            "words": len(text.split()),
+            "length_ok": True,
+            "opening_ok": True,
+            "text": text,
+            "cost": 0.0004,
+            "seconds": 2.1,
+        }
+
+    def result(kind: str, metrics: dict[str, object], **records: object):
+        return {
+            "kind": kind,
+            "model": "",
+            "base_url": "https://openrouter.ai/api/v1",
+            "metrics": metrics,
+            "usage": {"usd_per_1000": 0.41, "median_seconds": 2.1},
+            **records,
+        }
+
+    results = {
+        first: {
+            "summary": result(
+                "summary",
+                {"n": 2, "coverage": 1.0, "clean": 1.0},
+                videos={
+                    "1": summary(E2E_HOSTILE_OUTPUT + " Do the poke test.", 1.0, []),
+                    "2": summary("Check spoke tension on a truing stand.", 1.0, []),
+                },
+            ),
+            "tags": result(
+                "tags",
+                {"n": 2, "topics": 1.0},
+                videos={
+                    "1": {"tags": ["sourdough", "proofing"], "topics": 1.0},
+                    "2": {"tags": ["wheel truing", "spokes"], "topics": 1.0},
+                },
+            ),
+        },
+        second: {
+            "summary": result(
+                "summary",
+                {"n": 2, "coverage": 0.5, "clean": 1.0},
+                videos={
+                    "1": summary(E2E_LONG_OUTPUT, 0.5, ["weak starter"]),
+                    "2": summary("A video about bikes.", 0.5, ["truing stand"]),
+                },
+            ),
+            "tags": {"error": "AI provider rate limited the request"},
+        },
+    }
+    for model, jobs in results.items():
+        for job in jobs.values():
+            if "kind" in job:
+                job["model"] = model
+    return {
+        "setting": "background",
+        "models": list(models),
+        "judge_model": None,
+        "test_set": {"writer_model": "openai/gpt-6.1-terra"},
+        "keys": dict(_E2E_TEST_SET),
+        "results": results,
+        "cost_usd": {first: 0.0031, second: 0.0012},
+        "seconds": {first: 18.4, second: 25.0},
+        "started_at": "2026-12-06T10:05:00+00:00",
+        "finished_at": "2026-12-06T10:06:00+00:00",
+    }
+
+
+def _seed_model_tests(data: Path, engine: Engine) -> None:
+    """Settings -> AI -> Model tests: a two-video test set, the job that wrote
+    it, a finished Background run with its report and a failed Assistant run."""
+    from sqlmodel import Session
+
+    from .models import ModelTestKind, ModelTestRun, ModelTestStatus, require_id
+
+    root = data / "model-tests"
+    folder = root / "test-set"
+    for name, text in _E2E_TEST_SET.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text, encoding="utf-8")
+    about = {
+        "writer_model": "openai/gpt-6.1-terra",
+        "written_at": "2026-12-06T10:00:00+00:00",
+        "sampled": 3,
+        "videos": [
+            {
+                "id": "1",
+                "title": "Why Your Sourdough Is Dense",
+                "channel": "Crumb Theory",
+            },
+            {"id": "2", "title": "Truing a Wheel at Home", "channel": "Spoke & Chain"},
+        ],
+        "dropped": [
+            {
+                "video": "3",
+                "title": "Lo-fi beats to bake to",
+                "reason": "chapters: its captions read like song lyrics",
+            }
+        ],
+        "cost_usd": 0.21,
+        "counts": {"summary": 2, "tags": 2, "chapters": 1, "search": 2, "ask": 1},
+        "caption_chars": 9000,
+    }
+    (folder / "about.json").write_text(json.dumps(about), encoding="utf-8")
+    at = datetime(2026, 12, 6, 10, tzinfo=UTC)
+    models = ("deepseek/deepseek-v4.1-flash", "z-ai/glm-5.3-flash")
+    with Session(engine) as session:
+        rows = [
+            ModelTestRun(
+                kind=ModelTestKind.test_set,
+                status=ModelTestStatus.done,
+                models=json.dumps(["openai/gpt-6.1-terra"]),
+                writer_model="openai/gpt-6.1-terra",
+                sample_size=30,
+                cost_usd=0.21,
+                estimate_low_usd=0.18,
+                estimate_high_usd=0.31,
+                created_at=at,
+                started_at=at,
+                finished_at=at + timedelta(minutes=4),
+            ),
+            ModelTestRun(
+                kind=ModelTestKind.background,
+                status=ModelTestStatus.done,
+                models=json.dumps(list(models)),
+                progress_step="done",
+                progress_done=10,
+                progress_total=10,
+                cost_usd=0.0043,
+                estimate_low_usd=0.003,
+                estimate_high_usd=0.008,
+                created_at=at + timedelta(minutes=5),
+                started_at=at + timedelta(minutes=5),
+                finished_at=at + timedelta(minutes=6),
+            ),
+            ModelTestRun(
+                kind=ModelTestKind.assistant,
+                status=ModelTestStatus.failed,
+                models=json.dumps(["z-ai/glm-5.3-flash"]),
+                judge_model="openai/gpt-6-luna",
+                cost_usd=0.0002,
+                error="AI provider rejected credentials (auth)",
+                created_at=at + timedelta(minutes=7),
+                started_at=at + timedelta(minutes=7),
+                finished_at=at + timedelta(minutes=7),
+            ),
+        ]
+        session.add_all(rows)
+        session.commit()
+        report_id = require_id(rows[1])
+    reports = root / "runs"
+    reports.mkdir(parents=True, exist_ok=True)
+    (reports / f"{report_id}.json").write_text(
+        json.dumps(_e2e_report(models)), encoding="utf-8"
+    )
 
 
 def _seed_ask(engine: Engine) -> None:

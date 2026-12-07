@@ -1,0 +1,196 @@
+import type { Page, Route } from "@playwright/test";
+import { contextAs, CSRF_HEADERS, expect, test } from "./fixtures";
+
+/** Settings -> AI -> Model tests over the seeded test set and runs
+ * (backend/app/e2e_seed.py `_seed_model_tests`). */
+
+const PANE = "/settings?tab=ai&pane=tests";
+const FIRST = "deepseek/deepseek-v4.1-flash";
+const SECOND = "z-ai/glm-5.3-flash";
+
+async function openPane(page: Page) {
+  await page.goto(PANE);
+  await expect(page.getByRole("heading", { name: "Runs" })).toBeVisible();
+}
+
+async function openBackgroundReport(page: Page) {
+  await openPane(page);
+  await page
+    .getByTestId("model-test-run")
+    .filter({ hasText: "Background" })
+    .getByRole("button", { name: "Open" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Background run" })
+  ).toBeVisible();
+}
+
+/** The first summary's row, open: a hostile output and a 20 kB one. */
+async function openFirstSummary(page: Page) {
+  await page
+    .getByTestId("model-test-item")
+    .filter({ hasText: "Why Your Sourdough Is Dense" })
+    .first()
+    .getByRole("button", { expanded: false })
+    .click();
+}
+
+test("the pane lists the seeded runs", async ({ page }) => {
+  await openPane(page);
+  const runs = page.getByTestId("model-test-run");
+  await expect(runs).toHaveCount(3);
+  await expect(runs.nth(0)).toContainText("Assistant");
+  await expect(runs.nth(0)).toContainText("failed");
+  await expect(runs.nth(0)).toContainText(
+    "AI provider rejected credentials (auth)"
+  );
+  await expect(runs.nth(1)).toContainText("Background");
+  await expect(runs.nth(1)).toContainText(`${FIRST}, ${SECOND}`);
+  await expect(runs.nth(2)).toContainText("Test set");
+  await expect(page.getByText("2 videos · written")).toBeVisible();
+});
+
+test("the estimate updates when a model is added", async ({ page }) => {
+  const saved = await page.request.patch("/api/settings", {
+    headers: CSRF_HEADERS,
+    data: {
+      ai: {
+        enabled: true,
+        base_url: "https://openrouter.ai/api/v1",
+        api_key: "sk-or-e2e",
+        chat_model: FIRST,
+        embed_model: "openai/text-embedding-3-small",
+      },
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  // e2e has no provider to price models: each model is priced at 1 to 2 cents.
+  const asked: { runs: { setting: string; models: string[] }[] }[] = [];
+  await page.route("**/api/model-tests/estimate", async (route: Route) => {
+    const body = route.request().postDataJSON() as (typeof asked)[number];
+    asked.push(body);
+    const lines = body.runs.flatMap((run) =>
+      run.models.map((model) => ({
+        setting: run.setting,
+        model,
+        role: "tested",
+        low_usd: 0.01,
+        high_usd: 0.02,
+        reason: null,
+      }))
+    );
+    await route.fulfill({
+      json: {
+        low_usd: 0.01 * lines.length,
+        high_usd: 0.02 * lines.length,
+        lines,
+      },
+    });
+  });
+  await openPane(page);
+  const background = page.getByTestId("model-test-background");
+  await expect(background).toContainText("about $0.010, up to $0.020");
+
+  await background.getByRole("button", { name: "Add model" }).click();
+  await background
+    .getByRole("button", { name: "Type a model name" })
+    .last()
+    .click();
+  const typed = background.getByRole("textbox", {
+    name: "Background model 2",
+    exact: true,
+  });
+  await typed.fill(SECOND);
+  await typed.press("Tab");
+
+  await expect(background).toContainText("about $0.020, up to $0.040");
+  const last = asked[asked.length - 1];
+  expect(last.runs.find((r) => r.setting === "background")?.models).toEqual([
+    FIRST,
+    SECOND,
+  ]);
+});
+
+test("the report puts the models side by side", async ({ page }) => {
+  await openBackgroundReport(page);
+  const summary = page.getByRole("table");
+  await expect(
+    summary.getByRole("columnheader", { name: FIRST })
+  ).toBeVisible();
+  await expect(
+    summary.getByRole("columnheader", { name: SECOND })
+  ).toBeVisible();
+  await expect(summary).toContainText("failed: AI provider rate limited");
+  await expect(
+    summary.getByRole("button", { name: `Use ${FIRST}` })
+  ).toBeVisible();
+
+  await openFirstSummary(page);
+  const item = page
+    .getByTestId("model-test-item")
+    .filter({ hasText: "Why Your Sourdough Is Dense" })
+    .first();
+  await expect(item).toContainText("Key: says poke test");
+  await expect(item).toContainText("Missing: weak starter");
+  await expect(item.getByText(FIRST, { exact: true })).toBeVisible();
+  await expect(item.getByText(SECOND, { exact: true })).toBeVisible();
+});
+
+test("report shows model output as text", async ({ page }) => {
+  await openBackgroundReport(page);
+  await openFirstSummary(page);
+  const item = page.getByTestId("model-test-item").first();
+  await expect(
+    item.getByText("<b>bold</b><script>window.__pwned=1</script>", {
+      exact: false,
+    })
+  ).toBeVisible();
+  await expect(item.locator("b, script")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __pwned?: number }).__pwned
+    )
+  ).toBeUndefined();
+});
+
+test("Show all reveals a long answer", async ({ page }) => {
+  await openBackgroundReport(page);
+  await openFirstSummary(page);
+  const item = page.getByTestId("model-test-item").first();
+  const long = item.getByText(/^The crumb is gummy/);
+  const clipped = (await long.boundingBox())?.height ?? 0;
+  await item.getByRole("button", { name: "Show all" }).click();
+  await expect(item.getByRole("button", { name: "Show less" })).toBeVisible();
+  const whole = (await long.boundingBox())?.height ?? 0;
+  expect(whole).toBeGreaterThan(clipped * 5);
+});
+
+test("the test set view lists the dropped reasons", async ({ page }) => {
+  await openPane(page);
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await expect(page.getByTestId("test-set-video")).toHaveCount(2);
+  await expect(page.getByTestId("test-set-video").first()).toContainText(
+    "Its summary says"
+  );
+  const dropped = page.getByTestId("test-set-dropped");
+  await expect(dropped).toContainText("Lo-fi beats to bake to");
+  await expect(dropped).toContainText(
+    "chapters: its captions read like song lyrics"
+  );
+  await page.getByRole("button", { name: "← Model tests" }).click();
+  await expect(page.getByRole("heading", { name: "Runs" })).toBeVisible();
+});
+
+test("a member does not see model tests", async ({ browser, baseURL }) => {
+  const ctx = await contextAs(browser, baseURL, "member");
+  const member = await ctx.newPage();
+  await member.goto(PANE);
+  await expect(
+    member.getByRole("heading", { name: "Settings", level: 1 })
+  ).toBeVisible();
+  await expect(member.getByText("Model tests", { exact: true })).toHaveCount(0);
+  await expect(member.getByText("Compare models")).toHaveCount(0);
+  const api = await member.request.get("/api/model-tests");
+  expect(api.status()).toBe(403);
+  await ctx.close();
+});
