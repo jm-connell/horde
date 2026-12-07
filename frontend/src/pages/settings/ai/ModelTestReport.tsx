@@ -110,7 +110,7 @@ export default function ModelTestReport({
       className={`${button("quiet", "sm")} -ml-2`}
       onClick={onBack}
     >
-      ← Model tests
+      ← Compare models
     </button>
   );
   if (query.isPending) {
@@ -142,7 +142,7 @@ export default function ModelTestReport({
   return (
     <div className="space-y-6">
       {back}
-      <RunHeader run={run} report={report ?? null} />
+      <RunHeader run={run} />
       {report ? (
         <ReportBody
           run={run}
@@ -165,24 +165,15 @@ export default function ModelTestReport({
   );
 }
 
-function RunHeader({ run, report }: { run: ModelTestRun; report: Rec | null }) {
-  const testSet = asRec(report?.test_set);
-  const writer = str(testSet?.writer_model);
+function RunHeader({ run }: { run: ModelTestRun }) {
   return (
     <div className="space-y-1">
       <h2 className="text-base font-semibold text-gray-100">
-        {KIND_LABEL[run.kind]} run
+        {KIND_LABEL[run.kind]}
       </h2>
       <p className="text-xs text-muted">
         {new Date(run.created_at).toLocaleString()} · {runCost(run)}
-        {writer && ` · scored against the test set written by ${writer}`}
       </p>
-      {run.judge_model && (
-        <p className="text-xs text-muted">
-          Ask graded by{" "}
-          <span className="font-mono text-gray-300">{run.judge_model}</span>
-        </p>
-      )}
       {run.error && <p className="text-xs text-danger">{run.error}</p>}
     </div>
   );
@@ -218,11 +209,11 @@ function ReportBody({
         <Section
           key={job}
           title={JOB_INFO[job].label}
-          description={`${JOB_INFO[job].measure} · ${
-            JOB_INFO[job].builtIn
-              ? "on Horde's built-in test set"
-              : "on your test set"
-          }`}
+          description={
+            job === "ask" && run.judge_model
+              ? `${JOB_INFO[job].measure} · Judge: ${run.judge_model}`
+              : `${JOB_INFO[job].measure}${JOB_INFO[job].builtIn ? " · built-in set" : ""}`
+          }
         >
           {job === "categories" ? (
             <Categories
@@ -293,7 +284,7 @@ function Summary({
                   {JOB_INFO[job].label}
                   <span className="block text-xs text-muted">
                     {JOB_INFO[job].measure}
-                    {JOB_INFO[job].builtIn && " · built-in test set"}
+                    {JOB_INFO[job].builtIn && " · built-in"}
                   </span>
                 </span>
                 <span className="text-right">
@@ -306,8 +297,7 @@ function Summary({
               </div>
             ))}
             <p className="text-xs text-muted">
-              Cost of this run{" "}
-              <span className="text-gray-200">{costOf(m)}</span> · time{" "}
+              Cost <span className="text-gray-200">{costOf(m)}</span> · time{" "}
               <span className="text-gray-200">{timeOf(m)}</span>
             </p>
             {setting && (
@@ -341,7 +331,7 @@ function Summary({
                   <span className="text-gray-200">{JOB_INFO[job].label}</span>
                   <span className="block text-xs text-muted">
                     {JOB_INFO[job].measure}
-                    {JOB_INFO[job].builtIn && " · built-in test set"}
+                    {JOB_INFO[job].builtIn && " · built-in"}
                   </span>
                 </th>
                 {models.map((m) => (
@@ -357,7 +347,7 @@ function Summary({
             ))}
             <tr>
               <th scope="row" className="py-2 pr-3 font-normal text-gray-200">
-                Cost of this run
+                Cost
               </th>
               {models.map((m) => (
                 <td key={m} className="py-2 pr-3 text-gray-200">
@@ -473,7 +463,7 @@ function UseModel({
         }
       }}
     >
-      Use this model
+      Use
     </button>
   );
 }
@@ -499,12 +489,12 @@ function JobItems({
     <div className="space-y-2">
       {failed.map(([m, error]) => (
         <p key={m} className="text-xs text-danger">
-          <span className="font-mono">{m}</span> failed this job: {error}
+          <span className="font-mono">{m}</span> failed: {error}
         </p>
       ))}
       {ids.length === 0 ? (
         failed.length === 0 && (
-          <p className="text-sm text-muted">No items were scored.</p>
+          <p className="text-sm text-muted">Nothing scored.</p>
         )
       ) : (
         <div className="ui-panel divide-y divide-ink-800 rounded-lg border border-ink-700 bg-ink-900">
@@ -578,7 +568,7 @@ function ItemRow({
         <div className="space-y-3 px-4 pb-4">
           {key && (
             <div className="rounded-md bg-ink-800/60 px-3 py-2 text-xs text-gray-300">
-              <span className="font-medium text-gray-200">Key: </span>
+              <span className="font-medium text-gray-200">Expected: </span>
               {key}
             </div>
           )}
@@ -647,7 +637,7 @@ function itemKey(job: Job, id: string, kept: Kept): ReactNode {
   if (job === "summary") {
     const facts = kept.videos.get(id)?.facts ?? [];
     return facts.length
-      ? `says ${facts.map((group) => group.join(" or ")).join("; ")}`
+      ? `mentions ${facts.map((group) => group.join(" or ")).join("; ")}`
       : null;
   }
   if (job === "tags") {
@@ -855,7 +845,7 @@ function ItemDetail({
           {job === "help" && rec.linked === false && (
             <p className="text-muted">Did not link the setting.</p>
           )}
-          {job === "ask" && <JudgeSays rec={rec} />}
+          {job === "ask" && <Unsupported rec={rec} />}
           <Missing
             items={
               (job === "ask" &&
@@ -870,24 +860,13 @@ function ItemDetail({
   );
 }
 
-/** The judge's reading of an Ask answer, beside the answer itself. */
-function JudgeSays({ rec }: { rec: Rec }) {
-  if (!("judge" in rec)) return null;
-  const said = askVerdict(rec);
+/** What the judge found an Ask answer claims that the videos do not say
+ *  (its verdict is the row's). */
+function Unsupported({ rec }: { rec: Rec }) {
   const unsupported = strs(asRec(rec.judge)?.unsupported);
+  if (unsupported.length === 0) return null;
   return (
-    <>
-      <p className={TONE[VERDICT_TONE[said]]}>
-        {said === "not graded"
-          ? "The judge could not grade this answer."
-          : `The judge: ${said === "partly" ? "partly right" : said}.`}
-      </p>
-      {unsupported.length > 0 && (
-        <p className="text-danger">
-          Not in the videos: {unsupported.join("; ")}
-        </p>
-      )}
-    </>
+    <p className="text-danger">Not in the videos: {unsupported.join("; ")}</p>
   );
 }
 

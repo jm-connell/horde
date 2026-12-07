@@ -22,7 +22,7 @@ function postJson<T>(url: string, body: unknown, opts?: ReadOptions) {
   });
 }
 
-/** Settings → AI → Model tests (admin only). */
+/** Settings → AI → Compare models (admin only). */
 export const modelTestsApi = {
   /** The test set, what each setting starts from, and the runs, newest first. */
   modelTestsOverview(

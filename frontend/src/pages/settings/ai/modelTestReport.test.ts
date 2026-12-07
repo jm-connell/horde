@@ -43,21 +43,21 @@ describe("model test report", () => {
     expect(headline("tags", undefined)).toEqual({ score: null, extra: "" });
   });
 
-  it("scores Ask by the judge, with the exact wording beside it", () => {
+  it("scores Ask by the judge, saying only when it graded less", () => {
     const answers = { right: 0.25 };
     expect(
       headline("ask", { metrics: { answers, judged: { read: 1, right: 1 } } })
-    ).toEqual({ score: 1, extra: "exact wording 25%" });
+    ).toEqual({ score: 1, extra: "" });
     expect(
       headline("ask", { metrics: { answers, judged: { read: 0.5, right: 1 } } })
-    ).toEqual({ score: 1, extra: "the judge graded 50% · exact wording 25%" });
+    ).toEqual({ score: 1, extra: "judge graded 50%" });
     // A judge that graded nothing leaves the exact check, said as such.
     expect(
       headline("ask", { metrics: { answers, judged: { read: 0, n: 0 } } })
-    ).toEqual({ score: 0.25, extra: "exact wording; the judge graded none" });
+    ).toEqual({ score: 0.25, extra: "judge graded none · exact match" });
     expect(headline("ask", { metrics: { answers } })).toEqual({
       score: 0.25,
-      extra: "exact wording; the judge graded none",
+      extra: "judge graded none · exact match",
     });
   });
 

@@ -60,7 +60,7 @@ export const JOB_INFO: Record<
   },
   ask: {
     label: "Ask",
-    measure: "right answers, by the judge",
+    measure: "right answers",
     builtIn: false,
     items: "questions",
   },
@@ -131,23 +131,19 @@ export function headline(
     case "discovery":
       return { score: path("on_topic"), extra: "" };
     case "ask": {
-      // The judge reads meaning; the exact check needs each key fact in the
-      // key's own words, so it marks right answers wrong. It stays beside.
-      const exact = pct(path("answers", "right"));
+      // The judge reads meaning. The exact check, which needs each key fact
+      // in the key's own words, stands in only when the judge graded none.
       const judged = path("judged", "right");
       if (judged == null) {
         return {
           score: path("answers", "right"),
-          extra: "exact wording; the judge graded none",
+          extra: "judge graded none · exact match",
         };
       }
       const read = path("judged", "read");
       return {
         score: judged,
-        extra:
-          read != null && read < 1
-            ? `the judge graded ${pct(read)} · exact wording ${exact}`
-            : `exact wording ${exact}`,
+        extra: read != null && read < 1 ? `judge graded ${pct(read)}` : "",
       };
     }
     case "help":

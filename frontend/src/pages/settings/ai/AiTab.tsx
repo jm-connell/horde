@@ -13,7 +13,7 @@ const PANES: { id: AiPane; label: string }[] = [
   { id: "providers", label: "Providers" },
   { id: "features", label: "Features" },
   { id: "jobs", label: "Jobs" },
-  { id: "tests", label: "Model tests" },
+  { id: "tests", label: "Compare models" },
 ];
 
 /** The pane is routing (`?pane=`), so the settings page owns it and passes it in. */

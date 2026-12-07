@@ -196,7 +196,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "ai",
     pane: "tests",
     keywords:
-      "model tests test models compare models evaluation evals benchmark test set judge test writer which model best model cost estimate report",
+      "compare models model tests test models evaluation evals benchmark test set judge test writer which model best model recommended cost estimate report basic advanced",
   },
   {
     tab: "ai",

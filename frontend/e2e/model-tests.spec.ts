@@ -1,7 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { contextAs, CSRF_HEADERS, expect, test } from "./fixtures";
 
-/** Settings -> AI -> Model tests over the seeded test set and runs
+/** Settings -> AI -> Compare models over the seeded test set and runs
  * (backend/app/e2e_seed.py `_seed_model_tests`). */
 
 const PANE = "/settings?tab=ai&pane=tests";
@@ -21,7 +21,7 @@ async function openBackgroundReport(page: Page) {
     .getByRole("button", { name: "Open" })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Background run" })
+    page.getByRole("heading", { name: "Background", exact: true })
   ).toBeVisible();
 }
 
@@ -90,7 +90,7 @@ test("the estimate updates when a model is added", async ({ page }) => {
   });
   await openPane(page);
   const background = page.getByTestId("model-test-background");
-  await expect(background).toContainText("about $0.010, up to $0.020");
+  await expect(background).toContainText("$0.010–$0.020");
 
   await background.getByRole("button", { name: "Add model" }).click();
   await background
@@ -104,7 +104,7 @@ test("the estimate updates when a model is added", async ({ page }) => {
   await typed.fill(SECOND);
   await typed.press("Tab");
 
-  await expect(background).toContainText("about $0.020, up to $0.040");
+  await expect(background).toContainText("$0.020–$0.040");
   const last = asked[asked.length - 1];
   expect(last.runs.find((r) => r.setting === "background")?.models).toEqual([
     FIRST,
@@ -135,9 +135,7 @@ test("the pane warns before a test that would mislead", async ({ page }) => {
   );
   await openPane(page);
   const assistant = page.getByTestId("model-test-assistant");
-  const selfJudged = assistant.getByText(
-    "The judge is also one of the models tested"
-  );
+  const selfJudged = assistant.getByText("The judge is also tested here");
   await expect(assistant.getByText("No embedding model is set")).toBeHidden();
   await expect(selfJudged).toBeHidden();
   const judge = assistant.getByRole("textbox", { name: "Judge", exact: true });
@@ -171,7 +169,7 @@ test("the report puts the models side by side", async ({ page }) => {
     .getByTestId("model-test-item")
     .filter({ hasText: "Why Your Sourdough Is Dense" })
     .first();
-  await expect(item).toContainText("Key: says poke test");
+  await expect(item).toContainText("Expected: mentions poke test");
   await expect(item).toContainText("Missing: weak starter");
   await expect(item.getByText(FIRST, { exact: true })).toBeVisible();
   await expect(item.getByText(SECOND, { exact: true })).toBeVisible();
@@ -188,20 +186,21 @@ test("Ask is scored by the judge, not by the key's wording", async ({
     .getByRole("button", { name: "Open" })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Assistant run" })
+    page.getByRole("heading", { name: "Assistant", exact: true })
   ).toBeVisible();
   // The answer is right in other words: the judge says so, the exact check
-  // does not, and the headline is the judge's.
+  // does not, and the headline is the judge's, named on Ask's section.
   const summary = page.getByRole("table");
   await expect(summary).toContainText("100%");
-  await expect(summary).toContainText("exact wording 0%");
+  await expect(
+    page.getByText("right answers · Judge: openai/gpt-6-luna")
+  ).toBeVisible();
 
   const item = page
     .getByTestId("model-test-item")
     .filter({ hasText: "How do you tell if the dough is proofed?" });
   await expect(item).toContainText("right");
   await item.getByRole("button", { expanded: false }).click();
-  await expect(item).toContainText("The judge: right.");
   await expect(item).not.toContainText("Missing:");
 });
 
@@ -246,11 +245,11 @@ test("the test set view lists the dropped reasons", async ({ page }) => {
   await expect(dropped).toContainText(
     "chapters: its captions read like song lyrics"
   );
-  await page.getByRole("button", { name: "← Model tests" }).click();
+  await page.getByRole("button", { name: "← Compare models" }).click();
   await expect(page.getByRole("heading", { name: "Runs" })).toBeVisible();
 });
 
-test("a member does not see model tests", async ({ browser, baseURL }) => {
+test("a member does not see Compare models", async ({ browser, baseURL }) => {
   const ctx = await contextAs(browser, baseURL, "member");
   const member = await ctx.newPage();
   await member.goto(PANE);

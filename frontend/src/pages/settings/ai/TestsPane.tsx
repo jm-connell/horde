@@ -57,7 +57,7 @@ const STATUS_PILL: Record<ModelTestRun["status"], string> = {
   cancelled: "bg-ink-800 text-muted ring-ink-700",
 };
 
-/** Settings → AI → Model tests: the test set, a run per setting, the runs. */
+/** Settings → AI → Compare models: the test set, a run per setting, the runs. */
 export default function TestsPane() {
   const [params, setParams] = useSearchParams();
   const runId = Number(params.get("run")) || null;
@@ -104,12 +104,12 @@ export default function TestsPane() {
   }
   if (view === "test-set") return <TestSetView onBack={back} />;
   if (tests.isPending) {
-    return <p className="text-sm text-muted">Loading model tests…</p>;
+    return <p className="text-sm text-muted">Loading…</p>;
   }
   if (tests.isError || !overview) {
     return (
       <p className="text-sm text-danger">
-        Could not load model tests: {describeError(tests.error)}
+        Could not load: {describeError(tests.error)}
       </p>
     );
   }
@@ -189,7 +189,7 @@ function TestSetSection({
       anchor="ai-model-tests"
       first
       title="Test set"
-      description="A strong model reads the captions of a sample of your library once and writes what each feature should find in them. Every run is scored against it."
+      description="What each feature should find in a sample of your videos, written once by a strong model."
     >
       <div className="max-w-3xl space-y-4">
         {summary ? (
@@ -233,15 +233,13 @@ function TestSetSection({
             </div>
           </div>
         ) : (
-          <p className="text-sm text-muted">
-            No test set yet. Write one first: runs are scored against it.
-          </p>
+          <p className="text-sm text-muted">No test set yet.</p>
         )}
         {showForm && (
           <div className="space-y-3">
             <ModelField
               label="Test writer"
-              tip="A strong model writes the test set once; runs never use it. It is counted in the estimate."
+              tip="Writes the test set once. Tests never use it."
               value={writer}
               models={models}
               placeholder="e.g. openai/gpt-6.1-terra"
@@ -264,7 +262,7 @@ function TestSetSection({
               />
             </label>
             <p className="text-xs text-muted">
-              Sends the captions of up to {sample} sampled videos to {host}.
+              Sends the captions of up to {sample} videos to {host}.
               {estimate.data ? (
                 <>
                   {" "}
@@ -272,7 +270,6 @@ function TestSetSection({
                   <span className="text-gray-200">
                     {costRange(estimate.data.lines)}
                   </span>
-                  .
                 </>
               ) : null}
             </p>
@@ -357,8 +354,8 @@ function RunSection({
   return (
     <Section
       anchor="ai-model-test-runs"
-      title="Compare models"
-      description="Test up to four models for a setting on your test set. Each setting gets its own report: its score per job, cost and time, and every answer side by side."
+      title="Models"
+      description="Up to four per setting."
     >
       <div className="max-w-3xl space-y-4">
         {SETTINGS.map((setting) => {
@@ -383,15 +380,14 @@ function RunSection({
               {setting === "assistant" &&
                 !defaults.settings.embedding.current && (
                   <p className="text-xs text-warning">
-                    No embedding model is set, so Ask and categories are left
-                    out: only the questions about Horde run.
+                    No embedding model is set: Ask and categories are skipped.
                   </p>
                 )}
               {models[setting].map((value, index) => (
                 <div key={index} className="relative max-w-xl">
                   <ModelField
                     label={`${title} model ${index + 1}`}
-                    tip="A model to compare. Up to four per run."
+                    tip="Up to four per setting."
                     value={value}
                     models={list}
                     pinRecommended
@@ -416,7 +412,7 @@ function RunSection({
               {setting === "assistant" && (
                 <ModelField
                   label="Judge"
-                  tip="Grades each Ask answer against the test set's key. Counted in the estimate."
+                  tip="Grades the Ask answers."
                   value={judge}
                   models={chatModels}
                   placeholder="e.g. openai/gpt-6-luna"
@@ -427,8 +423,7 @@ function RunSection({
                 Boolean(defaults.settings.embedding.current) &&
                 judgesItself(judge, defaults.judge, chosen(setting)) && (
                   <p className="text-xs text-warning">
-                    The judge is also one of the models tested, so it grades its
-                    own answers. A different judge compares them more fairly.
+                    The judge is also tested here, so it grades its own answers.
                   </p>
                 )}
               <div className="flex flex-wrap gap-2">
@@ -573,7 +568,7 @@ function RunsSection({
   const onDelete = async (run: ModelTestRun) => {
     const ok = await confirm({
       title: `Delete this ${KIND_LABEL[run.kind].toLowerCase()} ${run.kind === "test_set" ? "job" : "report"}?`,
-      body: "Its report and its record go; the test set stays.",
+      body: "The test set stays.",
       confirmLabel: "Delete",
       danger: true,
     });
@@ -586,7 +581,7 @@ function RunsSection({
   };
 
   return (
-    <Section title="Runs" description="Newest first. Open one for its report.">
+    <Section title="Runs">
       {runs.length === 0 ? (
         <p className="text-sm text-muted">No runs yet.</p>
       ) : (

@@ -4,7 +4,7 @@ import { resolveAiPaneParam } from "../search";
 import type { AiPane } from "../types";
 
 /**
- * Which AI pane (Providers / Features / Jobs / Model tests) is showing. The settings page
+ * Which AI pane (Providers / Features / Jobs / Compare models) is showing. The settings page
  * holds this, so it survives switching to another tab and back.
  */
 export function useAiPaneState() {

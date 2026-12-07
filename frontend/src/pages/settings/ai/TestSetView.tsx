@@ -15,7 +15,7 @@ export default function TestSetView({ onBack }: { onBack: () => void }) {
       className={`${button("quiet", "sm")} -ml-2`}
       onClick={onBack}
     >
-      ← Model tests
+      ← Compare models
     </button>
   );
   if (query.isPending) {
@@ -46,14 +46,13 @@ export default function TestSetView({ onBack }: { onBack: () => void }) {
           {set.videos} videos · written{" "}
           {new Date(set.written_at).toLocaleDateString()} by{" "}
           <span className="font-mono text-gray-300">{set.writer_model}</span> ·{" "}
-          {formatUsdCost(set.cost_usd) || "$0"}. Each run is scored against
-          these keys; Regenerate writes a new set from a new sample.
+          {formatUsdCost(set.cost_usd) || "$0"}
         </p>
       </div>
       <Section
         first
         title="Videos"
-        description="What each feature should find in each sampled video."
+        description="What each feature should find."
       >
         <div className="space-y-3">
           {set.items.map((video) => (
@@ -64,7 +63,7 @@ export default function TestSetView({ onBack }: { onBack: () => void }) {
       {set.dropped_videos.length > 0 && (
         <Section
           title="Dropped"
-          description="Keys the checks left out, because the captions could not back them."
+          description="Left out: the captions do not back them."
         >
           <ul
             data-testid="test-set-dropped"
