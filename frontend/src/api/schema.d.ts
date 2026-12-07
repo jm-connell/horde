@@ -2473,6 +2473,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/model-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The test set, what each setting would start from, and the runs, newest
+         *     first.
+         */
+        get: operations["overview_api_model_tests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Cost
+         * @description What the jobs chosen would cost. Changes nothing.
+         */
+        post: operations["estimate_cost_api_model_tests_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Runs
+         * @description Queue one run per setting chosen, in the order given.
+         */
+        post: operations["start_runs_api_model_tests_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Report
+         * @description A run and, once it is done, its report.
+         */
+        get: operations["run_report_api_model_tests_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Run
+         * @description Delete a job and its report. A running one must be cancelled first.
+         */
+        delete: operations["delete_run_api_model_tests_runs__run_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Run
+         * @description Cancel a queued or running job; a finished one is left as it is.
+         */
+        post: operations["cancel_run_api_model_tests_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests/test-set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Test Set
+         * @description The test set by video, with every key.
+         */
+        get: operations["test_set_api_model_tests_test_set_get"];
+        put?: never;
+        /**
+         * Write Test Set
+         * @description Queue writing a new test set; the current one stays until it is done.
+         */
+        post: operations["write_test_set_api_model_tests_test_set_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -7100,6 +7229,48 @@ export interface components {
              */
             request_id?: string | null;
         };
+        /** EstimateLineRead */
+        EstimateLineRead: {
+            /** High Usd */
+            high_usd?: number | null;
+            /** Low Usd */
+            low_usd?: number | null;
+            /** Model */
+            model: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "tested" | "judge" | "writer";
+            /**
+             * Setting
+             * @enum {string}
+             */
+            setting: "test_set" | "embedding" | "background" | "assistant";
+        };
+        /**
+         * EstimateRead
+         * @description The priced lines added up; a range because a model that reasons
+         *     writes more than it shows.
+         */
+        EstimateRead: {
+            /** High Usd */
+            high_usd: number;
+            /** Lines */
+            lines: components["schemas"]["EstimateLineRead"][];
+            /** Low Usd */
+            low_usd: number;
+        };
+        /** EstimateRequest */
+        EstimateRequest: {
+            /** Judge Model */
+            judge_model?: string | null;
+            /** Runs */
+            runs?: components["schemas"]["RunChoice"][];
+            write?: components["schemas"]["WriteTestSetRequest"] | null;
+        };
         /** ExtractFailure */
         ExtractFailure: {
             /** At */
@@ -7975,6 +8146,113 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /** ModelTestDefaults */
+        ModelTestDefaults: {
+            /** Judge */
+            judge: string;
+            /** Settings */
+            settings: {
+                [key: string]: components["schemas"]["ModelTestSettingModels"];
+            };
+            /** Writer */
+            writer: string;
+        };
+        /**
+         * ModelTestKind
+         * @enum {string}
+         */
+        ModelTestKind: "test_set" | "embedding" | "background" | "assistant";
+        /** ModelTestReport */
+        ModelTestReport: {
+            /** Report */
+            report?: {
+                [key: string]: unknown;
+            } | null;
+            run: components["schemas"]["ModelTestRunRead"];
+        };
+        /**
+         * ModelTestRunPage
+         * @description Newest first. Pass ``next_cursor`` back as ``cursor``.
+         */
+        ModelTestRunPage: {
+            /** Items */
+            items: components["schemas"]["ModelTestRunRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * ModelTestRunRead
+         * @description A model-test job: writing the test set, or testing models for one
+         *     setting. ``progress_*`` follow the job while it runs; ``cost_usd`` is what
+         *     the provider reported so far, beside the estimate made when it started.
+         */
+        ModelTestRunRead: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error?: string | null;
+            /** Estimate High Usd */
+            estimate_high_usd?: number | null;
+            /** Estimate Low Usd */
+            estimate_low_usd?: number | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Id */
+            id: number;
+            /** Judge Model */
+            judge_model?: string | null;
+            kind: components["schemas"]["ModelTestKind"];
+            /** Models */
+            models: string[];
+            /**
+             * Progress Done
+             * @default 0
+             */
+            progress_done: number;
+            /**
+             * Progress Step
+             * @default
+             */
+            progress_step: string;
+            /**
+             * Progress Total
+             * @default 0
+             */
+            progress_total: number;
+            /** Sample Size */
+            sample_size?: number | null;
+            /** Started At */
+            started_at?: string | null;
+            status: components["schemas"]["ModelTestStatus"];
+            /** Writer Model */
+            writer_model?: string | null;
+        };
+        /** ModelTestSettingModels */
+        ModelTestSettingModels: {
+            /** Current */
+            current: string;
+            /** Recommended */
+            recommended: string;
+        };
+        /**
+         * ModelTestStatus
+         * @enum {string}
+         */
+        ModelTestStatus: "queued" | "running" | "done" | "failed" | "cancelled";
+        /** ModelTestsOverview */
+        ModelTestsOverview: {
+            defaults: components["schemas"]["ModelTestDefaults"];
+            runs: components["schemas"]["ModelTestRunPage"];
+            test_set?: components["schemas"]["TestSetSummary"] | null;
         };
         /**
          * NextPartRead
@@ -8991,6 +9269,16 @@ export interface components {
             /** Views */
             views: number;
         };
+        /** RunChoice */
+        RunChoice: {
+            /** Models */
+            models: string[];
+            /**
+             * Setting
+             * @enum {string}
+             */
+            setting: "embedding" | "background" | "assistant";
+        };
         /** ScanResult */
         ScanResult: {
             /** Added */
@@ -9190,6 +9478,13 @@ export interface components {
             tile_height: number;
             /** Tile Width */
             tile_width: number;
+        };
+        /** StartRunsRequest */
+        StartRunsRequest: {
+            /** Judge Model */
+            judge_model?: string | null;
+            /** Runs */
+            runs: components["schemas"]["RunChoice"][];
         };
         /** StorageStats */
         StorageStats: {
@@ -9699,6 +9994,92 @@ export interface components {
             channel_name?: string | null;
             /** Channel Url */
             channel_url: string;
+        };
+        /** TestSetDropped */
+        TestSetDropped: {
+            /** Reason */
+            reason: string;
+            /** Title */
+            title: string;
+            /** Video */
+            video: string;
+        };
+        /** TestSetPart */
+        TestSetPart: {
+            /** About */
+            about: string[];
+            /** At */
+            at: string;
+        };
+        /** TestSetQuestion */
+        TestSetQuestion: {
+            /** Facts */
+            facts: string[];
+            /** Q */
+            q: string;
+            /** Reference */
+            reference: string;
+        };
+        /** TestSetRead */
+        TestSetRead: {
+            /** Cost Usd */
+            cost_usd: number;
+            /** Dropped */
+            dropped: number;
+            /** Dropped Videos */
+            dropped_videos: components["schemas"]["TestSetDropped"][];
+            /** Items */
+            items: components["schemas"]["TestSetVideo"][];
+            /** Videos */
+            videos: number;
+            /** Writer Model */
+            writer_model: string;
+            /** Written At */
+            written_at: string;
+        };
+        /** TestSetSearch */
+        TestSetSearch: {
+            /** Kind */
+            kind: string;
+            /** Q */
+            q: string;
+        };
+        /** TestSetSummary */
+        TestSetSummary: {
+            /** Cost Usd */
+            cost_usd: number;
+            /** Dropped */
+            dropped: number;
+            /** Videos */
+            videos: number;
+            /** Writer Model */
+            writer_model: string;
+            /** Written At */
+            written_at: string;
+        };
+        /**
+         * TestSetVideo
+         * @description One video's keys: what its summary must say (each group's wordings are
+         *     alternatives), the subjects its tags must cover, where its chapters begin,
+         *     the searches that must find it and the questions it answers.
+         */
+        TestSetVideo: {
+            /** Channel */
+            channel: string;
+            /** Facts */
+            facts: string[][];
+            /** Id */
+            id: string;
+            /** Parts */
+            parts: components["schemas"]["TestSetPart"][];
+            /** Questions */
+            questions: components["schemas"]["TestSetQuestion"][];
+            /** Searches */
+            searches: components["schemas"]["TestSetSearch"][];
+            /** Title */
+            title: string;
+            /** Topics */
+            topics: string[][];
         };
         /** ThumbnailCandidate */
         ThumbnailCandidate: {
@@ -10460,6 +10841,16 @@ export interface components {
              * @description When the position was reached, for a save sent late (queued on a device while the server was unreachable). It is applied only if the account has saved nothing newer since, from any device. Omitted: the position is current.
              */
             watched_at?: string | null;
+        };
+        /** WriteTestSetRequest */
+        WriteTestSetRequest: {
+            /**
+             * Sample Size
+             * @default 30
+             */
+            sample_size: number;
+            /** Writer Model */
+            writer_model: string;
         };
     };
     responses: never;
@@ -16337,6 +16728,329 @@ export interface operations {
                 };
                 content: {
                     "text/plain": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    overview_api_model_tests_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestsOverview"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    estimate_cost_api_model_tests_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_runs_api_model_tests_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRunsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestRunPage"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_report_api_model_tests_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestReport"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_run_api_model_tests_runs__run_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_run_api_model_tests_runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestRunRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    test_set_api_model_tests_test_set_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestSetRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    write_test_set_api_model_tests_test_set_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteTestSetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestRunRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
