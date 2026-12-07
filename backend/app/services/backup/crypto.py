@@ -87,6 +87,12 @@ class EncryptionInfo:
                 raise ValueError("bad scrypt n")
             if not (1 <= info.r <= _MAX_R and 1 <= info.p <= _MAX_P):
                 raise ValueError("bad scrypt r or p")
+            # OpenSSL's scrypt refuses (hashlib raises) n >= 2**(16r), and
+            # anything that would allocate more than maxmem.
+            if info.n >= 1 << (16 * info.r):
+                raise ValueError("scrypt n too large for r")
+            if 128 * info.r * (info.n + info.p + 2) > _MAXMEM:
+                raise ValueError("scrypt would need too much memory")
             if not _MIN_CHUNK <= info.chunk_size <= _MAX_CHUNK:
                 raise ValueError("bad chunk size")
             if len(_b64(info.salt)) < 16 or len(_b64(info.nonce_prefix)) != 4:

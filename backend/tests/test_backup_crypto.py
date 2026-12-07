@@ -116,6 +116,16 @@ def test_hostile_kdf_parameters_are_refused():
     assert EncryptionInfo.from_dict(json.loads(json.dumps(info))).to_dict() == info
 
 
+def test_kdf_parameters_scrypt_cannot_run_are_refused():
+    """Each value in range, together past scrypt's memory limit: hashlib would
+    raise a bare ValueError (a 500) instead of "damaged"."""
+    info = new_info().to_dict()
+
+    for bad in ({"n": 2**20, "r": 32}, {"n": 2**17, "r": 8}, {"n": 2**18, "r": 1}):
+        with pytest.raises(BackupInvalid):
+            EncryptionInfo.from_dict({**info, **bad})
+
+
 def test_encrypted_archive_hides_the_data_but_not_the_manifest(init_db, add_video):
     add_video()
     (init_db["data"] / "secret_key").write_bytes(b"K" * 32)
