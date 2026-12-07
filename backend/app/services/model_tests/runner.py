@@ -16,9 +16,11 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import update
 from sqlmodel import Session, col, select
 
 from ...context import AppContext, current, get_engine
+from ...database import rowcount
 from ...models import ModelTestKind, ModelTestRun, ModelTestStatus, require_id, utcnow
 from .. import app_settings
 from ..ai import cost_ledger, provider
@@ -145,12 +147,20 @@ def cancel(session: Session, run_id: int) -> ModelTestRun:
     row = session.get(ModelTestRun, run_id)
     if row is None:
         raise LookupError(run_id)
-    if row.status in (ModelTestStatus.queued, ModelTestStatus.running):
-        row.status = ModelTestStatus.cancelled
-        row.finished_at = utcnow()
-        session.add(row)
-        session.commit()
-        session.refresh(row)
+    # In one statement: the worker may be taking the job or ending it now.
+    cancelled = session.execute(
+        update(ModelTestRun)
+        .where(
+            col(ModelTestRun.id) == run_id,
+            col(ModelTestRun.status).in_(
+                (ModelTestStatus.queued, ModelTestStatus.running)
+            ),
+        )
+        .values(status=ModelTestStatus.cancelled, finished_at=utcnow())
+    )
+    session.commit()
+    session.refresh(row)
+    if rowcount(cancelled):
         _kill(current().model_tests, run_id)
     return row
 
@@ -166,6 +176,36 @@ def _update(run_id: int, **fields: Any) -> ModelTestRun | None:
         session.commit()
         session.refresh(row)
         return row
+
+
+def _claim(run_id: int) -> bool:
+    """Mark the queued job ``run_id`` running; False when it was cancelled or
+    deleted since the queue was read."""
+    with Session(get_engine()) as session:
+        taken = session.execute(
+            update(ModelTestRun)
+            .where(
+                col(ModelTestRun.id) == run_id,
+                col(ModelTestRun.status) == ModelTestStatus.queued,
+            )
+            .values(status=ModelTestStatus.running, started_at=utcnow())
+        )
+        session.commit()
+        return rowcount(taken) == 1
+
+
+def _finish(run_id: int, status: ModelTestStatus, error: str | None = None) -> None:
+    """End the running job ``run_id``; one cancelled meanwhile stays so."""
+    with Session(get_engine()) as session:
+        session.execute(
+            update(ModelTestRun)
+            .where(
+                col(ModelTestRun.id) == run_id,
+                col(ModelTestRun.status) == ModelTestStatus.running,
+            )
+            .values(status=status, error=error, finished_at=utcnow())
+        )
+        session.commit()
 
 
 def _spend(run_id: int, event: dict[str, Any]) -> None:
@@ -244,10 +284,15 @@ def _child_env() -> dict[str, str]:
     return env
 
 
+def _old_test_set() -> Path:
+    target = store.test_set_dir()
+    return target.with_name(target.name + ".old")
+
+
 def _swap_in(written: Path) -> None:
     """Put a new test set in place of the old one, which stays until then."""
     target = store.test_set_dir()
-    old = target.with_name(target.name + ".old")
+    old = _old_test_set()
     shutil.rmtree(old, ignore_errors=True)
     if target.exists():
         target.rename(old)
@@ -284,11 +329,13 @@ def _run_child(ctx: AppContext, run_id: int, verb: str, spec: Path, job: Path) -
         with runtime.lock:
             runtime.child = child
             runtime.running_id = run_id
+            # A stop sets this before it looks for the child to kill.
+            stopped = runtime.stopping.is_set()
         try:
-            # Cancelled before the child was there to kill.
+            # Cancelled or stopped before the child was there to kill.
             with Session(get_engine()) as session:
                 row = session.get(ModelTestRun, run_id)
-                if row is None or row.status == ModelTestStatus.cancelled:
+                if stopped or row is None or row.status == ModelTestStatus.cancelled:
                     child.kill()
             for line in child.stdout or ():
                 try:
@@ -325,41 +372,40 @@ def _run_child(ctx: AppContext, run_id: int, verb: str, spec: Path, job: Path) -
         if row is None or row.status == ModelTestStatus.cancelled:
             return
         kind = row.kind
-    if runtime.stopping.is_set():
-        _update(
-            run_id,
-            status=ModelTestStatus.failed,
-            error=INTERRUPTED,
-            finished_at=utcnow(),
-        )
-        return
+    # A child that finished has done all its work, even if a stop came since.
     if done and code == 0:
         if kind == ModelTestKind.test_set:
             _swap_in(job / "test-set")
-        _update(run_id, status=ModelTestStatus.done, error=None, finished_at=utcnow())
+        _finish(run_id, ModelTestStatus.done)
+        return
+    if runtime.stopping.is_set():
+        _finish(run_id, ModelTestStatus.failed, INTERRUPTED)
         return
     error = (
         detail or _tail(job / "stderr.log") or f"The test stopped (exit code {code})"
     )
-    _update(run_id, status=ModelTestStatus.failed, error=error, finished_at=utcnow())
+    _finish(run_id, ModelTestStatus.failed, error)
 
 
 def run_next(ctx: AppContext) -> bool:
-    """Run the oldest queued job to its end. False when none is queued."""
+    """Run the oldest queued job to its end. False when none is queued (or
+    the server is stopping: the job waits for the restart)."""
+    if ctx.model_tests.stopping.is_set():
+        return False
     with Session(ctx.engine) as session:
-        row = session.exec(
-            select(ModelTestRun)
+        run_id = session.exec(
+            select(ModelTestRun.id)
             .where(ModelTestRun.status == ModelTestStatus.queued)
             .order_by(col(ModelTestRun.created_at), col(ModelTestRun.id))
         ).first()
-        if row is None:
-            return False
-        row.status = ModelTestStatus.running
-        row.started_at = utcnow()
-        session.add(row)
-        session.commit()
-        session.refresh(row)
-        run_id = require_id(row)
+    if run_id is None:
+        return False
+    if not _claim(run_id):
+        return True  # cancelled or deleted since: look again
+    with Session(ctx.engine) as session:
+        row = session.get(ModelTestRun, run_id)
+        if row is None:  # the API deletes no running job; for the types
+            return True
         job = store.job_dir(run_id)
         try:
             # The hard budget is checked when a job is queued and again
@@ -373,13 +419,12 @@ def run_next(ctx: AppContext) -> bool:
         except Exception as exc:
             if not isinstance(exc, _Refused):
                 logger.warning("Model test %s could not start", run_id, exc_info=True)
-            _update(
+            _finish(
                 run_id,
-                status=ModelTestStatus.failed,
-                error=str(exc)
+                ModelTestStatus.failed,
+                str(exc)
                 if isinstance(exc, _Refused)
                 else f"The test could not start: {exc}",
-                finished_at=utcnow(),
             )
             shutil.rmtree(job, ignore_errors=True)
             return True
@@ -387,12 +432,7 @@ def run_next(ctx: AppContext) -> bool:
         _run_child(ctx, run_id, verb, spec, job)
     except Exception as exc:
         logger.warning("Model test %s could not run", run_id, exc_info=True)
-        _update(
-            run_id,
-            status=ModelTestStatus.failed,
-            error=f"The test could not run: {exc}",
-            finished_at=utcnow(),
-        )
+        _finish(run_id, ModelTestStatus.failed, f"The test could not run: {exc}")
     finally:
         shutil.rmtree(job, ignore_errors=True)
     return True
@@ -412,6 +452,14 @@ def recover_model_tests() -> None:
             session.add(row)
         session.commit()
     shutil.rmtree(store.root() / "jobs", ignore_errors=True)
+    # A crash in the middle of ``_swap_in``: the old test set stands until the
+    # new one is in place.
+    old = _old_test_set()
+    if old.exists():
+        if store.test_set_dir().exists():
+            shutil.rmtree(old, ignore_errors=True)
+        else:
+            old.rename(store.test_set_dir())
     if rows:
         logger.info("Model tests: %d job(s) interrupted by the restart", len(rows))
 

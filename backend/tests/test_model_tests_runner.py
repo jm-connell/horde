@@ -21,6 +21,7 @@ from app.models import ModelTestKind, ModelTestRun, ModelTestStatus, OpenRouterU
 from app.services import app_settings
 from app.services.model_tests import runner, sample, store
 from evals.library import spec as spec_mod
+from tests.sql_race import after_first_read
 
 FAKE_CHILD = textwrap.dedent(
     """
@@ -224,6 +225,132 @@ def test_cancel_takes_a_queued_job_off_the_queue(ctx: Any, session: Session) -> 
     run_id = _run(session)
     assert runner.cancel(session, run_id).status == ModelTestStatus.cancelled
     assert runner.run_next(ctx) is False
+
+
+def test_a_cancel_as_the_worker_takes_the_job_holds(ctx: Any, session: Session) -> None:
+    # The cancel lands between the worker's read of the queue and its claim:
+    # the job must stay cancelled and its child never start.
+    _test_set()
+    run_id = _run(session)
+
+    def cancel() -> None:
+        with Session(ctx.engine) as other:
+            runner.cancel(other, run_id)
+
+    with after_first_read(ctx.engine, "model_test_runs", cancel):
+        runner.run_next(ctx)
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.cancelled
+    assert row.started_at is None
+    assert store.read_report(run_id) is None
+    assert runner.run_next(ctx) is False
+
+
+def test_a_job_deleted_as_the_worker_takes_it_is_passed_over(
+    ctx: Any, session: Session
+) -> None:
+    _test_set()
+    gone, kept = runner.queue_runs(
+        session,
+        [
+            (ModelTestKind.embedding, ["e1"], None),
+            (ModelTestKind.background, ["m1"], None),
+        ],
+        judge=None,
+    )
+    assert gone.id is not None and kept.id is not None
+    gone_id = gone.id
+
+    def delete() -> None:
+        with Session(ctx.engine) as other:
+            found = other.get(ModelTestRun, gone_id)
+            assert found is not None
+            other.delete(found)
+            other.commit()
+
+    with after_first_read(ctx.engine, "model_test_runs", delete):
+        runner.run_next(ctx)
+    runner.run_next(ctx)
+    assert _row(session, kept.id).status == ModelTestStatus.done
+    assert runner.run_next(ctx) is False
+
+
+def test_a_stopping_worker_takes_no_new_job(ctx: Any, session: Session) -> None:
+    # A queued job waits for the restart rather than start only to be cut off.
+    _test_set()
+    run_id = _run(session)
+    ctx.model_tests.stopping.set()
+    assert runner.run_next(ctx) is False
+    assert _row(session, run_id).status == ModelTestStatus.queued
+
+
+def test_a_stop_while_the_job_prepares_kills_its_child(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The server stops while the spec is written: no child is there to kill
+    # yet, and the one started next must not run on after the server.
+    _test_set()
+    monkeypatch.setenv("FAKE_PLAN", "sleep")
+    run_id = _run(session)
+    prepare = runner._prepare
+
+    def stopped_meanwhile(*args: Any) -> Any:
+        ctx.model_tests.stopping.set()
+        runner._kill(ctx.model_tests)
+        return prepare(*args)
+
+    monkeypatch.setattr(runner, "_prepare", stopped_meanwhile)
+    worker = threading.Thread(target=runner.run_next, args=(ctx,))
+    worker.start()
+    try:
+        worker.join(10)
+        assert not worker.is_alive(), "the child ran on after the stop"
+    finally:
+        if ctx.model_tests.child is not None:
+            ctx.model_tests.child.kill()
+        worker.join(70)
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.failed
+    assert row.error == "Interrupted by a restart"
+
+
+def test_a_job_that_finishes_as_the_server_stops_is_kept(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The child has written its report and said "done" when the stop comes:
+    # the run is complete and paid for, so it is not thrown away.
+    _test_set()
+    run_id = _run(session)
+    spend = runner._spend
+
+    def stop_after(*args: Any) -> None:
+        spend(*args)
+        ctx.model_tests.stopping.set()
+
+    monkeypatch.setattr(runner, "_spend", stop_after)
+    runner.run_next(ctx)
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.done
+    assert row.error is None
+    assert store.read_report(run_id) is not None
+
+
+def test_recover_puts_back_a_test_set_cut_off_mid_swap(ctx: Any) -> None:
+    # A crash between moving the old test set aside and moving the new one
+    # in: the old one is the test set again.
+    _test_set({"writer_model": "old"})
+    target = store.test_set_dir()
+    target.rename(target.with_name("test-set.old"))
+    runner.recover_model_tests()
+    assert store.read_about() == {"writer_model": "old"}
+    assert not target.with_name("test-set.old").exists()
+    # A crash after the new one was in place: the old one only goes.
+    old = target.with_name("test-set.old")
+    old.mkdir()
+    (old / "about.json").write_text('{"writer_model": "older"}')
+    runner.recover_model_tests()
+    assert store.read_about() == {"writer_model": "old"}
+    assert not old.exists()
 
 
 def test_recover_marks_running_as_failed(ctx: Any, session: Session) -> None:

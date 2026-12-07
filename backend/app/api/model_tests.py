@@ -8,10 +8,12 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import delete
 from sqlmodel import Session, col, select
 
 from ..auth import require_admin
 from ..context import AppContext, get_ctx, get_session
+from ..database import rowcount
 from ..errors import CodedHTTPException
 from ..models import ModelTestKind, ModelTestRun, ModelTestStatus, as_utc, require_id
 from ..schemas import (
@@ -313,11 +315,17 @@ def cancel_run(
 @router.delete("/runs/{run_id}", status_code=204)
 def delete_run(run_id: int, session: Session = Depends(get_session)) -> None:
     """Delete a job and its report. A running one must be cancelled first."""
-    row = _row_or_404(session, run_id)
-    if row.status == ModelTestStatus.running:
+    _row_or_404(session, run_id)
+    # In one statement: the worker may be taking the job now.
+    removed = session.execute(
+        delete(ModelTestRun).where(
+            col(ModelTestRun.id) == run_id,
+            col(ModelTestRun.status) != ModelTestStatus.running,
+        )
+    )
+    session.commit()
+    if not rowcount(removed):
         raise CodedHTTPException(
             409, "Cancel the test before deleting it", "model_tests_running"
         )
-    session.delete(row)
-    session.commit()
     store.report_path(run_id).unlink(missing_ok=True)

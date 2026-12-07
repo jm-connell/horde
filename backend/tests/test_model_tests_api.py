@@ -16,6 +16,7 @@ from app.services import app_settings
 from app.services.model_tests import choices, estimate, store
 from evals import judge as eval_judge
 from evals.library import writer as eval_writer
+from tests.sql_race import after_first_read
 
 OPENROUTER = "https://openrouter.ai/api/v1"
 BACKGROUND = {"setting": "background", "models": ["m/one"]}
@@ -378,6 +379,31 @@ def test_delete_running_is_refused_and_done_is_removed_with_its_file(
     response = client.delete(f"/api/model-tests/runs/{done}")
     assert response.status_code == 404
     assert response.json()["code"] == "model_test_not_found"
+
+
+def test_a_job_the_worker_takes_as_it_is_deleted_is_kept(
+    client: Any, session: Session, openrouter: None, init_db: Any
+) -> None:
+    # The worker starts the job between the route's read and its delete: a
+    # running job must not lose its row (nothing could cancel its child).
+    row = ModelTestRun(kind=ModelTestKind.embedding, models='["e1"]')
+    session.add(row)
+    session.commit()
+    run_id = row.id
+
+    def started() -> None:
+        with Session(init_db["engine"]) as other:
+            taken = other.get(ModelTestRun, run_id)
+            assert taken is not None
+            taken.status = ModelTestStatus.running
+            other.add(taken)
+            other.commit()
+
+    with after_first_read(init_db["engine"], "model_test_runs", started):
+        response = client.delete(f"/api/model-tests/runs/{run_id}")
+    assert response.status_code == 409
+    assert response.json()["code"] == "model_tests_running"
+    assert [r.id for r in _runs(session)] == [run_id]
 
 
 def test_report_of_a_done_run(client: Any, session: Session, openrouter: None) -> None:
