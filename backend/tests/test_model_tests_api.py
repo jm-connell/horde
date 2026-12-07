@@ -293,12 +293,42 @@ def test_estimate_prices_from_the_catalog(
     assert body["high_usd"] >= body["low_usd"]
 
 
+@pytest.mark.parametrize(
+    ("embed_model", "roles"), [("", ["tested"]), ("e/mbed", ["tested", "judge"])]
+)
+def test_the_assistant_estimate_follows_the_embedding_model(
+    client: Any, serve_ai: Any, embed_model: str, roles: list[str]
+) -> None:
+    serve_ai(_catalog)
+    app_settings.save(
+        {
+            "ai": {
+                "base_url": OPENROUTER,
+                "api_key": "sk-chat",
+                "embed_model": embed_model,
+            }
+        }
+    )
+    _test_set()
+    response = client.post(
+        "/api/model-tests/estimate",
+        json={
+            "runs": [{"setting": "assistant", "models": ["m/one"]}],
+            "judge_model": "m/one",
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert [line["role"] for line in response.json()["lines"]] == roles
+
+
 def test_a_model_the_provider_does_not_list_is_refused(
     client: Any, session: Session, openrouter: None, serve_ai: Any, add_video: Any
 ) -> None:
     # OpenRouter answers an unknown model with a 400, which reads as the
     # model's own refusal: the run would end "done" with every score at 0.
     serve_ai(_catalog)
+    # The judge grades Ask, which runs only with an embedding model.
+    app_settings.save({"ai": {"embed_model": "e/mbed"}})
     _test_set()
     _captioned(add_video, words=400)
     refused = [

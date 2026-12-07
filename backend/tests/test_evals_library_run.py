@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -346,3 +347,17 @@ def test_a_separate_embedding_endpoint_gets_its_own_key(
     run.run_tests(spec, lambda _: None)
     assert set(sent["https://embed.test/v1"]) == {"Bearer sk-embed"}
     assert "Bearer sk-chat" not in sent.get("https://embed.test/v1", [])
+
+
+def test_without_an_embedding_model_ask_and_categories_are_skipped(
+    tmp_path: Path,
+) -> None:
+    # Ask finds its passages, and categories file videos, with the embedding
+    # model: with none set, they would only fail.
+    spec = replace(_spec(tmp_path, "assistant", ("a1",)), embed_model="")
+    report = run.run_tests(spec, lambda _: None, live=_provider([]))
+    results = report["results"]["a1"]
+    skipped = {"skipped": "No embedding model is set (Settings → AI)."}
+    assert results["ask"] == skipped
+    assert results["categories"] == skipped
+    assert "skipped" not in results["help"]

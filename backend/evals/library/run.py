@@ -39,6 +39,11 @@ SETTING_TASKS: dict[str, tuple[tuple[str, str], ...]] = {
     "assistant": (("ask", "library"), ("help", "builtin"), ("categories", "builtin")),
 }
 
+#: The jobs that need the embedding model: Ask finds its passages with it,
+#: and categories file videos with it.
+NEEDS_EMBEDDINGS = frozenset({"ask", "categories"})
+NO_EMBEDDINGS = "No embedding model is set (Settings → AI)."
+
 #: A test-set job's keys, as the test set's ``about.json`` counts them.
 _KEY_NAMES = {
     "search": "search",
@@ -129,6 +134,8 @@ def run_tests(
                     results[model][kind] = {
                         "skipped": f"The test set has no {_KEY_NAMES[kind]} keys."
                     }
+                elif kind in NEEDS_EMBEDDINGS and not spec.embed_model:
+                    results[model][kind] = {"skipped": NO_EMBEDDINGS}
                 else:
                     # A deck per job: a provider failure stays with the deck
                     # it happened on, not the jobs after it.

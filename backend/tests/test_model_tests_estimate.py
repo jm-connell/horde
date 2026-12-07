@@ -66,6 +66,17 @@ def test_judge_is_counted_once_for_assistant_runs() -> None:
     assert two.low_usd == pytest.approx(sum(line.low_usd or 0 for line in two.lines))
 
 
+def test_without_embeddings_the_assistant_costs_its_horde_questions_only() -> None:
+    # Ask and categories are skipped without an embedding model, and the
+    # judge grades Ask's answers only.
+    full = estimate.estimate_run("assistant", ["a"], COUNTS, PRICED, judge="judge")
+    bare = estimate.estimate_run(
+        "assistant", ["a"], COUNTS, PRICED, judge="judge", embeddings=False
+    )
+    assert [line.role for line in bare.lines] == ["tested"]
+    assert 0 < (bare.low_usd or 0) < (_line(full, "a").low_usd or 0)
+
+
 def test_a_judge_is_only_for_assistant_runs() -> None:
     run = estimate.estimate_run("background", ["a"], COUNTS, PRICED, judge="judge")
     assert [line.role for line in run.lines] == ["tested"]

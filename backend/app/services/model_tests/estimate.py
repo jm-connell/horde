@@ -177,8 +177,11 @@ def _builtin(job: str) -> _Tokens:
     return _Tokens(sent, received)
 
 
-def _tested(setting: str, counts: Counts, summary_length: str | None) -> _Tokens:
-    """What testing one model for ``setting`` sends and gets back."""
+def _tested(
+    setting: str, counts: Counts, summary_length: str | None, embeddings: bool
+) -> _Tokens:
+    """What testing one model for ``setting`` sends and gets back. Without
+    ``embeddings`` (no embedding model), Ask and categories are skipped."""
     each = counts.caption_chars / max(1, counts.videos)
     if setting == "embedding":
         return _Tokens(
@@ -199,6 +202,8 @@ def _tested(setting: str, counts: Counts, summary_length: str | None) -> _Tokens
             + _builtin("discovery")
         )
     if setting == "assistant":
+        if not embeddings:
+            return _builtin("help")
         # Ask also embeds the test set with the embedding model: cents at most.
         return (
             (_request("ask_route") + _request("ask_answer")).times(counts.ask)
@@ -260,12 +265,14 @@ def estimate_run(
     *,
     judge: str | None,
     summary_length: str | None = None,
+    embeddings: bool = True,
 ) -> RunEstimate:
     """A line per tested model and, for the Assistant, one for the judge (it
-    grades every tested model's answers). The totals add the priced lines."""
-    tokens = _tested(setting, counts, summary_length)
+    grades every tested model's Ask answers). The totals add the priced
+    lines. ``embeddings``: whether an embedding model is set."""
+    tokens = _tested(setting, counts, summary_length, embeddings)
     lines = [_line(model, "tested", tokens, pricing) for model in models]
-    if setting == "assistant" and judge:
+    if setting == "assistant" and judge and embeddings:
         grading = _request("judge").times(counts.ask * len(models))
         lines.append(_line(judge, "judge", grading, pricing))
     return _estimate(lines)

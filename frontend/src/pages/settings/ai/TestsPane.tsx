@@ -379,6 +379,13 @@ function RunSection({
                 )}
               </div>
               <p className="text-xs text-muted">{SETTING_TEXT[setting]}</p>
+              {setting === "assistant" &&
+                !defaults.settings.embedding.current && (
+                  <p className="text-xs text-warning">
+                    No embedding model is set, so Ask and categories are left
+                    out: only the questions about Horde run.
+                  </p>
+                )}
               {models[setting].map((value, index) => (
                 <div key={index} className="relative max-w-xl">
                   <ModelField

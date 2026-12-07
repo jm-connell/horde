@@ -117,4 +117,5 @@ def estimate_run(
         pricing,
         judge=judge if setting == "assistant" else None,
         summary_length=str(summary_length) if summary_length else None,
+        embeddings=provider.embed_connection() is not None,
     )

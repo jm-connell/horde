@@ -265,7 +265,10 @@ def _prepare(session: Session, row: ModelTestRun, job: Path) -> tuple[str, Path]
             "models": json.loads(row.models),
             "chat_base_url": chat.base_url,
             "embed_base_url": embed.base_url if embed is not None else "",
-            "embed_model": str(ai.get("embed_model") or ""),
+            # As the estimate reads it: none without an embedding endpoint.
+            "embed_model": str(ai.get("embed_model") or "")
+            if provider.embed_connection() is not None
+            else "",
             "judge_model": row.judge_model,
             "summary_length": ai.get("summary_length") or None,
             "test_set": str(store.test_set_dir()),
