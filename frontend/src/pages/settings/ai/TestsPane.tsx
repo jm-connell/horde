@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { describeError } from "../../../apiErrors";
 import { button } from "../../../components/buttons";
@@ -27,6 +27,9 @@ import { INPUT_COMPACT, PANEL_BTN } from "../constants";
 import { useSettingsPage } from "../context";
 import { Section } from "../ui";
 import ModelField from "./ModelField";
+import ModelTestReport from "./ModelTestReport";
+import ReindexPrompt from "./ReindexPrompt";
+import TestSetView from "./TestSetView";
 import { useAiPage } from "./aiPageContext";
 import {
   KIND_LABEL,
@@ -53,6 +56,13 @@ const STATUS_PILL: Record<ModelTestRun["status"], string> = {
 
 /** Settings → AI → Model tests: the test set, a run per setting, the runs. */
 export default function TestsPane() {
+  const [params, setParams] = useSearchParams();
+  const runId = Number(params.get("run")) || null;
+  const view = params.get("view");
+  // A report or the test set opens at the top of the page.
+  useEffect(() => {
+    if (runId !== null || view) window.scrollTo({ top: 0 });
+  }, [runId, view]);
   const { showToast, showError } = useSettingsPage();
   const { aiDraft, aiStatus } = useAiPage();
   const tests = useModelTests();
@@ -66,6 +76,30 @@ export default function TestsPane() {
   const aiOff = !aiDraft.enabled || aiStatus?.configured === false;
   const offReason = aiOff ? "Turn on AI in Providers first." : null;
 
+  const back = () =>
+    setParams((p) => {
+      p.delete("run");
+      p.delete("view");
+      return p;
+    });
+  if (runId !== null) {
+    const settings = overview?.defaults.settings;
+    return (
+      <div className="space-y-4">
+        <ReindexPrompt />
+        <ModelTestReport
+          runId={runId}
+          current={{
+            embedding: settings?.embedding?.current,
+            background: settings?.background?.current,
+            assistant: settings?.assistant?.current,
+          }}
+          onBack={back}
+        />
+      </div>
+    );
+  }
+  if (view === "test-set") return <TestSetView onBack={back} />;
   if (tests.isPending) {
     return <p className="text-sm text-muted">Loading model tests…</p>;
   }

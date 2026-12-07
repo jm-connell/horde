@@ -1,21 +1,15 @@
 import HelpTip from "../../../components/HelpTip";
 import ConnectionPane from "./ConnectionPane";
 import CostsPane from "./CostsPane";
+import ReindexPrompt from "./ReindexPrompt";
 import { useSettingsPage } from "../context";
 import { useAiPage } from "./aiPageContext";
 import { Section } from "../ui";
-import { PANEL_BTN, WORKLOAD_OPTIONS, WORKLOAD_TIP } from "../constants";
+import { WORKLOAD_OPTIONS, WORKLOAD_TIP } from "../constants";
 
 export default function ProvidersPane() {
   const { q, match } = useSettingsPage();
-  const {
-    aiDraft,
-    aiStatus,
-    reindexPrompt,
-    setReindexPrompt,
-    runAiProcess,
-    applyWorkload,
-  } = useAiPage();
+  const { aiDraft, aiStatus, applyWorkload } = useAiPage();
 
   return (
     <>
@@ -59,30 +53,7 @@ export default function ProvidersPane() {
               })}
             </div>
           </div>
-          {reindexPrompt && (
-            <div className="ui-panel rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-              <p>{reindexPrompt}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className={PANEL_BTN}
-                  onClick={() => {
-                    setReindexPrompt(null);
-                    void runAiProcess("reindex_embeds");
-                  }}
-                >
-                  Re-embed
-                </button>
-                <button
-                  type="button"
-                  className={PANEL_BTN}
-                  onClick={() => setReindexPrompt(null)}
-                >
-                  Not now
-                </button>
-              </div>
-            </div>
-          )}
+          <ReindexPrompt />
           {aiStatus?.profile_locked && aiStatus.lock_reason && (
             <p className="text-xs text-warning">{aiStatus.lock_reason}</p>
           )}

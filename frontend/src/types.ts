@@ -104,6 +104,7 @@ export type ModelTestEstimateLine = S["EstimateLineRead"];
 export type TestSetSummary = S["TestSetSummary"];
 export type TestSet = S["TestSetRead"];
 export type TestSetVideo = S["TestSetVideo"];
+export type ReportQuestion = S["ReportQuestion"];
 export type RunChoice = S["RunChoice"];
 export type WriteTestSetRequest = S["WriteTestSetRequest"];
 export type StartRunsRequest = S["StartRunsRequest"];
