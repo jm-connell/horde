@@ -222,6 +222,9 @@ test("Cancel stops the newest job first, the running one last", async ({
     .getByRole("button", { name: "Cancel" })
     .click();
   await expect.poll(() => cancelled).toEqual([903, 902, 901]);
+  // The lists are polled while jobs are queued: a reply still in flight at
+  // the end must not fail the test once the page is gone.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("Basic keeps the models picked: Cancel adds none, Use drops none", async ({
