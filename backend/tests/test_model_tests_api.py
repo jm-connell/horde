@@ -293,6 +293,75 @@ def test_estimate_prices_from_the_catalog(
     assert body["high_usd"] >= body["low_usd"]
 
 
+def test_estimate_prices_each_model_as_openrouter_routes_it(
+    client: Any, session: Session, openrouter: None, serve_ai: Any, add_video: Any
+) -> None:
+    # m/one's providers charge 1 and 2 times its listed price; m/two's cannot
+    # be read, so it stays at its listed price, the same as m/one's.
+    asked: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/endpoints"):
+            asked.append(path)
+            if "m/two" in path:
+                return httpx.Response(503)
+            listed = 1 if "m/one" in path else 3
+            rows = [
+                {
+                    "status": 0,
+                    "pricing": {
+                        "prompt": f"{n * listed / 1e6:.10f}",
+                        "completion": f"{n * listed * 2 / 1e6:.10f}",
+                    },
+                }
+                for n in (1, 2)
+            ]
+            return httpx.Response(200, json={"data": {"endpoints": rows}})
+        if not path.endswith("/models"):
+            return httpx.Response(404)
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": m,
+                        "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+                    }
+                    for m in ("m/one", "m/two")
+                ]
+                + [
+                    {
+                        "id": "w/riter",
+                        "pricing": {"prompt": "0.000003", "completion": "0.000006"},
+                    }
+                ]
+            },
+        )
+
+    serve_ai(handle)
+    _test_set()
+    _captioned(add_video, words=400)
+    response = client.post(
+        "/api/model-tests/estimate",
+        json={
+            "write": {"writer_model": "w/riter", "sample_size": 10},
+            "runs": [{"setting": "background", "models": ["m/one", "m/two"]}],
+        },
+    )
+    assert response.status_code == 200, response.text
+    lines = {line["model"]: line for line in response.json()["lines"]}
+    # Weighted by 1/price²: 1.2 times the listed price.
+    assert lines["m/one"]["low_usd"] == pytest.approx(
+        1.2 * lines["m/two"]["low_usd"], rel=1e-3
+    )
+    assert sorted(asked) == [
+        "/api/v1/models/m/one/endpoints",
+        "/api/v1/models/m/two/endpoints",
+        "/api/v1/models/w/riter/endpoints",
+    ]
+
+
 @pytest.mark.parametrize(
     ("embed_model", "roles"), [("", ["tested"]), ("e/mbed", ["tested", "judge"])]
 )

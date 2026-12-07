@@ -497,6 +497,18 @@ class OpenAICompatProvider:
             key=lambda r: str(r["id"]).lower(),
         )
 
+    def model_endpoints(self, model: str) -> list[dict[str, Any]]:
+        """OpenRouter's providers of ``model``, each with its prices and status."""
+        with self._client(timeout=httpx.Timeout(10.0, connect=5.0)) as client:
+            resp = client.get(f"/models/{model}/endpoints")
+            resp.raise_for_status()
+            data = resp.json()
+        found = data.get("data") if isinstance(data, dict) else None
+        rows = found.get("endpoints") if isinstance(found, dict) else None
+        if not isinstance(rows, list):
+            return []
+        return [row for row in rows if isinstance(row, dict)]
+
     def has_model(self, model: str) -> bool:
         """Ollama: the model is installed. Elsewhere any non-empty id may work."""
         if not (model or "").strip():

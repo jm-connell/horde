@@ -22,6 +22,7 @@ from ..ai import text as ai_text
 
 if TYPE_CHECKING:
     from ...context import AppContext
+    from ..ai.provider import Connection
 
 logger = logging.getLogger(__name__)
 
@@ -71,12 +72,14 @@ REPLY_TOKENS: Mapping[str, int] = MappingProxyType(
 #: The jobs on the built-in set, whole: (sent, received). Duplicates and
 #: Recommended's searches are recorded; questions about Horde and categories
 #: are not (the docs are sent with each question), so theirs come from the
-#: comparison in ``docs/development/ai-evals.md``.
+#: usage the comparison in ``docs/development/ai-evals.md`` recorded: about
+#: 9,300 tokens sent and 300 back for each of the 20 questions about Horde
+#: and the asker's own things, and one categories request.
 BUILTIN_TOKENS: Mapping[str, tuple[int, int]] = MappingProxyType(
     {
         "duplicates": (2_500, 540),
         "discovery": (800, 340),
-        "help": (90_000, 6_000),
+        "help": (186_000, 6_000),
         "categories": (6_900, 700),
     }
 )
@@ -300,9 +303,66 @@ def _price(row: Mapping[str, Any]) -> Price | None:
     return Price(float(prompt), float(row.get("completion_per_million") or 0.0))
 
 
-def prices_for(ctx: AppContext, *, embedding: bool) -> Pricing:
+def routed_price(endpoints: Sequence[Mapping[str, Any]]) -> Price | None:
+    """What OpenRouter is expected to charge for a model, per million tokens.
+    Its catalog lists the cheapest provider, but it sends each request to one
+    of the providers that are up, the cheaper ones more often (in proportion
+    to 1/price²): a live test was billed 3 times the listed price. None
+    without a priced provider."""
+    routes: list[tuple[float, float]] = []
+    for row in endpoints:
+        if int(row.get("status") or 0) < 0:
+            continue
+        pricing = row.get("pricing")
+        if not isinstance(pricing, Mapping):
+            continue
+        try:
+            prompt = float(pricing.get("prompt") or 0) * 1_000_000
+            completion = float(pricing.get("completion") or 0) * 1_000_000
+        except TypeError, ValueError:
+            continue
+        if prompt > 0:
+            routes.append((prompt, completion))
+    if not routes:
+        return None
+    weights = [1 / prompt**2 for prompt, _ in routes]
+    total = sum(weights)
+    return Price(
+        round(sum(w * p for w, (p, _) in zip(weights, routes, strict=True)) / total, 6),
+        round(sum(w * c for w, (_, c) in zip(weights, routes, strict=True)) / total, 6),
+    )
+
+
+def _route(ctx: AppContext, conn: Connection, model: str) -> Price | None:
+    """``model``'s routed price, kept like the catalog's; None when it cannot
+    be read (the catalog price stands then)."""
+    runtime = ctx.model_tests
+    with runtime.lock:
+        cached = runtime.routes.get(model)
+    if cached is not None:
+        read_at, kept = cached
+        if time.monotonic() - read_at < (
+            PRICE_RETRY_SEC if kept is None else PRICE_TTL_SEC
+        ):
+            return kept
+    try:
+        rows = provider.OpenAICompatProvider(conn, timeout=10.0).model_endpoints(model)
+        price = routed_price(rows)
+    except Exception:
+        logger.warning("Could not read %s's providers", model, exc_info=True)
+        price = None
+    with runtime.lock:
+        runtime.routes[model] = (time.monotonic(), price)
+    return price
+
+
+def prices_for(
+    ctx: AppContext, *, embedding: bool, models: Sequence[str] = ()
+) -> Pricing:
     """The prices of the chat (or embedding) endpoint's models: OpenRouter's
-    catalog, kept ``PRICE_TTL_SEC``; free on Ollama; none elsewhere."""
+    catalog, kept ``PRICE_TTL_SEC``, with each of ``models`` (chat only) at
+    the price its routing is expected to charge; free on Ollama; none
+    elsewhere."""
     conn = provider.embed_endpoint() if embedding else provider.chat_connection()
     if conn is None:
         return Pricing(None, False, NOT_PUBLISHED)
@@ -324,7 +384,7 @@ def prices_for(ctx: AppContext, *, embedding: bool) -> Pricing:
         if kept is None and age < PRICE_RETRY_SEC:
             return Pricing(None, False, UNREADABLE)
         if kept is not None and age < PRICE_TTL_SEC:
-            return Pricing(kept, False, None, lists_every_model=whole)
+            return _routed(ctx, conn, kept, () if embedding else models, whole=whole)
     api = provider.OpenAICompatProvider(conn, timeout=10.0)
     try:
         rows = api.list_embedding_models() if embedding else api.list_models()
@@ -336,4 +396,23 @@ def prices_for(ctx: AppContext, *, embedding: bool) -> Pricing:
     book: PriceBook = {str(row["id"]): _price(row) for row in rows}
     with runtime.lock:
         runtime.prices[key] = (time.monotonic(), book)
-    return Pricing(book, False, None, lists_every_model=whole)
+    return _routed(ctx, conn, book, () if embedding else models, whole=whole)
+
+
+def _routed(
+    ctx: AppContext,
+    conn: Connection,
+    book: PriceBook,
+    models: Sequence[str],
+    *,
+    whole: bool,
+) -> Pricing:
+    """``book`` with each priced model of ``models`` at its routed price. A
+    variant (``:nitro``, ``:floor``) picks its own provider and keeps its
+    listed price."""
+    routed = dict(book)
+    for model in models:
+        listed = routed.get(model)
+        if ":" not in model and listed is not None:
+            routed[model] = _route(ctx, conn, model) or listed
+    return Pricing(routed, False, None, lists_every_model=whole)

@@ -355,3 +355,97 @@ def test_an_ollama_connection_is_free(
     serve_ai(lambda request: httpx.Response(200, json={"version": "0.9.0"}))
     pricing = estimate.prices_for(tmp_dirs["ctx"], embedding=False)
     assert pricing.free is True and pricing.reason is None
+
+
+# -- what OpenRouter's routing charges ----------------------------------------------
+
+
+def _endpoint(prompt: str, completion: str, status: int = 0) -> dict[str, Any]:
+    return {"status": status, "pricing": {"prompt": prompt, "completion": completion}}
+
+
+def test_routing_weighs_each_provider_by_one_over_its_price_squared() -> None:
+    # OpenRouter sends a request to a provider that is up, the cheap ones more
+    # often: twice the price, a quarter of the requests.
+    rows = [
+        _endpoint("0.000001", "0.000002"),
+        _endpoint("0.000002", "0.000004"),
+        _endpoint("0.0000001", "0.0000001", status=-2),  # down: not routed to
+    ]
+    assert estimate.routed_price(rows) == Price(1.2, 2.4)
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [[], [_endpoint("0", "0")], [{"status": 0, "pricing": {"prompt": "n/a"}}]],
+)
+def test_no_routed_price_without_a_priced_provider(rows: list[dict[str, Any]]) -> None:
+    assert estimate.routed_price(rows) is None
+
+
+def _routed(calls: list[str], *, endpoints_up: bool = True) -> Any:
+    listed = _catalog(calls)
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/models/z-ai/glm-5.3-flash/endpoints":
+            calls.append(request.url.path)
+            if not endpoints_up:
+                return httpx.Response(503)
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "id": "z-ai/glm-5.3-flash",
+                        "endpoints": [
+                            _endpoint("0.00000022", "0.00000075"),
+                            _endpoint("0.00000044", "0.0000015"),
+                        ],
+                    }
+                },
+            )
+        return listed(request)
+
+    return handle
+
+
+def test_openrouter_models_are_priced_as_its_routing_charges(
+    tmp_dirs: dict[str, Any], init_db: Any, serve_ai: Any
+) -> None:
+    # A live Assistant test cost 40% over its high estimate: the catalog lists
+    # the cheapest provider, and most requests went to dearer ones.
+    app_settings.save(
+        {"ai": {"base_url": "https://openrouter.ai/api/v1", "api_key": "sk-x"}}
+    )
+    calls: list[str] = []
+    serve_ai(_routed(calls))
+    models = ["z-ai/glm-5.3-flash", "no/price"]
+    pricing = estimate.prices_for(tmp_dirs["ctx"], embedding=False, models=models)
+    assert pricing.book is not None
+    assert pricing.book["z-ai/glm-5.3-flash"] == Price(0.264, 0.9)
+    assert pricing.book["no/price"] is None
+    again = estimate.prices_for(tmp_dirs["ctx"], embedding=False, models=models)
+    assert again.book == pricing.book
+    endpoints = "/api/v1/models/z-ai/glm-5.3-flash/endpoints"
+    assert calls.count(endpoints) == 1
+    # Only the models asked about are routed; the catalog itself is unchanged.
+    plain = estimate.prices_for(tmp_dirs["ctx"], embedding=False)
+    assert plain.book is not None
+    assert plain.book["z-ai/glm-5.3-flash"] == Price(0.22, 0.75)
+
+
+def test_an_unreadable_route_keeps_the_catalog_price(
+    tmp_dirs: dict[str, Any], init_db: Any, serve_ai: Any
+) -> None:
+    app_settings.save(
+        {"ai": {"base_url": "https://openrouter.ai/api/v1", "api_key": "sk-x"}}
+    )
+    calls: list[str] = []
+    serve_ai(_routed(calls, endpoints_up=False))
+    for _ in range(2):
+        pricing = estimate.prices_for(
+            tmp_dirs["ctx"], embedding=False, models=["z-ai/glm-5.3-flash"]
+        )
+        assert pricing.book is not None
+        assert pricing.book["z-ai/glm-5.3-flash"] == Price(0.22, 0.75)
+    # A failed read stands for a while, like the catalog's.
+    assert calls.count("/api/v1/models/z-ai/glm-5.3-flash/endpoints") == 1

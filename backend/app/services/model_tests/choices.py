@@ -103,7 +103,7 @@ def estimate_write(
         + min(len(video["captions"]), estimate.WRITER_CAPTION_CHARS)
         for video in picked
     )
-    pricing = estimate.prices_for(ctx, embedding=False)
+    pricing = estimate.prices_for(ctx, embedding=False, models=[writer])
     return estimate.estimate_write(writer, chars, len(picked), pricing)
 
 
@@ -111,7 +111,11 @@ def estimate_run(
     ctx: AppContext, setting: Setting, models: Sequence[str], judge: str | None
 ) -> RunEstimate:
     """What testing ``models`` for ``setting`` on the current test set costs."""
-    pricing = estimate.prices_for(ctx, embedding=setting == "embedding")
+    pricing = estimate.prices_for(
+        ctx,
+        embedding=setting == "embedding",
+        models=[*models, judge] if judge and setting == "assistant" else models,
+    )
     summary_length = app_settings.ai_settings().get("summary_length")
     return estimate.estimate_run(
         setting,
