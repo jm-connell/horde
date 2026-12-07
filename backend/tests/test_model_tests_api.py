@@ -346,6 +346,94 @@ def test_report_of_a_done_run(client: Any, session: Session, openrouter: None) -
     assert missing.json()["code"] == "model_test_not_found"
 
 
+KEPT_LIBRARY = """
+[[video]]
+id = "v1"
+title = "Why Your Sourdough Is Dense"
+channel = "Crumb Theory"
+captions = "Do the poke test."
+
+[video.summary]
+facts = [["poke test"]]
+"""
+
+KEPT_QUESTIONS = """
+[[question]]
+id = "v1-q1-page"
+type = "video"
+q = "How do you tell the dough is proofed?"
+route = "video"
+video = "v1"
+sources = ["v1"]
+reference = "The poke test."
+
+[[question.fact]]
+says = "The poke test"
+any = ["poke test"]
+
+[[question]]
+id = "v1-q1-channel"
+type = "lookup"
+q = "How do you tell the dough is proofed, according to Crumb Theory?"
+route = ["Crumb Theory"]
+sources = ["v1"]
+reference = "The poke test."
+
+[[question.fact]]
+says = "The poke test"
+any = ["poke test"]
+"""
+
+
+def test_report_reads_the_keys_it_kept(
+    client: Any, session: Session, openrouter: None
+) -> None:
+    # The current test set says something else: the report keeps its own.
+    folder = store.test_set_dir()
+    (folder / "corpus").mkdir(parents=True)
+    (folder / "corpus" / "library.toml").write_text(
+        KEPT_LIBRARY.replace("Why Your Sourdough Is Dense", "A newer video")
+    )
+    (folder / "about.json").write_text(json.dumps({"writer_model": "w"}))
+    report = {
+        "setting": "assistant",
+        "keys": {
+            "corpus/library.toml": KEPT_LIBRARY,
+            "ask/questions.toml": KEPT_QUESTIONS,
+        },
+        "results": {},
+    }
+    body = client.get(f"/api/model-tests/runs/{_done_run(session, report)}").json()
+    (video,) = body["items"]
+    assert video["title"] == "Why Your Sourdough Is Dense"
+    assert video["facts"] == [["poke test"]]
+    assert body["questions"] == [
+        {
+            "id": "v1-q1-page",
+            "q": "How do you tell the dough is proofed?",
+            "video": "v1",
+            "reference": "The poke test.",
+            "facts": ["The poke test"],
+        },
+        {
+            "id": "v1-q1-channel",
+            "q": "How do you tell the dough is proofed, according to Crumb Theory?",
+            "video": "v1",
+            "reference": "The poke test.",
+            "facts": ["The poke test"],
+        },
+    ]
+
+
+def test_report_with_broken_keys_still_reads(
+    client: Any, session: Session, openrouter: None
+) -> None:
+    report = {"setting": "background", "keys": {"tags.toml": "not = [toml"}}
+    body = client.get(f"/api/model-tests/runs/{_done_run(session, report)}").json()
+    assert body["report"] == report
+    assert body["items"] == [] and body["questions"] == []
+
+
 def test_cancel_a_queued_run(client: Any, session: Session, openrouter: None) -> None:
     queued = ModelTestRun(kind=ModelTestKind.background)
     session.add(queued)

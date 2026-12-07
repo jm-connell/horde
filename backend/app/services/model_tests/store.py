@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import logging
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -61,15 +62,54 @@ def _toml(relative: str) -> dict[str, Any]:
 
 
 def read_test_set() -> dict[str, Any] | None:
-    """The test set by video, for reading: what a summary must say, the
-    subjects its tags must cover, where its chapters begin, the searches that
-    must find it and the questions it answers (each once, as asked from its
-    page)."""
+    """The test set by video, for reading (see ``_videos``)."""
     about = read_about()
     if about is None:
         return None
+    return {"about": about, "videos": _videos(_toml)}
+
+
+def _kept_toml(keys: dict[str, Any], relative: str) -> dict[str, Any]:
+    text = keys.get(relative)
+    if not isinstance(text, str):
+        return {}
+    try:
+        return tomllib.loads(text)
+    except ValueError:
+        logger.warning("A report's copy of %s does not parse", relative, exc_info=True)
+        return {}
+
+
+def report_keys(report: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """The keys a report was scored against, from the copy it keeps: by video
+    (as ``read_test_set`` gives them), and every Ask question as it was asked,
+    from its video's page and over its channel."""
+    keys = report.get("keys")
+    if not isinstance(keys, dict):
+        return {"videos": [], "questions": []}
+
+    def read(relative: str) -> dict[str, Any]:
+        return _kept_toml(keys, relative)
+
+    questions = [
+        {
+            "id": str(raw.get("id", "")),
+            "q": raw.get("q", ""),
+            "video": raw.get("video") or next(iter(raw.get("sources") or []), ""),
+            "reference": raw.get("reference", ""),
+            "facts": [fact.get("says", "") for fact in raw.get("fact", [])],
+        }
+        for raw in read("ask/questions.toml").get("question", [])
+    ]
+    return {"videos": _videos(read), "questions": questions}
+
+
+def _videos(read: Callable[[str], dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each video's keys: what a summary must say, the subjects its tags must
+    cover, where its chapters begin, the searches that must find it and the
+    questions it answers (each once, as asked from its page)."""
     videos: dict[str, dict[str, Any]] = {}
-    for raw in _toml("corpus/library.toml").get("video", []):
+    for raw in read("corpus/library.toml").get("video", []):
         videos[str(raw["id"])] = {
             "id": str(raw["id"]),
             "title": raw.get("title", ""),
@@ -80,22 +120,22 @@ def read_test_set() -> dict[str, Any] | None:
             "searches": [],
             "questions": [],
         }
-    for raw in _toml("tags.toml").get("video", []):
+    for raw in read("tags.toml").get("video", []):
         if raw.get("video") in videos:
             videos[raw["video"]]["topics"] = raw.get("topics", [])
-    for raw in _toml("chapters.toml").get("video", []):
+    for raw in read("chapters.toml").get("video", []):
         if raw.get("video") in videos:
             videos[raw["video"]]["parts"] = [
                 {"at": part.get("at", ""), "about": part.get("about", [])}
                 for part in raw.get("part", [])
             ]
-    for raw in _toml("queries.toml").get("query", []):
+    for raw in read("queries.toml").get("query", []):
         for video in raw.get("expect", []):
             if video in videos:
                 videos[video]["searches"].append(
                     {"q": raw.get("q", ""), "kind": raw.get("kind", "")}
                 )
-    for raw in _toml("ask/questions.toml").get("question", []):
+    for raw in read("ask/questions.toml").get("question", []):
         if raw.get("route") == "video" and raw.get("video") in videos:
             videos[raw["video"]]["questions"].append(
                 {
@@ -104,4 +144,4 @@ def read_test_set() -> dict[str, Any] | None:
                     "facts": [fact.get("says", "") for fact in raw.get("fact", [])],
                 }
             )
-    return {"about": about, "videos": list(videos.values())}
+    return list(videos.values())

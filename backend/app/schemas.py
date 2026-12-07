@@ -2296,7 +2296,19 @@ class EstimateRead(BaseModel):
     lines: list[EstimateLineRead]
 
 
+class ReportQuestion(TestSetQuestion):
+    """An Ask question as it was asked: from its video's page, or over its
+    channel."""
+
+    id: str
+    video: str
+
+
 class ModelTestReport(BaseModel):
     run: ModelTestRunRead
     #: The run's report, once it is done.
     report: dict[str, Any] | None = None
+    #: The keys the run was scored against (the report's own copy), by video.
+    items: list[TestSetVideo] = []
+    #: Every Ask question in that copy, as asked.
+    questions: list[ReportQuestion] = []

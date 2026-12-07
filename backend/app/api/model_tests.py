@@ -25,6 +25,7 @@ from ..schemas import (
     ModelTestRunRead,
     ModelTestSettingModels,
     ModelTestsOverview,
+    ReportQuestion,
     RunChoice,
     StartRunsRequest,
     TestSetDropped,
@@ -283,7 +284,14 @@ def start_runs(
 def run_report(run_id: int, session: Session = Depends(get_session)) -> ModelTestReport:
     """A run and, once it is done, its report."""
     row = _row_or_404(session, run_id)
-    return ModelTestReport(run=_run_read(row), report=store.read_report(run_id))
+    report = store.read_report(run_id)
+    kept = store.report_keys(report or {})
+    return ModelTestReport(
+        run=_run_read(row),
+        report=report,
+        items=[TestSetVideo.model_validate(video) for video in kept["videos"]],
+        questions=[ReportQuestion.model_validate(q) for q in kept["questions"]],
+    )
 
 
 @router.post("/runs/{run_id}/cancel", response_model=ModelTestRunRead)

@@ -9400,6 +9400,22 @@
       },
       "ModelTestReport": {
         "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TestSetVideo"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "questions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReportQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
           "report": {
             "anyOf": [
               {
@@ -11880,6 +11896,43 @@
           "active"
         ],
         "title": "RecTuningWrite",
+        "type": "object"
+      },
+      "ReportQuestion": {
+        "description": "An Ask question as it was asked: from its video's page, or over its\nchannel.",
+        "properties": {
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "q": {
+            "title": "Q",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "video": {
+            "title": "Video",
+            "type": "string"
+          }
+        },
+        "required": [
+          "q",
+          "reference",
+          "facts",
+          "id",
+          "video"
+        ],
+        "title": "ReportQuestion",
         "type": "object"
       },
       "ResetRequest": {

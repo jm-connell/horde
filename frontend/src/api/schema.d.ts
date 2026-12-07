@@ -8165,6 +8165,16 @@ export interface components {
         ModelTestKind: "test_set" | "embedding" | "background" | "assistant";
         /** ModelTestReport */
         ModelTestReport: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["TestSetVideo"][];
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["ReportQuestion"][];
             /** Report */
             report?: {
                 [key: string]: unknown;
@@ -9037,6 +9047,23 @@ export interface components {
             /** Active */
             active: string;
             custom?: components["schemas"]["Tuning-Input"] | null;
+        };
+        /**
+         * ReportQuestion
+         * @description An Ask question as it was asked: from its video's page, or over its
+         *     channel.
+         */
+        ReportQuestion: {
+            /** Facts */
+            facts: string[];
+            /** Id */
+            id: string;
+            /** Q */
+            q: string;
+            /** Reference */
+            reference: string;
+            /** Video */
+            video: string;
         };
         /** ResetRequest */
         ResetRequest: {
