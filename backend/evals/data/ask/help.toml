@@ -5,7 +5,10 @@
 # any one of them, written as the token without its brackets. A button that
 # does not exist costs the answer every point. The documentation is part of
 # what the model is sent, so these answers are compared between models but
-# never held to a recording.
+# never held to a recording. The keys are, though: the judge's marked answers
+# (judge-horde.toml) are graded against them, so a change to a key here, or to
+# a setting's id in the settings catalog, needs `python -m evals record
+# --tasks judge`.
 
 [[question]]
 id = "theme-nord"

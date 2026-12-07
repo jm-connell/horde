@@ -320,7 +320,8 @@ def test_prompt_overheads_match_the_recordings() -> None:
     for job, calls in {
         "ask_route": [e for e in ask if "first_seconds" not in e],
         "ask_answer": [e for e in ask if "first_seconds" in e],
-        # Marked answers, shorter than a model's: a real grading sends more.
+        # Marked answers. 937 gradings of real answers on 7 December sent a
+        # median of 754 tokens, so these stand in for them.
         "judge_horde": _horde_gradings(),
     }.items():
         median = statistics.median(e["usage"]["prompt_tokens"] for e in calls)

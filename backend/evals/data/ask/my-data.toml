@@ -10,7 +10,9 @@
 # good answer does not give as part of its answer. A link to a video under
 # another video's title, or a button that does not exist, costs the answer
 # every point. Ask is sent the documentation as well, so these answers are
-# compared between models but never held to a recording.
+# compared between models but never held to a recording. The keys are,
+# though: the judge's marked answers (judge-horde.toml) are graded against
+# them, so a change to a key here needs `python -m evals record --tasks judge`.
 
 [[watched]]
 video = "sourdough-dense"
