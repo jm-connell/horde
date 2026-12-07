@@ -1,6 +1,9 @@
-/** Reading a model test report: its jobs, each job's headline score, and
- * the items each job was scored on. The report is the engine's JSON, kept
- * as it was written, so every read here tolerates a missing field. */
+/** Reading a model test report: its jobs, each job's headline score, the
+ * items each job was scored on, and the model it recommends. The report is
+ * the engine's JSON, kept as it was written, so every read here tolerates a
+ * missing field. */
+
+import { formatUsdCost } from "../../../utils";
 
 export type Rec = Record<string, unknown>;
 
@@ -172,6 +175,94 @@ export function judgeMissing(facts: string[], rec: Rec): string[] | null {
   const found = asRec(rec.judge)?.facts;
   if (!Array.isArray(found)) return null;
   return facts.filter((_, i) => found[i] !== true);
+}
+
+/** A model's name without its provider ("openai/gpt-x" -> "gpt-x"). */
+export function shortModel(model: string): string {
+  return model.split("/").pop() || model;
+}
+
+export interface ModelScore {
+  model: string;
+  /** The mean of its job scores, 0 to 1; null when no job was scored. */
+  score: number | null;
+  /** What testing it cost, in USD; null when the report has no cost. */
+  cost: number | null;
+}
+
+/** Each model's overall score: the mean of its job scores, a job it failed
+ *  counted as 0. A job some model has no score for (it was skipped, or
+ *  nothing graded it) is left out, so every model is scored on the same
+ *  jobs. */
+export function overall(report: Rec, models: string[]): ModelScore[] {
+  const results = asRec(report.results) ?? {};
+  const costs = asRec(report.cost_usd) ?? {};
+  const scoreOf = (model: string, job: Job): number | null => {
+    const result = asRec(asRec(results[model])?.[job]);
+    if (typeof result?.error === "string" && result.error) return 0;
+    return headline(job, result).score;
+  };
+  const jobs = jobsOf(results).filter((job) =>
+    models.every((m) => scoreOf(m, job) != null)
+  );
+  return models.map((model) => {
+    const scores = jobs.map((job) => scoreOf(model, job) ?? 0);
+    return {
+      model,
+      score: scores.length
+        ? scores.reduce((sum, s) => sum + s, 0) / scores.length
+        : null,
+      cost: num(costs[model]),
+    };
+  });
+}
+
+/** A cheaper model this far below the best score is still recommended. */
+export const ABOUT_AS_GOOD = 0.05;
+/** Scores and costs this close are equal (they are sums of floats). */
+const SAME = 1e-9;
+
+/** The model to use of those tested: the cheapest within ``ABOUT_AS_GOOD``
+ *  of the best score (the best score when a cost is unknown), a tie going to
+ *  the model in use. None when no model scored above 0. */
+export function recommend(
+  scores: ModelScore[],
+  current: string | undefined
+): { model: string; reason: string } | null {
+  const scored = scores.filter(
+    (s): s is ModelScore & { score: number } => s.score != null
+  );
+  const best = Math.max(0, ...scored.map((s) => s.score));
+  if (best <= 0) return null;
+  const near = scored.filter((s) => s.score >= best - ABOUT_AS_GOOD - SAME);
+  const byCost = near.every((s) => s.cost != null);
+  const better = (a: (typeof near)[number], b: (typeof near)[number]) => {
+    if (byCost) {
+      const cheaper = (a.cost ?? 0) - (b.cost ?? 0);
+      if (Math.abs(cheaper) > SAME) return cheaper < 0;
+    }
+    if (Math.abs(a.score - b.score) > SAME) return a.score > b.score;
+    return a.model === current;
+  };
+  const pick = near.reduce((kept, s) => (better(s, kept) ? s : kept));
+  const others = scored.filter((s) => s.model !== pick.model);
+  if (others.length === 0)
+    return { model: pick.model, reason: "Only model tested." };
+  const rival = others.reduce((kept, s) => (s.score > kept.score ? s : kept));
+  if (pick.score >= rival.score - SAME) {
+    return { model: pick.model, reason: "Best score." };
+  }
+  const compared =
+    pct(pick.score) === pct(rival.score)
+      ? `As good as ${shortModel(rival.model)} (${pct(pick.score)})`
+      : `About as good as ${shortModel(rival.model)} ` +
+        `(${pct(pick.score)} vs ${pct(rival.score)})`;
+  return {
+    model: pick.model,
+    reason:
+      `${compared}, for ${formatUsdCost(pick.cost) || "$0"} instead of ` +
+      `${formatUsdCost(rival.cost) || "$0"}.`,
+  };
 }
 
 /** A job's items for one model, by id. */

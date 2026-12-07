@@ -5,7 +5,9 @@ import {
   jobsOf,
   judgeMissing,
   needsClip,
+  overall,
   rankText,
+  recommend,
   recordsOf,
   rowIds,
 } from "./modelTestReport";
@@ -108,5 +110,134 @@ describe("model test report", () => {
     expect(needsClip("short")).toBe(false);
     expect(needsClip(Array(13).fill("line").join("\n"))).toBe(true);
     expect(needsClip("word ".repeat(400))).toBe(true);
+  });
+});
+
+describe("the model to use", () => {
+  const report = (
+    results: Record<string, Record<string, unknown>>,
+    cost: Record<string, number> = {}
+  ) => ({ results, cost_usd: cost });
+  const summary = (coverage: number) => ({ metrics: { coverage } });
+  const tags = (topics: number) => ({ metrics: { topics } });
+
+  it("scores each model by the mean of its jobs, a failed job as 0", () => {
+    const scores = overall(
+      report(
+        {
+          a: { summary: summary(0.8), tags: tags(0.6) },
+          b: { summary: summary(0.9), tags: { error: "rate limited" } },
+        },
+        { a: 0.02, b: 0.01 }
+      ),
+      ["a", "b"]
+    );
+    expect(scores).toEqual([
+      { model: "a", score: 0.7, cost: 0.02 },
+      { model: "b", score: 0.45, cost: 0.01 },
+    ]);
+  });
+
+  it("leaves out a job that a model has no score for", () => {
+    // Without an embedding model, an Assistant run has no Ask for anyone.
+    const scores = overall(
+      report({
+        a: { summary: summary(0.8), tags: {} },
+        b: { summary: summary(0.6) },
+      }),
+      ["a", "b"]
+    );
+    expect(scores.map((s) => s.score)).toEqual([0.8, 0.6]);
+    expect(scores.map((s) => s.cost)).toEqual([null, null]);
+  });
+
+  it("picks the cheapest model within 5 points of the best", () => {
+    const pick = recommend(
+      [
+        { model: "openai/luna", score: 0.84, cost: 0.12 },
+        { model: "z-ai/flash", score: 0.81, cost: 0.04 },
+        { model: "x/cheap", score: 0.7, cost: 0.01 },
+      ],
+      "openai/luna"
+    );
+    expect(pick).toEqual({
+      model: "z-ai/flash",
+      reason:
+        "About as good as luna (81% vs 84%), for $0.040 instead of $0.120.",
+    });
+  });
+
+  it("says as good when the scores round the same", () => {
+    const pick = recommend(
+      [
+        { model: "a", score: 0.842, cost: 0.12 },
+        { model: "b", score: 0.838, cost: 0.04 },
+      ],
+      "a"
+    );
+    expect(pick?.reason).toBe(
+      "As good as a (84%), for $0.040 instead of $0.120."
+    );
+  });
+
+  it("picks the best score when the cheaper models are further behind", () => {
+    const pick = recommend(
+      [
+        { model: "a", score: 0.9, cost: 0.1 },
+        { model: "b", score: 0.8, cost: 0.01 },
+      ],
+      "b"
+    );
+    expect(pick).toEqual({ model: "a", reason: "Best score." });
+  });
+
+  it("gives a tie to the model in use", () => {
+    const scores = [
+      { model: "a", score: 0.8, cost: 0.02 },
+      { model: "b", score: 0.8, cost: 0.02 },
+    ];
+    expect(recommend(scores, "b")?.model).toBe("b");
+    expect(recommend(scores, "a")?.model).toBe("a");
+  });
+
+  it("picks the best score when a model's cost is unknown", () => {
+    const pick = recommend(
+      [
+        { model: "a", score: 0.82, cost: null },
+        { model: "b", score: 0.8, cost: 0.01 },
+      ],
+      undefined
+    );
+    expect(pick).toEqual({ model: "a", reason: "Best score." });
+  });
+
+  it("picks the better of two free models", () => {
+    const pick = recommend(
+      [
+        { model: "a", score: 0.78, cost: 0 },
+        { model: "b", score: 0.8, cost: 0 },
+      ],
+      "a"
+    );
+    expect(pick).toEqual({ model: "b", reason: "Best score." });
+  });
+
+  it("says when only one model was tested", () => {
+    expect(recommend([{ model: "a", score: 0.5, cost: 0.01 }], "a")).toEqual({
+      model: "a",
+      reason: "Only model tested.",
+    });
+  });
+
+  it("recommends none when no model scored", () => {
+    expect(
+      recommend(
+        [
+          { model: "a", score: 0, cost: 0.01 },
+          { model: "b", score: null, cost: null },
+        ],
+        "a"
+      )
+    ).toBeNull();
   });
 });
