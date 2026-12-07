@@ -52,6 +52,16 @@ export function chosenModels(slots: string[]): string[] {
   return [...new Set(slots.map((m) => m.trim()).filter(Boolean))];
 }
 
+/** Whether the judge is one of the Assistant models tested, so it would
+ * grade its own answers (left empty, the judge is ``fallback``). */
+export function judgesItself(
+  judge: string,
+  fallback: string,
+  tested: string[]
+): boolean {
+  return tested.includes(judge.trim() || fallback);
+}
+
 type Priced = Pick<ModelTestEstimateLine, "low_usd" | "high_usd" | "reason">;
 
 /** "about $0.04, up to $0.07"; "free" when every model runs on the server;

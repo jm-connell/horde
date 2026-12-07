@@ -112,6 +112,46 @@ test("the estimate updates when a model is added", async ({ page }) => {
   ]);
 });
 
+test("the pane warns before a test that would mislead", async ({ page }) => {
+  // The defaults the pane starts from, set here rather than in the shared
+  // server's AI settings; with no model list, each model field is a text box.
+  let embedding = "openai/text-embedding-3-small";
+  await page.route("**/api/ai/test", (route) =>
+    route.fulfill({ json: { ok: true, models: [] } })
+  );
+  await page.route(
+    (url) => url.pathname === "/api/model-tests",
+    async (route: Route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.defaults.judge = "openai/gpt-6-luna";
+      body.defaults.settings.embedding.current = embedding;
+      body.defaults.settings.assistant = {
+        current: FIRST,
+        recommended: SECOND,
+      };
+      await route.fulfill({ response, json: body });
+    }
+  );
+  await openPane(page);
+  const assistant = page.getByTestId("model-test-assistant");
+  const selfJudged = assistant.getByText(
+    "The judge is also one of the models tested"
+  );
+  await expect(assistant.getByText("No embedding model is set")).toBeHidden();
+  await expect(selfJudged).toBeHidden();
+  const judge = assistant.getByRole("textbox", { name: "Judge", exact: true });
+  await judge.fill(SECOND);
+  await judge.press("Tab");
+  await expect(selfJudged).toBeVisible();
+
+  // Without an embedding model Ask is left out, and with it the judge.
+  embedding = "";
+  await page.reload();
+  await expect(assistant.getByText("No embedding model is set")).toBeVisible();
+  await expect(selfJudged).toBeHidden();
+});
+
 test("the report puts the models side by side", async ({ page }) => {
   await openBackgroundReport(page);
   const summary = page.getByRole("table");

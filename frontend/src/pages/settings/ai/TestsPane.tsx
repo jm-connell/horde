@@ -38,6 +38,7 @@ import {
   SETTING_TEXT,
   chosenModels,
   costRange,
+  judgesItself,
   progressText,
   runCost,
   providerHost,
@@ -422,6 +423,14 @@ function RunSection({
                   onSave={setJudge}
                 />
               )}
+              {setting === "assistant" &&
+                Boolean(defaults.settings.embedding.current) &&
+                judgesItself(judge, defaults.judge, chosen(setting)) && (
+                  <p className="text-xs text-warning">
+                    The judge is also one of the models tested, so it grades its
+                    own answers. A different judge compares them more fairly.
+                  </p>
+                )}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"

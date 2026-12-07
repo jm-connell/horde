@@ -3,6 +3,7 @@ import type { ModelTestRun } from "../../../types";
 import {
   chosenModels,
   costRange,
+  judgesItself,
   progressText,
   providerHost,
   runCost,
@@ -89,6 +90,15 @@ describe("model tests text", () => {
     expect(
       chosenModels(["a/one", " a/one ", "", "  ", "b/two", "a/one"])
     ).toEqual(["a/one", "b/two"]);
+  });
+
+  it("sees when the judge would grade its own answers", () => {
+    expect(judgesItself("a/one", "j/udge", ["a/one", "b/two"])).toBe(true);
+    expect(judgesItself(" a/one ", "j/udge", ["a/one"])).toBe(true);
+    expect(judgesItself("j/udge", "j/udge", ["a/one"])).toBe(false);
+    // Left empty, the judge is the default one.
+    expect(judgesItself("", "a/one", ["a/one"])).toBe(true);
+    expect(judgesItself("", "j/udge", ["a/one"])).toBe(false);
   });
 
   it("names the provider's host", () => {
