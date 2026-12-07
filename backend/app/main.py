@@ -314,16 +314,18 @@ async def lifespan(app: FastAPI):
         ctx.server_log.install()
         # Marks each start in the log; no "stopped" before it means a crash.
         logger.info("Horde is starting")
+        swapped = False
         if not ctx.e2e:
-            apply_pending(ctx.paths)
+            swapped = apply_pending(ctx.paths)
             # The swap may have replaced horde.db: no pooled connection may still
             # hold the old file open.
             ctx.engine.dispose()
         try:
             init_db(ctx.engine)
         except Exception as exc:
-            # A restored database that cannot be upgraded: start on the old data.
-            if ctx.e2e or not undo_swapped(
+            # A database this start restored that cannot be upgraded: start on
+            # the old data. Any other start's failure is not the restore's.
+            if not swapped or not undo_swapped(
                 ctx.paths, f"The restored database could not be opened: {exc}"
             ):
                 raise

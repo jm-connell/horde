@@ -711,15 +711,21 @@ def _abandon(paths: Paths, prepared: Prepared | None, error: str) -> None:
     (root / PENDING_FILE).unlink(missing_ok=True)
 
 
-def apply_pending(paths: Paths) -> None:
+def apply_pending(paths: Paths) -> bool:
     """Before ``init_db``: move the live data aside into ``restore/previous/`` and
     the staged backup into place. A failure puts everything back and records the
-    error; a crash part way is undone and redone at the next start."""
+    error; a crash part way is undone and redone at the next start, and an undo
+    cut short (``undo_swapped``) is finished. True when this start put a
+    restore's data in place: only then may ``undo_swapped`` take it back."""
     root = restore_dir(paths)
     pending_file = root / PENDING_FILE
     pending = _read_json(pending_file)
+    if pending is not None and pending.get("phase") == "undoing":
+        logger.warning("putting back the data a failed restore replaced")
+        _finish_undo(paths, pending)
+        return False
     if pending is None or pending.get("phase") not in ("staged", "swapping"):
-        return
+        return False
     try:
         prepared = Prepared.from_dict(pending["prepared"])
     except (KeyError, TypeError, ValueError) as exc:
@@ -727,11 +733,11 @@ def apply_pending(paths: Paths) -> None:
             "the pending restore is damaged; starting with the current data"
         )
         _abandon(paths, None, f"The staged restore is damaged: {exc}")
-        return
+        return False
     staged, previous = prepared.staged_dir, root / PREVIOUS_DIR
     if not staged.is_dir() or not is_within(staged, root):
         _abandon(paths, prepared, "The staged restore files are gone")
-        return
+        return False
     if pending["phase"] == "swapping":
         logger.warning("a restore was cut short while swapping files; undoing it first")
         _unswap(paths, staged, previous, list(pending.get("aside") or []))
@@ -754,7 +760,7 @@ def apply_pending(paths: Paths) -> None:
         _abandon(
             paths, prepared, f"The restore could not replace the data files: {exc}"
         )
-        return
+        return False
     pending["phase"] = "swapped"
     _write_json(pending_file, pending)
     _remove_tree(staged)
@@ -766,6 +772,7 @@ def apply_pending(paths: Paths) -> None:
         "restore applied: the data of the backup made %s is in place",
         prepared.manifest.created_at,
     )
+    return True
 
 
 def _remove_path(path: Path) -> None:
@@ -776,32 +783,58 @@ def _remove_path(path: Path) -> None:
 
 
 def undo_swapped(paths: Paths, error: str) -> bool:
-    """When ``init_db`` fails on restored data: drop it, put the previous data
-    back and record ``error``. False when no swapped restore is pending."""
+    """When ``init_db`` fails on restored data that this start put in place
+    (``apply_pending`` returned True): drop it, put the previous data back and
+    record ``error``. False, changing nothing, when no swapped restore is pending
+    or the data it replaced is not all in ``previous/``."""
     root = restore_dir(paths)
     pending = _read_json(root / PENDING_FILE)
     if pending is None or pending.get("phase") != "swapped":
+        return False
+    previous = root / PREVIOUS_DIR
+    if not all(_exists(previous / name) for name in pending.get("aside") or []):
+        logger.error(
+            "the restored data could not be opened (%s), and the data it replaced "
+            "is not all in %s: leaving both as they are",
+            error,
+            previous,
+        )
         return False
     logger.error(
         "the restored data could not be opened (%s); putting the previous data back",
         error,
     )
-    previous = root / PREVIOUS_DIR
+    # Recorded before anything is removed: a crash part way is finished at the
+    # next start (apply_pending) instead of starting on a mix of the two.
+    pending.update(phase="undoing", error=error)
+    _write_json(root / PENDING_FILE, pending)
+    _finish_undo(paths, pending)
+    return True
+
+
+def _finish_undo(paths: Paths, pending: dict[str, Any]) -> None:
+    """Put back the data a restore replaced, from ``previous/``. Safe to repeat:
+    an original still aside replaces what is live, one already moved back is left
+    alone, and a name that had no original is removed."""
+    previous = restore_dir(paths) / PREVIOUS_DIR
     aside = list(pending.get("aside") or [])
     for name in _SWAP_NAMES:
         live = paths.data / name
-        if _exists(live):
-            _remove_path(live)
-        if name in aside and _exists(previous / name):
+        if name in aside:
+            if not _exists(previous / name):
+                continue  # moved back before a crash
+            if _exists(live):
+                _remove_path(live)
             _move(previous / name, live)
+        elif _exists(live):
+            _remove_path(live)
     try:
         prepared: Prepared | None = Prepared.from_dict(pending["prepared"])
     except KeyError, TypeError, ValueError:
         logger.warning("the pending restore is damaged", exc_info=True)
         prepared = None
-    _abandon(paths, prepared, error)
+    _abandon(paths, prepared, str(pending.get("error") or "The restore was undone"))
     paths.ensure()
-    return True
 
 
 def _rebase(value: str | None, old_data: str, paths: Paths) -> str | None:

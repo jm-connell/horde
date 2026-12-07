@@ -347,6 +347,81 @@ def test_a_restored_database_that_will_not_open_is_undone(init_db, tmp_path, ins
     assert not (install_b.paths.data / "restore" / "pending.json").exists()
 
 
+def test_an_undo_keeps_live_data_it_cannot_put_back(init_db, tmp_path, install_b):
+    _stage(_backup_of_a(init_db, tmp_path), install_b)
+    with _active(install_b):
+        assert apply_pending(install_b.paths) is True
+        shutil.rmtree(install_b.paths.data / "restore" / "previous")
+
+        assert undo_swapped(install_b.paths, "migration exploded") is False
+
+    assert (install_b.paths.data / "horde.db").is_file()
+
+
+def test_an_undo_cut_short_is_finished_at_the_next_start(
+    init_db, add_video, tmp_path, install_b, monkeypatch
+):
+    add_video()  # only in A: B's own data has no video
+    (install_b.paths.data / "secret_key").write_bytes(b"B" * 32)
+    _stage(_backup_of_a(init_db, tmp_path), install_b)
+    real_move = restore._move
+
+    class Crash(BaseException):
+        """Stands in for the process being killed part way through the undo."""
+
+    def crashing(src: Path, dest: Path) -> None:
+        if src.name == "secret_key" and "previous" in src.parts:
+            raise Crash
+        real_move(src, dest)
+
+    with _active(install_b):
+        apply_pending(install_b.paths)
+        install_b.engine.dispose()
+        monkeypatch.setattr(restore, "_move", crashing)
+        with pytest.raises(Crash):
+            undo_swapped(install_b.paths, "migration exploded")
+        monkeypatch.setattr(restore, "_move", real_move)
+
+    _restart(install_b)
+
+    assert (install_b.paths.data / "secret_key").read_bytes() == b"B" * 32
+    with Session(install_b.engine) as s:
+        assert s.exec(select(Video)).all() == []
+    report = last_restore(install_b.paths)
+    assert report is not None and report.error == "migration exploded"
+
+
+def test_a_later_start_does_not_undo_a_restore_left_swapped(
+    init_db, tmp_path, monkeypatch
+):
+    """A restore whose finish failed stays "swapped" while Horde runs on it: an
+    unrelated failure at a later start must neither roll it back nor delete it."""
+    from app import main
+
+    paths = init_db["ctx"].paths
+    archive = _backup_of_a(init_db, tmp_path)
+    start(
+        paths,
+        prepare(archive, None, paths=paths, delete_archive_after=False),
+        requested_by="alice",
+    )
+    apply_pending(paths)  # an earlier start, whose finish then failed
+    init_db["engine"].dispose()
+    restored = (paths.data / "horde.db").read_bytes()
+
+    def failing(engine) -> None:
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(main, "init_db", failing)
+    monkeypatch.setattr("app.services.ytdlp_common.ensure_plugins_loaded", lambda: None)
+
+    with pytest.raises(RuntimeError, match="disk full"), TestClient(main.app):
+        pass
+
+    assert (paths.data / "horde.db").read_bytes() == restored
+    assert (paths.data / "restore" / "previous" / "horde.db").is_file()
+
+
 def test_lifespan_puts_the_old_data_back_when_init_db_fails_on_a_restore(
     init_db, add_video, tmp_path, monkeypatch
 ):
