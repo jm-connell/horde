@@ -442,7 +442,7 @@ Twelve questions about Horde and eight about the asker's own things (*Own data*)
 | `minimax/minimax-m3.1-flash` (newer) | 92% | 90% | 92% | 100% | 75% | 75% | $1.47 | 1.8 |
 | `thinkingmachines/inkling-2-mini` (newer) | 96% | 90% | 100% | 100% | 100% | 100% | $0.64 | 3.2 |
 
-- **Four models answer the twelve in full**: `glm-5.3-flash`, `claude-haiku-5.5`, `gemini-3.8-flash` and `deepseek-v4.1-flash-1017`; of those, `claude-haiku-5.5` answers all eight about the asker's own things too. `glm-5.3-flash` lost only the playlist question, where it wrote its link as `[[page:playlists|Playlists]]`, which the chat page shows as text.
+- **Four models answer the twelve in full**: `glm-5.3-flash`, `claude-haiku-5.5`, `gemini-3.8-flash` and `deepseek-v4.1-flash-1017`; of those, `claude-haiku-5.5` answers all eight about the asker's own things too. `glm-5.3-flash` lost only the playlist question, where it wrote its link to the Playlists page with a label after the page name, which the chat page shows as text.
 - **The weak ones describe the steps in prose and leave out the button that does it** (`gemini-2.5-flash-lite`, `gemini-3.5-flash-lite`, `mistral-small-2603`).
 - **Some hedge where Horde cannot.** Asked to connect Spotify or upload the library to Google Drive, `gpt-6-luna` and `hy4-flash` answered that they found no such setting in the documentation, rather than that Horde cannot, and `hy4-flash` went on to suggest a way to try anyway; the judge gives those half a point or none. The earlier wording checks passed them all.
 - **A button the chat page cannot read costs the whole answer.** `gpt-6.1-terra` wrote two such buttons, and `minimax-m3.1-flash` three, two of them links to videos.
