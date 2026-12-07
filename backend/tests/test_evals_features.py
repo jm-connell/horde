@@ -307,6 +307,9 @@ def test_an_answer_about_horde_is_not_graded_by_its_wording():
         "linked": True,
     }
     assert not metrics.help_record(_RESTORE, "Look in Settings.", _KNOWN)["linked"]
+    # A key that names no button asks for none: the answer is not one short.
+    plain = HelpQuestion(id="what", q="What is Horde?", facts=("A video library",))
+    assert "linked" not in metrics.help_record(plain, "A video library.", _KNOWN)
 
 
 def test_a_change_is_offered_with_its_value_and_only_real_buttons_count():

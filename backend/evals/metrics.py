@@ -758,8 +758,8 @@ def help_record(
     be read (``real``). ``known`` maps every button that exists, as
     ``help_button`` writes it, to the ``page:ID``, ``setting:ID`` or (for a
     setting the chat may change) ``set:ID`` it is. For a question Horde can
-    answer, ``linked``: it offers a button its key names. The judge grades it
-    (``help_judged``).
+    answer whose key names buttons, ``linked``: it offers one of them. The
+    judge grades it (``help_judged``).
     """
     tokens = help_tokens(answer)
     record: dict[str, Any] = {
@@ -769,7 +769,7 @@ def help_record(
         "words": len(answer.split()),
         "answerable": question.answerable,
     }
-    if question.answerable:
+    if question.answerable and question.links:
         record["linked"] = any(
             _same_button(t, link, known) for t in tokens for link in question.links
         )
@@ -870,9 +870,11 @@ def help_metrics(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]
     horde = [r for r in records if not r.get("data")]
     answerable = [r for r in horde if r["answerable"]]
     unanswerable = [r for r in horde if not r["answerable"]]
+    linkable = [r["linked"] for r in answerable if "linked" in r]
     metrics: dict[str, dict[str, Any]] = {
         "answers": _group(horde, real=lambda r: r["real"]) | _score(horde),
-        "answerable": _group(answerable, linked=lambda r: r["linked"])
+        "answerable": _group(answerable)
+        | ({"linked": _share(linkable)} if linkable else {})
         | _score(answerable)
         | _facts(answerable),
         "unanswerable": _group(unanswerable) | _score(unanswerable),
