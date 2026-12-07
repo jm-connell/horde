@@ -23,6 +23,7 @@ from typing import Any
 
 import httpx
 
+from app.services import chapters as chapter_rules
 from app.services.ai import provider
 
 from .. import dataset, harness, tomlw
@@ -157,8 +158,20 @@ def capped(captions: str) -> str:
     return (cut[:space] if space > CAPTION_CAP_CHARS // 2 else cut).strip()
 
 
+def _unchaptered(video: SampleVideo) -> str | None:
+    """Why the app would not chapter ``video`` as the eval seeds it, if it
+    would not: the scratch library times a video by its captions, not by its
+    real length, and the app skips captions that read like song lyrics."""
+    if harness.spoken_seconds(video.captions) < chapter_rules.MIN_CHAPTER_DURATION_SEC:
+        return "too few captions to time its parts"
+    cues = chapter_rules.parse_vtt_cues(harness.vtt(video.captions))
+    if chapter_rules.is_music_like(cues):
+        return "its captions read like song lyrics"
+    return None
+
+
 def writer_prompt(video: SampleVideo) -> str:
-    parts = video.duration_sec >= CHAPTER_MIN_SEC
+    parts = video.duration_sec >= CHAPTER_MIN_SEC and _unchaptered(video) is None
     return "\n".join(
         (
             f"Title: {video.title}",
@@ -224,6 +237,10 @@ def _parts(
     video: SampleVideo, raw: Any, reasons: list[str]
 ) -> list[tuple[str, list[str]]]:
     if video.duration_sec < CHAPTER_MIN_SEC:
+        return []
+    refused = _unchaptered(video)
+    if refused is not None:
+        reasons.append(f"chapters: {refused}")
         return []
     if _LISTED_CHAPTERS.search(video.description):
         reasons.append("chapters: its description already lists chapters")

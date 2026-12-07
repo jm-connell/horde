@@ -23,7 +23,10 @@ CAPTIONS = (
     "centimetre. Second cause is a weak starter that is not doubling within six "
     "hours. Third is hydration, going from sixty five to seventy five percent. "
     "Okay now let's talk about shaping the loaf with a bench scraper and tension. "
-    "Finally the bake itself in a dutch oven at two hundred and fifty degrees."
+    "Finally the bake itself in a dutch oven at two hundred and fifty degrees. "
+    # Enough words that the scratch library times the video past the app's
+    # three-minute minimum for chapters.
+    + " ".join(f"Rest {n} keeps the dough covered on the counter." for n in range(60))
 )
 
 
@@ -139,6 +142,27 @@ def test_one_part_left_drops_the_chapter_key() -> None:
     keys, reasons = writer.check_keys(_video(), _reply(parts=parts))
     assert keys is not None and keys.parts == []
     assert any("chapters" in r for r in reasons)
+
+
+def test_captions_too_short_to_time_get_no_chapter_key() -> None:
+    # Fifteen minutes long, but the eval times a video by its captions, and
+    # these are about a minute of speech: the app would refuse to chapter it.
+    sparse = CAPTIONS.split("Rest 0")[0].strip()
+    video = _video(captions=sparse)
+    keys, reasons = writer.check_keys(video, _reply())
+    assert keys is not None
+    assert keys.parts == []
+    assert any("too few captions" in r for r in reasons)
+    assert "Write parts: no" in writer.writer_prompt(video)
+
+
+def test_captions_like_song_lyrics_get_no_chapter_key() -> None:
+    chorus = " ".join(["Oh the dough is rising and the oven's hot tonight."] * 60)
+    video = _video(captions=CAPTIONS.split("Rest 0")[0] + " " + chorus)
+    keys, reasons = writer.check_keys(video, _reply())
+    assert keys is not None
+    assert keys.parts == []
+    assert any("song lyrics" in r for r in reasons)
 
 
 def test_short_video_gets_no_chapter_key() -> None:

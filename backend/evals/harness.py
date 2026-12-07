@@ -99,7 +99,7 @@ def spent(calls: Sequence[dict[str, Any]]) -> dict[str, float]:
     }
 
 
-def _vtt(captions: str) -> str:
+def vtt(captions: str) -> str:
     """``captions`` as a WebVTT file, so the app reads them the way it reads a
     downloaded subtitle track."""
     words = captions.split()
@@ -123,7 +123,7 @@ def seed(session: Session, videos: Sequence[GoldenVideo]) -> dict[str, int]:
         if gold.captions:
             rel = f"{gold.id}.en.vtt"
             (downloads / rel).write_text(
-                _vtt(gold.captions), encoding="utf-8", newline="\n"
+                vtt(gold.captions), encoding="utf-8", newline="\n"
             )
             tracks = [{"lang": "en", "path": rel, "auto": False}]
         rows[gold.id] = Video(
