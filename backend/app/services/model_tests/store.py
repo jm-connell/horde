@@ -23,7 +23,7 @@ def test_set_dir() -> Path:
 
 
 def report_path(run_id: int) -> Path:
-    return root() / "reports" / f"{run_id}.json"
+    return root() / "runs" / f"{run_id}.json"
 
 
 def job_dir(run_id: int) -> Path:

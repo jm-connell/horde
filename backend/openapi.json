@@ -6868,6 +6868,136 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "EstimateLineRead": {
+        "properties": {
+          "high_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Usd"
+          },
+          "low_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Usd"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "role": {
+            "enum": [
+              "tested",
+              "judge",
+              "writer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "setting": {
+            "enum": [
+              "test_set",
+              "embedding",
+              "background",
+              "assistant"
+            ],
+            "title": "Setting",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setting",
+          "model",
+          "role"
+        ],
+        "title": "EstimateLineRead",
+        "type": "object"
+      },
+      "EstimateRead": {
+        "description": "The priced lines added up; a range because a model that reasons\nwrites more than it shows.",
+        "properties": {
+          "high_usd": {
+            "title": "High Usd",
+            "type": "number"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/EstimateLineRead"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "low_usd": {
+            "title": "Low Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "low_usd",
+          "high_usd",
+          "lines"
+        ],
+        "title": "EstimateRead",
+        "type": "object"
+      },
+      "EstimateRequest": {
+        "properties": {
+          "judge_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunChoice"
+            },
+            "maxItems": 3,
+            "title": "Runs",
+            "type": "array"
+          },
+          "write": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WriteTestSetRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "EstimateRequest",
+        "type": "object"
+      },
       "ExtractFailure": {
         "properties": {
           "at": {
@@ -9223,6 +9353,302 @@
           }
         },
         "title": "MetadataSyncStatus",
+        "type": "object"
+      },
+      "ModelTestDefaults": {
+        "properties": {
+          "judge": {
+            "title": "Judge",
+            "type": "string"
+          },
+          "settings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ModelTestSettingModels"
+            },
+            "propertyNames": {
+              "enum": [
+                "embedding",
+                "background",
+                "assistant"
+              ]
+            },
+            "title": "Settings",
+            "type": "object"
+          },
+          "writer": {
+            "title": "Writer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "writer",
+          "judge",
+          "settings"
+        ],
+        "title": "ModelTestDefaults",
+        "type": "object"
+      },
+      "ModelTestKind": {
+        "enum": [
+          "test_set",
+          "embedding",
+          "background",
+          "assistant"
+        ],
+        "title": "ModelTestKind",
+        "type": "string"
+      },
+      "ModelTestReport": {
+        "properties": {
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "run": {
+            "$ref": "#/components/schemas/ModelTestRunRead"
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "title": "ModelTestReport",
+        "type": "object"
+      },
+      "ModelTestRunPage": {
+        "description": "Newest first. Pass ``next_cursor`` back as ``cursor``.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ModelTestRunRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ModelTestRunPage",
+        "type": "object"
+      },
+      "ModelTestRunRead": {
+        "description": "A model-test job: writing the test set, or testing models for one\nsetting. ``progress_*`` follow the job while it runs; ``cost_usd`` is what\nthe provider reported so far, beside the estimate made when it started.",
+        "properties": {
+          "cost_usd": {
+            "default": 0.0,
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "estimate_high_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate High Usd"
+          },
+          "estimate_low_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Low Usd"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "judge_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ModelTestKind"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "progress_done": {
+            "default": 0,
+            "title": "Progress Done",
+            "type": "integer"
+          },
+          "progress_step": {
+            "default": "",
+            "title": "Progress Step",
+            "type": "string"
+          },
+          "progress_total": {
+            "default": 0,
+            "title": "Progress Total",
+            "type": "integer"
+          },
+          "sample_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Size"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ModelTestStatus"
+          },
+          "writer_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writer Model"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "models",
+          "created_at"
+        ],
+        "title": "ModelTestRunRead",
+        "type": "object"
+      },
+      "ModelTestSettingModels": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "recommended": {
+            "title": "Recommended",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current",
+          "recommended"
+        ],
+        "title": "ModelTestSettingModels",
+        "type": "object"
+      },
+      "ModelTestStatus": {
+        "enum": [
+          "queued",
+          "running",
+          "done",
+          "failed",
+          "cancelled"
+        ],
+        "title": "ModelTestStatus",
+        "type": "string"
+      },
+      "ModelTestsOverview": {
+        "properties": {
+          "defaults": {
+            "$ref": "#/components/schemas/ModelTestDefaults"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/ModelTestRunPage"
+          },
+          "test_set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TestSetSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "defaults",
+          "runs"
+        ],
+        "title": "ModelTestsOverview",
         "type": "object"
       },
       "NextPartRead": {
@@ -12173,6 +12599,36 @@
         "title": "RewatchedVideo",
         "type": "object"
       },
+      "RunChoice": {
+        "properties": {
+          "models": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Models",
+            "type": "array"
+          },
+          "setting": {
+            "enum": [
+              "embedding",
+              "background",
+              "assistant"
+            ],
+            "title": "Setting",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setting",
+          "models"
+        ],
+        "title": "RunChoice",
+        "type": "object"
+      },
       "ScanResult": {
         "properties": {
           "added": {
@@ -12620,6 +13076,36 @@
           "duration_sec"
         ],
         "title": "SpriteMetaRead",
+        "type": "object"
+      },
+      "StartRunsRequest": {
+        "properties": {
+          "judge_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunChoice"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "title": "StartRunsRequest",
         "type": "object"
       },
       "StorageStats": {
@@ -14045,6 +14531,246 @@
           "channel_url"
         ],
         "title": "TakeoutSubscriptionChoice",
+        "type": "object"
+      },
+      "TestSetDropped": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "video": {
+            "title": "Video",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video",
+          "title",
+          "reason"
+        ],
+        "title": "TestSetDropped",
+        "type": "object"
+      },
+      "TestSetPart": {
+        "properties": {
+          "about": {
+            "items": {
+              "type": "string"
+            },
+            "title": "About",
+            "type": "array"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "about"
+        ],
+        "title": "TestSetPart",
+        "type": "object"
+      },
+      "TestSetQuestion": {
+        "properties": {
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "q": {
+            "title": "Q",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "q",
+          "reference",
+          "facts"
+        ],
+        "title": "TestSetQuestion",
+        "type": "object"
+      },
+      "TestSetRead": {
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "dropped": {
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "dropped_videos": {
+            "items": {
+              "$ref": "#/components/schemas/TestSetDropped"
+            },
+            "title": "Dropped Videos",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TestSetVideo"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "videos": {
+            "title": "Videos",
+            "type": "integer"
+          },
+          "writer_model": {
+            "title": "Writer Model",
+            "type": "string"
+          },
+          "written_at": {
+            "title": "Written At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "written_at",
+          "writer_model",
+          "videos",
+          "cost_usd",
+          "dropped",
+          "items",
+          "dropped_videos"
+        ],
+        "title": "TestSetRead",
+        "type": "object"
+      },
+      "TestSetSearch": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "q": {
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "required": [
+          "q",
+          "kind"
+        ],
+        "title": "TestSetSearch",
+        "type": "object"
+      },
+      "TestSetSummary": {
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "dropped": {
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "videos": {
+            "title": "Videos",
+            "type": "integer"
+          },
+          "writer_model": {
+            "title": "Writer Model",
+            "type": "string"
+          },
+          "written_at": {
+            "title": "Written At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "written_at",
+          "writer_model",
+          "videos",
+          "cost_usd",
+          "dropped"
+        ],
+        "title": "TestSetSummary",
+        "type": "object"
+      },
+      "TestSetVideo": {
+        "description": "One video's keys: what its summary must say (each group's wordings are\nalternatives), the subjects its tags must cover, where its chapters begin,\nthe searches that must find it and the questions it answers.",
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/TestSetPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/TestSetQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "searches": {
+            "items": {
+              "$ref": "#/components/schemas/TestSetSearch"
+            },
+            "title": "Searches",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "channel",
+          "facts",
+          "topics",
+          "parts",
+          "searches",
+          "questions"
+        ],
+        "title": "TestSetVideo",
         "type": "object"
       },
       "ThumbnailCandidate": {
@@ -16061,6 +16787,28 @@
           "position_sec"
         ],
         "title": "WatchProgressUpdate",
+        "type": "object"
+      },
+      "WriteTestSetRequest": {
+        "properties": {
+          "sample_size": {
+            "default": 30,
+            "maximum": 100.0,
+            "minimum": 10.0,
+            "title": "Sample Size",
+            "type": "integer"
+          },
+          "writer_model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Writer Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "writer_model"
+        ],
+        "title": "WriteTestSetRequest",
         "type": "object"
       }
     }
@@ -23897,6 +24645,424 @@
           }
         },
         "summary": "Metrics"
+      }
+    },
+    "/api/model-tests": {
+      "get": {
+        "description": "The test set, what each setting would start from, and the runs, newest\nfirst.",
+        "operationId": "overview_api_model_tests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTestsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Overview",
+        "tags": [
+          "model-tests"
+        ]
+      }
+    },
+    "/api/model-tests/estimate": {
+      "post": {
+        "description": "What the jobs chosen would cost. Changes nothing.",
+        "operationId": "estimate_cost_api_model_tests_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Estimate Cost",
+        "tags": [
+          "model-tests"
+        ]
+      }
+    },
+    "/api/model-tests/runs": {
+      "post": {
+        "description": "Queue one run per setting chosen, in the order given.",
+        "operationId": "start_runs_api_model_tests_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTestRunPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Start Runs",
+        "tags": [
+          "model-tests"
+        ]
+      }
+    },
+    "/api/model-tests/runs/{run_id}": {
+      "delete": {
+        "description": "Delete a job and its report. A running one must be cancelled first.",
+        "operationId": "delete_run_api_model_tests_runs__run_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete Run",
+        "tags": [
+          "model-tests"
+        ]
+      },
+      "get": {
+        "description": "A run and, once it is done, its report.",
+        "operationId": "run_report_api_model_tests_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTestReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Run Report",
+        "tags": [
+          "model-tests"
+        ]
+      }
+    },
+    "/api/model-tests/runs/{run_id}/cancel": {
+      "post": {
+        "description": "Cancel a queued or running job; a finished one is left as it is.",
+        "operationId": "cancel_run_api_model_tests_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTestRunRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Cancel Run",
+        "tags": [
+          "model-tests"
+        ]
+      }
+    },
+    "/api/model-tests/test-set": {
+      "get": {
+        "description": "The test set by video, with every key.",
+        "operationId": "test_set_api_model_tests_test_set_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestSetRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Test Set",
+        "tags": [
+          "model-tests"
+        ]
+      },
+      "post": {
+        "description": "Queue writing a new test set; the current one stays until it is done.",
+        "operationId": "write_test_set_api_model_tests_test_set_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteTestSetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTestRunRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Write Test Set",
+        "tags": [
+          "model-tests"
+        ]
       }
     },
     "/api/notifications": {

@@ -1,0 +1,377 @@
+"""The model tests API: admin only; a test set or a run is refused before
+anything is queued when it cannot start; the estimate changes nothing; a
+run's report is served and deleting a run removes it."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import httpx
+import pytest
+from sqlmodel import Session, select
+
+from app.models import ModelTestKind, ModelTestRun, ModelTestStatus, Video
+from app.services import app_settings
+from app.services.model_tests import choices, estimate, store
+from evals import judge as eval_judge
+from evals.library import writer as eval_writer
+
+OPENROUTER = "https://openrouter.ai/api/v1"
+BACKGROUND = {"setting": "background", "models": ["m/one"]}
+
+ROUTES: list[tuple[str, str, dict[str, Any] | None]] = [
+    ("get", "/api/model-tests", None),
+    ("get", "/api/model-tests/test-set", None),
+    ("post", "/api/model-tests/test-set", {"writer_model": "w"}),
+    ("post", "/api/model-tests/estimate", {"runs": [BACKGROUND]}),
+    ("post", "/api/model-tests/runs", {"runs": [BACKGROUND]}),
+    ("get", "/api/model-tests/runs/1", None),
+    ("post", "/api/model-tests/runs/1/cancel", None),
+    ("delete", "/api/model-tests/runs/1", None),
+]
+
+
+@pytest.fixture
+def openrouter() -> None:
+    app_settings.save({"ai": {"base_url": OPENROUTER, "api_key": "sk-chat"}})
+
+
+def _about(**counts: int) -> dict[str, Any]:
+    return {
+        "writer_model": "openai/gpt-6.1-terra",
+        "written_at": "2026-12-06T10:00:00+00:00",
+        "sampled": 3,
+        "videos": [{"id": "1", "title": "Bread", "channel": "Bakes"}],
+        "dropped": [{"video": "2", "title": "Cake", "reason": "too short"}],
+        "cost_usd": 0.21,
+        "counts": {
+            "summary": 1,
+            "tags": 1,
+            "chapters": 1,
+            "search": 2,
+            "ask": 2,
+            **counts,
+        },
+        "caption_chars": 9000,
+    }
+
+
+def _test_set() -> None:
+    folder = store.test_set_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "about.json").write_text(json.dumps(_about()))
+
+
+def _runs(session: Session) -> list[ModelTestRun]:
+    session.expire_all()
+    return list(session.exec(select(ModelTestRun)).all())
+
+
+def _done_run(session: Session, report: dict[str, Any] | None) -> int:
+    row = ModelTestRun(
+        kind=ModelTestKind.background,
+        status=ModelTestStatus.done,
+        models=json.dumps(["m/one", "m/two"]),
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    assert row.id is not None
+    if report is not None:
+        path = store.report_path(row.id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(report))
+    return row.id
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ROUTES)
+def test_member_gets_403_everywhere(
+    member_client: Any, method: str, path: str, body: dict[str, Any] | None
+) -> None:
+    kwargs = {"json": body} if body is not None else {}
+    response = getattr(member_client, method)(path, **kwargs)
+    assert response.status_code == 403
+
+
+def test_write_test_set_without_captions_is_refused(
+    client: Any, session: Session, openrouter: None, add_video: Any
+) -> None:
+    add_video(title="no captions")
+    response = client.post(
+        "/api/model-tests/test-set", json={"writer_model": "openai/gpt-6.1-terra"}
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "model_tests_no_captions"
+    assert _runs(session) == []
+
+
+def test_write_test_set_queues_a_job_with_its_estimate(
+    client: Any, session: Session, openrouter: None, add_video: Any
+) -> None:
+    _captioned(add_video, words=400)
+    response = client.post(
+        "/api/model-tests/test-set",
+        json={"writer_model": "w/riter", "sample_size": 10},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["kind"] == "test_set"
+    assert body["status"] == "queued"
+    assert body["models"] == ["w/riter"]
+    assert body["sample_size"] == 10
+    (row,) = _runs(session)
+    assert row.writer_model == "w/riter"
+
+
+def test_ai_off_is_refused(client: Any, session: Session) -> None:
+    app_settings.save({"ai": {"enabled": False}})
+    response = client.post("/api/model-tests/runs", json={"runs": [BACKGROUND]})
+    assert response.status_code == 400
+    assert response.json()["code"] == "model_tests_ai_off"
+    assert _runs(session) == []
+
+
+def test_run_before_a_test_set_is_refused(
+    client: Any, session: Session, openrouter: None
+) -> None:
+    response = client.post("/api/model-tests/runs", json={"runs": [BACKGROUND]})
+    assert response.status_code == 409
+    assert response.json()["code"] == "model_tests_no_test_set"
+    assert _runs(session) == []
+
+
+def test_five_models_are_refused(client: Any, openrouter: None) -> None:
+    runs = [{"setting": "background", "models": [f"m/{n}" for n in range(5)]}]
+    response = client.post("/api/model-tests/runs", json={"runs": runs})
+    assert response.status_code == 422
+
+
+def test_runs_are_queued_one_per_setting_with_the_judge_on_the_assistant(
+    client: Any, session: Session, openrouter: None
+) -> None:
+    _test_set()
+    response = client.post(
+        "/api/model-tests/runs",
+        json={
+            "runs": [BACKGROUND, {"setting": "assistant", "models": ["a/one"]}],
+            "judge_model": "j/udge",
+        },
+    )
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert [(r["kind"], r["models"], r["judge_model"]) for r in items] == [
+        ("background", ["m/one"], None),
+        ("assistant", ["a/one"], "j/udge"),
+    ]
+    assert len(_runs(session)) == 2
+
+
+def test_the_assistant_run_takes_the_default_judge(
+    client: Any, session: Session, openrouter: None
+) -> None:
+    _test_set()
+    response = client.post(
+        "/api/model-tests/runs",
+        json={"runs": [{"setting": "assistant", "models": ["a/one"]}]},
+    )
+    assert response.status_code == 200, response.text
+    (run,) = response.json()["items"]
+    assert run["judge_model"] == choices.JUDGE_ON_OPENROUTER == eval_judge.MODEL
+
+
+def test_a_hard_budget_refuses_runs(
+    client: Any, session: Session, openrouter: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _test_set()
+    from app.services.ai import cost_ledger
+
+    def blocked() -> None:
+        raise cost_ledger.OpenRouterBudgetExceeded("AI weekly budget of $1 exceeded")
+
+    monkeypatch.setattr(cost_ledger, "assert_budget_allows", blocked)
+    response = client.post("/api/model-tests/runs", json={"runs": [BACKGROUND]})
+    assert response.status_code == 409
+    assert response.json()["code"] == "ai_budget_exceeded"
+    assert "weekly budget" in response.json()["detail"]
+    assert _runs(session) == []
+
+
+def test_estimate_changes_nothing(
+    client: Any, session: Session, openrouter: None, add_video: Any
+) -> None:
+    _test_set()
+    _captioned(add_video, words=400)
+    before = sorted(p.relative_to(store.root()) for p in store.root().rglob("*"))
+    response = client.post(
+        "/api/model-tests/estimate",
+        json={
+            "write": {"writer_model": "w/riter", "sample_size": 10},
+            "runs": [BACKGROUND],
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert _runs(session) == []
+    assert sorted(p.relative_to(store.root()) for p in store.root().rglob("*")) == (
+        before
+    )
+
+
+def _catalog(request: httpx.Request) -> httpx.Response:
+    if not request.url.path.endswith("/models"):
+        return httpx.Response(404)
+    return httpx.Response(
+        200,
+        json={
+            "data": [
+                {
+                    "id": "m/one",
+                    "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+                },
+                {
+                    "id": "w/riter",
+                    "pricing": {"prompt": "0.000003", "completion": "0.000015"},
+                },
+            ]
+        },
+    )
+
+
+def test_estimate_prices_from_the_catalog(
+    client: Any, session: Session, openrouter: None, serve_ai: Any, add_video: Any
+) -> None:
+    serve_ai(_catalog)
+    _test_set()
+    _captioned(add_video, words=400)
+    response = client.post(
+        "/api/model-tests/estimate",
+        json={
+            "write": {"writer_model": "w/riter", "sample_size": 10},
+            "runs": [
+                {"setting": "background", "models": ["m/one", "not/listed"]},
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    lines = {(line["setting"], line["model"]): line for line in body["lines"]}
+    assert set(lines) == {
+        ("test_set", "w/riter"),
+        ("background", "m/one"),
+        ("background", "not/listed"),
+    }
+    assert lines[("background", "m/one")]["low_usd"] > 0
+    assert lines[("test_set", "w/riter")]["low_usd"] > 0
+    unpriced = lines[("background", "not/listed")]
+    assert unpriced["low_usd"] is None
+    assert unpriced["reason"] == estimate.NO_PRICE
+    priced = [line for line in body["lines"] if line["low_usd"] is not None]
+    assert body["low_usd"] == pytest.approx(sum(line["low_usd"] for line in priced))
+    assert body["high_usd"] >= body["low_usd"]
+
+
+def test_overview_has_the_test_set_the_defaults_and_the_runs(
+    client: Any, session: Session, openrouter: None
+) -> None:
+    _test_set()
+    first = _done_run(session, None)
+    second = _done_run(session, None)
+    response = client.get("/api/model-tests", params={"limit": 1})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["test_set"] == {
+        "written_at": "2026-12-06T10:00:00+00:00",
+        "writer_model": "openai/gpt-6.1-terra",
+        "videos": 1,
+        "cost_usd": 0.21,
+        "dropped": 1,
+    }
+    assert body["defaults"]["writer"] == choices.WRITER_ON_OPENROUTER
+    assert body["defaults"]["judge"] == choices.JUDGE_ON_OPENROUTER
+    assert set(body["defaults"]["settings"]) == {"embedding", "background", "assistant"}
+    assert [r["id"] for r in body["runs"]["items"]] == [second]
+    cursor = body["runs"]["next_cursor"]
+    assert cursor
+    more = client.get("/api/model-tests", params={"limit": 1, "cursor": cursor}).json()
+    assert [r["id"] for r in more["runs"]["items"]] == [first]
+    assert more["runs"]["next_cursor"] is None
+
+
+def test_test_set_reads_by_video(client: Any, openrouter: None) -> None:
+    assert client.get("/api/model-tests/test-set").status_code == 404
+    _test_set()
+    (store.test_set_dir() / "corpus").mkdir()
+    (store.test_set_dir() / "corpus" / "library.toml").write_text(
+        '[[video]]\nid = "1"\ntitle = "Bread"\nchannel = "Bakes"\n'
+        '[video.summary]\nfacts = [["rye"]]\n'
+    )
+    body = client.get("/api/model-tests/test-set").json()
+    assert body["writer_model"] == "openai/gpt-6.1-terra"
+    assert body["dropped_videos"] == [
+        {"video": "2", "title": "Cake", "reason": "too short"}
+    ]
+    (video,) = body["items"]
+    assert (video["id"], video["title"], video["facts"]) == ("1", "Bread", [["rye"]])
+
+
+def test_delete_running_is_refused_and_done_is_removed_with_its_file(
+    client: Any, session: Session, openrouter: None
+) -> None:
+    running = ModelTestRun(kind=ModelTestKind.embedding, status=ModelTestStatus.running)
+    session.add(running)
+    session.commit()
+    session.refresh(running)
+    response = client.delete(f"/api/model-tests/runs/{running.id}")
+    assert response.status_code == 409
+    assert response.json()["code"] == "model_tests_running"
+
+    done = _done_run(session, {"results": {}})
+    assert client.delete(f"/api/model-tests/runs/{done}").status_code == 204
+    assert not store.report_path(done).exists()
+    assert [r.id for r in _runs(session)] == [running.id]
+    response = client.delete(f"/api/model-tests/runs/{done}")
+    assert response.status_code == 404
+    assert response.json()["code"] == "model_test_not_found"
+
+
+def test_report_of_a_done_run(client: Any, session: Session, openrouter: None) -> None:
+    report = {"setting": "background", "results": {"m/one": {"summary": {}}}}
+    run_id = _done_run(session, report)
+    body = client.get(f"/api/model-tests/runs/{run_id}").json()
+    assert body["run"]["id"] == run_id
+    assert body["run"]["models"] == ["m/one", "m/two"]
+    assert body["report"] == report
+    missing = client.get("/api/model-tests/runs/999")
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "model_test_not_found"
+
+
+def test_cancel_a_queued_run(client: Any, session: Session, openrouter: None) -> None:
+    queued = ModelTestRun(kind=ModelTestKind.background)
+    session.add(queued)
+    session.commit()
+    session.refresh(queued)
+    response = client.post(f"/api/model-tests/runs/{queued.id}/cancel")
+    assert response.status_code == 200
+    assert response.json()["status"] == "cancelled"
+
+
+def test_the_writer_caption_cut_matches_the_engine() -> None:
+    assert estimate.WRITER_CAPTION_CHARS == eval_writer.CAPTION_CAP_CHARS
+
+
+def _captioned(add_video: Any, *, words: int) -> Video:
+    """A video with an English caption file of ``words`` words."""
+    from app.context import get_paths
+
+    rel = "Bakes/bread.en.vtt"
+    path = get_paths().downloads / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = " ".join(f"bread{n}" for n in range(words))
+    path.write_text(f"WEBVTT\n\n00:00:00.000 --> 00:00:04.000\n{text}\n")
+    video: Video = add_video(
+        channel="Bakes",
+        title="Bread",
+        subtitles=json.dumps([{"lang": "en", "path": rel, "auto": False}]),
+    )
+    return video

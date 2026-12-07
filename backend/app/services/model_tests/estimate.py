@@ -81,6 +81,9 @@ TAG_CAPTION_CHARS = 1_500
 #: What a video's embedding documents hold besides its captions.
 EMBED_VIDEO_TOKENS = 300
 EMBED_QUERY_TOKENS = 10
+#: Captions the test writer reads from one video (the engine's
+#: ``CAPTION_CAP_CHARS``; a test keeps the two equal).
+WRITER_CAPTION_CHARS = 24_000
 
 Role = Literal["tested", "judge", "writer"]
 

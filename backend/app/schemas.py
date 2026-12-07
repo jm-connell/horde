@@ -1,6 +1,6 @@
 import re
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
@@ -8,6 +8,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validat
 from .models import (
     DownloadDestination,
     JobStatus,
+    ModelTestKind,
+    ModelTestStatus,
     PlaylistSource,
     PlaylistVisibility,
     VideoStatus,
@@ -2141,3 +2143,160 @@ class SubscriptionRead(BaseModel):
 class SubscriptionList(BaseModel):
     items: list[SubscriptionRead] = []
     next_cursor: str | None = None
+
+
+# --- Model tests (Settings -> AI -> Model tests) ---
+
+ModelTestSetting = Literal["embedding", "background", "assistant"]
+#: A setting's run, or writing the test set.
+ModelTestJob = Literal["test_set", "embedding", "background", "assistant"]
+
+
+class ModelTestRunRead(BaseModel):
+    """A model-test job: writing the test set, or testing models for one
+    setting. ``progress_*`` follow the job while it runs; ``cost_usd`` is what
+    the provider reported so far, beside the estimate made when it started."""
+
+    id: int
+    kind: ModelTestKind
+    status: ModelTestStatus
+    models: list[str]
+    judge_model: str | None = None
+    writer_model: str | None = None
+    sample_size: int | None = None
+    progress_step: str = ""
+    progress_done: int = 0
+    progress_total: int = 0
+    cost_usd: float = 0.0
+    estimate_low_usd: float | None = None
+    estimate_high_usd: float | None = None
+    error: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class ModelTestRunPage(BaseModel):
+    """Newest first. Pass ``next_cursor`` back as ``cursor``."""
+
+    items: list[ModelTestRunRead]
+    next_cursor: str | None = None
+
+
+class TestSetSummary(BaseModel):
+    written_at: str
+    writer_model: str
+    #: Videos the set holds keys for.
+    videos: int
+    cost_usd: float
+    #: Keys the checks dropped (a video can lose several).
+    dropped: int
+
+
+class TestSetDropped(BaseModel):
+    video: str
+    title: str
+    reason: str
+
+
+class TestSetPart(BaseModel):
+    at: str
+    about: list[str]
+
+
+class TestSetSearch(BaseModel):
+    q: str
+    kind: str
+
+
+class TestSetQuestion(BaseModel):
+    q: str
+    reference: str
+    facts: list[str]
+
+
+class TestSetVideo(BaseModel):
+    """One video's keys: what its summary must say (each group's wordings are
+    alternatives), the subjects its tags must cover, where its chapters begin,
+    the searches that must find it and the questions it answers."""
+
+    id: str
+    title: str
+    channel: str
+    facts: list[list[str]]
+    topics: list[list[str]]
+    parts: list[TestSetPart]
+    searches: list[TestSetSearch]
+    questions: list[TestSetQuestion]
+
+
+class TestSetRead(TestSetSummary):
+    items: list[TestSetVideo]
+    dropped_videos: list[TestSetDropped]
+
+
+class ModelTestSettingModels(BaseModel):
+    current: str
+    #: "" where Horde has no recommendation for this provider.
+    recommended: str
+
+
+class ModelTestDefaults(BaseModel):
+    writer: str
+    judge: str
+    settings: dict[ModelTestSetting, ModelTestSettingModels]
+
+
+class ModelTestsOverview(BaseModel):
+    test_set: TestSetSummary | None = None
+    defaults: ModelTestDefaults
+    runs: ModelTestRunPage
+
+
+class WriteTestSetRequest(BaseModel):
+    writer_model: str = Field(min_length=1, max_length=200)
+    sample_size: int = Field(30, ge=10, le=100)
+
+
+class RunChoice(BaseModel):
+    setting: ModelTestSetting
+    models: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        min_length=1, max_length=4
+    )
+
+
+class StartRunsRequest(BaseModel):
+    runs: list[RunChoice] = Field(min_length=1, max_length=3)
+    #: The Assistant run's judge; its default when left out.
+    judge_model: str | None = Field(None, max_length=200)
+
+
+class EstimateRequest(BaseModel):
+    write: WriteTestSetRequest | None = None
+    runs: list[RunChoice] = Field(default_factory=list, max_length=3)
+    judge_model: str | None = Field(None, max_length=200)
+
+
+class EstimateLineRead(BaseModel):
+    setting: ModelTestJob
+    model: str
+    role: Literal["tested", "judge", "writer"]
+    #: None when the model has no price (``reason`` says why).
+    low_usd: float | None = None
+    high_usd: float | None = None
+    reason: str | None = None
+
+
+class EstimateRead(BaseModel):
+    """The priced lines added up; a range because a model that reasons
+    writes more than it shows."""
+
+    low_usd: float
+    high_usd: float
+    lines: list[EstimateLineRead]
+
+
+class ModelTestReport(BaseModel):
+    run: ModelTestRunRead
+    #: The run's report, once it is done.
+    report: dict[str, Any] | None = None
