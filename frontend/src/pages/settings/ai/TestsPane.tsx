@@ -469,7 +469,7 @@ function RunSection({
               {setting === "assistant" && (
                 <ModelField
                   label="Judge"
-                  tip="Grades the Ask answers."
+                  tip="Grades the Assistant's answers."
                   value={judge}
                   models={chatModels}
                   placeholder="e.g. openai/gpt-6-luna"
@@ -477,7 +477,6 @@ function RunSection({
                 />
               )}
               {setting === "assistant" &&
-                Boolean(defaults.settings.embedding.current) &&
                 judgesItself(judge, defaults.judge, chosen(setting)) && (
                   <p className="text-xs text-warning">
                     The judge is also tested here, so it grades its own answers.

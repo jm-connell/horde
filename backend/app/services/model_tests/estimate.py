@@ -53,6 +53,8 @@ PROMPT_TOKENS: Mapping[str, int] = MappingProxyType(
         "ask_route": 390,
         "ask_answer": 3000,
         "judge": 2760,
+        # Grading an answer about Horde: the question, its key and the answer.
+        "judge_horde": 770,
         "writer": 560,
     }
 )
@@ -65,6 +67,7 @@ REPLY_TOKENS: Mapping[str, int] = MappingProxyType(
         "ask_route": 94,
         "ask_answer": 175,
         "judge": 339,
+        "judge_horde": 41,
         # Not recorded yet: the JSON the writer asks for runs about 500 to 900.
         "writer": 700,
     }
@@ -83,6 +86,9 @@ BUILTIN_TOKENS: Mapping[str, tuple[int, int]] = MappingProxyType(
         "categories": (6_900, 700),
     }
 )
+#: The built-in questions about Horde and the asker's own things, which the
+#: judge grades too (a test keeps this equal to the engine's).
+HORDE_QUESTIONS = 20
 #: Captions a tags request reads (``ai_text.subtitle_excerpt``).
 TAG_CAPTION_CHARS = 1_500
 #: What a video's embedding documents hold besides its captions.
@@ -305,12 +311,15 @@ def estimate_run(
     embeddings: bool = True,
 ) -> RunEstimate:
     """A line per tested model and, for the Assistant, one for the judge (it
-    grades every tested model's Ask answers). The totals add the priced
-    lines. ``embeddings``: whether an embedding model is set."""
+    grades every tested model's answers: Ask's, and those about Horde). The
+    totals add the priced lines. ``embeddings``: whether an embedding model
+    is set; without one Ask is skipped."""
     tokens = _tested(setting, counts, summary_length, embeddings)
     lines = [_line(model, "tested", tokens, pricing) for model in models]
-    if setting == "assistant" and judge and embeddings:
-        grading = _request("judge").times(counts.ask * len(models))
+    if setting == "assistant" and judge:
+        grading = _request("judge_horde").times(HORDE_QUESTIONS * len(models))
+        if embeddings:
+            grading += _request("judge").times(counts.ask * len(models))
         lines.append(_line(judge, "judge", grading, pricing))
     return _estimate(lines)
 

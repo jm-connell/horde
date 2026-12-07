@@ -156,6 +156,17 @@ def _provider(
             )
         if fail and fail in json.dumps(payload["messages"]):
             return httpx.Response(500, json={"error": {"message": "upstream broke"}})
+        if payload.get("stream"):
+            chunks: list[dict[str, Any]] = [
+                {"choices": [{"delta": {"content": _content(payload)}}]},
+                {"choices": [{"delta": {}, "finish_reason": "stop"}], "usage": usage},
+            ]
+            lines = [f"data: {json.dumps(c)}" for c in chunks] + ["data: [DONE]"]
+            return httpx.Response(
+                200,
+                content=("\n\n".join(lines) + "\n\n").encode(),
+                headers={"content-type": "text/event-stream"},
+            )
         return httpx.Response(
             200,
             json={
@@ -382,3 +393,17 @@ def test_without_an_embedding_model_ask_and_categories_are_skipped(
     assert results["ask"] == skipped
     assert results["categories"] == skipped
     assert "skipped" not in results["help"]
+
+
+def test_without_an_embedding_model_the_judge_still_grades_answers_about_horde(
+    tmp_path: Path,
+) -> None:
+    seen: list[dict[str, Any]] = []
+    spec = replace(
+        _spec(tmp_path, "assistant", ("a1",)), embed_model="", judge_model="j/udge"
+    )
+    report = run.run_tests(spec, lambda _: None, live=_provider(seen))
+    graded = [p for p in seen if p.get("model") == "j/udge"]
+    assert graded
+    assert all("Answer key." in json.dumps(p["messages"]) for p in graded)
+    assert report["results"]["a1"]["help"]["judge_model"] == "j/udge"

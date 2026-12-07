@@ -424,32 +424,36 @@ def test_estimate_prices_each_model_as_openrouter_routes_it(
     ]
 
 
-@pytest.mark.parametrize(
-    ("embed_model", "roles"), [("", ["tested"]), ("e/mbed", ["tested", "judge"])]
-)
 def test_the_assistant_estimate_follows_the_embedding_model(
-    client: Any, serve_ai: Any, embed_model: str, roles: list[str]
+    client: Any, serve_ai: Any
 ) -> None:
+    # Without an embedding model Ask is skipped, so the judge grades only the
+    # answers about Horde and the asker's own things.
     serve_ai(_catalog)
-    app_settings.save(
-        {
-            "ai": {
-                "base_url": OPENROUTER,
-                "api_key": "sk-chat",
-                "embed_model": embed_model,
-            }
-        }
-    )
     _test_set()
-    response = client.post(
-        "/api/model-tests/estimate",
-        json={
-            "runs": [{"setting": "assistant", "models": ["m/one"]}],
-            "judge_model": "m/one",
-        },
-    )
-    assert response.status_code == 200, response.text
-    assert [line["role"] for line in response.json()["lines"]] == roles
+    judge: dict[str, float] = {}
+    for embed_model in ("", "e/mbed"):
+        app_settings.save(
+            {
+                "ai": {
+                    "base_url": OPENROUTER,
+                    "api_key": "sk-chat",
+                    "embed_model": embed_model,
+                }
+            }
+        )
+        response = client.post(
+            "/api/model-tests/estimate",
+            json={
+                "runs": [{"setting": "assistant", "models": ["m/one"]}],
+                "judge_model": "m/one",
+            },
+        )
+        assert response.status_code == 200, response.text
+        lines = response.json()["lines"]
+        assert [line["role"] for line in lines] == ["tested", "judge"]
+        judge[embed_model] = lines[1]["low_usd"]
+    assert 0 < judge[""] < judge["e/mbed"]
 
 
 def test_a_model_the_provider_does_not_list_is_refused(
@@ -458,8 +462,6 @@ def test_a_model_the_provider_does_not_list_is_refused(
     # OpenRouter answers an unknown model with a 400, which reads as the
     # model's own refusal: the run would end "done" with every score at 0.
     serve_ai(_catalog)
-    # The judge grades Ask, which runs only with an embedding model.
-    app_settings.save({"ai": {"embed_model": "e/mbed"}})
     _test_set()
     _captioned(add_video, words=400)
     refused = [

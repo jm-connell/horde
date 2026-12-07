@@ -141,10 +141,9 @@ export default function BasicCompare({
                     </p>
                   )}
                 {setting === "assistant" &&
-                  Boolean(defaults.settings.embedding.current) &&
                   judgesItself("", defaults.judge, models.assistant) && (
                     <p className="text-xs text-warning">
-                      {defaults.judge} also grades the Ask answers, so it would
+                      {defaults.judge} also grades the answers, so it would
                       grade its own. Change the judge in Advanced.
                     </p>
                   )}

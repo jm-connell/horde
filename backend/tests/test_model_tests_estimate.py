@@ -68,14 +68,37 @@ def test_judge_is_counted_once_for_assistant_runs() -> None:
 
 
 def test_without_embeddings_the_assistant_costs_its_horde_questions_only() -> None:
-    # Ask and categories are skipped without an embedding model, and the
-    # judge grades Ask's answers only.
+    # Ask and categories are skipped without an embedding model: the judge
+    # grades the answers about Horde alone.
     full = estimate.estimate_run("assistant", ["a"], COUNTS, PRICED, judge="judge")
     bare = estimate.estimate_run(
         "assistant", ["a"], COUNTS, PRICED, judge="judge", embeddings=False
     )
-    assert [line.role for line in bare.lines] == ["tested"]
-    assert 0 < (bare.low_usd or 0) < (_line(full, "a").low_usd or 0)
+    assert [line.role for line in bare.lines] == ["tested", "judge"]
+    assert 0 < (_line(bare, "a").low_usd or 0) < (_line(full, "a").low_usd or 0)
+    graded = _line(bare, "judge").low_usd or 0
+    assert 0 < graded < (_line(full, "judge").low_usd or 0)
+
+
+def test_the_judge_grades_every_answer_about_horde() -> None:
+    # A test set with no Ask questions still has the built-in ones about Horde.
+    none_asked = replace(COUNTS, ask=0)
+    one = estimate.estimate_run("assistant", ["a"], none_asked, PRICED, judge="judge")
+    two = estimate.estimate_run(
+        "assistant", ["a", "b"], none_asked, PRICED, judge="judge"
+    )
+    each = estimate.HORDE_QUESTIONS * (
+        estimate.PROMPT_TOKENS["judge_horde"] * 0.1
+        + estimate.REPLY_TOKENS["judge_horde"] * 0.5
+    )
+    assert _line(one, "judge").low_usd == pytest.approx(each / 1_000_000)
+    assert _line(two, "judge").low_usd == pytest.approx(2 * each / 1_000_000)
+
+
+def test_the_horde_questions_are_the_built_in_sets() -> None:
+    golden = dataset.load()
+    built_in = len(golden.help_questions) + len(golden.data_questions)
+    assert built_in == estimate.HORDE_QUESTIONS
 
 
 def test_a_judge_is_only_for_assistant_runs() -> None:
@@ -251,6 +274,15 @@ def _tested(kind: str) -> list[dict[str, Any]]:
     return _usage(path)
 
 
+def _horde_gradings() -> list[dict[str, Any]]:
+    """The judge's gradings of the marked answers about Horde: the only ones
+    that give a reason."""
+    path = CASSETTES / "judge" / "openai-gpt-6-luna" / "openai-gpt-6-luna.chat.json"
+    graded = [e for e in _usage(path) if '\\"why\\"' in json.dumps(e["body"])]
+    assert len(graded) == len(dataset.load().horde_judge_cases)
+    return graded
+
+
 def _within(measured: float, constant: float) -> bool:
     return abs(constant - measured) <= 0.3 * measured
 
@@ -265,6 +297,7 @@ def test_reply_lengths_match_the_recordings() -> None:
         "ask_route": [e for e in ask if "first_seconds" not in e],
         "ask_answer": [e for e in ask if "first_seconds" in e],
         "judge": _usage(next(CASSETTES.glob("ask/*/openai-gpt-6-luna.chat.json"))),
+        "judge_horde": _horde_gradings(),
     }
     for job, calls in replies.items():
         median = statistics.median(e["usage"]["completion_tokens"] for e in calls)
@@ -287,6 +320,8 @@ def test_prompt_overheads_match_the_recordings() -> None:
     for job, calls in {
         "ask_route": [e for e in ask if "first_seconds" not in e],
         "ask_answer": [e for e in ask if "first_seconds" in e],
+        # Marked answers, shorter than a model's: a real grading sends more.
+        "judge_horde": _horde_gradings(),
     }.items():
         median = statistics.median(e["usage"]["prompt_tokens"] for e in calls)
         assert _within(median, estimate.PROMPT_TOKENS[job]), (job, median)

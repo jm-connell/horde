@@ -327,12 +327,16 @@ test("the pane warns before a test that would mislead", async ({ page }) => {
   await judge.press("Tab");
   await expect(selfJudged).toBeVisible();
 
-  // Without an embedding model Ask is left out, and with it the judge.
+  // Without an embedding model Ask is left out, but the judge still grades
+  // the answers about Horde.
   embedding = "";
   await page.reload();
   await expect(page.getByRole("heading", { name: "Runs" })).toBeVisible();
   await expect(assistant.getByText("No embedding model is set")).toBeVisible();
   await expect(selfJudged).toBeHidden();
+  await judge.fill(SECOND);
+  await judge.press("Tab");
+  await expect(selfJudged).toBeVisible();
 });
 
 test("the report puts the models side by side", async ({ page }) => {
