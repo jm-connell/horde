@@ -4,7 +4,7 @@ Horde has three probe endpoints. None of them forks a process or waits on the ne
 
 | Endpoint | Answers | Use it for |
 |----------|---------|-----------|
-| `GET /api/ping` | `{"ok": true}` | Liveness and the app's connectivity check. No database or disk work. |
+| `GET /api/ping` | `{"ok": true, "boot": "…"}` | Liveness and the app's connectivity check. No database or disk work. `boot` is random per process, so a page waiting for a restart (after a restore) can tell the new process from the old one. |
 | `GET /api/ready` | `200` or `503` | Readiness: can this instance serve? |
 | `GET /api/health` | Status snapshot | The Settings → System panel, `update.sh`, dashboards. |
 

@@ -1,6 +1,8 @@
 # Library backup and restore: design
 
-Date: 2026-12-06. Status: approved.
+Date: 2026-12-06. Status: approved, implemented.
+
+Refined while building: the passphrase is used only while a restore is staged, where the data part is decrypted; it is not kept in `pending.json` or anywhere else afterwards (the video files are never encrypted).
 
 ## Intent
 

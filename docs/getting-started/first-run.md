@@ -16,6 +16,9 @@ You have Horde running (Docker or local dev). This page walks through the first 
 !!! note "Docker host port"
     Production Compose publishes **8686 → 8080**. Do not expect the UI on host port `8080` unless you changed the mapping.
 
+!!! tip "Moving from another Horde?"
+    On a new install, the first screen also offers **Moving from another Horde? Restore from a backup**. Pick a backup made in **Settings → System → Backup** (upload it, or look in a folder the server can see), check the preview and restore: Horde restarts with the accounts, settings, playlists and history of the old one, and you sign in with your old password instead of running the wizard. See [Restore a backup](../ops/backup-restore.md#restore).
+
 Right after you create the admin account (step 1 of 8 in the wizard's counter), a short **setup wizard** runs the remaining steps (on a new install, and again after **Settings → System → Reset Horde**). Every step can be changed later in [Settings](../settings/index.md), so do not worry about getting it perfect:
 
 1. **Welcome**: how many videos the library has and how much disk space is free. **Use defaults** here skips the rest of the wizard.

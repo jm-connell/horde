@@ -49,6 +49,7 @@ Files dropped or uploaded for the [import / review](../guides/import-review.md) 
 
 ```text
 downloads/.horde-staging/{job_id}/
+downloads/.horde-staging/restore/     # an uploaded backup waiting to be restored
 ```
 
 Every library download (new, re-download, change quality, replace) runs in its own staging dir with the same folder layout. Only after the file is validated and post-processed is it moved into the library (a same-path replace is atomic and the old copy is restored if the database write fails), so cancelling or failing a re-download never damages the file a library row points at. Paused jobs keep their staging dir so partial files resume. If restoring a replaced file ever fails, its previous copy is kept under `.horde-staging/<job>/.displaced/` (mirroring its library path) and logged at ERROR; boot restores it when its place is empty and never deletes it. The scanner ignores it. At boot, staging dirs of finished or missing jobs are removed (a loose file there that a library video points at is kept), and stale `.part` / `.ytdl` / ffmpeg temp files older than `HORDE_TEMP_SWEEP_HOURS` (default 6) that nothing references are swept.
@@ -128,7 +129,12 @@ data/
   backgrounds/             # Custom UI backgrounds
   fonts/                   # Uploaded UI fonts
   avatars/                 # Profile pictures (`{user_id}_{version}.jpg`)
+  backups/                 # Default folder for scheduled backups, and the
+                           #   `horde-pre-*.db` copies taken before a migration
+  restore/                 # A restore in progress and the last one's report
 ```
+
+`backups/` holds scheduled backups (`horde-backup-*.zip`) unless Settings → System → Backup names another folder, plus a `media/` mirror of video files when they include videos ([Backup & restore](backup-restore.md#nightly)). `restore/` holds a checked backup waiting to be restored (`prepared.json`, `pending.json`, `staged-*/`), the data a restore replaced (`previous/`, deleted after 7 days), the list of video files still to copy back (`pending-media.json`) and the last restore's report (`last-restore.json`). Leave both alone while Horde runs.
 
 | Path | Regenerable? |
 |------|----------------|
@@ -139,6 +145,8 @@ data/
 | `sprites/` | Yes — regenerate on demand |
 | `backgrounds/`, `fonts/` | User uploads — keep if you customized appearance |
 | `avatars/` | User uploads — profile pictures; lost pictures just show initials |
+| `backups/` | Your backups — move them to another disk rather than delete them |
+| `restore/` | Only during and shortly after a [restore](backup-restore.md#restore) |
 
 Embeddings live **inside** `horde.db` (not as loose files). They are regenerable via AI maintenance jobs after a restore of media + DB schema, but wiping the DB loses tags, notes, watch position, and playlists.
 

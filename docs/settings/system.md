@@ -61,13 +61,12 @@ Library footprint: total bytes used by videos, their H.264 copies, thumbnails an
 
 ## Backup
 
-Guidance for host volumes (not an in-app dump):
+Administrators only. Details: [Backup & restore](../ops/backup-restore.md).
 
-- Back up **DATA** (`horde.db`, settings, caches) and **DOWNLOADS** (media) together
-- Prefer stopping Horde briefly or a ZFS/TrueNAS snapshot of both mounts
-- Thumbnails, sprites, and embeddings are regenerable after restore
-
-Deep link from Settings: `/wiki/ops/backup-restore/` when the wiki is bundled. Full checklist: [Backup & restore](../ops/backup-restore.md).
+- **Create backup…** downloads one `.zip` with the accounts, settings, playlists, subscriptions, watch history, notes, tags and the list of videos. Choose **No videos**, **Only videos that can't be downloaded again** or **All videos** (each with its estimated size; all videos makes the backup about as large as the library), and optionally **Protect with a passphrase**.
+- **Automatic backups** writes a backup to a folder on a schedule: on or off, the folder, daily or weekly, the hour, how many to keep, the videos and an optional passphrase. It shows the last result, and **Back up now** runs one at once. The defaults come from `HORDE_BACKUP_ENABLED` / `HORDE_BACKUP_HOUR` / `HORDE_BACKUP_KEEP` until the section is saved.
+- **Restore** replaces everything on this Horde with a backup: upload one, or look for backups in a folder the server can see. Horde checks it and shows a preview; type `RESTORE` to confirm, and Horde restarts with the backup's data.
+- **Last restore**, after a restore: the videos that aren't back on disk and why, with **Queue all**, **Retry failed**, **Show in library** and **Remove from library…**, and the progress of video files being copied back from the backup.
 
 ## Resources
 

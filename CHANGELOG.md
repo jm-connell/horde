@@ -7,6 +7,28 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Backups you can restore on a new Horde.** Settings → System → Backup
+  downloads one file with the accounts, settings, playlists, subscriptions,
+  watch history, notes, tags and the list of videos, with no videos, only the
+  ones that can't be downloaded again, or all of them (each with its size
+  shown first), and optionally protected by a passphrase. Restore it from the
+  first screen of a new install, or in Settings on a running one: Horde checks
+  it, restarts with its data, and everyone signs in with their old password.
+- **Scheduled backups to a folder or network share**, daily or weekly, with
+  how many to keep, the same video choices and passphrase, the last result and
+  **Back up now**. With videos, only new or changed files are copied each time.
+  They replace the nightly database copy and start with its settings
+  (`HORDE_BACKUP_ENABLED`, `HORDE_BACKUP_HOUR`, `HORDE_BACKUP_KEEP`); old
+  `horde-nightly-*.db` files are no longer deleted and can be removed by hand.
+  A failure sends the new **Backup failed** notification.
+- **"Not on disk" videos after a restore.** Videos whose file didn't come back
+  stay in the library with everything attached to them, marked with a badge and
+  listed by a library filter. The watch page says why there is nothing to play
+  and offers **Download again**. A **Restore finished** dialog offers to queue
+  them all, and Settings lists the ones that can't come back and why.
+
 ### Changed
 
 - **A live stream starts before its 1440p and 2160p qualities are found.** It
