@@ -5798,32 +5798,50 @@ export interface components {
         };
         /** Body_upload_avatar_api_auth_avatar_post */
         Body_upload_avatar_api_auth_avatar_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_background_api_backgrounds_post */
         Body_upload_background_api_backgrounds_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_font_api_fonts_post */
         Body_upload_font_api_fonts_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_import_api_review_upload_post */
         Body_upload_import_api_review_upload_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_playlist_thumbnail_api_playlists__playlist_id__thumbnail_post */
         Body_upload_playlist_thumbnail_api_playlists__playlist_id__thumbnail_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_thumbnail_api_videos__video_id__thumbnail_post */
         Body_upload_thumbnail_api_videos__video_id__thumbnail_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** BootstrapRequest */
