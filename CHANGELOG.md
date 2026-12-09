@@ -7,6 +7,8 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-09
+
 ### Added
 
 - **A monitoring token for dashboards and Prometheus.** An administrator makes
@@ -24,12 +26,19 @@ All notable changes to Horde are documented here. The format follows
   memory, the network-filesystem warning, version, update available, uptime and
   readiness. The stats summary carries the same YouTube, Review, memory and
   storage numbers.
+- **A Server log page for the administrator.** Settings → System → Server log
+  shows what Horde logged, newest first: its own debug detail whatever
+  `HORDE_LOG_LEVEL` says, and one line per request with how long it took.
+  Filter it by level, text, request or job, follow new lines as they come, or
+  download the whole log as text for a bug report. The log is kept in
+  `DATA_DIR/logs` (about the last 50 MB) and survives restarts, so diagnosing
+  no longer needs `docker logs` on the host. Password reset codes stay on the
+  console only. See [Logging](docs/ops/logging.md#the-server-log-in-the-app).
 
 ### Changed
 
 - **`/api/metrics` also accepts the monitoring token**, besides an
   administrator's session.
-
 - **A live stream starts before its 1440p and 2160p qualities are found.** It
   opens at up to 1080p at once, about a second and a half sooner, and the
   taller qualities join the quality menu when YouTube has listed them. On Auto
@@ -43,6 +52,7 @@ All notable changes to Horde are documented here. The format follows
   1440p and 2160p formats no longer waits out the 1.25 s pause Horde keeps
   between YouTube lookups; it follows the stream's own lookup directly. A cold
   start measured on real broadcasts went from 5.5 to 7 seconds down to about 4.
+- yt-dlp 2026.12.6 and yt-dlp-ejs 0.9.0.
 
 ### Fixed
 
@@ -1861,7 +1871,8 @@ level. Detailed per-area entries are added by the maintainer at release time.
 - The committed `backend/static` build output and the empty root
   `package-lock.json`.
 
-[Unreleased]: https://github.com/jm-connell/horde/compare/v1.5.1...main
+[Unreleased]: https://github.com/jm-connell/horde/compare/v1.5.2...main
+[1.5.2]: https://github.com/jm-connell/horde/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/jm-connell/horde/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/jm-connell/horde/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/jm-connell/horde/compare/v1.4.1...v1.4.2
