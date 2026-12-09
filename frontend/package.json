@@ -26,12 +26,12 @@
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
-    "@fontsource/oxanium": "5.3.0",
-    "@tanstack/react-query": "5.108.4",
+    "@fontsource/oxanium": "5.3.1",
+    "@tanstack/react-query": "5.108.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
-    "shaka-player": "^5.3.6"
+    "shaka-player": "^5.3.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
