@@ -40,6 +40,7 @@ export const queryKeys = {
     update: ["system", "update"] as const,
     storage: ["system", "storage"] as const,
     securityChecklist: ["system", "security-checklist"] as const,
+    monitoringToken: ["system", "monitoring-token"] as const,
     /** `filters`: the level, text, request and job a reader asked for. */
     serverLog: (filters: string) => ["system", "server-log", filters] as const,
     serverLogTail: (filters: string, after: number) =>

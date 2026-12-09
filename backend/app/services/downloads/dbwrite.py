@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session
 
-from ...context import get_engine
+from ...context import current, get_engine
 from ...models import DownloadJob, JobStatus
 from .. import notifications
 
@@ -79,8 +79,7 @@ def update_job(job_id: int, **fields: Any) -> None:
             return None
 
     snapshot = retry_db_locked(write, what=f"job {job_id}")
-    if snapshot is not None and fields.get("status") in (
-        JobStatus.error,
-        JobStatus.completed,
-    ):
+    status = fields.get("status")
+    if snapshot is not None and status in (JobStatus.error, JobStatus.completed):
+        current().download_queue.outcomes.record(status)
         notifications.job_finished(snapshot)

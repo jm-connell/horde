@@ -16,6 +16,10 @@ Where Horde sends messages (ntfy, Discord or a webhook) and which events each ta
 
 Administrators only. **Require two-step sign-in** (*Optional*, *Administrators*, *Everyone*) decides who must use a code from an authenticator app; see [Two-step sign-in](../ops/authentication.md#two-step-sign-in). Below it is a short **checklist**, computed by the server from what it can see: whether this page came over HTTPS, a proxy forwarding without `HORDE_TRUST_PROXY`, `HORDE_ALLOWED_HOSTS=*`, the two-step requirement, administrators without it, `HORDE_AUTH_DISABLED`, `HORDE_ALLOW_PRIVATE_URLS` and a waiting update. A tick is fine, a `!` is worth a look, and *How* opens the [internet exposure checklist](../ops/internet-exposure.md). It is guidance for exposing Horde, not a scanner. API: `GET /api/system/security-checklist`.
 
+## Monitoring
+
+Administrators only. A read-only token for dashboards such as Homepage, and for Prometheus: **Create token** shows it once (copy it then; Horde keeps only a hash), after which the section shows its first characters, when it was made and when it was last used. **Rotate** replaces it, **Revoke** deletes it. It reads the stats summary, the health snapshot and the metrics and nothing else. Setup examples are in [Monitoring](../ops/monitoring.md#token). API: `GET`, `POST`, `DELETE /api/system/monitoring-token`, `POST /api/system/monitoring-token/rotate`.
+
 ## Documentation
 
 When the wiki is bundled (`health.wiki_available`):

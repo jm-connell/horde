@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import shutil
 import threading
+import time
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,7 @@ from sqlalchemy import func
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, col, select
 
-from ..context import get_paths
+from ..context import ctx_for_app, get_paths
 from ..models import (
     AiJob,
     AiJobStatus,
@@ -29,7 +30,9 @@ from ..models import (
     JobStatus,
     Video,
 )
+from ..response_schemas import StatsSummary
 from . import backup
+from .stats_summary import summary_cache
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +108,172 @@ def _file_size(path: Path) -> int:
         return 0
 
 
+def _summary_metrics(out: _Exposition, summary: StatsSummary) -> None:
+    """The ``/api/stats/summary`` numbers the gauges around them do not cover."""
+    lib = summary.library
+    out.metric(
+        "horde_library_channels",
+        "Channels in the library.",
+        "gauge",
+        [({}, lib.channel_count)],
+    )
+    out.metric(
+        "horde_library_duration_seconds",
+        "Running time of the library.",
+        "gauge",
+        [({}, lib.total_duration_seconds)],
+    )
+    out.metric(
+        "horde_library_bytes",
+        "Disk the library uses: videos, everything (the Storage panel's total), trash.",
+        "gauge",
+        [
+            ({"kind": "videos"}, lib.video_bytes),
+            ({"kind": "total"}, lib.total_bytes),
+            ({"kind": "trash"}, lib.trash_bytes),
+        ],
+    )
+    out.metric(
+        "horde_library_videos_added",
+        "Videos added to the library in the last 24 hours and 7 days.",
+        "gauge",
+        [({"window": "24h"}, lib.added_24h), ({"window": "7d"}, lib.added_7d)],
+    )
+    dl = summary.downloads
+    out.metric(
+        "horde_download_queue_held",
+        "1 while queued downloads wait for disk space.",
+        "gauge",
+        [({}, int(dl.held_code is not None))],
+    )
+    out.metric(
+        "horde_downloads_completed_24h",
+        "Library downloads whose video arrived in the last 24 hours.",
+        "gauge",
+        [({}, dl.completed_24h)],
+    )
+    live = summary.live
+    out.metric(
+        "horde_live_followed_channels",
+        "Channels anyone follows.",
+        "gauge",
+        [({}, live.followed_channels)],
+    )
+    out.metric(
+        "horde_live_channels_live",
+        "Followed channels live at their last check.",
+        "gauge",
+        [({}, live.live_now)],
+    )
+    out.metric(
+        "horde_live_recording",
+        "Live broadcasts Horde is relaying and buffering for rewind.",
+        "gauge",
+        [({}, live.recording_now)],
+    )
+    out.metric(
+        "horde_watch_seconds_7d",
+        "Seconds watched in the last 7 days, all accounts together.",
+        "gauge",
+        [({}, summary.watch.watch_seconds_7d)],
+    )
+    out.metric(
+        "horde_watch_videos_finished_7d",
+        "Videos played to the end in the last 7 days, all accounts together.",
+        "gauge",
+        [({}, summary.watch.videos_finished_7d)],
+    )
+    out.metric(
+        "horde_ask_videos_indexed",
+        "Videos whose captions are in Ask's index.",
+        "gauge",
+        [({}, summary.ai.videos_indexed)],
+    )
+    out.metric(
+        "horde_review_pending_videos",
+        "Downloaded videos waiting in Review.",
+        "gauge",
+        [({}, summary.library.review_pending)],
+    )
+    yt = summary.youtube
+    out.metric(
+        "horde_youtube_paused",
+        "1 while Horde's YouTube work backs off after a rate limit or bot check.",
+        "gauge",
+        [({}, int(yt.paused))],
+    )
+    out.metric(
+        "horde_youtube_paused_seconds",
+        "Seconds until the paused YouTube work resumes (0 when not paused).",
+        "gauge",
+        [({}, yt.paused_seconds_left)],
+    )
+    if yt.last_failure_kind is not None and yt.last_failure_age_seconds is not None:
+        out.metric(
+            "horde_youtube_last_failure_timestamp_seconds",
+            "When the last YouTube request failed, by kind (absent until one fails).",
+            "gauge",
+            [
+                (
+                    {"kind": yt.last_failure_kind},
+                    int(time.time()) - yt.last_failure_age_seconds,
+                )
+            ],
+        )
+    out.metric(
+        "horde_youtube_cookies_configured",
+        "1 when YouTube cookies are set up.",
+        "gauge",
+        [({}, int(yt.cookies_configured))],
+    )
+    if yt.pot_provider_up is not None:
+        out.metric(
+            "horde_pot_provider_up",
+            "1 when the PO-token provider answered its last probe.",
+            "gauge",
+            [({}, int(yt.pot_provider_up))],
+        )
+    system = summary.system
+    out.metric(
+        "horde_build_info",
+        "The running version (always 1).",
+        "gauge",
+        [({"version": system.version}, 1)],
+    )
+    if system.update_available is not None:
+        out.metric(
+            "horde_update_available",
+            "1 when the last update check found a newer version.",
+            "gauge",
+            [({}, int(system.update_available))],
+        )
+    out.metric(
+        "horde_uptime_seconds",
+        "Seconds since the Horde process started.",
+        "gauge",
+        [({}, system.uptime_seconds)],
+    )
+    if system.memory_rss_bytes is not None:
+        out.metric(
+            "horde_process_resident_memory_bytes",
+            "Resident memory of the Horde process.",
+            "gauge",
+            [({}, system.memory_rss_bytes)],
+        )
+    out.metric(
+        "horde_storage_warning",
+        "1 when the data folder is on a network filesystem (SQLite can be corrupted).",
+        "gauge",
+        [({}, int(system.storage_warning))],
+    )
+    out.metric(
+        "horde_ready",
+        "1 when /api/ready would answer ready.",
+        "gauge",
+        [({}, int(system.ready))],
+    )
+
+
 def render_metrics(app: FastAPI, engine: Engine) -> str:
     """The full exposition text."""
     from .downloads.queue import download_queue
@@ -117,6 +286,13 @@ def render_metrics(app: FastAPI, engine: Engine) -> str:
         "Download jobs by status.",
         "gauge",
         ((({"status": s.value}), jobs.get(s.value, 0)) for s in JobStatus),
+    )
+    outcomes = download_queue.outcomes.snapshot()
+    out.metric(
+        "horde_downloads_finished_total",
+        "Download jobs that ended since Horde started, by outcome.",
+        "counter",
+        (({"outcome": s.value}, outcomes.get(s, 0)) for s in outcomes),
     )
     out.metric(
         "horde_download_queue_paused",
@@ -146,6 +322,7 @@ def render_metrics(app: FastAPI, engine: Engine) -> str:
     out.metric(
         "horde_library_videos", "Videos in the library.", "gauge", [({}, videos)]
     )
+    _summary_metrics(out, summary_cache(app).get(app, ctx_for_app(app)))
 
     registry = getattr(app.state, "workers", None)
     workers = registry.status() if registry is not None else {}

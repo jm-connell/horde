@@ -9225,6 +9225,108 @@
         "title": "MetadataSyncStatus",
         "type": "object"
       },
+      "MonitoringTokenCreated": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "token"
+        ],
+        "title": "MonitoringTokenCreated",
+        "type": "object"
+      },
+      "MonitoringTokenRead": {
+        "description": "Whether a monitoring token exists, never the token itself.",
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "required": [
+          "configured"
+        ],
+        "title": "MonitoringTokenRead",
+        "type": "object"
+      },
       "NextPartRead": {
         "description": "The upload that clearly continues a video (same series), if there is one.\n\n``entry`` is None when the channel's next upload is not clearly the next\npart, or the channel is unknown; ``reason`` says why it matched.",
         "properties": {
@@ -12620,6 +12722,377 @@
           "duration_sec"
         ],
         "title": "SpriteMetaRead",
+        "type": "object"
+      },
+      "StatsAi": {
+        "properties": {
+          "jobs_queued": {
+            "title": "Jobs Queued",
+            "type": "integer"
+          },
+          "jobs_running": {
+            "title": "Jobs Running",
+            "type": "integer"
+          },
+          "videos_indexed": {
+            "title": "Videos Indexed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jobs_queued",
+          "jobs_running",
+          "videos_indexed"
+        ],
+        "title": "StatsAi",
+        "type": "object"
+      },
+      "StatsDisk": {
+        "properties": {
+          "data_free_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Free Bytes"
+          },
+          "downloads_free_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downloads Free Bytes"
+          },
+          "downloads_total_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downloads Total Bytes"
+          }
+        },
+        "title": "StatsDisk",
+        "type": "object"
+      },
+      "StatsDownloads": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "completed_24h": {
+            "title": "Completed 24H",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "held_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Code"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "queued",
+          "failed",
+          "completed_24h",
+          "paused"
+        ],
+        "title": "StatsDownloads",
+        "type": "object"
+      },
+      "StatsLibrary": {
+        "properties": {
+          "added_24h": {
+            "title": "Added 24H",
+            "type": "integer"
+          },
+          "added_7d": {
+            "title": "Added 7D",
+            "type": "integer"
+          },
+          "channel_count": {
+            "title": "Channel Count",
+            "type": "integer"
+          },
+          "review_pending": {
+            "title": "Review Pending",
+            "type": "integer"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          },
+          "total_duration_seconds": {
+            "title": "Total Duration Seconds",
+            "type": "integer"
+          },
+          "trash_bytes": {
+            "title": "Trash Bytes",
+            "type": "integer"
+          },
+          "video_bytes": {
+            "title": "Video Bytes",
+            "type": "integer"
+          },
+          "video_count": {
+            "title": "Video Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "video_count",
+          "review_pending",
+          "channel_count",
+          "total_duration_seconds",
+          "video_bytes",
+          "total_bytes",
+          "trash_bytes",
+          "added_24h",
+          "added_7d"
+        ],
+        "title": "StatsLibrary",
+        "type": "object"
+      },
+      "StatsLive": {
+        "properties": {
+          "followed_channels": {
+            "title": "Followed Channels",
+            "type": "integer"
+          },
+          "live_now": {
+            "title": "Live Now",
+            "type": "integer"
+          },
+          "recording_now": {
+            "title": "Recording Now",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "followed_channels",
+          "live_now",
+          "recording_now"
+        ],
+        "title": "StatsLive",
+        "type": "object"
+      },
+      "StatsSummary": {
+        "description": "``GET /api/stats/summary``: aggregates only, no titles or names.",
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/StatsAi"
+          },
+          "disk": {
+            "$ref": "#/components/schemas/StatsDisk"
+          },
+          "downloads": {
+            "$ref": "#/components/schemas/StatsDownloads"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "library": {
+            "$ref": "#/components/schemas/StatsLibrary"
+          },
+          "live": {
+            "$ref": "#/components/schemas/StatsLive"
+          },
+          "system": {
+            "$ref": "#/components/schemas/StatsSystem"
+          },
+          "watch": {
+            "$ref": "#/components/schemas/StatsWatch"
+          },
+          "youtube": {
+            "$ref": "#/components/schemas/StatsYoutube"
+          }
+        },
+        "required": [
+          "library",
+          "disk",
+          "downloads",
+          "live",
+          "watch",
+          "ai",
+          "youtube",
+          "system",
+          "generated_at"
+        ],
+        "title": "StatsSummary",
+        "type": "object"
+      },
+      "StatsSystem": {
+        "properties": {
+          "last_backup_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Backup Age Seconds"
+          },
+          "memory_rss_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Rss Bytes"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "storage_warning": {
+            "title": "Storage Warning",
+            "type": "boolean"
+          },
+          "update_available": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update Available"
+          },
+          "uptime_seconds": {
+            "title": "Uptime Seconds",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "workers_down": {
+            "title": "Workers Down",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "uptime_seconds",
+          "ready",
+          "workers_down",
+          "storage_warning"
+        ],
+        "title": "StatsSystem",
+        "type": "object"
+      },
+      "StatsWatch": {
+        "description": "Every account together, over the last 7 days.",
+        "properties": {
+          "videos_finished_7d": {
+            "title": "Videos Finished 7D",
+            "type": "integer"
+          },
+          "watch_seconds_7d": {
+            "title": "Watch Seconds 7D",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "watch_seconds_7d",
+          "videos_finished_7d"
+        ],
+        "title": "StatsWatch",
+        "type": "object"
+      },
+      "StatsYoutube": {
+        "description": "Whether YouTube is letting Horde through (aggregates only, no URLs).",
+        "properties": {
+          "cookies_configured": {
+            "title": "Cookies Configured",
+            "type": "boolean"
+          },
+          "last_failure_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure Age Seconds"
+          },
+          "last_failure_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure Kind"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "paused_seconds_left": {
+            "title": "Paused Seconds Left",
+            "type": "integer"
+          },
+          "pot_provider_up": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pot Provider Up"
+          }
+        },
+        "required": [
+          "paused",
+          "paused_seconds_left",
+          "cookies_configured"
+        ],
+        "title": "StatsYoutube",
         "type": "object"
       },
       "StorageStats": {
@@ -22892,7 +23365,7 @@
     },
     "/api/health": {
       "get": {
-        "description": "The full payload for a signed-in user; the bare minimum for anyone else.",
+        "description": "The full payload for a signed-in user; the bare minimum for anyone else.\n\nThe monitoring token gets what a member gets: every count and status, with no\ntitles, addresses or error text.",
         "operationId": "health_api_health_get",
         "responses": {
           "200": {
@@ -26761,6 +27234,48 @@
         ]
       }
     },
+    "/api/stats/summary": {
+      "get": {
+        "description": "Library, disk, queue, live, watch, AI and system numbers (cached ~20 s).",
+        "operationId": "stats_summary_api_stats_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Stats Summary",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
     "/api/system/activity": {
       "get": {
         "description": "Live + recent background tasks (ffmpeg, downloads, AI, catalog, …).",
@@ -26998,6 +27513,163 @@
           }
         },
         "summary": "Download Server Log",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/system/monitoring-token": {
+      "delete": {
+        "description": "Revoke the token (nothing to do when there is none).",
+        "operationId": "revoke_monitoring_token_api_system_monitoring_token_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Revoke Monitoring Token",
+        "tags": [
+          "system"
+        ]
+      },
+      "get": {
+        "description": "Whether a monitoring token exists, when it was made and last used.",
+        "operationId": "get_monitoring_token_api_system_monitoring_token_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringTokenRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get Monitoring Token",
+        "tags": [
+          "system"
+        ]
+      },
+      "post": {
+        "description": "Make the read-only token for dashboards. It is in this response only.",
+        "operationId": "create_monitoring_token_api_system_monitoring_token_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringTokenCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Create Monitoring Token",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/system/monitoring-token/rotate": {
+      "post": {
+        "description": "Replace the token; the old one stops working at once.",
+        "operationId": "rotate_monitoring_token_api_system_monitoring_token_rotate_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringTokenCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Rotate Monitoring Token",
         "tags": [
           "system"
         ]

@@ -482,3 +482,58 @@ test("the administrator chooses what downloads from new channels do", async ({
   await choice.getByRole("button", { name: "Subscribe", exact: true }).click();
   await expect(members).toBeVisible();
 });
+
+test("the administrator makes a monitoring token that only reads stats", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await page.goto("/settings?tab=system");
+  const section = page.locator("#settings-panel");
+  await expect(
+    section.getByRole("heading", { name: "Monitoring" })
+  ).toBeVisible();
+  // No cookies: a dashboard has only the token.
+  const dashboard = await playwright.request.newContext({
+    baseURL,
+    storageState: { cookies: [], origins: [] },
+  });
+  try {
+    await section.getByRole("button", { name: "Create token" }).click();
+    const shown = section.getByLabel("Monitoring token");
+    await expect(shown).toHaveText(/^hrd_mon_\S{40,}$/);
+    const token = (await shown.textContent())!.trim();
+    const auth = { Authorization: `Bearer ${token}` };
+
+    // The token reads the summary and nothing that needs an account.
+    const summary = await dashboard.get("/api/stats/summary", {
+      headers: auth,
+    });
+    expect(summary.status()).toBe(200);
+    expect((await summary.json()).library.video_count).toBeGreaterThan(0);
+    expect(
+      (await dashboard.get("/api/videos", { headers: auth })).status()
+    ).toBe(401);
+
+    await section.getByRole("button", { name: "Done" }).click();
+    await expect(shown).toHaveCount(0);
+    await page.reload();
+    await expect(section.getByText(token.slice(0, 12) + "…")).toBeVisible();
+    await expect(section.getByText(/last used just now/)).toBeVisible();
+
+    await section.getByRole("button", { name: "Revoke" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Revoke" })
+      .click();
+    await expect(section.getByText(/^No token\./)).toBeVisible();
+    expect(
+      (await dashboard.get("/api/stats/summary", { headers: auth })).status()
+    ).toBe(401);
+  } finally {
+    await dashboard.dispose();
+    await page.request.delete("/api/system/monitoring-token", {
+      headers: CSRF_HEADERS,
+    });
+  }
+});

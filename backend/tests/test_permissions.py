@@ -49,6 +49,13 @@ GATES: dict[tuple[str, str], str] = {
             ("GET", "/api/ai/jobs"),
             ("GET", "/api/system/update"),
             ("GET", "/api/system/security-checklist"),
+            # The read-only token for dashboards (and the numbers it reads,
+            # which an administrator may read too).
+            ("GET", "/api/system/monitoring-token"),
+            ("POST", "/api/system/monitoring-token"),
+            ("POST", "/api/system/monitoring-token/rotate"),
+            ("DELETE", "/api/system/monitoring-token"),
+            ("GET", "/api/stats/summary"),
             # The server log names users, addresses and every request.
             ("GET", "/api/system/logs"),
             ("GET", "/api/system/logs/download"),

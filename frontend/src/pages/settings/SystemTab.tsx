@@ -15,6 +15,7 @@ import AiQueueStatus from "./AiQueueStatus";
 import BackgroundActivity from "./BackgroundActivity";
 import NotificationsSection from "./NotificationsSection";
 import SecuritySection from "./system/SecuritySection";
+import MonitoringSection from "./system/MonitoringSection";
 import SystemStatsSnippet from "./SystemStatsSnippet";
 
 export default function SystemTab() {
@@ -338,6 +339,8 @@ export default function SystemTab() {
       </Section>
 
       <SecuritySection wiki={!!health?.wiki_available} />
+
+      <MonitoringSection wiki={!!health?.wiki_available} />
 
       <NotificationsSection />
 
