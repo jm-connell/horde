@@ -35,6 +35,7 @@ from .api import (
     preview,
     review,
     setup,
+    stats,
     system,
     takeout,
     trash,
@@ -49,7 +50,12 @@ from .api import (
 from .api import (
     stream_ai as stream_ai_api,
 )
-from .auth import E2E_PUBLIC_ROUTES, current_user, ensure_admin, require_admin
+from .auth import (
+    E2E_PUBLIC_ROUTES,
+    current_user,
+    ensure_admin,
+    require_monitor_or_admin,
+)
 from .config import HORDE_RUNTIME, LIVE_POLL_SEC, short_git_sha
 from .context import (
     AppContext,
@@ -83,7 +89,8 @@ from .services.backup import create_backup_worker
 from .services.channel_catalog import recover_catalog_jobs
 from .services.downloads.staging import gc_orphaned_device_dirs
 from .services.duplicate_groups import DuplicateGroupCache
-from .services.health import HealthCache, build_readiness
+from .services.health import build_readiness
+from .services.health import health_cache as _health_cache
 from .services.metrics import CONTENT_TYPE as metrics_content_type
 from .services.metrics import render_metrics
 from .services.scanner import cleanup_orphans, create_scanner_workers
@@ -376,14 +383,6 @@ app = FastAPI(
 install_security(app, extra_public_routes=E2E_PUBLIC_ROUTES if E2E else frozenset())
 
 
-def _health_cache(app_: FastAPI) -> HealthCache:
-    """The app's startup-computed health values (built on first use if absent)."""
-    cache = getattr(app_.state, "health_cache", None)
-    if cache is None:
-        cache = app_.state.health_cache = HealthCache()
-    return cache
-
-
 def ping():
     """Liveness probe for the PWA: no DB or disk work, never cached."""
     return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
@@ -553,12 +552,18 @@ def _public_health(request: Request) -> dict[str, Any]:
 
 
 def health(request: Request):
-    """The full payload for a signed-in user; the bare minimum for anyone else."""
+    """The full payload for a signed-in user; the bare minimum for anyone else.
+
+    The monitoring token gets what a member gets: every count and status, with no
+    titles, addresses or error text.
+    """
     user = getattr(request.state, "user", None)
-    if user is None:
+    if user is None and not getattr(request.state, "monitor", False):
         return _public_health(request)
     payload = build_health_payload(request.app)
-    return payload if user.is_admin else member_view.health(payload)
+    return (
+        payload if user is not None and user.is_admin else member_view.health(payload)
+    )
 
 
 def metrics(request: Request) -> PlainTextResponse:
@@ -616,6 +621,7 @@ def include_api(target: FastAPI) -> None:
         ai,
         ask,
         system,
+        stats,
         backgrounds,
         fonts,
         setup,
@@ -641,7 +647,7 @@ def include_api(target: FastAPI) -> None:
         methods=["GET"],
         response_class=PlainTextResponse,
         responses=PROMETHEUS_TEXT,
-        dependencies=[Depends(require_admin)],
+        dependencies=[Depends(require_monitor_or_admin)],
     )
     target.add_api_route(
         "/api/updates", updates, methods=["GET"], response_model=UpdateCheckRead

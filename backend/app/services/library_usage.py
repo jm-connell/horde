@@ -21,8 +21,20 @@ class LibraryUsage:
     trash_bytes: int = 0
 
 
-def library_usage(session: Session) -> LibraryUsage:
-    """Sizes of the videos shown in the library, their H.264 copies and thumbnails."""
+def thumbnail_bytes() -> int:
+    """Disk used by the thumbnail folder (walks it: cache the answer when polling)."""
+    thumbnails = get_paths().thumbnails
+    if not thumbnails.exists():
+        return 0
+    return sum(f.stat().st_size for f in thumbnails.glob("*") if f.is_file())
+
+
+def library_usage(session: Session, *, thumbnails: int | None = None) -> LibraryUsage:
+    """Sizes of the videos shown in the library, their H.264 copies and thumbnails.
+
+    ``thumbnails``: the thumbnail folder's size if the caller already knows it
+    (skips the walk); measured now when omitted.
+    """
     video_bytes = session.exec(
         select(func.coalesce(func.sum(col(Video.file_size)), 0)).where(
             Video.needs_review == False  # noqa: E712 - SQL column comparison, not a Python truth test
@@ -37,23 +49,18 @@ def library_usage(session: Session) -> LibraryUsage:
             Video.compat_path != None,  # noqa: E711 - SQL column comparison, not a Python truth test
         )
     ).one()
-    thumbnail_bytes = 0
-    thumbnails = get_paths().thumbnails
-    if thumbnails.exists():
-        thumbnail_bytes = sum(
-            f.stat().st_size for f in thumbnails.glob("*") if f.is_file()
-        )
+    thumbnail_size = thumbnail_bytes() if thumbnails is None else thumbnails
     trash_bytes = session.exec(
         select(func.coalesce(func.sum(col(TrashEntry.size_bytes)), 0))
     ).one()
     return LibraryUsage(
         total_bytes=int(video_bytes or 0)
         + int(compat_bytes or 0)
-        + thumbnail_bytes
+        + thumbnail_size
         + int(trash_bytes or 0),
         video_bytes=int(video_bytes or 0),
         compat_bytes=int(compat_bytes or 0),
-        thumbnail_bytes=thumbnail_bytes,
+        thumbnail_bytes=thumbnail_size,
         video_count=int(video_count or 0),
         trash_bytes=int(trash_bytes or 0),
     )

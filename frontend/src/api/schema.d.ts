@@ -2130,6 +2130,9 @@ export interface paths {
         /**
          * Health
          * @description The full payload for a signed-in user; the bare minimum for anyone else.
+         *
+         *     The monitoring token gets what a member gets: every count and status, with no
+         *     titles, addresses or error text.
          */
         get: operations["health_api_health_get"];
         put?: never;
@@ -3393,6 +3396,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stats/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stats Summary
+         * @description Library, disk, queue, live, watch, AI and system numbers (cached ~20 s).
+         */
+        get: operations["stats_summary_api_stats_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/activity": {
         parameters: {
             query?: never;
@@ -3450,6 +3473,54 @@ export interface paths {
         get: operations["download_server_log_api_system_logs_download_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/monitoring-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Monitoring Token
+         * @description Whether a monitoring token exists, when it was made and last used.
+         */
+        get: operations["get_monitoring_token_api_system_monitoring_token_get"];
+        put?: never;
+        /**
+         * Create Monitoring Token
+         * @description Make the read-only token for dashboards. It is in this response only.
+         */
+        post: operations["create_monitoring_token_api_system_monitoring_token_post"];
+        /**
+         * Revoke Monitoring Token
+         * @description Revoke the token (nothing to do when there is none).
+         */
+        delete: operations["revoke_monitoring_token_api_system_monitoring_token_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/monitoring-token/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate Monitoring Token
+         * @description Replace the token; the old one stops working at once.
+         */
+        post: operations["rotate_monitoring_token_api_system_monitoring_token_rotate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7976,6 +8047,33 @@ export interface components {
              */
             total: number;
         };
+        /** MonitoringTokenCreated */
+        MonitoringTokenCreated: {
+            /** Configured */
+            configured: boolean;
+            /** Created At */
+            created_at?: string | null;
+            /** Hint */
+            hint?: string | null;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /** Token */
+            token: string;
+        };
+        /**
+         * MonitoringTokenRead
+         * @description Whether a monitoring token exists, never the token itself.
+         */
+        MonitoringTokenRead: {
+            /** Configured */
+            configured: boolean;
+            /** Created At */
+            created_at?: string | null;
+            /** Hint */
+            hint?: string | null;
+            /** Last Used At */
+            last_used_at?: string | null;
+        };
         /**
          * NextPartRead
          * @description The upload that clearly continues a video (same series), if there is one.
@@ -9190,6 +9288,135 @@ export interface components {
             tile_height: number;
             /** Tile Width */
             tile_width: number;
+        };
+        /** StatsAi */
+        StatsAi: {
+            /** Jobs Queued */
+            jobs_queued: number;
+            /** Jobs Running */
+            jobs_running: number;
+            /** Videos Indexed */
+            videos_indexed: number;
+        };
+        /** StatsDisk */
+        StatsDisk: {
+            /** Data Free Bytes */
+            data_free_bytes?: number | null;
+            /** Downloads Free Bytes */
+            downloads_free_bytes?: number | null;
+            /** Downloads Total Bytes */
+            downloads_total_bytes?: number | null;
+        };
+        /** StatsDownloads */
+        StatsDownloads: {
+            /** Active */
+            active: number;
+            /** Completed 24H */
+            completed_24h: number;
+            /** Failed */
+            failed: number;
+            /** Held Code */
+            held_code?: string | null;
+            /** Paused */
+            paused: boolean;
+            /** Queued */
+            queued: number;
+        };
+        /** StatsLibrary */
+        StatsLibrary: {
+            /** Added 24H */
+            added_24h: number;
+            /** Added 7D */
+            added_7d: number;
+            /** Channel Count */
+            channel_count: number;
+            /** Review Pending */
+            review_pending: number;
+            /** Total Bytes */
+            total_bytes: number;
+            /** Total Duration Seconds */
+            total_duration_seconds: number;
+            /** Trash Bytes */
+            trash_bytes: number;
+            /** Video Bytes */
+            video_bytes: number;
+            /** Video Count */
+            video_count: number;
+        };
+        /** StatsLive */
+        StatsLive: {
+            /** Followed Channels */
+            followed_channels: number;
+            /** Live Now */
+            live_now: number;
+            /** Recording Now */
+            recording_now: number;
+        };
+        /**
+         * StatsSummary
+         * @description ``GET /api/stats/summary``: aggregates only, no titles or names.
+         */
+        StatsSummary: {
+            ai: components["schemas"]["StatsAi"];
+            disk: components["schemas"]["StatsDisk"];
+            downloads: components["schemas"]["StatsDownloads"];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            library: components["schemas"]["StatsLibrary"];
+            live: components["schemas"]["StatsLive"];
+            system: components["schemas"]["StatsSystem"];
+            watch: components["schemas"]["StatsWatch"];
+            youtube: components["schemas"]["StatsYoutube"];
+        };
+        /** StatsSystem */
+        StatsSystem: {
+            /** Last Backup Age Seconds */
+            last_backup_age_seconds?: number | null;
+            /** Memory Rss Bytes */
+            memory_rss_bytes?: number | null;
+            /** Ready */
+            ready: boolean;
+            /** Storage Warning */
+            storage_warning: boolean;
+            /** Update Available */
+            update_available?: boolean | null;
+            /** Uptime Seconds */
+            uptime_seconds: number;
+            /** Version */
+            version: string;
+            /** Workers Down */
+            workers_down: number;
+        };
+        /**
+         * StatsWatch
+         * @description Every account together, over the last 7 days.
+         */
+        StatsWatch: {
+            /** Videos Finished 7D */
+            videos_finished_7d: number;
+            /** Watch Seconds 7D */
+            watch_seconds_7d: number;
+        };
+        /**
+         * StatsYoutube
+         * @description Whether YouTube is letting Horde through (aggregates only, no URLs).
+         */
+        StatsYoutube: {
+            /** Cookies Configured */
+            cookies_configured: boolean;
+            /** Last Failure Age Seconds */
+            last_failure_age_seconds?: number | null;
+            /** Last Failure Kind */
+            last_failure_kind?: string | null;
+            /** Paused */
+            paused: boolean;
+            /** Paused Seconds Left */
+            paused_seconds_left: number;
+            /** Pot Provider Up */
+            pot_provider_up?: boolean | null;
         };
         /** StorageStats */
         StorageStats: {
@@ -18496,6 +18723,44 @@ export interface operations {
             };
         };
     };
+    stats_summary_api_stats_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsSummary"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     system_activity_api_system_activity_get: {
         parameters: {
             query?: never;
@@ -18599,6 +18864,156 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_monitoring_token_api_system_monitoring_token_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringTokenRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_monitoring_token_api_system_monitoring_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringTokenCreated"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revoke_monitoring_token_api_system_monitoring_token_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rotate_monitoring_token_api_system_monitoring_token_rotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringTokenCreated"];
                 };
             };
             /** @description Validation error */

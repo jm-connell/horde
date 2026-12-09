@@ -406,6 +406,125 @@ class HealthFull(BaseModel):
     youtube: HealthYoutube
 
 
+# --- Monitoring ----------------------------------------------------------------
+
+
+class MonitoringTokenRead(BaseModel):
+    """Whether a monitoring token exists, never the token itself."""
+
+    configured: bool
+    #: The token's first characters (``hrd_mon_AbCd``), to tell which one is in use.
+    hint: str | None = None
+    created_at: datetime | None = None
+    last_used_at: datetime | None = None
+
+
+class MonitoringTokenCreated(MonitoringTokenRead):
+    #: The token. Returned this once; only its hash is kept.
+    token: str
+
+
+class StatsLibrary(BaseModel):
+    video_count: int
+    #: Downloaded videos waiting in Review (not counted in ``video_count``).
+    review_pending: int
+    channel_count: int
+    total_duration_seconds: int
+    video_bytes: int
+    #: Videos, H.264 copies, thumbnails and the trash (the Storage panel's total).
+    total_bytes: int
+    trash_bytes: int
+    added_24h: int
+    added_7d: int
+
+
+class StatsDisk(BaseModel):
+    downloads_free_bytes: int | None = None
+    downloads_total_bytes: int | None = None
+    data_free_bytes: int | None = None
+
+
+class StatsDownloads(BaseModel):
+    active: int
+    queued: int
+    #: Failed jobs still listed on the Downloads page.
+    failed: int
+    #: Library downloads whose video arrived in the last 24 hours.
+    completed_24h: int
+    paused: bool
+    #: Why queued downloads wait for disk space (``library_full``, ``low_disk`` ...).
+    held_code: str | None = None
+
+
+class StatsLive(BaseModel):
+    #: Channels anyone follows (each counted once).
+    followed_channels: int
+    #: Followed channels live at their last check.
+    live_now: int
+    #: Live broadcasts Horde is relaying and buffering for rewind right now.
+    recording_now: int
+
+
+class StatsWatch(BaseModel):
+    """Every account together, over the last 7 days."""
+
+    watch_seconds_7d: int
+    videos_finished_7d: int
+
+
+class StatsAi(BaseModel):
+    jobs_queued: int
+    jobs_running: int
+    #: Videos whose captions are in Ask's index.
+    videos_indexed: int
+
+
+class StatsYoutube(BaseModel):
+    """Whether YouTube is letting Horde through (aggregates only, no URLs)."""
+
+    #: Horde's YouTube work is backing off after a rate limit or bot check.
+    paused: bool
+    #: Seconds until it resumes (0 when not paused).
+    paused_seconds_left: int
+    #: ``rate_limit``, ``bot``, ``pot``, ``cookies`` ... of the last failed request.
+    last_failure_kind: str | None = None
+    last_failure_age_seconds: int | None = None
+    cookies_configured: bool
+    #: The PO-token sidecar answered its last probe; None when there is none
+    #: (or before the first probe).
+    pot_provider_up: bool | None = None
+
+
+class StatsSystem(BaseModel):
+    version: str
+    #: The last update check's answer; None before the first check.
+    update_available: bool | None = None
+    uptime_seconds: int
+    ready: bool
+    workers_down: int
+    #: Age of the newest nightly backup; None when there is none.
+    last_backup_age_seconds: int | None = None
+    #: Resident memory of the Horde process.
+    memory_rss_bytes: int | None = None
+    #: The data folder sits on a network filesystem (SQLite can be corrupted there).
+    storage_warning: bool
+
+
+class StatsSummary(BaseModel):
+    """``GET /api/stats/summary``: aggregates only, no titles or names."""
+
+    library: StatsLibrary
+    disk: StatsDisk
+    downloads: StatsDownloads
+    live: StatsLive
+    watch: StatsWatch
+    ai: StatsAi
+    youtube: StatsYoutube
+    system: StatsSystem
+    #: When these numbers were computed (they are cached for a few seconds).
+    generated_at: datetime
+
+
 # --- Backgrounds and fonts ---------------------------------------------------
 
 

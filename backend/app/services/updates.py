@@ -221,6 +221,19 @@ def _payload(
     }
 
 
+def current_version(git_sha: str) -> str:
+    """The release this build is (``1.4.0``), else the short SHA of ``git_sha``."""
+    return _baked_version() or short_git_sha(git_sha)
+
+
+def cached_update_available() -> bool | None:
+    """The last check's answer, without checking (``None``: no check has succeeded)."""
+    with _lock:
+        if _cache is None or not _cache.get("latest_sha"):
+            return None
+        return bool(_cache.get("update_available"))
+
+
 def check_for_updates(
     *, refresh: bool = False, offline: bool = False
 ) -> dict[str, Any]:
