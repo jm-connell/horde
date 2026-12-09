@@ -111,7 +111,7 @@ Dependabot opens a weekly grouped minor and patch pull request for `/desktop`, a
 
 Two majors are held back on purpose:
 
-- **electron-builder stays on major 26.** Version 26 updates an unsigned Windows app by checking the SHA-512 in the release's update file. Version 27 refuses unsigned Windows updates by default and adds its own signature to the update file. Moving to it is a decision made together with signing ([ADR 0042](../adr/0042-desktop-apps.md)), so Dependabot ignores its major. Likewise ESLint stays on the frontend's major.
+- **electron-builder stays on major 26.** Version 26 updates an unsigned Windows app by checking the SHA-512 in the release's update file. Version 27 refuses unsigned Windows updates by default and adds its own signature to the update file. Moving to it is a decision made together with signing ([ADR 0042](../adr/0042-desktop-apps.md)), so Dependabot ignores its major. Likewise ESLint stays on the frontend's major, and TypeScript below 6.1 as there (see [Frontend](#frontend)).
 - The AppImage toolset in `desktop/electron-builder.yml` (`toolsets.appimage`) selects the static runtime, which is why the AppImage needs no FUSE. Keep it when bumping electron-builder.
 
 Major 26 keeps some of its own dependencies on lines whose advisories are fixed only in a later major: `tar` 7 (fixed in 8, a new API that `node-gyp` does not support yet, so even electron-builder 27 still brings `tar` 7), `glob` 7 and `minimatch` 9 and 10. Patch releases inside those lines still arrive through the lock file. The rest are dismissed in Dependabot, not overridden. These packages run only while the installers are built, never in the app. The archives `tar` would read are Electron and Node.js downloads checked against published checksums, and no caller uses the `glob` `ignore` option or `minimatch.escape()` that the other two advisories are about. Forcing a new major under electron-builder could change what it packages. Look at them again when moving to electron-builder 27.
@@ -139,3 +139,9 @@ Dependabot is told to ignore major updates of `eslint` and `@eslint/js`:
 `eslint-plugin-jsx-a11y` 6.10.2 accepts ESLint 9 at most, so an ESLint 10 bump
 fails `npm ci`. Remove that `ignore` from `.github/dependabot.yml` once
 jsx-a11y supports ESLint 10, then bump `eslint` and `@eslint/js` together.
+
+TypeScript is held below 6.1 the same way, for the frontend and the desktop
+shell: `typescript-eslint` 8 accepts TypeScript `>=4.8.4 <6.1.0`, so a newer one
+fails `npm ci` with ERESOLVE. Remove both `typescript` entries from
+`.github/dependabot.yml` once a `typescript-eslint` release accepts it, then
+bump the two together.

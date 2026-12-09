@@ -1,8 +1,8 @@
 # Dependency update PRs. Minor and patch updates arrive as one grouped PR per
-# ecosystem each week, and .github/workflows/dependabot-automerge.yml merges
-# each one once all its checks pass. Major updates get their own PR so they are
-# reviewed alone. The group names must keep ending in "-minor-patch": that is
-# how the auto-merge workflow recognises them.
+# ecosystem each week; security updates and a few others arrive on their own.
+# .github/workflows/dependabot-automerge.yml merges any of them that keeps every
+# dependency on its major version once all its checks pass. Major updates get
+# their own PR so they are reviewed alone.
 # yt-dlp is handled by .github/workflows/ytdlp-bump.yml (daily), because
 # Dependabot allows only one schedule per ecosystem and directory.
 version: 2
@@ -33,11 +33,15 @@ updates:
     # ESLint 10 cannot install yet: eslint-plugin-jsx-a11y (6.10.2) declares a
     # peer range that stops at ESLint 9, so npm ci fails with ERESOLVE. Drop
     # this once jsx-a11y ships ESLint 10 support, then bump both together.
+    # Likewise typescript-eslint 8 accepts TypeScript below 6.1 only; drop the
+    # typescript entry here and in /desktop once it accepts a newer one.
     ignore:
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
       - dependency-name: "@eslint/js"
         update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
@@ -48,7 +52,7 @@ updates:
   # The desktop shell. Electron majors (every ~8 weeks) get their own PR, so a
   # supported one is kept with a review. electron-builder stays on major 26:
   # 27 refuses unsigned Windows updates by default (see the desktop design).
-  # ESLint stays with the frontend's major.
+  # ESLint stays with the frontend's major, and TypeScript below 6.1 as there.
   - package-ecosystem: npm
     directory: /desktop
     schedule:
@@ -61,6 +65,8 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@eslint/js"
         update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
     groups:
       desktop-minor-patch:
         update-types: [minor, patch]
