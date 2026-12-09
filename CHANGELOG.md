@@ -7,7 +7,28 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A monitoring token for dashboards and Prometheus.** An administrator makes
+  it in Settings → System → Monitoring; Homepage, Grafana or Prometheus send it
+  as `Authorization: Bearer hrd_mon_...` to read the new
+  `GET /api/stats/summary` (library size, queue, live, watch time, AI and
+  system numbers, no titles or names), the full `/api/health` snapshot and
+  `/api/metrics`, and nothing else. It is shown once, stored as a hash, and can
+  be rotated or revoked. See [Monitoring](docs/ops/monitoring.md#token).
+- **More Prometheus metrics**: library channels, running time and bytes, videos
+  added, videos waiting in Review, held queue, downloads finished in the last
+  day and a `horde_downloads_finished_total` counter for failure-rate alerts,
+  followed and live channels, watch time, Ask's indexed videos, whether YouTube
+  is blocking Horde (paused, last failure, cookies, PO-token provider), process
+  memory, the network-filesystem warning, version, update available, uptime and
+  readiness. The stats summary carries the same YouTube, Review, memory and
+  storage numbers.
+
 ### Changed
+
+- **`/api/metrics` also accepts the monitoring token**, besides an
+  administrator's session.
 
 - **A live stream starts before its 1440p and 2160p qualities are found.** It
   opens at up to 1080p at once, about a second and a half sooner, and the
