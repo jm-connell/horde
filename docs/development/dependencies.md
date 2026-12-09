@@ -114,6 +114,8 @@ Two majors are held back on purpose:
 - **electron-builder stays on major 26.** Version 26 updates an unsigned Windows app by checking the SHA-512 in the release's update file. Version 27 refuses unsigned Windows updates by default and adds its own signature to the update file. Moving to it is a decision made together with signing ([ADR 0042](../adr/0042-desktop-apps.md)), so Dependabot ignores its major. Likewise ESLint stays on the frontend's major.
 - The AppImage toolset in `desktop/electron-builder.yml` (`toolsets.appimage`) selects the static runtime, which is why the AppImage needs no FUSE. Keep it when bumping electron-builder.
 
+Major 26 keeps some of its own dependencies on lines whose advisories are fixed only in a later major: `tar` 7 (fixed in 8, a new API that `node-gyp` does not support yet, so even electron-builder 27 still brings `tar` 7), `glob` 7 and `minimatch` 9 and 10. Patch releases inside those lines still arrive through the lock file. The rest are dismissed in Dependabot, not overridden. These packages run only while the installers are built, never in the app. The archives `tar` would read are Electron and Node.js downloads checked against published checksums, and no caller uses the `glob` `ignore` option or `minimatch.escape()` that the other two advisories are about. Forcing a new major under electron-builder could change what it packages. Look at them again when moving to electron-builder 27.
+
 ## Frontend
 
 ```bash
