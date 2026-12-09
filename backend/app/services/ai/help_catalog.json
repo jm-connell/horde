@@ -285,6 +285,8 @@
      "about": "Alerts to ntfy, Discord or a webhook for failed downloads, full disks and updates", "keywords": "ntfy discord webhook alerts"},
     {"id": "require-two-factor", "label": "Require two-step sign-in", "tab": "system", "anchor": "security", "access": "admin", "chat": "link",
      "about": "Who must sign in with a second step", "keywords": "2fa security"},
+    {"id": "monitoring", "label": "Monitoring token", "tab": "system", "access": "admin", "chat": "link",
+     "about": "A read-only token for Homepage, Prometheus and other dashboards to read Horde's stats", "keywords": "prometheus homepage grafana metrics bearer api token dashboard"},
     {"id": "resources", "label": "Resources", "tab": "system", "access": "admin", "chat": "link",
      "about": "CPU, memory and GPU", "keywords": "cpu ram gpu vram"},
     {"id": "reset", "label": "Reset Horde", "tab": "system", "access": "admin", "chat": "link",
