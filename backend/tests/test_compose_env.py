@@ -32,6 +32,7 @@ NOT_RUNTIME: dict[str, str] = {
     "HORDE_GIT_SHA": "image build argument (baked into the image)",
     "HORDE_UPDATE_CHANNEL": "read by update.sh on the host",
     "HORDE_ALLOW_DOWNGRADE": "read by update.sh on the host",
+    "HORDE_MONITORING_TOKEN": "read by update.sh on the host",
     "COMPOSE_FILE": "read by docker compose and update.sh on the host",
 }
 

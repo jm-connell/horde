@@ -25,6 +25,7 @@ Dashboards and Prometheus have no browser session. Give them the monitoring toke
 - An `Authorization: Bearer` value that does not start with `hrd_mon_` (an auth proxy passing its own token on) is ignored, as if it were absent.
 - A browser signed in as a member stays a member: its session wins over a token in the same request.
 - The [host check](security.md#allowed-hosts) still applies: a request whose `Host` is not allowed is refused with `400` whatever token it carries.
+- Host tools can use it too: with `HORDE_MONITORING_TOKEN` set (in the shell or the stack's `.env`), `update.sh` sends it and the health summary it prints after an update shows the version, yt-dlp and library counts. A wrong or rotated token is answered `401` and ignored, so it never affects the update or its rollback decision.
 
 Treat the token like a read-only password for your stats. Anyone who has it can see how big your library is and how busy the server is, nothing more.
 

@@ -15,6 +15,9 @@
 #
 # Optional env:
 #   HORDE_HEALTH_URL            Health endpoint to poll (default http://127.0.0.1:8686/api/health)
+#   HORDE_MONITORING_TOKEN      Read-only monitoring token (Settings -> System ->
+#                               Monitoring; also read from .env). With it, the health
+#                               summary shows the version, yt-dlp and library counts.
 #   HORDE_COMPOSE_PROFILES      Compose profiles (e.g. ai); also honors COMPOSE_PROFILES
 #   HORDE_HEALTH_TIMEOUT_SEC    Seconds to wait for health (default 90; 150 with YTDLP_AUTO_UPDATE=1)
 #   HORDE_FORCE_VOLUME_CHANGE=1 Allow recreate even if DOWNLOADS_PATH / DATA_PATH would move
@@ -80,6 +83,9 @@ ENV_FILE="$ROOT/.env"
 HORDE_UPDATE_CHANNEL="${HORDE_UPDATE_CHANNEL:-$(horde_env_get "$ENV_FILE" HORDE_UPDATE_CHANNEL)}"
 HORDE_ALLOW_DOWNGRADE="${HORDE_ALLOW_DOWNGRADE:-$(horde_env_get "$ENV_FILE" HORDE_ALLOW_DOWNGRADE)}"
 export HORDE_UPDATE_CHANNEL HORDE_ALLOW_DOWNGRADE
+# The monitoring token (shell wins, .env otherwise) is used only to enrich the
+# health summary; a wrong or rotated token is answered 401 and ignored.
+MONITORING_TOKEN="${HORDE_MONITORING_TOKEN:-$(horde_env_get "$ENV_FILE" HORDE_MONITORING_TOKEN)}"
 # The yt-dlp updater (YTDLP_AUTO_UPDATE=1) runs before the app starts, so give
 # the health wait room for it.
 HEALTH_DEFAULT=90
@@ -181,11 +187,26 @@ print("  wiki_available:    {}".format(data.get("wiki_available", "?")))
 if ai:
     print("  ai.reachable:      {}".format(ai.get("reachable", "?")))
 print("  library_videos:    {}".format(data.get("library_video_count", "?")))
+if "horde_version" not in data:
+    print("  note:             anonymous health; set HORDE_MONITORING_TOKEN for the rest")
 ' <<<"$json"
   else
     echo "Health OK (install python3 on the host for a field summary)."
     echo "$json"
   fi
+}
+
+summarize_health() {
+  # Anonymous /api/health is minimal by design (ADR 0049); the monitoring token
+  # gets the full summary. A wrong or rotated token is answered 401 and ignored,
+  # so the update decision never depends on it.
+  local body="$1" with_token
+  if [[ -n "$MONITORING_TOKEN" ]]; then
+    if with_token="$(curl -sf -m 5 -H "Authorization: Bearer $MONITORING_TOKEN" "$HEALTH_URL" 2>/dev/null)"; then
+      body="$with_token"
+    fi
+  fi
+  print_health_summary "$body"
 }
 
 wait_for_health() {
@@ -199,13 +220,13 @@ wait_for_health() {
     if body="$(curl -sf -m 5 "$HEALTH_URL" 2>/dev/null)"; then
       if command -v python3 >/dev/null 2>&1; then
         if python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get("status") in ("ok","warning") else 1)' <<<"$body"; then
-          print_health_summary "$body"
+          summarize_health "$body"
           return 0
         fi
       else
         case "$body" in
           *'"status":"ok"'*|*'\"status\": \"ok\"'*|*'"status":"warning"'*|*'\"status\": \"warning\"'*)
-            print_health_summary "$body"
+            summarize_health "$body"
             return 0
             ;;
         esac
