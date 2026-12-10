@@ -203,9 +203,24 @@ import json, os, sys
 from pathlib import Path
 d = Path(os.environ["FAKE_DIR"])
 state = json.loads((d / "state.json").read_text())
+bearer = next((a for a in sys.argv[1:] if a.startswith("Authorization: Bearer ")), None)
 if state["running"] and state["healthy"]:
-    print(json.dumps({"status": "ok", "horde_version": "x"}))
-    sys.exit(0)
+    if bearer is None:
+        # The anonymous /api/health is minimal since accounts (ADR 0049).
+        print(json.dumps({"status": "ok"}))
+        sys.exit(0)
+    if state.get("monitor_token") and bearer == "Authorization: Bearer " + state["monitor_token"]:
+        print(json.dumps({
+            "status": "ok",
+            "horde_version": "1.5.2",
+            "horde_sha": "deadbeef",
+            "yt_dlp_version": "2099.12.09",
+            "pot_provider": {"status": "ok"},
+            "wiki_available": True,
+            "library_video_count": 7,
+        }))
+        sys.exit(0)
+    sys.exit(22)  # 401: wrong or missing monitoring token
 sys.exit(22)
 """
 
@@ -437,6 +452,52 @@ def test_auto_rollback_can_be_disabled(harness):
     state = harness.read_state()
     assert state["tags"]["horde:latest"] == "sha256:new"
     assert "update.sh --rollback" in result.stderr
+
+
+def test_health_summary_without_token_shows_hint(harness):
+    harness.publish()
+
+    result = harness.run()
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "status:            ok" in result.stdout
+    assert "anonymous health; set HORDE_MONITORING_TOKEN for the rest" in result.stdout
+
+
+def test_health_summary_with_monitoring_token_shows_versions(harness):
+    harness.publish()
+    harness.set(monitor_token="hrd_mon_fake")
+
+    result = harness.run(HORDE_MONITORING_TOKEN="hrd_mon_fake")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "horde_version:     1.5.2 (deadbeef)" in result.stdout
+    assert "yt_dlp_version:    2099.12.09" in result.stdout
+    assert "library_videos:    7" in result.stdout
+
+
+def test_health_summary_reads_monitoring_token_from_env_file(harness):
+    harness.publish()
+    harness.set(monitor_token="hrd_mon_fake")
+    env = harness.work / ".env"
+    env.write_text(env.read_text() + "HORDE_MONITORING_TOKEN=hrd_mon_fake\n")
+
+    result = harness.run()
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "horde_version:     1.5.2 (deadbeef)" in result.stdout
+
+
+def test_stale_monitoring_token_does_not_block_the_update(harness):
+    harness.publish()
+    harness.set(monitor_token="hrd_mon_new")
+
+    result = harness.run(HORDE_MONITORING_TOKEN="hrd_mon_old")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    # The 401 falls back to the anonymous summary, with a hint.
+    assert "horde_version:     ? (?)" in result.stdout
+    assert "anonymous health; set HORDE_MONITORING_TOKEN for the rest" in result.stdout
 
 
 def test_manual_rollback_after_a_migration_refuses_before_touching_anything(harness):

@@ -148,6 +148,7 @@ After it finishes, hard-refresh the browser (`Ctrl+Shift+R`) if the UI still loo
 | `HORDE_COMPOSE_PROFILES` or `COMPOSE_PROFILES` | Set to `ai` (or include `ai` in a comma list) so `update.sh` runs `docker compose --profile ai up -d` |
 | *(auto)* | If the `horde-ollama` container is already running, the script includes `--profile ai` automatically |
 | `HORDE_HEALTH_URL` | Override the readiness URL (default `http://127.0.0.1:8686/api/health`, or the live host port when the container is already mapped elsewhere) |
+| `HORDE_MONITORING_TOKEN` | The read-only [monitoring token](../ops/monitoring.md#token) (Settings → System → Monitoring; also read from `.env`). With it, the health summary after an update shows the version, yt-dlp and library counts; without it the anonymous health endpoint answers only `status` |
 | `HORDE_HEALTH_TIMEOUT_SEC` | Seconds to wait for health (default `90`) |
 | `HORDE_FORCE_VOLUME_CHANGE` | Set to `1` only if you **intend** to move `DOWNLOADS_PATH` / `DATA_PATH` (or change `PUID` / `PGID`). Otherwise `update.sh` keeps the values the running container uses (see below) |
 | `HORDE_KEEP_BACKUPS` | How many `.local/update-backups/<timestamp>/` folders to keep (default `5`) |
