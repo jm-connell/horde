@@ -77,10 +77,12 @@ Dependabot checks yt-dlp daily.
 
 `yt-dlp-ejs` holds the challenge-solver scripts yt-dlp runs in Deno (live 1440p
 and 2160p, made-for-kids videos). A yt-dlp release accepts only the scripts its `default` extra
-pins (`Requires-Dist: yt-dlp-ejs==…` on its PyPI page). The yt-dlp bump workflow
-changes only yt-dlp, and Dependabot proposes `yt-dlp-ejs` weekly, so after a
-yt-dlp release that moves the scripts, live streams stop at 1080p and
-made-for-kids videos fail until the `yt-dlp-ejs` pin catches up. Bump both together when you can.
+pins (`Requires-Dist: yt-dlp-ejs==…` on its PyPI page); with any other version
+live streams stop at 1080p and made-for-kids videos fail. The yt-dlp bump
+workflow therefore reads that pin from PyPI and sets `yt-dlp-ejs` to it in the
+same pull request. If a yt-dlp release pins none, the workflow keeps the
+current `yt-dlp-ejs` and warns; check it by hand. When you bump yt-dlp
+yourself, bump both together.
 
 ## Desktop app { #desktop-app }
 
