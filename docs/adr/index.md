@@ -55,6 +55,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0047](0047-server-log-in-the-app.md) | The server log is kept in a file and read in the app; reset codes stay on the console | Accepted |
 | [0048](0048-a-playback-that-began-live.md) | A recording that plays on from a live watch is saved, but marked and left out of Continue watching | Accepted |
 | [0049](0049-monitoring-token.md) | Dashboards read stats with one read-only monitoring token, not an account's API key | Accepted |
+| [0050](0050-interests-are-groups-that-share-a-subject.md) | An interest is a group of watches that share a subject (the rest are in none), a category once a chat model has named it, and closeness is measured without what all videos share | Accepted |
 
 ## Writing a new record
 

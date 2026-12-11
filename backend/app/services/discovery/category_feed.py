@@ -6,13 +6,20 @@ considered (``Feed.pool``: the library, listed channels' uploads and videos
 found on YouTube, after the feed's exclusions), measured against the category's
 centre:
 
-- **Fit.** A candidate's closeness is placed between what the embed model gives
-  unrelated videos (the pool's bottom tenth) and the category's nearest videos
-  (``_position``), so the cuts hold across models. A *close* match clears
-  ``CLOSE`` and has this category as its best, or nearly (``COMPETE``): a
-  hardware video near "Programming" but nearer "PC hardware" is only in the
-  latter. Anything else above ``LOOSE`` is a *loose* match, listed after the
-  close ones ("Further afield"), so a category thins out instead of ending.
+- **Fit.** A candidate's closeness to the category's centre, measured without
+  what every video shares (``closeness``): 0 is an unrelated video on any
+  embed model, so the cuts are plain numbers. A *close* match clears ``CLOSE``
+  (where a video is about the category's subject, not just near it), is
+  ``NEAR`` of the way to the category's nearest videos (a category of one
+  league's broadcasts has very near videos, and another league's are not
+  among its close ones) and has this category as its best, or nearly
+  (``COMPETE``): a hardware video near "Programming" but nearer "PC hardware"
+  is only in the latter. Anything else above ``LOOSE`` is a *loose* match,
+  listed after the close ones ("Further afield"), so a category thins out
+  instead of ending. A category that the pool has little about stays short:
+  nothing is called close for being the nearest there is. Without a reference
+  to measure against (``closeness.reference`` is None) there are no
+  categories.
 - **Age.** Where the user watches recent uploads (``RecCategory.half_life_days``)
   an old video's fit is cut down (never below ``AGE_FLOOR`` of it), which moves
   it from close to loose; where they watch old ones it is not.
@@ -39,7 +46,7 @@ import numpy as np
 from sqlmodel import Session
 
 from ...models import RecCategory, as_utc, require_id
-from . import category_store, scoring
+from . import category_store, closeness, scoring
 from .candidates import Candidate
 from .other_interests import _crowding, weave
 from .picks import ChannelStat, Feed, FeedItem, Reason, name_key
@@ -47,16 +54,18 @@ from .relevance import candidate_sims
 from .runtime import DiscoveryRuntime
 from .tuning import Tuning
 
-#: Where a close match starts, on the scale of ``_position`` (0: as near as an
-#: unrelated video, 1: as near as the category's nearest ones).
-CLOSE = 0.55
+#: Where a close match starts: closeness to the category's centre without the
+#: shared direction (``closeness.centred_sims``; unrelated videos are around
+#: 0 and seldom reach 0.2, videos on the subject are 0.35 and up).
+CLOSE = 0.35
+#: ... and at least this share of how close the category's nearest videos are
+#: (the mean of its ``_NEAREST``, after age as below), which is more than
+#: ``CLOSE`` in a category about one narrow thing.
+NEAR = 0.7
+_NEAREST = 10
 #: ... and how far below its best category a candidate may be and still count.
 COMPETE = 0.1
-LOOSE = 0.3
-#: The nearest videos whose mean closeness is "in the category".
-_NEAREST = 10
-#: A pool whose closeness spans less than this is all one topic.
-_MIN_SPAN = 0.05
+LOOSE = 0.2
 #: Age never takes more than this off a video's fit (as a factor).
 AGE_FLOOR = 0.25
 #: A channel shows once in any run of this many places.
@@ -77,24 +86,6 @@ class Chip:
     id: int
     name: str
     half_life_days: float | None
-
-
-def _position(col: np.ndarray) -> tuple[np.ndarray, float, float]:
-    """``col`` (cosines to one centre, NaN without a vector) on the 0..1 scale,
-    with the scale's zero and span (kept to place later arrivals)."""
-    known = np.sort(col[np.isfinite(col)])
-    if not known.size:
-        return np.full(col.shape, np.nan, dtype=np.float32), 0.0, 0.0
-    unrelated = float(np.percentile(known, 10))
-    span = float(known[-_NEAREST:].mean()) - unrelated
-    if span < _MIN_SPAN:
-        # Everything known is about as near: one topic, all of it close.
-        return (
-            np.where(np.isfinite(col), 1.0, np.nan).astype(np.float32),
-            unrelated,
-            0.0,
-        )
-    return ((col - unrelated) / span).astype(np.float32), unrelated, span
 
 
 def _age_factor(c: Candidate, half_life_days: float | None, now: datetime) -> float:
@@ -161,14 +152,16 @@ class Listing:
 @dataclass
 class _Measured:
     row: Chip
+    #: The centre at unit length, and how long it is (``closeness``).
     centre: np.ndarray
+    length: float
     #: Aged fit of every pool candidate (NaN without a vector).
     aged: np.ndarray
     fit: np.ndarray
     close: np.ndarray
     loose: np.ndarray
-    unrelated: float
-    span: float
+    #: Where this category's close matches start (``CLOSE`` and ``NEAR``).
+    cut: float = CLOSE
 
 
 @dataclass
@@ -181,6 +174,10 @@ class Browse:
     seed: int
     tuning: Tuning
     now: datetime
+    #: What every vector shares (``closeness.reference``), as the pool was
+    #: measured with: later arrivals are measured the same way. None: nothing
+    #: to measure against, so no categories.
+    mean: np.ndarray | None = None
     measured: dict[int, _Measured] = field(default_factory=dict)
     #: The categories offered as chips, in order.
     listed: list[Chip] = field(default_factory=list)
@@ -323,18 +320,21 @@ class Browse:
         fresh = [
             c for c in candidates if c.key not in made.keys and self.feed.admits(c)
         ]
-        if not fresh:
+        if not fresh or self.mean is None:
             return 0
-        sims = candidate_sims(session, runtime, fresh, m.centre[None, :])[:, 0]
+        fits = _fits(
+            session,
+            runtime,
+            fresh,
+            m.centre[None, :],
+            np.asarray([m.length]),
+            self.mean,
+        )[:, 0]
         placed: list[tuple[float, float, Candidate]] = []
-        for c, sim in zip(fresh, sims, strict=True):
-            if not np.isfinite(sim):
+        for c, value in zip(fresh, fits, strict=True):
+            if not np.isfinite(value):
                 continue
-            if m.span > 0:
-                fit = float((sim - m.unrelated) / m.span)
-            else:
-                # Everything known was about as near (one topic): as near, or not.
-                fit = 1.0 if sim >= m.unrelated - _MIN_SPAN else 0.0
+            fit = float(value)
             aged = (
                 fit * _age_factor(c, m.row.half_life_days, self.now) if fit > 0 else fit
             )
@@ -345,10 +345,29 @@ class Browse:
         past = any(item.loose for item in made.items)
         for aged, fit, c in placed:
             made.items.append(
-                self._item(m, c, fit, aged, 0.0, loose=past or aged < CLOSE)
+                self._item(m, c, fit, aged, 0.0, loose=past or aged < m.cut)
             )
             made.keys.add(c.key)
         return len(placed)
+
+
+def _fits(
+    session: Session,
+    runtime: DiscoveryRuntime,
+    cands: list[Candidate],
+    centres: np.ndarray,
+    lengths: np.ndarray,
+    mean: np.ndarray,
+) -> np.ndarray:
+    """(candidates, centres) closeness without the shared direction ``mean``;
+    NaN rows without a vector. ``centres`` are unit rows, ``lengths`` how long
+    each is (``closeness``)."""
+    if not float(np.linalg.norm(mean)) > 0:
+        # Vectors with nothing in common to take off: the plain cosine.
+        return candidate_sims(session, runtime, cands, centres)
+    seeds = np.vstack([centres, closeness.unit(mean)[None, :]]).astype(np.float32)
+    sims = candidate_sims(session, runtime, cands, seeds)
+    return closeness.centred_sims(sims[:, :-1], sims[:, -1], centres, lengths, mean)
 
 
 def _version(rows: list[RecCategory]) -> object:
@@ -399,16 +418,16 @@ def _measure(
         return browse
     dim = max(set(dims), key=dims.count)
     rows = [r for r in rows if r.dim == dim]
+    browse.mean = closeness.reference(session, runtime, dim)
+    if browse.mean is None:
+        return browse
     centres = np.asarray([category_store.centre(r) for r in rows], dtype=np.float32)
     norms = np.linalg.norm(centres, axis=1, keepdims=True)
     centres = (centres / np.maximum(norms, 1e-12)).astype(np.float32)
-    sims = candidate_sims(session, runtime, pool, centres)
-    fits = np.full(sims.shape, np.nan, dtype=np.float32)
-    aged = np.full(sims.shape, np.nan, dtype=np.float32)
-    scales: list[tuple[float, float]] = []
+    lengths = norms[:, 0]
+    fits = _fits(session, runtime, pool, centres, lengths, browse.mean)
+    aged = np.full(fits.shape, np.nan, dtype=np.float32)
     for j, row in enumerate(rows):
-        fits[:, j], unrelated, span = _position(sims[:, j])
-        scales.append((unrelated, span))
         factor = np.asarray(
             [_age_factor(c, row.half_life_days, now) for c in pool], dtype=np.float32
         )
@@ -418,10 +437,20 @@ def _measure(
     for j, stored in enumerate(rows):
         chip = Chip(require_id(stored), stored.name, stored.half_life_days)
         col = np.nan_to_num(aged[:, j], nan=-np.inf)
-        close = has & (col >= CLOSE) & (col >= best - COMPETE)
+        known = np.sort(aged[np.isfinite(aged[:, j]), j])
+        nearest = float(known[-_NEAREST:].mean()) if known.size else 0.0
+        cut = max(CLOSE, NEAR * nearest)
+        close = has & (col >= cut) & (col >= best - COMPETE)
         loose = has & (col >= LOOSE) & ~close
         browse.measured[chip.id] = _Measured(
-            chip, centres[j], aged[:, j], fits[:, j], close, loose, *scales[j]
+            chip,
+            centres[j],
+            float(lengths[j]),
+            aged[:, j],
+            fits[:, j],
+            close,
+            loose,
+            cut,
         )
         if int(close.sum()) >= MIN_CATEGORY_PICKS and len(browse.listed) < MAX_CHIPS:
             browse.listed.append(chip)

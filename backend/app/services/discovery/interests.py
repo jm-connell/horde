@@ -2,19 +2,29 @@
 
 The history splits in two: **recent** watches (the last ``RECENT_DAYS``, widened
 to ``THROWBACK_AFTER_DAYS`` in a quiet month) and **older** ones (``THROWBACK_AFTER_DAYS`` to three
-years back). Each part is grouped by embedding (spherical k-means; by channel
-without AI). An older group that is close to a recent one is not dormant and is
-dropped, so "throwback" means something the user has not been watching lately.
+years back). In each part the watches that are about one thing are found by
+their embeddings (``group``; by channel without AI, or while Horde holds too
+few vectors to tell what they all share, ``closeness``): a group is at least
+``MIN_GROUP_WATCHES`` watches close to each other, never a share of the
+history handed out. What fits no group stays out of all of them (one "rest"
+of the recent part is kept, for the feed only): a person watches plenty that
+is no interest of theirs. An older group that is the same interest as a recent
+one, or that a recent watch would join, is not dormant and is dropped, so
+"throwback" means something the user has not been watching lately.
 
 Searches come from the chat model when one is set up (two per group, aimed at
 other creators), else from the words that set each group's titles apart from
 the rest of the history, else from its tags.
 
-Names (category chips) say a group's broad topic, the sport, game or field,
-not one person or event in it: the chat model is told so and shown titles from
-across the group, and without one a group is named for the tag most of its
-watches mention (``NAME_SHARE``), else for the distinctive words most of its
-titles say.
+Names (category chips) come from the chat model alone. A name says a group's
+broad topic, the sport, game or field, not one person or event in it, and
+never the kind of video: the model is told so, is shown titles from across
+the group and the name the group has, and may say that a group has no topic.
+A group it has not named is no category. The words of titles cannot say how
+broad a subject is (nothing in "ALGS Champs Scrims" says Apex Legends), and
+which groups' titles happen to share a word says nothing about what the user
+watches most. Groups given the same name, or that are one stored category,
+are one interest (``merge_same``): the same subject on two channels.
 """
 
 from __future__ import annotations
@@ -38,6 +48,7 @@ from ..ai.provider import (
     require_llm_chat_model,
     resolve_llm_model,
 )
+from . import closeness
 from .history import Watch
 from .runtime import DiscoveryRuntime
 
@@ -52,18 +63,21 @@ THROWBACK_MAX_DAYS = 3 * 365
 THROWBACK_MAX = 150
 #: A recent watch counts half as much after this many days.
 RECENT_HALF_LIFE_DAYS = 10.0
-#: An older group at least this close to a recent one is still active.
-DORMANT_SIMILARITY = 0.8
-MAX_RECENT_INTERESTS = 6
+#: Closeness below is ``closeness.centred``: 0 for unrelated videos.
+#: Two groups of watches whose centres are at least this close are about one
+#: thing, and are merged (centres of unrelated groups stay under 0.37).
+MERGE_SIMILARITY = 0.4
+#: Two centres at least this close are the same interest: an older group and
+#: a recent one, or a group and a stored category (``category_store``).
+SAME_INTEREST = 0.5
+#: Fewer watches than this are not an interest (two episodes of one series).
+MIN_GROUP_WATCHES = 3
+MAX_RECENT_INTERESTS = 8
 MAX_THROWBACK_INTERESTS = 3
 #: Watches that barely say anything (opened, left) do not seed a group alone.
 MIN_GROUP_WEIGHT = 0.3
-#: A tag names a group only when at least this share of its watches mention it
-#: (carry it, or say it in the title): one fighter's tag on his few downloaded
-#: fights does not name a group of fights, most of them without him.
-NAME_SHARE = 0.5
 #: Titles of each group the chat model sees.
-PROMPT_TITLES = 6
+PROMPT_TITLES = 8
 
 
 @dataclass(frozen=True)
@@ -86,6 +100,8 @@ class TasteWindow:
 DEFAULT_WINDOW = TasteWindow()
 
 _WORD_RE = re.compile(r"[^\W\d_]{3,}", re.UNICODE)
+#: A chat command in a stream's title ("!youtube !merch"): not what it is about.
+_COMMAND_RE = re.compile(r"(?<!\S)!\w+")
 #: Every word and number, for telling whether a watch mentions a phrase.
 _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 _STOPWORDS = frozenset(
@@ -97,6 +113,19 @@ _STOPWORDS = frozenset(
     year years one two three first last get got make made using use way time
     review reaction reacts react trailer highlights compilation update tutorial
     guide tips tricks top ultimate complete everything ever really
+    youtube watch party podcast podcasts clip clips vlog vlogs livestream
+    livestreams streaming reviews reactions trailers tutorials episodes
+    """.split()  # noqa: SIM905 - a word list reads better as text
+)
+#: Words for a kind of video, or for a mix of them: a name made of nothing
+#: else ("Mixed shorts", "Live streams", "Highlights 2024") is not a topic.
+_KINDS = frozenset(
+    """
+    video videos clip clips short shorts youtube vlog vlogs stream streams
+    streaming livestream livestreams live podcast podcasts episode episodes
+    highlight highlights compilation compilations review reviews reaction
+    reactions trailer trailers tutorial tutorials content mixed mix misc
+    miscellaneous various variety random general assorted other
     """.split()  # noqa: SIM905 - a word list reads better as text
 )
 
@@ -107,31 +136,38 @@ class Interest:
     #: Members, strongest first, with their weights.
     watches: list[Watch]
     weights: list[float]
+    #: The mean of the watches' vectors at unit length, and how long it was
+    #: before that: ``centre`` (the two multiplied) is what closeness is
+    #: measured from (``closeness``).
     centroid: np.ndarray | None = None
+    length: float = 1.0
     queries: list[str] = field(default_factory=list)
-    #: A word or three on what it is about (a category chip); see
-    #: ``llm_queries`` and ``keyword_queries``.
+    #: A word or three on what it is about (a category chip), from the chat
+    #: model (``llm_queries``); None until it gives one.
     name: str | None = None
-    #: llm | keywords
-    named_by: str = "keywords"
-    #: Its other names, best first, for when another chip has ``name``
-    #: (``category_store.sync``); ``keyword_queries`` fills it.
-    other_names: list[str] = field(default_factory=list)
-    #: Each watch's words (title and tags), for ``share``; ``keyword_queries``
-    #: fills it.
+    #: Each watch's words (title and tags), for telling a subject from a
+    #: channel's name (``_subject``); ``keyword_queries`` fills it.
     vocab: list[frozenset[str]] = field(default_factory=list)
+    #: The recent watches that fit no group: they still say what the user
+    #: watches (the feed reads them), but are no interest, so they have no
+    #: centre, name or searches.
+    rest: bool = False
+    #: The stored category this group is, when it is one, and that
+    #: category's name: the chat model is shown it, to keep or replace
+    #: (``category_store.note_rows``).
+    row: int | None = None
+    known_as: str | None = None
+    #: The chat model was shown these watches and said they share no topic:
+    #: a category they had is one no longer.
+    no_topic: bool = False
 
     @property
     def weight(self) -> float:
         return float(sum(self.weights))
 
-    def share(self, phrase: str) -> float:
-        """How many of the watches mention ``phrase`` (each of its words, or
-        its plural or singular, in the title or a tag), as a share of them."""
-        words = _tokens(phrase)
-        if not words or not self.vocab:
-            return 0.0
-        return sum(_mentions(v, words) for v in self.vocab) / len(self.vocab)
+    @property
+    def centre(self) -> np.ndarray | None:
+        return None if self.centroid is None else self.centroid * self.length
 
     @property
     def channels(self) -> list[str]:
@@ -141,9 +177,27 @@ class Interest:
                 counts[w.channel] += weight
         return _top(counts)
 
+    @property
+    def own_channels(self) -> list[str]:
+        """The channels that are at least half of the group, by weight: such a
+        group is that channel, and is never named for it. A channel that is
+        less of it may share its name with the subject ("UFC" among fights
+        from three channels)."""
+        counts: dict[str, float] = defaultdict(float)
+        for w, weight in zip(self.watches, self.weights, strict=True):
+            if w.channel:
+                counts[w.channel] += weight
+        half = self.weight / 2
+        return [name for name in _top(counts) if counts[name] >= half]
+
 
 def _tokens(text: str) -> list[str]:
     return _TOKEN_RE.findall((text or "").lower())
+
+
+def _said(title: str) -> str:
+    """A title without its chat commands."""
+    return _COMMAND_RE.sub(" ", title or "")
 
 
 def _mentions(vocab: frozenset[str], words: list[str]) -> bool:
@@ -220,41 +274,35 @@ def watch_vectors(
     return out
 
 
-def _kmeans(
-    vectors: np.ndarray, weights: np.ndarray, k: int, iterations: int = 12
-) -> np.ndarray:
-    """Spherical k-means labels; deterministic (heaviest point, then farthest)."""
-    n = len(vectors)
-    k = max(1, min(k, n))
-    centres = [vectors[int(np.argmax(weights))]]
-    while len(centres) < k:
-        sims = vectors @ np.asarray(centres).T
-        distance = (1.0 - sims.max(axis=1)) * weights
-        centres.append(vectors[int(np.argmax(distance))])
-    c = np.asarray(centres)
-    labels = np.zeros(n, dtype=np.int64)
-    for _ in range(iterations):
-        labels = np.argmax(vectors @ c.T, axis=1)
-        moved = False
-        for j in range(k):
-            members = labels == j
-            if not members.any():
-                continue
-            mean = (vectors[members] * weights[members, None]).sum(axis=0)
-            norm = float(np.linalg.norm(mean))
-            if norm == 0:
-                continue
-            new = mean / norm
-            if not np.allclose(new, c[j], atol=1e-5):
-                moved = True
-            c[j] = new
-        if not moved:
+def _merge(rows: np.ndarray, weights: np.ndarray, threshold: float) -> list[list[int]]:
+    """Rows (unit vectors) in groups: the two groups with the closest centres
+    are joined, again and again, until no two centres are ``threshold`` close.
+
+    A centre is its rows' weighted mean, so a group steadies as it grows and a
+    watch that is close to the group joins it though it is not close to each
+    of its members. Deterministic: ties go to the earlier rows.
+    """
+    n = len(rows)
+    members: list[list[int]] = [[i] for i in range(n)]
+    sums = rows.astype(np.float64) * weights.astype(np.float64)[:, None]
+    centres = closeness.unit(sums)
+    sims = centres @ centres.T
+    np.fill_diagonal(sims, -np.inf)
+    alive = np.ones(n, dtype=bool)
+    while n > 1:
+        a, b = divmod(int(np.argmax(sims)), n)
+        if not sims[a, b] >= threshold:
             break
-    return labels
-
-
-def _group_size(n: int, cap: int) -> int:
-    return max(1, min(cap, round(math.sqrt(n / 2))))
+        a, b = min(a, b), max(a, b)
+        members[a].extend(members[b])
+        sums[a] += sums[b]
+        alive[b] = False
+        sims[b, :] = sims[:, b] = -np.inf
+        centres[a] = closeness.unit(sums[a])
+        row = np.where(alive, centres @ centres[a], -np.inf)
+        row[a] = -np.inf
+        sims[a, :] = sims[:, a] = row
+    return [members[i] for i in range(n) if alive[i]]
 
 
 def group(
@@ -264,22 +312,40 @@ def group(
     *,
     era: str,
     cap: int,
+    mean: np.ndarray | None = None,
+    keep_rest: bool = False,
 ) -> list[Interest]:
-    """Group watches into at most ``cap`` interests, heaviest first."""
+    """The interests among ``watches``, at most ``cap``, heaviest first.
+
+    ``mean`` is what every vector shares (``closeness.reference``); closeness
+    is measured without it. Without one (None) the vectors cannot say which
+    watches belong together, and a channel is an interest, as without
+    embeddings. ``keep_rest`` adds the watches that are in no group as one
+    last ``Interest`` marked ``rest``.
+    """
     if not watches:
         return []
     with_vec = [i for i, w in enumerate(watches) if w.key in vectors]
-    buckets: dict[int, list[int]] = defaultdict(list)
-    centroids: dict[int, np.ndarray] = {}
-    if len(with_vec) >= 2:
+    by_vector = mean is not None and len(with_vec) >= 2
+    buckets: list[list[int]] = []
+    centroids: list[tuple[np.ndarray, float] | None] = []
+    if mean is not None and by_vector:
         matrix = np.asarray([vectors[watches[i].key] for i in with_vec])
         w = np.asarray([max(weights[i], 1e-6) for i in with_vec], dtype=np.float32)
-        labels = _kmeans(matrix, w, _group_size(len(with_vec), cap))
-        for row, label in zip(with_vec, labels, strict=True):
-            buckets[int(label)].append(row)
+        merged = _merge(closeness.centred(matrix, mean), w, MERGE_SIMILARITY)
+        cores = [
+            [with_vec[row] for row in rows]
+            for rows in merged
+            if len(rows) >= MIN_GROUP_WATCHES
+        ]
+        cores = [
+            rows for rows in cores if sum(weights[i] for i in rows) >= MIN_GROUP_WEIGHT
+        ]
+        cores.sort(key=lambda rows: -sum(weights[i] for i in rows))
+        buckets = cores[:cap]
         # Watches without a vector join the group most of their channel is in.
         channel_group: dict[str, Counter[int]] = defaultdict(Counter)
-        for label, rows in buckets.items():
+        for label, rows in enumerate(buckets):
             for i in rows:
                 channel_group[watches[i].channel][label] += 1
         for i, watch in enumerate(watches):
@@ -288,38 +354,55 @@ def group(
             votes = channel_group.get(watch.channel)
             if votes:
                 buckets[votes.most_common(1)[0][0]].append(i)
-        for label, rows in buckets.items():
-            mean = sum(
-                (
-                    vectors[watches[i].key] * weights[i]
-                    for i in rows
-                    if watches[i].key in vectors
-                ),
+        for rows in buckets:
+            seen = [i for i in rows if watches[i].key in vectors]
+            total = sum(
+                (vectors[watches[i].key] * weights[i] for i in seen),
                 np.zeros(matrix.shape[1], dtype=np.float32),
             )
-            norm = float(np.linalg.norm(mean))
-            if norm > 0:
-                centroids[label] = mean / norm
+            norm = float(np.linalg.norm(total))
+            weight = sum(weights[i] for i in seen)
+            centroids.append(
+                (total / norm, norm / weight) if norm > 0 and weight > 0 else None
+            )
     else:
-        # No embeddings: a channel is an interest.
+        # No embeddings, or nothing to measure them against: a channel is an
+        # interest.
         by_channel: dict[str, int] = {}
         for i, watch in enumerate(watches):
             name = watch.channel or watch.title
             label = by_channel.setdefault(name, len(by_channel))
+            if label == len(buckets):
+                buckets.append([])
+                centroids.append(None)
             buckets[label].append(i)
-    out: list[Interest] = []
-    for label, rows in buckets.items():
-        rows.sort(key=lambda i: -weights[i])
-        interest = Interest(
+
+    def made(
+        rows: list[int], centre: tuple[np.ndarray, float] | None, rest: bool
+    ) -> Interest:
+        rows = sorted(rows, key=lambda i: -weights[i])
+        return Interest(
             era=era,
             watches=[watches[i] for i in rows],
             weights=[weights[i] for i in rows],
-            centroid=centroids.get(label),
+            centroid=centre[0] if centre else None,
+            length=centre[1] if centre else 1.0,
+            rest=rest,
         )
-        if interest.weight >= MIN_GROUP_WEIGHT:
-            out.append(interest)
+
+    out = [
+        made(rows, centre, False)
+        for rows, centre in zip(buckets, centroids, strict=True)
+    ]
+    out = [it for it in out if it.weight >= MIN_GROUP_WEIGHT]
     out.sort(key=lambda it: -it.weight)
-    return out[:cap]
+    out = out[:cap]
+    if keep_rest and by_vector:
+        taken = {w.key for it in out for w in it.watches}
+        left = [i for i, w in enumerate(watches) if w.key not in taken]
+        if left:
+            out.append(made(left, None, True))
+    return out
 
 
 def interests(
@@ -329,15 +412,20 @@ def interests(
     now: datetime,
     window: TasteWindow = DEFAULT_WINDOW,
 ) -> tuple[list[Interest], list[Interest]]:
-    """(recent, dormant older) interests, heaviest first."""
+    """(recent, dormant older) interests, heaviest first; the recent watches
+    in no interest come last, as one group marked ``rest``."""
     recent, older = split_history(history, now, window)
     vectors = watch_vectors(session, runtime, recent + older)
+    dim = len(next(iter(vectors.values()))) if vectors else 0
+    mean = closeness.reference(session, runtime, dim)
     recent_groups = group(
         recent,
         [watch_weight(w, now, RECENT_HALF_LIFE_DAYS) for w in recent],
         vectors,
         era="recent",
         cap=MAX_RECENT_INTERESTS,
+        mean=mean,
+        keep_rest=True,
     )
     # Older watches all count alike (they are equally "back then").
     old_groups = group(
@@ -346,14 +434,33 @@ def interests(
         vectors,
         era="throwback",
         cap=MAX_THROWBACK_INTERESTS * 2,
+        mean=mean,
     )
-    recent_centroids = [g.centroid for g in recent_groups if g.centroid is not None]
     recent_channels = {w.channel for w in recent if w.channel}
+    recent_centres = np.zeros((0, dim), dtype=np.float32)
+    recent_watches = np.zeros((0, dim), dtype=np.float32)
+    if mean is not None:
+        centres = [g.centre for g in recent_groups if g.centre is not None]
+        seen = [vectors[w.key] for w in recent if w.key in vectors]
+        if centres:
+            recent_centres = closeness.centred(np.asarray(centres), mean)
+        if seen:
+            recent_watches = closeness.centred(np.asarray(seen), mean)
     dormant: list[Interest] = []
     for g in old_groups:
-        if g.centroid is not None and recent_centroids:
-            closest = max(float(g.centroid @ c) for c in recent_centroids)
-            if closest >= DORMANT_SIMILARITY:
+        if g.centre is not None and mean is not None:
+            centre = closeness.centred(g.centre, mean)
+            if (
+                len(recent_centres)
+                and float((recent_centres @ centre).max()) >= SAME_INTEREST
+            ):
+                continue
+            # A recent watch that would join it: still watched now and then,
+            # though too little lately to be a group of its own.
+            if (
+                len(recent_watches)
+                and float((recent_watches @ centre).max()) >= MERGE_SIMILARITY
+            ):
                 continue
         elif g.centroid is None and set(g.channels[:1]) & recent_channels:
             continue
@@ -381,13 +488,27 @@ def _query_prompt(groups: list[Interest]) -> str:
         'its videos share, as a browse category would be called ("Home '
         'servers", "Formula 1"): the sport, league, game, field or hobby, not '
         "a person, team or single event within it unless every video is about "
-        "that one; no channel names, no two groups alike.",
+        "that one. Never the name of a channel (they are in brackets after "
+        "the titles), and never the kind of video "
+        '("Podcasts", "Live streams", "Shorts", "Highlights", "Mixed"). Groups '
+        "about the same topic get the same name. A group that has a name "
+        "keeps it, unless it does not say what the group's videos are about "
+        "or is narrower than them. When the videos of a group share no topic, "
+        "its name is null.",
         'Return {"groups": [{"group": 1, "name": "...", "queries": ["...", '
         '"..."]}]} with one entry per group.',
         "",
     ]
     for n, g in enumerate(groups, start=1):
-        lines.append(f"Group {n}:")
+        known = " ".join((g.known_as or "").replace('"', " ").split())
+        notes = [f'named "{known}"'] if known else []
+        # The one name that will be refused (``clean_name``), so that it
+        # words the topic another way instead of leaving the group nameless.
+        notes += [
+            f'not "{" ".join(channel.replace(chr(34), " ").split())}", its channel'
+            for channel in g.own_channels
+        ]
+        lines.append(f"Group {n} ({'; '.join(notes)}):" if notes else f"Group {n}:")
         for w in _spread(g.watches, PROMPT_TITLES):
             title = " ".join(w.title.split())[:120]
             lines.append(f"- {title} ({w.channel})" if w.channel else f"- {title}")
@@ -416,19 +537,29 @@ def clean_query(text: str, channels: list[str]) -> str | None:
 
 
 def clean_name(text: object, channels: list[str]) -> str | None:
-    """A usable category name, or None (empty, long, or a channel's name)."""
+    """A usable category name, or None: empty, long, a channel's name, or only
+    a kind of video or a year ("Mixed shorts", "Highlights 2024"), which is
+    not a topic."""
     name = " ".join(str(text or "").replace('"', " ").split()).strip(" -.,:;")
     if not (2 <= len(name) <= 40) or len(name.split()) > 4:
         return None
     lowered = name.lower()
     if any(ch and ch.lower() == lowered for ch in channels):
         return None
+    if _only_a_kind(name):
+        return None
     return name
+
+
+def _only_a_kind(name: str) -> bool:
+    """Whether ``name`` says only what kind of videos they are, or a year."""
+    return all(t.isdigit() or t in _KINDS for t in _tokens(name))
 
 
 def llm_queries(groups: list[Interest]) -> bool:
     """Fill each group's ``queries`` (and ``name``) from the chat model; False
-    when it cannot."""
+    when it cannot. The watches in no group (``rest``) are not shown to it."""
+    groups = [g for g in groups if not g.rest]
     allowed, _reason = llm_features_allowed()
     llm = get_llm_provider() if allowed else None
     if llm is None or not groups:
@@ -467,9 +598,12 @@ def llm_queries(groups: list[Interest]) -> bool:
         if not isinstance(queries, list):
             continue
         g = groups[n - 1]
-        named = clean_name(item.get("name"), g.channels)
+        named = clean_name(item.get("name"), g.own_channels)
         if named:
-            g.name, g.named_by = named, "llm"
+            g.name = named
+        elif "name" in item and _only_a_kind(str(item["name"] or "")):
+            # null, or a kind of video where it had no topic to name.
+            g.no_topic = True
         for q in queries[:6]:
             if len(g.queries) >= 3:
                 break
@@ -484,6 +618,88 @@ def _words(text: str) -> list[str]:
     return [w.lower() for w in _WORD_RE.findall(text or "")]
 
 
+def _joined(parts: list[Interest]) -> Interest:
+    """``parts`` (heaviest first) as one interest: all their watches, and the
+    mean of all their vectors as its centre."""
+    first = parts[0]
+    rows = sorted(
+        (
+            (weight, n, watch)
+            for n, g in enumerate(parts)
+            for watch, weight in zip(g.watches, g.weights, strict=True)
+        ),
+        key=lambda row: (-row[0], row[1]),
+    )
+    total = sum(g.weight for g in parts) or 1.0
+    centre = sum(
+        (g.centre * (g.weight / total) for g in parts if g.centre is not None),
+        np.zeros_like(first.centroid),
+    )
+    length = float(np.linalg.norm(centre))
+    queries: list[str] = []
+    for n in range(max(len(g.queries) for g in parts)):
+        for g in parts:
+            if n < len(g.queries) and g.queries[n].lower() not in {
+                q.lower() for q in queries
+            }:
+                queries.append(g.queries[n])
+    return Interest(
+        era=first.era,
+        watches=[row[2] for row in rows],
+        weights=[row[0] for row in rows],
+        centroid=closeness.unit(centre) if length > 0 else first.centroid,
+        length=length if length > 0 else first.length,
+        queries=queries[:3],
+        name=next((g.name for g in parts if g.name), None),
+        row=next((g.row for g in parts if g.row is not None), None),
+        known_as=next((g.known_as for g in parts if g.known_as), None),
+    )
+
+
+def merge_same(groups: list[Interest]) -> list[Interest]:
+    """``groups`` with those that are one interest made one, heaviest first.
+
+    Two groups are one interest that the vectors kept apart (the same subject
+    on two channels, whose titles have little else in common) when they have
+    the same name, which the chat model is asked to give them, or when they
+    are the same stored category (``row``) and the chat model has not just
+    named them apart: when it did not answer, the two halves of a category it
+    once made one stay one. Groups without a centre, those the chat model
+    found no topic in, and the rest stay as they are (the rest last).
+    """
+    able = [
+        g for g in groups if not g.rest and not g.no_topic and g.centroid is not None
+    ]
+    leader = list(range(len(able)))
+
+    def find(i: int) -> int:
+        while leader[i] != i:
+            i = leader[i]
+        return i
+
+    by_name: dict[str, int] = {}
+    by_row: dict[int, int] = {}
+    for i, g in enumerate(able):
+        if g.name:
+            leader[find(i)] = find(by_name.setdefault(g.name.casefold(), i))
+    for i, g in enumerate(able):
+        if g.row is None:
+            continue
+        other = able[by_row.setdefault(g.row, i)]
+        apart = g.name and other.name and g.name.casefold() != other.name.casefold()
+        if not apart:
+            leader[find(i)] = find(by_row[g.row])
+    parts_of: dict[int, list[Interest]] = defaultdict(list)
+    for i, g in enumerate(able):
+        parts_of[find(i)].append(g)
+    out = [g for g in groups if g not in able and not g.rest]
+    for parts in parts_of.values():
+        parts.sort(key=lambda g: -g.weight)
+        out.append(parts[0] if len(parts) == 1 else _joined(parts))
+    out.sort(key=lambda g: -g.weight)
+    return out + [g for g in groups if g.rest]
+
+
 def _subject(g: Interest, tag: str) -> bool:
     """Whether watches of two or more channels mention ``tag``: a word of a
     channel's name that other creators use too ("UFC", "MMA") is the subject."""
@@ -496,47 +712,19 @@ def _subject(g: Interest, tag: str) -> bool:
     return len(channels) >= 2
 
 
-def _tag_names(
-    g: Interest, weights: dict[str, float], spelling: dict[str, str]
-) -> list[str]:
-    """The tags most of the group mentions, as its uploaders wrote them, best
-    first; only those ``NAME_SHARE`` of it mention. A broad tag ("UFC") is on
-    more of a group's videos than one person's or event's, however often those
-    were watched, so it comes first; weight only breaks ties."""
-    shares = {tag: g.share(tag) for tag in weights}
-    names: list[str] = []
-    for tag in sorted(weights, key=lambda t: (-shares[t], -weights[t])):
-        if shares[tag] < NAME_SHARE:
-            break
-        # A format or a year ("highlights", "2024") is not a topic.
-        if all(t.isdigit() or t in _STOPWORDS for t in _tokens(tag)):
-            continue
-        spelled = " ".join(
-            word if word != word.lower() else word.capitalize()
-            for word in spelling[tag].split()
-        )
-        name = clean_name(spelled, g.channels)
-        if name:
-            names.append(name)
-    return names
-
-
 def keyword_queries(
     session: Session, groups: list[Interest], history: list[Watch]
 ) -> None:
-    """Without a chat model: each group's distinctive title words, and its tags.
-
-    Also notes what each watch says (``Interest.vocab``), which names are
-    measured by.
-    """
+    """Searches for the groups the chat model wrote none for (all of them,
+    without one): each group's distinctive title words, and its tags."""
     df: Counter[str] = Counter()
     for w in history:
-        df.update(set(_words(w.title)))
+        df.update(set(_words(_said(w.title))))
     total = max(1, len(history))
     library_ids = [w.video_id for g in groups for w in g.watches if w.video_id]
-    # Each video's tags as written, by lower case: once each, so the uploader's
-    # "UFC" and tag enrichment's "ufc" count as one tag.
-    tags_of: dict[int, dict[str, str]] = defaultdict(dict)
+    # Each video's tags by lower case: once each, so the uploader's "UFC" and
+    # tag enrichment's "ufc" count as one tag.
+    tags_of: dict[int, dict[str, None]] = defaultdict(dict)
     if library_ids:
         for vid, tag in session.exec(
             select(VideoTag.video_id, VideoTag.tag).where(
@@ -545,50 +733,38 @@ def keyword_queries(
         ).all():
             spelled = " ".join(tag.split())
             if spelled:
-                tags_of[vid].setdefault(spelled.lower(), spelled)
+                tags_of[vid].setdefault(spelled.lower())
 
-    def tags(w: Watch) -> dict[str, str]:
+    def tags(w: Watch) -> dict[str, None]:
         return tags_of.get(w.video_id, {}) if w.video_id is not None else {}
 
     for g in groups:
+        if g.rest or g.queries:
+            continue
         g.vocab = [
-            frozenset(_tokens(w.title)).union(*(_tokens(t) for t in tags(w)))
+            frozenset(_tokens(_said(w.title))).union(*(_tokens(t) for t in tags(w)))
             for w in g.watches
         ]
+        # No channel's name in a search: it is for finding other creators.
         banned = {part for name in g.channels for part in _words(name)}
         scores: dict[str, float] = defaultdict(float)
         for w, weight in zip(g.watches, g.weights, strict=True):
             # In title order, so equally distinctive words rank the same way
             # every time (a set's order changes between runs).
-            for word in dict.fromkeys(_words(w.title)):
+            for word in dict.fromkeys(_words(_said(w.title))):
                 if word in _STOPWORDS or word in banned:
                     continue
                 scores[word] += weight * math.log(1 + total / df[word])
         top = _top(scores, 3)
         tag_weight: dict[str, float] = defaultdict(float)
-        spelling: dict[str, str] = {}
         for w, weight in zip(g.watches, g.weights, strict=True):
-            for key, spelled in tags(w).items():
+            for key in tags(w):
                 tag_weight[key] += weight
-                spelling.setdefault(key, spelled)
         # A tag in a channel's name is that channel, unless it is the subject.
         for key in [k for k in tag_weight if set(_words(k)) & banned]:
             if not _subject(g, key):
                 del tag_weight[key]
         heaviest = _top(tag_weight, 2)
-        # A tag people wrote reads better than two title words, and those
-        # most of the titles say beat a name the most watched ones say.
-        common = [w for w in _top(scores) if g.share(w) >= NAME_SHARE]
-        words = common[:2] or top[:2]
-        names = _tag_names(g, tag_weight, spelling)
-        from_titles = clean_name(" ".join(words).title(), g.channels)
-        if from_titles:
-            names.append(from_titles)
-        if not g.name and names:
-            g.name = names.pop(0)
-        g.other_names = names
-        if g.queries:
-            continue
         if len(top) >= 2:
             g.queries.append(" ".join(top))
         if len(heaviest) == 2:

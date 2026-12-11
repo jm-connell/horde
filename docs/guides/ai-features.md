@@ -27,7 +27,7 @@ Configure under [Settings → AI](../settings/ai.md) and follow [AI setup](../op
 | **[Ask](ask.md), from Horde** | Answers how-to questions from the docs and source, links to and changes settings, answers about your own library, queues downloads, builds playlists and writes custom CSS | Chat LLM (or the Assistant model) |
 | **[Ask](ask.md), from channels** | Answers questions about what indexed YouTube channels said, citing each point to the moment, when you name a channel (or ask from its page) | Chat LLM (or the Assistant model); embeddings help |
 | **Enrich tags** | Suggest / apply topical tags | Chat LLM |
-| **Recommended tab** | Better ranking (by content) and your own category chips | Embed ready |
+| **Recommended tab** | Better ranking (by content); your own category chips, named by the chat model | Embed ready; the chips also need a chat LLM |
 | **Duplicate confirmation** | Score heuristic duplicate groups on Import | Chat (+ optional embed similarity) |
 
 ## Summaries
@@ -107,7 +107,7 @@ Summaries still require downloaded captions; tag enrichment does not.
 
 The home page's **Recommended** tab works with AI off: it then ranks by what your history says (channels you watch, tags, follows, freshness). With embeddings it matches videos by their content to what you watched recently and watched through, which also finds videos from channels you have never opened. How it mixes and how to tune it: [Library → Library and Recommended](library.md#library-and-recommended).
 
-**Categories on Recommended** are your own: your recent watches grouped by subject (by embedding), each account its own. They show as chips above Recommended; see [Library](library.md). The background model names them when looking on YouTube is on; otherwise they are named from the watched titles and tags. Without embeddings there are none.
+**Categories on Recommended** are your own: the subjects among your recent watches (found by embedding; what you watched once on something else is in none), each account its own. They show as chips above Recommended; see [Library](library.md). An interest becomes a category when the background model has named it, which happens in the background for whoever uses Recommended, also with looking on YouTube off and for accounts without the **Use AI** permission (it is one small request every few hours). Without embeddings or without a chat model there are none, and a new install has none until Horde holds a few dozen embedded videos to compare with.
 
 **AI categories** (Settings → AI → Jobs → Refresh categories) are separate and site-wide: the background model invents them from a sample of the library. They now only tag the suggested channels on Recommended ("what is this channel about") and are listed in Settings → AI. Match strictness is tunable (`category_min_score`). How the scores work: [AI pipeline](../architecture/ai-pipeline.md#recommendations).
 

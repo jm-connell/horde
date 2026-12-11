@@ -14,7 +14,7 @@ from sqlmodel import Session, SQLModel, select
 
 from app.migrations.runner import CONTEXT_OPTIONS, SchemaTooNewError
 
-HEAD = "0040_monitoring_token"
+HEAD = "0041_reset_rec_categories"
 LEGACY_SQL = Path(__file__).parent / "fixtures" / "pre_alembic_schema.sql"
 
 
@@ -1553,3 +1553,48 @@ def test_ask_limit_revision_keeps_what_large_channels_have(tmp_dirs):
             conn.execute(text("SELECT id, max_videos FROM kb_channels")).fetchall()
         )
     assert limits == {1: 620, 2: None, 3: 700}
+
+
+def test_category_reset_revision_drops_chips_made_under_the_old_rules(tmp_dirs):
+    """0040 -> 0041: stored categories are deleted (their names were given by
+    the old grouping); nothing else of the user's goes."""
+    from alembic import command
+
+    from app.database import init_db
+    from app.migrations.runner import alembic_config
+
+    engine = tmp_dirs["engine"]
+    command.upgrade(alembic_config(engine), "0040_monitoring_token")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO users (id, username, username_norm, password_hash, "
+                "is_admin, created_at, updated_at, disabled, permissions, "
+                "share_downloads) VALUES (1, 'boss', 'boss', 'x', 1, "
+                "'2024-01-01 00:00:00', '2024-01-01 00:00:00', 0, '[]', 1)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO rec_categories (user_id, name, named_by, era, "
+                "centroid, dim, weight, queries_json, seeds_json, seen_at, "
+                "updated_at) VALUES (1, 'YouTube Shorts', 'llm', 'recent', "
+                "x'0000803f', 1, 1.0, '[]', '[]', '2026-12-01 00:00:00', "
+                "'2026-12-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO rec_topics (user_id, kind, text, match, strength, "
+                "created_at) VALUES (1, 'interest', 'apex legends', 'words', "
+                "'normal', '2026-12-01 00:00:00')"
+            )
+        )
+
+    init_db()
+
+    assert _revision(engine) == HEAD
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT COUNT(*) FROM rec_categories")).scalar() == 0
+        # What the user typed themselves is theirs, not derived: it stays.
+        assert conn.execute(text("SELECT COUNT(*) FROM rec_topics")).scalar() == 1

@@ -163,6 +163,7 @@ nav:
       - 0047 Server log in the app: adr/0047-server-log-in-the-app.md
       - 0048 A playback that began live: adr/0048-a-playback-that-began-live.md
       - 0049 Monitoring token: adr/0049-monitoring-token.md
+      - 0050 Interests are groups that share a subject: adr/0050-interests-are-groups-that-share-a-subject.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md

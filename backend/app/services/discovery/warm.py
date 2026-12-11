@@ -36,7 +36,7 @@ from sqlmodel import Session, col, select
 from ...context import current, get_engine
 from ...models import DiscoveryState, utcnow
 from ..workers import BackgroundWorker
-from . import category_feed, category_store
+from . import category_feed
 from .categories import feed_categories
 from .feed import FeedState, feed_state, kept_feed, rank, today_seed
 from .gather import ACTIVE_FOR
@@ -144,7 +144,6 @@ class Warmer:
             # The channel suggestions' tags, and the first page's category
             # chips: measured here too.
             feed_categories(session, self.runtime, feed)
-            category_store.ensure(session, self.runtime, user_id)
             category_feed.prepare(
                 session,
                 self.runtime,

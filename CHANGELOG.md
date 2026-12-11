@@ -7,6 +7,38 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **A category on Recommended needs a name from the chat model.** Tags and
+  title words no longer name one: they cannot tell how broad a subject is
+  ("Champs Scrims" where the subject is Apex Legends), and they named only the
+  interests whose titles happened to share a word. So there are no categories
+  without a chat model (embeddings alone still rank **For you**). The model
+  names them in the background, every six hours for whoever uses Recommended,
+  also with looking on YouTube off and for accounts without **Use AI** (one
+  small request), and a visit never waits for it. While it cannot be reached
+  the categories stay as they are. See
+  [ADR 0050](docs/adr/0050-interests-are-groups-that-share-a-subject.md).
+
+### Fixed
+
+- **Recommended's categories say what is in them.** A category could be a
+  group of leftover watches with nothing in common, named by the chat model
+  for the kind of video ("YouTube Shorts" over long videos about anything); a
+  category could carry a name given to other videos; and a category listed
+  whatever was nearest, about its subject or not ("Champs Scrims" over esports
+  of every kind). Now an interest is at least three watches on one subject and
+  the rest of what you watched is in none; the chat model may say a group has
+  no topic, and it is then no category; groups it names alike are one; a name
+  is replaced when the model, shown it, gives another; and a category's close
+  matches are videos about its subject, measured without what all videos'
+  vectors share, so the rules hold on any embed model. Stored categories are
+  made again on the upgrade. A new install has none until Horde holds 20
+  embedded videos to compare with.
+- **Recommended no longer searches YouTube for leftovers.** Searches come from
+  interests only, not from a group of unrelated watches ("interesting short
+  facts explained").
+
 ## [1.5.2] - 2026-12-09
 
 ### Added

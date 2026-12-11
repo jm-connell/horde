@@ -1,6 +1,6 @@
 # 0044: Recommended's categories are each user's own interests
 
-Status: Accepted (amends [0026](0026-one-recommended-tab.md))
+Status: Accepted (amends [0026](0026-one-recommended-tab.md); how watches are grouped, named, matched to a stored category and to a category's videos is amended by [0050](0050-interests-are-groups-that-share-a-subject.md))
 
 ## Context
 

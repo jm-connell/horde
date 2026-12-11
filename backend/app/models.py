@@ -1085,12 +1085,14 @@ class RecCategory(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True, ondelete="CASCADE")
     name: str
-    #: llm | keywords (a chat model's name replaces one made from tags and
-    #: title words; ``category_store._renames`` says when a name changes).
-    named_by: str = "keywords"
+    #: Who named it: always a chat model ("llm"). Kept from when tags and
+    #: title words could name one too.
+    named_by: str = "llm"
     #: recent | throwback
     era: str = "recent"
-    #: The group's centre (a packed unit vector of ``dim`` floats).
+    #: The group's centre: the mean of its watches' vectors (``dim`` floats,
+    #: packed), at its own length, which is less than 1
+    #: (``discovery/closeness.py``).
     centroid: bytes = Field(default=b"")
     dim: int = 0
     weight: float = 0.0

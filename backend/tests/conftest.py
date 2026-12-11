@@ -245,6 +245,32 @@ def init_db(tmp_dirs, _migrated_template_db):
 
 
 @pytest.fixture
+def plain_vectors(monkeypatch):
+    """The reference Recommended measures closeness against is nothing.
+
+    Tests write tiny vectors by hand: unrelated ones are at right angles, with
+    none of the shared direction an embed model gives all its text. So what
+    is taken off them (``closeness.reference``) is a zero vector, and their
+    closeness is the plain cosine. Without this there would be no reference
+    at all (too few vectors), hence no interests by vector and no categories.
+    Returns the real function, for a test that wants it back.
+    """
+    import numpy as np
+
+    from app.services.discovery import closeness
+
+    real = closeness.reference
+    monkeypatch.setattr(
+        closeness,
+        "reference",
+        lambda _session, _runtime, dim: (
+            np.zeros(dim, dtype=np.float32) if dim > 0 else None
+        ),
+    )
+    return real
+
+
+@pytest.fixture
 def session(init_db):
     with Session(init_db["engine"]) as s:
         yield s

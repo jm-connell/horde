@@ -6,6 +6,11 @@ sooner when they ask for a refresh, but not within ``REFRESH_MIN_GAP``). A run
 makes at most ``SEARCHES_PER_RUN`` searches built from the user's interests and
 ``RELATED_PER_RUN`` up next lists of videos they liked, then embeds what it found.
 
+The same worker has the chat model name those users' interests, which is what
+makes them category chips (``name_due``, ``category_store``). A run does that
+on its way; whoever no run reached (looking on YouTube is off, or YouTube is
+pushing back) is named on their own, as often.
+
 Being a good YouTube citizen comes first:
 
 * every request goes through the global extract gate at background priority, so
@@ -35,7 +40,6 @@ from ...models import (
     DiscoveryHit,
     DiscoveryState,
     DiscoveryVideo,
-    User,
     UserStreamState,
     Video,
     as_utc,
@@ -45,7 +49,6 @@ from ...models import (
 from .. import app_settings
 from ..ai import embeddings
 from ..ai.provider import get_embed_provider, resolve_embed_model
-from ..auth.accounts import AuthUser
 from ..workers import BackgroundWorker
 from ..ytdlp_common import (
     ERROR_KIND_BOT,
@@ -58,7 +61,7 @@ from ..ytdlp_extract import search_youtube_for_discovery, youtube_up_next
 from . import category_store, topics, tuning
 from .feedback import exclusions, forget_old_impressions
 from .history import Watch, counts_as_taste, watches
-from .interests import Interest, interests, keyword_queries, llm_queries
+from .interests import Interest
 from .runtime import DiscoveryRuntime
 
 logger = logging.getLogger(__name__)
@@ -485,12 +488,6 @@ def prune(session: Session, user_id: int | None = None) -> None:
     session.commit()
 
 
-def _may_use_ai(session: Session, user_id: int) -> bool:
-    """The user's own searches may use the chat model (it can cost money)."""
-    user = session.get(User, user_id)
-    return user is not None and AuthUser.of(user).can("use_ai")
-
-
 def gather_for(
     session: Session,
     runtime: DiscoveryRuntime,
@@ -528,14 +525,16 @@ def gather_for(
         # Streamed watches are remembered (and embedded) for taste either way.
         if not tuned.use_youtube:
             raise _Halt("the user turned off videos found on YouTube")
-        recent, dormant = interests(session, runtime, history, now, tuned.window)
-        groups = recent + dormant
-        if _may_use_ai(session, user_id):
-            llm_queries(groups)
-        # Whatever the chat model left out (or all of it, without one).
-        keyword_queries(session, groups, history)
+        # One small request to the chat model for every account, whatever
+        # its permissions: it is what names the category chips.
+        recent, dormant, answered = category_store.named_groups(
+            session, runtime, user_id, history, now, tuned.window
+        )
+        runtime.named(user_id, answered)
         # The groups are the user's category chips: keep their rows in step.
-        categories = category_store.sync(session, user_id, groups, now)
+        categories = category_store.sync(
+            session, user_id, recent + dormant, now, runtime=runtime
+        )
         wanted = [
             query
             for row in categories
@@ -650,6 +649,43 @@ def run_due(runtime: DiscoveryRuntime, worker: BackgroundWorker | None = None) -
             runtime.gathering_for = None
 
 
+def want_names(runtime: DiscoveryRuntime, user_id: int) -> None:
+    """The user is looking at Recommended: have the chat model name their
+    interests soon, when that is due (a page never waits for it)."""
+    if runtime.naming_due(
+        user_id, RUN_INTERVAL.total_seconds(), REFRESH_MIN_GAP.total_seconds()
+    ):
+        runtime.wake()
+
+
+def name_due(runtime: DiscoveryRuntime, worker: BackgroundWorker | None = None) -> None:
+    """Have the chat model name the interests of the users whose turn it is:
+    every ``RUN_INTERVAL``, or ``REFRESH_MIN_GAP`` after it did not answer.
+    Nothing here asks YouTube, so it runs with looking there off or paused."""
+    with Session(get_engine()) as session:
+        users = session.exec(
+            select(DiscoveryState.user_id).where(
+                col(DiscoveryState.last_viewed_at) >= utcnow() - ACTIVE_FOR
+            )
+        ).all()
+    for user_id in users:
+        if worker is not None and worker.stopping:
+            return
+        if not runtime.naming_due(
+            user_id, RUN_INTERVAL.total_seconds(), REFRESH_MIN_GAP.total_seconds()
+        ):
+            continue
+        answered = False
+        try:
+            with Session(get_engine()) as session:
+                answered = category_store.name(session, runtime, user_id)
+        except Exception:
+            logger.warning(
+                "Could not name the interests of user %s", user_id, exc_info=True
+            )
+        runtime.named(user_id, answered)
+
+
 def _loop(worker: BackgroundWorker) -> None:
     runtime = current().discovery
     if worker.sleep(STARTUP_DELAY_SEC):
@@ -663,6 +699,8 @@ def _loop(worker: BackgroundWorker) -> None:
             if ran and worker.sleep(REQUEST_PAUSE_SEC):
                 return
             run_due(runtime, worker)
+            # After the runs, which name on their way: whoever is left.
+            name_due(runtime, worker)
             with Session(get_engine()) as session:
                 prune(session)
         except Exception:

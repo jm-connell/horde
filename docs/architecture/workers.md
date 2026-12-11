@@ -139,7 +139,9 @@ Videos added in the last **48 hours** that never got a metadata sync and still h
 
 ### Recommended gatherer
 
-**Start:** `discovery.gather.create_worker(ctx.discovery)` after stream AI. After 90 seconds, and then whenever woken (a person's first visit or a refresh) or every 10 minutes, it runs for each person who opened Recommended in the last 3 days and is due (6 hours since their last run, or asked): up to 4 YouTube searches and 3 up next lists through the extract gate at background priority, at most 30 calls an hour in all, 20 seconds apart, pausing 30 minutes (doubling to 12 hours) after a bot check or rate limit. It then embeds what it found and prunes old hits. Off when `discovery_enabled` or `youtube_video_search` is off. See [ADR 0019](../adr/0019-recommended-plus.md).
+**Start:** `discovery.gather.create_worker(ctx.discovery)` after stream AI. After 90 seconds, and then whenever woken (a person's first visit or a refresh) or every 10 minutes, it runs for each person who opened Recommended in the last 3 days and is due (6 hours since their last run, or asked): up to 4 YouTube searches and 3 up next lists through the extract gate at background priority, at most 30 calls an hour in all, 20 seconds apart, pausing 30 minutes (doubling to 12 hours) after a bot check or rate limit. It then embeds what it found and prunes old hits. Asking YouTube is off when `discovery_enabled` or `youtube_video_search` is off. See [ADR 0019](../adr/0019-recommended-plus.md).
+
+The same worker has the chat model name those people's interests, which makes them the category chips of Recommended: on a run's way, and for whoever no run reached (looking on YouTube off, or paused after a bot check) in a pass of its own, every 6 hours, or 20 minutes after the model did not answer. One request a person; nothing is asked of YouTube. A first page wakes the worker when a person's naming is due. See [ADR 0050](../adr/0050-interests-are-groups-that-share-a-subject.md).
 
 ### Recommended ranking
 

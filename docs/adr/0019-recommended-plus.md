@@ -1,6 +1,6 @@
 # 0019. Recommended+: a mixed feed of four kinds of picks, fed by a slow YouTube gatherer
 
-Status: Accepted (now the only Recommended tab: [0026](0026-one-recommended-tab.md))
+Status: Accepted (now the only Recommended tab: [0026](0026-one-recommended-tab.md); how watches are grouped into interests is amended by [0050](0050-interests-are-groups-that-share-a-subject.md))
 
 ## Context
 

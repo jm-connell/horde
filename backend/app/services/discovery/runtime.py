@@ -64,8 +64,9 @@ class DiscoveryRuntime:
         self._topic_vectors: OrderedDict[tuple[str, str], Any] = OrderedDict()
         #: Category top-ups by (user, category); see ``topup``.
         self._topups: dict[tuple[int, int], TopUp] = {}
-        #: When each user without categories was last looked at for some.
-        self._categories_checked: dict[int, float] = {}
+        #: When the chat model was last asked to name each user's interests
+        #: (monotonic seconds), and whether it answered (``gather.name_due``).
+        self._named: dict[int, tuple[float, bool]] = {}
         #: The reference made with the library's vectors (``closeness.reference``)
         #: and what it was made from: (key, mean or None).
         self._reference: tuple[tuple[Any, ...], Any] | None = None
@@ -80,16 +81,20 @@ class DiscoveryRuntime:
         with self._lock:
             self._reference = (key, mean)
 
-    def categories_due(self, user_id: int, every_sec: float) -> bool:
-        """True (and noted) when this user's categories were not looked for in
-        the last ``every_sec`` (``category_store.ensure``)."""
-        now = time.monotonic()
+    def named(self, user_id: int, answered: bool) -> None:
+        """The chat model was just asked to name this user's interests."""
         with self._lock:
-            last = self._categories_checked.get(user_id)
-            if last is not None and now - last < every_sec:
-                return False
-            self._categories_checked[user_id] = now
+            self._named[user_id] = (time.monotonic(), answered)
+
+    def naming_due(self, user_id: int, every_sec: float, retry_sec: float) -> bool:
+        """Whether it is time to ask again: never asked since the server
+        started, ``every_sec`` since it answered, or ``retry_sec`` since it
+        did not."""
+        with self._lock:
+            last = self._named.get(user_id)
+        if last is None:
             return True
+        return time.monotonic() - last[0] >= (every_sec if last[1] else retry_sec)
 
     def queue_topup(self, key: tuple[int, int], now: float) -> bool:
         """Queue a top-up; False when the last one found the category exhausted

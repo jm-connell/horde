@@ -15,7 +15,12 @@ from sqlmodel import select
 
 from app.models import RecCategory
 from app.services.ai import embeddings
-from app.services.discovery import category_feed, category_store, interests
+from app.services.discovery import (
+    category_feed,
+    category_store,
+    closeness,
+    interests,
+)
 from app.services.discovery.candidates import Candidate
 from app.services.discovery.history import Watch
 from app.services.discovery.interests import Interest
@@ -23,6 +28,9 @@ from app.services.discovery.picks import Feed
 from app.services.discovery.tuning import DEFAULTS, PRESETS
 
 NOW = datetime(2026, 11, 26, tzinfo=UTC)
+
+# Hand-made vectors: closeness is their plain cosine (see the fixture).
+pytestmark = pytest.mark.usefixtures("plain_vectors")
 
 
 def _vec(angle: float, axis: int = 0) -> list[float]:
@@ -32,9 +40,9 @@ def _vec(angle: float, axis: int = 0) -> list[float]:
     return out
 
 
-def _group(
-    angle: float, axis: int = 0, *, name=None, named_by="keywords", era="recent"
-):
+def _group(angle: float, axis: int = 0, *, name=None, era="recent", known_as=None):
+    """A group at ``angle``; ``name`` is the chat model's for it (None: it gave
+    none), ``known_as`` the name of the category it was shown as."""
     watch = Watch(
         key="w",
         yt_id="seedvideo01",
@@ -53,29 +61,52 @@ def _group(
         centroid=np.asarray(_vec(angle, axis), dtype=np.float32),
         queries=["a search"],
         name=name,
-        named_by=named_by,
+        known_as=known_as,
     )
 
 
-def test_a_category_keeps_its_id_and_name_as_the_history_moves(session, admin_user):
-    [first] = category_store.sync(
-        session, admin_user.id, [_group(0.0, name="Home Servers")], NOW
-    )
-    # The same interest, re-clustered: a slightly different centre, another name.
-    [again] = category_store.sync(
-        session, admin_user.id, [_group(0.2, name="Server Racks")], NOW
-    )
-    assert (again.id, again.name) == (first.id, "Home Servers")
+@pytest.fixture
+def sync(session, admin_user):
+    """``sync(*groups)`` -> the user's categories after that pass."""
+
+    def run(*groups, now=NOW):
+        return category_store.sync(session, admin_user.id, list(groups), now)
+
+    return run
+
+
+def test_a_category_keeps_its_id_and_name_as_the_history_moves(sync):
+    [first] = sync(_group(0.0, name="Home servers"))
+    # The same interest, re-clustered: a slightly different centre, and the
+    # chat model, not shown the chip's name, has another wording for it.
+    [again] = sync(_group(0.2, name="Server racks"))
+    assert (again.id, again.name) == (first.id, "Home servers")
     assert category_store.centre(again)[1] == pytest.approx(math.sin(0.2), abs=1e-5)
-    # A chat model's name replaces one made from title words, never the reverse.
-    [named] = category_store.sync(
-        session, admin_user.id, [_group(0.2, name="Homelab", named_by="llm")], NOW
-    )
-    assert (named.id, named.name) == (first.id, "Homelab")
-    [kept] = category_store.sync(
-        session, admin_user.id, [_group(0.2, name="Server Words")], NOW
-    )
-    assert kept.name == "Homelab"
+    # It did not answer this time: the chip stays, and still follows the history.
+    [kept] = sync(_group(0.3))
+    assert (kept.id, kept.name) == (first.id, "Home servers")
+    assert category_store.centre(kept)[1] == pytest.approx(math.sin(0.3), abs=1e-5)
+    # Shown the name with the group's titles, it gives another: the name no
+    # longer fits.
+    [renamed] = sync(_group(0.3, name="Homelab", known_as="Home servers"))
+    assert (renamed.id, renamed.name) == (first.id, "Homelab")
+
+
+def test_a_category_begins_with_a_chat_models_name(sync):
+    """A group the chat model has not named is no chip, whatever its titles
+    say: their words cannot tell how broad the subject is ("Champs Scrims" for
+    Apex Legends), nor which groups matter (only those whose titles happen to
+    share a word got a name)."""
+    assert sync(_group(0.0)) == []
+    [row] = sync(_group(0.0, name="Home servers"))
+    assert (row.name, row.named_by) == ("Home servers", "llm")
+
+
+def test_a_category_the_chat_model_finds_no_topic_in_goes(sync):
+    [row] = sync(_group(0.0, name="Funniest moments"))
+    again = _group(0.1, known_as=row.name)
+    again.no_topic = True
+    assert sync(again) == []
 
 
 def test_an_interest_that_left_is_forgotten_after_a_while(session, admin_user):
@@ -362,19 +393,23 @@ def test_a_second_row_for_the_same_interest_is_dropped(session, admin_user):
     assert [r.name for r in rows] == ["Twin"]
 
 
-def test_searches_from_a_chat_model_are_kept_by_a_keyword_refresh(session, admin_user):
-    llm = _group(0.0, name="Homelab", named_by="llm")
-    llm.queries = ["rack mount home server build"]
-    category_store.sync(session, admin_user.id, [llm], NOW)
-    words = _group(0.0, name="Server Words")
+def test_the_chat_models_searches_stay_when_it_does_not_answer(sync):
+    """Searches come with the name. A pass without the model has only the
+    titles' words to search for, and the category keeps the model's."""
+    named = _group(0.0, name="Homelab")
+    named.queries = ["rack mount home server build"]
+    sync(named)
+    words = _group(0.0)
     words.queries = ["server words"]
-    [row] = category_store.sync(
-        session, admin_user.id, [words], NOW, keep_searches=True
-    )
+    [row] = sync(words)
     assert category_store.queries(row) == ["rack mount home server build"]
+    again = _group(0.0, name="Homelab")
+    again.queries = ["homelab rack tour"]
+    [row] = sync(again)
+    assert category_store.queries(row) == ["homelab rack tour"]
 
 
-# --- names --------------------------------------------------------------------
+# --- names and searches -------------------------------------------------------
 
 
 def _watch(title, channel="Octagon Archive", video=None):
@@ -391,120 +426,16 @@ def _watch(title, channel="Octagon Archive", video=None):
     )
 
 
-def _named(session, members, **fields):
-    """A group of (watch, weight), strongest first, after the keyword pass
-    (which names it unless ``fields`` give it a name and searches)."""
-    g = Interest(
-        era="recent",
-        watches=[w for w, _ in members],
-        weights=[weight for _, weight in members],
-        centroid=np.asarray(_vec(0.0), dtype=np.float32),
-        **fields,
-    )
-    interests.keyword_queries(session, [g], g.watches)
-    return g
-
-
-def test_a_group_is_named_for_its_sport_not_the_fighter_watched_most(
-    session, add_video
-):
-    """His downloaded fights were watched most and carry his name; every
-    fight says UFC, most of them streamed (no tags) or without him."""
-    members = []
-    for n in range(4):
-        video = add_video(
-            title=f"Alexander Volkanovski vs Max Holloway {n} | UFC 25{n}",
-            channel="Octagon Archive",
-            tags=["Alexander Volkanovski"],
-        )
-        members.append((_watch(video.title, video=video), 1.0))
-    for n in range(4):
-        video = add_video(
-            title=f"Islam Makhachev vs Dustin Poirier {n} | UFC 30{n}",
-            channel="Cage Replays",
-            tags=["UFC", "Islam Makhachev"],
-        )
-        members.append((_watch(video.title, "Cage Replays", video), 0.3))
-    for n in range(4):
-        members.append((_watch(f"Jon Jones vs Stipe Miocic {n} | UFC 309"), 0.3))
-    # The tag as its uploader wrote it ("UFC", not "Ufc").
-    assert _named(session, members).name == "UFC"
-
-
-def test_a_sport_in_a_channels_name_is_still_the_subject(session, add_video):
-    """Both channels' videos carry MMA, so it is the sport, not one channel;
-    UFC is a channel's own name, never a chip."""
-    members = []
-    for n, channel in enumerate(["UFC", "UFC", "ESPN MMA", "ESPN MMA"]):
-        tags = ["UFC", "MMA"] + (["Alexander Volkanovski"] if n == 0 else [])
-        video = add_video(title=f"Main event {n}", channel=channel, tags=tags)
-        members.append((_watch(video.title, channel, video), 1.0 if n == 0 else 0.5))
-    assert _named(session, members).name == "MMA"
-
-
-def test_without_tags_a_group_is_named_for_what_most_titles_say(session):
-    members = [
-        (_watch(f"Alexander Volkanovski vs Max Holloway {n} cage fight"), 1.0)
-        for n in range(4)
-    ] + [
-        (_watch(f"{a} vs {b} cage fight"), 0.3)
-        for a, b in [
-            ("Jones", "Miocic"),
-            ("Makhachev", "Poirier"),
-            ("Adesanya", "Pereira"),
-            ("Topuria", "Ortega"),
-            ("Edwards", "Usman"),
-            ("Pantoja", "Moreno"),
-        ]
-    ]
-    assert _named(session, members).name == "Cage Fight"
-
-
-def _fights(session, his, others, *, name, named_by="keywords"):
-    titles = [
-        f"Alexander Volkanovski vs Max Holloway {n} | UFC full fight"
-        for n in range(his)
-    ] + [f"Jon Jones vs Stipe Miocic {n} | UFC full fight" for n in range(others)]
-    return _named(
-        session,
-        [(_watch(t), 1.0) for t in titles],
-        name=name,
-        named_by=named_by,
-        queries=["a search"],
-    )
-
-
-def test_a_name_the_group_has_moved_on_from_gives_way(session, admin_user):
-    def sync(group):
-        [row] = category_store.sync(session, admin_user.id, [group], NOW)
-        return row
-
-    first = sync(_fights(session, 5, 1, name="Alexander Volkanovski"))
-    # Still his fights in good part: the chip keeps its name.
-    kept = sync(_fights(session, 5, 7, name="UFC"))
-    assert (kept.id, kept.name) == (first.id, "Alexander Volkanovski")
-    # Fights of all kinds since, few of them his.
-    moved = sync(_fights(session, 2, 10, name="UFC"))
-    assert (moved.id, moved.name, moved.named_by) == (first.id, "UFC", "keywords")
-
-
-def test_a_chat_models_name_gives_way_only_when_narrow(session, admin_user):
-    def sync(group):
-        [row] = category_store.sync(session, admin_user.id, [group], NOW)
-        return row
-
-    llm = {"named_by": "llm"}
-    first = sync(_fights(session, 6, 0, name="Alexander Volkanovski", **llm))
-    # A chat model's narrow name, left behind, takes a broad one that fits.
-    moved = sync(_fights(session, 2, 10, name="UFC fights", **llm))
-    assert (moved.id, moved.name) == (first.id, "UFC fights")
-    # A name no title says is abstract, not left behind: it stays.
-    session.delete(moved)
-    session.commit()
-    sync(_fights(session, 2, 10, name="Combat sports", **llm))
-    assert sync(_fights(session, 2, 10, name="UFC fights", **llm)).name == (
-        "Combat sports"
-    )
+def test_a_group_is_told_which_category_it_is(session, admin_user, sync):
+    [row] = sync(_group(0.0, name="Home servers"))
+    same, other = _group(0.2), _group(0.0, axis=2)
+    category_store.note_rows(session, None, admin_user.id, [same, other])
+    assert (same.row, same.known_as) == (row.id, "Home servers")
+    assert (other.row, other.known_as) == (None, None)
+    prompt = interests._query_prompt([same, other])
+    # ... and which name it may not have: that of the channel it is.
+    assert 'Group 1 (named "Home servers"; not "Ch", its channel):' in prompt
+    assert 'Group 2 (not "Ch", its channel):' in prompt
 
 
 def test_the_chat_model_names_the_topic_from_across_the_group():
@@ -520,61 +451,59 @@ def test_the_chat_model_names_the_topic_from_across_the_group():
     assert "Jon Jones vs Stipe Miocic 5" in prompt
 
 
+def test_a_tag_in_a_channels_name_is_searched_when_other_channels_use_it(
+    session, add_video
+):
+    """Searches leave channels' names out (they are for finding other
+    creators). UFC and MMA on both channels' videos are the subject."""
+
+    def group(channels, tags):
+        watches = []
+        for n, channel in enumerate(channels):
+            video = add_video(title=f"Main event {n}", channel=channel, tags=tags)
+            watches.append(_watch(video.title, channel, video))
+        g = Interest(era="recent", watches=watches, weights=[1.0] * len(watches))
+        interests.keyword_queries(session, [g], watches)
+        return g
+
+    shared = group(["UFC", "UFC", "ESPN MMA", "ESPN MMA"], ["UFC", "MMA"])
+    assert shared.queries[0] == "main event"
+    assert sorted(shared.queries[1].split()) == ["mma", "ufc"]
+    own = group(["Octagon Archive"] * 4, ["Octagon Archive", "Cage"])
+    assert own.queries == ["main event"]
+
+
+def test_chat_commands_in_a_streams_title_are_not_searched(session):
+    watches = [
+        _watch(f"ALGS Scrims Day {n} | B Stream !youtube !cheeky", "Wigg")
+        for n in range(4)
+    ]
+    g = Interest(era="recent", watches=watches, weights=[1.0] * 4)
+    interests.keyword_queries(session, [g], watches)
+    assert g.queries == ["algs scrims"]
+
+
 # --- one name per chip ----------------------------------------------------------
 
 
-def _tagged_group(session, add_video, titles, tags_of, axis):
-    """A keyword-named group of library videos, its centre on ``axis``."""
-    members = []
-    for title, tags in zip(titles, tags_of, strict=True):
-        video = add_video(title=title, channel="Octagon Archive", tags=tags)
-        members.append((_watch(title, video=video), 1.0))
-    g = _named(session, members)
-    g.centroid = np.asarray(_vec(0.0, axis), dtype=np.float32)
-    return g
-
-
-def test_two_interests_named_alike_get_names_of_their_own(
-    session, admin_user, add_video
-):
-    """Both groups' videos are mostly tagged UFC, so both were named "UFC"."""
-    fights = _tagged_group(
-        session,
-        add_video,
-        [f"Makhachev vs Poirier {n} main card" for n in range(4)],
-        [["UFC", "MMA"]] * 3 + [["UFC"]],
-        axis=0,
+def test_a_chip_never_takes_another_chips_name(sync):
+    first, other = sync(
+        _group(0.0, name="Alexander Volkanovski"), _group(0.0, axis=2, name="UFC")
     )
-    pressers = _tagged_group(
-        session,
-        add_video,
-        [f"Fight night {n} media day" for n in range(4)],
-        [["UFC", "Press Conference"]] * 3 + [["UFC"]],
-        axis=2,
+    # Shown his chip's name, the chat model now calls that group "UFC" too. Had
+    # it meant one interest the two would have been made one before this
+    # (``merge_same``): here "UFC" is another chip's, and stays that chip's.
+    rows = sync(
+        _group(0.1, name="UFC", known_as="Alexander Volkanovski"),
+        _group(0.1, axis=2, name="UFC", known_as="UFC"),
     )
-    assert fights.name == pressers.name == "UFC"
-    rows = category_store.sync(session, admin_user.id, [fights, pressers], NOW)
-    assert sorted(r.name for r in rows) == ["Press Conference", "UFC"]
-
-
-def test_a_chip_never_takes_another_chips_name(session, admin_user):
-    other = _group(1.5, axis=2, name="UFC")
-    first, _ = sorted(
-        category_store.sync(
-            session,
-            admin_user.id,
-            [_fights(session, 5, 1, name="Alexander Volkanovski"), other],
-            NOW,
-        ),
-        key=lambda r: r.id,
-    )
-    # His chip has moved on to fights of all kinds, and "UFC" is taken.
-    rows = category_store.sync(
-        session, admin_user.id, [_fights(session, 2, 10, name="UFC"), other], NOW
-    )
-    names = {r.id: r.name for r in rows}
-    assert names[first.id] == "Alexander Volkanovski"
-    assert sorted(names.values()) == ["Alexander Volkanovski", "UFC"]
+    assert {r.id: r.name for r in rows} == {
+        first.id: "Alexander Volkanovski",
+        other.id: "UFC",
+    }
+    # A new group given a name a chip has is not a second chip of that name.
+    rows = sync(_group(0.1), _group(0.1, axis=2), _group(0.0, axis=4, name="UFC"))
+    assert sorted(r.name for r in rows) == ["Alexander Volkanovski", "UFC"]
 
 
 def test_chips_stored_under_one_name_keep_only_one(session, admin_user):
@@ -591,3 +520,476 @@ def test_chips_stored_under_one_name_keep_only_one(session, admin_user):
     session.commit()
     rows = category_store.sync(session, admin_user.id, [_group(0.0, name="UFC")], NOW)
     assert [r.name for r in rows] == ["UFC"]
+
+
+# --- which watches are an interest ----------------------------------------------
+
+DIM = 12
+#: The tests' vectors share nothing: what is taken off them is nothing.
+PLAIN = np.zeros(DIM, dtype=np.float32)
+
+
+def _spot(a: int, b: int | None = None, angle: float = 0.0) -> np.ndarray:
+    """A unit vector on axis ``a``, turned ``angle`` toward axis ``b``."""
+    out = np.zeros(DIM, dtype=np.float32)
+    out[a] = math.cos(angle)
+    if b is not None:
+        out[b] = math.sin(angle)
+    return out
+
+
+def _history(*parts):
+    """Watches and their vectors: ``parts`` are (prefix, channel, vectors)."""
+    watches, vectors = [], {}
+    for prefix, channel, vecs in parts:
+        for n, vec in enumerate(vecs):
+            watch = _watch(f"{prefix}{n}", channel if channel else f"{prefix} {n}")
+            watches.append(watch)
+            vectors[watch.key] = vec
+    return watches, vectors
+
+
+def _keys_of(group):
+    return sorted(w.key for w in group.watches)
+
+
+def test_watches_on_no_shared_subject_are_in_no_interest():
+    """A person watches plenty that is no interest of theirs: here one video
+    each on five things. They are not handed out among the interests (that
+    made a group of leftovers, named for one of them, listing everything)."""
+    watches, vectors = _history(
+        ("server", "Lab", [_spot(0, 1, 0.05 * n) for n in range(5)]),
+        ("fight", "Cage", [_spot(2, 3, 0.05 * n) for n in range(4)]),
+        ("other", None, [_spot(4 + n) for n in range(5)]),
+    )
+    groups = interests.group(
+        watches,
+        [1.0] * len(watches),
+        vectors,
+        era="recent",
+        cap=8,
+        mean=PLAIN,
+        keep_rest=True,
+    )
+    servers, fights, rest = groups
+    assert _keys_of(servers) == [f"server{n}" for n in range(5)]
+    assert _keys_of(fights) == [f"fight{n}" for n in range(4)]
+    assert rest.rest and _keys_of(rest) == [f"other{n}" for n in range(5)]
+    # The rest has no centre: it is no topic of the feed and no category.
+    assert rest.centroid is None
+    # Without ``keep_rest`` (older watches) they are simply left out.
+    older = interests.group(
+        watches, [1.0] * 14, vectors, era="throwback", cap=8, mean=PLAIN
+    )
+    assert len(older) == 2
+
+
+def test_two_watches_are_not_an_interest():
+    watches, vectors = _history(
+        ("server", "Lab", [_spot(0, 1, 0.05 * n) for n in range(3)]),
+        ("pair", "Duo", [_spot(2), _spot(2, 3, 0.05)]),
+    )
+    groups = interests.group(
+        watches, [1.0] * 5, vectors, era="recent", cap=8, mean=PLAIN
+    )
+    assert [_keys_of(g) for g in groups] == [["server0", "server1", "server2"]]
+
+
+def test_a_watch_joins_a_group_it_is_close_to_as_a_whole():
+    """Each new watch is compared with the group's centre, not with every
+    member: a run of episodes that drift a little stays one interest."""
+    watches, vectors = _history(
+        ("ep", "Series", [_spot(0, 1, 0.3 * n) for n in range(5)]),
+    )
+    [series] = interests.group(
+        watches, [1.0] * 5, vectors, era="recent", cap=8, mean=PLAIN
+    )
+    assert len(series.watches) == 5
+    # Its centre is the mean of the five, at the mean's own length.
+    assert series.centre is not None
+    assert np.allclose(
+        series.centre, np.mean([vectors[f"ep{n}"] for n in range(5)], axis=0), atol=1e-5
+    )
+    assert 0.5 < series.length < 1.0
+    # ... though the first and last are far apart on their own.
+    assert float(vectors["ep0"] @ vectors["ep4"]) < interests.MERGE_SIMILARITY
+
+
+def _with_shared(topic: np.ndarray) -> np.ndarray:
+    """``topic`` as an embed model would give it: mostly what all text shares
+    (the last axis), so unrelated videos have a cosine of 0.81."""
+    out = 0.436 * topic
+    out[DIM - 1] = 0.9
+    return closeness.unit(out)
+
+
+SHARED = np.zeros(DIM, dtype=np.float32)
+SHARED[DIM - 1] = 0.9
+
+
+def test_grouping_ignores_what_every_video_shares():
+    watches, vectors = _history(
+        ("server", "Lab", [_with_shared(_spot(0, 1, 0.05 * n)) for n in range(4)]),
+        ("fight", "Cage", [_with_shared(_spot(2, 3, 0.05 * n)) for n in range(4)]),
+    )
+    assert float(vectors["server0"] @ vectors["fight0"]) > 0.8
+    # Read as they are, the eight are all "close": one group of everything.
+    as_given = interests.group(
+        watches, [1.0] * 8, vectors, era="recent", cap=8, mean=PLAIN
+    )
+    assert [len(g.watches) for g in as_given] == [8]
+    apart = interests.group(
+        watches, [1.0] * 8, vectors, era="recent", cap=8, mean=SHARED
+    )
+    assert sorted(_keys_of(g)[0] for g in apart) == ["fight0", "server0"]
+    assert [len(g.watches) for g in apart] == [4, 4]
+
+
+def test_without_a_reference_nothing_is_grouped_by_vector():
+    """Too few vectors to tell what all of them share (a new install): the
+    cut-offs would be read on plain cosines, where everything is "close". A
+    channel is an interest then, as without embeddings, and no category."""
+    watches, vectors = _history(
+        ("server", "Lab", [_with_shared(_spot(0, 1, 0.05 * n)) for n in range(4)]),
+        ("fight", "Cage", [_with_shared(_spot(2, 3, 0.05 * n)) for n in range(4)]),
+    )
+    groups = interests.group(
+        watches, [1.0] * 8, vectors, era="recent", cap=8, mean=None, keep_rest=True
+    )
+    assert sorted(g.channels for g in groups) == [["Cage"], ["Lab"]]
+    assert all(g.centroid is None and not g.rest for g in groups)
+
+
+def _interest(centre: np.ndarray, name: str, **fields) -> Interest:
+    return Interest(
+        era="recent",
+        watches=[_watch(f"{name} seed")],
+        weights=[1.0],
+        centroid=centre,
+        queries=["a search"],
+        name=name,
+        **fields,
+    )
+
+
+def test_a_new_interest_does_not_take_another_ones_category(
+    session, admin_user, monkeypatch
+):
+    """Centres of unrelated interests have a cosine of 0.85 on a real embed
+    model. Read as it is, a new interest "was" some stored category and kept
+    its name over videos of another kind: "YouTube Shorts" on a list of long
+    videos about anything."""
+    monkeypatch.setattr(closeness, "reference", lambda *_args: SHARED)
+    servers, fights = _with_shared(_spot(0)), _with_shared(_spot(2))
+    assert float(servers @ fights) > 0.8
+    [first] = category_store.sync(
+        session, admin_user.id, [_interest(servers, "Home servers")], NOW
+    )
+    rows = category_store.sync(
+        session,
+        admin_user.id,
+        [_interest(fights, "Cage fights"), _interest(servers, "Servers again")],
+        NOW,
+    )
+    assert {r.name for r in rows} == {"Home servers", "Cage fights"}
+    assert next(r for r in rows if r.name == "Home servers").id == first.id
+    # The same interest a little moved is still its category.
+    moved = _with_shared(_spot(0, 1, 0.3))
+    [kept, _fights] = sorted(
+        category_store.sync(
+            session,
+            admin_user.id,
+            [_interest(moved, "Rack builds"), _interest(fights, "Cage fights")],
+            NOW,
+        ),
+        key=lambda r: r.id,
+    )
+    assert (kept.id, kept.name) == (first.id, "Home servers")
+
+
+def test_the_rest_is_never_a_category(session, admin_user):
+    rest = _group(0.0, name="Leftovers")
+    rest.rest = True
+    assert category_store.sync(session, admin_user.id, [rest], NOW) == []
+
+
+# --- names say what the group is about -------------------------------------------
+
+
+def _chat_model(monkeypatch, reply: str) -> list[str]:
+    """A chat model that answers ``reply``; returns the prompts it was sent."""
+    prompts: list[str] = []
+
+    class Fake:
+        def chat(self, prompt, *_args, **_kwargs):
+            prompts.append(prompt)
+            return reply
+
+    monkeypatch.setattr(interests, "llm_features_allowed", lambda: (True, None))
+    monkeypatch.setattr(interests, "get_llm_provider", lambda: Fake())
+    monkeypatch.setattr(interests, "resolve_llm_model", lambda _llm: "m")
+    monkeypatch.setattr(interests, "require_llm_chat_model", lambda _llm, _m: None)
+    return prompts
+
+
+def _plain(name: str, n: int = 3) -> Interest:
+    return Interest(
+        era="recent",
+        watches=[_watch(f"{name} video {i}", f"{name} channel") for i in range(n)],
+        weights=[1.0] * n,
+        centroid=np.asarray(_vec(0.0), dtype=np.float32),
+    )
+
+
+def test_a_kind_of_video_is_not_a_topic(monkeypatch):
+    """Made to name a group that has no topic, a chat model says what kind of
+    videos they are ("Mixed shorts"). It may say null instead; either way the
+    group has no name."""
+    prompts = _chat_model(
+        monkeypatch,
+        '{"groups": ['
+        '{"group": 1, "name": "Mixed shorts", "queries": ["quick tech shorts", "short facts"]},'
+        '{"group": 2, "name": null, "queries": ["weird food tested", "health myths"]},'
+        '{"group": 3, "name": "YouTube Live Streams", "queries": ["a b c", "d e f"]},'
+        '{"group": 4, "name": "Home servers", "queries": ["homelab rack tour", "proxmox setup"]}'
+        "]}",
+    )
+    groups = [_plain(n) for n in ("one", "two", "three", "four")]
+    assert interests.llm_queries(groups) is True
+    assert [g.name for g in groups] == [None, None, None, "Home servers"]
+    assert [g.no_topic for g in groups] == [True, True, True, False]
+    assert "its name is null" in prompts[0]
+    assert "never the kind of video" in prompts[0]
+
+
+def test_a_word_for_a_kind_of_video_may_be_part_of_a_topic():
+    """Only a name of nothing else is refused: "Live music" and "New Year"
+    are topics."""
+    for name in ("Live music", "New Year", "Tech reviews", "Party games"):
+        assert interests.clean_name(name, []) == name
+    for name in ("Live", "Shorts", "Mixed content", "Highlights 2024", "Podcasts"):
+        assert interests.clean_name(name, []) is None
+
+
+def test_the_rest_is_not_shown_to_the_chat_model(monkeypatch):
+    prompts = _chat_model(
+        monkeypatch,
+        '{"groups": [{"group": 1, "name": "Home servers", "queries": ["homelab rack tour", "x y z"]}]}',
+    )
+    rest, group = _plain("leftover"), _plain("server")
+    rest.rest = True
+    assert interests.llm_queries([rest, group]) is True
+    assert "leftover" not in prompts[0]
+    assert (rest.name, rest.queries, group.name) == (None, [], "Home servers")
+    # ... and gets no name or searches from its words either.
+    interests.keyword_queries(None, [rest], rest.watches)  # type: ignore[arg-type]  # the rest is skipped before the session is read
+    assert (rest.name, rest.queries) == (None, [])
+
+
+def test_groups_named_alike_are_one_interest():
+    """The same subject on two channels: titles with little in common, so the
+    vectors kept them apart, and one name from the chat model."""
+    a = Interest(
+        era="recent",
+        watches=[_watch(f"Stumpy {n}", "Stumpy Nubs") for n in range(3)],
+        weights=[1.0, 0.9, 0.8],
+        centroid=np.asarray(_vec(0.0), dtype=np.float32),
+        length=0.9,
+        queries=["table saw safety", "shop tricks"],
+        name="Woodworking",
+        known_as="Woodworking",
+        row=4,
+    )
+    b = Interest(
+        era="recent",
+        watches=[_watch(f"Foureyes {n}", "Foureyes") for n in range(3)],
+        weights=[0.95, 0.5, 0.4],
+        centroid=np.asarray(_vec(0.0, 2), dtype=np.float32),
+        length=0.8,
+        queries=["furniture build"],
+        name="woodworking",
+    )
+    other = _plain("server")
+    other.name = "Home servers"
+    unnamed, rest = _plain("nameless", 2), _plain("leftover")
+    rest.rest = True
+    wood, servers, nameless, last = interests.merge_same([other, a, rest, b, unnamed])
+    assert (wood.name, wood.known_as, wood.row) == ("Woodworking", "Woodworking", 4)
+    assert [w.title for w in wood.watches][:3] == ["Stumpy 0", "Foureyes 0", "Stumpy 1"]
+    assert wood.weights == sorted(wood.weights, reverse=True)
+    assert wood.queries == ["table saw safety", "furniture build", "shop tricks"]
+    # Its centre is the mean of all six watches' vectors: each part's own
+    # mean, by its weight.
+    assert wood.centre is not None and a.centre is not None and b.centre is not None
+    assert np.allclose(
+        wood.centre, (a.centre * 2.7 + b.centre * 1.85) / 4.55, atol=1e-5
+    )
+    assert np.linalg.norm(wood.centroid) == pytest.approx(1.0, abs=1e-5)
+    assert (servers.name, nameless.name, last.rest) == ("Home servers", None, True)
+
+
+def _half(title: str, axis: int, **fields) -> Interest:
+    return Interest(
+        era="recent",
+        watches=[_watch(f"{title} {n}", f"{title} channel") for n in range(3)],
+        weights=[1.0] * 3,
+        centroid=np.asarray(_vec(0.0, axis), dtype=np.float32),
+        **fields,
+    )
+
+
+def test_two_groups_that_are_one_category_are_one_interest():
+    """A chat model made one category of two groups the vectors keep apart.
+    On a pass in which it does not answer the two have no names to say so:
+    they are the same stored row, so one."""
+    a, b, c = _half("Stumpy", 0, row=4), _half("Foureyes", 2, row=4), _half("Pit", 4)
+    c.row = 5
+    [wood, racing] = interests.merge_same([a, c, b])
+    assert (len(wood.watches), wood.row) == (6, 4)
+    assert (len(racing.watches), racing.row) == (3, 5)
+    # The chat model has just named them apart: its word stands.
+    a = _half("Stumpy", 0, row=4, name="Woodworking")
+    b = _half("Foureyes", 2, row=4, name="Furniture making")
+    assert [len(g.watches) for g in interests.merge_same([a, b])] == [3, 3]
+    # ... and a group it found no topic in is not made part of another.
+    a, b = _half("Stumpy", 0, row=4, name="Woodworking"), _half("Odd", 2, row=4)
+    b.no_topic = True
+    assert [len(g.watches) for g in interests.merge_same([a, b])] == [3, 3]
+
+
+def test_a_category_of_two_groups_stays_one_when_the_chat_model_is_silent(
+    session, admin_user
+):
+    """One pass names, the next gets no answer, the third names again: the
+    chip must not split or come and go between them."""
+
+    def look(*names):
+        groups = [_half("Stumpy", 0), _half("Foureyes", 2)]
+        for g, name in zip(groups, names, strict=True):
+            g.name = name
+        category_store.note_rows(session, None, admin_user.id, groups)
+        merged = interests.merge_same(groups)
+        return category_store.sync(session, admin_user.id, merged, NOW)
+
+    [made] = look("Woodworking", "Woodworking")
+    [again] = look(None, None)
+    assert (again.id, again.name) == (made.id, "Woodworking")
+    [third] = look("Woodworking", "Woodworking")
+    assert (third.id, third.name) == (made.id, "Woodworking")
+
+
+def test_a_name_like_one_of_several_channels_may_be_the_subject(monkeypatch):
+    """UFC is a channel and the league. Among fights from three channels it
+    is the league; a group that is mostly the UFC channel is that channel,
+    and never named for it."""
+    _chat_model(
+        monkeypatch,
+        '{"groups": ['
+        '{"group": 1, "name": "UFC", "queries": ["ufc full fight", "mma knockouts"]},'
+        '{"group": 2, "name": "UFC", "queries": ["ufc press conference", "weigh in"]}'
+        "]}",
+    )
+    spread = Interest(
+        era="recent",
+        watches=[
+            _watch(f"Fight {n}", channel)
+            for n, channel in enumerate(["UFC", "UFC", "ESPN MMA", "ESPN MMA", "SBN"])
+        ],
+        weights=[1.0] * 5,
+    )
+    theirs = Interest(
+        era="recent",
+        watches=[_watch(f"Embedded {n}", "UFC") for n in range(4)],
+        weights=[1.0] * 4,
+    )
+    assert interests.llm_queries([spread, theirs]) is True
+    assert (spread.name, theirs.name) == ("UFC", None)
+    prompt = interests._query_prompt([spread, theirs])
+    assert "Group 1:" in prompt
+    assert 'Group 2 (not "UFC", its channel):' in prompt
+    # An unusable name is not the model saying there is no topic.
+    assert not theirs.no_topic
+
+
+def test_a_reply_without_a_name_is_not_a_verdict(monkeypatch):
+    """Only null (or a kind of video) says "no topic"; a reply that leaves
+    the name out says nothing about the category the group has."""
+    _chat_model(
+        monkeypatch,
+        '{"groups": [{"group": 1, "queries": ["homelab rack tour", "proxmox setup"]}]}',
+    )
+    group = _plain("server")
+    assert interests.llm_queries([group]) is True
+    assert (group.no_topic, group.name) == (False, None)
+
+
+def test_a_group_is_the_category_nearest_to_it(session, admin_user):
+    """Two groups are both near one stored category. It is the nearer one's,
+    however heavy the other."""
+    category_store.sync(session, admin_user.id, [_group(0.0, name="Home servers")], NOW)
+    [row] = category_store.rows(session, admin_user.id)
+    heavy = _group(0.9, name="Rack builds")  # cos 0.62: the same interest, barely
+    heavy.weights = [5.0]
+    near = _group(0.1, name="Servers")
+    rows = category_store.sync(session, admin_user.id, [heavy, near], NOW)
+    assert {r.name: r.id == row.id for r in rows} == {
+        "Home servers": True,
+        "Rack builds": False,
+    }
+    assert category_store.centre(
+        next(r for r in rows if r.id == row.id)
+    ) == pytest.approx(_vec(0.1), abs=1e-5)
+
+
+# --- a category shows what is about it -------------------------------------------
+
+
+def test_a_category_the_pool_has_nothing_about_stays_empty(measure):
+    """Nothing is close for being the nearest there is: a category used to
+    fill with whatever the pool held, however far from its subject."""
+    pool = [_cand(f"code{n}", f"C{n}", _vec(0.05 * n)) for n in range(6)]
+    browse, ids = measure(pool, CATS)
+    assert [c.name for c in browse.listed] == ["Code"]
+    assert _keys(browse, ids["Hardware"]) == []
+    assert _keys(browse, ids["Wood"]) == []
+
+
+def test_a_narrow_category_keeps_to_videos_like_its_nearest(measure):
+    """A category of one league's broadcasts has very near videos. Another
+    league's are well past unrelated, and still not among its close ones."""
+    pool = [_cand(f"algs{n}", f"A{n}", _vec(0.02 * n)) for n in range(12)] + [
+        _cand(f"worlds{n}", f"W{n}", _vec(1.0 + 0.01 * n)) for n in range(4)
+    ]
+    browse, ids = measure(pool, [("ALGS", _vec(0.0))])
+    assert math.cos(1.03) > category_feed.CLOSE
+    assert set(_keys(browse, ids["ALGS"], loose=False)) == {
+        f"algs{n}" for n in range(12)
+    }
+    assert set(_keys(browse, ids["ALGS"], loose=True)) == {
+        f"worlds{n}" for n in range(4)
+    }
+
+
+def test_a_category_is_measured_without_what_every_video_shares(measure, monkeypatch):
+    """With a real embed model every video is "near" every category (0.81
+    here). Only what is left without the shared direction says what a video
+    is about."""
+    monkeypatch.setattr(closeness, "reference", lambda *_args: SHARED)
+    pool = [
+        _cand(f"code{n}", f"C{n}", _with_shared(_spot(0, 1, 0.05 * n)))
+        for n in range(6)
+    ] + [
+        _cand(f"wood{n}", f"W{n}", _with_shared(_spot(4, 5, 0.05 * n)))
+        for n in range(6)
+    ]
+    code = _with_shared(_spot(0))
+    assert min(float(c.vec @ code) for c in pool) > 0.8
+    browse, ids = measure(pool, [("Code", code.tolist())])
+    assert set(_keys(browse, ids["Code"])) == {f"code{n}" for n in range(6)}
+    # A later find is measured the same way.
+    late = [
+        _cand("latecode", "LC", _with_shared(_spot(0, 1, 0.1))),
+        _cand("latewood", "LW", _with_shared(_spot(4, 5, 0.1))),
+    ]
+    assert browse.append(None, None, ids["Code"], late) == 1
+    assert _keys(browse, ids["Code"])[-1] == "latecode"

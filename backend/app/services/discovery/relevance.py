@@ -213,6 +213,8 @@ class _Interests:
     watches: list[Watch]
     centres: np.ndarray
     shares: list[float]
+    #: Keys of the watches that are in no interest (``Interest.rest``).
+    rest: frozenset[str] = frozenset()
 
 
 def _interest_matrix(
@@ -236,7 +238,12 @@ def _interest_matrix(
     )
     total = sum(g.weight for g in centred) or 1.0
     return _Interests(
-        seeds, w, seed_watches, centres, [g.weight / total for g in centred]
+        seeds,
+        w,
+        seed_watches,
+        centres,
+        [g.weight / total for g in centred],
+        frozenset(x.key for g in groups if g.rest for x in g.watches),
     )
 
 
@@ -273,9 +280,16 @@ def similarity(
     topic: list[int | None] = []
     for i in range(len(cands)):
         usable = bool(np.isfinite(raw[i]))
-        recent_seed.append(mine.watches[int(best_seed[i])].title if usable else None)
+        seed = mine.watches[int(best_seed[i])] if usable else None
+        recent_seed.append(seed.title if seed is not None else None)
+        # A candidate most like a watch that is in no interest has no topic:
+        # it does not take a place owed to one of the interests.
         topic.append(
-            int(best_centre[i]) if usable and best_centre is not None else None
+            int(best_centre[i])
+            if seed is not None
+            and best_centre is not None
+            and seed.key not in mine.rest
+            else None
         )
 
     old = _interest_matrix(dormant_groups, vectors, lambda x: x.engagement)
