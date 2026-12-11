@@ -66,6 +66,19 @@ class DiscoveryRuntime:
         self._topups: dict[tuple[int, int], TopUp] = {}
         #: When each user without categories was last looked at for some.
         self._categories_checked: dict[int, float] = {}
+        #: The reference made with the library's vectors (``closeness.reference``)
+        #: and what it was made from: (key, mean or None).
+        self._reference: tuple[tuple[Any, ...], Any] | None = None
+
+    def kept_reference(self, key: tuple[Any, ...]) -> tuple[Any] | None:
+        """``(mean,)`` when the reference kept was made from ``key``."""
+        with self._lock:
+            kept = self._reference
+        return (kept[1],) if kept is not None and kept[0] == key else None
+
+    def keep_reference(self, key: tuple[Any, ...], mean: Any) -> None:
+        with self._lock:
+            self._reference = (key, mean)
 
     def categories_due(self, user_id: int, every_sec: float) -> bool:
         """True (and noted) when this user's categories were not looked for in
