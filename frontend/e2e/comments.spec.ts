@@ -68,6 +68,20 @@ test("saved comments show under the video, creator's note first, replies on requ
   await expectNoSeriousViolations(page, "comments", "[data-horde='comments']");
 });
 
+test("the comments heading sits over the box, like the description's", async ({
+  page,
+}) => {
+  await page.goto(`/watch/${await videoId(page, "Cedar Notes")}`);
+  const panel = page.getByRole("region", { name: /Comments/ });
+  const box = panel.locator("[data-horde='comments-box']");
+  await expect(box).toBeVisible();
+  await expect(box.getByLabel("Comment threads")).toBeVisible();
+  const heading = (await panel.getByRole("heading").boundingBox())!;
+  expect(heading.y + heading.height).toBeLessThanOrEqual(
+    (await box.boundingBox())!.y
+  );
+});
+
 test("a timestamp in a comment scrolls back up to the player", async ({
   page,
 }) => {
@@ -591,14 +605,26 @@ test("theater: related videos sit beside the comments, then across the width", a
   const count = await beside.count();
   for (let i = 0; i < count; i++) {
     const card = (await beside.nth(i).boundingBox())!;
-    // In the column to the right of the comments, never reaching past them.
+    // In the column to the right of the comments, reaching no more than
+    // half a card past them and the actions under them.
     expect(card.x).toBeGreaterThan(comments.x + comments.width);
     expect(card.y + card.height).toBeLessThanOrEqual(
-      comments.y + comments.height + 80
+      comments.y + comments.height + 80 + card.height / 2
     );
   }
   // The comments no longer span the page.
   expect(comments.width).toBeLessThan(1440 * 0.75);
+  // One grid: a card beside the comments is the size of the cards under
+  // them, in their last column.
+  const grid = page.locator("[data-horde='related-under']");
+  await expect(grid.locator("> *").first()).toBeVisible();
+  const first = (await beside.first().boundingBox())!;
+  const under = (await grid.locator("> *").first().boundingBox())!;
+  const gridBox = (await grid.boundingBox())!;
+  expect(Math.abs(first.width - under.width)).toBeLessThan(1);
+  expect(
+    Math.abs(first.x + first.width - (gridBox.x + gridBox.width))
+  ).toBeLessThan(1);
 });
 
 test("related videos keep loading more after the page switches to theater", async ({
