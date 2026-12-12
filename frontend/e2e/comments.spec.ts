@@ -613,6 +613,14 @@ test("theater: related videos sit beside the comments, then across the width", a
   }
   // The comments no longer span the page.
   expect(comments.width).toBeLessThan(1440 * 0.75);
+  // One grid: a card beside the comments is the size of the cards under
+  // them, in their last column.
+  const under = page.locator("[data-horde='related-under'] > *");
+  await expect(under.nth(3)).toBeVisible();
+  const first = (await beside.first().boundingBox())!;
+  const last = (await under.nth(3).boundingBox())!;
+  expect(Math.abs(first.width - last.width)).toBeLessThan(1);
+  expect(Math.abs(first.x - last.x)).toBeLessThan(1);
 });
 
 test("related videos keep loading more after the page switches to theater", async ({
