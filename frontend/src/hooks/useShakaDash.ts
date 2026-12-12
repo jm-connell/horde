@@ -56,6 +56,17 @@ const VOD_STREAMING_CONFIG = {
 };
 
 /**
+ * A video's first frame shows as soon as its first segment is in: with a
+ * goal of 0 Shaka does not hold playback for a buffer at all, and the media
+ * element plays what it has. YouTube cuts many videos into segments shorter
+ * than the usual goal's 4 s, and waiting for a second one added about half a
+ * second to their start. The goal comes back once that much is buffered
+ * ahead (or after `VOD_START_SETTLE_SEC` of playback), for every later stall.
+ */
+const VOD_START_SETTLE_SEC = 10;
+const VOD_START_REBUFFERING_GOAL = 0;
+
+/**
  * Live: a smaller buffer (the edge is only a few segments ahead) and more
  * patient retries, since a 502 while the server refreshes YouTube's URLs
  * clears up within seconds.
@@ -491,8 +502,12 @@ export function useShakaDashLoad({
 
     let criticalHits = 0;
     let networkReloadTimer: number | null = null;
-    /** Live: runs once the stream plays (see `LIVE_START_ABR_RESTRICTIONS`). */
-    let onFirstFrame: (() => void) | null = null;
+    /**
+     * Stops waiting for the stream to play, when a live one may go above the
+     * HLS ladder (`LIVE_START_ABR_RESTRICTIONS`) and a video gets its
+     * rebuffering goal back.
+     */
+    let forgetFirstFrame: (() => void) | null = null;
     // Live: consecutive failures since the stream last played.
     let liveFailures = 0;
     let liveRecoverable = 0;
@@ -566,7 +581,12 @@ export function useShakaDashLoad({
         const abrEnabled = initialChoice === "auto";
 
         p.configure({
-          streaming: live ? LIVE_STREAMING_CONFIG : VOD_STREAMING_CONFIG,
+          streaming: live
+            ? LIVE_STREAMING_CONFIG
+            : {
+                ...VOD_STREAMING_CONFIG,
+                rebufferingGoal: VOD_START_REBUFFERING_GOAL,
+              },
           ...(live ? { manifest: LIVE_MANIFEST_CONFIG } : {}),
           abr: {
             enabled: abrEnabled,
@@ -672,7 +692,13 @@ export function useShakaDashLoad({
           }
         });
         const startAt = startTimeRef.current;
-        await p.load(src, !live && startAt > 1 ? startAt : undefined);
+        // Naming the type saves Shaka the HEAD request it would send to learn
+        // it (the URL has no extension): one round trip before the manifest.
+        await p.load(
+          src,
+          !live && startAt > 1 ? startAt : undefined,
+          live ? undefined : "application/dash+xml"
+        );
         if (cancelled) return;
 
         shakaPlayerRef.current = p;
@@ -747,17 +773,26 @@ export function useShakaDashLoad({
             }
           }
         }
-        if (live) {
+        {
           const el = videoRef.current;
           const fire = () => {
             if (cancelled || shakaPlayerRef.current !== p) return;
             try {
-              // Auto may go above the HLS ladder from here on.
-              p.configure({ abr: { restrictions: { maxPixels: Infinity } } });
-              moveUp?.();
+              if (live) {
+                // Auto may go above the HLS ladder from here on.
+                p.configure({ abr: { restrictions: { maxPixels: Infinity } } });
+                moveUp?.();
+              } else {
+                // A stall from here on waits for the full goal again.
+                p.configure({
+                  streaming: {
+                    rebufferingGoal: VOD_STREAMING_CONFIG.rebufferingGoal,
+                  },
+                });
+              }
             } catch (err) {
               console.warn(
-                "[live] moving up after the first frame failed",
+                "[stream] settling in after the first frame failed",
                 err
               );
             }
@@ -765,9 +800,30 @@ export function useShakaDashLoad({
           if (el && !el.paused && el.readyState >= 3) {
             // A reload keeps the element playing: the event has been.
             fire();
-          } else if (el) {
-            onFirstFrame = fire;
+          } else if (el && live) {
             el.addEventListener("playing", fire, { once: true });
+            forgetFirstFrame = () => el.removeEventListener("playing", fire);
+          } else if (el) {
+            // Not at `playing`: with little buffered yet, the full goal would
+            // stop the video again until it is met. Wait until it is.
+            const from = el.currentTime;
+            const goal = VOD_STREAMING_CONFIG.rebufferingGoal;
+            const onProgress = () => {
+              const t = el.currentTime;
+              if (t <= from) return;
+              let ahead = 0;
+              for (let i = 0; i < el.buffered.length; i += 1) {
+                if (el.buffered.start(i) <= t && t <= el.buffered.end(i)) {
+                  ahead = el.buffered.end(i) - t;
+                }
+              }
+              if (ahead < goal && t - from < VOD_START_SETTLE_SEC) return;
+              el.removeEventListener("timeupdate", onProgress);
+              fire();
+            };
+            el.addEventListener("timeupdate", onProgress);
+            forgetFirstFrame = () =>
+              el.removeEventListener("timeupdate", onProgress);
           }
         }
         setShakaReady(true);
@@ -804,7 +860,7 @@ export function useShakaDashLoad({
       cancelled = true;
       if (networkReloadTimer != null) window.clearTimeout(networkReloadTimer);
       video.removeEventListener("playing", onLivePlaying);
-      if (onFirstFrame) video.removeEventListener("playing", onFirstFrame);
+      forgetFirstFrame?.();
       setShakaReady(false);
       const active = created ?? shakaPlayerRef.current;
       shakaPlayerRef.current = null;
