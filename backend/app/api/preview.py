@@ -456,6 +456,37 @@ async def _proxy_upstream(
     )
 
 
+_BYTE_RANGE = re.compile(r"bytes=(\d+)-(\d+)")
+
+
+def _from_head(range_header: str | None, resolved: dict) -> Response | None:
+    """The answer to a Range request that lies wholly inside the bytes the
+    manifest probe kept (a file's init segment and index), else None.
+
+    Those are the first requests a player makes, and this way they cost no
+    round trip to the CDN. The file's full length is not known here, so the
+    Content-Range says ``/*``.
+    """
+    head = resolved.get("head")
+    match = _BYTE_RANGE.fullmatch((range_header or "").strip())
+    if not isinstance(head, bytes) or match is None:
+        return None
+    start, end = int(match.group(1)), int(match.group(2))
+    if start > end or end >= len(head):
+        return None
+    return Response(
+        content=head[start : end + 1],
+        status_code=206,
+        headers={
+            "Accept-Ranges": "bytes",
+            "Cache-Control": _CACHE_CONTROL,
+            "Content-Range": f"bytes {start}-{end}/*",
+            **_PROXY_SECURITY_HEADERS,
+        },
+        media_type=_media_content_type(None, resolved.get("content_type")),
+    )
+
+
 async def _head_upstream(
     request: Request,
     resolved: dict,
@@ -587,6 +618,9 @@ def preview_meta(
             resume_sec = stream_history.stream_resume_position(
                 session, user.id, str(yt_id)
             )
+    if library_video_id is None and not meta.get("is_live"):
+        # The player asks for the manifest next: have it under way by then.
+        stream_preview.prebuild_manifest(cleaned)
 
     return StreamPreviewMeta(
         id=meta.get("id"),
@@ -850,7 +884,45 @@ def preview_manifest(request: Request, url: str = Query(...)):
         content=xml,
         media_type="application/dash+xml",
         headers=headers,
+        background=BackgroundTask(_preconnect, _first_media_targets(session)),
     )
+
+
+def _first_media_targets(session: dict) -> list[tuple[str, dict[str, str]]]:
+    """One video and one audio address of a manifest session, with headers."""
+    targets: dict[str, tuple[str, dict[str, str]]] = {}
+    for rep in (session.get("formats") or {}).values():
+        kind = str(rep.get("kind"))
+        if kind not in targets and rep.get("direct_url"):
+            targets[kind] = (
+                str(rep["direct_url"]),
+                dict(rep.get("http_headers") or {}),
+            )
+    return list(targets.values())
+
+
+async def _preconnect(targets: list[tuple[str, dict[str, str]]]) -> None:
+    """Open the proxy's connections to the CDN while the player reads the manifest.
+
+    A player's first media requests (a video and an audio segment, at once)
+    would each start with a TCP and TLS handshake; one byte asked for from
+    here leaves a kept-alive connection for each. Best effort: a failure only
+    means the player's request connects for itself.
+    """
+
+    async def one(url: str, headers: dict[str, str]) -> None:
+        try:
+            await _send_validated(
+                get_preview_client(),
+                "GET",
+                url,
+                {**headers, "Range": "bytes=0-0"},
+                stream=False,
+            )
+        except Exception:
+            logger.debug("preview preconnect failed", exc_info=True)
+
+    await asyncio.gather(*(one(url, headers) for url, headers in targets))
 
 
 @router.get(
@@ -886,6 +958,9 @@ async def preview_media(
             status_code=400, detail=f"Could not open preview media: {exc}"
         ) from exc
 
+    held = _from_head(request.headers.get("range"), resolved)
+    if held is not None:
+        return held
     return await _proxy_upstream(request, resolved, allow_refresh=(token, itag))
 
 

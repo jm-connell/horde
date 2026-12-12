@@ -95,7 +95,9 @@ def test_video_read_carries_live_status(client, session, add_video):
     assert body["live_status"] == "was_live"
 
 
-def test_preview_meta_tells_past_streams_from_ones_still_processing(monkeypatch):
+def test_preview_meta_tells_past_streams_from_ones_still_processing(
+    monkeypatch, tmp_dirs
+):
     from app.services import stream_preview
 
     monkeypatch.setattr(

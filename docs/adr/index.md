@@ -55,6 +55,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0047](0047-server-log-in-the-app.md) | The server log is kept in a file and read in the app; reset codes stay on the console | Accepted |
 | [0048](0048-a-playback-that-began-live.md) | A recording that plays on from a live watch is saved, but marked and left out of Continue watching | Accepted |
 | [0049](0049-monitoring-token.md) | Dashboards read stats with one read-only monitoring token, not an account's API key | Accepted |
+| [0050](0050-streams-start-from-a-light-lookup.md) | A stream starts from a lookup without manifests, in its own lane, with small probes that do not wait for stragglers | Accepted |
 
 ## Writing a new record
 
