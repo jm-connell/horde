@@ -123,7 +123,7 @@ If locks persist after that build: confirm `DATA_PATH` is a local dataset (not N
 In-app watch-before-download preview resolves progressive or adaptive formats via yt-dlp. Failures often share root causes with [bot checks](#bot-checks-youtube-blocks) or expired CDN URLs.
 
 - Retry after POT/cookies are healthy.
-- Preview refresh uses `force=True` on extract to bust the 180s info cache when refreshing media URLs.
+- Preview refresh uses `force=True` on extract to bust the info cache (20 minutes for a finished video, 180 s otherwise) when refreshing media URLs.
 - Some sources simply lack a usable progressive format under the preview height cap.
 - Preview API errors include a structured `error_kind` when classification succeeds.
 

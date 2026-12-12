@@ -15,6 +15,8 @@ Library playback uses local files (progressive). Stream preview uses adaptive **
 
 Rest the mouse on a video that isn't downloaded (a feed card, a related video, a playlist entry) for a moment, or tab to it with the keyboard, and Horde starts loading it: its details and its stream are ready by the time you click, so it plays sooner. Cards the mouse only passes over on the way are left alone, and a video you click goes ahead of any of these still waiting their turn. It loads one video at a time, the one you last pointed at, and the same video at most once every 3 minutes. Phones and tablets don't do this, because touching a card also starts a scroll.
 
+A video Horde has looked up in the last 20 minutes (a card that showed its quality badge, one you pointed at, one you already opened) starts without asking YouTube again, on any device.
+
 ## Resume position
 
 Your playback position belongs to your account, not to the device: it is
