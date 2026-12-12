@@ -68,6 +68,20 @@ test("saved comments show under the video, creator's note first, replies on requ
   await expectNoSeriousViolations(page, "comments", "[data-horde='comments']");
 });
 
+test("the comments heading sits over the box, like the description's", async ({
+  page,
+}) => {
+  await page.goto(`/watch/${await videoId(page, "Cedar Notes")}`);
+  const panel = page.getByRole("region", { name: /Comments/ });
+  const box = panel.locator("[data-horde='comments-box']");
+  await expect(box).toBeVisible();
+  await expect(box.getByLabel("Comment threads")).toBeVisible();
+  const heading = (await panel.getByRole("heading").boundingBox())!;
+  expect(heading.y + heading.height).toBeLessThanOrEqual(
+    (await box.boundingBox())!.y
+  );
+});
+
 test("a timestamp in a comment scrolls back up to the player", async ({
   page,
 }) => {

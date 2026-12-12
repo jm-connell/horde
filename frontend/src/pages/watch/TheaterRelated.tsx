@@ -109,10 +109,12 @@ export default function TheaterRelated({
           ref={sideRef}
           className={columns ? "hidden min-w-0 lg:block" : "hidden"}
         >
-          {/* Kept while empty (invisible) so the room for cards is known. */}
+          {/* Kept while empty (invisible) so the room for cards is known.
+              The height of the Comments heading row, so the cards start
+              level with the comments box. */}
           <h3
             aria-hidden={beside === 0 ? true : undefined}
-            className={`mb-3 ${HEADING} ${beside === 0 ? "invisible" : ""}`}
+            className={`py-2 ${HEADING} ${beside === 0 ? "invisible" : ""}`}
           >
             More like this
           </h3>
