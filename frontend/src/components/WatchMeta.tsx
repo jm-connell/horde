@@ -620,7 +620,10 @@ export default function WatchMeta({
   }
 
   return (
-    <div>
+    // Folded to its heading row, it sits a little closer to what follows.
+    <div
+      className={`transition-[margin] duration-300 ease-fluid ${settings.descriptionExpanded ? "" : "-mb-2"}`}
+    >
       {headerRow}
       <Collapse open={settings.descriptionExpanded}>{metaBody}</Collapse>
     </div>
