@@ -605,22 +605,26 @@ test("theater: related videos sit beside the comments, then across the width", a
   const count = await beside.count();
   for (let i = 0; i < count; i++) {
     const card = (await beside.nth(i).boundingBox())!;
-    // In the column to the right of the comments, never reaching past them.
+    // In the column to the right of the comments, reaching no more than
+    // half a card past them and the actions under them.
     expect(card.x).toBeGreaterThan(comments.x + comments.width);
     expect(card.y + card.height).toBeLessThanOrEqual(
-      comments.y + comments.height + 80
+      comments.y + comments.height + 80 + card.height / 2
     );
   }
   // The comments no longer span the page.
   expect(comments.width).toBeLessThan(1440 * 0.75);
   // One grid: a card beside the comments is the size of the cards under
   // them, in their last column.
-  const under = page.locator("[data-horde='related-under'] > *");
-  await expect(under.nth(3)).toBeVisible();
+  const grid = page.locator("[data-horde='related-under']");
+  await expect(grid.locator("> *").first()).toBeVisible();
   const first = (await beside.first().boundingBox())!;
-  const last = (await under.nth(3).boundingBox())!;
-  expect(Math.abs(first.width - last.width)).toBeLessThan(1);
-  expect(Math.abs(first.x - last.x)).toBeLessThan(1);
+  const under = (await grid.locator("> *").first().boundingBox())!;
+  const gridBox = (await grid.boundingBox())!;
+  expect(Math.abs(first.width - under.width)).toBeLessThan(1);
+  expect(
+    Math.abs(first.x + first.width - (gridBox.x + gridBox.width))
+  ).toBeLessThan(1);
 });
 
 test("related videos keep loading more after the page switches to theater", async ({

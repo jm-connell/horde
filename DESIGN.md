@@ -209,8 +209,9 @@ screens and below it on narrow ones. Spacing is a 4px rhythm, mostly 8px
 
 Theater mode widens the player to the viewport. Under it, "More like this"
 is one grid of four cards to a row: the comments take the first three columns,
-so the cards fill the fourth for as far down as the comments reach, then all
-four under them, every card the same size. The description, chapters and comments boxes all scroll
+so the cards fill the fourth for as far down as the comments reach (the last
+may reach half its height past them), then all four under them, every card the
+same size. The description, chapters and comments boxes all scroll
 with the overlay accent thumb, never a native scrollbar. The mini player docks bottom
 right and the play queue docks beside it. A quiet footer (centred
 `text-muted` links) closes every

@@ -6,8 +6,9 @@ const HEADING = "text-xs font-semibold uppercase tracking-wide text-gray-400";
 /**
  * Theater: "More like this" is a grid of four cards to a row. The comments
  * (and the actions under them) take the first three columns, so the cards
- * fill the fourth for as far as the comments reach and all four under them,
- * every card the same size. Under `lg` every card goes under the comments.
+ * fill the fourth for as far as the comments reach (`besideCount`) and all
+ * four under them, every card the same size. Under `lg` every card goes
+ * under the comments.
  *
  * Every layout of the watch page renders the comments through this, with
  * `columns` off outside theater, so they keep their place (and what they
