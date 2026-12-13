@@ -27,6 +27,8 @@ interface Options {
   scheduleBuffering: () => void;
   enterCompatMode: () => boolean;
   onProgress?: (sec: number) => void;
+  /** The first frame can be shown, or the media failed (see `onReady`). */
+  onReady?: () => void;
   onEnded?: () => void;
   /** Library file failed to play; resolves true when the caller recovers. */
   onSourceError?: (error: MediaError | null) => Promise<boolean>;
@@ -59,6 +61,7 @@ export function useVideoEvents({
   scheduleBuffering,
   enterCompatMode,
   onProgress,
+  onReady,
   onEnded,
   onSourceError,
 }: Options) {
@@ -88,8 +91,14 @@ export function useVideoEvents({
       isSeekingRef.current = true;
     },
     onWaiting: scheduleBuffering,
-    onPlaying: hideBuffering,
-    onCanPlay: hideBuffering,
+    onPlaying: () => {
+      hideBuffering();
+      onReady?.();
+    },
+    onCanPlay: () => {
+      hideBuffering();
+      onReady?.();
+    },
     onLoadedMetadata: (e: VideoEvent) => {
       const el = e.currentTarget;
       setDuration(el.duration);
@@ -108,6 +117,7 @@ export function useVideoEvents({
     onEnded,
     onError: (e: VideoEvent) => {
       hideBuffering();
+      onReady?.();
       if (effectiveStreamType === "dash") {
         if (enterCompatMode()) return;
         setMediaError(

@@ -191,11 +191,14 @@ function Comment({
 export default function CommentsPanel({
   videoId,
   streamYoutubeId,
+  readNow = true,
 }: {
   /** A library video: its saved comments. */
   videoId: number | null;
   /** A streamed YouTube video (when `videoId` is null). */
   streamYoutubeId: string | null;
+  /** Whether comments may be read from YouTube yet (a stream waits to start). */
+  readNow?: boolean;
 }) {
   const headingId = useId();
   const bodyId = useId();
@@ -216,7 +219,7 @@ export default function CommentsPanel({
   // The steps read from YouTube so far (e.g. [300, 1000]); the last is current.
   const [asked, setLimits] = useState<number[]>([]);
   const limits = asked.length === 0 && autoLive ? [FIRST_LIVE_LIMIT] : asked;
-  const liveSteps = useLiveCommentSteps(youtubeId, limits);
+  const liveSteps = useLiveCommentSteps(readNow ? youtubeId : null, limits);
   const current = liveSteps[liveSteps.length - 1] ?? null;
   const [shown, setShown] = useState(PAGE);
   const { can } = useAuth();

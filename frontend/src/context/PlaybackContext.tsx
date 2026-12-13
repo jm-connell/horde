@@ -133,6 +133,12 @@ export type MiniPlayerRect = {
 export interface PlaybackSession {
   current: Video | null;
   stream: StreamSession | null;
+  /**
+   * The URL of the stream whose first frame is ready, or whose loading
+   * failed (null until then). The watch page holds its other requests to
+   * the server until then: they would slow the start.
+   */
+  streamReady: string | null;
   queue: QueueEntry[];
   mode: ViewMode;
   /** True when the floating mini-player is showing (browsing away from Watch). */
@@ -245,6 +251,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
   const [current, setCurrent] = useState<Video | null>(null);
   const [stream, setStream] = useState<StreamSession | null>(null);
+  const [streamReady, setStreamReady] = useState<string | null>(null);
   const [queue, setQueue] = useState<QueueEntry[]>(loadQueue);
   const [dock, setDock] = useState<HTMLElement | null>(null);
   const [mode, setModeState] = useState<ViewMode>(
@@ -557,6 +564,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   );
 
   const playStream = useCallback((session: StreamSession) => {
+    setStreamReady((ready) => (ready === session.url ? ready : null));
     setCurrent(null);
     setMediaSuspended(false);
     streamPosRef.current = 0;
@@ -933,8 +941,15 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, [pollCurrentVideo, refreshCurrentVideo]);
 
   const session = useMemo<PlaybackSession>(
-    () => ({ current, stream, queue, mode: shownMode, miniPlayerActive }),
-    [current, stream, queue, shownMode, miniPlayerActive]
+    () => ({
+      current,
+      stream,
+      streamReady,
+      queue,
+      mode: shownMode,
+      miniPlayerActive,
+    }),
+    [current, stream, streamReady, queue, shownMode, miniPlayerActive]
   );
   const layout = useMemo<PlaybackLayout>(
     () => ({
@@ -1224,6 +1239,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           streamPosRef.current = sec;
           streamWatch.report(watchedStream(stream), sec);
         }}
+        onReady={() => setStreamReady(stream.url)}
         onLiveBehind={handleLiveBehind}
         clipMarkers={clipMarkers}
         storyboard={stream.storyboard ?? null}
