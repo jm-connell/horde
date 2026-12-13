@@ -14,7 +14,8 @@ All notable changes to Horde are documented here. The format follows
   first, and builds the stream from a few small requests instead of several
   megabytes of them. A video looked up in the last 20 minutes (a card that
   showed its quality, one you pointed at, one you opened before) starts
-  without asking YouTube again. See
+  without asking YouTube again. Its comments, related videos and download
+  sizes load once it is playing. See
   [ADR 0050](docs/adr/0050-streams-start-from-a-light-lookup.md).
 
 ## [1.5.2] - 2026-12-09

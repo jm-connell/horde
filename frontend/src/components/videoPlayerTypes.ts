@@ -81,6 +81,11 @@ export interface VideoPlayerProps {
   onVolumeChange?: (volume: number) => void;
   initialPosition?: number;
   onProgress?: (sec: number) => void;
+  /**
+   * The first frame can be shown (it may wait for a tap to play), or the
+   * media failed to load. Called again on later loads of the same source.
+   */
+  onReady?: () => void;
   /** The clip being picked, shown on the seek bar (playback is not moved). */
   clipMarkers?: ClipMarkers | null;
   /** Live: how many seconds behind the live edge the playhead is, as it changes. */

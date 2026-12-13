@@ -37,12 +37,15 @@ export function useStreamDownload({
   streamUrlParam,
   libraryValid,
   channelParam,
+  streamStarted,
 }: {
   source: WatchSource | null;
   setSource: (source: WatchSource | null) => void;
   streamUrlParam: string;
   libraryValid: boolean;
   channelParam: string;
+  /** The stream has started (`useStreamStarted`): its sizes may be asked for. */
+  streamStarted: boolean;
 }) {
   const navigate = useNavigate();
   const [settings] = useSettings();
@@ -86,7 +89,8 @@ export function useStreamDownload({
     queryKey: queryKeys.preview.download(streamSource?.url ?? ""),
     queryFn: ({ signal }) =>
       api.previewDownload(streamSource?.url ?? "", { signal }),
-    enabled: !!streamSource,
+    // The qualities come with the stream's details; this adds their sizes.
+    enabled: !!streamSource && streamStarted,
   });
   const streamMetaPresets = streamSource?.meta.available_presets;
   const streamPreviewData = streamPreview.data;

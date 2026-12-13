@@ -46,6 +46,7 @@ import {
 import { libraryRelatedItems, streamRelatedItems } from "./watch/relatedItems";
 import { useRelatedFeed } from "./watch/useRelatedFeed";
 import { useStreamDownload } from "./watch/useStreamDownload";
+import { useStreamStarted } from "./watch/useStreamStarted";
 import { useWatchActions } from "./watch/useWatchActions";
 import { useWatchAi } from "./watch/useWatchAi";
 import { useWatchVideo } from "./watch/useWatchVideo";
@@ -82,12 +83,15 @@ export default function Watch() {
     channelParam,
     startParam,
   });
+  // What a stream does not need to start waits until it has (see the hook).
+  const streamStarted = useStreamStarted(source);
   const streamDownload = useStreamDownload({
     source,
     setSource,
     streamUrlParam,
     libraryValid,
     channelParam,
+    streamStarted,
   });
   const video = source?.kind === "library" ? source.video : null;
   const actions = useWatchActions({ video, setSource });
@@ -141,7 +145,7 @@ export default function Watch() {
   useAskPageVideo(location.pathname, ai.askVideo);
   const related = useRelatedFeed(video?.id);
   const streamRelated = useStreamRelated(
-    source?.kind === "stream" ? source.url : undefined
+    source?.kind === "stream" && streamStarted ? source.url : undefined
   );
   const relatedItems = useMemo(
     () =>
@@ -334,6 +338,7 @@ export default function Watch() {
             sidebarShown={sidebarShown}
             columnBounded={sidebarShown || isWide}
             onVideoUpdated={setVideo}
+            streamStarted={streamStarted}
             chatInline={chatPlace === "inline" ? chatNode : undefined}
             chatToggle={chatPlace === "sidebar" ? null : showChatButton}
             commentsRow={(comments) =>
