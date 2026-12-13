@@ -74,7 +74,7 @@ _PREVIEW_PROBE_SIZES = (256 * 1024, 1024 * 1024, 4 * 1024 * 1024)
 _PREVIEW_PROBE_MIN_BYTES = 8 * 1024
 _PREVIEW_PROBE_BYTES_PER_SEC = 6
 #: Probes run all at once: each is one short request on its own connection.
-_PREVIEW_PROBE_WORKERS = 24
+_PREVIEW_PROBE_WORKERS = 32
 #: A healthy probe answers in a fraction of a second. One whose connection
 #: cannot be made or goes silent for this long gives up and is tried again
 #: (long enough for a handshake over a slow link).
@@ -865,14 +865,41 @@ def _remember_live(url: str) -> None:
                 del memo[key]
 
 
+class _StepLogger(QuietYtdlpLogger):
+    """Notes when yt-dlp announced each step of a lookup ("Downloading
+    webpage", "Downloading … player API JSON"), so a slow one can be told from
+    the server log: where the time went, not only how much."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.steps: list[tuple[float, str]] = []
+
+    def debug(self, msg: str) -> None:
+        if msg.startswith("[") and len(self.steps) < 24:
+            self.steps.append((time.monotonic(), msg.split(": ", 1)[-1][:60]))
+
+
+def _log_lookup_steps(url: str, started: float, steps: list[tuple[float, str]]) -> None:
+    if not steps:
+        return  # answered from the cache
+    logger.info(
+        "Stream lookup steps for %s: %s | done +%.2fs",
+        url,
+        " | ".join(f"+{at - started:.2f}s {what}" for at, what in steps),
+        time.monotonic() - started,
+    )
+
+
 def _extract_preview_info(
     url: str, *, force: bool = False, priority: int = EXTRACT_PRIORITY_INTERACTIVE
 ) -> dict[str, Any]:
+    step_logger = _StepLogger()
+    started = time.monotonic()
     opts = {
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
-        "logger": QuietYtdlpLogger(),
+        "logger": step_logger,
         "extractor_args": youtube_extractor_args(),
         # Somebody is waiting to watch this. yt-dlp's defaults (20 s for an
         # unresponsive host, four tries) made a stalled YouTube request an
@@ -913,6 +940,7 @@ def _extract_preview_info(
         info.get("entries") is not None and not info.get("formats")
     ):
         raise ValueError("Playlists cannot be preview-streamed")
+    _log_lookup_steps(url, started, step_logger.steps)
     if info.get("is_live") is True or info.get("live_status") == "is_live":
         _remember_live(url)
     return info
@@ -1148,6 +1176,11 @@ def extract_stream_preview_meta(
     if cached is not None:
         return cached
     info = _extract_preview_info(url, priority=priority)
+    if info.get("is_live") is not True and info.get("live_status") != "is_live":
+        # The player asks for the manifest next. Its build starts here, before
+        # the details are put together and the caller reads the library: on a
+        # busy server that is a few tenths of a second of head start.
+        prebuild_manifest(url)
     preview_height = _max_adaptive_height(info)
     if preview_height is None:
         fmt = _pick_progressive_format(info)
@@ -1200,8 +1233,8 @@ def prebuild_manifest(url: str) -> None:
     """Start building ``url``'s manifest now, when its lookup has just been made.
 
     The player asks for the manifest only after the page has the video's
-    details, so building it from here on runs alongside that round trip instead
-    of after it. Without a cached lookup nothing happens (the manifest request
+    details, so building it from here on runs alongside that instead of after
+    it. Without a cached lookup nothing happens (the manifest request
     makes its own), and a build already under way or done is left alone.
     """
     if cached_info(url) is None:
@@ -1348,10 +1381,10 @@ def _probe_representations(
     the errors of the formats that could not be probed.
 
     It does not wait for every answer (see ``_PREVIEW_PROBE_GRACE_SHARE``).
-    When the wait is over, a format a player can do without is left out, and
-    one it cannot (``_essential_jobs``) is asked for again on a new connection
-    alongside the first try: a request the CDN is slow to answer is usually
-    overtaken by a second one. Tries nobody waits for end on their own; a
+    When the wait is over, a format a player can do without is left out. One
+    it cannot do without (``_essential_jobs``) is asked for twice from the
+    start, and once more when the wait is over, each on its own connection: a
+    request the CDN is slow to answer is usually overtaken by another. Tries nobody waits for end on their own; a
     left-out format's representation goes to ``on_late`` when it does answer.
 
     ``wait_for_all`` makes every format one it cannot do without: a session
@@ -1367,7 +1400,7 @@ def _probe_representations(
         (seconds_until_available(fmt) for _, fmt in jobs), default=0.0
     )
     pool = ThreadPoolExecutor(
-        max_workers=min(_PREVIEW_PROBE_WORKERS, max(1, len(jobs))),
+        max_workers=min(_PREVIEW_PROBE_WORKERS, max(1, len(jobs) + len(essential))),
         thread_name_prefix="preview-probe",
     )
 
@@ -1377,6 +1410,11 @@ def _probe_representations(
 
     try:
         running = {submit(index): index for index in range(len(jobs))}
+        if not wait_for_all:
+            # The manifest cannot go out without these, and one slow answer
+            # among them is common: two tries each from the start, first wins.
+            for index in sorted(essential):
+                running[submit(index)] = index
         give_up_at: float | None = None
         asked_again = False
         late: set[int] = set()

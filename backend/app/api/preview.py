@@ -618,9 +618,6 @@ def preview_meta(
             resume_sec = stream_history.stream_resume_position(
                 session, user.id, str(yt_id)
             )
-    if library_video_id is None and not meta.get("is_live"):
-        # The player asks for the manifest next: have it under way by then.
-        stream_preview.prebuild_manifest(cleaned)
 
     return StreamPreviewMeta(
         id=meta.get("id"),
