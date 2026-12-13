@@ -710,3 +710,83 @@ def test_a_range_past_the_kept_bytes_goes_to_the_cdn(client, held_head, range_he
     assert res.status_code == 206
     assert res.content == b"media"
     assert upstream == [range_header]
+
+
+# --- prod tuning: essentials asked twice, earlier prebuild, lookup steps ------
+
+
+def test_the_formats_a_player_needs_are_asked_for_twice_from_the_start(
+    monkeypatch,
+):
+    """A slow first answer for the audio or the tallest video is the common
+    case on a busy link: the second try is already under way."""
+    tries: list[str] = []
+    lock = threading.Lock()
+
+    def build(fmt, info, *, kind):
+        with lock:
+            tries.append(fmt["format_id"])
+        return _rep(fmt)
+
+    monkeypatch.setattr(stream_preview, "_build_representation", build)
+    reps, errors = stream_preview._probe_representations(_jobs(), {})
+    _join_probes()
+    assert len(reps) == 7 and errors == []
+    assert tries.count("v1080") == 2 and tries.count("a") == 2
+    assert tries.count("v720") == 1
+
+    tries.clear()
+    stream_preview._probe_representations(_jobs(), {}, wait_for_all=True)
+    _join_probes()
+    assert sorted(tries) == sorted(fmt["format_id"] for _, fmt in _jobs())
+
+
+def test_the_manifest_build_starts_when_the_lookup_is_in(monkeypatch, tmp_dirs):
+    prebuilt: list[str] = []
+    monkeypatch.setattr(stream_preview, "prebuild_manifest", prebuilt.append)
+    monkeypatch.setattr(
+        stream_preview, "_extract_preview_info", lambda url, **_kw: _video_info()
+    )
+    stream_preview.extract_stream_preview_meta(URL)
+    assert prebuilt == [URL]
+    # Remembered details mean no new lookup, so nothing to build from.
+    stream_preview.extract_stream_preview_meta(URL)
+    assert prebuilt == [URL]
+
+
+def test_no_manifest_build_starts_for_a_live_broadcast(monkeypatch, tmp_dirs):
+    prebuilt: list[str] = []
+    monkeypatch.setattr(stream_preview, "prebuild_manifest", prebuilt.append)
+    monkeypatch.setattr(
+        stream_preview,
+        "_extract_preview_info",
+        lambda url, **_kw: _video_info(is_live=True, live_status="is_live"),
+    )
+    stream_preview.extract_stream_preview_meta(URL)
+    assert prebuilt == []
+
+
+def test_a_lookups_steps_are_logged_with_their_times(monkeypatch, caplog):
+    def gated(url, opts, **kw):
+        opts["logger"].debug("[youtube] abcdefghijk: Downloading webpage")
+        opts["logger"].debug(
+            "[youtube] abcdefghijk: Downloading visionos player API JSON"
+        )
+        opts["logger"].debug("not a step")
+        return _video_info()
+
+    monkeypatch.setattr(stream_preview, "extract_info_gated", gated)
+    with caplog.at_level("INFO", logger=stream_preview.logger.name):
+        stream_preview._extract_preview_info(URL)
+    line = next(r.getMessage() for r in caplog.records if "lookup steps" in r.message)
+    assert "Downloading webpage" in line and "player API JSON" in line
+    assert "not a step" not in line and "done +" in line
+
+
+def test_a_cached_lookup_logs_no_steps(monkeypatch, caplog):
+    monkeypatch.setattr(
+        stream_preview, "extract_info_gated", lambda url, opts, **kw: _video_info()
+    )
+    with caplog.at_level("INFO", logger=stream_preview.logger.name):
+        stream_preview._extract_preview_info(URL)
+    assert not [r for r in caplog.records if "lookup steps" in r.message]
