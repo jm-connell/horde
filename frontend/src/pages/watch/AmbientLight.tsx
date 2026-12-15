@@ -141,8 +141,10 @@ export default function AmbientLight({
       data-horde="ambient-light"
       // Full bleed like the theater player and reaching past it below (the
       // opaque player covers the rest); behind everything else on the page,
-      // so text and panels sit over it. One blur for both canvases.
-      className="pointer-events-none absolute top-0 -bottom-16 left-1/2 -z-10 w-[calc(100vw-var(--horde-chat-dock,0px))] -translate-x-1/2 opacity-0 blur-[56px] transition-opacity duration-700 data-lit:opacity-50"
+      // so text and panels sit over it. One blur for both canvases, clipped
+      // at the top (clip-path applies after the filter) so none of it
+      // spreads under the top bar.
+      className="pointer-events-none absolute top-0 -bottom-16 left-1/2 -z-10 w-[calc(100vw-var(--horde-chat-dock,0px))] -translate-x-1/2 opacity-0 blur-[56px] [clip-path:inset(0_0_-200px_0)] transition-opacity duration-700 data-lit:opacity-50"
     >
       {[0, 1].map((i) => (
         <canvas
