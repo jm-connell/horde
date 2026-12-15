@@ -573,11 +573,16 @@ small toggles 150–200ms, menus 150ms, panels and collapses 200–300ms, nothin
 routine UI over 300ms. Progress is linear. Animate `transform` and `opacity`;
 new list items enter with `@starting-style` (Tailwind `starting:`). Modals fade
 and scale in from 0.97 (`components/dialogMotion.ts`) and close instantly;
-sheets, toasts and the bulk bar slide in from the edge they sit on. Hover motion
-only applies under `(hover: hover) and (pointer: fine)`; Spotlight's light
-follows the mouse through one document `pointermove` listener that sets
-`--x` / `--y` on the hovered `.ui-card` (`spotlight.ts`) and fades in over
-200ms. Under reduced motion,
+sheets, toasts and the bulk bar slide in from the edge they sit on. Opening a
+video from a card grows the card's picture (not its badges) into the watch
+page's player, a view transition of 250ms on `ease-fluid` while the rest of the
+page crossfades in 150ms (`components/watchMorph.ts`); the old page waits at
+most 300ms for the player, and keyboard or modified clicks, reduced motion and
+browsers without view transitions navigate plainly. Hover motion only applies
+under `(hover: hover) and (pointer: fine)`; Spotlight's light follows the
+mouse through one document `pointermove` listener that sets `--x` / `--y` on
+the hovered `.ui-card` (`spotlight.ts`) and fades in over 200ms. Under reduced
+motion,
 fades stay and movement goes. Loading marks show exactly when the page is
 busiest, so they move only by `transform` and `opacity` where practical (those run off the
 main thread and keep their pace), and under reduced motion hold still and

@@ -72,6 +72,87 @@ test("watch page shows metadata, chapters, and player controls", async ({
   ).toBeVisible();
 });
 
+test("a card's thumbnail grows into the player, also over a playing video", async ({
+  page,
+}) => {
+  // What each view transition animates, read as it starts.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __morphs: string[][] };
+    w.__morphs = [];
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((update) => {
+      const transition = start(update);
+      void transition.ready.then(
+        () =>
+          w.__morphs.push(
+            document
+              .getAnimations()
+              .map((a) => (a.effect as KeyframeEffect).pseudoElement ?? "")
+          ),
+        () => w.__morphs.push(["skipped"])
+      );
+      return transition;
+    }) as typeof document.startViewTransition;
+  });
+  const morphs = () =>
+    page.evaluate(
+      () => (window as unknown as { __morphs: string[][] }).__morphs
+    );
+  // Every name is gone once a transition ends (the root's is the browser's).
+  const namesLeft = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("body *")]
+        .filter((el) => getComputedStyle(el).viewTransitionName !== "none")
+        .map((el) => el.outerHTML.slice(0, 80))
+    );
+  const morphed = [
+    "::view-transition-old(horde-watch-player)",
+    "::view-transition-new(horde-watch-player)",
+  ];
+
+  await page.goto("/");
+  await videoCard(page, "Aurora Drift").first().click();
+  await expect(page).toHaveURL(/\/watch\/\d+$/);
+  await expect(
+    page.getByRole("heading", { name: "Aurora Drift", level: 1 })
+  ).toBeVisible();
+  await expect.poll(morphs).toHaveLength(1);
+  // The first open may load the page's code: only the card is sure to be in it.
+  expect((await morphs())[0]).toContain(morphed[0]);
+  await expect.poll(namesLeft).toEqual([]);
+  await expect(page.locator("html")).not.toHaveAttribute("data-watch-morph");
+
+  // Back to the library with the video playing in the mini player.
+  await page
+    .locator("video")
+    .first()
+    .evaluate((v: HTMLVideoElement) => v.play());
+  await page.goBack();
+  await expect(page.locator(".player-mini")).toBeVisible();
+  await expect(
+    videoCard(page, "Aurora Drift").last().locator("[data-preview-frame]")
+  ).toHaveCSS("view-transition-name", "none");
+
+  // Another video opens over it: the card grows into the player.
+  await videoCard(page, "Kiln fire").click();
+  await expect(
+    page.getByRole("heading", { name: "Kiln fire", level: 1 })
+  ).toBeVisible();
+  await expect(page.locator(".player-mini")).toHaveCount(0);
+  await expect.poll(morphs).toHaveLength(2);
+  expect((await morphs())[1]).toEqual(expect.arrayContaining(morphed));
+  await expect.poll(namesLeft).toEqual([]);
+
+  // Under reduced motion it is a plain navigation.
+  await page.goBack();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await videoCard(page, "Paper Kites").click();
+  await expect(
+    page.getByRole("heading", { name: "Paper Kites", level: 1 })
+  ).toBeVisible();
+  expect(await morphs()).toHaveLength(2);
+});
+
 test("watch page can add the video to a playlist", async ({ page }) => {
   await page.goto("/");
   await videoCard(page, "Kiln fire").click();

@@ -20,6 +20,7 @@ import FadeImage from "./FadeImage";
 import ThumbPlaceholder from "./ThumbPlaceholder";
 import MatchReasonBadge from "./MatchReasonBadge";
 import QueueButton from "./QueueButton";
+import { useWatchMorph } from "./watchMorph";
 
 function CardChannelName({
   channel,
@@ -74,6 +75,7 @@ export default function VideoCard({
 }) {
   const { current } = usePlaybackSession();
   const [settings] = useSettings();
+  const morphToWatch = useWatchMorph();
   const thumb = thumbnailUrl(video);
   const duration = formatDuration(video.duration_sec);
   const resolution = formatResolution(video.height_px);
@@ -106,7 +108,7 @@ export default function VideoCard({
   const size = formatSize(video.file_size);
   if (size) facts.push({ text: size });
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (selectable) {
       e.preventDefault();
       onSelect?.(video.id, e);
@@ -114,6 +116,7 @@ export default function VideoCard({
     }
     const resumeAt = previewResumeFor(video.id);
     if (resumeAt != null) setWatchResume(video.id, resumeAt);
+    morphToWatch(e);
   };
 
   const feed = layout === "feed";

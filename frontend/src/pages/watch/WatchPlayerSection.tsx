@@ -71,6 +71,10 @@ export default function WatchPlayerSection({
             : playerOuterClass
         }
         data-horde={isSideways ? "watch-sideways" : undefined}
+        // What a card opening this video morphs into (components/watchMorph).
+        data-watch-player={
+          source.kind === "library" ? String(source.video.id) : source.url
+        }
       >
         <div
           className={

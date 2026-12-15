@@ -905,6 +905,23 @@ html[data-page-fade="on"] .page-shell.page-shell--animate {
   }
 }
 
+/* Opening a video from a card (components/watchMorph.ts): a view transition
+   grows the thumbnail into the player while the rest of the page crossfades
+   quickly. Never started under reduced motion. */
+html[data-watch-morph]::view-transition-group(*) {
+  animation-duration: 250ms;
+  animation-timing-function: var(--ease-fluid);
+}
+html[data-watch-morph]::view-transition-old(root),
+html[data-watch-morph]::view-transition-new(root) {
+  animation-duration: 150ms;
+}
+/* Only the picture travels: the badges and buttons laid over it (all
+   absolutely placed, unlike the image) stay out of the snapshot. */
+[data-watch-morph-from] .absolute:not([data-horde="card-preview"]) {
+  visibility: hidden;
+}
+
 /* Cards rise and fade in as they mount, a few at a time, so a grid settles in
    instead of popping. Only the first 12 are staggered; later cards (such as
    pages appended by infinite scroll) rise at once. "backwards"

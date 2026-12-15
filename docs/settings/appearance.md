@@ -196,7 +196,7 @@ Legacy boolean `liquidNav` migrates to `liquid` / `none`; the removed `stretch` 
 | `glow` | Accent glow around hovered surfaces |
 | `spotlight` | A soft accent light follows the mouse round the edge of the card under it, lighting the border and never the picture; controls brighten as with `subtle` |
 
-Hover motion only shows on devices with a mouse or trackpad, so a tap on a phone does not leave a card lifted. When the system asks for reduced motion, hover motion and button press feedback are off whatever this setting says; pages, cards and thumbnails still fade in, without moving. The removed `tilt` and `zoom` become `subtle`.
+Hover motion only shows on devices with a mouse or trackpad, so a tap on a phone does not leave a card lifted. When the system asks for reduced motion, hover motion and button press feedback are off whatever this setting says, and opening a video no longer grows its thumbnail into the player; pages, cards and thumbnails still fade in, without moving. The removed `tilt` and `zoom` become `subtle`.
 
 ### Loading animation (`loadingStyle`)
 
