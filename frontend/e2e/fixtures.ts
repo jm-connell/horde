@@ -155,6 +155,15 @@ export function videoCard(page: Page, title: string) {
   return page.locator("[data-horde='video-card']", { hasText: title });
 }
 
+/**
+ * Wait out the thumbnail-to-player morph of a card just clicked: while a view
+ * transition runs, the page under it takes no pointer events, so raw
+ * `page.mouse` input would be lost (locator actions wait by themselves).
+ */
+export async function morphDone(page: Page) {
+  await expect(page.locator("html")).not.toHaveAttribute("data-watch-morph");
+}
+
 /** Channel pages render feed cards, not library video cards. */
 export function feedCard(page: Page, title: string) {
   return page.locator("[data-horde='feed-card']", { hasText: title });

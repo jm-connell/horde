@@ -1,6 +1,7 @@
 import {
   expect,
   hasDesktopPlayerChrome,
+  morphDone,
   openNav,
   test,
   videoCard,
@@ -111,8 +112,8 @@ test("a card's thumbnail grows into the player, also over a playing video", asyn
         .filter((el) => getComputedStyle(el).viewTransitionName !== "none")
         .map((el) => el.outerHTML.slice(0, 80))
     );
-  // The card is always captured; the player joins only when it is laid out
-  // within the wait (not timed here), so check the key it is found by.
+  // The card is always captured; the player joins when it is laid out within
+  // the wait (300ms, too close to time here), so check the key it is found by.
   const fromCard = "::view-transition-old(horde-watch-player)";
   const playerKeyIsUrlId = async () => {
     const id = /\/watch\/(\d+)$/.exec(page.url())?.[1];
@@ -123,6 +124,19 @@ test("a card's thumbnail grows into the player, also over a playing video", asyn
   };
 
   await page.goto("/");
+  await expect(videoCard(page, "Aurora Drift").first()).toBeVisible();
+  // The first open after a page load keeps the library up while the watch
+  // page's code loads: the route's "Loading" fallback would stand in the
+  // player's place for at least 300ms, past the wait.
+  await page.evaluate(() => {
+    const w = window as unknown as { __fallbackShown: boolean };
+    w.__fallbackShown = false;
+    new MutationObserver(() => {
+      w.__fallbackShown ||= [
+        ...document.querySelectorAll("main [role='status']"),
+      ].some((el) => el.textContent?.trim() === "Loading");
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\/\d+$/);
   await expect(
@@ -131,6 +145,11 @@ test("a card's thumbnail grows into the player, also over a playing video", asyn
   await expect.poll(morphs).toHaveLength(1);
   expect((await morphs())[0]).toContain(fromCard);
   await playerKeyIsUrlId();
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __fallbackShown: boolean }).__fallbackShown
+    )
+  ).toBe(false);
   await expect.poll(namesLeft).toEqual([]);
   await expect(page.locator("html")).not.toHaveAttribute("data-watch-morph");
 
@@ -411,6 +430,7 @@ test("dragged description and chapter sizes stick on this device", async ({
   await page.goto("/");
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\//);
+  await morphDone(page);
   const description = page
     .locator(".ui-panel")
     .filter({ has: page.getByText("Aurora over the ridge line.") })
@@ -451,6 +471,7 @@ test("dragging the description open all the way expands it", async ({
   await page.goto("/");
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\//);
+  await morphDone(page);
   const description = page
     .locator(".ui-panel")
     .filter({ has: page.getByText("Aurora over the ridge line.") })
@@ -499,6 +520,7 @@ test("on a phone a tap shows or hides the controls and the centre button plays",
   await page.goto("/");
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\//);
+  await morphDone(page);
   const video = page.locator("video").first();
   const paused = () => video.evaluate((v: HTMLVideoElement) => v.paused);
   // The player autoplays on loadedmetadata; pausing before that would be

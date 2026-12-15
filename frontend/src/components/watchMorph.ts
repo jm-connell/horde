@@ -1,5 +1,4 @@
-import { useCallback, type MouseEvent } from "react";
-import { flushSync } from "react-dom";
+import { startTransition, useCallback, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePlaybackSession } from "../context/PlaybackContext";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -31,15 +30,27 @@ function canMorph(e: MouseEvent) {
   );
 }
 
-/** The watch page's player for `key` (WatchPlayerSection), once laid out. */
-function shownPlayer(key: string): HTMLElement | null {
+/**
+ * The watch page's player (WatchPlayerSection) once laid out: the one for
+ * `key`, or any once the page has moved on from `href` (a stream the server
+ * already has opens its library copy instead).
+ */
+function shownPlayer(href: string, key: string): HTMLElement | null {
+  const { pathname, search } = window.location;
   const el = document.querySelector<HTMLElement>(
-    `[data-watch-player="${CSS.escape(key)}"]`
+    pathname + search === href
+      ? `[data-watch-player="${CSS.escape(key)}"]`
+      : "[data-watch-player]"
   );
   return el && el.getBoundingClientRect().height > 0 ? el : null;
 }
 
-function morphInto(thumb: HTMLElement, key: string, go: () => void) {
+function morphInto(
+  thumb: HTMLElement,
+  href: string,
+  key: string,
+  go: () => void
+) {
   const root = document.documentElement;
   let player: HTMLElement | null = null;
   const release = () => {
@@ -53,9 +64,12 @@ function morphInto(thumb: HTMLElement, key: string, go: () => void) {
   const transition = document.startViewTransition(async () => {
     // The old page is captured: from here on the name is the player's.
     release();
-    flushSync(go);
+    // A transition keeps the old page up while the watch page's code loads,
+    // where a sync update would commit the "Loading" fallback, and React
+    // holds a shown fallback for at least 300ms.
+    startTransition(go);
     const until = performance.now() + WAIT_MS;
-    while (!(player = shownPlayer(key)) && performance.now() < until) {
+    while (!(player = shownPlayer(href, key)) && performance.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, 16));
     }
     // Not there in time: the thumbnail fades out with the old page.
@@ -91,7 +105,7 @@ export function useWatchMorph() {
       );
       if (!href || key == null || !thumb || windowed || !canMorph(e)) return;
       e.preventDefault();
-      morphInto(thumb, key, () => navigate(href));
+      morphInto(thumb, href, key, () => navigate(href));
     },
     [navigate, windowed]
   );
