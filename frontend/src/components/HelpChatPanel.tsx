@@ -203,6 +203,7 @@ function AssistantReply({
         text={text}
         render={render}
         className="space-y-2 text-sm text-gray-300"
+        streaming={streaming}
       />
       {!streaming && references && (
         <AskReferenceList references={references} onNavigate={onNavigate} />

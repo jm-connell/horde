@@ -928,6 +928,20 @@ html[data-watch-morph]::view-transition-new(root) {
   transition: none;
 }
 
+/* A chat reply fades in as it streams (AiMarkdown's streaming): a new block
+   or list item as it mounts, and the newest text of a growing one in a span,
+   so text already on screen never fades again. The text is there at once;
+   only its opacity eases. Under reduced motion it simply appears. */
+.ai-stream-in {
+  animation: page-fade-in 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-stream-in {
+    animation: none;
+  }
+}
+
 /* Cards rise and fade in as they mount, a few at a time, so a grid settles in
    instead of popping. Only the first 12 are staggered; later cards (such as
    pages appended by infinite scroll) rise at once. "backwards"

@@ -571,7 +571,12 @@ One curve, `ease-fluid` (`cubic-bezier(0.22, 1, 0.36, 1)`, a strong ease-out),
 for anything entering, expanding or moving. Durations: press 80ms, hover and
 small toggles 150–200ms, menus 150ms, panels and collapses 200–300ms, nothing in
 routine UI over 300ms. Progress is linear. Animate `transform` and `opacity`;
-new list items enter with `@starting-style` (Tailwind `starting:`). Modals fade
+new list items enter with `@starting-style` (Tailwind `starting:`). A chat
+reply fades in as it streams (Ask, `AiMarkdown`'s `streaming`, `.ai-stream-in`):
+each new block or list item, and the newest text of a growing one, eases in
+over 150ms (`ease-out`, opacity only). The text is on screen as soon as it
+arrives, and text already shown never fades again; under reduced motion it
+simply appears (one fade per burst would read as flicker). Modals fade
 and scale in from 0.97 (`components/dialogMotion.ts`) and close instantly;
 sheets, toasts and the bulk bar slide in from the edge they sit on. Opening a
 video from a card grows the card's picture (not its badges) into the watch
