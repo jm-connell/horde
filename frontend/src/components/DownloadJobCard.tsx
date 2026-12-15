@@ -626,7 +626,7 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
 
           <div className="min-w-0 flex-1">
             {!completed && !failed && !cancelled && (
-              <div className="relative mb-4 h-2.5 w-full overflow-hidden rounded-full bg-ink-700">
+              <div className="relative mb-4 h-1.5 w-full overflow-hidden rounded-full bg-ink-700">
                 <div
                   className="h-full w-full rounded-full bg-accent transition-transform duration-300 ease-linear"
                   style={{ transform: `translateX(${percent - 100}%)` }}
