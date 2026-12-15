@@ -641,7 +641,7 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
                     style={{ width: `${percent || 100}%` }}
                   >
                     <span
-                      className={`absolute inset-0 animate-[horde-search-sheen_1.8s_ease-in-out_infinite] bg-gradient-to-r from-transparent from-25% to-transparent to-75% motion-reduce:animate-none ${
+                      className={`absolute inset-0 animate-[horde-search-sheen_1.8s_ease-in-out_infinite] bg-gradient-to-r from-transparent from-25% to-transparent to-75% motion-reduce:hidden ${
                         percent ? "via-white/45" : "via-accent/50"
                       }`}
                     />
