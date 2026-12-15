@@ -12,6 +12,7 @@ Horde's Docker image and desktop app include or install the software below. Each
 | Shaka Player | 5.3.x | Apache-2.0 | In-browser DASH playback | [shaka-project/shaka-player](https://github.com/shaka-project/shaka-player) |
 | Oxanium font (`@fontsource/oxanium`) | 5.3.0 | SIL Open Font License 1.1 | The interface font | [fontsource/font-files](https://github.com/fontsource/font-files/tree/main/fonts/google/oxanium) |
 | React | 19.x | MIT | The web interface | [facebook/react](https://github.com/facebook/react) |
+| NumberFlow (`@number-flow/react`) | 0.6.2 | MIT | Rolling digits on counts that change on screen (nav badges, countdowns, History stats) | [barvian/number-flow](https://github.com/barvian/number-flow) |
 | FastAPI | 0.165.0 | MIT | The API server | [fastapi/fastapi](https://github.com/fastapi/fastapi) |
 | SQLModel | 0.0.50 | MIT | Database models | [fastapi/sqlmodel](https://github.com/fastapi/sqlmodel) |
 | SQLAlchemy | 2.1.4 | MIT | Database access | [sqlalchemy/sqlalchemy](https://github.com/sqlalchemy/sqlalchemy) |

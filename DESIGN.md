@@ -600,7 +600,13 @@ reduced motion it is a 150ms crossfade; key presses, the color pickers,
 sync and load just switch. Something moving across the screen rather than
 entering (the Dot nav indicator) may use a strong ease-in-out,
 `cubic-bezier(0.77, 0, 0.175, 1)`, when `ease-fluid` would cover the trip in its
-first few frames.
+first few frames. A count that changes while you look at it (the Download and
+Import badges, the download toast's and CSS preview's countdowns, the History
+stats when the period changes) rolls its digits to the new value
+(`components/RollingNumber.tsx`, NumberFlow): 300ms on `ease-fluid`, still on
+first render and under reduced motion, read by screen readers as the plain
+number. Never on progress percentages, sizes or anything that updates several
+times a second.
 
 ## Do's and Don'ts
 

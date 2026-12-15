@@ -74,6 +74,51 @@ test("the stats band sums up the seeded watching and opens to charts", async ({
   );
 });
 
+test("the stats roll their numbers to a new period and read them as text", async ({
+  page,
+}) => {
+  await page.goto("/history");
+  const band = page.getByRole("button", { name: /Your stats/ });
+  await expect(band).toHaveAttribute("aria-expanded", /true|false/);
+  if ((await band.getAttribute("aria-expanded")) === "false")
+    await band.click();
+  const summary = page
+    .getByRole("paragraph")
+    .filter({ hasText: "videos started" });
+  await expect(summary).toMatchAriaSnapshot(
+    `- paragraph: /^7h 5m watched · 20 active days · 5 videos started/`
+  );
+  // NumberFlow says when its digits start to move.
+  const watchRolls = () =>
+    summary.evaluate((p) => {
+      delete p.dataset.rolled;
+      for (const flow of p.querySelectorAll("number-flow-react"))
+        flow.addEventListener("animationsstart", () => {
+          p.dataset.rolled = "yes";
+        });
+    });
+
+  await watchRolls();
+  await page.getByRole("button", { name: "7 days", exact: true }).click();
+  // Screen readers get the plain numbers, not the rolling digits.
+  await expect(summary).toMatchAriaSnapshot(
+    `- paragraph: /^1h 59m watched · 6 active days · 5 videos started/`
+  );
+  await expect(summary).toHaveAttribute("data-rolled", "yes");
+
+  // Reduced motion: the numbers change in place.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await watchRolls();
+  await page.getByRole("button", { name: "30 days", exact: true }).click();
+  await expect(summary).toMatchAriaSnapshot(
+    `- paragraph: /^7h 5m watched · 20 active days/`
+  );
+  await expect(summary).not.toHaveAttribute("data-rolled");
+
+  await band.click();
+  await expect(band).toHaveAttribute("aria-expanded", "false");
+});
+
 test("a member who has watched nothing gets the empty stats", async ({
   browser,
   baseURL,

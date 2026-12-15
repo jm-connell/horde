@@ -14,6 +14,7 @@ import { HELP_PANEL_ID } from "./helpChat";
 import LiquidGlass from "./LiquidGlass";
 import { isLinkActive, useNavLinks } from "./navLinks";
 import { ProgressiveBlur } from "./ProgressiveBlur";
+import RollingNumber from "./RollingNumber";
 
 /** Fields that use a picker or file chooser instead of the keyboard. */
 const NO_KEYBOARD_TYPES = new Set([
@@ -207,7 +208,7 @@ export default function BottomTabBar() {
                 ring !== null ? "-right-4 -top-3" : "-right-2 -top-1.5"
               }`}
             >
-              {badge}
+              <RollingNumber value={badge} />
             </span>
           )}
         </span>

@@ -36,6 +36,7 @@ import LiquidNav from "./LiquidNav";
 import NavAskButton from "./NavAskButton";
 import { isLinkActive, useNavLinks } from "./navLinks";
 import NavSearchField from "./NavSearchField";
+import RollingNumber from "./RollingNumber";
 import { actionForKey, resolveHotkeys } from "../hotkeys";
 import {
   isInteractiveControl,
@@ -422,7 +423,7 @@ export default function TopNav() {
   const badge = (count: number) =>
     count > 0 ? (
       <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">
-        {count}
+        <RollingNumber value={count} />
       </span>
     ) : null;
 

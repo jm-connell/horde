@@ -21,18 +21,31 @@ export function rangePhrase(range: HistoryStatsRange): string {
   }
 }
 
-/** Watch time for a tile or label: "45m", "1h 59m", "12h", "1,204h". */
-export function formatWatchTime(seconds: number): string {
-  if (seconds <= 0) return "0m";
+/** The numbers `formatWatchTime` shows ({ hours: 1, minutes: 59 }); null for "<1m". */
+export function watchTimeParts(
+  seconds: number
+): { hours?: number; minutes?: number } | null {
+  if (seconds <= 0) return { minutes: 0 };
   const minutes = Math.round(seconds / 60);
-  if (minutes < 1) return "<1m";
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1) return null;
+  if (minutes < 60) return { minutes };
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  if (hours >= 10 || rest === 0) {
-    return `${Math.round(minutes / 60).toLocaleString("en-US")}h`;
-  }
-  return `${hours}h ${rest}m`;
+  if (hours >= 10 || rest === 0) return { hours: Math.round(minutes / 60) };
+  return { hours, minutes: rest };
+}
+
+/** Watch time for a tile or label: "45m", "1h 59m", "12h", "1,204h". */
+export function formatWatchTime(seconds: number): string {
+  const parts = watchTimeParts(seconds);
+  if (!parts) return "<1m";
+  const { hours, minutes } = parts;
+  return [
+    hours !== undefined && `${hours.toLocaleString("en-US")}h`,
+    minutes !== undefined && `${minutes}m`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** The same, in words for screen readers: "1 hour 59 minutes". */
