@@ -428,16 +428,20 @@ export default function TopNav() {
     ) : null;
 
   const importBadge = badge(importCount);
-  const downloadBadge = (
-    <>
-      {showDownloadRing && (
-        <AnimatedCircularProgressBar
-          value={runningPercent ?? 0}
-          className="h-5 w-5 shrink-0"
-        />
-      )}
-      {badge(showDownloadBadge ? activeCount : 0)}
-    </>
+  // While downloads run, the count sits inside a ring of their progress:
+  // one badge, not two.
+  const downloadBadge = showDownloadRing ? (
+    <AnimatedCircularProgressBar
+      value={runningPercent ?? 0}
+      strokeWidth={9}
+      className="relative h-6 w-6 shrink-0"
+    >
+      <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-on-accent">
+        <RollingNumber value={activeCount} />
+      </span>
+    </AnimatedCircularProgressBar>
+  ) : (
+    badge(showDownloadBadge ? activeCount : 0)
   );
 
   const mobileBadgeCount = importCount + (showDownloadBadge ? activeCount : 0);

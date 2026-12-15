@@ -466,8 +466,8 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   their mean progress (a job past its download counts as done), so it can be
   followed from any page: around the Download tab's icon in the installed
   app's tab bar (32px, its count badge moved out onto the ring's edge), and
-  20px beside the Download link's label in the top bar and phone menu, before
-  its count. `AnimatedCircularProgressBar`, adapted from Magic UI: an accent
+  24px around the Download link's count in the top bar and phone menu, so the
+  count and its progress are one badge. `AnimatedCircularProgressBar`, adapted from Magic UI: an accent
   arc from 12 o'clock and an `accent/25` arc for the rest, with small gaps;
   the fill is linear over 300ms and jumps under reduced motion. Nothing while
   downloads only wait; it follows the download count setting.

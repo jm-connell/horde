@@ -4,8 +4,8 @@
  * (2026-11-08). Changes for Horde: plain class strings instead of `cn`, no
  * default size or position (callers set them), theme-role colours by default,
  * a stroke width prop, a linear 300ms fill that holds still under reduced
- * motion, and no number in the middle (it rings an icon; the count badge
- * carries the text), so it is hidden from assistive technology.
+ * motion, and in the middle `children` instead of the percentage (an icon, or
+ * a count); the ring itself is hidden from assistive technology.
  *
  * MIT License
  *
@@ -39,6 +39,8 @@ interface AnimatedCircularProgressBarProps {
   /** In the 100-unit viewBox: 10 is a tenth of the ring's width. */
   strokeWidth?: number;
   className?: string;
+  /** Shown in the middle of the ring (give the ring a position). */
+  children?: React.ReactNode;
 }
 
 export function AnimatedCircularProgressBar({
@@ -49,6 +51,7 @@ export function AnimatedCircularProgressBar({
   gaugeSecondaryColor = "rgb(var(--accent) / 0.25)",
   strokeWidth = 10,
   className = "",
+  children,
 }: AnimatedCircularProgressBarProps) {
   const circumference = 2 * Math.PI * 45;
   const percentPx = circumference / 100;
@@ -56,7 +59,6 @@ export function AnimatedCircularProgressBar({
 
   return (
     <div
-      aria-hidden
       data-current-value={currentPercent}
       className={`[--transition-length:300ms] motion-reduce:[--transition-length:0s] ${className}`}
       style={
@@ -74,6 +76,7 @@ export function AnimatedCircularProgressBar({
       }
     >
       <svg
+        aria-hidden
         fill="none"
         className="size-full"
         strokeWidth="2"
@@ -131,6 +134,11 @@ export function AnimatedCircularProgressBar({
           }
         />
       </svg>
+      {children != null && (
+        <span className="absolute inset-0 flex items-center justify-center">
+          {children}
+        </span>
+      )}
     </div>
   );
 }
