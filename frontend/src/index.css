@@ -194,6 +194,11 @@ body::-webkit-scrollbar,
   inherits: false;
   initial-value: 0px;
 }
+/* Focus and scrollIntoView stop short of the faded band, so a focused chip
+   or card (and its focus ring) is never under it. */
+.scroll-fade {
+  scroll-padding-inline: 28px;
+}
 .scroll-fade:is([data-fade-left], [data-fade-right]) {
   mask-image: linear-gradient(
     to right,
