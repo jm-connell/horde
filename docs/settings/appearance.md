@@ -260,7 +260,7 @@ On a phone, the installed app (added to the Home Screen) shows a floating bar of
 | Playlists, History, Settings | Those pages |
 | Offline | The Offline page, when this device has offline downloads |
 
-A tab this account cannot use, or one that needs the server while Horde is offline, is left out of the bar. The bar follows the panel transparency, blur and tint above, but not the legibility boost. A browser tab has no tab bar. With [Liquid glass](#liquid-glass-liquidglass) on, it is clear glass instead.
+A tab this account cannot use, or one that needs the server while Horde is offline, is left out of the bar. The bar follows the panel transparency, blur and tint above, but not the legibility boost, and the page behind it blurs more the lower it is (not when the device is set to reduce transparency). A browser tab has no tab bar. With [Liquid glass](#liquid-glass-liquidglass) on, it is clear glass instead.
 
 ## Custom CSS
 

@@ -228,7 +228,12 @@ Depth). Tabs are 44px-tall capsules with 22px line icons (24px grid, 1.9
 stroke, round caps and joins); the current tab fills with `accent/15`
 and its label opens out beside the icon, the others are icon-only in
 `gray-300`. The user picks the tabs and their order (Settings → Appearance →
-Tab bar, `src/tabBar.ts`, at most 5). It slides down out of the way while
+Tab bar, `src/tabBar.ts`, at most 5). Behind it the page blurs more the
+lower it is, as under iOS's bars: a band from 12px above the bar to the
+bottom of the screen, two `backdrop-filter` layers (3px, then 12px) masked
+into steps (`ProgressiveBlur`, adapted from Magic UI). The band is the
+island's sibling, never its ancestor, catches no taps, and is gone under
+reduced transparency. It slides down out of the way, band and all, while
 the on-screen keyboard is up. Its height (with the home-indicator inset) is `--horde-bottom-bar` on
 `<html>` (0 while it is away for the keyboard); anything fixed to the bottom
 of the screen (mini player, queue dock, toasts, floating panels, the phone

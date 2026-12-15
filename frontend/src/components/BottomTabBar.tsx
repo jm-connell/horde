@@ -12,6 +12,7 @@ import { TAB_BAR_ICONS, TAB_BAR_LABELS, type TabBarItem } from "../tabBar";
 import { HELP_PANEL_ID } from "./helpChat";
 import LiquidGlass from "./LiquidGlass";
 import { isLinkActive, useNavLinks } from "./navLinks";
+import { ProgressiveBlur } from "./ProgressiveBlur";
 
 /** Fields that use a picker or file chooser instead of the keyboard. */
 const NO_KEYBOARD_TYPES = new Set([
@@ -222,6 +223,17 @@ export default function BottomTabBar() {
           typing ? "translate-y-full opacity-0" : ""
         }`}
       >
+        {/* The page blurs more the lower it is, from a little above the bar
+            to the bottom of the screen (as iOS does under its bars). In the
+            nav, so it slides away with the bar; a sibling behind the island,
+            never its ancestor (DESIGN.md "No-Nested-Glass Rule"), so the
+            island's own blur still sees the page; z-0 keeps its layers under
+            the island. Two layers, as many as a phone should composite. */}
+        <ProgressiveBlur
+          height="calc(100% + 12px)"
+          blurLevels={[3, 12]}
+          className="z-0 [@media(prefers-reduced-transparency:reduce)]:hidden"
+        />
         <div
           className={`ui-panel ui-glass-host relative flex max-w-[calc(100vw-1.5rem)] items-center gap-1 rounded-full border border-ink-700/70 bg-ink-900/95 p-1.5 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur-md ${
             typing ? "" : "pointer-events-auto"

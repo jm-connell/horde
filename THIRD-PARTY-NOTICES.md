@@ -19,6 +19,7 @@ Horde's Docker image and desktop app include or install the software below. Each
 | Uvicorn | 0.54.0 | BSD-3-Clause | The web server process | [encode/uvicorn](https://github.com/encode/uvicorn) |
 | Material for MkDocs | 9.8.2 | MIT | Builds this documentation, which Horde ships as built pages | [squidfunk/mkdocs-material](https://github.com/squidfunk/mkdocs-material) |
 | Ollama | image pinned in `docker-compose.yml` | MIT | Optional, in a separate container started only with `--profile ai` | [ollama/ollama](https://github.com/ollama/ollama) |
+| Magic UI components (vendored, adapted) | Registry copy of 2025-09-24 (commit a45689e) | MIT | The phone tab bar's progressive blur (`frontend/src/components/ProgressiveBlur.tsx`) | [magicuidesign/magicui](https://github.com/magicuidesign/magicui) |
 
 The desktop app also includes a CPython runtime from [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (Python Software Foundation License). Its own `licenses/THIRD-PARTY.txt` lists the programs bundled in that build, with their licence texts.
 

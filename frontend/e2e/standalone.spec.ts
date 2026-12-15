@@ -221,6 +221,51 @@ test("the installed app on a phone has a floating tab bar", async ({
   expect(island!.y + island!.height).toBeLessThan(844);
 });
 
+test("the page blurs more the lower it is behind the tab bar", async ({
+  page,
+}) => {
+  await launch(page, "/");
+  const tabs = page.getByRole("navigation", { name: "Tabs" });
+  const band = tabs.locator(".gradient-blur");
+  // Two masked layers, the stronger one toward the bottom, beside the
+  // island (it slides away with the bar) and never around it.
+  await expect(band.locator("> div")).toHaveCount(2);
+  await expect(band.locator("> div").first()).toHaveCSS(
+    "backdrop-filter",
+    "blur(3px)"
+  );
+  await expect(band.locator("> div").last()).toHaveCSS(
+    "backdrop-filter",
+    "blur(12px)"
+  );
+  await expect(band.locator(".ui-glass-host")).toHaveCount(0);
+  // From a little above the island to the bottom of the screen.
+  const box = (await band.boundingBox())!;
+  const island = (await tabs.locator(".ui-glass-host").boundingBox())!;
+  expect(box.y).toBeLessThan(island.y - 8);
+  expect(box.y + box.height).toBe(844);
+
+  // It catches no taps: the tabs and the page beside the island get them.
+  const hit = ([x, y]: number[]) =>
+    page.evaluate(
+      ([x, y]) => {
+        const el = document.elementFromPoint(x, y);
+        return el?.closest("a")?.textContent ?? el?.closest("nav")?.ariaLabel;
+      },
+      [x, y]
+    );
+  const home = (await tabs.getByRole("link", { name: "Home" }).boundingBox())!;
+  expect(await hit([home.x + 10, home.y + home.height / 2])).toBe("Home");
+  expect(await hit([4, box.y + 4])).not.toBe("Tabs");
+
+  // Off where the system asks for less transparency.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+  });
+  await expect(band).toBeHidden();
+});
+
 test("the Search tab opens the search box and Ask opens the chat", async ({
   page,
 }) => {
