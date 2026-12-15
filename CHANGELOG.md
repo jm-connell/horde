@@ -15,6 +15,22 @@ All notable changes to Horde are documented here. The format follows
   Chrome, Edge and other Chromium browsers (Android too) the rim bends
   whatever is behind it like the edge of a lens, more strongly on a phone;
   Safari, iPhone browsers and Firefox show frosted glass. Off by default.
+- **Opening a video grows its card's picture into the player**, and the rest
+  of the page crossfades (a plain switch under reduced motion).
+- **Ambient light** (Settings → Playback, off by default): in theater mode
+  the picture's own colors light the page around the player.
+- **Spotlight**, a new Hover motion: a soft light follows the mouse around a
+  card's edge.
+- **Downloads show their progress from any page**: a ring around the
+  Download link and tab, and a light moving along a download's bar while it
+  is merging or its size is unknown, so it no longer looks stuck.
+- **Counts roll to their new value**: the Download and Import badges,
+  countdowns and the History stats when the period changes (uses NumberFlow).
+- **A picked theme spreads as a circle from where it was clicked.**
+- **Ask replies fade in as they stream** instead of jumping in bursts.
+- **Sideways rows fade at the edge with more to scroll to** (category chips,
+  Continue watching), and the phone app's tab bar blurs the page more the
+  lower it is, as on iOS.
 
 ### Changed
 
