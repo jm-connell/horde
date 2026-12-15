@@ -359,6 +359,14 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   device; live states (looking, backing off) are an unclosable muted line.
   When new picks are ready, **Show new picks** is a centred accent pill
   above the grid, the view's one primary action.
+- **Sideways rows.** A row that scrolls sideways (the category chips,
+  Continue watching) fades its content out over the last 28px of each side
+  that has more to scroll to, so a phone, which may not show the arrow
+  buttons, still shows there is more (`.scroll-fade`, a `mask-image`
+  gradient whose sides ease in and out over 200ms). A side at its end stays
+  sharp, and a row that fits has no mask: the mask makes the row a backdrop
+  root, so while it overflows the frosted chips and cards in it show a
+  background image or animation through their tint unblurred.
 - **Search placeholder card.** Holds a late result's place in a grid (YouTube
   in mixed search results) so nothing moves when it lands: the video card's
   frame, a thumbnail of `accent/15` fading into `ink-800`/`ink-900` with a

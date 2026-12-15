@@ -177,6 +177,42 @@ body::-webkit-scrollbar,
   background: rgb(var(--accent) / 0.7);
 }
 
+/* A row that scrolls sideways fades its content out over the last 28px on
+   each side that has more to scroll to (data-fade-left / data-fade-right,
+   from its scroll position), so a phone, where the arrow buttons may not
+   show, still shows there is more. A mask makes the row the backdrop root
+   of the frosted chips and cards in it (their blur then sees nothing behind
+   them), so a row that fits has no mask at all. The widths are registered
+   so a fade eases in and out. */
+@property --scroll-fade-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --scroll-fade-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.scroll-fade:is([data-fade-left], [data-fade-right]) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--scroll-fade-left),
+    #000 calc(100% - var(--scroll-fade-right)),
+    transparent
+  );
+  transition:
+    --scroll-fade-left 200ms var(--ease-fluid),
+    --scroll-fade-right 200ms var(--ease-fluid);
+}
+.scroll-fade[data-fade-left] {
+  --scroll-fade-left: 28px;
+}
+.scroll-fade[data-fade-right] {
+  --scroll-fade-right: 28px;
+}
+
 /* Native <select> arrows sit on the GTK box edge; draw our own inset chevron. */
 select.ui-select-chevron {
   -webkit-appearance: none;

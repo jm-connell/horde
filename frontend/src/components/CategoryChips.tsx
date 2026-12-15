@@ -81,7 +81,9 @@ export default function CategoryChips({
         )}
         <div
           ref={scrollRef}
-          className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden"
+          data-fade-left={canScrollLeft || undefined}
+          data-fade-right={canScrollRight || undefined}
+          className="scroll-fade flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden"
         >
           <button
             type="button"

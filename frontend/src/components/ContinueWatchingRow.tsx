@@ -158,7 +158,9 @@ export default function ContinueWatchingRow({
 
         <div
           ref={scrollRef}
-          className="overflow-x-auto scroll-smooth px-1 py-2 scrollbar-none sm:py-3 [&::-webkit-scrollbar]:hidden"
+          data-fade-left={canScrollLeft || undefined}
+          data-fade-right={canScrollRight || undefined}
+          className="scroll-fade overflow-x-auto scroll-smooth px-1 py-2 scrollbar-none sm:py-3 [&::-webkit-scrollbar]:hidden"
         >
           <div className="flex gap-4">
             {started.map(({ video: v, stream: e }) =>
