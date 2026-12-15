@@ -1,6 +1,7 @@
 import { devices, type CDPSession, type Page } from "@playwright/test";
 import {
   expect,
+  morphDone,
   queuedJobId,
   streamQueueEvents,
   test,
@@ -74,6 +75,8 @@ async function openFirstVideo(page: Page) {
   await launch(page, "/");
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\//);
+  // Touches during the card's grow-into-the-player transition are dropped.
+  await morphDone(page);
 }
 
 test("a swipe from the left edge goes back", async ({ page }) => {
