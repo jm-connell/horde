@@ -207,7 +207,17 @@ the player first with metadata and a related-videos sidebar beside it on wide
 screens and below it on narrow ones. Spacing is a 4px rhythm, mostly 8px
 (`gap-2`) inside components and 12–16px between them; panels pad 16–20px.
 
-Theater mode widens the player to the viewport. Under it, "More like this"
+Theater mode widens the player to the viewport. With **Ambient light** on
+(Settings → Playback, off by default) the picture lights the room: a 16×9
+copy of the current frame, stretched full bleed from 64px above the player
+to 64px below it, blurred 56px and at 50% opacity, sits behind the page
+(`-z-10` in the page shell, so text and panels stay over it; `AmbientLight`).
+It is the one glow allowed, because it is the content's own light, not
+decoration. It follows a playing video every 1.5s and after a seek, each new
+light fading in over the last in 1.2s (linear, a fade only, so it stays under
+reduced motion); paused, the last light stays. Never on phones, on a light
+page (`--ink-950` that dark text reads better on), under reduced
+transparency, in picture-in-picture or in a hidden tab. Under it, "More like this"
 is one grid of four cards to a row: the comments take the first three columns,
 so the cards fill the fourth for as far down as the comments reach (the last
 may reach half its height past them), then all four under them, every card the
@@ -606,7 +616,8 @@ stats when the period changes) rolls its digits to the new value
 (`components/RollingNumber.tsx`, NumberFlow): 300ms on `ease-fluid`, still on
 first render and under reduced motion, read by screen readers as the plain
 number. Never on progress percentages, sizes or anything that updates several
-times a second.
+times a second. The theater player's ambient light crossfades slowly (1.2s,
+linear) because it follows the picture, not the user.
 
 ## Do's and Don'ts
 
@@ -622,7 +633,8 @@ times a second.
 
 **Don't**
 - Hard-code hex colors, Tailwind palette grays for surfaces, or a second accent.
-- Add shadows to in-flow surfaces, gradient text, or decorative glow.
+- Add shadows to in-flow surfaces, gradient text, or decorative glow (the
+  theater player's ambient light is the picture's own light, not decoration).
 - Animate `width`, `height`, `top` or `left` on anything that repeats or runs
   during playback.
 - Animate keyboard-initiated actions or anything users trigger many times a

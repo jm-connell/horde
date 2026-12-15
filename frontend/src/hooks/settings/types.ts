@@ -259,6 +259,11 @@ export interface Settings {
    * the series, even if it is not downloaded, otherwise a related video.
    */
   autoplayRelated: boolean;
+  /**
+   * Theater mode lights the page around the player with the picture's own
+   * colors (a blurred, faint, slowly updated copy of the frame behind it).
+   */
+  ambientLight: boolean;
   /** Single-character player shortcuts (WCAG 2.1.4: must be switchable off). */
   playerShortcuts: boolean;
   /** Rebound shortcuts; actions not listed keep their default keys. */

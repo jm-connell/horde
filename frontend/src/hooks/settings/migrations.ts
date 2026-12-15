@@ -534,6 +534,7 @@ export function normalizeSettings(
       DEFAULTS.previewOnHover
     ),
     previewMuted: normalizeBool(parsed.previewMuted, DEFAULTS.previewMuted),
+    ambientLight: normalizeBool(parsed.ambientLight, DEFAULTS.ambientLight),
     downloadVideoCodec: normalizeDownloadVideoCodec(parsed.downloadVideoCodec),
     defaultDownloadPreset: (PRESET_ORDER as readonly unknown[]).includes(
       parsed.defaultDownloadPreset

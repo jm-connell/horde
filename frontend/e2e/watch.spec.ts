@@ -1,4 +1,10 @@
-import { expect, hasDesktopPlayerChrome, test, videoCard } from "./fixtures";
+import {
+  expect,
+  hasDesktopPlayerChrome,
+  openNav,
+  test,
+  videoCard,
+} from "./fixtures";
 
 test("watch page shows metadata, chapters, and player controls", async ({
   page,
@@ -261,6 +267,74 @@ test("theater mode keeps the nav brand off the window edge", async ({
   const row = page.locator('[data-horde="nav"] > div').first();
   await expect(row).toHaveCSS("padding-left", "24px");
   await expect(row).toHaveCSS("padding-right", "24px");
+});
+
+test("ambient light glows around the theater player only when it is on", async ({
+  page,
+}) => {
+  test.skip(!hasDesktopPlayerChrome(page), "theater is desktop only");
+  await page.goto("/");
+  await videoCard(page, "Aurora Drift").first().click();
+  await expect(page).toHaveURL(/\/watch\//);
+  const watchUrl = page.url();
+  await page.locator("video").first().hover();
+  await page.getByRole("button", { name: "Theater", exact: true }).click();
+  const light = page.locator("[data-horde='ambient-light']");
+  // Off by default, even once there is a frame to light the page with.
+  await expect
+    .poll(() =>
+      page
+        .locator("video")
+        .first()
+        .evaluate((v) => (v as HTMLVideoElement).readyState)
+    )
+    .toBeGreaterThanOrEqual(2);
+  await expect(light).toHaveCount(0);
+
+  await page.goto("/settings?tab=playback");
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/api/settings") && r.request().method() === "PATCH"
+  );
+  await page.getByRole("switch", { name: /Ambient light/ }).click();
+  await saved;
+  await page.goto(watchUrl);
+  // Theater stuck; the light is lit with the picture's colors (the seeded
+  // clip is a dark blue).
+  await expect(light).toHaveAttribute("data-lit", "");
+  const sampled = () =>
+    light.evaluate((root) =>
+      Array.from(root.querySelectorAll("canvas")).some((c) => {
+        const px = c.getContext("2d")?.getImageData(8, 4, 1, 1).data;
+        return px != null && px[3] === 255 && px[2] > px[0];
+      })
+    );
+  await expect.poll(sampled).toBe(true);
+  // It reaches past the player, under the page's text.
+  const lightBox = await light.boundingBox();
+  const playerBox = await page.locator("video").first().boundingBox();
+  expect(lightBox).not.toBeNull();
+  expect(playerBox).not.toBeNull();
+  expect(lightBox!.y + lightBox!.height).toBeGreaterThan(
+    playerBox!.y + playerBox!.height
+  );
+  await expect(light).toHaveCSS("z-index", "-10");
+
+  // Expanded from the mini player, the video moves into the page already
+  // loaded (no media event says so) and lights it all the same.
+  await openNav(page, "Home");
+  const mini = page.locator(".player-mini");
+  await expect(mini).toBeVisible();
+  await expect(light).toHaveCount(0);
+  await mini.hover();
+  await mini.getByRole("button", { name: "Expand" }).click();
+  await expect(page).toHaveURL(/\/watch\//);
+  await expect(light).toHaveAttribute("data-lit", "");
+  await expect.poll(sampled).toBe(true);
+
+  // The standard view has no light.
+  await page.locator("video").first().hover();
+  await page.getByRole("button", { name: "Theater", exact: true }).click();
+  await expect(light).toHaveCount(0);
 });
 
 test("the player stays just under the nav when the safe-area inset changes", async ({

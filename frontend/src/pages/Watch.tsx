@@ -303,6 +303,7 @@ export default function Watch() {
           source={source}
           isMobile={isMobile}
           isWide={isWide}
+          ambientLight={isWide && settings.ambientLight}
           channelParam={channelParam}
           streamDownload={streamDownload}
           onVideoUpdated={setVideo}
