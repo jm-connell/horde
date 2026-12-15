@@ -110,7 +110,7 @@ Written to localStorage always; synced to `app_settings.json` → `ui` as **snak
 | `customBackgroundTintOpacity` | `0.45` | number | 0–1 | UI blob |
 | `pauseBackgroundWhileWatching` | `false` | bool | | UI blob |
 | `navIndicator` | `"underline"` | string | `none` \| `liquid` \| `underline` \| `fade` \| `dot` \| `focus` | UI blob |
-| `hoverMotion` | `"subtle"` | string | `off` \| `subtle` \| `lift` \| `glow` | UI blob |
+| `hoverMotion` | `"subtle"` | string | `off` \| `subtle` \| `lift` \| `glow` \| `spotlight` | UI blob |
 | `translucentPanelStrength` | `0.5` | number | 0–1 (higher = more see-through) | UI blob |
 | `translucentPanelBlur` | `0.5` | number | 0–1 (higher = stronger frost) | UI blob |
 | `translucentPanelTintEnabled` | `false` | bool | | UI blob |

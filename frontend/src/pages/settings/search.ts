@@ -47,7 +47,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   },
   {
     tab: "appearance",
-    keywords: `interface motion navigation indicator nav liquid jelly underline fade dot focus glow lift hover motion cards controls translucent panels panel transparency blur frost glass tint legibility ${LOADING_STYLE_SEARCH_KEYWORDS}`,
+    keywords: `interface motion navigation indicator nav liquid jelly underline fade dot focus glow lift spotlight hover motion cards controls translucent panels panel transparency blur frost glass tint legibility ${LOADING_STYLE_SEARCH_KEYWORDS}`,
   },
   {
     tab: "appearance",

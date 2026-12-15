@@ -167,6 +167,52 @@ test("motion options apply and stick", async ({ page }) => {
   );
 });
 
+test("Spotlight lights the card under the mouse, and not under reduced motion", async ({
+  page,
+}) => {
+  await page.goto("/settings?tab=appearance");
+  const saved = waitForSettingsPatch(page, "hover_motion", "spotlight");
+  await page
+    .locator('[data-setting="hover-motion"]')
+    .getByRole("button", { name: "Spotlight" })
+    .click();
+  await saved;
+  await page.goto("/");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-hover-motion", "spotlight");
+
+  // Continue watching lands above the grid: hover once nothing moves.
+  await expect(
+    page.getByRole("heading", { name: "Continue watching" })
+  ).toBeVisible();
+  const card = videoCard(page, "Paper Kites");
+  // hover() also waits for the card to finish rising in.
+  await card.hover({ position: { x: 30, y: 10 } });
+  // The light sits where the mouse is, on this card only.
+  await expect
+    .poll(() =>
+      card.evaluate((el) =>
+        ["--x", "--y"].map((v) =>
+          Math.round(parseFloat(el.style.getPropertyValue(v)))
+        )
+      )
+    )
+    .toEqual([30, 10]);
+  const light = (title: string) =>
+    videoCard(page, title)
+      .evaluate((el) => getComputedStyle(el, "::after").opacity)
+      .then(Number);
+  await expect.poll(() => light("Paper Kites")).toBe(1);
+  expect(await light("Cedar Notes")).toBe(0);
+
+  // Reduced motion turns hover motion off: no light at all.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(html).toHaveAttribute("data-hover-motion", "off");
+  expect(
+    await card.evaluate((el) => getComputedStyle(el, "::after").content)
+  ).toBe("none");
+});
+
 test("Liquid glass puts the menus on glass, and sticks", async ({ page }) => {
   await page.goto("/settings?tab=appearance");
   const saved = page.waitForResponse(

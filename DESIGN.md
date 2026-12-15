@@ -258,7 +258,11 @@ default), panels and cards become translucent with a backdrop blur over the
 optional animated background, so layering reads as glass rather than shadow.
 Shadows appear only on floating layers (menus, dialogs, the mini player and
 docked queue: `shadow-lg` to `shadow-2xl`) and as a response to hover when the
-user's hover motion setting asks for it (lift shadow or accent glow).
+user's hover motion setting asks for it (lift shadow or accent glow). Spotlight
+is light rather than lift: a soft accent radial (full accent at the mouse,
+fading through `accent/25`) lights only the hovered card's 1px edge where the
+mouse is, never its fill or thumbnail, and stands in for the card's own accent
+hover ring.
 
 **Liquid glass** (Settings → Appearance → Panels, off by default) turns the
 floating layers into glass: the top bar and phone menu, the tab bar, menus,
@@ -570,7 +574,10 @@ routine UI over 300ms. Progress is linear. Animate `transform` and `opacity`;
 new list items enter with `@starting-style` (Tailwind `starting:`). Modals fade
 and scale in from 0.97 (`components/dialogMotion.ts`) and close instantly;
 sheets, toasts and the bulk bar slide in from the edge they sit on. Hover motion
-only applies under `(hover: hover) and (pointer: fine)`. Under reduced motion,
+only applies under `(hover: hover) and (pointer: fine)`; Spotlight's light
+follows the mouse through one document `pointermove` listener that sets
+`--x` / `--y` on the hovered `.ui-card` (`spotlight.ts`) and fades in over
+200ms. Under reduced motion,
 fades stay and movement goes. Loading marks show exactly when the page is
 busiest, so they move only by `transform` and `opacity` where practical (those run off the
 main thread and keep their pace), and under reduced motion hold still and

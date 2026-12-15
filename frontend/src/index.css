@@ -1328,18 +1328,24 @@ html[data-translucent-panels="on"][data-panel-legibility="on"]
 html[data-hover-motion="subtle"] .ui-card,
 html[data-hover-motion="lift"] .ui-card,
 html[data-hover-motion="glow"] .ui-card,
+html[data-hover-motion="spotlight"] .ui-card,
 html[data-hover-motion="subtle"] .ui-interactive,
 html[data-hover-motion="lift"] .ui-interactive,
 html[data-hover-motion="glow"] .ui-interactive,
+html[data-hover-motion="spotlight"] .ui-interactive,
 html[data-hover-motion="subtle"] button:not(:disabled),
 html[data-hover-motion="lift"] button:not(:disabled),
 html[data-hover-motion="glow"] button:not(:disabled),
+html[data-hover-motion="spotlight"] button:not(:disabled),
 html[data-hover-motion="subtle"] select,
 html[data-hover-motion="lift"] select,
 html[data-hover-motion="glow"] select,
+html[data-hover-motion="spotlight"] select,
 html[data-hover-motion="subtle"] input:not([type="range"]):not([type="color"]),
 html[data-hover-motion="lift"] input:not([type="range"]):not([type="color"]),
-html[data-hover-motion="glow"] input:not([type="range"]):not([type="color"]) {
+html[data-hover-motion="glow"] input:not([type="range"]):not([type="color"]),
+html[data-hover-motion="spotlight"]
+  input:not([type="range"]):not([type="color"]) {
   transition:
     transform 200ms var(--ease-fluid),
     box-shadow 200ms var(--ease-fluid),
@@ -1374,6 +1380,12 @@ html[data-hover-motion="glow"] input:not([type="range"]):not([type="color"]) {
   html[data-hover-motion="subtle"] .ui-interactive:hover,
   html[data-hover-motion="subtle"] select:hover,
   html[data-hover-motion="subtle"]
+    input:not([type="range"]):not([type="color"]):hover,
+  html[data-hover-motion="spotlight"]
+    button:not(:disabled):not(.ui-nav-icon):not(.ui-player-chrome):hover,
+  html[data-hover-motion="spotlight"] .ui-interactive:hover,
+  html[data-hover-motion="spotlight"] select:hover,
+  html[data-hover-motion="spotlight"]
     input:not([type="range"]):not([type="color"]):hover {
     filter: brightness(1.06);
   }
@@ -1396,6 +1408,49 @@ html[data-hover-motion="glow"] input:not([type="range"]):not([type="color"]) {
     box-shadow:
       0 0 0 1px rgb(var(--accent) / 0.25),
       0 0 16px rgb(var(--accent) / 0.12);
+  }
+}
+
+/* Spotlight: a soft accent light follows the mouse round the hovered card's
+   edge (spotlight.ts sets --x / --y on the card). It is drawn on a 1px frame
+   masked out of a layer over the card, so it lights the edge and never the
+   fill or thumbnail. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-hover-motion="spotlight"] .ui-card {
+    position: relative;
+    isolation: isolate;
+  }
+
+  html[data-hover-motion="spotlight"] .ui-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    padding: 1px;
+    border-radius: inherit;
+    background: radial-gradient(
+      200px circle at var(--x, 50%) var(--y, 50%),
+      rgb(var(--accent)) 12%,
+      rgb(var(--accent) / 0.25) 55%,
+      transparent
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    opacity: 0;
+    transition: opacity 200ms var(--ease-fluid);
+    pointer-events: none;
+  }
+
+  html[data-hover-motion="spotlight"] .ui-card:hover::after {
+    opacity: 1;
+  }
+
+  /* The light is the hover state here: a video card's own accent ring on
+     hover would drown it (a selected card keeps its ring). */
+  html[data-hover-motion="spotlight"]
+    .ui-card:is(.hover\:ring-accent\/60, .sm\:hover\:ring-accent\/60):hover {
+    --tw-ring-color: var(--color-ink-700);
   }
 }
 
@@ -1468,6 +1523,10 @@ html[data-button-press="on"] .ui-panel-toggle:active .ui-panel-toggle-press {
     transform: none;
     filter: none;
     box-shadow: none;
+  }
+
+  html[data-hover-motion="spotlight"] .ui-card.video-card--feed::after {
+    content: none;
   }
 
   html[data-button-press="on"] a.ui-card.video-card--feed:active {

@@ -84,7 +84,13 @@ const VALID_FLOWING_PRESETS = new Set<string>([
   "mono",
 ]);
 
-const VALID_HOVER_MOTION = new Set<string>(["off", "subtle", "lift", "glow"]);
+const VALID_HOVER_MOTION = new Set<string>([
+  "off",
+  "subtle",
+  "lift",
+  "glow",
+  "spotlight",
+]);
 const VALID_NAV_INDICATOR = new Set<string>([
   "none",
   "liquid",

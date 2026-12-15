@@ -55,8 +55,8 @@
      "about": "How the current page is marked in the top bar", "keywords": "nav underline liquid dot focus",
      "options": [{"value": "none", "label": "None"}, {"value": "liquid", "label": "Liquid"}, {"value": "underline", "label": "Underline"}, {"value": "fade", "label": "Fade"}, {"value": "dot", "label": "Dot"}, {"value": "focus", "label": "Focus"}]},
     {"id": "hover-motion", "label": "Hover motion", "tab": "appearance", "chat": "change", "scope": "personal", "key": "hoverMotion", "type": "enum",
-     "about": "How cards and controls react when the pointer is over them", "keywords": "animation lift glow",
-     "options": [{"value": "off", "label": "Off"}, {"value": "subtle", "label": "Subtle"}, {"value": "lift", "label": "Lift"}, {"value": "glow", "label": "Glow"}]},
+     "about": "How cards and controls react when the pointer is over them", "keywords": "animation lift glow spotlight",
+     "options": [{"value": "off", "label": "Off"}, {"value": "subtle", "label": "Subtle"}, {"value": "lift", "label": "Lift"}, {"value": "glow", "label": "Glow"}, {"value": "spotlight", "label": "Spotlight"}]},
     {"id": "loading-style", "label": "Loading animation", "tab": "appearance", "chat": "change", "scope": "personal", "key": "loadingStyle", "type": "enum",
      "about": "The animation shown while something loads", "keywords": "spinner loader",
      "options": [

@@ -69,7 +69,7 @@ export type BackgroundEffect =
 
 export type FlowingGradientPreset = "theme" | "rgb" | "cool" | "warm" | "mono";
 
-export type HoverMotion = "off" | "subtle" | "lift" | "glow";
+export type HoverMotion = "off" | "subtle" | "lift" | "glow" | "spotlight";
 export type NavIndicator =
   "none" | "liquid" | "underline" | "fade" | "dot" | "focus";
 /** Extra per-background slider values, keyed by effect then slider. */
