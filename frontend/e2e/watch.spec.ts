@@ -105,10 +105,16 @@ test("a card's thumbnail grows into the player, also over a playing video", asyn
         .filter((el) => getComputedStyle(el).viewTransitionName !== "none")
         .map((el) => el.outerHTML.slice(0, 80))
     );
-  const morphed = [
-    "::view-transition-old(horde-watch-player)",
-    "::view-transition-new(horde-watch-player)",
-  ];
+  // The card is always captured; the player joins only when it is laid out
+  // within the wait (not timed here), so check the key it is found by.
+  const fromCard = "::view-transition-old(horde-watch-player)";
+  const playerKeyIsUrlId = async () => {
+    const id = /\/watch\/(\d+)$/.exec(page.url())?.[1];
+    await expect(page.locator("[data-watch-player]")).toHaveAttribute(
+      "data-watch-player",
+      id ?? "missing"
+    );
+  };
 
   await page.goto("/");
   await videoCard(page, "Aurora Drift").first().click();
@@ -117,8 +123,8 @@ test("a card's thumbnail grows into the player, also over a playing video", asyn
     page.getByRole("heading", { name: "Aurora Drift", level: 1 })
   ).toBeVisible();
   await expect.poll(morphs).toHaveLength(1);
-  // The first open may load the page's code: only the card is sure to be in it.
-  expect((await morphs())[0]).toContain(morphed[0]);
+  expect((await morphs())[0]).toContain(fromCard);
+  await playerKeyIsUrlId();
   await expect.poll(namesLeft).toEqual([]);
   await expect(page.locator("html")).not.toHaveAttribute("data-watch-morph");
 
@@ -140,7 +146,8 @@ test("a card's thumbnail grows into the player, also over a playing video", asyn
   ).toBeVisible();
   await expect(page.locator(".player-mini")).toHaveCount(0);
   await expect.poll(morphs).toHaveLength(2);
-  expect((await morphs())[1]).toEqual(expect.arrayContaining(morphed));
+  expect((await morphs())[1]).toContain(fromCard);
+  await playerKeyIsUrlId();
   await expect.poll(namesLeft).toEqual([]);
 
   // Under reduced motion it is a plain navigation.

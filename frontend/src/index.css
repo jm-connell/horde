@@ -921,6 +921,12 @@ html[data-watch-morph]::view-transition-new(root) {
 [data-watch-morph-from] .absolute:not([data-horde="card-preview"]) {
   visibility: hidden;
 }
+/* And at rest: a feed card's hover zoom and dimming stay behind too. */
+[data-watch-morph-from] * {
+  filter: none;
+  scale: none;
+  transition: none;
+}
 
 /* Cards rise and fade in as they mount, a few at a time, so a grid settles in
    instead of popping. Only the first 12 are staggered; later cards (such as

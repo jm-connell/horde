@@ -1,6 +1,8 @@
 import { useCallback, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { usePlaybackSession } from "../context/PlaybackContext";
+import { useIsMobile } from "../hooks/useIsMobile";
 import { watchKey } from "../utils/watchHref";
 
 /**
@@ -10,8 +12,8 @@ import { watchKey } from "../utils/watchHref";
  *
  * The name goes on the clicked thumbnail for the old page and on the player
  * for the new one, only for this navigation, so no two elements ever share
- * it. Where view transitions are missing, under reduced motion, and for a
- * keyboard or modified click, the link navigates as usual.
+ * it. Where view transitions are missing, under reduced motion, in fit
+ * window, and for a keyboard or modified click, the link navigates as usual.
  */
 const NAME = "horde-watch-player";
 /** At most this long the old page stays on screen while the player loads. */
@@ -76,6 +78,10 @@ function morphInto(thumb: HTMLElement, key: string, go: () => void) {
  */
 export function useWatchMorph() {
   const navigate = useNavigate();
+  const { mode } = usePlaybackSession();
+  const isMobile = useIsMobile();
+  // Fit window keeps the player over the whole window, outside the page.
+  const windowed = mode === "windowed" && !isMobile;
   return useCallback(
     (e: MouseEvent<HTMLAnchorElement>) => {
       const href = e.currentTarget.getAttribute("href");
@@ -83,10 +89,10 @@ export function useWatchMorph() {
       const thumb = e.currentTarget.querySelector<HTMLElement>(
         "[data-preview-frame]"
       );
-      if (!href || key == null || !thumb || !canMorph(e)) return;
+      if (!href || key == null || !thumb || windowed || !canMorph(e)) return;
       e.preventDefault();
       morphInto(thumb, key, () => navigate(href));
     },
-    [navigate]
+    [navigate, windowed]
   );
 }
