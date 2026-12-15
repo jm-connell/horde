@@ -53,6 +53,19 @@ export function canChangeJobQuality(
   );
 }
 
+/**
+ * The bar's fill cannot show the work going on: a post-download step
+ * (merging, remuxing, transcoding...) or a download of unknown size. A light
+ * then moves along the bar so it does not look stuck.
+ */
+export function showsWorkingSheen(
+  status: string,
+  totalBytes?: number | null
+): boolean {
+  if (status === "processing") return true;
+  return status === "downloading" && !totalBytes;
+}
+
 /** Drop optional action-row chips until the row fits, in this order. */
 export const ACTION_COLLAPSE_ORDER = [
   "done",

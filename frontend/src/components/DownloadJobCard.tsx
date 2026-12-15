@@ -53,6 +53,7 @@ import {
   canRedownloadRemovedJob,
   heldReasonFor,
   isLibraryVideoGone,
+  showsWorkingSheen,
 } from "./downloadJobCardState";
 
 import { getItem, setItem } from "../storage";
@@ -110,6 +111,7 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
     status === "downloading" ? downloaded : undefined,
     liveTotal
   );
+  const sheen = showsWorkingSheen(status, liveTotal);
   const completed = status === "completed";
   const failed = status === "error";
   const cancelled = status === "cancelled";
@@ -624,11 +626,27 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
 
           <div className="min-w-0 flex-1">
             {!completed && !failed && !cancelled && (
-              <div className="mb-4 h-2.5 w-full overflow-hidden rounded-full bg-ink-700">
+              <div className="relative mb-4 h-2.5 w-full overflow-hidden rounded-full bg-ink-700">
                 <div
                   className="h-full w-full rounded-full bg-accent transition-transform duration-300 ease-linear"
                   style={{ transform: `translateX(${percent - 100}%)` }}
                 />
+                {sheen && (
+                  // Along the fill; along the empty track while this step
+                  // has no percentage yet (merging, an unknown size).
+                  <span
+                    aria-hidden
+                    data-horde="download-sheen"
+                    className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden rounded-full"
+                    style={{ width: `${percent || 100}%` }}
+                  >
+                    <span
+                      className={`absolute inset-0 animate-[horde-search-sheen_1.8s_ease-in-out_infinite] bg-gradient-to-r from-transparent from-25% to-transparent to-75% motion-reduce:animate-none ${
+                        percent ? "via-white/45" : "via-accent/50"
+                      }`}
+                    />
+                  </span>
+                )}
               </div>
             )}
 

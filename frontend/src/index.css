@@ -1503,7 +1503,8 @@ html[data-button-press="on"] .ui-panel-toggle:active .ui-panel-toggle-press {
   }
 }
 
-/* A YouTube result's place while it is still being searched for. */
+/* A light crossing a YouTube result's place while it is still being searched
+   for, and a download's bar while its fill cannot show the work. */
 @keyframes horde-search-sheen {
   from {
     transform: translateX(-100%);

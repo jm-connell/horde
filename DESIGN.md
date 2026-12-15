@@ -547,7 +547,11 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   **Revert**; the countdown and Escape still revert CSS that hides it.
 - **Progress.** Full-width fill moved with `translateX`, linear, on an `ink-700`
   or `ink-800` track; accent for downloads, sky for background jobs, red on
-  failure.
+  failure. While a download's fill cannot show the work (a post-download step
+  such as merging, or a download of unknown size), a soft light sweeps along
+  the filled part on the `horde-search-sheen` keyframe (transform only, 1.8s):
+  white over the fill, or accent along the empty track while the step has no
+  percentage yet. Under reduced motion it holds still.
 
 ### Motion
 One curve, `ease-fluid` (`cubic-bezier(0.22, 1, 0.36, 1)`, a strong ease-out),

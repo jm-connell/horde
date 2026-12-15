@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, queuedJobId, streamQueueEvents, test } from "./fixtures";
 
 test("download form previews a link and switches destination", async ({
   page,
@@ -72,6 +72,29 @@ test("queue shows active, failed, and finished jobs and can pause", async ({
   await expect(page.getByText("Bot check", { exact: true })).toBeVisible();
   await expect(page.getByText("Finished kiln tour")).toBeVisible();
   await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
+});
+
+test("a light moves along the bar only while its fill cannot show the work", async ({
+  page,
+}) => {
+  const id = await queuedJobId(page);
+  let frame: object = {
+    job_id: id,
+    status: "downloading",
+    progress: 40,
+    downloaded_bytes: 400,
+    total_bytes: 1000,
+  };
+  await streamQueueEvents(page, () => [frame]);
+  await page.goto("/download");
+  const sheen = page.locator("[data-horde='download-sheen']");
+  await expect(page.getByText("40%", { exact: true })).toBeVisible();
+  await expect(sheen).toHaveCount(0);
+
+  // Merging reports no percentage: the bar would sit still.
+  frame = { job_id: id, status: "processing", stage: "merging", progress: 0 };
+  await expect(page.getByText("Merging…", { exact: true })).toBeVisible();
+  await expect(sheen).toHaveCount(1);
 });
 
 test("a download waiting for disk space says why, with a link to the limit", async ({

@@ -7,6 +7,7 @@ import {
   collapseOverflowKeys,
   heldReasonFor,
   isLibraryVideoGone,
+  showsWorkingSheen,
 } from "./downloadJobCardState";
 
 describe("isLibraryVideoGone", () => {
@@ -138,5 +139,24 @@ describe("heldReasonFor", () => {
     expect(heldReasonFor("downloading", false, "Stale", "Stale")).toBeNull();
     expect(heldReasonFor("queued", true, "Reason", "Reason")).toBeNull();
     expect(heldReasonFor("queued", false, undefined, null)).toBeNull();
+  });
+});
+
+describe("showsWorkingSheen", () => {
+  it("runs while a download is post-processing", () => {
+    expect(showsWorkingSheen("processing")).toBe(true);
+    expect(showsWorkingSheen("processing", 1_000)).toBe(true);
+  });
+
+  it("runs while a download's size is unknown", () => {
+    expect(showsWorkingSheen("downloading")).toBe(true);
+    expect(showsWorkingSheen("downloading", 0)).toBe(true);
+  });
+
+  it("stays off when the bar's fill tells the story, or nothing runs", () => {
+    expect(showsWorkingSheen("downloading", 1_000)).toBe(false);
+    for (const status of ["queued", "completed", "error", "cancelled"]) {
+      expect(showsWorkingSheen(status)).toBe(false);
+    }
   });
 });
