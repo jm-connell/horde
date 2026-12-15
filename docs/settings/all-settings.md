@@ -117,6 +117,7 @@ Written to localStorage always; synced to `app_settings.json` → `ui` as **snak
 | `translucentPanelTint` | `"#ffffff"` | string | Hex | UI blob |
 | `translucentPanelTintStrength` | `0.35` | number | 0–1 | UI blob |
 | `translucentPanelLegibility` | `true` | bool | | UI blob |
+| `liquidGlass` | `false` | bool | Floating bars, menus, toasts and dialogs as glass (bends the backdrop in Chromium, frosted elsewhere) | UI blob |
 | `loadingStyle` | `"dots"` | string | `spinner` \| `orbit` \| `helix` \| `infinity` \| `sweep` \| `spokes` \| `dots` \| `pulse` \| `wave` \| `cube` \| `spiral` \| `swarm` \| `leapfrog` | UI blob |
 | `fontSize` | `"medium"` | string | Interface size: `small` \| `medium` \| `large` \| `xl` | UI blob |
 | `textSize` | `"medium"` | string | Text size alone: `small` \| `medium` \| `large` \| `xl` | UI blob |

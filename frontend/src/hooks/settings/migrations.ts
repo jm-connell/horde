@@ -501,6 +501,7 @@ export function normalizeSettings(
       parsed.translucentPanelLegibility,
       DEFAULTS.translucentPanelLegibility
     ),
+    liquidGlass: normalizeBool(parsed.liquidGlass, DEFAULTS.liquidGlass),
     fontSize: normalizeFontSize(
       parsed.fontSize,
       (parsed as { uiScale?: unknown }).uiScale

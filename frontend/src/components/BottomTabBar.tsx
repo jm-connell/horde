@@ -10,6 +10,7 @@ import { useSettings } from "../hooks/useSettings";
 import { isTextEntryTarget } from "../utils/keyboardTarget";
 import { TAB_BAR_ICONS, TAB_BAR_LABELS, type TabBarItem } from "../tabBar";
 import { HELP_PANEL_ID } from "./helpChat";
+import LiquidGlass from "./LiquidGlass";
 import { isLinkActive, useNavLinks } from "./navLinks";
 
 /** Fields that use a picker or file chooser instead of the keyboard. */
@@ -44,7 +45,8 @@ const BAR_RETURN_MS = 300;
  * Tapping the current tab scrolls back to the top; Search opens the header's
  * search box and Ask its chat panel; the island slides away while
  * the keyboard is up. It follows the panel transparency settings (not
- * the legibility boost: it holds icons, not text to read).
+ * the legibility boost: it holds icons, not text to read), or is clear
+ * liquid glass when that is on.
  */
 export default function BottomTabBar() {
   const installed = useInstalledApp();
@@ -221,10 +223,11 @@ export default function BottomTabBar() {
         }`}
       >
         <div
-          className={`ui-panel flex max-w-[calc(100vw-1.5rem)] items-center gap-1 rounded-full border border-ink-700/70 bg-ink-900/95 p-1.5 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur-md ${
+          className={`ui-panel ui-glass-host relative flex max-w-[calc(100vw-1.5rem)] items-center gap-1 rounded-full border border-ink-700/70 bg-ink-900/95 p-1.5 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur-md ${
             typing ? "" : "pointer-events-auto"
           }`}
         >
+          <LiquidGlass />
           {(usable.length > 0 ? usable : (["home"] as const)).map(renderTab)}
         </div>
       </nav>

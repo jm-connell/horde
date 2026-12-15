@@ -326,6 +326,53 @@ test("Settings chooses the tabs and their order", async ({ page }) => {
   ]);
 });
 
+test("Liquid glass turns the floating bars into glass that bends", async ({
+  page,
+}) => {
+  await launch(page, "/settings?tab=appearance");
+  const tabs = page.getByRole("navigation", { name: "Tabs" });
+  const island = tabs.locator(".ui-glass-host");
+  await expect(page.locator(".liquid-glass")).toHaveCount(0);
+  await page.getByRole("switch", { name: /Liquid glass/ }).click();
+  const glass = island.locator(".liquid-glass");
+  // Chromium bends the backdrop through the bar's own displacement map; the
+  // bar gives up its own fill to the glass layer behind its tabs.
+  await expect(glass).toHaveAttribute("data-refract", "");
+  await expect(glass).toHaveCSS("backdrop-filter", /^url\("#liquid-glass-/);
+  await expect(island).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // The top bar too, as the darker glass that text sits on.
+  await expect(
+    page.locator("header[data-horde='nav'] > .liquid-glass-legible")
+  ).toHaveAttribute("data-refract", "");
+  const filterId = await glass.locator("filter").getAttribute("id");
+  // A wider bar (another tab's label open) gets a map of its own size.
+  await tabs.getByRole("link", { name: "Download" }).click();
+  await expect(glass.locator("filter")).not.toHaveId(filterId!);
+  await expect(tabs.locator("a, button")).toHaveText([
+    /Home/,
+    /Search/,
+    /Download/,
+    /Ask/,
+  ]);
+});
+
+test("Liquid glass is frosted where the backdrop cannot bend", async ({
+  page,
+}) => {
+  // Safari, every iPhone browser and Firefox: no userAgentData.
+  await page.addInitScript(() => {
+    delete (Navigator.prototype as { userAgentData?: unknown }).userAgentData;
+  });
+  await launch(page, "/settings?tab=appearance");
+  await page.getByRole("switch", { name: /Liquid glass/ }).click();
+  const glass = page
+    .getByRole("navigation", { name: "Tabs" })
+    .locator(".liquid-glass");
+  await expect(glass).toHaveCSS("backdrop-filter", /^blur\(/);
+  await expect(glass).not.toHaveAttribute("data-refract");
+  await expect(glass.locator("filter")).toHaveCount(0);
+});
+
 test("the tab bar steps aside for the keyboard", async ({ page }) => {
   await launch(page, "/");
   const tabs = page.getByRole("navigation", { name: "Tabs" });

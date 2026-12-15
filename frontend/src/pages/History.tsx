@@ -4,6 +4,7 @@ import ChannelFeedCard from "../components/ChannelFeedCard";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { CheckIcon } from "../components/icons";
 import LoadingIndicator from "../components/LoadingIndicator";
+import LiquidGlass from "../components/LiquidGlass";
 import VideoCard from "../components/VideoCard";
 import { useDownloads } from "../context/DownloadContext";
 import { useToast } from "../context/ToastContext";
@@ -381,9 +382,10 @@ export default function History() {
 
       {selecting && (
         <div
-          className="ui-panel ui-panel-legible fixed inset-x-0 bottom-0 z-40 border border-ink-700 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[opacity,translate] duration-200 ease-fluid starting:translate-y-full starting:opacity-0 motion-reduce:starting:translate-y-0"
+          className="ui-panel ui-panel-legible ui-glass-host fixed inset-x-0 bottom-0 z-40 border border-ink-700 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[opacity,translate] duration-200 ease-fluid starting:translate-y-full starting:opacity-0 motion-reduce:starting:translate-y-0"
           data-horde="history-bulk-bar"
         >
+          <LiquidGlass legible edges={["top"]} />
           <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-3">
             <span
               className="text-sm font-medium text-gray-300"

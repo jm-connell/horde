@@ -30,6 +30,7 @@ import {
   useConnectivity,
   useOfflineDownloads,
 } from "../offline/hooks";
+import LiquidGlass from "./LiquidGlass";
 import LiquidNav from "./LiquidNav";
 import NavAskButton from "./NavAskButton";
 import { isLinkActive, useNavLinks } from "./navLinks";
@@ -460,12 +461,13 @@ export default function TopNav() {
         data-horde="nav"
         data-nav-hidden={navHidden ? "true" : undefined}
         style={viewport?.keyboard ? { top: viewport.top } : undefined}
-        className={`ui-panel fixed inset-x-0 top-0 z-30 border-b border-ink-700 bg-ink-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm motion-reduce:transition-none ${
+        className={`ui-panel ui-glass-host fixed inset-x-0 top-0 z-30 border-b border-ink-700 bg-ink-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm motion-reduce:transition-none ${
           settings.translucentPanelLegibility ? "ui-panel-legible" : ""
         } ${
           useHamburger ? "transition-transform duration-200 ease-out" : ""
         } ${navHidden ? "pointer-events-none -translate-y-full" : "translate-y-0"}`}
       >
+        <LiquidGlass legible edges={["bottom"]} />
         <div
           ref={headerRowRef}
           className={`relative z-50 mx-auto flex items-center gap-2 py-1.5 transition-[max-width] duration-300 ease-out md:py-3 ${
@@ -693,10 +695,11 @@ export default function TopNav() {
             >
               <div
                 data-horde="nav-menu"
-                className={`ui-panel border-b border-ink-700 bg-ink-950 shadow-2xl ${
+                className={`ui-panel ui-glass-host relative border-b border-ink-700 bg-ink-950 shadow-2xl ${
                   settings.translucentPanelLegibility ? "ui-panel-legible" : ""
                 }`}
               >
+                <LiquidGlass legible edges={["bottom"]} />
                 <LiquidNav
                   className="mx-auto flex max-w-[1920px] flex-col gap-1 px-3 py-3 md:px-6"
                   dependency={location.pathname}

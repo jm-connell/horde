@@ -172,6 +172,8 @@ export interface Settings {
   translucentPanelTintStrength: number;
   /** Raise opacity on panels marked .ui-panel-legible / .ui-menu. */
   translucentPanelLegibility: boolean;
+  /** Floating bars, menus, toasts and dialogs as liquid glass. */
+  liquidGlass: boolean;
   loadingStyle: LoadingStyle;
   /**
    * Interface size: the rem root (documentElement font-size), so text,

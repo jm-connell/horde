@@ -112,6 +112,24 @@ test("motion options apply and stick", async ({ page }) => {
   );
 });
 
+test("Liquid glass puts the menus on glass, and sticks", async ({ page }) => {
+  await page.goto("/settings?tab=appearance");
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/api/settings") && r.request().method() === "PATCH"
+  );
+  await page.getByRole("switch", { name: /Liquid glass/ }).click();
+  await saved;
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-liquid-glass", "on");
+  await page.locator("header button[aria-haspopup='menu']").last().click();
+  const menu = page.getByRole("menu", { name: "Account" });
+  await expect(menu.locator(".liquid-glass-legible")).toHaveAttribute(
+    "data-refract",
+    ""
+  );
+  await expect(menu).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
 test("text size and card size change without the interface size", async ({
   page,
 }) => {

@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { button } from "./buttons";
 import { DIALOG_BACKDROP_ENTER, DIALOG_PANEL_ENTER } from "./dialogMotion";
+import LiquidGlass from "./LiquidGlass";
 
 export type ConfirmOptions = {
   title: string;
@@ -71,8 +72,9 @@ export default function ConfirmDialog({
         aria-labelledby={titleId}
         aria-describedby={hasBody ? bodyId : undefined}
         tabIndex={-1}
-        className={`ui-panel ui-panel-legible max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl bg-ink-900 p-5 shadow-xl outline-hidden ring-1 ring-ink-600 ${DIALOG_PANEL_ENTER}`}
+        className={`ui-panel ui-panel-legible ui-glass-host relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl bg-ink-900 p-5 shadow-xl outline-hidden ring-1 ring-ink-600 ${DIALOG_PANEL_ENTER}`}
       >
+        <LiquidGlass legible />
         <h2 id={titleId} className="text-base font-semibold text-gray-100">
           {title}
         </h2>

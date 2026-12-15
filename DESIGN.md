@@ -223,8 +223,9 @@ island (`BottomTabBar`): a centred `rounded-full` `.ui-panel` pill with an
 `ink-700` hairline and a soft drop shadow, sitting just above the home
 indicator (12px off the bottom without one). It follows the panel
 transparency, blur and tint but never takes `.ui-panel-legible`: it holds
-icons, not text. Tabs are 44px-tall capsules with 22px line icons (24px grid,
-1.9 stroke, round caps and joins); the current tab fills with `accent/15`
+icons, not text; with Liquid glass on it is clear glass (see Elevation &
+Depth). Tabs are 44px-tall capsules with 22px line icons (24px grid, 1.9
+stroke, round caps and joins); the current tab fills with `accent/15`
 and its label opens out beside the icon, the others are icon-only in
 `gray-300`. The user picks the tabs and their order (Settings → Appearance →
 Tab bar, `src/tabBar.ts`, at most 5). It slides down out of the way while
@@ -253,6 +254,26 @@ optional animated background, so layering reads as glass rather than shadow.
 Shadows appear only on floating layers (menus, dialogs, the mini player and
 docked queue: `shadow-lg` to `shadow-2xl`) and as a response to hover when the
 user's hover motion setting asks for it (lift shadow or accent glow).
+
+**Liquid glass** (Settings → Appearance → Panels, off by default) turns the
+floating layers into glass: the top bar and phone menu, the tab bar, menus,
+toasts, the selection bars, the confirmation dialog, the side panels (Ask,
+Tune), tooltips, the Recommended loading note, the skip notice in the player
+and the gesture marks. Content in the page flow is never glass. The glass is
+a layer behind the host's contents (`<LiquidGlass />` inside a `.ui-glass-host`,
+which gives up its own fill, ring and blur), so menus hanging out of a glass
+bar keep their own blur. It has an `ink-900/30` body under a faint white top
+sheen, a lit 1px rim (inset white highlights, brightest along the top) and a
+soft drop shadow, frosted with a 14px blur; the legible kind for text is
+`ink-900/62` with a 20px blur. In Chromium the rim also bends what is behind
+it like the edge of a lens: an SVG displacement map drawn for the layer's
+size and corner radius (`liquidGlass.ts`) is its `backdrop-filter`, with a
+1px blur (8px for text). The rim is 20px wide with a 48 bend on a phone, 14px
+and 30 on a computer; bars flush with the screen bend only on the side that
+faces the page. WebKit and Gecko drop a backdrop-filter that holds an SVG
+filter, so they keep the frost; reduced transparency makes the glass solid.
+A glass host never fades as a whole (below full opacity it is a backdrop root
+and the glass would see nothing): the gesture marks fade their icon instead.
 
 ### Named Rules
 **The Flat-At-Rest Rule.** Surfaces in the page flow carry no shadow at rest.

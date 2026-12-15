@@ -7,6 +7,15 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Liquid glass.** Settings → Appearance → Panels → Liquid glass turns the
+  top bar, the phone tab bar, menus, toasts, selection bars, dialogs, the Ask
+  panel, tooltips and the phone's gesture marks into glass with a lit rim. In
+  Chrome, Edge and other Chromium browsers (Android too) the rim bends
+  whatever is behind it like the edge of a lens, more strongly on a phone;
+  Safari, iPhone browsers and Firefox show frosted glass. Off by default.
+
 ### Changed
 
 - **Videos that aren't downloaded start sooner.** Opening one no longer waits
