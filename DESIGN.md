@@ -448,6 +448,15 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   search box is 128px, 192px from `xl`, so the links still fit beside both. Under the hamburger layout it is a
   chat icon beside the search icon, hidden while searching and in the
   installed app (its tab bar has Ask).
+- **Download progress ring.** While downloads run, a thin accent ring shows
+  their mean progress (a job past its download counts as done), so it can be
+  followed from any page: around the Download tab's icon in the installed
+  app's tab bar (32px, its count badge moved out onto the ring's edge), and
+  20px beside the Download link's label in the top bar and phone menu, before
+  its count. `AnimatedCircularProgressBar`, adapted from Magic UI: an accent
+  arc from 12 o'clock and an `accent/25` arc for the rest, with small gaps;
+  the fill is linear over 300ms and jumps under reduced motion. Nothing while
+  downloads only wait; it follows the download count setting.
 - **Recent searches.** Focusing the empty search box drops the account's
   recent searches under it on the `ui-menu` surface, right-aligned, at least
   256px wide: a muted uppercase "Recent searches" label, then 36px rows (a

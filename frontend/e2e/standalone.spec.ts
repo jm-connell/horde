@@ -1,5 +1,11 @@
 import { devices, type CDPSession, type Page } from "@playwright/test";
-import { expect, test, videoCard } from "./fixtures";
+import {
+  expect,
+  queuedJobId,
+  streamQueueEvents,
+  test,
+  videoCard,
+} from "./fixtures";
 
 // The installed iOS app: a phone with touch, launched from the home screen
 // (iOS reports that as `navigator.standalone`).
@@ -264,6 +270,35 @@ test("the page blurs more the lower it is behind the tab bar", async ({
     features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
   });
   await expect(band).toBeHidden();
+});
+
+test("the Download tab rings the progress of running downloads", async ({
+  page,
+}) => {
+  const id = await queuedJobId(page);
+  let frames: object[] = [];
+  await streamQueueEvents(page, () => frames);
+  await launch(page, "/");
+  const tab = page
+    .getByRole("navigation", { name: "Tabs" })
+    .getByRole("link", { name: /Download/ });
+  const ring = tab.locator("[data-current-value]");
+  await expect(tab).toContainText("1");
+  await expect(ring).toHaveCount(0);
+
+  frames = [
+    {
+      job_id: id,
+      status: "downloading",
+      progress: 40,
+      downloaded_bytes: 400,
+      total_bytes: 1000,
+    },
+  ];
+  await expect(ring).toHaveAttribute("data-current-value", "40");
+  // Post-processing: the download itself is done.
+  frames = [{ job_id: id, status: "processing", stage: "merging" }];
+  await expect(ring).toHaveAttribute("data-current-value", "100");
 });
 
 test("the Search tab opens the search box and Ask opens the chat", async ({

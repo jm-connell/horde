@@ -20,6 +20,7 @@ import { useVisualViewport } from "../hooks/useVisualViewport";
 import { loadSettings, useSettings } from "../hooks/useSettings";
 import { addSearch, removeSearch } from "../searchHistory";
 import AccountMenu from "./auth/AccountMenu";
+import { AnimatedCircularProgressBar } from "./AnimatedCircularProgressBar";
 import { queryKeys } from "../queries/keys";
 import { useReviewCount } from "../queries/status";
 import Collapse from "./Collapse";
@@ -62,7 +63,7 @@ export default function TopNav() {
   // fullscreen) without resizing the header's content box, so a measured
   // total went stale and left a gap or put the nav over the page.
   const [barH, setBarH] = useState(56);
-  const { activeCount } = useDownloads();
+  const { activeCount, runningPercent } = useDownloads();
   const { search, setSearch, commitSearch } = useSearch();
   const { resetHome } = useHomeReset();
   const [settings, updateSettings] = useSettings();
@@ -115,6 +116,7 @@ export default function TopNav() {
   const navOffset = `calc(env(safe-area-inset-top) + ${barH}px)`;
 
   const showDownloadBadge = settings.showDownloadNavBadge && activeCount > 0;
+  const showDownloadRing = showDownloadBadge && runningPercent !== null;
 
   // Refresh the badge when navigating to the import page (e.g. after the
   // scanner ingested files).
@@ -218,6 +220,7 @@ export default function TopNav() {
     settings.textSize,
     importCount,
     showDownloadBadge,
+    showDownloadRing,
     activeCount,
     net.status,
     net.offerOffline,
@@ -424,7 +427,17 @@ export default function TopNav() {
     ) : null;
 
   const importBadge = badge(importCount);
-  const downloadBadge = badge(showDownloadBadge ? activeCount : 0);
+  const downloadBadge = (
+    <>
+      {showDownloadRing && (
+        <AnimatedCircularProgressBar
+          value={runningPercent ?? 0}
+          className="h-5 w-5 shrink-0"
+        />
+      )}
+      {badge(showDownloadBadge ? activeCount : 0)}
+    </>
+  );
 
   const mobileBadgeCount = importCount + (showDownloadBadge ? activeCount : 0);
 

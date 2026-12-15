@@ -9,6 +9,7 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { useSettings } from "../hooks/useSettings";
 import { isTextEntryTarget } from "../utils/keyboardTarget";
 import { TAB_BAR_ICONS, TAB_BAR_LABELS, type TabBarItem } from "../tabBar";
+import { AnimatedCircularProgressBar } from "./AnimatedCircularProgressBar";
 import { HELP_PANEL_ID } from "./helpChat";
 import LiquidGlass from "./LiquidGlass";
 import { isLinkActive, useNavLinks } from "./navLinks";
@@ -57,7 +58,7 @@ export default function BottomTabBar() {
   const { resetHome } = useHomeReset();
   const { search } = useSearch();
   const help = useHelpChat();
-  const { activeCount } = useDownloads();
+  const { activeCount, runningPercent } = useDownloads();
   const [settings] = useSettings();
   const [typing, setTyping] = useState(false);
   const [barH, setBarH] = useState(0);
@@ -132,6 +133,7 @@ export default function BottomTabBar() {
   const searching = onHome && search.trim() !== "";
   const pageLinks = new Set(links.map((link) => link.to));
   const downloadBadge = settings.showDownloadNavBadge ? activeCount : 0;
+  const downloadRing = settings.showDownloadNavBadge ? runningPercent : null;
 
   const scrollTopIfCurrent = (current: boolean) => {
     if (!current) return;
@@ -175,6 +177,7 @@ export default function BottomTabBar() {
         : isLinkActive(location.pathname, to, false);
     const current = onPage && !chatOpen;
     const badge = item === "download" ? downloadBadge : 0;
+    const ring = item === "download" ? downloadRing : null;
     return (
       <NavLink
         key={item}
@@ -190,8 +193,20 @@ export default function BottomTabBar() {
       >
         <span className="relative shrink-0">
           <TabIcon d={TAB_BAR_ICONS[item]} />
+          {ring !== null && (
+            <AnimatedCircularProgressBar
+              value={ring}
+              strokeWidth={6}
+              className="pointer-events-none absolute -inset-[5px]"
+            />
+          )}
           {badge > 0 && (
-            <span className="absolute -right-2 -top-1.5 rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-on-accent">
+            // Out on the ring's edge while one shows, off the arc's start.
+            <span
+              className={`absolute rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-on-accent ${
+                ring !== null ? "-right-4 -top-3" : "-right-2 -top-1.5"
+              }`}
+            >
               {badge}
             </span>
           )}
