@@ -22,3 +22,25 @@ are visible.
 | 9 | Pull-to-refresh mark | ![](liquid-glass/09-pull-to-refresh.png) |
 | 9 | Swipe-back mark | ![](liquid-glass/09-swipe-back.png) |
 | 10 | Tooltip | ![](liquid-glass/10-tooltip.png) |
+
+## UI effects (`claude/ui-effects`)
+
+Numbers match the suggestion list. GIFs are slowed down so the motion is visible.
+Stand-in thumbnails were used where the test library's blank ones hid the effect.
+
+| # | Effect | Screenshot |
+|---|--------|------------|
+| 1 | Download sheen while merging / unknown size | ![](effects/01-download-sheen.gif) |
+| 2 | Edge fades on sideways rows | ![](effects/02-row-edge-fades.png) |
+| 2 | Trade-off: a fading row loses the frost on its cards (top) vs not (bottom) | ![](effects/02-row-edge-fades-frost-ab.png) |
+| 3 | Thumbnail grows into the player | ![](effects/03-thumbnail-to-player.gif) |
+| 4 | Rolling digits: History stats | ![](effects/04-rolling-digits.gif) |
+| 4 | Rolling digits: Download badge | ![](effects/04-rolling-digits-badge.gif) |
+| 5 | Download progress ring (phone) | ![](effects/05-download-ring-phone.png) |
+| 5 | Download progress ring (desktop) | ![](effects/05-download-ring-desktop.png) |
+| 6 | Tab bar progressive blur: before / after / with liquid glass | ![](effects/06-tab-bar-progressive-blur-compare.png) |
+| 7 | Ask reply fading in as it streams | ![](effects/07-ask-stream-fade.gif) |
+| 9 | Theme change revealed as a circle | ![](effects/09-theme-reveal.gif) |
+| 10 | Spotlight hover | ![](effects/10-spotlight-hover.gif) |
+| 11 | Ambient light in theater mode (on) | ![](effects/11-ambient-light.png) |
+| 11 | Ambient light (off) | ![](effects/11-ambient-light-off.png) |
