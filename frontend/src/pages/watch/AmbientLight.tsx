@@ -8,7 +8,7 @@ const SAMPLE_H = 9;
 /** How often the light follows a playing video. */
 const SAMPLE_MS = 1500;
 /** Each new light fades in over the last for this long. */
-const FADE_MS = 1200;
+const FADE_MS = 600;
 /** A burst of seeks (dragging the seek bar) draws once it settles. */
 const SEEK_SETTLE_MS = 200;
 
@@ -77,11 +77,18 @@ export default function AmbientLight({
       ) {
         return;
       }
+      // Settle the light still fading in first: drawing under it mid-fade
+      // (a seek right after play) would dim the page for a moment.
+      for (const a of layers[front].getAnimations()) a.finish();
       const next = layers[1 - front];
+      const ctx = next.getContext("2d");
+      if (!ctx) return;
+      // Average the frame's colors rather than pick a few of its pixels.
+      ctx.imageSmoothingQuality = "high";
       try {
         // Only taints the canvas for a cross-origin video (nothing reads it
         // back); a browser that refuses outright throws. Stop quietly then.
-        next.getContext("2d")?.drawImage(video, 0, 0, SAMPLE_W, SAMPLE_H);
+        ctx.drawImage(video, 0, 0, SAMPLE_W, SAMPLE_H);
       } catch {
         refusedSrc = video.currentSrc;
         update(false);
@@ -132,16 +139,17 @@ export default function AmbientLight({
       ref={rootRef}
       aria-hidden
       data-horde="ambient-light"
-      // Full bleed like the theater player, reaching past it above and below;
-      // behind everything else on the page, so text and panels sit over it.
-      className="pointer-events-none absolute -inset-y-16 left-1/2 -z-10 w-[calc(100vw-var(--horde-chat-dock,0px))] -translate-x-1/2 opacity-0 transition-opacity duration-700 data-lit:opacity-50"
+      // Full bleed like the theater player and reaching past it below (the
+      // opaque player covers the rest); behind everything else on the page,
+      // so text and panels sit over it. One blur for both canvases.
+      className="pointer-events-none absolute top-0 -bottom-16 left-1/2 -z-10 w-[calc(100vw-var(--horde-chat-dock,0px))] -translate-x-1/2 opacity-0 blur-[56px] transition-opacity duration-700 data-lit:opacity-50"
     >
       {[0, 1].map((i) => (
         <canvas
           key={i}
           width={SAMPLE_W}
           height={SAMPLE_H}
-          className="absolute inset-0 h-full w-full blur-[56px]"
+          className="absolute inset-0 h-full w-full"
         />
       ))}
     </div>

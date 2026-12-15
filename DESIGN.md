@@ -209,12 +209,12 @@ screens and below it on narrow ones. Spacing is a 4px rhythm, mostly 8px
 
 Theater mode widens the player to the viewport. With **Ambient light** on
 (Settings → Playback, off by default) the picture lights the room: a 16×9
-copy of the current frame, stretched full bleed from 64px above the player
+copy of the current frame, stretched full bleed from the top of the player
 to 64px below it, blurred 56px and at 50% opacity, sits behind the page
 (`-z-10` in the page shell, so text and panels stay over it; `AmbientLight`).
 It is the one glow allowed, because it is the content's own light, not
 decoration. It follows a playing video every 1.5s and after a seek, each new
-light fading in over the last in 1.2s (linear, a fade only, so it stays under
+light fading in over the last in 0.6s (linear, a fade only, so it stays under
 reduced motion); paused, the last light stays. Never on phones, on a light
 page (`--ink-950` that dark text reads better on), under reduced
 transparency, in picture-in-picture or in a hidden tab. Under it, "More like this"
@@ -616,8 +616,8 @@ stats when the period changes) rolls its digits to the new value
 (`components/RollingNumber.tsx`, NumberFlow): 300ms on `ease-fluid`, still on
 first render and under reduced motion, read by screen readers as the plain
 number. Never on progress percentages, sizes or anything that updates several
-times a second. The theater player's ambient light crossfades slowly (1.2s,
-linear) because it follows the picture, not the user.
+times a second. The theater player's ambient light crossfades linearly (0.6s)
+because it follows the picture, not the user.
 
 ## Do's and Don'ts
 
