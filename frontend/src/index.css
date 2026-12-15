@@ -1503,6 +1503,44 @@ html[data-button-press="on"] .ui-panel-toggle:active .ui-panel-toggle-press {
   }
 }
 
+/* Theme reveal (pages/settings/appearance/themeReveal.ts): a theme picked
+   with the pointer grows over the old one as a circle from the centre of
+   what was clicked. Under reduced motion it is the browser's crossfade,
+   shortened. The new theme is live under the circle, so controls' own color
+   transitions are held off until it has played: it lands settled. */
+html[data-theme-reveal]::view-transition-group(root) {
+  animation-duration: 150ms;
+}
+
+html[data-theme-reveal] *,
+html[data-theme-reveal] *::before,
+html[data-theme-reveal] *::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-reveal]::view-transition-old(root),
+  html[data-theme-reveal]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  html[data-theme-reveal]::view-transition-new(root) {
+    animation: theme-reveal 300ms var(--ease-fluid);
+  }
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-reveal-x) var(--theme-reveal-y));
+  }
+  to {
+    clip-path: circle(
+      var(--theme-reveal-r) at var(--theme-reveal-x) var(--theme-reveal-y)
+    );
+  }
+}
+
 /* A light crossing a YouTube result's place while it is still being searched
    for, and a download's bar while its fill cannot show the work. */
 @keyframes horde-search-sheen {

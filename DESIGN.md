@@ -574,7 +574,13 @@ only applies under `(hover: hover) and (pointer: fine)`. Under reduced motion,
 fades stay and movement goes. Loading marks show exactly when the page is
 busiest, so they move only by `transform` and `opacity` where practical (those run off the
 main thread and keep their pace), and under reduced motion hold still and
-breathe (`.horde-load-mark`). Something moving across the screen rather than
+breathe (`.horde-load-mark`). A theme picked with the mouse (the theme list,
+a saved theme's Apply, an extracted palette color) is revealed by a view
+transition: the new theme grows as a circle from the centre of what was
+clicked to cover the screen, 300ms on `ease-fluid`, with the controls' own
+color transitions held off so it lands settled (`themeReveal.ts`). Under
+reduced motion it is a 150ms crossfade; key presses, the color pickers,
+sync and load just switch. Something moving across the screen rather than
 entering (the Dot nav indicator) may use a strong ease-in-out,
 `cubic-bezier(0.77, 0, 0.175, 1)`, when `ease-fluid` would cover the trip in its
 first few frames.

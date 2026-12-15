@@ -27,6 +27,8 @@ Built-in `data-theme` values (plus **Custom**). The palette dropdown lists the d
 
 **Default:** `default`.
 
+Picking a theme with the mouse (an entry in the palette dropdown, a saved theme's **Apply**, or a color from **Extract palette**) reveals it as a circle growing over the old one from what you clicked, in about 300 ms. A theme picked with the keyboard, changed by the color pickers, synced from another device or restored on load just switches; with reduced motion it is a short crossfade, and browsers without view transitions just switch.
+
 ### Custom colors
 
 When theme is `custom`, `customColors` supplies:
