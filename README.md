@@ -44,3 +44,11 @@ Stand-in thumbnails were used where the test library's blank ones hid the effect
 | 10 | Spotlight hover | ![](effects/10-spotlight-hover.gif) |
 | 11 | Ambient light in theater mode (on) | ![](effects/11-ambient-light.png) |
 | 11 | Ambient light (off) | ![](effects/11-ambient-light-off.png) |
+
+## Round 2
+
+| # | Change | Screenshot |
+|---|--------|------------|
+| 1 | Thinner download bar (10px → 6px) | ![](round2/01-bar-before-after.png) |
+| 5 | Count inside the progress ring (top bar) | ![](round2/05-ring-desktop-combined.png) |
+| 5 | Count inside the progress ring (phone menu) | ![](round2/05-ring-phone-menu.png) |
