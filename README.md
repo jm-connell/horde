@@ -50,5 +50,6 @@ Stand-in thumbnails were used where the test library's blank ones hid the effect
 | # | Change | Screenshot |
 |---|--------|------------|
 | 1 | Thinner download bar (10px → 6px) | ![](round2/01-bar-before-after.png) |
+| 1 | Thinner bar's moving light: normal / transcoding / merging (real speed) | ![](round2/01-download-sheen-thin.gif) |
 | 5 | Count inside the progress ring (top bar) | ![](round2/05-ring-desktop-combined.png) |
 | 5 | Count inside the progress ring (phone menu) | ![](round2/05-ring-phone-menu.png) |
