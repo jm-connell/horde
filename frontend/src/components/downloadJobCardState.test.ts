@@ -143,18 +143,12 @@ describe("heldReasonFor", () => {
 });
 
 describe("showsWorkingSheen", () => {
-  it("runs while a download is post-processing", () => {
-    expect(showsWorkingSheen("processing")).toBe(true);
-    expect(showsWorkingSheen("processing", 1_000)).toBe(true);
-  });
-
-  it("runs while a download's size is unknown", () => {
+  it("runs while a download is fetched or post-processed", () => {
     expect(showsWorkingSheen("downloading")).toBe(true);
-    expect(showsWorkingSheen("downloading", 0)).toBe(true);
+    expect(showsWorkingSheen("processing")).toBe(true);
   });
 
-  it("stays off when the bar's fill tells the story, or nothing runs", () => {
-    expect(showsWorkingSheen("downloading", 1_000)).toBe(false);
+  it("stays off while nothing runs (paused jobs are queued)", () => {
     for (const status of ["queued", "completed", "error", "cancelled"]) {
       expect(showsWorkingSheen(status)).toBe(false);
     }

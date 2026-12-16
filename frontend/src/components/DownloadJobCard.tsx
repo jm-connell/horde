@@ -111,7 +111,7 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
     status === "downloading" ? downloaded : undefined,
     liveTotal
   );
-  const sheen = showsWorkingSheen(status, liveTotal);
+  const sheen = showsWorkingSheen(status);
   const completed = status === "completed";
   const failed = status === "error";
   const cancelled = status === "cancelled";
@@ -632,8 +632,8 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
                   style={{ transform: `translateX(${percent - 100}%)` }}
                 />
                 {sheen && (
-                  // Along the fill; along the empty track while this step
-                  // has no percentage yet (merging, an unknown size).
+                  // Along the fill while a download runs; along the empty
+                  // track while it has no percentage yet (merging).
                   <span
                     aria-hidden
                     data-horde="download-sheen"

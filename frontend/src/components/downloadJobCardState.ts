@@ -54,16 +54,12 @@ export function canChangeJobQuality(
 }
 
 /**
- * The bar's fill cannot show the work going on: a post-download step
- * (merging, remuxing, transcoding...) or a download of unknown size. A light
- * then moves along the bar so it does not look stuck.
+ * A download is under way: fetching, or a post-download step (merging,
+ * remuxing, transcoding...). A light then moves along the bar so it reads
+ * as live, even while a step's fill stands still. Paused jobs are queued.
  */
-export function showsWorkingSheen(
-  status: string,
-  totalBytes?: number | null
-): boolean {
-  if (status === "processing") return true;
-  return status === "downloading" && !totalBytes;
+export function showsWorkingSheen(status: string): boolean {
+  return status === "downloading" || status === "processing";
 }
 
 /** Drop optional action-row chips until the row fits, in this order. */

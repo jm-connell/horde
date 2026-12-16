@@ -1643,7 +1643,7 @@ html[data-theme-reveal] *::after {
 }
 
 /* A light crossing a YouTube result's place while it is still being searched
-   for, and a download's bar while its fill cannot show the work. */
+   for, and a download's bar while it runs. */
 @keyframes horde-search-sheen {
   from {
     transform: translateX(-100%);

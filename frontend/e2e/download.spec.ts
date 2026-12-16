@@ -74,25 +74,32 @@ test("queue shows active, failed, and finished jobs and can pause", async ({
   await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
 });
 
-test("a light moves along the bar only while its fill cannot show the work", async ({
-  page,
-}) => {
+test("a light moves along the bar while a download runs", async ({ page }) => {
   const id = await queuedJobId(page);
-  let frame: object = {
-    job_id: id,
-    status: "downloading",
-    progress: 40,
-    downloaded_bytes: 400,
-    total_bytes: 1000,
-  };
-  await streamQueueEvents(page, () => [frame]);
+  let frames: object[] = [];
+  await streamQueueEvents(page, () => frames);
   await page.goto("/download");
   const sheen = page.locator("[data-horde='download-sheen']");
-  await expect(page.getByText("40%", { exact: true })).toBeVisible();
+  await expect(page.getByText("Queued night drive")).toBeVisible();
+  // Queued (or paused): nothing runs, nothing moves.
   await expect(sheen).toHaveCount(0);
 
-  // Merging reports no percentage: the bar would sit still.
-  frame = { job_id: id, status: "processing", stage: "merging", progress: 0 };
+  frames = [
+    {
+      job_id: id,
+      status: "downloading",
+      progress: 40,
+      downloaded_bytes: 400,
+      total_bytes: 1000,
+    },
+  ];
+  await expect(page.getByText("40%", { exact: true })).toBeVisible();
+  await expect(sheen).toHaveCount(1);
+
+  // Merging reports no percentage: the light runs along the empty track.
+  frames = [
+    { job_id: id, status: "processing", stage: "merging", progress: 0 },
+  ];
   await expect(page.getByText("Merging…", { exact: true })).toBeVisible();
   await expect(sheen).toHaveCount(1);
 });
