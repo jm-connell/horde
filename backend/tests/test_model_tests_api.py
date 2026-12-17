@@ -591,6 +591,44 @@ def test_a_job_the_worker_takes_as_it_is_deleted_is_kept(
     assert [r.id for r in _runs(session)] == [run_id]
 
 
+def _write_and_run(
+    session: Session, write_status: ModelTestStatus
+) -> tuple[int, int]:
+    """A test-set write with ``write_status`` and a run queued after it."""
+    write = ModelTestRun(kind=ModelTestKind.test_set, status=write_status)
+    session.add(write)
+    session.commit()
+    run = ModelTestRun(kind=ModelTestKind.background, models='["m/one"]')
+    session.add(run)
+    session.commit()
+    assert write.id is not None and run.id is not None
+    return write.id, run.id
+
+
+def test_deleting_a_finished_write_leaves_later_runs_queued(
+    client: Any, session: Session, openrouter: None
+) -> None:
+    # Tidying up an old "Writing test set" row: the runs queued since test
+    # the test set it wrote, which stays.
+    write, run = _write_and_run(session, ModelTestStatus.done)
+    assert client.delete(f"/api/model-tests/runs/{write}").status_code == 204
+    session.expire_all()
+    assert [(r.id, r.status) for r in _runs(session)] == [
+        (run, ModelTestStatus.queued)
+    ]
+
+
+def test_deleting_a_queued_write_cancels_the_runs_behind_it(
+    client: Any, session: Session, openrouter: None
+) -> None:
+    write, run = _write_and_run(session, ModelTestStatus.queued)
+    assert client.delete(f"/api/model-tests/runs/{write}").status_code == 204
+    session.expire_all()
+    assert [(r.id, r.status) for r in _runs(session)] == [
+        (run, ModelTestStatus.cancelled)
+    ]
+
+
 def test_report_of_a_done_run(client: Any, session: Session, openrouter: None) -> None:
     report = {"setting": "background", "results": {"m/one": {"summary": {}}}}
     run_id = _done_run(session, report)
