@@ -4,8 +4,9 @@ import { useSettings } from "../hooks/useSettings";
 import { useStreamWarmup } from "../hooks/useStreamWarmup";
 import ChannelAvatar from "./ChannelAvatar";
 import { useLiveNow } from "../queries/follows";
-import { formatViewers } from "../utils/followUrl";
+import { formatViewerCount } from "../utils/followUrl";
 import { joinDotList } from "../utils";
+import RollingNumber from "./RollingNumber";
 
 const VISIBLE_ROWS = 5;
 
@@ -29,15 +30,14 @@ export default function LiveNowSection() {
           className="inline-block h-1.5 w-1.5 rounded-full bg-red-500/80"
         />
         Live
-        <span className="font-normal normal-case">{live.length}</span>
+        <RollingNumber
+          value={live.length}
+          className="font-normal normal-case"
+        />
       </h3>
       <ul className="space-y-0.5">
         {rows.map((item) => {
-          const sub = joinDotList([
-            item.title,
-            item.game,
-            formatViewers(item.viewers),
-          ]);
+          const sub = joinDotList([item.title, item.game]);
           const href = `/watch?url=${encodeURIComponent(item.watch_url)}&channel=${encodeURIComponent(item.channel_name ?? "")}`;
           return (
             <li key={item.video_id}>
@@ -57,9 +57,19 @@ export default function LiveNowSection() {
                   <span className="block truncate text-sm text-gray-300">
                     {item.channel_name ?? item.channel_url}
                   </span>
-                  {sub && (
+                  {(sub || item.viewers != null) && (
                     <span className="block truncate text-xs text-muted">
                       {sub}
+                      {item.viewers != null && (
+                        <>
+                          {sub && " · "}
+                          <RollingNumber
+                            value={item.viewers}
+                            format={formatViewerCount}
+                          />{" "}
+                          watching
+                        </>
+                      )}
                     </span>
                   )}
                 </span>

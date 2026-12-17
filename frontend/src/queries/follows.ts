@@ -133,6 +133,23 @@ export function useLiveNow({ enabled }: { enabled: boolean }) {
   return { ...query, live: query.data?.items ?? NO_LIVE };
 }
 
+/**
+ * How many are watching a live broadcast now (null once it is not live, or
+ * while unknown). The server reads YouTube at most every 15 seconds per
+ * broadcast; this asks as often while the tab is visible.
+ */
+export function useLiveViewers(videoId: string | null) {
+  const query = useQuery({
+    queryKey: queryKeys.live.viewers(videoId ?? ""),
+    queryFn: ({ signal }) => api.getLiveViewers(videoId ?? "", { signal }),
+    enabled: Boolean(videoId),
+    staleTime: 10_000,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+  });
+  return query.data?.viewers ?? null;
+}
+
 /** A YouTube channel's profile picture URL (null when it has none or is not known). */
 export function useChannelAvatar(url: string | null) {
   const query = useQuery({

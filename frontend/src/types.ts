@@ -56,6 +56,7 @@ export type UnfollowResult = S["UnfollowResult"];
 export type LiveChannel = S["LiveChannelRead"];
 export type LiveList = S["LiveListResponse"];
 export type ChannelLive = S["ChannelLiveResponse"];
+export type LiveViewers = S["LiveViewersRead"];
 export type LiveVariants = S["LiveVariantsRead"];
 export type ChannelAvatar = S["ChannelAvatarRead"];
 export type StorageStats = S["StorageStats"];
