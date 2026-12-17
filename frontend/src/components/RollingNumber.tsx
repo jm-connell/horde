@@ -23,6 +23,7 @@ function Digit({ digit, up }: { digit: number; up: boolean }) {
       }}
     >
       <span className="rolling-digit__glyph">{digit}</span>
+      <span className="rolling-digit__wheel" />
     </span>
   );
 }
@@ -49,7 +50,10 @@ export default function RollingNumber({
   className?: string;
 }) {
   const [last, setLast] = useState({ value, up: true });
-  if (last.value !== value) setLast({ value, up: value > last.value });
+  // Object.is: a NaN that stays NaN must not set state on every render.
+  if (!Object.is(last.value, value)) {
+    setLast({ value, up: value > last.value });
+  }
   return (
     <span className={`whitespace-nowrap tabular-nums ${className}`}>
       {slots(format(value)).map((slot) =>

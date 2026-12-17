@@ -57,7 +57,7 @@ test("a live broadcast shows how many watch it, rolling to each new count", asyn
     document.addEventListener("DOMContentLoaded", () => {
       const style = document.createElement("style");
       style.textContent =
-        ".rolling-digit[data-moving]::before { transition-duration: 5s !important; }";
+        ".rolling-digit[data-moving] .rolling-digit__wheel::before { transition-duration: 5s !important; }";
       document.head.append(style);
     });
   });
@@ -65,7 +65,7 @@ test("a live broadcast shows how many watch it, rolling to each new count", asyn
   const count = page.locator('[data-horde="live-viewers"]');
   await expect(count).toHaveText("9,776 watching");
   // The total views say less than the live count while it is live.
-  await expect(page.getByText("31K views")).toHaveCount(0);
+  await expect(page.getByText("31.3K views")).toHaveCount(0);
   // Still on first show.
   await expect(count.locator(".rolling-digit[data-moving]")).toHaveCount(0);
 
@@ -74,6 +74,14 @@ test("a live broadcast shows how many watch it, rolling to each new count", asyn
   // The text is the new count at once; only the changed digits roll to it.
   await expect(count).toHaveText("9,801 watching");
   await expect(count.locator(".rolling-digit[data-moving]")).toHaveCount(3);
+  // Review finding: each wheel's column hung below its digit and could add
+  // blank scrolling at the end of a page.
+  const overhang = await count
+    .locator(".rolling-digit")
+    .evaluateAll((digits) =>
+      Math.max(...digits.map((d) => d.scrollHeight - d.clientHeight))
+    );
+  expect(overhang).toBeLessThanOrEqual(0);
 });
 
 test("a broadcast that ended stops showing a count", async ({ page }) => {
@@ -83,4 +91,6 @@ test("a broadcast that ended stops showing a count", async ({ page }) => {
   await page.clock.fastForward(16_000);
   await expect.poll(reads).toBeGreaterThan(1);
   await expect(count).toHaveCount(0);
+  // Without a live count, the total views are shown again.
+  await expect(page.getByText("31.3K views")).toBeVisible();
 });
