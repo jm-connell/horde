@@ -11,6 +11,7 @@ import { isTextEntryTarget } from "../utils/keyboardTarget";
 import { TAB_BAR_ICONS, TAB_BAR_LABELS, type TabBarItem } from "../tabBar";
 import { HELP_PANEL_ID } from "./helpChat";
 import { isLinkActive, useNavLinks } from "./navLinks";
+import RollingNumber from "./RollingNumber";
 
 /** Fields that use a picker or file chooser instead of the keyboard. */
 const NO_KEYBOARD_TYPES = new Set([
@@ -189,7 +190,7 @@ export default function BottomTabBar() {
           <TabIcon d={TAB_BAR_ICONS[item]} />
           {badge > 0 && (
             <span className="absolute -right-2 -top-1.5 rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-on-accent">
-              {badge}
+              <RollingNumber value={badge} />
             </span>
           )}
         </span>

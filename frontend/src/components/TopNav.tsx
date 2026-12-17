@@ -40,6 +40,7 @@ import {
   isTextEntryTarget,
   ownsArrowKeys,
 } from "../utils/keyboardTarget";
+import RollingNumber from "./RollingNumber";
 
 /** Ask, search box and account button before the desktop layout has been measured. */
 const DESKTOP_RIGHT_ESTIMATE_PX = 380;
@@ -418,7 +419,7 @@ export default function TopNav() {
   const badge = (count: number) =>
     count > 0 ? (
       <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">
-        {count}
+        <RollingNumber value={count} />
       </span>
     ) : null;
 

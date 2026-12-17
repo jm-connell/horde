@@ -18,6 +18,7 @@ import LoadingIndicator from "../../../components/LoadingIndicator";
 import HelpTip from "../../../components/HelpTip";
 import type { ExtractFailure } from "../../../types";
 import type { SystemState } from "../useSystemState";
+import RollingNumber from "../../../components/RollingNumber";
 
 /** `retryCountdown` for `retryAt`, re-rendered every second until it is reached. */
 function useRetryCountdown(retryAt: string | null): string | null {
@@ -218,10 +219,12 @@ export default function StatusSection({ system }: { system: SystemState }) {
                 }`}
           </StatusRow>
           <StatusRow label="Pending import" tip={STATUS_TIPS.pendingImport}>
-            {health.review_pending_count}
+            <RollingNumber value={health.review_pending_count} />
           </StatusRow>
           <StatusRow label="Active downloads" tip={STATUS_TIPS.downloads}>
-            {health.downloads?.active ?? health.active_downloads}
+            <RollingNumber
+              value={health.downloads?.active ?? health.active_downloads}
+            />
             {health.downloads?.paused ? " · paused" : ""}
             {health.downloads?.held_reason ? (
               <span className="mt-0.5 block text-xs text-warning">
@@ -232,7 +235,7 @@ export default function StatusSection({ system }: { system: SystemState }) {
           {health.workers && (
             <>
               <StatusRow label="AI queue" tip={STATUS_TIPS.aiQueue}>
-                {health.workers.ai_queue_depth}
+                <RollingNumber value={health.workers.ai_queue_depth} />
                 {health.workers.ai_running
                   ? ` · ${health.workers.ai_running} running`
                   : ""}
@@ -249,7 +252,7 @@ export default function StatusSection({ system }: { system: SystemState }) {
                 label="Video list queue"
                 tip={STATUS_TIPS.catalogQueue}
               >
-                {health.workers.catalog_queue_depth}
+                <RollingNumber value={health.workers.catalog_queue_depth} />
                 {health.workers.catalog_indexing ? " · listing" : ""}
               </StatusRow>
             </>
