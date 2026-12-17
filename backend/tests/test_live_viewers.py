@@ -89,9 +89,21 @@ def test_a_video_that_is_not_live_has_no_count():
     assert viewers.parse_viewers(response) is None
 
 
-@pytest.mark.parametrize("response", [None, {}, {"actions": "x"}, {"actions": [7]}])
-def test_an_unexpected_answer_has_no_count(response):
-    assert viewers.parse_viewers(response) is None
+@pytest.mark.parametrize(
+    "response",
+    [
+        None,
+        {},
+        {"actions": "x"},
+        {"actions": [7]},
+        _renderer(isLive=True, viewCount={"simpleText": "watching now"}),
+    ],
+)
+def test_an_answer_without_a_count_is_unreadable_not_ended(response):
+    """Review finding: an answer the parser could not read counted as a
+    broadcast that ended, so a YouTube layout change hid every count."""
+    with pytest.raises(viewers.ViewersUnreadable):
+        viewers.parse_viewers(response)
 
 
 # --- the endpoint ----------------------------------------------------------------
@@ -131,6 +143,27 @@ def test_a_failed_read_falls_back_to_the_live_check(client, live, fetches):
     _seed(live)
     assert _get(client) == 1234
     assert live.viewers.paused_until == 0
+
+
+def test_an_unreadable_answer_falls_back_to_the_live_check(client, live, fetches):
+    _, answer = fetches
+    answer["raise"] = viewers.ViewersUnreadable("no view count renderer")
+    _seed(live)
+    assert _get(client) == 1234
+
+
+def test_an_ended_broadcast_is_asked_again_only_now_and_then(
+    client, fetches, monkeypatch
+):
+    """Review finding: a page opened while the broadcast was live kept asking
+    YouTube every 15 seconds after it ended."""
+    calls, answer = fetches
+    monkeypatch.setattr(viewers, "FRESH_SEC", 0.0)
+    assert _get(client) == 9776
+    answer["viewers"] = None
+    assert _get(client) is None
+    assert _get(client) is None
+    assert calls == [VID, VID]  # the third read waits ENDED_SEC
 
 
 def test_a_failed_read_keeps_the_last_answer(client, fetches, monkeypatch):
