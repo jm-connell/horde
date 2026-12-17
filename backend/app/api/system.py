@@ -10,15 +10,21 @@ import subprocess
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from sqlmodel import Session
 
 from ..auth import current_user, require_admin
 from ..context import get_ctx, get_paths, get_session
 from ..errors import CodedHTTPException
+from ..models import MonitoringToken, as_utc
 from ..openapi_responses import RAW, media_response
-from ..response_schemas import SystemStatsRead, UpdateControlRead
+from ..response_schemas import (
+    MonitoringTokenCreated,
+    MonitoringTokenRead,
+    SystemStatsRead,
+    UpdateControlRead,
+)
 from ..schemas import (
     SecurityChecklistRead,
     ServerLogEntryRead,
@@ -34,7 +40,7 @@ from ..services import (
     updates,
     url_safety,
 )
-from ..services.auth import two_factor
+from ..services.auth import monitoring_token, two_factor
 from ..services.auth.accounts import AuthUser
 from ..services.auth.runtime import AuthRuntime
 from . import member_view
@@ -391,3 +397,74 @@ def get_security_checklist(
         update_available=update_available,
     )
     return security_checklist.evaluate(facts)
+
+
+# --- Monitoring token ----------------------------------------------------------
+
+
+def _token_read(row: MonitoringToken | None) -> MonitoringTokenRead:
+    if row is None:
+        return MonitoringTokenRead(configured=False)
+    return MonitoringTokenRead(
+        configured=True,
+        hint=row.hint,
+        created_at=as_utc(row.created_at),
+        last_used_at=as_utc(row.last_used_at),
+    )
+
+
+def _token_created(
+    row: MonitoringToken, token: str, response: Response
+) -> MonitoringTokenCreated:
+    response.headers["Cache-Control"] = "no-store"
+    return MonitoringTokenCreated(**_token_read(row).model_dump(), token=token)
+
+
+@router.get(
+    "/monitoring-token",
+    response_model=MonitoringTokenRead,
+    dependencies=[Depends(require_admin)],
+)
+def get_monitoring_token(session: Session = Depends(get_session)):
+    """Whether a monitoring token exists, when it was made and last used."""
+    return _token_read(monitoring_token.current(session))
+
+
+@router.post(
+    "/monitoring-token",
+    response_model=MonitoringTokenCreated,
+    status_code=201,
+    dependencies=[Depends(require_admin)],
+)
+def create_monitoring_token(
+    response: Response, session: Session = Depends(get_session)
+):
+    """Make the read-only token for dashboards. It is in this response only."""
+    row, token = monitoring_token.create(session)
+    logger.info("Monitoring token created")
+    return _token_created(row, token, response)
+
+
+@router.post(
+    "/monitoring-token/rotate",
+    response_model=MonitoringTokenCreated,
+    dependencies=[Depends(require_admin)],
+)
+def rotate_monitoring_token(
+    response: Response, session: Session = Depends(get_session)
+):
+    """Replace the token; the old one stops working at once."""
+    row, token = monitoring_token.rotate(session)
+    logger.info("Monitoring token rotated")
+    return _token_created(row, token, response)
+
+
+@router.delete(
+    "/monitoring-token",
+    status_code=204,
+    dependencies=[Depends(require_admin)],
+)
+def revoke_monitoring_token(session: Session = Depends(get_session)) -> None:
+    """Revoke the token (nothing to do when there is none)."""
+    monitoring_token.revoke(session)
+    logger.info("Monitoring token revoked")

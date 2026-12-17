@@ -21,7 +21,7 @@ SETTINGS: tuple[Setting, ...] = ("embedding", "background", "assistant")
 
 #: The test writer on OpenRouter: a strong model, used once per test set.
 WRITER_ON_OPENROUTER = "openai/gpt-6.1-terra"
-#: The judge the evals calibrated (ADR 0049, ``evals/judge.py``).
+#: The judge the evals calibrated (ADR 0051, ``evals/judge.py``).
 JUDGE_ON_OPENROUTER = "openai/gpt-6-luna"
 #: The embedding model an OpenRouter install starts with (``app_settings``).
 EMBED_ON_OPENROUTER = "openai/text-embedding-3-small"

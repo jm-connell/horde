@@ -1,10 +1,10 @@
-# 0052: Model tests run the evals on the user's own library
+# 0054: Model tests run the evals on the user's own library
 
 Status: Accepted
 
 ## Context
 
-The evals ([ADR 0049](0049-ai-quality-is-measured-on-a-golden-set.md), [ADR 0050](0050-every-ai-feature-is-evaluated.md)) score models on a made-up library, on OpenRouter. An administrator choosing models wants the same answer for their own videos, their provider and the models they can reach, and wants to see the cost first. The evals' golden set is hand-written: every key (a fact a summary must state, where a chapter starts, the video a search must find) is known to be right. A user's library has no such keys.
+The evals ([ADR 0051](0051-ai-quality-is-measured-on-a-golden-set.md), [ADR 0052](0052-every-ai-feature-is-evaluated.md)) score models on a made-up library, on OpenRouter. An administrator choosing models wants the same answer for their own videos, their provider and the models they can reach, and wants to see the cost first. The evals' golden set is hand-written: every key (a fact a summary must state, where a chapter starts, the video a search must find) is known to be right. A user's library has no such keys.
 
 Three ways to score a model on a library without hand-written keys:
 

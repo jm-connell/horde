@@ -1,12 +1,12 @@
-# 0054: The judge alone scores the Assistant's answers, with half a point for partly
+# 0056: The judge alone scores the Assistant's answers, with half a point for partly
 
-Status: Accepted (supersedes the two graders of [0050](0050-every-ai-feature-is-evaluated.md))
+Status: Accepted (supersedes the two graders of [0052](0052-every-ai-feature-is-evaluated.md))
 
 ## Context
 
-[ADR 0050](0050-every-ai-feature-is-evaluated.md) graded Ask answers twice and kept the graders apart: exact checks (did the answer hold the key's wordings, cite a video that holds the answer, avoid trap wordings) and a judge model that reads meaning. The questions about Horde and the asker's own things were graded by wording alone: a button token, key words, a list of wrong titles.
+[ADR 0052](0052-every-ai-feature-is-evaluated.md) graded Ask answers twice and kept the graders apart: exact checks (did the answer hold the key's wordings, cite a video that holds the answer, avoid trap wordings) and a judge model that reads meaning. The questions about Horde and the asker's own things were graded by wording alone: a button token, key words, a list of wrong titles.
 
-Wording checks mark a good answer wrong when it says the right thing in words the key did not list, and an answer's wording can vary a great deal without being wrong. Where the two graders disagreed, the judge was the one a person reading the answers agreed with. Two scores also left Compare models ([ADR 0052](0052-model-tests-on-the-users-library.md)) to pick one for its headline and its recommendation.
+Wording checks mark a good answer wrong when it says the right thing in words the key did not list, and an answer's wording can vary a great deal without being wrong. Where the two graders disagreed, the judge was the one a person reading the answers agreed with. Two scores also left Compare models ([ADR 0054](0054-model-tests-on-the-users-library.md)) to pick one for its headline and its recommendation.
 
 ## Decision
 

@@ -6,8 +6,8 @@ estimate and error. Reports and the test set are files under the data folder.
 A new table only, starting empty: ``videos`` is not rebuilt, so the tag and
 full-text triggers are untouched.
 
-Revision ID: 0040_model_test_runs
-Revises: 0039_stream_began_live
+Revision ID: 0041_model_test_runs
+Revises: 0040_monitoring_token
 """
 
 from collections.abc import Sequence
@@ -15,8 +15,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0040_model_test_runs"
-down_revision: str | None = "0039_stream_began_live"
+revision: str = "0041_model_test_runs"
+down_revision: str | None = "0040_monitoring_token"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

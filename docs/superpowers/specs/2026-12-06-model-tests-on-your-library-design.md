@@ -117,7 +117,7 @@ another wants the cheapest model that gets the facts right.
   - **Assistant:** Ask on the test set, graded by the judge; questions about
     Horde and about the asker's own data, and categories, on the built-in set.
 - **The judge** for Ask defaults to `openai/gpt-6-luna` on OpenRouter (the
-  model the evals calibrated, ADR 0049) and to the test writer elsewhere; the
+  model the evals calibrated, ADR 0051) and to the test writer elsewhere; the
   Assistant run form can change it.
 - **The report** (a page in the app, one per run): a summary table with a column
   per model (each job's score, cost per 1,000, median seconds, **Use this

@@ -188,6 +188,9 @@ class AuthConfig:
 class AuthRuntime:
     config: AuthConfig = field(default_factory=AuthConfig)
     limiter: LoginLimiter = field(default_factory=LoginLimiter)
+    #: Throttles wrong monitoring tokens, per client address (``auth.py``). Its own
+    #: instance, so a dashboard's requests never use up the sign-in budget.
+    monitor_limiter: LoginLimiter = field(default_factory=LoginLimiter)
     #: Caps password hashes running at once (503 ``busy`` beyond it).
     hashing: HashGate = field(default_factory=HashGate)
     #: "Forgot password?" codes written to the server log.

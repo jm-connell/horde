@@ -191,11 +191,14 @@ function Comment({
 export default function CommentsPanel({
   videoId,
   streamYoutubeId,
+  readNow = true,
 }: {
   /** A library video: its saved comments. */
   videoId: number | null;
   /** A streamed YouTube video (when `videoId` is null). */
   streamYoutubeId: string | null;
+  /** Whether comments may be read from YouTube yet (a stream waits to start). */
+  readNow?: boolean;
 }) {
   const headingId = useId();
   const bodyId = useId();
@@ -216,7 +219,7 @@ export default function CommentsPanel({
   // The steps read from YouTube so far (e.g. [300, 1000]); the last is current.
   const [asked, setLimits] = useState<number[]>([]);
   const limits = asked.length === 0 && autoLive ? [FIRST_LIVE_LIMIT] : asked;
-  const liveSteps = useLiveCommentSteps(youtubeId, limits);
+  const liveSteps = useLiveCommentSteps(readNow ? youtubeId : null, limits);
   const current = liveSteps[liveSteps.length - 1] ?? null;
   const [shown, setShown] = useState(PAGE);
   const { can } = useAuth();
@@ -312,22 +315,16 @@ export default function CommentsPanel({
   };
 
   return (
-    <section
-      aria-labelledby={headingId}
-      data-horde="comments"
-      className="ui-panel rounded-xl border border-ink-700 bg-ink-900 px-4 py-3 ring-1 ring-ink-700"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2
-          id={headingId}
-          className="min-w-0 flex-1 text-sm font-semibold text-gray-100"
-        >
+    <section aria-labelledby={headingId} data-horde="comments">
+      {/* The heading row of the summary and the description, over the box. */}
+      <div className="flex items-center justify-between gap-3 py-2">
+        <h2 id={headingId} className="min-w-0 flex-1">
           <button
             type="button"
             onClick={toggle}
             aria-expanded={expanded}
             aria-controls={bodyId}
-            className="ui-panel-toggle ui-interactive flex w-full items-center text-left hover:text-accent"
+            className="ui-panel-toggle ui-interactive flex w-full items-center text-left text-xs font-semibold uppercase tracking-wide text-gray-400 hover:text-accent"
           >
             <span className="ui-panel-toggle-press inline-flex items-center gap-2 transition-transform">
               <span>
@@ -342,7 +339,7 @@ export default function CommentsPanel({
                 )}
               </span>
               <ChevronIcon
-                className={`text-muted transition-transform duration-200 ease-fluid ${expanded ? "rotate-180" : ""}`}
+                className={`transition-transform duration-200 ease-fluid ${expanded ? "rotate-180" : ""}`}
               />
             </span>
           </button>
@@ -369,19 +366,20 @@ export default function CommentsPanel({
         </div>
       </div>
 
-      {/* Room at the sides for the box's focus ring, which the fold clips. */}
-      <Collapse open={expanded} className="-mx-1">
-        <div id={bodyId} className="px-1 pb-1">
+      <Collapse open={expanded}>
+        <div
+          id={bodyId}
+          data-horde="comments-box"
+          className="ui-panel space-y-3 rounded-xl border border-ink-700 bg-ink-900 px-4 py-3 ring-1 ring-ink-700"
+        >
           {saved.isError && (
-            <p className="mt-2 text-sm text-muted">
-              Could not load the comments.
-            </p>
+            <p className="text-sm text-muted">Could not load the comments.</p>
           )}
-          {note && <p className="mt-2 text-sm text-muted">{note}</p>}
+          {note && <p className="text-sm text-muted">{note}</p>}
 
           {items.length > 0 && youtubeId && (
             // The same overlay thumb as the description and chapters.
-            <div className="group relative mt-3">
+            <div className="group relative">
               <div
                 ref={threadsRef}
                 // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
@@ -419,12 +417,12 @@ export default function CommentsPanel({
           )}
 
           {refresh.isError && (
-            <p className="mt-3 text-sm text-warning" role="status">
+            <p className="text-sm text-warning" role="status">
               {liveError(refresh.error)}
             </p>
           )}
           {liveFailed && current && (
-            <p className="mt-3 text-sm text-warning" role="status">
+            <p className="text-sm text-warning" role="status">
               {liveError(current.error)}
             </p>
           )}
@@ -433,7 +431,7 @@ export default function CommentsPanel({
           )}
 
           {liveFailed && current && items.length > 0 && (
-            <div className="mt-3">
+            <div>
               <button
                 type="button"
                 className={button("secondary", "xs")}

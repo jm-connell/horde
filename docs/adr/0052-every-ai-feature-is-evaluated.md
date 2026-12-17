@@ -1,10 +1,10 @@
-# 0050: Every AI feature is evaluated, and Ask answers are also graded by a checked judge
+# 0052: Every AI feature is evaluated, and Ask answers are also graded by a checked judge
 
-Status: Accepted; the two graders are superseded by [0054](0054-the-judge-alone-scores-the-assistants-answers.md), where the judge alone scores
+Status: Accepted; the two graders are superseded by [0056](0056-the-judge-alone-scores-the-assistants-answers.md), where the judge alone scores
 
 ## Context
 
-[ADR 0049](0049-ai-quality-is-measured-on-a-golden-set.md) measured search and summaries. Horde uses a model for much more, and through three settings: the embedding model, the chat model (summaries, tags, chapters, the duplicate check, Recommended's searches, the library's categories) and the Assistant model (Ask over channels, over one video, and about Horde itself). A model picked for its summaries could tag poorly or call two different videos the same, and nothing would say so. Ask was the largest gap: it routes a question, searches, hands the model excerpts and expects a cited answer, so a bad answer can come from any of four places.
+[ADR 0051](0051-ai-quality-is-measured-on-a-golden-set.md) measured search and summaries. Horde uses a model for much more, and through three settings: the embedding model, the chat model (summaries, tags, chapters, the duplicate check, Recommended's searches, the library's categories) and the Assistant model (Ask over channels, over one video, and about Horde itself). A model picked for its summaries could tag poorly or call two different videos the same, and nothing would say so. Ask was the largest gap: it routes a question, searches, hands the model excerpts and expects a cited answer, so a bad answer can come from any of four places.
 
 Ask answers are also free text. A list of wordings a right answer must contain is repeatable, but it fails an answer that says the right thing in words the key does not know, and passes one that names the right facts and then adds a wrong one.
 

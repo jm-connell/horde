@@ -56,6 +56,7 @@ export type UnfollowResult = S["UnfollowResult"];
 export type LiveChannel = S["LiveChannelRead"];
 export type LiveList = S["LiveListResponse"];
 export type ChannelLive = S["ChannelLiveResponse"];
+export type LiveViewers = S["LiveViewersRead"];
 export type LiveVariants = S["LiveVariantsRead"];
 export type ChannelAvatar = S["ChannelAvatarRead"];
 export type StorageStats = S["StorageStats"];
@@ -229,6 +230,10 @@ export type TwoFactorStatus = S["TwoFactorStatus"];
 export type TwoFactorSetup = S["TwoFactorSetup"];
 export type SecurityChecklist = S["SecurityChecklistRead"];
 export type SecurityCheckItem = S["SecurityCheckItem"];
+/** Whether the read-only monitoring token exists (never the token itself). */
+export type MonitoringToken = S["MonitoringTokenRead"];
+/** A new monitoring token: `token` is returned this once. */
+export type MonitoringTokenCreated = S["MonitoringTokenCreated"];
 export type TwoFactorRequirement = AppSettings["require_two_factor"];
 /** One signed-in browser of an account. */
 export type DeviceSession = S["SessionRead"];

@@ -190,6 +190,7 @@ Everything under `/api` (and `/docs`, `/redoc`, `/openapi.json`) requires a sess
 `POST /api/auth/reauth` needs a session (it is how a signed-in browser confirms its password, see [above](#reauth)).
 | the SPA files, `/wiki/*` | No data |
 | stream, subtitle and thumbnail URLs with a valid `?mt=` token | Cast and AirPlay receivers send no cookie |
+| `GET /api/stats/summary`, `/api/health`, `/api/metrics` with `Authorization: Bearer <monitoring token>` | Dashboards and Prometheus send no cookie; the token opens nothing else ([monitoring token](monitoring.md#token)) |
 
 !!! note "Device downloads follow the owner's sharing setting"
     A download whose destination is *this device* (not the library) is recorded with the account that queued it (`download_requesters`). It is visible to that account, to administrators, and, while that account's *share downloads* setting is on (the default), to everyone else. Otherwise `GET /api/downloads/{id}`, `/{id}/file`, `/{id}/events`, `DELETE /api/downloads/{id}` and the queue list treat it as nonexistent (`404` / left out), and *Dismiss finished* skips it. Jobs nobody queued (automatic ones) and library jobs are unaffected. Device files are ephemeral (deleted when dismissed), and this is privacy between household accounts, not secrecy from an administrator.

@@ -5,7 +5,7 @@ The test suite checks that the AI code runs. The evals check that it is any good
 - **A regression gate.** `backend/tests/test_ai_quality.py` replays recorded model answers through the real code and compares the scores with a committed baseline. It runs with every `pytest` run, offline, in a few seconds. A change that moves a search result or the score of an answer fails it.
 - **A way to compare models.** `python -m evals compare` runs the same golden set against any model on an OpenAI-compatible endpoint and prints the models side by side, before you switch.
 
-Why it is built this way: [ADR 0049](../adr/0049-ai-quality-is-measured-on-a-golden-set.md) and [ADR 0050](../adr/0050-every-ai-feature-is-evaluated.md).
+Why it is built this way: [ADR 0051](../adr/0051-ai-quality-is-measured-on-a-golden-set.md) and [ADR 0052](../adr/0052-every-ai-feature-is-evaluated.md).
 
 ## What is measured
 
@@ -101,7 +101,7 @@ Four made-up channels (`data/ask/*.toml`, 22 videos, dated, some with sponsor re
 | `not-a-channel` | A question for Horde, not for any channel (only the routing is scored) | 5 |
 | `video` | Asked from a library video's page: answered from that video alone | 7 |
 
-Each question with an answer key has the videos that hold the answer, a reference answer, and the facts a good answer states. **The judge** (`evals/judge.py`), a second model, grades every answer by what it says, not by its wording: it reads the answer with the question, the key and the excerpts the model was given, and returns a verdict worth points (good 1, partly ½, wrong 0), which key facts the answer states, every statement the excerpts do not support, and whether each citation points at an excerpt that says it. The score is the average of the points. An answer whose grading the judge could not give (asked twice) is left out and reported as not graded; with `--no-judge` there is no score. `--judge-model` names another judge ([ADR 0054](../adr/0054-the-judge-alone-scores-the-assistants-answers.md)).
+Each question with an answer key has the videos that hold the answer, a reference answer, and the facts a good answer states. **The judge** (`evals/judge.py`), a second model, grades every answer by what it says, not by its wording: it reads the answer with the question, the key and the excerpts the model was given, and returns a verdict worth points (good 1, partly ½, wrong 0), which key facts the answer states, every statement the excerpts do not support, and whether each citation points at an excerpt that says it. The score is the average of the points. An answer whose grading the judge could not give (asked twice) is left out and reported as not graded; with `--no-judge` there is no score. `--judge-model` names another judge ([ADR 0056](../adr/0056-the-judge-alone-scores-the-assistants-answers.md)).
 
 For every answer the report also separates where it went wrong:
 
@@ -220,7 +220,7 @@ The set is small on purpose, and it is easy for strong models: several embedding
 
 ## On a user's library
 
-[Settings → AI → Compare models](../settings/ai.md#compare-models-panetests) runs these evals on a sample of the user's own library ([ADR 0052](../adr/0052-model-tests-on-the-users-library.md)). The app never imports `evals`: the `model-tests` worker starts a child process, one job at a time, and reads its events. That is why `backend/evals` ships in the image (without `cassettes/` and `baselines/`, see `.dockerignore`).
+[Settings → AI → Compare models](../settings/ai.md#compare-models-panetests) runs these evals on a sample of the user's own library ([ADR 0054](../adr/0054-model-tests-on-the-users-library.md)). The app never imports `evals`: the `model-tests` worker starts a child process, one job at a time, and reads its events. That is why `backend/evals` ships in the image (without `cassettes/` and `baselines/`, see `.dockerignore`).
 
 ```bash
 PYTHONPATH=. python -m evals library write --spec write.json
@@ -386,7 +386,7 @@ The same nineteen models inventing the library's categories, four times each, wh
 
 ### Assistant models: Ask
 
-Sixteen models, every question three times, graded by the judge `openai/gpt-6-luna`: a point for a good answer, half for a partly good one, none for a wrong one. *Score* is the average and *Wrong* the share of answers the judge called wrong. The five marked *newer* were tested later the same day. The answers and their gradings are those of 6 December, scored again on 7 December when partial credit replaced the exact checks ([ADR 0054](../adr/0054-the-judge-alone-scores-the-assistants-answers.md)). The judge is asked again when its reply is not a grading; it still gave none for 1% of the answers of `qwen3.8-flash` and both `deepseek-v4.1-flash` versions, which their scores leave out.
+Sixteen models, every question three times, graded by the judge `openai/gpt-6-luna`: a point for a good answer, half for a partly good one, none for a wrong one. *Score* is the average and *Wrong* the share of answers the judge called wrong. The five marked *newer* were tested later the same day. The answers and their gradings are those of 6 December, scored again on 7 December when partial credit replaced the exact checks ([ADR 0056](../adr/0056-the-judge-alone-scores-the-assistants-answers.md)). The judge is asked again when its reply is not a grading; it still gave none for 1% of the answers of `qwen3.8-flash` and both `deepseek-v4.1-flash` versions, which their scores leave out.
 
 | Assistant model | Score | Wrong | Score where the videos answer it | Score where they do not | Facts stated | Sent to the right place | Same verdict every run (of 48) | 1,000 questions | Seconds to first word |
 |---|---|---|---|---|---|---|---|---|---|
@@ -479,7 +479,7 @@ Three questions fail for nearly every model, and the cause is Ask's search, not 
 
 ### Which model for which setting
 
-Read from the tables above. Horde follows it: on OpenRouter an empty Assistant model is `z-ai/glm-5.3-flash` while the background model is a preset, and the library's categories are invented by the Assistant model, so the Budget background model no longer makes them ([ADR 0051](../adr/0051-ask-and-categories-use-the-evals-best-model.md)).
+Read from the tables above. Horde follows it: on OpenRouter an empty Assistant model is `z-ai/glm-5.3-flash` while the background model is a preset, and the library's categories are invented by the Assistant model, so the Budget background model no longer makes them ([ADR 0053](../adr/0053-ask-and-categories-use-the-evals-best-model.md)).
 
 | Setting | Budget | Quality, still cheap |
 |---|---|---|

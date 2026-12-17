@@ -1,4 +1,4 @@
-# 0051: Ask and the library's categories use the model the evals found best
+# 0053: Ask and the library's categories use the model the evals found best
 
 Status: Accepted
 
@@ -6,7 +6,7 @@ Status: Accepted
 
 On OpenRouter, Horde picks the background model with two presets: Budget (`deepseek/deepseek-v4.1-flash`) and Best (`openai/gpt-5.6-luna`). Left empty, the Assistant model followed the background model, except on the former Budget preset, where Ask used `deepseek/deepseek-v4.1-flash`. So nearly every OpenRouter install answered Ask with the model chosen for summaries and tags.
 
-The evals ([ADR 0050](0050-every-ai-feature-is-evaluated.md), [results](../development/ai-evals.md)) compared fourteen models on every job. Two findings bear on the defaults:
+The evals ([ADR 0052](0052-every-ai-feature-is-evaluated.md), [results](../development/ai-evals.md)) compared fourteen models on every job. Two findings bear on the defaults:
 
 - **Ask:** `z-ai/glm-5.3-flash` was right on 90% of the answers by the judge and wrong on 1%, the best of the cheap models and at Budget's price. `deepseek-v4.1-flash` was 86% right, moved 11 points between runs, and answered 14% of the questions the videos do not cover instead of saying so. `gpt-5.6-luna` (Best) was 83% right and gave the most wrong answers of the stronger models.
 - **The library's categories:** one request per refresh asks for 8 to 15 categories, each pointing to 3 to 8 sample videos. `deepseek-v4.1-flash` proposed 15 to 36 categories, mostly with one example, so Horde dropped most of them as guesses and left half the library in none. The models fit for Ask made 13 to 16 well-backed categories and filed 82% to 84% of the library on average. The sample is 40 to 150 videos however large the library is, so the test library is the same size of task: this is the model ignoring the format, not too little to work from.

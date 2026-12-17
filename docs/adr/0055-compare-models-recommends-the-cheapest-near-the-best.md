@@ -1,10 +1,10 @@
-# 0053: Compare models opens in a Basic view that recommends the cheapest model near the best
+# 0055: Compare models opens in a Basic view that recommends the cheapest model near the best
 
 Status: Accepted
 
 ## Context
 
-Model tests ([ADR 0052](0052-model-tests-on-the-users-library.md)) gave an administrator every choice (the test set, its writer and sample, a run per setting, the judge) and a report with a score per job. To answer the question they came with, which model to use for each setting, they had to read every report and weigh the scores against the costs themselves. The pane was renamed **Compare models**, after that question.
+Model tests ([ADR 0054](0054-model-tests-on-the-users-library.md)) gave an administrator every choice (the test set, its writer and sample, a run per setting, the judge) and a report with a score per job. To answer the question they came with, which model to use for each setting, they had to read every report and weigh the scores against the costs themselves. The pane was renamed **Compare models**, after that question.
 
 Three ways to turn a run into one answer per setting:
 

@@ -21,7 +21,19 @@ describe("besideCount", () => {
     ).toBe(3);
   });
 
-  it("fills the room with measured cards", () => {
+  it("fills the room with measured cards, the last up to half past its end", () => {
+    // Four end at 836px; a fifth would end at 1048px.
+    expect(
+      besideCount({
+        room: 900,
+        width: 320,
+        gap: 12,
+        shown: [card(0), card(1)],
+        total: 20,
+        cap: null,
+      })
+    ).toBe(4);
+    // 48px past the end is under half its 200px.
     expect(
       besideCount({
         room: 1000,
@@ -31,10 +43,31 @@ describe("besideCount", () => {
         total: 20,
         cap: null,
       })
-    ).toBe(4);
+    ).toBe(5);
   });
 
-  it("drops cards that reach past the comments", () => {
+  it("drops cards that reach more than half past the comments", () => {
+    // The third ends at 624px: 94px past 530px stays, 104px past 520px goes.
+    expect(
+      besideCount({
+        room: 530,
+        width: 320,
+        gap: 12,
+        shown: [card(0), card(1), card(2), card(3)],
+        total: 20,
+        cap: null,
+      })
+    ).toBe(3);
+    expect(
+      besideCount({
+        room: 520,
+        width: 320,
+        gap: 12,
+        shown: [card(0), card(1), card(2), card(3)],
+        total: 20,
+        cap: null,
+      })
+    ).toBe(2);
     expect(
       besideCount({
         room: 420,

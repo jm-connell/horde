@@ -542,6 +542,8 @@ class ChannelFeedEntry(BaseModel):
     match_reason: SearchMatchReason | None = None
     #: yt-dlp live_status: ``is_live`` (live now), ``was_live`` (a past stream), ...
     live_status: str | None = None
+    #: People watching a broadcast live now, when known.
+    concurrent_view_count: int | None = None
     #: The viewer watched it on YouTube (their imported Takeout history).
     youtube_watched: bool = False
 
@@ -1433,6 +1435,13 @@ class LiveListResponse(BaseModel):
     next_cursor: str | None = None
     #: False when the server's live checks are turned off (``HORDE_LIVE_POLL_SEC=0``).
     enabled: bool = True
+
+
+class LiveViewersRead(BaseModel):
+    """How many are watching a live broadcast now (``viewers: null`` once it is
+    not live, or while no count is known)."""
+
+    viewers: int | None = None
 
 
 class LiveVariantRead(BaseModel):

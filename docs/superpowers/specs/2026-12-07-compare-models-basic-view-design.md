@@ -45,4 +45,4 @@ to use.
 - The 5-point margin, and Start writing the test set in the same request
   (`write` on `POST /api/model-tests/runs`) so the runs are estimated on its
   sample (`Counts.planned`).
-- See [ADR 0053](../../adr/0053-compare-models-recommends-the-cheapest-near-the-best.md).
+- See [ADR 0055](../../adr/0055-compare-models-recommends-the-cheapest-near-the-best.md).

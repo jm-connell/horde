@@ -89,7 +89,7 @@ def test_the_probe_grows_its_window(monkeypatch):
     monkeypatch.setattr(stream_preview, "fetch_bytes", fake)
     init, index, info = stream_preview._probe_webm_ranges("https://x/v", {})
     start = data.index(bytes.fromhex("1C53BB6B"))
-    assert sizes == [256 * 1024, 1024 * 1024]
+    assert sizes == [8 * 1024, 256 * 1024, 1024 * 1024]
     assert init == f"0-{start - 1}" and info["boundaries"] == []
 
 
@@ -199,7 +199,7 @@ def test_sdr_vp9_profile_0_is_kept():
 
 
 def _patch_probes(monkeypatch, *, webm_raises: bool = False, duration=None):
-    def mp4(direct, headers):
+    def mp4(direct, headers, *, duration=None):
         sidx = {
             "timescale": 1000,
             "earliest_presentation_time": 0,

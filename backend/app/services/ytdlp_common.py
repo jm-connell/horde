@@ -78,7 +78,8 @@ _RATE_LIMIT_MESSAGE = re.compile(
     r"|try again later"
     r")"
 )
-_UNAVAILABLE_MESSAGE = re.compile(
+# The video itself is gone or blocked where Horde is.
+_VIDEO_GONE_MESSAGE = re.compile(
     r"(?i)("
     r"video unavailable"
     r"|has been removed"
@@ -87,10 +88,24 @@ _UNAVAILABLE_MESSAGE = re.compile(
     r"|account associated with this video has been terminated"
     r"|geo[\s-]?blocked"
     r"|not available in your country"
-    r"|no video formats found"
+    r")"
+)
+# Nothing to play, or not a video link: also how YouTube withholding formats
+# from a blocked client looks.
+_NOTHING_TO_PLAY_MESSAGE = re.compile(
+    r"(?i)("
+    r"no video formats found"
     r"|requested format is not available"
     r"|unsupported url"
     r"|is not a valid url"
+    r")"
+)
+# A video that is not out yet: a premiere or a scheduled live stream.
+_NOT_STARTED_MESSAGE = re.compile(
+    r"(?i)("
+    r"\bpremieres? (?:in|on)\b"
+    r"|\bpremiere will begin\b"
+    r"|\blive (?:event|stream) will begin\b"
     r")"
 )
 # The server could not reach the site at all: DNS, proxy, firewall, no internet.
@@ -111,6 +126,10 @@ _NETWORK_MESSAGE = re.compile(
     r"|connection timed out"
     r"|connect timeout"
     r")"
+)
+#: yt-dlp's errors for a lookup that ended with no format to play or download.
+_NO_FORMATS_MESSAGE = re.compile(
+    r"(?i)(no video formats found|requested format is not available)"
 )
 # yt-dlp's "report this upstream" footer; meaningless to someone using Horde.
 _REPORT_BOILERPLATE = re.compile(
@@ -546,7 +565,7 @@ def classify_ytdlp_error(
             "Rate limited by the source — wait and retry; avoid bursty extracts.",
         )
 
-    if _UNAVAILABLE_MESSAGE.search(raw):
+    if _VIDEO_GONE_MESSAGE.search(raw) or _NOTHING_TO_PLAY_MESSAGE.search(raw):
         return _finish(ERROR_KIND_UNAVAILABLE, raw)
 
     # After the YouTube-specific kinds: a bot check or a dead PO token provider
@@ -567,6 +586,16 @@ def classify_ytdlp_error(
     return _finish(ERROR_KIND_UNKNOWN, raw)
 
 
+def _about_the_video(kind: str, message: str) -> bool:
+    """The failure is the video's own state (not out yet, removed, members-only),
+    not a sign of whether Horde can reach YouTube."""
+    if kind == ERROR_KIND_MEMBERS:
+        return True
+    if kind == ERROR_KIND_UNAVAILABLE and _VIDEO_GONE_MESSAGE.search(message):
+        return True
+    return bool(_NOT_STARTED_MESSAGE.search(message))
+
+
 def record_extract_failure(
     kind: str,
     message: str,
@@ -575,8 +604,19 @@ def record_extract_failure(
     title: str | None = None,
     channel: str | None = None,
 ) -> None:
-    """Remember the most recent extract/download classification for /api/health."""
+    """Remember the most recent extract/download classification for /api/health.
+
+    A video's own state (not out yet, removed, members-only) is logged but not
+    kept: Settings > System > Status shows the last failure that says something
+    about Horde reaching YouTube. Each one is logged with the thread that hit
+    it, which names the background task (``feed-enrich``, ``live-poller``...).
+    """
     global _last_extract_failure
+    task = threading.current_thread().name
+    if _about_the_video(kind, message):
+        logger.debug("YouTube lookup in %s: %s (%s)", task, message, kind)
+        return
+    logger.info("YouTube lookup failed in %s (%s): %s", task, kind, message)
     target = describe_extract_target(url, title=title, channel=channel)
     payload: dict[str, Any] = {
         "kind": kind,
@@ -869,15 +909,47 @@ def _auth_cache_key(key: str) -> str:
     return f"{key}{_AUTH_CACHE_SUFFIX}"
 
 
+def _info_ttl(key: str, info: dict[str, Any]) -> float:
+    """How long an extract's answer is reused.
+
+    A finished video's stays good for as long as its media addresses do
+    (hours), so the one cached under its URL is kept
+    ``_INFO_CACHE_VIDEO_TTL_SEC``: a feed card's badge lookup or a hover
+    warm-up then still serves the click that comes minutes later. Lists,
+    searches and anything live or about to be change sooner, and the entries
+    one worker keeps for itself (``catalog-desc:``, ``meta-sync:``) are not
+    read again by a click.
+    """
+    if (
+        key.startswith(("http://", "https://"))
+        and info.get("_type") in (None, "video")
+        and info.get("is_live") is not True
+        and info.get("live_status") in (None, "not_live", "was_live")
+        and extract_has_media(info)
+    ):
+        return _INFO_CACHE_VIDEO_TTL_SEC
+    return _INFO_CACHE_TTL_SEC
+
+
 def _cache_put(key: str, info: dict[str, Any]) -> None:
     global _last_extract_at
     with _extract_gate_lock:
         _last_extract_at = time.time()
-        _info_cache[key] = (_last_extract_at + _INFO_CACHE_TTL_SEC, info)
+        # Stored last, so the dict's order is the order entries were written in.
+        _info_cache.pop(key, None)
+        _info_cache[key] = (_last_extract_at + _info_ttl(key, info), info)
         if len(_info_cache) > _INFO_CACHE_MAX:
-            oldest = sorted(_info_cache.items(), key=lambda item: item[1][0])
-            for drop_key, _ in oldest[: len(_info_cache) - _INFO_CACHE_MAX]:
-                _info_cache.pop(drop_key, None)
+            # Entries live for different times: drop what has expired, then the
+            # longest-held. (Soonest to expire would be the entry just stored,
+            # whenever it is a short-lived one among long-lived ones.)
+            for drop_key in [
+                k
+                for k, (expires, _) in _info_cache.items()
+                if expires <= _last_extract_at
+            ]:
+                del _info_cache[drop_key]
+            while len(_info_cache) > _INFO_CACHE_MAX:
+                del _info_cache[next(iter(_info_cache))]
 
 
 def _cache_get(key: str) -> dict[str, Any] | None:
@@ -885,6 +957,11 @@ def _cache_get(key: str) -> dict[str, Any] | None:
     if cached and cached[0] > time.time():
         return dict(cached[1])
     return None
+
+
+def cached_info(key: str) -> dict[str, Any] | None:
+    """The answer an extract cached under ``key``, if it is still fresh."""
+    return _cache_get(key)
 
 
 _plugins_loaded = False
@@ -906,8 +983,20 @@ _extract_waiters: list[tuple[int, int, threading.Event]] = []
 _extract_holder: tuple[str, int, float] | None = None
 _last_extract_at = 0.0
 _EXTRACT_MIN_INTERVAL_SEC = 1.25
+#: The lane for videos somebody is opening (``EXTRACT_PRIORITY_INTERACTIVE``
+#: extracts): one at a time, spaced from each other, but not queued behind the
+#: lookups nobody is waiting on. A feed's badge lookup or a hover warm-up that
+#: happened to be running used to add its remaining time, plus the pause after
+#: it, to every such start. A person opens one video at a time, so this adds at
+#: most one request to what YouTube sees at once.
+_interactive_lane = threading.BoundedSemaphore(1)
+_last_interactive_at = 0.0
+#: The cache key of the extract that holds the gate (None for no extract, or
+#: another kind of request): an interactive extract of the same key waits for it.
+_gate_extract_key: str | None = None
 _info_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 _INFO_CACHE_TTL_SEC = 180.0
+_INFO_CACHE_VIDEO_TTL_SEC = 20 * 60.0
 _INFO_CACHE_MAX = 48
 
 
@@ -1000,6 +1089,19 @@ def _wait_for_gate(
     return waiter.wait(limit - SLOW_EXTRACT_WAIT_SEC)
 
 
+def _takes_interactive_lane(priority: int, key: str) -> bool:
+    """Whether an extract runs in the interactive lane instead of the gate.
+
+    Not when the gate's holder is already making the same extract (a hover
+    warm-up of the video being opened): waiting for that answer is quicker
+    than asking YouTube twice.
+    """
+    if priority != EXTRACT_PRIORITY_INTERACTIVE:
+        return False
+    with _extract_gate_lock:
+        return _gate_extract_key != key
+
+
 def _release_extract_gate() -> None:
     global _extract_held, _extract_holder
     with _extract_gate_lock:
@@ -1034,6 +1136,14 @@ def _log_if_slow(
     waited = (started_at if started_at is not None else now) - queued_at
     ran = now - started_at if started_at is not None else 0.0
     if waited < SLOW_EXTRACT_WAIT_SEC and ran < SLOW_EXTRACT_RUN_SEC:
+        if priority == EXTRACT_PRIORITY_INTERACTIVE and started_at is not None:
+            # Somebody waited for this one: what a slow start is read from.
+            logger.info(
+                "YouTube request (interactive): waited %.2fs, ran %.2fs: %s",
+                waited,
+                ran,
+                url,
+            )
         return
     level = (
         logging.DEBUG if priority == EXTRACT_PRIORITY_BACKGROUND else logging.WARNING
@@ -1184,6 +1294,8 @@ def extract_info_gated(
     cookie_retry: bool = True,
     priority: int = EXTRACT_PRIORITY_DOWNLOAD,
     spaced: bool = True,
+    full_opts: dict[str, Any] | None = None,
+    needs_full: Callable[[dict[str, Any]], bool] | None = None,
 ) -> dict[str, Any]:
     """Run yt-dlp extract_info with global spacing + short result cache.
 
@@ -1203,6 +1315,14 @@ def extract_info_gated(
     broadcast's 1440p/2160p formats): two lookups of one video are not the
     burst the pause guards against. It still waits its turn, and the extract
     after it keeps its distance.
+
+    An interactive-priority extract runs in its own lane (see
+    ``_interactive_lane``): it waits for other interactive extracts only.
+
+    ``full_opts`` with ``needs_full`` makes ``opts`` a lighter first lookup:
+    when ``needs_full(info)`` says its answer is not enough, the video is read
+    again with ``full_opts`` before anything is cached or the gate let go, so
+    no other caller ever sees the lighter answer for such a video.
     """
     _extract_tls.used_cookies = opts_have_cookies(opts)
     key = cache_key or url
@@ -1234,6 +1354,38 @@ def extract_info_gated(
         kind, message = classify_ytdlp_error(exc, url=url, title=title, channel=channel)
         record_extract_failure(kind, message, url=url, title=title, channel=channel)
 
+    def _fuller(
+        info: dict[str, Any], dress: Callable[[dict[str, Any]], dict[str, Any]]
+    ) -> dict[str, Any]:
+        """``info``, or the full lookup's answer when the light one falls short.
+
+        ``dress`` adds what the light lookup needed to be answered at all
+        (cookies, the JS client).
+        """
+        if full_opts is None or needs_full is None:
+            return info
+        # A gated stub is for the cookie retry below, not for a second look.
+        if _info_blocked_without_auth(info, opts) or not needs_full(info):
+            return info
+        return _ytdlp_extract(url, dress(full_opts))
+
+    def _look_up(
+        dress: Callable[[dict[str, Any]], dict[str, Any]],
+    ) -> dict[str, Any]:
+        """One lookup with ``opts``, made again in full when that falls short.
+
+        yt-dlp raises when a lookup ends with no format at all, which is what
+        the light one gets for a live broadcast (its formats are all in the
+        HLS manifest), so that error asks for the full lookup too.
+        """
+        try:
+            info = _ytdlp_extract(url, dress(opts))
+        except Exception as exc:
+            if full_opts is None or not _NO_FORMATS_MESSAGE.search(str(exc)):
+                raise
+            return _ytdlp_extract(url, dress(full_opts))
+        return _fuller(info, dress)
+
     def _extract_with_cookies(*, known: bool = False) -> dict[str, Any]:
         cookie_opts = apply_cookie_opts(opts)
         if not opts_have_cookies(cookie_opts):
@@ -1242,15 +1394,26 @@ def extract_info_gated(
             logger.info("Using cookies for previously gated video: %s", url)
         else:
             logger.info("Retrying extract with cookies after age/members gate: %s", url)
-        info = _ytdlp_extract(url, cookie_opts)
+        info = _look_up(apply_cookie_opts)
         _extract_tls.used_cookies = True
         remember_cookie_required(url)
         _cache_put(auth_key, info)
         return dict(info)
 
+    global _last_interactive_at, _gate_extract_key
     queued_at = time.monotonic()
     started_at: float | None = None
-    _acquire_extract_gate(priority, url=url)
+    interactive = _takes_interactive_lane(priority, key)
+    if interactive:
+        if not _interactive_lane.acquire(timeout=EXTRACT_QUEUE_TIMEOUT_SEC):
+            raise ExtractQueueTimeout(
+                f"Gave up waiting {EXTRACT_QUEUE_TIMEOUT_SEC:.0f}s for other "
+                "YouTube requests to finish"
+            )
+    else:
+        _acquire_extract_gate(priority, url=url)
+        with _extract_gate_lock:
+            _gate_extract_key = key
     try:
         if not force:
             if prefer_cookies:
@@ -1264,7 +1427,8 @@ def extract_info_gated(
                     return cached
 
         with _extract_gate_lock:
-            wait = _EXTRACT_MIN_INTERVAL_SEC - (time.time() - _last_extract_at)
+            last = _last_interactive_at if interactive else _last_extract_at
+        wait = _EXTRACT_MIN_INTERVAL_SEC - (time.time() - last)
         if spaced and wait > 0:
             time.sleep(wait)
         started_at = time.monotonic()
@@ -1277,7 +1441,7 @@ def extract_info_gated(
                 raise
 
         try:
-            info = _ytdlp_extract(url, opts)
+            info = _look_up(dict)
         except Exception as exc:
             if cookie_retry and should_retry_with_cookies(opts, exc):
                 try:
@@ -1290,7 +1454,7 @@ def extract_info_gated(
                 raise
             logger.info("Retrying extract with YouTube's JS client: %s", url)
             try:
-                info = _ytdlp_extract(url, with_js_client(opts))
+                info = _look_up(with_js_client)
             except Exception as retry_exc:
                 # Report YouTube's answer, not the retry's: callers (the channel
                 # catalog's skip list) recognise an unavailable video by it.
@@ -1313,5 +1477,13 @@ def extract_info_gated(
         _cache_put(key, info)
         return dict(info)
     finally:
-        _release_extract_gate()
+        if interactive:
+            if started_at is not None:
+                with _extract_gate_lock:
+                    _last_interactive_at = time.time()
+            _interactive_lane.release()
+        else:
+            with _extract_gate_lock:
+                _gate_extract_key = None
+            _release_extract_gate()
         _log_if_slow(url, priority, queued_at, started_at)

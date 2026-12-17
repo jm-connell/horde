@@ -268,6 +268,17 @@ class LoginLimiter:
                 self._inflight[key] = self._inflight.get(key, 0) + 1
         return Attempt(self, keys, address, name, device, known, code_name)
 
+    def wait_seconds(self, address: str, name: str) -> int:
+        """Whole seconds until ``begin(address, name)`` could pass a lockout (0: now).
+
+        For a check cheap enough to make before reserving a try (a monitoring
+        token is one hash), so only failures need ``begin``.
+        """
+        address = throttle_address(address)
+        with self._lock:
+            wait = self._wait(self._clock(), address, name, None, None)
+        return int(wait) + 1 if wait > 0 else 0
+
     def _settle(
         self,
         attempt: Attempt,

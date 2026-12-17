@@ -699,6 +699,23 @@ class UserSession(SQLModel, table=True):
     reauth_at: datetime | None = None
 
 
+class MonitoringToken(SQLModel, table=True):
+    """The read-only token dashboards send to read stats (at most one row).
+
+    Not an account: it opens only the monitoring routes listed in ``app/auth.py``.
+    Only the SHA-256 of the token is stored (``services/auth/monitoring_token.py``).
+    """
+
+    __tablename__ = "monitoring_tokens"
+
+    id: int | None = Field(default=None, primary_key=True)
+    token_hash: str
+    #: The start of the token, so Settings can say which one is in use.
+    hint: str
+    created_at: datetime = Field(default_factory=utcnow)
+    last_used_at: datetime | None = None
+
+
 class UserVideoState(SQLModel, table=True):
     """One user's watch progress for one video (history is per user)."""
 

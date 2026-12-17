@@ -124,6 +124,14 @@ class HealthCache:
         return BackgroundWorker("pot-probe", loop, stop_timeout=POT_TIMEOUT_SEC + 1)
 
 
+def health_cache(app: FastAPI) -> HealthCache:
+    """The app's startup-computed health values (built on first use if absent)."""
+    cache = getattr(app.state, "health_cache", None)
+    if cache is None:
+        cache = app.state.health_cache = HealthCache()
+    return cache
+
+
 def build_readiness(
     app: FastAPI, engine: Engine, head_revision: str | None
 ) -> ReadyResponse:

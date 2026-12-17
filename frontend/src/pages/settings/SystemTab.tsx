@@ -15,7 +15,9 @@ import AiQueueStatus from "./AiQueueStatus";
 import BackgroundActivity from "./BackgroundActivity";
 import NotificationsSection from "./NotificationsSection";
 import SecuritySection from "./system/SecuritySection";
+import MonitoringSection from "./system/MonitoringSection";
 import SystemStatsSnippet from "./SystemStatsSnippet";
+import RollingNumber from "../../components/RollingNumber";
 
 export default function SystemTab() {
   const confirm = useConfirm();
@@ -215,7 +217,8 @@ export default function SystemTab() {
                   <div className="flex justify-between gap-3">
                     <dt className="text-gray-400">Queue</dt>
                     <dd className="text-gray-200">
-                      {catalogStatus.queue_depth} pending
+                      <RollingNumber value={catalogStatus.queue_depth} />{" "}
+                      pending
                       {catalogStatus.running ? " · running" : ""}
                     </dd>
                   </div>
@@ -338,6 +341,8 @@ export default function SystemTab() {
       </Section>
 
       <SecuritySection wiki={!!health?.wiki_available} />
+
+      <MonitoringSection wiki={!!health?.wiki_available} />
 
       <NotificationsSection />
 

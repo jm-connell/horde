@@ -20,6 +20,13 @@ Three ways to be a user:
 * ``HORDE_AUTH_DISABLED=1``: a reverse proxy in front authenticates, Horde runs as
   the first administrator (or the account named in the trusted header).
 
+And one way to read without being a user: the monitoring token
+(``services/auth/monitoring_token.py``) as ``Authorization: Bearer <token>``,
+only for GET/HEAD on ``MONITORING_ROUTES``. Such a request has no
+``request.state.user``; ``request.state.monitor`` is true instead, and only the
+handlers of those routes look at it (``require_monitor_or_admin``). Elsewhere
+the header is ignored, so the request is as anonymous as one without it.
+
 When the administrator requires two-step sign-in (``require_two_factor``), an
 account that has not set it up is identified like anyone else but marked
 ``must_enroll_two_factor``; the middleware then refuses every route except the
@@ -44,8 +51,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from .context import get_ctx, get_session
 from .errors import CodedHTTPException, error_response
 from .services import app_settings
-from .services.auth import accounts, media_token, two_factor
+from .services.auth import accounts, media_token, monitoring_token, two_factor
 from .services.auth.accounts import AuthUser
+from .services.auth.limiter import Throttled
 from .services.auth.permissions import ALL_PERMISSIONS, PERMISSION_TABLE
 from .services.auth.runtime import AuthRuntime
 
@@ -84,6 +92,11 @@ E2E_PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {("POST", "/api/e2e/reset"), ("POST", "/api/e2e/age-sessions")}
 )
 
+#: The only paths the monitoring token opens, and only for GET and HEAD.
+MONITORING_ROUTES: frozenset[str] = frozenset(
+    {"/api/metrics", "/api/health", "/api/stats/summary"}
+)
+
 _PROTECTED_DOCS = frozenset({"/docs", "/redoc", "/openapi.json"})
 
 #: Routes a Cast/AirPlay receiver fetches; the capture group is the video id.
@@ -114,6 +127,12 @@ def signed_media_video_id(path: str) -> int | None:
 
 def auth_required_response() -> JSONResponse:
     return error_response(401, "Sign in to continue", "auth_required")
+
+
+def invalid_monitoring_token_response() -> JSONResponse:
+    return error_response(
+        401, "The monitoring token is wrong or was revoked", "invalid_token"
+    )
 
 
 def enrollment_required_response() -> JSONResponse:
@@ -178,6 +197,11 @@ class AuthMiddleware:
         request = Request(scope)
         user = await anyio.to_thread.run_sync(self.identify, runtime, request)
         method, path = scope["method"], scope["path"]
+        token = (
+            monitoring_token.bearer_token(request.headers.get("authorization"))
+            if method in _READ_METHODS and path in MONITORING_ROUTES
+            else None
+        )
         if user is not None:
             scope.setdefault("state", {})["user"] = user
             if user.must_enroll_two_factor and not self._open_to_enrollment(
@@ -185,6 +209,14 @@ class AuthMiddleware:
             ):
                 await enrollment_required_response()(scope, receive, send)
                 return
+        elif token is not None:
+            refusal = await anyio.to_thread.run_sync(
+                self.check_monitoring_token, runtime, request, token
+            )
+            if refusal is not None:
+                await refusal(scope, receive, send)
+                return
+            scope.setdefault("state", {})["monitor"] = True
         elif not self._is_public(method, path):
             await auth_required_response()(scope, receive, send)
             return
@@ -200,6 +232,49 @@ class AuthMiddleware:
             return True
         read = "GET" if method == "HEAD" else method
         return (read, path) in ENROLLMENT_ROUTES
+
+    @staticmethod
+    def check_monitoring_token(
+        runtime: AuthRuntime, request: Request, token: str
+    ) -> JSONResponse | None:
+        """``None`` when ``token`` is the monitoring token, else the refusal.
+
+        Wrong tokens are throttled per client address like failed sign-ins
+        (``429`` while the address is locked out) and logged without the token.
+        """
+        with get_ctx(request).session() as session:
+            if monitoring_token.verify(session, token):
+                # Always let the right token in: it is 256 random bits, so only
+                # failures need throttling, and a stale token elsewhere on the same
+                # address must not lock a working dashboard out.
+                return None
+        address = runtime.client_address(request)
+        # Keyed on the address alone, and its own limiter: a dashboard's mistakes
+        # never use up the sign-in budget or slow a name.
+        key = f"monitoring-token {address}"
+        wait = runtime.monitor_limiter.wait_seconds(address, key)
+        if wait == 0:
+            try:
+                with runtime.monitor_limiter.begin(address, key) as attempt:
+                    attempt.failure()
+            except Throttled as exc:
+                wait = exc.wait
+        logger.warning(
+            "Refused a monitoring token for %s %s from %s%s",
+            request.method,
+            request.url.path,
+            address,
+            f" (throttled for {wait} s)" if wait else "",
+        )
+        if wait:
+            return error_response(
+                429,
+                f"Too many wrong monitoring tokens. Try again in {wait} "
+                f"{'second' if wait == 1 else 'seconds'}.",
+                "rate_limited",
+                headers={"Retry-After": str(wait)},
+            )
+        return invalid_monitoring_token_response()
 
     # --- Identification (runs in a worker thread: it touches SQLite) -------
 
@@ -349,6 +424,16 @@ def require_admin(user: AuthUser = Depends(current_user)) -> AuthUser:
 
 
 require_admin.admin_only = True  # type: ignore[attr-defined]  # marker read by tests
+
+
+def require_monitor_or_admin(request: Request) -> None:
+    """The monitoring token (``MONITORING_ROUTES`` only) or an administrator."""
+    if getattr(request.state, "monitor", False):
+        return
+    ensure_admin(current_user(request))
+
+
+require_monitor_or_admin.admin_only = True  # type: ignore[attr-defined]  # marker read by tests
 
 
 def ensure_recent_auth(request: Request, session: Session) -> None:
