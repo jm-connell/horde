@@ -2456,6 +2456,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live/{video_id}/viewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Viewers
+         * @description How many are watching a live broadcast now (``viewers: null`` once it is
+         *     not live). Read from YouTube at most every 15 seconds per broadcast and
+         *     shared by every viewer; while YouTube cannot be asked (it pushed back, or a
+         *     read failed) the last background live check's count stands in.
+         */
+        get: operations["live_viewers_api_live__video_id__viewers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metrics": {
         parameters: {
             query?: never;
@@ -6210,6 +6233,8 @@ export interface components {
             channel?: string | null;
             /** Channel Url */
             channel_url?: string | null;
+            /** Concurrent View Count */
+            concurrent_view_count?: number | null;
             /** Dislike Count */
             dislike_count?: number | null;
             /** Duration */
@@ -6703,6 +6728,8 @@ export interface components {
             channel?: string | null;
             /** Channel Url */
             channel_url?: string | null;
+            /** Concurrent View Count */
+            concurrent_view_count?: number | null;
             /** Dislike Count */
             dislike_count?: number | null;
             /** Duration */
@@ -7958,6 +7985,15 @@ export interface components {
              * @default []
              */
             variants: components["schemas"]["LiveVariantRead"][];
+        };
+        /**
+         * LiveViewersRead
+         * @description How many are watching a live broadcast now (``viewers: null`` once it is
+         *     not live, or while no count is known).
+         */
+        LiveViewersRead: {
+            /** Viewers */
+            viewers?: number | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -16526,6 +16562,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveVariantsRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    live_viewers_api_live__video_id__viewers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveViewersRead"];
                 };
             };
             /** @description Validation error */
