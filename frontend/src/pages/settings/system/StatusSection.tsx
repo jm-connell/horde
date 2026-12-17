@@ -19,32 +19,39 @@ import HelpTip from "../../../components/HelpTip";
 import type { ExtractFailure } from "../../../types";
 import type { SystemState } from "../useSystemState";
 
-/** `retryCountdown` for `retryAt`, re-rendered every second until it is reached. */
-function useRetryCountdown(retryAt: string | null): string | null {
+/**
+ * The time, re-read every second while `until` is ahead (a retry countdown)
+ * and every 30 seconds otherwise (how long ago a failure happened).
+ */
+function useNow(until: number): number {
   const [now, setNow] = useState(() => Date.now());
-  const end = retryAt ? parseApiDate(retryAt).getTime() : Number.NaN;
+  const counting = until > now;
   useEffect(() => {
-    if (!(end > Date.now())) return;
     // A retry time that arrives later starts from now, not from the mount.
     setNow(Date.now());
-    const id = window.setInterval(() => {
-      const tick = Date.now();
-      setNow(tick);
-      if (tick >= end) window.clearInterval(id);
-    }, 1000);
+    const id = window.setInterval(
+      () => setNow(Date.now()),
+      counting ? 1000 : 30_000
+    );
     return () => window.clearInterval(id);
-  }, [end]);
-  return retryAt ? retryCountdown(retryAt, now) : null;
+  }, [counting]);
+  return now;
 }
 
 function LastExtractFailure({ failure }: { failure: ExtractFailure }) {
   const copy = extractFailureCopy(failure);
   const href = safeHref(failure.url);
-  const countdown = useRetryCountdown(failure.retry_at ?? null);
+  const retryAt = failure.retry_at ?? null;
+  const now = useNow(retryAt ? parseApiDate(retryAt).getTime() : Number.NaN);
+  const countdown = retryAt ? retryCountdown(retryAt, now) : null;
+  const ago = formatRelative(failure.at);
   const rateLimited = failure.kind === "rate_limit";
   return (
     <>
       <span className="text-danger">{downloadErrorLabel(failure.kind)}</span>
+      {ago ? (
+        <span className="text-xs text-muted tabular-nums"> · {ago}</span>
+      ) : null}
       {copy.target ? (
         <div className="mt-0.5 text-xs text-gray-200">
           {href ? (
@@ -66,21 +73,15 @@ function LastExtractFailure({ failure }: { failure: ExtractFailure }) {
       {copy.details ? (
         <div className="mt-0.5 text-xs text-gray-300">{copy.details}</div>
       ) : null}
-      {rateLimited ? (
-        // Instead of the canned "wait and retry": when work resumes, else when it happened.
-        <div className="mt-0.5 text-xs text-muted tabular-nums">
-          {countdown ?? formatRelative(failure.at)}
-        </div>
-      ) : (
-        <>
-          <div className="mt-0.5 text-xs text-muted">{copy.message}</div>
-          {countdown ? (
-            <div className="mt-0.5 text-xs text-muted tabular-nums">
-              {countdown}
-            </div>
-          ) : null}
-        </>
+      {/* A rate limit's canned "wait and retry" gives way to the countdown. */}
+      {rateLimited ? null : (
+        <div className="mt-0.5 text-xs text-muted">{copy.message}</div>
       )}
+      {countdown ? (
+        <div className="mt-0.5 text-xs text-muted tabular-nums">
+          {countdown}
+        </div>
+      ) : null}
     </>
   );
 }
