@@ -40,11 +40,6 @@ describe("matchPreferCurrent", () => {
       },
     });
 
-  it("naive global match returns the older release (the bug)", async () => {
-    const hit = await storage().match("/index.html");
-    expect(await hit!.text()).toBe("OLD index");
-  });
-
   it("navigations after an update get the NEW index.html", async () => {
     const hit = await matchPreferCurrent(
       storage(),

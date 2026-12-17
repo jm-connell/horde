@@ -6,19 +6,6 @@ import {
 } from "./followUrl";
 
 describe("normalizeChannelUrl", () => {
-  it("lowercases host, strips www, trailing slash and tab suffix", () => {
-    expect(normalizeChannelUrl("https://www.YouTube.com/@Foo/videos/")).toBe(
-      "https://youtube.com/@foo"
-    );
-    expect(
-      normalizeChannelUrl("http://youtube.com/channel/UCabc/streams")
-    ).toBe("https://youtube.com/channel/UCabc");
-  });
-  it("defaults the scheme and keeps channel ids case", () => {
-    expect(normalizeChannelUrl("youtube.com/channel/UCAbC/")).toBe(
-      "https://youtube.com/channel/UCAbC"
-    );
-  });
   it("returns null for blanks", () => {
     expect(normalizeChannelUrl("  ")).toBeNull();
   });

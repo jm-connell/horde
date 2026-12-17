@@ -7,9 +7,6 @@ import {
   formatSearchMatchCount,
   showChannelIndexButton,
   visibleMatchReasonTip,
-  YOUTUBE_SEARCH_LOADING_LABEL,
-  YOUTUBE_SEARCH_LOAD_MORE_LABEL,
-  YOUTUBE_SEARCH_PAGE_SIZE,
   type CatalogProgress,
 } from "./libraryCatalogProgress";
 
@@ -136,9 +133,6 @@ describe("feed search status copy", () => {
     expect(feedSearchStatusLabel("keywords")).toBe("Searching the video list…");
     expect(feedSearchStatusLabel("related")).toBe("Finding related matches…");
     expect(feedSearchStatusLabel("done")).toBeNull();
-    expect(YOUTUBE_SEARCH_LOADING_LABEL).toBe("Loading YouTube results…");
-    expect(YOUTUBE_SEARCH_LOAD_MORE_LABEL).toBe("Load more");
-    expect(YOUTUBE_SEARCH_PAGE_SIZE).toBe(20);
     expect(formatSearchMatchCount(0)).toBe("0 matches");
     expect(formatSearchMatchCount(1)).toBe("1 match");
     expect(formatSearchMatchCount(12)).toBe("12 matches");

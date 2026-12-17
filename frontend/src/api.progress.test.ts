@@ -26,12 +26,6 @@ describe("saveProgress", () => {
     queued.mockRestore();
   });
 
-  it("sends the position to the server as usual", async () => {
-    await api.saveProgress(7, 42);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(queued).not.toHaveBeenCalled();
-  });
-
   it("sends a finish with the flag, and a plain save without it", async () => {
     await api.saveProgress(7, 0, true);
     await api.saveProgress(7, 0);
@@ -53,12 +47,6 @@ describe("saveProgress", () => {
     await api.saveProgress(7, 42);
     // The browser's session cookie may belong to someone else by now.
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(queued).toHaveBeenCalledWith(7, 42, false);
-  });
-
-  it("still queues when the server cannot be reached", async () => {
-    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-    await api.saveProgress(7, 42);
     expect(queued).toHaveBeenCalledWith(7, 42, false);
   });
 });

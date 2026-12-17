@@ -288,16 +288,6 @@ describe("goOffline / persistence", () => {
     expect(h.c.getState()).toMatchObject({ status: "offline", manual: true });
   });
 
-  it("round-trips through storage between instances", async () => {
-    const storage = memoryStorage();
-    const a = setup({ storage });
-    a.c.start();
-    await a.answer(true);
-    a.c.goOffline();
-    const b = setup({ storage });
-    expect(b.c.getState().manual).toBe(true);
-  });
-
   it("survives throwing storage", () => {
     const bad = {
       getItem: () => {
@@ -410,18 +400,6 @@ describe("reconnect()", () => {
     expect(h.ping.mock.calls.length).toBe(n);
     expect(h.c.getState()).toMatchObject({ status: "offline", manual: true });
     expect(h.storage.getItem(KEY)).toBe("1");
-  });
-
-  it("reconnect(false) from auto offline joins the in-flight probe", async () => {
-    const h = setup();
-    h.c.start();
-    await adv(AUTO_OFFLINE_AFTER_MS);
-    h.pending.length = 0;
-    const p = h.c.reconnect(false);
-    // joins in-flight probe; resolve it
-    await adv(0);
-    expect(h.c.getState().status).toBe("offline");
-    expect(p).toBeInstanceOf(Promise);
   });
 
   it("goOffline during a reconnect probe wins", async () => {

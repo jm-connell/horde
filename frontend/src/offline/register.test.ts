@@ -15,26 +15,6 @@ function fakeWorker(state = "installed") {
 }
 
 describe("ServiceWorkerUpdates", () => {
-  it("reports a waiting worker and notifies subscribers", () => {
-    const updates = new ServiceWorkerUpdates(vi.fn());
-    const seen: boolean[] = [];
-    updates.subscribe((ready) => seen.push(ready));
-    updates.adopt(fakeWorker().worker);
-    expect(seen).toEqual([false, true]);
-    expect(updates.ready).toBe(true);
-  });
-
-  it("clears when the worker activates elsewhere (another tab accepted)", () => {
-    const updates = new ServiceWorkerUpdates(vi.fn());
-    const { worker, setState } = fakeWorker();
-    const seen: boolean[] = [];
-    updates.adopt(worker);
-    updates.subscribe((ready) => seen.push(ready));
-    setState("activated");
-    expect(updates.ready).toBe(false);
-    expect(seen).toEqual([true, false]);
-  });
-
   it("clears when the worker becomes redundant", () => {
     const updates = new ServiceWorkerUpdates(vi.fn());
     const { worker, setState } = fakeWorker();

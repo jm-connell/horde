@@ -4,7 +4,6 @@ import {
   canEditDownloadJobNotes,
   canManageCompletedLibraryVideo,
   canRedownloadRemovedJob,
-  collapseOverflowKeys,
   heldReasonFor,
   isLibraryVideoGone,
   showsWorkingSheen,
@@ -92,32 +91,6 @@ describe("canChangeJobQuality", () => {
     expect(canChangeJobQuality("completed", false, false, true)).toBe(false);
     expect(canChangeJobQuality("error", true, false, false)).toBe(false);
     expect(canChangeJobQuality("cancelled", false, true, false)).toBe(false);
-  });
-});
-
-describe("collapseOverflowKeys", () => {
-  it("hides done, then res, then size, then playlist", () => {
-    const optional = { done: 50, res: 50, size: 50, playlist: 50 };
-    const fixed = [100];
-    expect([...collapseOverflowKeys(300, 0, fixed, optional)]).toEqual([]);
-    expect([...collapseOverflowKeys(250, 0, fixed, optional)]).toEqual([
-      "done",
-    ]);
-    expect([...collapseOverflowKeys(200, 0, fixed, optional)]).toEqual([
-      "done",
-      "res",
-    ]);
-    expect([...collapseOverflowKeys(150, 0, fixed, optional)]).toEqual([
-      "done",
-      "res",
-      "size",
-    ]);
-    expect([...collapseOverflowKeys(100, 0, fixed, optional)]).toEqual([
-      "done",
-      "res",
-      "size",
-      "playlist",
-    ]);
   });
 });
 

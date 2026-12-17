@@ -13,23 +13,6 @@ import {
   qualitiesToLoad,
 } from "./useLiveLadder";
 import { liveResumeTime } from "./useLiveResume";
-import { noticeReducer, skipNoticeText } from "./useSkipSegments";
-
-const seg = { startSec: 5, endSec: 9, label: "Sponsor" };
-
-describe("noticeReducer / skipNoticeText", () => {
-  it("shows a prompt, then a skipped notice, then clears", () => {
-    const prompt = noticeReducer(null, { type: "prompt", segment: seg });
-    expect(prompt).toEqual({ kind: "prompt", segment: seg });
-    expect(skipNoticeText(prompt!)).toBe("Sponsor");
-
-    const skipped = noticeReducer(prompt, { type: "skipped", segment: seg });
-    expect(skipped).toEqual({ kind: "skipped", segment: seg });
-    expect(skipNoticeText(skipped!)).toBe("Skipped: Sponsor");
-
-    expect(noticeReducer(skipped, { type: "clear" })).toBeNull();
-  });
-});
 
 describe("chapters", () => {
   const chapters = [

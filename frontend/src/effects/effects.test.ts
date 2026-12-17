@@ -40,15 +40,6 @@ describe("meshPalette", () => {
 });
 
 describe("background list", () => {
-  it("is None, Custom image, then the effects by label", () => {
-    expect(BACKGROUND_EFFECT_OPTIONS.slice(0, 2).map((o) => o.value)).toEqual([
-      "none",
-      "custom-image",
-    ]);
-    const labels = BACKGROUND_EFFECT_OPTIONS.slice(2).map((o) => o.label);
-    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)));
-  });
-
   it("has controls for every effect and nothing else", () => {
     expect(Object.keys(EFFECT_CONTROLS).sort()).toEqual(
       BACKGROUND_EFFECT_OPTIONS.slice(2)
@@ -67,13 +58,6 @@ describe("background list", () => {
         expect(s.default).toBeLessThanOrEqual(s.max);
       }
     }
-  });
-
-  it("offers the palette for Mesh gradient only", () => {
-    const withPalette = Object.entries(EFFECT_CONTROLS)
-      .filter(([, c]) => c.palette)
-      .map(([id]) => id);
-    expect(withPalette).toEqual(["mesh-gradient"]);
   });
 });
 

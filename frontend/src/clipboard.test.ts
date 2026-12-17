@@ -27,6 +27,14 @@ describe("parseDownloadUrlList", () => {
       parseDownloadUrlList("watch this https://youtu.be/dQw4w9WgXcQ")
     ).toEqual(["https://youtu.be/dQw4w9WgXcQ"]);
   });
+
+  it("lists a repeated link once and drops the punctuation after a link", () => {
+    expect(
+      parseDownloadUrlList(
+        "https://youtu.be/aaaaaaaaaaa, https://youtu.be/aaaaaaaaaaa, then https://youtu.be/bbbbbbbbbbb."
+      )
+    ).toEqual(["https://youtu.be/aaaaaaaaaaa", "https://youtu.be/bbbbbbbbbbb"]);
+  });
 });
 
 describe("isYoutubePlaylistOnlyUrl", () => {
@@ -39,6 +47,35 @@ describe("isYoutubePlaylistOnlyUrl", () => {
         "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLtest"
       )
     ).toBe(false);
+  });
+
+  // A link taken for a playlist is left out of a bulk paste.
+  it.each([
+    "https://youtu.be/dQw4w9WgXcQ?list=PLtest",
+    "https://www.youtube.com/embed/dQw4w9WgXcQ?list=PLtest",
+    "https://www.youtube.com/live/dQw4w9WgXcQ?list=PLtest",
+    "https://www.youtube.com/shorts/dQw4w9WgXcQ?list=PLtest",
+    "https://m.youtube.com/watch?list=PLtest&v=dQw4w9WgXcQ",
+  ])("keeps %s, a video that names its playlist", (url) => {
+    expect(isYoutubePlaylistOnlyUrl(url)).toBe(false);
+  });
+
+  it.each([
+    "https://music.youtube.com/playlist?list=PLtest",
+    "https://www.youtube.com/playlist/",
+    "https://www.youtube.com/@SomeChannel?list=PLtest",
+  ])("takes %s for a playlist", (url) => {
+    expect(isYoutubePlaylistOnlyUrl(url)).toBe(true);
+  });
+
+  it("leaves other sites and text that is not a link alone", () => {
+    expect(isYoutubePlaylistOnlyUrl("https://vimeo.com/playlist?list=1")).toBe(
+      false
+    );
+    expect(
+      isYoutubePlaylistOnlyUrl("https://www.youtube.com/@SomeChannel")
+    ).toBe(false);
+    expect(isYoutubePlaylistOnlyUrl("playlist?list=PLtest")).toBe(false);
   });
 });
 

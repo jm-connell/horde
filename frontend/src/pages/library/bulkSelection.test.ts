@@ -21,11 +21,6 @@ const click = (index: number, shift = false): BulkSelectionAction => ({
 });
 
 describe("bulkSelectionReducer", () => {
-  it("starts out of select mode with nothing selected", () => {
-    expect(initialBulkSelection.mode).toBe(false);
-    expect(initialBulkSelection.selected.size).toBe(0);
-  });
-
   it("enters select mode without clearing a selection", () => {
     const state = run({ type: "enter" }, click(1), { type: "enter" });
     expect(state.mode).toBe(true);

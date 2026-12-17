@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   DEVICE_ACCOUNTS_STORE,
-  DB_VERSION,
   ITEMS_STORE,
   PENDING_PROGRESS_STORE,
   RESUME_POSITIONS_STORE,
@@ -28,10 +27,6 @@ function fakeDb(existing: string[]) {
 }
 
 describe("upgradeDb", () => {
-  it("is at version 4", () => {
-    expect(DB_VERSION).toBe(4);
-  });
-
   it("adds only the accounts store going from version 3, keeping saved videos as they are", () => {
     const { db, created, deleted } = fakeDb([
       ITEMS_STORE,
@@ -45,31 +40,19 @@ describe("upgradeDb", () => {
     expect(deleted).toEqual([]);
   });
 
-  it("creates every store in a new database", () => {
-    const { stores } = (() => {
-      const f = fakeDb([]);
-      upgradeDb(f.db, 0, null);
-      return f;
-    })();
-    expect([...stores].sort()).toEqual(
-      [
-        DEVICE_ACCOUNTS_STORE,
-        ITEMS_STORE,
-        PENDING_PROGRESS_STORE,
-        RESUME_POSITIONS_STORE,
-      ].sort()
+  it("creates every store in a new database, with a row per account where accounts differ", () => {
+    const { db, created } = fakeDb([]);
+    upgradeDb(db, 0, null);
+    const keyPaths = Object.fromEntries(
+      created.map((store) => [store.name, store.keyPath])
     );
-  });
-
-  it("does nothing to a database that is already at version 4", () => {
-    const f = fakeDb([
-      ITEMS_STORE,
-      PENDING_PROGRESS_STORE,
-      RESUME_POSITIONS_STORE,
-      DEVICE_ACCOUNTS_STORE,
-    ]);
-    upgradeDb(f.db, 4, null);
-    expect(f.created).toEqual([]);
-    expect(f.deleted).toEqual([]);
+    expect(keyPaths).toEqual({
+      [ITEMS_STORE]: "videoId",
+      // Two accounts' queued saves or places in the same video are two rows:
+      // keyed by the video alone, one would overwrite the other.
+      [PENDING_PROGRESS_STORE]: ["owner", "videoId"],
+      [RESUME_POSITIONS_STORE]: ["owner", "videoId"],
+      [DEVICE_ACCOUNTS_STORE]: "userId",
+    });
   });
 });

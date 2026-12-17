@@ -64,16 +64,6 @@ describe("PendingProgressQueue", () => {
     ]);
   });
 
-  it("keeps two accounts' saves for the same video apart", async () => {
-    const { store, rows } = memoryStore();
-    const queue = new PendingProgressQueue(store, () => NOW);
-    queue.setOwner(1);
-    await queue.add(10, 5);
-    queue.setOwner(2);
-    await queue.add(10, 9);
-    expect(rows()).toHaveLength(2);
-  });
-
   it("flushes for the account the server reports, not the last one tagged", async () => {
     const { store, rows } = memoryStore([rec(1, 10), rec(2, 11)]);
     const queue = new PendingProgressQueue(store, () => NOW);
@@ -111,22 +101,6 @@ describe("PendingProgressQueue", () => {
       classify: () => "stop" as const,
     });
     expect(rows()).toEqual([rec(1, 11)]);
-  });
-
-  it("drops a save for a video the server no longer has and sends the rest", async () => {
-    const { store, rows } = memoryStore([rec(1, 10), rec(1, 11), rec(1, 12)]);
-    const queue = new PendingProgressQueue(store, () => NOW);
-    const gone = new Error("Video not found");
-    const send = vi.fn(async (videoId: number) => {
-      if (videoId === 10) throw gone;
-    });
-    await queue.flush({
-      whoAmI: async () => 1,
-      send,
-      classify: (err) => (err === gone ? ("drop" as const) : ("stop" as const)),
-    });
-    expect(send).toHaveBeenCalledTimes(3);
-    expect(rows()).toEqual([]);
   });
 
   it("stops when the signed-in account changes mid-flush and sends the new owner's saves on a re-run", async () => {

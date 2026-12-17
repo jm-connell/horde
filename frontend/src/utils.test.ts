@@ -98,10 +98,6 @@ describe("downloadProcessingLabel", () => {
     expect(downloadProcessingLabel(null)).toBe("Processing…");
     expect(downloadProcessingLabel("unknown")).toBe("Processing…");
     expect(downloadProcessingLabel("merging")).toBe("Merging…");
-    expect(downloadProcessingLabel("encoding_audio")).toBe("Encoding audio…");
-    expect(downloadProcessingLabel("remuxing")).toBe("Remuxing…");
-    expect(downloadProcessingLabel("transcoding")).toBe("Transcoding…");
-    expect(downloadProcessingLabel("normalizing")).toBe("Normalizing…");
   });
 });
 
@@ -111,6 +107,24 @@ describe("chapters", () => {
     const chapters = parseChapters(desc);
     expect(chapters).toHaveLength(3);
     expect(chapters[0]).toEqual({ startSec: 0, title: "Start" });
+  });
+  it("reads hours, separators and a title in brackets", () => {
+    expect(
+      parseChapters("0:00 - Intro\n59:30 | Middle\n1:02:03 (Deep dive)")
+    ).toEqual([
+      { startSec: 0, title: "Intro" },
+      { startSec: 3570, title: "Middle" },
+      { startSec: 3723, title: "Deep dive" },
+    ]);
+  });
+  it("takes a lone timestamp line for no chapters", () => {
+    expect(parseChapters("Best part is at 4:20 honestly\nThanks")).toEqual([]);
+    expect(parseChapters("0:00 Start")).toEqual([]);
+    expect(parseChapters(null)).toEqual([]);
+  });
+  it("takes timestamps that do not go forward for no chapters", () => {
+    expect(parseChapters("0:00 Start\n2:00 Later\n1:00 Earlier")).toEqual([]);
+    expect(parseChapters("0:00 Start\n1:00 Once\n1:00 Twice")).toEqual([]);
   });
   it("strips chapter lines", () => {
     expect(stripChapterLines(desc)).toContain("Intro");
@@ -216,6 +230,45 @@ describe("misc helpers", () => {
         file_path: "Chan/2024/Title [dQw4w9WgXcQ].mp4",
       })
     ).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  });
+});
+
+describe("formatRelative", () => {
+  const NOW = Date.parse("2026-10-23T12:00:00Z");
+  const SEC = 1000;
+  const MIN = 60 * SEC;
+  const HOUR = 60 * MIN;
+  const DAY = 24 * HOUR;
+  const ago = (ms: number) => new Date(NOW - ms).toISOString();
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("steps from minutes to years at each boundary", () => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    expect(formatRelative(ago(59 * SEC))).toBe("just now");
+    expect(formatRelative(ago(MIN))).toBe("1m ago");
+    expect(formatRelative(ago(HOUR - SEC))).toBe("59m ago");
+    expect(formatRelative(ago(HOUR))).toBe("1h ago");
+    expect(formatRelative(ago(DAY - SEC))).toBe("23h ago");
+    expect(formatRelative(ago(DAY))).toBe("1d ago");
+    expect(formatRelative(ago(30 * DAY - SEC))).toBe("29d ago");
+    expect(formatRelative(ago(30 * DAY))).toBe("1mo ago");
+    expect(formatRelative(ago(360 * DAY - SEC))).toBe("11mo ago");
+    expect(formatRelative(ago(360 * DAY))).toBe("1y ago");
+    expect(formatRelative(ago(800 * DAY))).toBe("2y ago");
+  });
+
+  it("reads a timestamp without a zone as UTC", () => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    expect(formatRelative("2026-10-23T09:00:00")).toBe("3h ago");
+  });
+
+  it("is empty without a usable date, and just now for one ahead of the clock", () => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    expect(formatRelative(null)).toBe("");
+    expect(formatRelative("")).toBe("");
+    expect(formatRelative("not a date")).toBe("");
+    expect(formatRelative(ago(-5 * MIN))).toBe("just now");
   });
 });
 

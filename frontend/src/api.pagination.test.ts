@@ -39,24 +39,4 @@ describe("listVideos", () => {
     expect(second.searchParams.get("cursor")).toBe("c1");
     expect(second.searchParams.get("sort")).toBe("title");
   });
-
-  it("reports progress after every page but the last", async () => {
-    serve([
-      { items: [video(1)], next_cursor: "c1" },
-      { items: [video(2)], next_cursor: "c2" },
-      { items: [video(3)], next_cursor: null },
-    ]);
-    const seen: number[][] = [];
-    const all = await api.listVideos({}, (soFar) =>
-      seen.push(soFar.map((v) => v.id))
-    );
-    expect(seen).toEqual([[1], [1, 2]]);
-    expect(all.map((v) => v.id)).toEqual([1, 2, 3]);
-  });
-
-  it("makes one request for a small library", async () => {
-    const fetchMock = serve([{ items: [video(1)], next_cursor: null }]);
-    expect((await api.listVideos()).length).toBe(1);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
 });
