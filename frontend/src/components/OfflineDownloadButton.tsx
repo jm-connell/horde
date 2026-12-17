@@ -9,6 +9,8 @@ import {
 } from "../offline/hooks";
 import { offlineManager } from "../offline/manager";
 import type { Video } from "../types";
+import RollingNumber from "./RollingNumber";
+import { percentText } from "./rollingNumber";
 
 export function DownloadIcon({
   className = "h-4 w-4",
@@ -191,7 +193,16 @@ export default function OfflineDownloadButton({
       ) : (
         <DownloadIcon />
       )}
-      <span className="tabular-nums">{label}</span>
+      <span className="tabular-nums">
+        {status === "downloading" ? (
+          <RollingNumber
+            value={Math.round(progress * 100)}
+            format={percentText}
+          />
+        ) : (
+          label
+        )}
+      </span>
     </button>
   );
 }

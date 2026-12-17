@@ -50,17 +50,19 @@ export function isYoutubeChannelUrl(raw: string | null | undefined): boolean {
   return host === "youtube.com" || host.endsWith(".youtube.com");
 }
 
+/** A viewer count in short: "950", "1.2K", "2.5M". */
+export function formatViewerCount(n: number): string {
+  return n >= 1_000_000
+    ? `${Math.round(n / 100_000) / 10}M`
+    : n >= 1_000
+      ? `${Math.round(n / 100) / 10}K`
+      : String(n);
+}
+
 /** "1.2K watching", or null when the count is unknown. */
 export function formatViewers(
   viewers: number | null | undefined
 ): string | null {
   if (viewers == null || viewers < 0) return null;
-  const n = viewers;
-  const body =
-    n >= 1_000_000
-      ? `${Math.round(n / 100_000) / 10}M`
-      : n >= 1_000
-        ? `${Math.round(n / 100) / 10}K`
-        : String(n);
-  return `${body} watching`;
+  return `${formatViewerCount(viewers)} watching`;
 }

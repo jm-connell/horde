@@ -10,6 +10,7 @@ import glob
 import logging
 import os
 import re
+import shutil
 from dataclasses import asdict, dataclass
 from typing import Any, Literal, get_args
 from urllib.parse import urlparse
@@ -139,6 +140,9 @@ def probe_nvidia_gpu() -> dict[str, Any] | None:
     """Return NVIDIA GPU stats dict, or None if unavailable."""
     import subprocess
 
+    # Not installed: nothing to ask (and no failure to log on every poll).
+    if shutil.which("nvidia-smi") is None:
+        return None
     try:
         result = subprocess.run(
             [
@@ -245,6 +249,8 @@ def probe_amd_rocm_gpu() -> dict[str, Any] | None:
     import json
     import subprocess
 
+    if shutil.which("rocm-smi") is None:
+        return None
     try:
         result = subprocess.run(
             [
