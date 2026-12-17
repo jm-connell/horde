@@ -532,6 +532,14 @@ entering (the Dot nav indicator) may use a strong ease-in-out,
 `cubic-bezier(0.77, 0, 0.175, 1)`, when `ease-fluid` would cover the trip in its
 first few frames.
 
+A number that changes on its own (a live viewer count, a download's
+percentage, a queue or badge count, CPU and GPU load) rolls each changed digit
+to its new value like an odometer (`RollingNumber`, 300ms on `ease-fluid`): up
+the digits when it grew, down when it shrank. It shows still on first render,
+its text stays the plain number, and under reduced motion the digits swap in
+place. Numbers the user drives (sliders, volume, the player's clock) never
+roll.
+
 ## Do's and Don'ts
 
 **Do**

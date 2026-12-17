@@ -989,6 +989,7 @@ def channel_feed(
                 library_height_px=library_height,
                 max_height=int(max_height) if max_height else None,
                 live_status=raw.get("live_status"),
+                concurrent_view_count=raw.get("concurrent_view_count"),
             )
         )
     if to_cache:

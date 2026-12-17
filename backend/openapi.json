@@ -3945,6 +3945,17 @@
             ],
             "title": "Channel Url"
           },
+          "concurrent_view_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concurrent View Count"
+          },
           "dislike_count": {
             "anyOf": [
               {
@@ -5317,6 +5328,17 @@
               }
             ],
             "title": "Channel Url"
+          },
+          "concurrent_view_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concurrent View Count"
           },
           "dislike_count": {
             "anyOf": [
@@ -9033,6 +9055,24 @@
           "settled"
         ],
         "title": "LiveVariantsRead",
+        "type": "object"
+      },
+      "LiveViewersRead": {
+        "description": "How many are watching a live broadcast now (``viewers: null`` once it is\nnot live, or while no count is known).",
+        "properties": {
+          "viewers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
+          }
+        },
+        "title": "LiveViewersRead",
         "type": "object"
       },
       "LoginRequest": {
@@ -24334,6 +24374,60 @@
           }
         },
         "summary": "Live Variants",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/live/{video_id}/viewers": {
+      "get": {
+        "description": "How many are watching a live broadcast now (``viewers: null`` once it is\nnot live). Read from YouTube at most every 15 seconds per broadcast and\nshared by every viewer; while YouTube cannot be asked (it pushed back, or a\nread failed) the last background live check's count stands in.",
+        "operationId": "live_viewers_api_live__video_id__viewers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveViewersRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Live Viewers",
         "tags": [
           "live"
         ]

@@ -37,6 +37,7 @@ from ..schemas import (
     LiveListResponse,
     LiveVariantRead,
     LiveVariantsRead,
+    LiveViewersRead,
 )
 from ..services import desktop_status, follows, stream_preview
 from ..services.auth.accounts import AuthUser
@@ -460,6 +461,22 @@ def now_ms() -> int:
 
 def _live_session(video_id: str) -> LiveSession | None:
     return current().live.sessions.get(video_id)
+
+
+# No yt-dlp slot: one small JSON request, at most every 15 seconds a broadcast.
+@router.get("/{video_id}/viewers", response_model=LiveViewersRead)
+def live_viewers(request: Request, video_id: str = VideoId):
+    """How many are watching a live broadcast now (``viewers: null`` once it is
+    not live). Read from YouTube at most every 15 seconds per broadcast and
+    shared by every viewer; while YouTube cannot be asked (it pushed back, or a
+    read failed) the last background live check's count stands in.
+    """
+    live = get_ctx(request).live
+    may_fetch = not e2e_mode.enabled() and time.time() >= live.directory.paused_until
+    count = live.viewers.read(video_id, may_fetch=may_fetch)
+    if count.known:
+        return LiveViewersRead(viewers=count.viewers)
+    return LiveViewersRead(viewers=live.directory.viewers_of(video_id))
 
 
 # No yt-dlp slot: a read is a look at memory; only a first open reaches YouTube.

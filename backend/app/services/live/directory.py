@@ -81,6 +81,13 @@ class LiveDirectory:
         out.sort(key=lambda s: (s.channel_name or s.channel_url).casefold())
         return out
 
+    def viewers_of(self, video_id: str) -> int | None:
+        """The last check's viewer count of a broadcast live now, when known."""
+        for state in self.live():
+            if state.broadcast is not None and state.broadcast.video_id == video_id:
+                return state.broadcast.viewers
+        return None
+
     def record(
         self,
         channel_url: str,

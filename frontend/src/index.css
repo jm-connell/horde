@@ -2263,3 +2263,53 @@ html[data-chat-docked] [data-horde="footer"] {
   width: calc(100% - var(--horde-chat-dock));
   margin-right: var(--horde-chat-dock);
 }
+
+/* RollingNumber's digit wheels (components/RollingNumber.tsx). The glyph keeps
+   the real digit in the text and sets the slot's width and baseline, but is
+   not painted. The wheel is a window over the slot (absolute, so the baseline
+   stays on the glyph; overflow hidden, so the column below adds no scrolling)
+   whose ::before draws 0-9 three times in a column, shifted to cell --pos.
+   The empty alt text keeps the column out of the accessible name. */
+.rolling-digit {
+  position: relative;
+  display: inline-block;
+}
+
+.rolling-digit__glyph {
+  color: transparent;
+}
+
+.rolling-digit__wheel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.rolling-digit__wheel::before {
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9" /
+    "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  white-space: pre;
+  text-align: center;
+  transform: translateY(calc(var(--pos) * -100% / 30));
+}
+
+.rolling-digit[data-moving] .rolling-digit__wheel::before {
+  transition: transform 300ms var(--ease-fluid);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rolling-digit[data-moving] .rolling-digit__wheel::before {
+    transition: none;
+  }
+}
+
+/* Forced colors paint the glyph anyway: show it alone, without the wheel. */
+@media (forced-colors: active) {
+  .rolling-digit__wheel {
+    display: none;
+  }
+}
