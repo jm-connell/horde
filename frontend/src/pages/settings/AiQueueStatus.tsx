@@ -11,6 +11,8 @@ import {
   ollamaIsUsed,
 } from "./aiProviderUsage";
 import { plural } from "./helpers";
+import RollingNumber from "../../components/RollingNumber";
+import { percentText } from "../../components/rollingNumber";
 
 function CurrentAiJob({ job }: { job: AiCurrentJob | string }) {
   if (typeof job === "string") {
@@ -259,16 +261,21 @@ export default function AiQueueStatus({
           <div className="flex justify-between gap-3">
             <dt className="text-gray-400">Horde host GPU</dt>
             <dd className="text-right text-gray-200">
-              {[
-                systemStats.gpu.util_percent != null
-                  ? `${Math.round(systemStats.gpu.util_percent)}%`
-                  : null,
-                systemStats.gpu.temp_c != null
-                  ? `${Math.round(systemStats.gpu.temp_c)}°C`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {systemStats.gpu.util_percent != null && (
+                <RollingNumber
+                  value={Math.round(systemStats.gpu.util_percent)}
+                  format={percentText}
+                />
+              )}
+              {systemStats.gpu.util_percent != null &&
+                systemStats.gpu.temp_c != null &&
+                " · "}
+              {systemStats.gpu.temp_c != null && (
+                <RollingNumber
+                  value={Math.round(systemStats.gpu.temp_c)}
+                  format={(n) => `${n}°C`}
+                />
+              )}
             </dd>
           </div>
         )}

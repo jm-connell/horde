@@ -10,6 +10,7 @@ import type {
   LiveList,
   ChannelLive,
   LiveVariants,
+  LiveViewers,
   ChannelAvatar,
   UnfollowResult,
   RetentionLimits,
@@ -337,6 +338,14 @@ export const channelsApi = {
   getChannelLive(url: string, opts?: ReadOptions): Promise<ChannelLive> {
     return request<ChannelLive>(
       `/api/live/channel?url=${encodeURIComponent(url)}`,
+      opts
+    );
+  },
+
+  /** How many are watching a live broadcast now (null once it is not live). */
+  getLiveViewers(videoId: string, opts?: ReadOptions): Promise<LiveViewers> {
+    return request<LiveViewers>(
+      `/api/live/${encodeURIComponent(videoId)}/viewers`,
       opts
     );
   },

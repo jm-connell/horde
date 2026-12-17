@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import OverlayScrollThumb from "../../components/OverlayScrollThumb";
 import type { ActivityTask, SystemActivity } from "../../types";
+import RollingNumber from "../../components/RollingNumber";
+import { percentText } from "../../components/rollingNumber";
 
 const RECENT_MAX = 50;
 
@@ -167,21 +169,32 @@ export default function BackgroundActivity({
     activity.cpu_percent != null ? Math.round(activity.cpu_percent) : null;
   const ffmpegRunning = running.filter((t) => t.engine === "ffmpeg").length;
 
-  let summary: string;
+  let summary: ReactNode;
   if (running.length === 0 && queuedEntries.length === 0) {
     summary = "Idle — nothing running";
   } else {
-    const parts: string[] = [];
+    const parts: ReactNode[] = [];
     if (running.length) {
       parts.push(
         `${running.length} task${running.length === 1 ? "" : "s"} running`
       );
     }
-    if (cpu != null) parts.push(`CPU ${cpu}%`);
+    if (cpu != null) {
+      parts.push(
+        <>
+          CPU <RollingNumber value={cpu} format={percentText} />
+        </>
+      );
+    }
     if (ffmpegRunning) {
       parts.push(`${ffmpegRunning} ffmpeg${ffmpegRunning === 1 ? "" : "s"}`);
     }
-    summary = parts.join(" · ");
+    summary = parts.map((part, i) => (
+      <Fragment key={i}>
+        {i > 0 && " · "}
+        {part}
+      </Fragment>
+    ));
   }
 
   return (
