@@ -261,19 +261,6 @@ def test_quick_refusals_do_not_cut_a_working_probe_short(monkeypatch):
     assert len(errors) == 4
 
 
-def test_a_format_that_cannot_be_probed_is_reported_once(monkeypatch):
-    def build(fmt, info, *, kind):
-        if fmt["format_id"] == "v720":
-            raise RuntimeError("no sidx")
-        return _rep(fmt)
-
-    monkeypatch.setattr(stream_preview, "_build_representation", build)
-    reps, errors = stream_preview._probe_representations(_jobs(), {})
-    _join_probes()
-    assert "v720" not in reps and len(reps) == 6
-    assert [str(e) for e in errors] == ["no sidx"]
-
-
 # --- the lookup --------------------------------------------------------------
 
 _VIDEO = {

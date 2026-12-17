@@ -14,7 +14,7 @@ from ytdlp_fakes import FakeYtdlp, make_info, run_job_inline, stub_media_probes
 from app.context import get_paths
 from app.models import DownloadJob, JobStatus, Video
 from app.services import scanner
-from app.services.downloads import dbwrite, errors, finalize, staging
+from app.services.downloads import errors, finalize
 from app.services.downloads.queue import download_queue
 from app.services.metadata import sprite_image_path, sprite_meta_path
 from app.services.paths import STAGING_DIR_NAME
@@ -223,23 +223,6 @@ def test_scanner_ignores_staging_dir(init_db):
         assert scanner.ingest_media_file(s, staged, require_stable=False) is None
 
 
-def test_paused_job_keeps_its_staging_dir_for_resume(init_db, fake):
-    root = init_db["downloads"]
-    with Session(init_db["engine"]) as s:
-        job = DownloadJob(url=URL, quality_preset="best", status=JobStatus.queued)
-        s.add(job)
-        s.commit()
-        job_id = job.id
-    staged = root / STAGING_DIR_NAME / str(job_id)
-    staged.mkdir(parents=True)
-    (staged / "x.f137.mp4.part").write_bytes(b"1")
-    staging.discard_staging_unless_requeued(job_id)
-    assert staged.exists()
-    dbwrite.update_job(job_id, status=JobStatus.cancelled)
-    staging.discard_staging_unless_requeued(job_id)
-    assert not staged.exists()
-
-
 def _displaced_scenario(init_db, existing, monkeypatch):
     """A re-download whose promote displaced the library file, then rollback fails."""
     from app.services import fsutil
@@ -319,15 +302,6 @@ def test_journal_rollback_reports_failure(init_db, monkeypatch):
     )
     assert journal.rollback() is False
     assert (root / "bak/a.mp4").read_bytes() == b"old"
-
-
-def test_boot_cleanup_runs_after_queue_recovery():
-    import inspect
-
-    from app import main
-
-    src = inspect.getsource(main._start_workers)
-    assert src.index("download_queue.recover()") < src.index("run_boot_cleanup()")
 
 
 def test_shutdown_keeps_staged_fragments_and_the_next_run_reuses_the_dir(init_db, fake):

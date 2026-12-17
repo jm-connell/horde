@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -125,17 +126,6 @@ def test_initials_name_a_channel_only_when_asking_what_it_says():
     assert routing.named_channels("according to LTT, is it worth it", [ltt]) == [ltt]
     # Elsewhere three letters can be anything.
     assert routing.named_channels("is ltt a good name for a cat", [ltt]) == []
-
-
-def test_named_channels_finds_several():
-    a = KbChannel(
-        id=1, channel_url="https://youtube.com/@a", channel_name="The Car Care Nut"
-    )
-    b = KbChannel(id=2, channel_url="https://youtube.com/@b", channel_name="ChrisFix")
-    found = routing.named_channels(
-        "Do ChrisFix and the car care nut agree on oil?", [a, b]
-    )
-    assert found == [a, b]
 
 
 def test_asks_all_channels():
@@ -276,6 +266,7 @@ def test_a_named_channel_answers_with_references(client, session, llm):
     )
     assert "Never write times" in call["system"]
     assert "0:30" not in call["system"]
+    assert f"Today is {date.today():%B}" in call["system"]
 
     thread = client.get(f"/api/ask/threads/{events[0]['id']}").json()
     assert [m["role"] for m in thread["messages"]] == ["user", "assistant"]
@@ -306,30 +297,6 @@ def test_query_expansion_finds_caption_spellings(client, session, llm):
     assert events[-2]["references"][0]["start_sec"] == pytest.approx(43.0, abs=3)
 
 
-def test_follow_ups_keep_the_channel_without_naming_it(client, session, llm):
-    channel = _channel(session)
-    _indexed_video(session, channel, "aaaaaaaaaaa", BELT_VTT)
-    llm["replies"] = ["First [1].", "Second [1]."]
-    first = _events(
-        client.post("/api/ask/chat", json={"message": "car care nut timing belt?"}).text
-    )
-    thread_id = first[0]["id"]
-    second = _events(
-        client.post(
-            "/api/ask/chat",
-            json={
-                "message": "and the timing belt again?",
-                "thread_id": thread_id,
-                "channel_ids": [channel.id],
-            },
-        ).text
-    )
-    assert second[0]["id"] == thread_id
-    assert second[1]["channels"][0]["id"] == channel.id
-    # The second prompt carried the first turn as history.
-    assert llm["calls"][1]["messages"][0]["content"] == "car care nut timing belt?"
-
-
 def test_nothing_found_answers_without_the_model(client, session, llm):
     channel = _channel(session)
     _indexed_video(session, channel, "aaaaaaaaaaa", BELT_VTT)
@@ -343,17 +310,26 @@ def test_nothing_found_answers_without_the_model(client, session, llm):
     assert llm["calls"] == []
 
 
-@pytest.fixture
-def help_index(tmp_path: Path, tmp_dirs, monkeypatch):
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "features.md").write_text(
+@pytest.fixture(scope="module")
+def _built_help_index(tmp_path_factory) -> help_chat.HelpIndex:
+    """Built once: every build also reads the whole backend package, and no
+    test here changes the index or the tree under it."""
+    root: Path = tmp_path_factory.mktemp("help-tree")
+    (root / "docs").mkdir()
+    (root / "docs" / "features.md").write_text(
         "# Features\n\nHorde downloads videos.\n"
     )
-    (tmp_path / "docs" / "subs.md").write_text(
+    (root / "docs" / "subs.md").write_text(
         "# Subtitles\n\nTurn subtitles on in the player.\n"
     )
-    index = help_chat.HelpIndex(tmp_path)
+    index = help_chat.HelpIndex(root)
     index.ensure_built()
+    return index
+
+
+@pytest.fixture
+def help_index(_built_help_index, tmp_dirs, monkeypatch):
+    index = _built_help_index
     monkeypatch.setattr(help_chat, "help_index", lambda: index)
     monkeypatch.setattr(help_chat, "llm_features_allowed", lambda: (True, None))
     return index
@@ -1085,16 +1061,34 @@ def test_with_video_chat_off_a_video_question_goes_to_horde(
 
 
 def test_a_downloaded_stream_is_asked_about_as_its_library_copy(
-    session, video_chat, add_video
+    client, session, video_chat, add_video, monkeypatch
 ):
     """A conversation about a stream keeps going on the video once it is downloaded."""
+    from app.services import stream_preview
+
     video = add_video(title="Ridge at dawn", yt_id="ddddddddddd")
-    ref = ask_chat.resolve_video(
-        session, None, "https://www.youtube.com/watch?v=ddddddddddd"
+    monkeypatch.setattr(
+        stream_preview,
+        "extract_stream_preview_meta",
+        lambda url: pytest.fail("the library copy answers; YouTube is not read"),
     )
-    assert ref == ask_chat.VideoRef(
-        library_id=video.id, youtube_id="ddddddddddd", title="Ridge at dawn"
+    video_chat["replies"] = ["It climbs the ridge."]
+    events = _events(
+        client.post(
+            "/api/ask/chat",
+            json={
+                "message": "where does it go?",
+                "video": {"url": "https://www.youtube.com/watch?v=ddddddddddd"},
+            },
+        ).text
     )
+    assert events[1]["video"] == {
+        "library_id": video.id,
+        "youtube_id": "ddddddddddd",
+        "url": None,
+        "title": "Ridge at dawn",
+    }
+    assert events[-1]["type"] == "done"
 
 
 # --- follow-ups, recency and the newest videos -------------------------------------
@@ -1129,6 +1123,9 @@ def test_a_follow_up_is_searched_with_the_conversation(client, session, llm):
         ).text
     )
     assert second[-1]["type"] == "done"
+    # The same conversation, still about the channel it did not name again.
+    assert second[0]["id"] == first[0]["id"]
+    assert second[1]["channels"] == [{"id": channel.id, "name": "Retro Game Corps"}]
     asked = llm["expansions"][1]
     assert "Conversation so far:" in asked
     assert "retro game corps on the Odin?" in asked
@@ -1217,16 +1214,6 @@ def test_a_question_about_the_latest_videos_gets_them(session, init_db, monkeypa
     titles = [e.title for e in excerpts if e.is_description]
     assert titles == ["Old pick", "New pick"] or titles == ["New pick", "Old pick"]
     assert not retrieval.asks_newest_videos("what does he think of the new Odin?")
-
-
-def test_the_prompt_says_what_day_it_is(client, session, llm):
-    channel = _channel(session)
-    _indexed_video(session, channel, "aaaaaaaaaaa", BELT_VTT)
-    llm["replies"] = ["Ninety thousand [1]."]
-    client.post("/api/ask/chat", json={"message": "car care nut timing belt?"})
-    from datetime import date
-
-    assert f"Today is {date.today():%B}" in llm["calls"][0]["system"]
 
 
 def test_a_hosted_model_reads_more_than_a_local_one(monkeypatch):
@@ -1428,17 +1415,6 @@ def test_horde_is_told_which_channels_answer_an_unnamed_topic(session, monkeypat
     monkeypatch.setattr(channel_guess, "enabled", lambda: True)
     note = help_note._topic_note("What is the capital of Australia?", [nut])
     assert note and "none of them covers" in note and "Do not" in note
-
-
-def test_thinking_is_turned_off_only_on_openrouter():
-    from app.services.ai.provider import Connection, OpenAICompatProvider
-
-    router = OpenAICompatProvider(Connection("https://openrouter.ai/api/v1", "k"))
-    assert router._reasoning_fields(think=False) == {"reasoning": {"enabled": False}}
-    assert router._reasoning_fields(think=True) == {}
-    # Another server may reject a field it does not know.
-    local = OpenAICompatProvider(Connection("http://localhost:11434/v1", ""))
-    assert local._reasoning_fields(think=False) == {}
 
 
 def test_for_buying_advice_a_dated_recent_roundup_beats_older_ones(

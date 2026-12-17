@@ -315,21 +315,22 @@ def _png() -> bytes:
     return out.getvalue()
 
 
-def test_deleting_a_user_without_a_named_heir_hands_lists_to_an_admin(
-    init_db, admin_user, member_user
+def test_an_administrator_deleting_their_own_account_leaves_public_lists_to_another(
+    client, admin_user, app, init_db
 ):
-    with Session(init_db["engine"]) as s:
-        s.add(
-            Playlist(
-                name="Shared",
-                owner_user_id=member_user.id,
-                visibility=PlaylistVisibility.public,
-            )
-        )
-        s.commit()
-        accounts.delete_user(s, member_user.id)
-        (kept,) = s.exec(select(Playlist)).all()
-        assert kept.owner_user_id == admin_user.id
+    from tests.conftest import _client, _make_user, _session_cookie
+
+    second = _make_user(init_db, "second", "second-password", is_admin=True)
+    shared = _create(client, "Shared", visibility="public")["id"]
+
+    assert client.delete(f"/api/users/{admin_user.id}").status_code == 204
+
+    assert client.get("/api/playlists").status_code == 401  # signed out with it
+    with _client(app, cookies=_session_cookie(init_db, second)) as other:
+        shown = other.get("/api/playlists").json()
+    assert [(p["id"], p["owner"]["username"], p["can_edit"]) for p in shown] == [
+        (shared, "second", True)
+    ]
 
 
 def test_a_refused_account_deletion_keeps_its_playlists(init_db, admin_user):

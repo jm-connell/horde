@@ -84,17 +84,23 @@ def test_sweep_spares_active_job_staging_and_reaps_finished(init_db):
     with Session(init_db["engine"]) as s:
         active = DownloadJob(url="u1", status=JobStatus.queued)
         done = DownloadJob(url="u2", status=JobStatus.completed)
+        # Left mid-download by a crash: still resumable, whether or not queue
+        # recovery has put it back to "queued" yet.
+        interrupted = DownloadJob(url="u3", status=JobStatus.downloading)
         s.add(active)
         s.add(done)
+        s.add(interrupted)
         s.commit()
-        active_id, done_id = active.id, done.id
+        active_id, done_id, interrupted_id = active.id, done.id, interrupted.id
     resumable = _touch(root / STAGING_DIR_NAME / str(active_id) / "a.f1.mp4.part")
+    crashed = _touch(root / STAGING_DIR_NAME / str(interrupted_id) / "a.f1.mp4.part")
     finished = _touch(root / STAGING_DIR_NAME / str(done_id) / "a.f1.mp4.part")
     ghost = _touch(root / STAGING_DIR_NAME / "9999" / "a.mp4")
 
     temp_sweep.run_boot_cleanup()
 
     assert resumable.exists()
+    assert crashed.exists()
     assert not finished.parent.exists()
     assert not ghost.parent.exists()
 

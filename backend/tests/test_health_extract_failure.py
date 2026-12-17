@@ -133,6 +133,7 @@ def test_record_extract_failure_keeps_the_callers_title_and_channel(monkeypatch)
     last = ytdlp_common.get_last_extract_failure()
     assert last is not None
     assert (last["title"], last["channel"]) == ("Clip", "Chan")
+    assert last["url"] == WATCH_URL
 
 
 def test_a_member_sees_when_work_resumes_but_not_which_video(

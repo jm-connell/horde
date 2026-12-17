@@ -29,7 +29,6 @@ def test_enqueue_cancel_and_pause(client, monkeypatch):
         raise AssertionError("create must not extract")
 
     monkeypatch.setattr(ytdlp_extract, "extract_preview", fake_preview)
-    monkeypatch.setattr(ytdlp_extract, "extract_preview", fake_preview)
 
     created = client.post(
         "/api/downloads",
@@ -69,6 +68,7 @@ def test_enqueue_cancel_and_pause(client, monkeypatch):
     cancelled = client.post(f"/api/downloads/{job_id}/cancel")
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "cancelled"
+    assert cancelled.json()["error_kind"] == "cancelled"
 
     assert client.get("/api/downloads/99999").status_code == 404
     assert client.post("/api/downloads/99999/cancel").status_code == 404
@@ -509,14 +509,6 @@ def test_dismiss_finished_includes_cancelled(client, init_db):
     assert cancelled_id not in ids
     assert completed_id not in ids
     assert queued["id"] in ids
-
-
-def test_queue_events_route_registered(client):
-    # Newer FastAPI keeps included routers lazy, so read the OpenAPI schema
-    # instead of walking app.routes.
-    paths = client.app.openapi()["paths"]
-    assert "/api/downloads/events" in paths
-    assert "/api/downloads/{job_id}/events" in paths
 
 
 def test_list_jobs_survives_a_legacy_destination_value(client, init_db):

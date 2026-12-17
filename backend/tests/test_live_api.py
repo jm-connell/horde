@@ -159,6 +159,28 @@ def test_live_list_is_per_user(
     ]
 
 
+def test_a_restricted_member_sees_only_allowed_channels_live(
+    client, member_client, session, member_user, directory
+):
+    """Parental controls: a follow from before the list was set (or of a
+    channel since taken off it) does not show that channel's broadcast."""
+    follows.follow(session, member_user.id, MEMBER_CHAN, "Kids Craft")
+    follows.follow(session, member_user.id, OTHER_CHAN, "Night Frights")
+    directory.record(MEMBER_CHAN, "Kids Craft", _broadcast("kkkkkkkkkkk"))
+    directory.record(OTHER_CHAN, "Night Frights", _broadcast("nnnnnnnnnnn"))
+
+    def live_ids() -> list[str]:
+        return [i["video_id"] for i in member_client.get("/api/live").json()["items"]]
+
+    assert live_ids() == ["kkkkkkkkkkk", "nnnnnnnnnnn"]
+    resp = client.put(
+        f"/api/users/{member_user.id}/allowed-channels",
+        json={"channels": [{"url": MEMBER_CHAN, "name": "Kids Craft"}]},
+    )
+    assert resp.status_code == 200, resp.text
+    assert live_ids() == ["kkkkkkkkkkk"]
+
+
 def test_live_list_ignores_unfollowed_channels(client, session, admin_user, directory):
     follows.follow(session, admin_user.id, ADMIN_CHAN)
     follows.unfollow(session, admin_user.id, ADMIN_CHAN)
@@ -925,6 +947,8 @@ def test_split_audio_and_video_streams_play(client, upstream, extracted):
         'AUTOSELECT=YES,URI="v/234.m3u8"' in master.text
     )
     inf = next(ln for ln in master.text.splitlines() if ln.startswith("#EXT-X-STREAM"))
+    # The video's bitrate plus the audio rendition's (128 kbit/s when unstated).
+    assert "BANDWIDTH=2576000" in inf
     assert 'CODECS="avc1.4D401F,mp4a.40.2"' in inf
     assert 'AUDIO="audio"' in inf
     assert _media_lines(master.text) == ["v/232.m3u8"]
@@ -983,6 +1007,25 @@ def test_invalid_path_parameters_are_rejected(client, upstream, extracted, path)
     assert extracted["calls"] == []
 
 
+def test_live_chat_is_read_at_the_players_live_edge(
+    client, upstream, extracted, monkeypatch
+):
+    """A player's live edge trails the newest segment by three target durations
+    (the HLS hold-back): the chat a viewer gets stops there, not at "now"."""
+    now = 1_763_740_900_000
+    monkeypatch.setattr("app.api.live.now_ms", lambda: now)
+    monkeypatch.setattr(
+        "app.services.chat_replay.live.open_live_chat",
+        lambda yt_id: (None, None, "is_live"),
+    )
+    # Nobody is playing it yet: there is no edge to allow for.
+    assert client.get(f"/api/live/{VID}/chat").json()["cutoff_ms"] == now
+    client.get(f"/api/live/{VID}/v/95.m3u8")  # 2 s segments
+    assert client.get(f"/api/live/{VID}/chat").json()["cutoff_ms"] == now - 6000
+    behind = client.get(f"/api/live/{VID}/chat", params={"behind_ms": 60_000})
+    assert behind.json()["cutoff_ms"] == now - 60_000 - 6000
+
+
 def test_hls_routes_require_sign_in(anon_client):
     assert anon_client.get(f"/api/live/{VID}/master.m3u8").status_code == 401
     assert anon_client.get(f"/api/live/{VID}/v/95.m3u8").status_code == 401
@@ -992,57 +1035,59 @@ def test_hls_routes_require_sign_in(anon_client):
 # --- /api/preview/meta ---------------------------------------------------------
 
 
-@pytest.mark.parametrize("live", [True, False])
-def test_preview_meta_reports_is_live(client, monkeypatch, live):
-    meta = {
-        "id": VID,
-        "title": "Some stream",
-        "channel": "Chan",
-        "is_live": live,
-        "was_live": not live,
-        "available_presets": [],
-        "subtitles": [],
-    }
+@pytest.mark.parametrize(
+    ("flags", "is_live", "was_live", "live_status"),
+    [
+        ({"is_live": True, "live_status": "is_live"}, True, False, "is_live"),
+        # yt-dlp's older flag alone.
+        ({"is_live": True}, True, False, "is_live"),
+        ({"live_status": "was_live"}, False, True, "was_live"),
+        # Ended, YouTube still processing it: was_live too; live_status tells
+        # the two apart.
+        ({"live_status": "post_live"}, False, True, "post_live"),
+        ({"live_status": "not_live"}, False, False, "not_live"),
+        ({}, False, False, None),
+    ],
+)
+def test_preview_meta_says_whether_a_stream_is_or_was_live(
+    client, monkeypatch, flags, is_live, was_live, live_status
+):
     monkeypatch.setattr(
-        "app.services.stream_preview.extract_stream_preview_meta",
-        lambda url, **_kw: meta,
+        "app.services.stream_preview._extract_preview_info",
+        lambda url, **_kw: {"id": VID, "title": "Some stream", **flags},
     )
     resp = client.get(
         "/api/preview/meta", params={"url": f"https://www.youtube.com/watch?v={VID}"}
     )
     assert resp.status_code == 200, resp.text
-    assert resp.json()["is_live"] is live
-    assert resp.json()["was_live"] is (not live)
+    body = resp.json()
+    assert (body["is_live"], body["was_live"], body["live_status"]) == (
+        is_live,
+        was_live,
+        live_status,
+    )
 
 
-def test_preview_meta_reports_published_at(client, monkeypatch):
+@pytest.mark.parametrize(
+    ("timestamp", "published"),
+    [
+        (1725192000, datetime(2024, 9, 1, 12, tzinfo=UTC)),
+        (None, None),
+        ("soon", None),
+        (0, None),
+    ],
+)
+def test_preview_meta_says_when_a_stream_was_published(
+    client, monkeypatch, timestamp, published
+):
     monkeypatch.setattr(
-        "app.services.stream_preview.extract_stream_preview_meta",
-        lambda url, **_kw: {
-            "id": VID,
-            "title": "x",
-            "published_at": datetime(2024, 9, 1, 12, tzinfo=UTC),
-        },
+        "app.services.stream_preview._extract_preview_info",
+        lambda url, **_kw: {"id": VID, "title": "x", "timestamp": timestamp},
     )
     resp = client.get(
         "/api/preview/meta", params={"url": f"https://www.youtube.com/watch?v={VID}"}
     )
     assert resp.status_code == 200, resp.text
-    published = datetime.fromisoformat(
-        resp.json()["published_at"].replace("Z", "+00:00")
-    )
-    assert published == datetime(2024, 9, 1, 12, tzinfo=UTC)
-
-
-def test_preview_meta_is_live_defaults_to_false(client, monkeypatch):
-    monkeypatch.setattr(
-        "app.services.stream_preview.extract_stream_preview_meta",
-        lambda url, **_kw: {"id": VID, "title": "x"},
-    )
-    resp = client.get(
-        "/api/preview/meta", params={"url": f"https://www.youtube.com/watch?v={VID}"}
-    )
-    assert resp.status_code == 200
-    assert resp.json()["is_live"] is False
-    assert resp.json()["was_live"] is False
-    assert resp.json()["published_at"] is None
+    raw = resp.json()["published_at"]
+    got = datetime.fromisoformat(raw.replace("Z", "+00:00")) if raw else None
+    assert got == published

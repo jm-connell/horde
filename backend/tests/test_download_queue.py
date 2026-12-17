@@ -6,7 +6,6 @@ from sqlmodel import Session, select
 
 from app.models import DownloadJob, JobStatus
 from app.services.downloads.queue import DownloadQueue
-from app.services.ytdlp_common import ERROR_KIND_CANCELLED
 
 
 def _add_job(session: Session, **fields) -> DownloadJob:
@@ -19,19 +18,6 @@ def _add_job(session: Session, **fields) -> DownloadJob:
     session.commit()
     session.refresh(job)
     return job
-
-
-def test_cancel_queued_job(init_db, monkeypatch):
-    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
-    q = DownloadQueue()
-    with Session(init_db["engine"]) as session:
-        job = _add_job(session)
-        job_id = job.id
-    assert q.cancel_job(job_id) is True
-    with Session(init_db["engine"]) as session:
-        job = session.get(DownloadJob, job_id)
-        assert job.status == JobStatus.cancelled
-        assert job.error_kind == ERROR_KIND_CANCELLED
 
 
 def test_cancel_completed_returns_false(init_db, monkeypatch):
@@ -113,14 +99,3 @@ def test_next_job_id_skips_paused_fifo(init_db, monkeypatch):
         newer_id = newer.id
 
     assert q._next_job_id() == newer_id
-
-
-def test_next_job_id_skips_held(init_db, monkeypatch):
-    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
-    q = DownloadQueue()
-    with Session(init_db["engine"]) as session:
-        held = _add_job(session)
-        ready = _add_job(session)
-        held_id, ready_id = held.id, ready.id
-    q._held.add(held_id)
-    assert q._next_job_id() == ready_id

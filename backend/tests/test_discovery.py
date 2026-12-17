@@ -441,10 +441,12 @@ def test_a_recipe_scores_its_terms_in_order():
 
     now = datetime.now(UTC)
     scorer = scoring.Scorer(DEFAULTS, now)
+    recipe = scoring.RECIPES["subscriptions"]
+    fresh, channel, taste = recipe.terms
     parts = scorer.parts(
         "subscriptions",
         {"channel_now": 0.6, "taste_capped": 0.5},
-        now - timedelta(days=10),
+        now - timedelta(days=recipe.half_life_days),
         0.5,
         {"channel_now": "Followed channel"},
     )
@@ -454,9 +456,12 @@ def test_a_recipe_scores_its_terms_in_order():
         "Match to your taste",
         "Popularity",
     ]
-    # Ten days is the subscriptions half-life: half of the freshness weight.
-    assert parts[0][1] == pytest.approx(0.55 / 2)
-    assert [value for _label, value in parts[1:]] == pytest.approx([0.15, 0.1, 0.0])
+    # One half-life old: half of the freshness weight. The other terms are
+    # their weight times the signal; a middling view count leans neither way.
+    assert parts[0][1] == pytest.approx(fresh.weight / 2)
+    assert [value for _label, value in parts[1:]] == pytest.approx(
+        [channel.weight * 0.6, taste.weight * 0.5, 0.0]
+    )
     # A rewatch is not scored on views at all.
     rewatch = scorer.parts(
         "rewatch",
@@ -1236,18 +1241,6 @@ def test_household_switch_stops_cold_start_pooling(
     client.patch("/api/settings", json={"discovery_household": False})
     pooled, cold = household.taste_history(session, member_user.id)
     assert cold and pooled == []
-
-
-def test_first_visit_state_is_created_once(session, admin_user, tmp_dirs):
-    from app.models import DiscoveryState
-    from app.services.discovery import gather
-
-    session.add(DiscoveryState(user_id=admin_user.id))
-    session.commit()
-    # A second request that missed the row still gets it, not an error.
-    session.expunge_all()
-    row = gather._state(session, admin_user.id)
-    assert row.user_id == admin_user.id
 
 
 def test_interests_are_named_whatever_the_accounts_permissions(
@@ -2249,7 +2242,7 @@ def test_a_top_up_asks_each_thing_once_then_says_there_is_no_more(
     topping_up,
     youtube,
 ):
-    from app.services.discovery import gather, topup
+    from app.services.discovery import topup
 
     calls, _answers = youtube
     sky = _sky_category(client, session, add_video, set_watch, admin_user)
@@ -2270,7 +2263,6 @@ def test_a_top_up_asks_each_thing_once_then_says_there_is_no_more(
     end = _feed(client, category=sky, limit=60)
     assert (end["more"], end["next_cursor"]) == ("exhausted", None)
     assert topping_up.next_topup() is None
-    assert gather.RESULTS_PER_SEARCH  # (the searches used the gatherer's limit)
 
 
 def test_no_top_up_when_youtube_may_not_be_asked(

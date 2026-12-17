@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from app.models import ChannelCatalog, ChannelCatalogStatus
+from app.models import ChannelCatalog, ChannelCatalogStatus, ChannelCatalogVideo
 from app.services.channel_catalog import index as idx
 
 URL = "https://www.youtube.com/@alpha"
@@ -231,3 +231,142 @@ def test_never_indexed_channels_go_before_refreshes(session):
     job = _next_queued(session)
     assert job is not None
     assert job.id == new.id
+
+
+# --- asking for a list: POST /api/channels/catalog/index and the queue -----------
+
+
+def _ask(client, **body: Any):
+    return client.post("/api/channels/catalog/index", json=body)
+
+
+def _status(client, url: str = URL) -> dict[str, Any] | None:
+    body = client.get(
+        "/api/channels/catalog/status", params={"channel_url": url}
+    ).json()
+    return body["channel_catalog"]
+
+
+def test_asking_for_a_channels_list_queues_it_and_the_indexer_fills_it(client, channel):
+    channel["uploads"] = _entries(3)
+
+    asked = _ask(client, url=URL, channel="Alpha")
+
+    assert asked.status_code == 200, asked.text
+    body = asked.json()
+    assert (body["queued"], body["skipped"]) == (1, 0)
+    assert body["detail"] == "Queued listing for Alpha"
+    queued = _status(client)
+    assert queued is not None and queued["id"] == body["catalog_id"]
+    assert (queued["status"], queued["indexed_count"]) == ("queued", 0)
+
+    idx.index_catalog(body["catalog_id"])  # the indexer's turn
+    listed = _status(client)
+    assert listed is not None
+    assert (listed["status"], listed["indexed_count"]) == ("ready", 3)
+
+    # A list that is there is left alone, unless a new listing is forced.
+    assert _ask(client, url=URL).status_code == 200
+    again = _status(client)
+    assert again is not None and again["status"] == "ready"
+    assert _ask(client, url=URL, force=True).json()["catalog_id"] == body["catalog_id"]
+    forced = _status(client)
+    assert forced is not None and forced["status"] == "queued"
+
+
+def test_a_list_is_asked_for_by_the_library_channels_name(client, add_video):
+    add_video(channel="Alpha", channel_url=URL)
+
+    assert _ask(client, channel="Alpha").json()["queued"] == 1
+    queued = _status(client)
+    assert queued is not None and queued["status"] == "queued"
+    # A channel Horde has no address for cannot be listed.
+    unknown = _ask(client, channel="Nobody")
+    assert unknown.status_code == 400
+    assert "No YouTube channel URL" in unknown.json()["detail"]
+
+
+def test_a_list_of_another_site_or_with_lists_turned_off_is_not_queued(client):
+    other = _ask(client, url="https://vimeo.com/channels/staffpicks")
+    assert other.status_code == 200
+    assert (other.json()["queued"], other.json()["skipped"]) == (0, 1)
+
+    from app.services import app_settings
+
+    app_settings.save({"channel_catalog_enabled": False})
+    off = _ask(client, url=URL)
+    assert off.status_code == 400
+    assert off.json()["detail"] == "Channel video lists are turned off"
+    assert _status(client) is None
+
+
+def test_relisting_everything_queues_each_library_channel_that_has_an_address(
+    client, session, add_video
+):
+    add_video(channel="Alpha", channel_url=URL)
+    add_video(channel="Beta", channel_url="https://www.youtube.com/@beta")
+    add_video(channel="Local files", channel_url=None)
+    # Alpha has its list already: a full relisting reads it again all the same.
+    listed = _catalog(session, indexed_count=5)
+    listed.status = ChannelCatalogStatus.ready
+    session.add(listed)
+    session.commit()
+
+    body = _ask(client, mode="full").json()
+
+    assert (body["queued"], body["skipped"], body["refreshed"]) == (2, 0, 0)
+    for url in (URL, "https://www.youtube.com/@beta"):
+        queued = _status(client, url)
+        assert queued is not None and queued["status"] == "queued"
+
+
+def test_refreshing_everything_reads_the_newest_uploads_of_a_listed_channel(
+    client, session, add_video, monkeypatch
+):
+    """Without ``mode`` a channel that has its list only gets the new uploads
+    added; one that has none is queued for a whole listing."""
+    add_video(channel="Alpha", channel_url=URL)
+    add_video(channel="Beta", channel_url="https://www.youtube.com/@beta")
+    catalog = _catalog(session, indexed_count=1)
+    catalog.status = ChannelCatalogStatus.ready
+    session.add(catalog)
+    session.add(
+        ChannelCatalogVideo(
+            catalog_id=catalog.id,
+            yt_id="v0000000001",
+            url="https://www.youtube.com/watch?v=v0000000001",
+            title="Video 1",
+            position=0,
+        )
+    )
+    session.commit()
+
+    def newest(channel_url: str, offset: int = 0, limit: int = 30, **_kw: Any):
+        # ``_entries(2)``: video 0 is the new one, above the one listed.
+        return {"channel": "Alpha", "entries": _entries(2), "has_more": False}
+
+    monkeypatch.setattr("app.services.ytdlp_extract.fetch_channel_feed", newest)
+
+    body = _ask(client).json()
+
+    assert (body["queued"], body["refreshed"], body["skipped"]) == (1, 1, 0)
+    alpha = _status(client)
+    assert alpha is not None
+    assert (alpha["status"], alpha["indexed_count"]) == ("ready", 2)
+    beta = _status(client, "https://www.youtube.com/@beta")
+    assert beta is not None and beta["status"] == "queued"
+
+
+def test_a_listing_cut_short_by_a_restart_is_queued_again(client, session):
+    from app.services.channel_catalog.runtime import recover_catalog_jobs
+
+    catalog = _catalog(session)
+    catalog.status = ChannelCatalogStatus.indexing
+    session.add(catalog)
+    session.commit()
+
+    assert recover_catalog_jobs() == 1
+
+    stuck = _status(client)
+    assert stuck is not None and stuck["status"] == "queued"
+    assert recover_catalog_jobs() == 0

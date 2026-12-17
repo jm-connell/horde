@@ -148,12 +148,6 @@ def test_non_box_art_rich_metadata_is_not_a_game():
     assert got is not None and got.game is None
 
 
-def test_game_missing_gives_none_but_still_live():
-    got = parse_live_page(_page(_player(), {"contents": []}))
-    assert got is not None
-    assert got.game is None and got.viewers is None
-
-
 def test_live_without_initial_data_still_parses():
     got = parse_live_page(_page(_player()))
     assert got is not None

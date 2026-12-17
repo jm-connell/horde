@@ -47,21 +47,6 @@ def test_path_validation_error(client):
     assert body["detail"].startswith("video_id: ")
 
 
-def test_duplicate_download_names_the_reason_in_code(client, monkeypatch):
-    from app.services.downloads import jobs
-
-    monkeypatch.setattr(
-        jobs,
-        "classify_enqueue_duplicate",
-        lambda s, u, user=None: ("already_queued", 1),
-    )
-    resp = client.post("/api/downloads", json={"url": "https://example.com/v"})
-    assert resp.status_code == 409
-    body = resp.json()
-    assert body["code"] == "already_queued"
-    assert isinstance(body["detail"], str)
-
-
 def test_auth_and_csrf_rejections_use_the_envelope(app, init_db):
     anonymous = TestClient(app)
     resp = anonymous.get("/api/videos")

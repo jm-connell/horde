@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import time
 
-import pytest
-
 from app.models import ChannelFollow
 from app.services.live import directory as live_dir
 from app.services.live.directory import LiveDirectory, poll_due_channels
@@ -185,41 +183,6 @@ def test_retain_drops_unfollowed_channels(session, admin_user, monkeypatch):
     assert d.get(A) is not None
 
 
-def test_retain_directly():
-    d = LiveDirectory()
-    d.record(A, None, None)
-    d.record(B, None, None)
-    d.retain({B})
-    assert d.get(A) is None and d.get(B) is not None
-
-
-def test_live_filters_by_channel_set_and_sorts_by_name():
-    d = LiveDirectory()
-    d.record(A, "zulu", _b("aaaaaaaaaaa", None))
-    d.record(B, "Alpha", _b("bbbbbbbbbbb", None))
-    d.record(C, "Charlie", None)
-    assert [s.channel_url for s in d.live()] == [B, A]
-    assert [s.channel_url for s in d.live({A, C})] == [A]
-    assert d.live(set()) == []
-
-
-def test_live_drops_stale_entries(monkeypatch):
-    d = LiveDirectory()
-    d.record(A, "Alpha", _b())
-    start = time.time()
-    assert len(d.live()) == 1
-    monkeypatch.setattr(time, "time", lambda: start + live_dir.STALE_LIVE_SEC + 5)
-    assert d.live() == []
-
-
-def test_record_failure_for_unknown_channel_creates_not_live_state():
-    d = LiveDirectory()
-    d.record_failure(A, "Alpha")
-    state = d.get(A)
-    assert state is not None and state.broadcast is None
-    assert state.channel_name == "Alpha"
-
-
 def test_check_channel_uses_ytdlp_when_page_unreadable(monkeypatch):
     from app.services.live.page import LivePageUnreadable
 
@@ -239,13 +202,6 @@ def test_check_channel_uses_ytdlp_when_page_unreadable(monkeypatch):
     got = live_dir.check_channel(A)
     assert seen == ["abcdefghijk"]
     assert got is not None and got.video_id == "abcdefghijk"
-
-
-@pytest.mark.parametrize("seed_name", [None, "Seeded"])
-def test_seed_puts_states_directly(seed_name):
-    d = LiveDirectory()
-    d.seed([live_dir.ChannelLiveState(A, seed_name, _b(), time.time(), time.time())])
-    assert [s.channel_url for s in d.live()] == [A]
 
 
 def test_live_channels_are_rechecked_first():

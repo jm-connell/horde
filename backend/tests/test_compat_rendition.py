@@ -542,3 +542,188 @@ def test_drop_invalid_native_sidecars(add_video, init_db, monkeypatch):
         row = s.get(Video, bad.id)
         assert row.compat_path is None and row.compat_source is None
     assert paths[good.id].exists() and not paths[bad.id].exists()
+
+
+# -- "Convert library to H.264": the job that replaces the original file ------------
+
+H264 = b"h264-encode"
+AUDIO = b"audio-only"
+
+
+@pytest.fixture
+def fake_encoder(monkeypatch):
+    """ffmpeg and ffprobe stand in: an "encode" writes ``H264`` to its output file.
+
+    ``fake_encoder["fail"] = True`` makes the encode fail the way ffmpeg does.
+    """
+    import subprocess
+    from types import SimpleNamespace
+
+    from app.services import video_transcode
+    from app.services.media_info import StreamInfo
+
+    state: dict = {"runs": [], "fail": False}
+
+    def run(cmd, **_kw):
+        state["runs"].append(cmd)
+        if state["fail"]:
+            Path(cmd[-1]).write_bytes(b"half an enc")
+            raise subprocess.CalledProcessError(1, cmd, b"", b"encoder exploded")
+        Path(cmd[-1]).write_bytes(H264)
+
+    def probe(path):
+        data = Path(path).read_bytes()
+        if data == H264:
+            return StreamInfo("h264", "aac", "avc1.640028", 8, False, 1920, 1080)
+        if data == AUDIO:
+            return StreamInfo(None, "aac", None, None, False)
+        return StreamInfo("av1", "opus", "av01.0.08M.08", 8, False, 1920, 1080)
+
+    monkeypatch.setattr(video_transcode, "run_ffmpeg", run)
+    monkeypatch.setattr(
+        video_transcode,
+        "probe_encode_capabilities",
+        lambda: SimpleNamespace(encoders=frozenset({"libx264"})),
+    )
+    monkeypatch.setattr(video_transcode, "pick_encoder", lambda target, encoders: X264)
+    monkeypatch.setattr(video_transcode, "probe_media", lambda _p: None)
+    monkeypatch.setattr(compat_rendition, "probe_stream_info", probe)
+    return state
+
+
+def _with_sidecar(init_db, video) -> Path:
+    from sqlmodel import Session
+
+    from app.models import Video
+
+    side = compat_sidecar_path(init_db["downloads"] / video.file_path)
+    side.write_bytes(b"side")
+    with Session(init_db["engine"]) as s:
+        row = s.get(Video, video.id)
+        row.compat_path = side.relative_to(init_db["downloads"]).as_posix()
+        row.compat_size = 4
+        row.compat_source = "transcode"
+        s.add(row)
+        s.commit()
+    return side
+
+
+def _convert_library(client) -> dict:
+    """Queue the conversion over the API, then run the queued jobs on this thread."""
+    resp = client.post("/api/compat/convert-library", json={"confirm": True})
+    assert resp.status_code == 200
+    for job in list(compat_rendition._jobs.values()):
+        assert job.kind == "convert"
+        compat_rendition._worker(job)
+    assert not compat_rendition._jobs
+    return resp.json()
+
+
+def test_convert_library_replaces_a_non_h264_original_with_an_h264_mp4(
+    client, add_video, init_db, fake_encoder
+):
+    from app.models import utcnow
+
+    root = init_db["downloads"]
+    video = add_video(
+        write_file=True,
+        file_bytes=b"av1-original",
+        file_path="Chan/2024/Clip [aaaaaaaaa01].webm",
+        vcodec="av1",
+        media_probed_at=utcnow(),
+        width_px=1920,
+        height_px=1080,
+    )
+    side = _with_sidecar(init_db, video)
+    uhd = add_video(
+        write_file=True,
+        file_bytes=b"av1-original-4k",
+        file_path="Chan/2024/Big [aaaaaaaaa02].mp4",
+        vcodec="av1",
+        media_probed_at=utcnow(),
+        width_px=3840,
+        height_px=2160,
+    )
+    uhd_side = _with_sidecar(init_db, uhd)
+
+    assert _convert_library(client) == {"queued": 2, "already_queued": 0}
+
+    body = client.get(f"/api/videos/{video.id}").json()
+    assert body["file_path"] == "Chan/2024/Clip [aaaaaaaaa01].mp4"
+    assert body["vcodec"] == "h264"
+    assert body["file_size"] == len(H264)
+    assert (root / body["file_path"]).read_bytes() == H264
+    assert not (root / "Chan/2024/Clip [aaaaaaaaa01].webm").exists()
+    assert client.get(f"/api/videos/{video.id}/stream").content == H264
+    # A 1080p H.264 original plays everywhere: its separate H.264 copy goes.
+    assert body["has_compat"] is False
+    assert not side.exists()
+    # A 4K one is replaced in place and keeps its 1080p copy.
+    big = client.get(f"/api/videos/{uhd.id}").json()
+    assert (big["file_path"], big["vcodec"]) == (
+        "Chan/2024/Big [aaaaaaaaa02].mp4",
+        "h264",
+    )
+    assert (root / big["file_path"]).read_bytes() == H264
+    assert big["has_compat"] is True
+    assert uhd_side.read_bytes() == b"side"
+    # Nothing is left to convert, and no work files stay behind.
+    assert client.post(
+        "/api/compat/convert-library", json={"confirm": True}
+    ).json() == {
+        "queued": 0,
+        "already_queued": 0,
+    }
+    assert sorted(p.name for p in (root / "Chan/2024").iterdir()) == [
+        "Big [aaaaaaaaa02].horde-h264.mp4",
+        "Big [aaaaaaaaa02].mp4",
+        "Clip [aaaaaaaaa01].mp4",
+    ]
+
+
+@pytest.mark.parametrize("content", [H264, AUDIO], ids=["already-h264", "audio-only"])
+def test_convert_library_does_not_touch_files_that_need_no_conversion(
+    client, add_video, init_db, fake_encoder, content
+):
+    # Not probed yet, so only the file itself says what it is.
+    video = add_video(write_file=True, file_bytes=content, vcodec=None)
+
+    _convert_library(client)
+
+    assert fake_encoder["runs"] == []
+    body = client.get(f"/api/videos/{video.id}").json()
+    assert body["file_path"] == video.file_path
+    assert (init_db["downloads"] / video.file_path).read_bytes() == content
+
+
+def test_a_failed_conversion_keeps_the_original_and_says_why(
+    client, add_video, init_db, fake_encoder
+):
+    from app.models import utcnow
+
+    root = init_db["downloads"]
+    video = add_video(
+        write_file=True,
+        file_bytes=b"av1-original",
+        file_path="Chan/2024/Clip [aaaaaaaaa01].webm",
+        vcodec="av1",
+        media_probed_at=utcnow(),
+        width_px=1920,
+        height_px=1080,
+    )
+    fake_encoder["fail"] = True
+
+    _convert_library(client)
+
+    body = client.get(f"/api/videos/{video.id}").json()
+    assert (body["file_path"], body["vcodec"]) == (video.file_path, "av1")
+    assert body["compat"]["error"] == "Postprocessing: ffmpeg libx264 failed"
+    # The reason is stored with the video: it is still there after a restart.
+    compat_rendition._errors.clear()
+    again = client.get(f"/api/videos/{video.id}").json()
+    assert again["compat"]["error"] == "Postprocessing: ffmpeg libx264 failed"
+    # The original is the only file: no half-written encode beside it.
+    assert [p.name for p in (root / "Chan/2024").iterdir()] == [
+        "Clip [aaaaaaaaa01].webm"
+    ]
+    assert (root / video.file_path).read_bytes() == b"av1-original"

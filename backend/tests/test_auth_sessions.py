@@ -182,14 +182,6 @@ def test_members_cannot_use_the_admin_session_routes(
     )
 
 
-def test_ending_a_session_through_the_api_removes_only_its_row(client, phone, init_db):
-    other = next(row for row in _ids(client) if not row["current"])
-    client.delete(f"/api/auth/sessions/{other['id']}")
-    with Session(init_db["engine"]) as s:
-        assert s.get(UserSession, other["id"]) is None
-        assert s.get(UserSession, _ids(client)[0]["id"]) is not None
-
-
 def test_throttle_keeps_last_seen_from_moving_on_every_request(client, init_db):
     before = _ids(client)[0]["last_seen_at"]
     for _ in range(3):

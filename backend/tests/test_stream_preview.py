@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.services import stream_preview
+from app.services.ytdlp_common import MembersOnlyError
 
 
 def test_published_at_reads_ytdlp_timestamp():
@@ -328,13 +329,10 @@ def test_meta_background_lookups_wait_behind_interactive_ones(client, monkeypatc
 @pytest.mark.parametrize(
     "fmt",
     [
-        # yt-dlp's labels for manifest-backed formats (an HLS or DASH playlist on
-        # any host): the "url" is a playlist, not a media file.
+        # yt-dlp's label for a manifest-backed format (an HLS or DASH playlist on
+        # any host): the "url" is a playlist, not a media file. Only "http" and
+        # "https" pass, so one other label stands for them all.
         _progressive(protocol="m3u8_native", url="https://other.example/x.m3u8"),
-        _progressive(protocol="m3u8"),
-        _progressive(protocol="http_dash_segments"),
-        _progressive(protocol="f4m"),
-        _progressive(protocol="ism"),
         _progressive(protocol="rtmp", url="rtmp://cdn.example/live"),
         # No protocol: judged by the URL itself.
         _progressive(url="https://other.example/master.m3u8"),
@@ -372,10 +370,9 @@ def _adaptive_video(**extra):
     }
 
 
-@pytest.mark.parametrize("protocol", ["ism", "f4m", "rtmp", "dash", "m3u8_native"])
-def test_adaptive_pick_refuses_non_http_protocols(protocol):
+def test_adaptive_pick_refuses_non_http_protocols():
     videos, _audios = stream_preview._pick_adaptive_formats(
-        {"formats": [_adaptive_video(protocol=protocol)]}
+        {"formats": [_adaptive_video(protocol="m3u8_native")]}
     )
     assert videos == []
 
@@ -440,3 +437,58 @@ def test_a_stalled_preview_lookup_is_given_up_on_sooner(monkeypatch):
     stream_preview._extract_preview_info("https://www.youtube.com/watch?v=stalledlook")
     assert seen["socket_timeout"] == 8
     assert seen["extractor_retries"] == 1
+
+
+# --- a lookup that fails ---------------------------------------------------------
+
+
+def _meta_with_lookup_error(client, monkeypatch, error: Exception):
+    def lookup(url, **_kw):
+        raise error
+
+    monkeypatch.setattr(stream_preview, "_extract_preview_info", lookup)
+    return client.get(
+        "/api/preview/meta",
+        params={"url": "https://www.youtube.com/watch?v=failedlook1"},
+    )
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "kind"),
+    [
+        # Nothing the user can retry into working: a 400 that says why.
+        (MembersOnlyError("Members-only video"), 400, "members"),
+        (
+            RuntimeError("ERROR: [youtube] x: Sign in to confirm you're not a bot"),
+            400,
+            "bot",
+        ),
+        (RuntimeError("ERROR: [youtube] x: Video unavailable"), 400, "unavailable"),
+        (RuntimeError("ERROR: HTTP Error 429: Too Many Requests"), 400, "rate_limit"),
+        # YouTube could not be reached at all.
+        (
+            RuntimeError("ERROR: Temporary failure in name resolution"),
+            502,
+            "network",
+        ),
+        # Nothing Horde recognises: its own fault until shown otherwise.
+        (RuntimeError("something nobody has seen before"), 500, "unknown"),
+    ],
+)
+def test_a_failed_lookup_says_what_kind_of_failure_it_was(
+    client, monkeypatch, error, status, kind
+):
+    resp = _meta_with_lookup_error(client, monkeypatch, error)
+    assert resp.status_code == status
+    body = resp.json()
+    assert body["code"] == "extract_failed"
+    assert body["extra"]["error_kind"] == kind
+    assert body["detail"]
+
+
+def test_a_playlist_link_cannot_be_streamed(client, monkeypatch):
+    resp = _meta_with_lookup_error(
+        client, monkeypatch, ValueError("Playlists cannot be preview-streamed")
+    )
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "Playlists cannot be preview-streamed"

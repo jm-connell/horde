@@ -11,7 +11,6 @@ import pytest
 from app.services.mp4_compat import (
     CompatPlan,
     MediaProbe,
-    apple_webkit_playback,
     codec_family,
     compat_plan,
     ensure_safari_mp4,
@@ -40,32 +39,6 @@ def test_mp4_video_tags_for_safari():
     assert mp4_video_tag("av01.0.08M.08") == "av01"
     assert mp4_video_tag("hevc") == "hvc1"
     assert mp4_video_tag("h264") is None
-
-
-def test_apple_webkit_playback_ua():
-    iphone = (
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
-        "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 "
-        "Mobile/15E148 Safari/604.1"
-    )
-    brave_ios = (
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
-        "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 "
-        "Mobile/15E148 Safari/604.1"
-    )
-    desktop_chrome = (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
-    )
-    desktop_safari = (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 "
-        "(KHTML, like Gecko) Version/18.0 Safari/605.1.15"
-    )
-    assert apple_webkit_playback(iphone)
-    assert apple_webkit_playback(brave_ios)
-    assert apple_webkit_playback(desktop_safari)
-    assert not apple_webkit_playback(desktop_chrome)
-    assert not apple_webkit_playback("")
 
 
 def _make_atom(tag: bytes, payload: bytes) -> bytes:

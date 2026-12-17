@@ -53,11 +53,19 @@ def test_pages_cover_the_library_once_in_the_active_order(client, add_video):
     assert len(set(ids(paged))) == 7
 
 
+#: The field of a listed video each sort key orders by.
+SORT_FIELDS = {
+    "added_at": "added_at",
+    "title": "title",
+    "duration": "duration_sec",
+    "published_at": "published_at",
+    "file_size": "file_size",
+    "view_count": "view_count",
+}
+
+
 @pytest.mark.parametrize("order", ["asc", "desc"])
-@pytest.mark.parametrize(
-    "sort",
-    ["added_at", "title", "duration", "published_at", "file_size", "view_count"],
-)
+@pytest.mark.parametrize("sort", list(SORT_FIELDS))
 def test_every_sort_pages_like_one_big_page(client, add_video, sort, order):
     base = datetime(2024, 1, 1, tzinfo=UTC)
     for n in range(9):
@@ -73,6 +81,13 @@ def test_every_sort_pages_like_one_big_page(client, add_video, sort, order):
     paged, _ = walk(client, "/api/videos", 2, **params)
     assert ids(paged) == ids(everything["items"])
     assert len(set(ids(paged))) == 9
+    # And that one big page really is in the order asked for: videos without a
+    # value come first ascending and last descending.
+    values = [row[SORT_FIELDS[sort]] for row in everything["items"]]
+    present = [v for v in values if v is not None]
+    assert present == sorted(present, reverse=order == "desc")
+    missing = [v is None for v in values]
+    assert missing == sorted(missing, reverse=order == "asc")
 
 
 def test_a_row_added_between_pages_is_not_repeated(client, add_video):
@@ -212,9 +227,10 @@ FORGED_KEYSET = [
 ]
 
 
-# The review queue only sorts by added_at, so only those forgeries reach it.
+# The review queue reads its cursor with the same parser and only sorts by
+# added_at: one forgery shows it answers 400 as well.
 FORGED_FOR_ENDPOINT = [("/api/videos", sort, p) for sort, p in FORGED_KEYSET] + [
-    ("/api/review", sort, p) for sort, p in FORGED_KEYSET if sort == "added_at"
+    ("/api/review", "added_at", {"v": "yesterday"})
 ]
 
 

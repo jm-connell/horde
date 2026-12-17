@@ -6,7 +6,6 @@ from app.models import ChannelCatalog, ChannelCatalogStatus, ChannelCatalogVideo
 from app.services.channel_catalog.runtime import (
     _normalize_channel_url,
     get_catalog_by_url,
-    get_runtime_status,
     reconcile_duplicate_catalogs,
 )
 
@@ -93,7 +92,7 @@ def test_reconcile_drops_stale_channel_id_error(session):
     assert session.exec(select(ChannelCatalogVideo)).all() == []
 
 
-def test_runtime_status_hides_merged_error(session):
+def test_runtime_status_hides_merged_error(client, session):
     _add_catalog(
         session,
         url=CHANNEL_ID,
@@ -105,7 +104,7 @@ def test_runtime_status_hides_merged_error(session):
         session, url=HANDLE, status=ChannelCatalogStatus.ready, indexed_count=60
     )
 
-    status = get_runtime_status()
+    status = client.get("/api/channels/catalog/status").json()
     catalogs = status["catalogs"]
     assert len(catalogs) == 1
     assert catalogs[0]["status"] == "ready"

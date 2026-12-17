@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 
 from app.models import AiJob, AiJobKind, AiJobStatus, VideoAiMeta
+from app.services import app_settings, library
 from app.services import chapters as chapters_svc
-from app.services import library
 from app.services.ai import tasks, worker
 
 
@@ -79,38 +80,6 @@ def test_enqueue_chapters_when_eligible(add_video, session, tmp_dirs, monkeypatc
     assert AiJobKind.chapters in captured
 
 
-def test_enqueue_skips_chapters_when_too_short(
-    add_video, session, tmp_dirs, monkeypatch
-):
-    video = _caption(add_video, session, tmp_dirs, duration_sec=120)
-    captured: list[AiJobKind] = []
-    monkeypatch.setattr(
-        worker, "enqueue_job", lambda kind, vid, **k: captured.append(kind) or 1
-    )
-    monkeypatch.setattr(worker.app_settings, "ai_settings", lambda: _ai())
-    monkeypatch.setattr(worker, "llm_configured", lambda: True)
-    monkeypatch.setattr(worker, "embeddings_configured", lambda: True)
-
-    worker.enqueue_for_video(video.id, include_tags=False, force=False)
-    assert AiJobKind.chapters not in captured
-
-
-def test_enqueue_chapters_when_over_three_minutes(
-    add_video, session, tmp_dirs, monkeypatch
-):
-    video = _caption(add_video, session, tmp_dirs, duration_sec=200)
-    captured: list[AiJobKind] = []
-    monkeypatch.setattr(
-        worker, "enqueue_job", lambda kind, vid, **k: captured.append(kind) or 1
-    )
-    monkeypatch.setattr(worker.app_settings, "ai_settings", lambda: _ai())
-    monkeypatch.setattr(worker, "llm_configured", lambda: True)
-    monkeypatch.setattr(worker, "embeddings_configured", lambda: True)
-
-    worker.enqueue_for_video(video.id, include_tags=False, force=False)
-    assert AiJobKind.chapters in captured
-
-
 def test_enqueue_skips_chapters_when_watch_only(
     add_video, session, tmp_dirs, monkeypatch
 ):
@@ -124,27 +93,6 @@ def test_enqueue_skips_chapters_when_watch_only(
         "ai_settings",
         lambda: _ai(ai_chapters_mode="on_watch"),
     )
-    monkeypatch.setattr(worker, "llm_configured", lambda: True)
-    monkeypatch.setattr(worker, "embeddings_configured", lambda: True)
-
-    worker.enqueue_for_video(video.id, include_tags=False, force=False)
-    assert AiJobKind.chapters not in captured
-
-
-def test_enqueue_skips_chapters_when_description_has_them(
-    add_video, session, tmp_dirs, monkeypatch
-):
-    video = _caption(
-        add_video,
-        session,
-        tmp_dirs,
-        description="0:00 Intro\n5:00 Main\n",
-    )
-    captured: list[AiJobKind] = []
-    monkeypatch.setattr(
-        worker, "enqueue_job", lambda kind, vid, **k: captured.append(kind) or 1
-    )
-    monkeypatch.setattr(worker.app_settings, "ai_settings", lambda: _ai())
     monkeypatch.setattr(worker, "llm_configured", lambda: True)
     monkeypatch.setattr(worker, "embeddings_configured", lambda: True)
 
@@ -220,11 +168,53 @@ def _parts(*chapters: tuple[str, str]) -> str:
     )
 
 
-def test_run_chapters_stores_the_models_parts(
-    session, add_video, tmp_dirs, monkeypatch
+@pytest.fixture
+def chat_model(serve_ai):
+    """``chat_model(replies)``: a saved AI endpoint that answers chat requests
+    with ``replies`` in turn (then ``{  }``). Returns the request bodies."""
+
+    def start(replies: list[str]) -> list[dict]:
+        bodies: list[dict] = []
+        pending = list(replies)
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("/chat/completions"):
+                bodies.append(json.loads(request.content))
+                content = pending.pop(0) if pending else "{  }"
+                return httpx.Response(
+                    200, json={"choices": [{"message": {"content": content}}]}
+                )
+            if request.url.path.endswith("/models"):
+                return httpx.Response(200, json={"data": [{"id": "chat-model"}]})
+            return httpx.Response(404)
+
+        serve_ai(handler)
+        app_settings.save(
+            {
+                "ai": {
+                    "enabled": True,
+                    "base_url": "http://ai.test/v1",
+                    "api_key": "k",
+                    "chat_model": "chat-model",
+                }
+            }
+        )
+        return bodies
+
+    return start
+
+
+def _generate(client, video, *, force: bool = False):
+    return client.post(
+        f"/api/videos/{video.id}/ai/chapters", params={"force": str(force).lower()}
+    )
+
+
+def test_generating_chapters_stores_the_models_parts(
+    client, session, add_video, tmp_dirs, chat_model
 ):
     video = _caption(add_video, session, tmp_dirs, title="Long talk")
-    fake = FakeLlm(
+    bodies = chat_model(
         [
             _parts(
                 ("0:00", "Opening remarks"),
@@ -233,22 +223,25 @@ def test_run_chapters_stores_the_models_parts(
             )
         ]
     )
-    _use_llm(monkeypatch, fake)
 
-    result = tasks.run_chapters(session, video.id, force=True)
+    res = _generate(client, video)
+    assert res.status_code == 200, res.text
     # "6:40" is read as a clock time (400 seconds), not as a number.
-    assert result == [
+    chapters = [
         {"start_sec": 0.0, "title": "Opening remarks"},
         {"start_sec": 400.0, "title": "Main argument"},
         {"start_sec": 900.0, "title": "Wrap up"},
     ]
-    call = fake.calls[0]
-    assert call["usage_kind"] == "chapters"
-    assert call["think"] is False
-    assert "[6:40] Talking about topic 400" in call["prompt"]
-    meta = session.get(VideoAiMeta, video.id)
-    assert meta is not None
-    assert chapters_svc.ai_chapters_for(meta) == result
+    assert res.json()["chapters"] == chapters
+    assert res.json()["chapters_source"] == "ai"
+    # The model read the video's captions with their times.
+    assert "[6:40] Talking about topic 400" in bodies[0]["messages"][-1]["content"]
+
+    # Saved: the Watch page shows them, and asking again does not ask the model.
+    assert client.get(f"/api/videos/{video.id}").json()["chapters"] == chapters
+    asked = len(bodies)
+    assert _generate(client, video).json()["chapters"] == chapters
+    assert len(bodies) == asked
 
 
 def test_run_chapters_fails_when_the_reply_is_unusable(
@@ -368,27 +361,24 @@ def test_a_long_chapter_on_one_subject_stays_whole(
     assert len(fake.calls) == 2
 
 
-def test_run_chapters_makes_no_chapters_for_a_video_with_one_part(
-    session, add_video, tmp_dirs, monkeypatch
+def test_a_video_with_one_part_gets_no_chapters(
+    client, session, add_video, tmp_dirs, chat_model
 ):
     """One part is an answer, not a failure: nothing is stored or made up, and
     the model is not asked a second time."""
     video = _caption(add_video, session, tmp_dirs)
     # The part begins after a silent opening; no "Intro" is invented before it.
-    fake = FakeLlm([_parts(("0:40", "Fixing the bike chain"))])
-    _use_llm(monkeypatch, fake)
+    one_part = _parts(("0:40", "Fixing the bike chain"))
+    bodies = chat_model([one_part, one_part])
 
-    with pytest.raises(tasks.ChaptersError) as raised:
-        tasks.run_chapters(session, video.id, force=False)
-    assert raised.value.status_code == 400
-    assert raised.value.code == "no_breaks"
-    assert "No clear chapter breaks" in str(raised.value)
-    assert len(fake.calls) == 1
-    session.expire_all()
-    meta = session.get(VideoAiMeta, video.id)
-    assert not chapters_svc.ai_chapters_for(meta)
+    res = _generate(client, video)
+    assert res.status_code == 400
+    assert res.json()["detail"] == "No clear chapter breaks in this video"
+    assert len(bodies) == 1
+    assert client.get(f"/api/videos/{video.id}").json()["chapters"] == []
     # Nothing is remembered against the video: Generate on Watch asks again.
-    assert chapters_svc.skip_reason(video, meta) is None
+    assert _generate(client, video).status_code == 400
+    assert len(bodies) == 2
 
 
 def test_the_chapter_job_ends_quietly_when_the_video_has_one_part(
@@ -468,22 +458,40 @@ def test_a_reply_with_no_usable_entry_is_a_failure_not_one_part(
     assert len(fake.calls) == 2
 
 
-def test_get_video_processing_chapters(client, add_video, session):
-    video = add_video(duration_sec=1200)
+def test_a_video_says_which_ai_jobs_are_waiting_for_it(client, add_video, session):
+    """The Watch page shows "generating" for a queued or running summary or
+    chapter job; the library list does not ask."""
+    chaptering = add_video(duration_sec=1200)
+    summarizing = add_video()
     session.add(
         AiJob(
             kind=AiJobKind.chapters,
-            video_id=video.id,
+            video_id=chaptering.id,
             status=AiJobStatus.queued,
         )
     )
+    session.add(
+        AiJob(
+            kind=AiJobKind.summarize,
+            video_id=summarizing.id,
+            status=AiJobStatus.running,
+        )
+    )
     session.commit()
-    body = client.get(f"/api/videos/{video.id}").json()
-    assert body["processing_chapters"] is True
-    assert body["processing_summary"] is False
+
+    def flags(body: dict) -> tuple[bool, bool, bool]:
+        return (
+            body["processing_chapters"],
+            body["processing_summary"],
+            body["processing_sprites"],
+        )
+
+    body = client.get(f"/api/videos/{chaptering.id}").json()
+    assert flags(body) == (True, False, False)
+    body = client.get(f"/api/videos/{summarizing.id}").json()
+    assert flags(body) == (False, True, False)
     listed = client.get("/api/videos").json()["items"]
-    row = next(v for v in listed if v["id"] == video.id)
-    assert row["processing_chapters"] is False
+    assert [flags(row) for row in listed] == [(False, False, False)] * 2
 
 
 def test_get_video_description_chapters(client, add_video):

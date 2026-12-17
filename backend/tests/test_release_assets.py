@@ -47,7 +47,9 @@ def test_a_complete_folder_passes(tmp_path):
     assert done.returncode == 0, done.stderr
 
 
-@pytest.mark.parametrize("name", [*EVERY_ASSET, "SHA256SUMS"])
+# One installer, one update manifest and the checksum list: every asset name goes
+# through the same check, so one of each kind is enough.
+@pytest.mark.parametrize("name", [INSTALLERS[0], "latest.yml", "SHA256SUMS"])
 def test_any_missing_file_fails_and_is_named(tmp_path, name):
     (_complete(tmp_path) / name).unlink()
     done = _check(tmp_path)

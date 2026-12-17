@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlmodel import Session, select
 
-from app.models import Video, VideoComment, VideoCommentState
+from app.models import VideoComment, VideoCommentState
 from app.services import app_settings
 from app.services.comments import fetch, live, store, worker
 from app.services.comments.fetch import FetchedComment, FetchResult
@@ -273,14 +273,6 @@ def test_an_old_video_is_fetched_again_every_six_months(session, add_video):
     store.apply_result(session, video, FetchResult(fetch.SAVED, [_comment("a", "x")]))
     next_at = session.get(VideoCommentState, video.id).next_attempt_at
     assert (next_at.replace(tzinfo=UTC) - before).days == 182
-
-
-def test_comments_turned_off_later_keep_what_was_saved(session, add_video):
-    video = add_video()
-    store.apply_result(session, video, FetchResult(fetch.SAVED, [_comment("a", "x")]))
-    store.apply_result(session, video, FetchResult(fetch.DISABLED))
-    assert [c.comment_id for c in _saved(session, video.id)] == ["a"]
-    assert session.get(VideoCommentState, video.id).status == "disabled"
 
 
 def test_a_refetch_that_finds_nothing_keeps_what_was_saved(session, add_video):
@@ -717,16 +709,18 @@ def test_a_thread_too_long_for_the_chat_is_skipped_not_the_rest(session, add_vid
     assert lines == ["- short and sweet"]
 
 
-def test_deleting_a_video_removes_its_comments_and_their_index(session, add_video):
-    from app.services.video_delete import delete_video_cascade
-
+def test_deleting_a_video_removes_its_comments_and_their_index(
+    client, session, add_video
+):
     video = add_video()
     store.apply_result(
         session, video, FetchResult(fetch.SAVED, [_comment("a", "zeppelin")])
     )
-    delete_video_cascade(session, session.get(Video, video.id), delete_files=False)
+    video_id = video.id
+    assert client.delete(f"/api/videos/{video_id}").status_code == 204
+    session.expire_all()
     assert session.exec(select(VideoComment)).all() == []
-    assert session.get(VideoCommentState, video.id) is None
+    assert session.get(VideoCommentState, video_id) is None
     hits = session.execute(
         text(
             "SELECT count(*) FROM video_comments_fts WHERE video_comments_fts MATCH 'zeppelin'"

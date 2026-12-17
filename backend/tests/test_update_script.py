@@ -172,7 +172,8 @@ if cmd == "compose":
             return value or default
         out(json.dumps({"services": {"horde": {"volumes": [
             {"type": "bind", "source": env_path("DOWNLOADS_PATH", f"{d}/dl"), "target": "/downloads"},
-            {"type": "bind", "source": env_path("DATA_PATH", f"{d}/data"), "target": "/app/data"}]}}}))
+            {"type": "bind", "source": state.get("planned_data") or env_path("DATA_PATH", f"{d}/data"),
+             "target": "/app/data"}]}}}))
     if verb == "build":
         if state.get("build_fails"):
             sys.exit(1)
@@ -459,6 +460,29 @@ def test_manual_rollback_after_a_migration_refuses_before_touching_anything(harn
     later = harness.calls()[before:]
     assert not any(c.startswith(("compose stop", "compose up", "tag ")) for c in later)
 
+    # Asked to restore, but what the rollback needs is gone: the backup file,
+    # then the previous image. Each is refused before anything is touched.
+    [backup] = (harness.work / ".local" / "update-backups").glob("*/horde.db")
+    backup.rename(backup.with_name("moved-away.db"))
+    result = harness.run("--rollback", "--restore-db")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "Cannot restore: the backup" in result.stderr
+    assert "Nothing was changed" in result.stderr
+    backup.with_name("moved-away.db").rename(backup)
+
+    harness.set(images=["sha256:new"])  # the old image was removed (docker rmi)
+    result = harness.run("--rollback", "--restore-db")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "Cannot roll back: no previous image" in result.stderr
+    harness.set(images=["sha256:old", "sha256:new"])
+
+    state = harness.read_state()
+    assert state["running"] is True and "restored" not in state
+    assert state["tags"]["horde:latest"] == "sha256:new"
+    assert _git(harness.work, "rev-parse", "HEAD") == v2
+    later = harness.calls()[before:]
+    assert not any(c.startswith(("compose stop", "compose up", "tag ")) for c in later)
+
     result = harness.run("--rollback", "--restore-db")
     assert result.returncode == 0, result.stdout + result.stderr
     state = harness.read_state()
@@ -487,18 +511,6 @@ def test_manual_rollback_to_a_pre_alembic_version_needs_no_database_restore(harn
     assert _git(harness.work, "rev-parse", "HEAD") == harness.v1
 
 
-def test_manual_rollback_without_a_migration_just_switches_back(harness):
-    harness.publish()
-    assert harness.run().returncode == 0
-
-    result = harness.run("--rollback")
-
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "restored" not in harness.read_state()
-    assert harness.read_state()["tags"]["horde:latest"] == "sha256:old"
-    assert _git(harness.work, "rev-parse", "HEAD") == harness.v1
-
-
 def test_rollback_without_a_recorded_update_is_an_error(harness):
     result = harness.run("--rollback")
     assert result.returncode == 1
@@ -518,6 +530,10 @@ def test_update_stops_on_edited_compose_before_changing_anything(harness):
     )
     assert _git(harness.work, "rev-parse", "HEAD") == harness.v1
     assert not (harness.work / ".local" / "update-state.env").exists()
+    # Only the saved compose edit exists; no database backup, no snapshot folders.
+    backups = harness.work / ".local" / "update-backups"
+    assert not list(backups.glob("*/horde.db"))
+    assert not list((harness.work / ".local").glob("update-snap.*"))
 
 
 def test_database_that_cannot_be_backed_up_aborts_unless_skipped(harness):
@@ -564,9 +580,13 @@ def test_update_with_nothing_new_keeps_the_rollback_point(harness):
     assert _state_text(harness) == recorded
     later = harness.calls()[calls_before:]
     assert not any(c.startswith(("compose build", "compose up")) for c in later)
-    # ... so the rollback still goes back to v1.
+    # ... so the rollback still goes back to v1. No migration ran, so it only
+    # switches the code and image back and leaves the database alone.
     assert harness.run("--rollback").returncode == 0
     assert _git(harness.work, "rev-parse", "HEAD") == harness.v1
+    state = harness.read_state()
+    assert "restored" not in state
+    assert state["tags"]["horde:latest"] == "sha256:old"
 
 
 def test_forced_rebuild_of_the_same_commit_does_not_overwrite_the_rollback_point(
@@ -583,6 +603,18 @@ def test_forced_rebuild_of_the_same_commit_does_not_overwrite_the_rollback_point
     for key in ("PREV_GIT_SHA", "PREV_IMAGE_ID", "DB_BACKUP", "GIT_BRANCH"):
         line = next(x for x in recorded.splitlines() if x.startswith(key + "="))
         assert line in after.splitlines()
+
+    # A rebuild that comes up unhealthy has no "previous version" of its own to
+    # go back to: it is left for a manual rollback to the real one.
+    v2 = _git(harness.work, "rev-parse", "HEAD")
+    harness.set(new_is_healthy=False)
+    result = harness.run(HORDE_FORCE_REBUILD="1")
+    assert result.returncode == 1
+    assert "rebuilt image of the running commit is not healthy" in result.stderr
+    assert "rolled back" not in result.stderr
+    assert harness.read_state()["tags"]["horde:latest"] == "sha256:new"
+    assert _git(harness.work, "rev-parse", "HEAD") == v2
+    assert f"PREV_GIT_SHA={harness.v1}" in _state_text(harness)
 
 
 def test_restore_failure_aborts_loudly_and_changes_nothing_else(harness):
@@ -661,16 +693,6 @@ def test_database_invisible_to_the_host_user_is_still_backed_up(harness):
     assert list((harness.work / ".local" / "update-backups").glob("*/horde.db"))
 
 
-def test_no_backup_folder_for_rollback_or_aborted_runs(harness):
-    harness.publish()
-    (harness.work / "docker-compose.yml").write_text("services: {}\n# mine\n")
-    assert harness.run().returncode == 1
-    backups = harness.work / ".local" / "update-backups"
-    # Only the saved compose edit exists; no database backup, no snapshot folders.
-    assert not list(backups.glob("*/horde.db"))
-    assert not list((harness.work / ".local").glob("update-snap.*"))
-
-
 def test_failed_build_takes_no_backup_and_leaves_no_state(harness):
     harness.publish()
     harness.set(build_fails=True)
@@ -724,9 +746,8 @@ def test_first_install_with_no_container_image_or_data_is_a_fresh_install(harnes
     # Only the build produces an image; there is nothing to back up or roll back to.
     result = harness.run()
 
-    assert "No existing database to back up" in result.stdout, (
-        result.stdout + result.stderr
-    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "No existing database to back up" in result.stdout
     assert not list((harness.work / ".local").glob("update-backups/*/horde.db"))
 
 
@@ -777,17 +798,28 @@ def test_next_release_fast_forwards_horde_release_and_rolls_back_to_the_old_tag(
     assert _git(harness.work, "rev-parse", "--abbrev-ref", "HEAD") == "horde-release"
 
 
-def test_main_channel_ignores_release_tags(harness):
-    v2 = harness.publish()
+def test_main_channel_set_in_env_ignores_release_tags_and_leaves_the_release_branch(
+    harness,
+):
     harness.tag_upstream("v0.9.0", harness.v1)
+    harness.publish()
     v3 = harness.publish()
+    # The release channel first: the checkout moves to horde-release at the tag.
+    assert harness.run().returncode == 0
+    assert _git(harness.work, "rev-parse", "--abbrev-ref", "HEAD") == "horde-release"
+    assert _git(harness.work, "rev-parse", "HEAD") == harness.v1
 
-    result = harness.run(HORDE_UPDATE_CHANNEL="main")
+    # The channel is set where the docs say to set it: in .env, not the shell.
+    with (harness.work / ".env").open("a") as env:
+        env.write("HORDE_UPDATE_CHANNEL=main\n")
+    result = harness.run()
 
     assert result.returncode == 0, result.stdout + result.stderr
+    assert "Switching back from horde-release to main" in result.stderr
     assert _git(harness.work, "rev-parse", "HEAD") == v3
     assert _git(harness.work, "rev-parse", "--abbrev-ref", "HEAD") == "main"
-    assert v2 != v3
+    recorded = _state_text(harness)
+    assert "GIT_BRANCH=horde-release" in recorded and "NEW_BRANCH=main" in recorded
 
 
 def test_release_channel_refuses_to_move_the_running_version_backwards(harness):
@@ -934,6 +966,26 @@ def test_main_channel_switches_a_published_install_to_building(harness):
     assert not harness.read_state().get("pulled")
 
 
+def test_main_channel_without_the_build_overlay_stops_and_restores_the_checkout(
+    harness,
+):
+    """Images are published for releases only, so main has nothing to pull."""
+    harness.published_image()
+    harness.publish()  # no docker-compose.build.yml in this checkout
+
+    result = harness.run(HORDE_UPDATE_CHANNEL="main")
+
+    assert result.returncode == 1
+    assert "needs Horde built from this checkout" in result.stderr
+    assert "Nothing was changed" in result.stderr
+    assert _git(harness.work, "rev-parse", "HEAD") == harness.v1
+    assert "COMPOSE_FILE" not in (harness.work / ".env").read_text()
+    assert not harness.read_state().get("pulled")
+    assert not any(
+        c.startswith(("compose build", "compose up")) for c in harness.calls()
+    )
+
+
 def test_unreadable_compose_config_stops_and_restores_the_checkout(harness):
     harness.published_image()
     v2 = harness.publish()
@@ -1016,12 +1068,6 @@ def test_edited_data_path_is_kept_on_the_running_value_with_a_warning(harness):
         f"DATA_PATH={harness.dir}/data\n"
     ) in text
 
-    harness.publish()
-    again = harness.run()
-    assert again.returncode == 0, again.stdout + again.stderr
-    assert "Warning: .env sets" not in again.stderr
-    assert env.read_text() == text
-
 
 def test_force_volume_change_applies_the_data_path_set_in_env(harness):
     harness.publish()
@@ -1041,6 +1087,32 @@ def test_force_volume_change_applies_the_data_path_set_in_env(harness):
     assert harness.read_state()["running_image"] == "sha256:new"
 
 
+def test_compose_file_mounting_another_data_folder_aborts_the_update(harness):
+    """An override file that mounts other folders than .env names: .env is right
+    (seeded from the container), yet recreating would start Horde on an empty
+    data folder, which looks like every setting and the library were wiped."""
+    harness.publish()
+    elsewhere = harness.dir / "elsewhere"
+    elsewhere.mkdir()
+    harness.set(planned_data=str(elsewhere))
+
+    result = harness.run()
+
+    assert result.returncode == 1
+    assert f"DATA_PATH would change: {harness.dir}/data -> {elsewhere}" in result.stderr
+    assert "would mount different host paths" in result.stderr
+    assert "HORDE_FORCE_VOLUME_CHANGE=1" in result.stderr
+    calls = harness.calls()
+    assert not any(
+        c.startswith(("compose build", "compose up", "pull ")) for c in calls
+    )
+    state = harness.read_state()
+    assert state["running"] is True
+    assert state["tags"]["horde:latest"] == "sha256:old"
+    assert not (harness.work / ".local" / "update-state.env").exists()
+    assert not list((harness.work / ".local").glob("update-backups/*/horde.db"))
+
+
 def test_missing_env_paths_are_seeded_from_the_running_container(harness):
     harness.publish()
     env = harness.work / ".env"
@@ -1054,6 +1126,7 @@ def test_missing_env_paths_are_seeded_from_the_running_container(harness):
     assert f"DATA_PATH={harness.dir}/data\n" in text
     assert f"DOWNLOADS_PATH={harness.dir}/dl\n" in text
     assert "PUID=1000\n" in text
+    assert "#" not in text  # a filled-in key is not an edit: no comment is left
 
 
 # --- scripts/update_watch.sh: the "Update now" button's host side ------------
@@ -1118,6 +1191,23 @@ def test_requested_update_runs_update_sh_and_reports_the_outcome(harness):
     builds = sum(c.startswith("compose build") for c in harness.calls())
     harness.watch()
     assert sum(c.startswith("compose build") for c in harness.calls()) == builds
+
+
+def test_watcher_does_nothing_while_an_earlier_run_still_holds_the_lock(harness):
+    import fcntl
+
+    harness.watch()
+    _request(harness)
+    with (harness.work / ".local" / "update-watch.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # an update started by an earlier cron run
+
+        result = harness.watch()
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout == "" and result.stderr == ""  # cron stays quiet
+    assert (_control(harness) / "request.env").is_file()  # left for the next run
+    assert not (_control(harness) / "status.env").exists()
+    assert not any(c.startswith("compose") for c in harness.calls())
 
 
 def test_watcher_reports_up_to_date_and_rolled_back(harness):

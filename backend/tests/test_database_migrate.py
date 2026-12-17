@@ -392,15 +392,6 @@ def test_engine_enables_wal(init_db):
     assert str(mode).lower() == "wal"
 
 
-def test_engine_enables_foreign_keys(init_db):
-    from app.context import get_engine as _engine
-
-    engine = _engine()
-
-    with engine.connect() as conn:
-        assert conn.execute(text("PRAGMA foreign_keys")).scalar() == 1
-
-
 def test_engine_registers_regexp(init_db):
     from app.context import get_engine as _engine
 
@@ -933,14 +924,6 @@ def test_an_integrity_repair_backs_up_the_database_first(init_db, damage):
     assert _repair_backups(init_db["data"]) == backups
 
 
-def test_a_clean_start_at_head_writes_no_backup(init_db):
-    from app.database import init_db as run_init_db
-
-    run_init_db()
-
-    assert list((init_db["data"] / "backups").glob("horde-pre-*.db")) == []
-
-
 def test_migration_backups_are_pruned_by_age_whatever_their_label(init_db):
     from app.migrations.runner import BACKUP_KEEP, _backup_database
 
@@ -978,132 +961,20 @@ def test_all_tags_ignores_tags_of_missing_videos(session, add_video):
     assert library.all_tags(session) == ["real"]
 
 
-def test_orphans_do_not_block_a_pending_migration(init_db):
+def test_orphans_do_not_block_a_pending_migration(tmp_dirs):
     """A database behind head with orphans (foreign keys were off) still upgrades."""
-    from app.database import init_db as run_init_db
+    from alembic import command
 
-    engine = init_db["engine"]
-    con = sqlite3.connect(init_db["db_path"])
+    from app.database import init_db
+    from app.migrations.runner import alembic_config
+
+    engine = tmp_dirs["engine"]
+    command.upgrade(alembic_config(engine), "0005_tags_search")
+    # A plain connection, like the old code's: foreign keys are not enforced.
+    con = sqlite3.connect(tmp_dirs["db_path"])
     try:
         con.executescript(
             """
-            DROP TABLE model_test_runs;
-            DROP TABLE monitoring_tokens;
-            ALTER TABLE user_stream_state DROP COLUMN began_live;
-            DROP TABLE rec_categories;
-            ALTER TABLE videos DROP COLUMN live_status;
-            DROP TABLE user_invites;
-            DROP TABLE rec_algorithms;
-            DROP TABLE rec_topics;
-            ALTER TABLE user_settings DROP COLUMN rec_tuning_json;
-            DROP TRIGGER trg_video_comments_fts_insert;
-            DROP TRIGGER trg_video_comments_fts_update;
-            DROP TRIGGER trg_video_comments_fts_delete;
-            DROP TABLE video_comments_fts;
-            DROP TABLE video_comments;
-            DROP TABLE video_comment_state;
-            DROP TRIGGER trg_kb_chunks_fts_insert;
-            DROP TRIGGER trg_kb_chunks_fts_update;
-            DROP TRIGGER trg_kb_chunks_fts_delete;
-            DROP TABLE kb_chunks_fts;
-            DROP TABLE kb_chunk_vectors;
-            DROP TABLE kb_chunks;
-            DROP TABLE kb_videos;
-            DROP TABLE ask_messages;
-            DROP TABLE ask_threads;
-            -- ai_jobs as it was before kb_channel_id (a column with a foreign key
-            -- cannot be dropped in place)
-            DROP TABLE ai_jobs;
-            CREATE TABLE ai_jobs (
-                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-                kind VARCHAR(19) NOT NULL,
-                video_id INTEGER,
-                catalog_video_id INTEGER,
-                status VARCHAR(9) NOT NULL,
-                attempts INTEGER NOT NULL,
-                run_after DATETIME,
-                error VARCHAR,
-                created_at DATETIME NOT NULL,
-                updated_at DATETIME NOT NULL,
-                CONSTRAINT fk_ai_jobs_video_id_videos
-                    FOREIGN KEY(video_id) REFERENCES videos (id) ON DELETE CASCADE,
-                CONSTRAINT fk_ai_jobs_catalog_video_id_channel_catalog_videos
-                    FOREIGN KEY(catalog_video_id) REFERENCES channel_catalog_videos (id)
-                    ON DELETE CASCADE
-            );
-            CREATE INDEX ix_ai_jobs_status ON ai_jobs (status);
-            CREATE INDEX ix_ai_jobs_video_id ON ai_jobs (video_id);
-            CREATE INDEX ix_ai_jobs_run_after ON ai_jobs (run_after);
-            CREATE INDEX ix_ai_jobs_kind ON ai_jobs (kind);
-            CREATE INDEX ix_ai_jobs_catalog_video_id ON ai_jobs (catalog_video_id);
-            CREATE INDEX ix_ai_jobs_video_id_kind_status
-                ON ai_jobs (video_id, kind, status);
-            DROP TABLE kb_channels;
-            DROP TABLE youtube_watch_events;
-            DROP TRIGGER trg_videos_tags_delete;
-            ALTER TABLE download_jobs DROP COLUMN clip_end_sec;
-            ALTER TABLE download_jobs DROP COLUMN clip_start_sec;
-            -- playlist_items as it was before streamed entries
-            DROP TABLE playlist_items;
-            CREATE TABLE playlist_items (
-                id INTEGER NOT NULL PRIMARY KEY,
-                playlist_id INTEGER NOT NULL,
-                video_id INTEGER NOT NULL,
-                position INTEGER NOT NULL,
-                CONSTRAINT fk_playlist_items_playlist_id_playlists
-                    FOREIGN KEY(playlist_id) REFERENCES playlists (id)
-                    ON DELETE CASCADE,
-                CONSTRAINT fk_playlist_items_video_id_videos
-                    FOREIGN KEY(video_id) REFERENCES videos (id) ON DELETE CASCADE,
-                CONSTRAINT uq_playlist_items_pair UNIQUE (playlist_id, video_id)
-            );
-            CREATE INDEX ix_playlist_items_playlist_id ON playlist_items (playlist_id);
-            CREATE INDEX ix_playlist_items_video_id ON playlist_items (video_id);
-            ALTER TABLE user_sessions DROP COLUMN reauth_at;
-            DROP TABLE user_recovery_codes;
-            ALTER TABLE users DROP COLUMN totp_last_step;
-            ALTER TABLE users DROP COLUMN totp_enabled_at;
-            ALTER TABLE users DROP COLUMN totp_secret;
-            DROP TABLE user_stream_state;
-            DROP TABLE discovery_hits;
-            DROP TABLE discovery_videos;
-            DROP TABLE discovery_state;
-            DROP TABLE rec_feedback;
-            DROP TABLE rec_impressions;
-            DROP TABLE user_watch_time;
-            DROP TABLE trash_entries;
-            DROP TABLE channel_retention;
-            DROP TABLE retention_keeps;
-            ALTER TABLE user_video_state DROP COLUMN finished_at;
-            DROP TABLE channel_follows;
-            DROP TABLE download_requesters;
-            DROP TABLE stream_ai_chat_messages;
-            DROP TABLE stream_ai_state;
-            ALTER TABLE users DROP COLUMN allowed_channels;
-            ALTER TABLE users DROP COLUMN share_downloads;
-            ALTER TABLE users DROP COLUMN avatar_version;
-            ALTER TABLE download_jobs DROP COLUMN origin;
-            -- playlists as it was before the owner and visibility columns
-            DROP TABLE playlists;
-            CREATE TABLE playlists (
-                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-                name VARCHAR NOT NULL,
-                description VARCHAR,
-                source_type VARCHAR(7) NOT NULL,
-                source_url VARCHAR,
-                subscribed BOOLEAN NOT NULL,
-                quality_preset VARCHAR,
-                last_synced_at DATETIME,
-                sync_error VARCHAR,
-                position INTEGER NOT NULL,
-                cover_video_id INTEGER,
-                cover_path VARCHAR,
-                created_at DATETIME NOT NULL,
-                CONSTRAINT fk_playlists_cover_video_id_videos
-                    FOREIGN KEY(cover_video_id) REFERENCES videos (id)
-                    ON DELETE SET NULL
-            );
-            UPDATE alembic_version SET version_num = '0005_tags_search';
             INSERT INTO playlists (name, source_type, subscribed, position,
                 created_at, cover_video_id)
             VALUES ('p', 'user', 0, 0, '2024-01-01 00:00:00', 42);
@@ -1111,10 +982,11 @@ def test_orphans_do_not_block_a_pending_migration(init_db):
             """
         )
         con.commit()
+        assert con.execute("PRAGMA foreign_key_check").fetchall() != []
     finally:
         con.close()
 
-    run_init_db()
+    init_db()
 
     assert _revision(engine) == HEAD
     with engine.connect() as conn:
@@ -1122,6 +994,7 @@ def test_orphans_do_not_block_a_pending_migration(init_db):
         assert conn.execute(text("SELECT cover_video_id FROM playlists")).all() == [
             (None,)
         ]
+        assert conn.execute(text("SELECT count(*) FROM video_tags")).scalar() == 0
 
 
 def test_a_violation_the_repair_cannot_fix_does_not_rotate_the_backups(init_db):

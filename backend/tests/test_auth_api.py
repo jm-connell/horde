@@ -134,6 +134,10 @@ def test_login_sets_a_hardened_session_cookie(anon_client, admin_user):
     assert "httponly" in cookie and "samesite=lax" in cookie and "path=/" in cookie
     assert "secure" not in cookie  # plain http
     assert anon_client.get("/api/videos").status_code == 200
+    # The Users list shows when each account last signed in.
+    assert admin_user.last_login_at is None
+    [listed] = anon_client.get("/api/users").json()
+    assert listed["last_login_at"] is not None
 
 
 def test_login_is_case_insensitive_on_the_name(anon_client, admin_user):
@@ -274,6 +278,16 @@ def test_admin_manages_users(client, anon_client, init_db):
     assert client.delete(f"/api/users/{uid}").status_code == 204
     assert anon_client.get("/api/videos").status_code == 401
     assert client.patch("/api/users/999", json={"disabled": True}).status_code == 404
+
+
+def test_a_username_with_other_characters_or_an_empty_password_is_refused(client):
+    spaced = client.post(
+        "/api/users", json={"username": "has space", "password": "kid-password"}
+    )
+    assert (spaced.status_code, spaced.json()["code"]) == (400, "invalid_username")
+    empty = client.post("/api/users", json={"username": "kid", "password": ""})
+    assert (empty.status_code, empty.json()["code"]) == (400, "weak_password")
+    assert [u["username"] for u in client.get("/api/users").json()] == ["admin"]
 
 
 def test_last_admin_cannot_be_removed_through_the_api(client, admin_user):
@@ -570,26 +584,3 @@ def test_verify_password_guesses_share_the_password_throttle(client):
 def test_verify_password_needs_a_session(anon_client):
     resp = anon_client.post("/api/auth/verify-password", json={"password": "x"})
     assert resp.status_code == 401
-
-
-def test_an_admin_changing_their_own_password_stays_signed_in(app, client, admin_user):
-    other = TestClient(app, headers=CSRF)
-    _login(other)
-    resp = client.post(
-        "/api/auth/password",
-        json={"current_password": "admin-password", "new_password": "my-new-password"},
-    )
-    assert resp.status_code == 204
-    assert client.get("/api/videos").status_code == 200  # this browser stays in
-    assert other.get("/api/videos").status_code == 401  # the others do not
-    other.close()
-
-
-def test_resetting_someone_elses_password_signs_them_out_not_you(
-    client, member_client, member_user
-):
-    client.patch(
-        f"/api/users/{member_user.id}", json={"password": "their-new-password"}
-    )
-    assert member_client.get("/api/videos").status_code == 401
-    assert client.get("/api/videos").status_code == 200

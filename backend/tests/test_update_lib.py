@@ -92,53 +92,11 @@ def test_env_upsert_replaces_empty_and_does_not_duplicate(tmp_path):
     assert "DATA_PATH=/mnt/real/data" in text
 
 
-def test_seed_env_prefers_live_container_paths_over_stale_env(tmp_path):
-    env = tmp_path / ".env"
-    snap = tmp_path / "live.env"
-    env.write_text(
-        "DOWNLOADS_PATH=/mnt/tank/media/youtube_archive\n"
-        "DATA_PATH=/opt/dockge/horde/data\n",
-        encoding="utf-8",
-    )
-    snap.write_text(
-        "DOWNLOADS_PATH=/mnt/tank/media/actual_library\n"
-        "DATA_PATH=/mnt/tank/apps/horde-data\n"
-        "PUID=568\n",
-        encoding="utf-8",
-    )
-    _check(f"horde_seed_env_from_snapshot '{env}' '{snap}'")
-    text = env.read_text(encoding="utf-8")
-    assert "\nDOWNLOADS_PATH=/mnt/tank/media/actual_library\n" in text
-    assert "\nDATA_PATH=/mnt/tank/apps/horde-data\n" in text
-    assert "PUID=568" in text
-    # The stale value survives only as a comment, never as an assignment.
-    assert "\nDATA_PATH=/opt/dockge/horde/data" not in "\n" + text
-
-
 def _seed(env: Path, snap: Path, **extra_env: str) -> subprocess.CompletedProcess[str]:
     exports = "".join(f"export {k}={v}\n" for k, v in extra_env.items())
     result = _run(f"{exports}horde_seed_env_from_snapshot '{env}' '{snap}'")
     assert result.returncode == 0, result.stdout + "\n" + result.stderr
     return result
-
-
-def test_seed_env_fills_missing_and_empty_keys_quietly(tmp_path):
-    env = tmp_path / ".env"
-    snap = tmp_path / "live.env"
-    env.write_text("DOWNLOADS_PATH=\nHOST_PORT=8686\n", encoding="utf-8")
-    snap.write_text(
-        "DOWNLOADS_PATH=/mnt/live/media\nDATA_PATH=/mnt/live/data\nPUID=568\n",
-        encoding="utf-8",
-    )
-
-    result = _seed(env, snap)
-
-    assert result.stderr == ""
-    text = env.read_text(encoding="utf-8")
-    assert "DOWNLOADS_PATH=/mnt/live/media\n" in text
-    assert "DATA_PATH=/mnt/live/data\n" in text
-    assert "PUID=568\n" in text
-    assert "#" not in text
 
 
 def test_seed_env_keeps_running_value_warns_and_saves_the_edit(tmp_path):
@@ -399,6 +357,9 @@ def test_git_pull_keeps_unrelated_local_edits(stack):
     assert result.returncode == 0, result.stdout + "\n" + result.stderr
     assert (work / "NEWS.txt").is_file()
     assert (work / "README.txt").read_text(encoding="utf-8") == "my notes\n"
+    # No release tag exists yet, so the release channel follows main.
+    assert "following main until the first release" in result.stderr
+    assert _git(work, "rev-parse", "--abbrev-ref", "HEAD") == "main"
 
 
 def test_git_pull_refuses_diverged_history_without_merging(stack):
@@ -639,18 +600,6 @@ def test_pick_release_is_empty_without_release_tags(stack):
     _tag(work, "not-a-release")
     _git(work, "fetch", "--tags", "origin")
     assert _check("horde_pick_release", cwd=work) == ""
-
-
-def test_git_pull_without_release_tags_falls_back_to_main(stack):
-    work, push_upstream = stack
-    push_upstream("NEWS.txt", "news\n")
-
-    result = _run("horde_git_pull", cwd=work)
-
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "following main until the first release" in result.stderr
-    assert (work / "NEWS.txt").is_file()
-    assert _git(work, "rev-parse", "--abbrev-ref", "HEAD") == "main"
 
 
 def test_unknown_channel_is_rejected(stack):

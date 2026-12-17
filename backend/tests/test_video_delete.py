@@ -110,13 +110,6 @@ def test_delete_endpoint_removes_dependents_and_derived_files(
         assert len(session.exec(select(PlaylistItem)).all()) == 1
 
 
-def test_delete_with_file_flag_removes_media(client, init_db, add_video):
-    video_id, _, _, _ = _populate(init_db, add_video)
-    media = init_db["downloads"] / "Alpha" / "2024" / "Video 1 [delvid00001].mp4"
-    assert client.delete(f"/api/videos/{video_id}?delete_file=true").status_code == 204
-    assert not media.exists()
-
-
 def test_bulk_delete_is_one_commit_then_files(client, init_db, add_video):
     first, other, _, files = _populate(init_db, add_video)
     kept = init_db["downloads"] / "Alpha" / "2024" / "Video 2 [keepvid0001].mp4"

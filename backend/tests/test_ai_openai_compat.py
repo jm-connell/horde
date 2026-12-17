@@ -81,7 +81,8 @@ def test_chat_uses_the_plain_openai_api(session, serve_ai):
 
     llm = provider.get_llm_provider()
     assert llm is not None
-    assert llm.chat("hi", provider.resolve_llm_model(), format=None) == "hello"
+    reply = llm.chat("hi", provider.resolve_llm_model(), format=None, think=False)
+    assert reply == "hello"
 
     req = next(r for r in server.requests if r.url.path == "/v1/chat/completions")
     assert str(req.url).startswith("http://lmstudio.lan:1234/v1/")
@@ -89,8 +90,10 @@ def test_chat_uses_the_plain_openai_api(session, serve_ai):
     assert "X-Title" not in req.headers
     body = json.loads(req.content)
     assert body["model"] == "chat-a"
-    # OpenRouter-only fields would make strict servers (OpenAI) reject the call.
+    # OpenRouter-only fields would make strict servers (OpenAI) reject the call:
+    # the cost report, and the switch that turns a model's thinking off.
     assert "usage" not in body
+    assert "reasoning" not in body
 
 
 def test_openrouter_reports_cost_into_the_ledger(session, serve_ai):

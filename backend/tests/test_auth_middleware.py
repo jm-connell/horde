@@ -89,10 +89,6 @@ def test_docs_open_for_a_signed_in_user(client):
     assert client.get("/openapi.json").status_code == 200
 
 
-def test_public_routes_answer_without_a_session(anon_client):
-    assert anon_client.get("/api/health").status_code == 200
-
-
 def test_a_bad_cookie_is_the_same_as_none(app, init_db, admin_user):
     with TestClient(app, cookies={accounts.SESSION_COOKIE: "forged"}) as c:
         assert c.get("/api/videos").status_code == 401

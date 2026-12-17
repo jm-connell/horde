@@ -1,10 +1,7 @@
 """Tests for download format / media helper functions (no yt-dlp)."""
 
-from pathlib import Path
-
 from app.services import ytdlp_formats
 from app.services.downloads import artifacts, errors
-from app.services.paths import video_stem
 
 
 def test_format_chain_height_capped_no_unbounded_best():
@@ -164,11 +161,6 @@ def test_is_intermediate_media():
     assert not artifacts.is_intermediate_media("video.mp4")
 
 
-def test_video_stem():
-    assert video_stem(Path("Title [id].f137.mp4")) == "Title [id]"
-    assert video_stem(Path("Title [id].mp4")) == "Title [id]"
-
-
 def test_is_recoverable_download_error():
     assert errors.is_recoverable_download_error(Exception("Unable to rename file: ..."))
     assert errors.is_recoverable_download_error(
@@ -177,22 +169,21 @@ def test_is_recoverable_download_error():
     assert not errors.is_recoverable_download_error(Exception("HTTP Error 403"))
 
 
-def test_has_audio_and_available_presets():
-    info = {
-        "formats": [
-            {"vcodec": "avc1", "acodec": "none", "height": 1080},
-            {"vcodec": "none", "acodec": "mp4a", "height": None},
-            {"vcodec": "avc1", "acodec": "mp4a", "height": 720},
-        ]
-    }
-    assert ytdlp_formats._has_audio(info)
-    presets = ytdlp_formats._available_presets(info)
-    assert "720p" in presets or "1080p" in presets or "best" in presets
+def test_has_audio_needs_a_format_with_an_audio_codec():
+    video_only = {"vcodec": "avc1", "acodec": "none", "height": 1080}
+    assert not ytdlp_formats._has_audio({"formats": [video_only]})
+    assert not ytdlp_formats._has_audio({})
+    assert ytdlp_formats._has_audio(
+        {"formats": [video_only, {"vcodec": "none", "acodec": "mp4a"}]}
+    )
 
 
-def test_height_to_tier():
-    assert ytdlp_formats._height_to_tier(2160) >= ytdlp_formats._height_to_tier(720)
-    assert ytdlp_formats._height_to_tier(480) > 0
+def test_height_to_tier_picks_the_nearest_standard_height():
+    assert ytdlp_formats._height_to_tier(1088) == 1080
+    assert ytdlp_formats._height_to_tier(800) == 720
+    assert ytdlp_formats._height_to_tier(2160) == 2160
+    # Halfway between two tiers goes to the higher one.
+    assert ytdlp_formats._height_to_tier(900) == 1080
 
 
 def test_resolve_quality_preset_best_to_highest_tier():

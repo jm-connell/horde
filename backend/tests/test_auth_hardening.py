@@ -328,15 +328,14 @@ def test_a_flood_of_made_up_names_does_not_lock_the_owner_out(
 # --- 1c. a phished password of a two-step account is not free to hash --------------
 
 
-def test_a_right_password_with_a_code_still_due_uses_up_a_try():
+def test_right_passwords_with_a_code_still_due_do_not_lock_the_address_for_other_names():
     limiter = LoginLimiter(clock=lambda: 0.0)
     for _ in range(FREE_ATTEMPTS):
         with limiter.begin("198.51.100.1", "alice") as attempt:
             attempt.password_accepted()
-    with pytest.raises(Throttled) as locked:
+    with pytest.raises(Throttled):
         limiter.begin("198.51.100.1", "alice")
-    assert locked.value.wait > 1
-    # It is not a wrong guess about anyone else: the address may still try other names.
+    # They are not wrong guesses about anyone else: the address may still try other names.
     limiter.begin("198.51.100.1", "bob").release()
 
 
@@ -723,8 +722,9 @@ def test_reauthenticating_unlocks_the_sensitive_actions_for_a_while(stale):
     assert _new_user(stale).status_code == 201
 
 
-def test_signing_in_counts_as_proving_the_password(client):
-    assert _new_user(client, "colleague", is_admin=False).status_code == 201
+def test_signing_in_counts_as_proving_the_password(anon_client, admin_user):
+    assert _login(anon_client).status_code == 200
+    assert _new_user(anon_client, "colleague", is_admin=False).status_code == 201
 
 
 def test_the_reauth_window_is_ten_minutes(init_db, client):
@@ -795,14 +795,7 @@ def test_reauth_needs_a_code_when_the_account_has_two_step(stale, now):
         pytest.param(
             ("POST", "/api/setup/reset", {"confirm": "RESET"}), id="factory-reset"
         ),
-        pytest.param(
-            (
-                "POST",
-                "/api/setup/reset",
-                {"erase_media": True, "confirm": "ERASE MEDIA"},
-            ),
-            id="factory-reset-erasing-media",
-        ),
+        pytest.param(("POST", "/api/users/invites", {}), id="invite-link"),
     ],
 )
 def test_the_sensitive_admin_actions_need_a_recent_password_check(

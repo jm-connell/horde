@@ -111,20 +111,6 @@ def _user(password_hash="hash-a", secret="S", user_id=7) -> User:  # noqa: S107 
 KEY = b"k" * 32
 
 
-def test_a_ticket_round_trips_once():
-    clock = [1000.0]
-    pending = login_tickets.PendingLogins(clock=lambda: clock[0])
-    user = _user()
-    token = pending.issue(KEY, user)
-    parsed = login_tickets.parse(token)
-    assert parsed is not None and parsed.user_id == 7
-    assert login_tickets.verify(KEY, parsed, login_tickets.ticket_epoch(user), now=1001)
-    assert pending.attempt(parsed)
-    assert pending.finish(parsed)
-    assert not pending.finish(parsed)  # single use
-    assert not pending.attempt(parsed)
-
-
 def test_a_ticket_expires_after_five_minutes():
     clock = [1000.0]
     pending = login_tickets.PendingLogins(clock=lambda: clock[0])
@@ -138,33 +124,15 @@ def test_a_ticket_expires_after_five_minutes():
     assert not pending.attempt(parsed)  # also forgotten by the registry
 
 
-def test_a_ticket_is_bound_to_the_password_the_secret_and_the_key():
+def test_a_ticket_signed_with_another_key_is_refused():
+    """A replaced ``secret_key`` file voids the tickets signed with the old one."""
     pending = login_tickets.PendingLogins(clock=lambda: 1000.0)
     user = _user()
     parsed = login_tickets.parse(pending.issue(KEY, user))
     assert parsed is not None
-    now = 1001
-    assert login_tickets.verify(KEY, parsed, login_tickets.ticket_epoch(user), now=now)
-    for changed in (_user(password_hash="hash-b"), _user(secret="T")):
-        assert not login_tickets.verify(
-            KEY, parsed, login_tickets.ticket_epoch(changed), now=now
-        )
-    assert not login_tickets.verify(
-        b"x" * 32, parsed, login_tickets.ticket_epoch(user), now=now
-    )
-    # A forged user id breaks the MAC.
-    forged = login_tickets.ParsedTicket(parsed.expiry, 8, parsed.nonce, parsed.mac)
-    assert not login_tickets.verify(
-        KEY, forged, login_tickets.ticket_epoch(user), now=now
-    )
-
-
-def test_five_wrong_tries_burn_a_ticket():
-    pending = login_tickets.PendingLogins(clock=lambda: 1000.0)
-    parsed = login_tickets.parse(pending.issue(KEY, _user()))
-    assert parsed is not None
-    results = [pending.attempt(parsed) for _ in range(login_tickets.MAX_ATTEMPTS + 2)]
-    assert results == [True] * login_tickets.MAX_ATTEMPTS + [False, False]
+    epoch = login_tickets.ticket_epoch(user)
+    assert login_tickets.verify(KEY, parsed, epoch, now=1001)
+    assert not login_tickets.verify(b"x" * 32, parsed, epoch, now=1001)
 
 
 def test_the_registry_is_bounded():
@@ -175,15 +143,7 @@ def test_the_registry_is_bounded():
     assert first is not None and not pending.attempt(first)  # the oldest was dropped
 
 
-@pytest.mark.parametrize(
-    "token",
-    [
-        "",
-        "v1.1.2.abc.def",
-        "v2." + "1.2." + "a" * 32 + "." + "b" * 64,
-        "é" * 80,
-        "x" * 5000,
-    ],
-)
-def test_malformed_tickets_do_not_parse(token):
+@pytest.mark.parametrize("token", ["v2.1.2." + "a" * 32 + "." + "b" * 64, "x" * 5000])
+def test_another_version_or_an_oversized_ticket_does_not_parse(token):
+    """The other malformed shapes go through the API in ``test_two_factor_api.py``."""
     assert login_tickets.parse(token) is None

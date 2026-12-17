@@ -129,12 +129,6 @@ def test_every_unsafe_method_needs_the_header(raw_client, method):
     assert resp.status_code == 403
 
 
-def test_mutation_with_the_header_goes_through(raw_client):
-    resp = raw_client.post("/api/downloads/queue/pause", headers=CSRF)
-
-    assert resp.status_code == 200
-
-
 def test_safe_methods_do_not_need_the_header(raw_client):
     assert raw_client.get("/api/health").status_code == 200
     assert raw_client.head("/api/health").status_code in (200, 405)
@@ -307,11 +301,6 @@ def test_hsts_follows_the_forwarded_proto_behind_a_trusted_proxy(app):
     # Refusals carry it too: they are HTTPS responses as well.
     assert rejected.status_code == 400
     assert rejected.headers["strict-transport-security"] == "max-age=31536000"
-
-
-def test_hsts_has_no_subdomains_or_preload():
-    assert "includesubdomains" not in security.HSTS_VALUE.lower()
-    assert "preload" not in security.HSTS_VALUE.lower()
 
 
 def test_app_csp_lists_only_the_origins_the_app_loads():

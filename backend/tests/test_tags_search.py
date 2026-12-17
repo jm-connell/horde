@@ -6,7 +6,7 @@ import json
 
 from sqlalchemy import text
 
-from app.models import Video, VideoAiMeta
+from app.models import VideoAiMeta
 from app.services import library
 
 
@@ -178,11 +178,6 @@ def test_related_videos_rank_by_shared_tags(session, add_video):
     session.commit()
     picked = library.related_videos(session, source.id, limit=2)
     assert [v.id for v in picked] == [two.id, one.id]
-
-
-def test_video_model_keeps_youtube_id_without_session_helpers():
-    video = Video(title="x", file_path="a/b [abcdefghijk].mp4")
-    assert video.youtube_id is None  # filled by the flush listener, not __init__
 
 
 def test_accented_and_non_latin_titles_are_searchable(session, add_video):

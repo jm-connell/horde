@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from app import context
-from app.services.downloads import runner
 from app.services.downloads.queue import download_queue
 from app.services.paths import staging_dir
 
@@ -23,10 +22,6 @@ def test_services_follow_the_active_context(tmp_path):
         second.engine.dispose()
 
 
-def test_building_a_context_binds_the_download_runner(tmp_dirs):
-    assert download_queue.runner is runner.run_download
-
-
 def test_e2e_context_turns_download_dispatch_off(tmp_path, monkeypatch):
     monkeypatch.setattr(download_queue, "dispatch_enabled", True)  # restored after
     ctx = context.build_context(
@@ -37,8 +32,3 @@ def test_e2e_context_turns_download_dispatch_off(tmp_path, monkeypatch):
         assert download_queue.dispatch_enabled is False
     finally:
         ctx.engine.dispose()
-
-
-def test_get_session_uses_the_apps_context(client, init_db):
-    assert client.app.state.ctx is init_db["ctx"]
-    assert client.get("/api/videos").status_code == 200

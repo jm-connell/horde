@@ -10,7 +10,6 @@ from app.models import (
 )
 from app.services.ai.embeddings import pack_vector
 from app.services.channel_catalog.query import (
-    search_all_catalogs,
     search_catalog,
     update_catalog_video_fields,
 )
@@ -64,7 +63,20 @@ def _titles(rows: list[dict]) -> set[str]:
     return {str(r.get("title") or "") for r in rows}
 
 
-def test_paint_and_paint_fix_match_linus_title(session):
+def _search(client, q: str, **params) -> dict:
+    """The keyword search of one channel's video list (``url``) or of them all."""
+    resp = client.get(
+        "/api/channels/catalog/search", params={"q": q, "semantic": False, **params}
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def _found(client, q: str, **params) -> set[str]:
+    return _titles(_search(client, q, **params)["entries"])
+
+
+def test_paint_and_paint_fix_match_linus_title(client, session):
     catalog = _add_catalog(session, url=LTT, name="Linus Tech Tips")
     _add_video(session, catalog, yt_id="paintfix11", title=LINUS_TITLE, position=0)
     _add_video(
@@ -82,19 +94,14 @@ def test_paint_and_paint_fix_match_linus_title(session):
         position=2,
     )
 
-    paint = search_catalog(session, LTT, "paint", semantic=False)
-    assert LINUS_TITLE in _titles(paint)
-    assert "I painted a giant mural" in _titles(paint)
+    page = _search(client, "paint", url=LTT)
+    assert _titles(page["entries"]) == {LINUS_TITLE, "I painted a giant mural"}
+    assert page["from_catalog"] is True and page["catalog_indexed"] == 3
 
-    paint_fix = search_catalog(session, LTT, "paint fix", semantic=False)
-    assert _titles(paint_fix) == {LINUS_TITLE}
-
-    painted_house = search_catalog(session, LTT, "painted house wifi", semantic=False)
-    assert _titles(painted_house) == {LINUS_TITLE}
-
-    one_term_only = search_catalog(session, LTT, "paint router", semantic=False)
-    assert LINUS_TITLE not in _titles(one_term_only)
-    assert _titles(one_term_only) == set()
+    assert _found(client, "paint fix", url=LTT) == {LINUS_TITLE}
+    assert _found(client, "painted house wifi", url=LTT) == {LINUS_TITLE}
+    # Every word must match: one of two is no hit.
+    assert _found(client, "paint router", url=LTT) == set()
 
 
 def test_car_does_not_match_card_or_carriers(session):
@@ -125,7 +132,7 @@ def test_car_does_not_match_card_or_carriers(session):
     assert _titles(hits) == {"I bought a cheap used car"}
 
 
-def test_match_reason_title_and_description(session):
+def test_match_reason_title_and_description(client, session):
     catalog = _add_catalog(session, url=LTT, name="Linus Tech Tips")
     _add_video(session, catalog, yt_id="paintfix11", title=LINUS_TITLE, position=0)
     _add_video(
@@ -136,36 +143,39 @@ def test_match_reason_title_and_description(session):
         position=1,
         description="We installed a wifi hotspot in the cab.",
     )
-    paint = search_catalog(session, LTT, "paint", semantic=False)
+    paint = _search(client, "paint", url=LTT)["entries"]
     linus = next(r for r in paint if r["title"] == LINUS_TITLE)
     assert linus["match_reason"]["source"] == "title"
 
-    wifi = search_catalog(session, LTT, "wifi", semantic=False)
+    wifi = _search(client, "wifi", url=LTT)["entries"]
     truck = next(r for r in wifi if "fire truck" in (r["title"] or "").lower())
     assert truck["match_reason"]["source"] == "description"
     assert "wifi" in (truck["match_reason"].get("snippet") or "").lower()
 
 
-def test_search_all_catalogs_uses_token_and(session):
+def test_search_all_catalogs_uses_token_and(client, session, add_video):
     catalog = _add_catalog(session, url=LTT, name="Linus Tech Tips")
+    other = _add_catalog(session, url=OTHER, name="Other")
     _add_video(session, catalog, yt_id="paintfix11", title=LINUS_TITLE, position=0)
     _add_video(session, catalog, yt_id="paintonly11", title="Just paint", position=1)
-    hits = search_all_catalogs(session, "paint fix", semantic=False)
-    assert _titles(hits) == {LINUS_TITLE}
+    _add_video(session, other, yt_id="otherfix111", title="Paint to fix", position=0)
+    _add_video(session, other, yt_id="paintlib111", title="Fix paint", position=1)
+    add_video(yt_id="paintlib111", title="Fix paint", channel="Other")
 
+    page = _search(client, "paint fix")
 
-def test_semantic_false_does_not_embed(session, monkeypatch):
-    catalog = _add_catalog(session, url=LTT, name="Linus Tech Tips")
-    _add_video(session, catalog, yt_id="paintfix11", title=LINUS_TITLE, position=0)
-    calls = {"n": 0}
-
-    def fake_embed(query: str):
-        calls["n"] += 1
-        return [1.0, 0.0]
-
-    monkeypatch.setattr("app.services.ai.embeddings.embed_query", fake_embed)
-    search_catalog(session, LTT, "wifi", semantic=False)
-    assert calls["n"] == 0
+    # Every channel's list, without what is downloaded already (the library
+    # search shows that).
+    assert {e["id"]: e["channel"] for e in page["entries"]} == {
+        "paintfix11": "Linus Tech Tips",
+        "otherfix111": "Other",
+    }
+    # The channel's own list keeps it, marked as downloaded.
+    own = _search(client, "paint fix", url=OTHER, channel="Other")["entries"]
+    assert {e["id"]: e["in_library"] for e in own} == {
+        "otherfix111": False,
+        "paintlib111": True,
+    }
 
 
 def test_short_query_skips_semantic_even_when_enabled(session, monkeypatch):

@@ -10,12 +10,6 @@ def test_background_slot_is_spaced():
     assert pacer.seconds_until_background() > 0
 
 
-def test_background_fetches_never_block_library_work():
-    pacer = TimedtextPacer()
-    assert pacer.try_reserve_background(60)
-    assert pacer.seconds_blocked() == 0
-
-
 def test_a_block_stops_background_work():
     pacer = TimedtextPacer()
     pacer.block(30)

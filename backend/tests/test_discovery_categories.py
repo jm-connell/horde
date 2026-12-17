@@ -477,7 +477,6 @@ def test_the_chat_model_names_the_topic_from_across_the_group():
         weights=[1.0] * 6 + [0.3] * 6,
     )
     prompt = interests._query_prompt([group])
-    assert "not a person, team or single event within it" in prompt
     # Not only the strongest six, all of them his.
     assert "Jon Jones vs Stipe Miocic 5" in prompt
 

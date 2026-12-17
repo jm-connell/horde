@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
@@ -18,32 +19,54 @@ def _events(text: str) -> list[dict]:
     ]
 
 
-@pytest.fixture
-def docs_root(tmp_path: Path) -> Path:
+def _write_tree(root: Path) -> Path:
     """A small source tree standing in for the shipped ``/app/source``."""
-    (tmp_path / "docs" / "guides").mkdir(parents=True)
-    (tmp_path / "docs" / "features.md").write_text(
+    (root / "docs" / "guides").mkdir(parents=True)
+    (root / "docs" / "features.md").write_text(
         "# Features\n\n![shot](assets/x.webp)\n\nHorde downloads videos.\n"
     )
-    (tmp_path / "docs" / "guides" / "downloads.md").write_text(
+    (root / "docs" / "guides" / "downloads.md").write_text(
         "# Downloads\n\nIntro.\n\n## Quality presets\n\n"
         "Pick a quality preset such as 1080p before you queue a download.\n\n"
         "## Disk limits\n\nDownloads wait when the disk is nearly full.\n"
     )
-    (tmp_path / "docs" / "index.md").write_text("# Horde\n\nWelcome to the wiki.\n")
-    (tmp_path / "README.md").write_text("# Horde\n\nA self-hosted video library.\n")
-    src = tmp_path / "frontend" / "src" / "pages"
+    (root / "docs" / "index.md").write_text("# Horde\n\nWelcome to the wiki.\n")
+    (root / "README.md").write_text("# Horde\n\nA self-hosted video library.\n")
+    src = root / "frontend" / "src" / "pages"
     src.mkdir(parents=True)
     (src / "Download.tsx").write_text("export function QualityPicker() {}\n")
     (src / "Download.test.ts").write_text("QualityPicker preset test\n")
-    return tmp_path
+    return root
 
 
 @pytest.fixture
-def index(docs_root: Path, tmp_dirs) -> help_chat.HelpIndex:
-    built = help_chat.HelpIndex(docs_root)
+def docs_root(tmp_path: Path) -> Path:
+    return _write_tree(tmp_path)
+
+
+@pytest.fixture(scope="module")
+def _built_index(tmp_path_factory) -> help_chat.HelpIndex:
+    """The small tree's index, built once: every build also reads the whole
+    backend package, which is most of what a test here would otherwise cost."""
+    built = help_chat.HelpIndex(_write_tree(tmp_path_factory.mktemp("help-tree")))
     built.ensure_built()
     return built
+
+
+@pytest.fixture
+def index(
+    _built_index: help_chat.HelpIndex, docs_root: Path, tmp_dirs
+) -> help_chat.HelpIndex:
+    """The built index over this test's own copy of the tree: a file a test
+    adds under ``index.root`` is gone with the test."""
+    return dataclasses.replace(_built_index, root=docs_root)
+
+
+@pytest.fixture
+def docs_only(tmp_path_factory, monkeypatch) -> None:
+    """No backend source in an index a test builds itself (it reads none of it)."""
+    empty = tmp_path_factory.mktemp("no-backend")
+    monkeypatch.setattr(help_chat, "_backend_dir", lambda: empty)
 
 
 def test_tokenize_splits_identifiers_and_drops_stopwords():
@@ -84,15 +107,6 @@ def test_index_reads_docs_frontend_and_backend_but_not_tests(index):
     assert "assets/x.webp" not in index.primer
 
 
-def test_retrieval_finds_the_matching_section(index):
-    picked = help_chat.select_excerpts(index, "where do I choose a quality preset?", [])
-    top = picked[0]
-    assert top.path == "docs/guides/downloads.md"
-    assert top.title == "Downloads › Quality presets"
-    assert "1080p" in top.text
-    assert all(c.path != "docs/features.md" for c in picked)
-
-
 def test_shorthand_reaches_the_words_the_docs_use(docs_root, tmp_dirs):
     (docs_root / "docs" / "guides" / "watching.md").write_text(
         "# Watching\n\n## Change resolution\n\n"
@@ -117,7 +131,7 @@ def test_guides_outrank_contributor_notes_on_how_to_questions(docs_root, tmp_dir
     ]
 
 
-def test_internal_agent_plans_are_not_in_the_corpus(docs_root, tmp_dirs):
+def test_internal_agent_plans_are_not_in_the_corpus(docs_root, tmp_dirs, docs_only):
     plans = docs_root / "docs" / "superpowers" / "plans"
     plans.mkdir(parents=True)
     (plans / "grimbleshelf.md").write_text(
@@ -218,6 +232,16 @@ def test_help_route_streams_sources_then_the_answer(client, help_env):
     assert "Pick a quality preset such as 1080p" in system
 
 
+def test_the_overview_page_is_in_every_prompt_and_never_a_source(client, help_env):
+    """The features page is the question's best match here; it is already in
+    the prompt as the overview, so it is not sent again as an excerpt."""
+    resp = client.post("/api/ai/help/chat", json={"message": "Horde downloads videos"})
+    sources = _events(resp.text)[1]["sources"]
+    assert sources and sources[0]["path"] == "docs/guides/downloads.md"
+    assert all(s["path"] != "docs/features.md" for s in sources)
+    assert help_env[0]["system"].count("Horde downloads videos.") == 1
+
+
 def test_members_are_told_admin_settings_are_not_theirs(member_client, help_env):
     resp = member_client.post("/api/ai/help/chat", json={"message": "presets?"})
     assert resp.status_code == 200
@@ -264,7 +288,7 @@ def test_help_chat_rejects_bad_requests(client, help_env, body):
     assert help_env == []
 
 
-def test_headings_skip_code_fences_and_attr_lists(tmp_path, tmp_dirs):
+def test_headings_skip_code_fences_and_attr_lists(tmp_path, tmp_dirs, docs_only):
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "ops.md").write_text(
         "# Ops\n\n## Disk limits { #disk-limits }\n\nText.\n\n"
@@ -276,7 +300,9 @@ def test_headings_skip_code_fences_and_attr_lists(tmp_path, tmp_dirs):
     assert titles == {"Ops", "Ops › Disk limits"}
 
 
-def test_a_failed_build_leaves_no_half_index(tmp_path, tmp_dirs, monkeypatch):
+def test_a_failed_build_leaves_no_half_index(
+    tmp_path, tmp_dirs, monkeypatch, docs_only
+):
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "a.md").write_text("# A\n\nalpha\n")
     (tmp_path / "docs" / "b.md").write_text("# B\n\nbeta\n")
