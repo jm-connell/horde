@@ -8,6 +8,8 @@ import {
   watchProcessingLabel,
 } from "../../utils";
 import { extractYouTubeId } from "../../hooks/useSponsorBlock";
+import { useLiveViewers } from "../../queries/follows";
+import RollingNumber from "../../components/RollingNumber";
 import AddToPlaylist from "../../components/AddToPlaylist";
 import StreamDownloadControl from "./StreamDownloadControl";
 import type { StreamDownload } from "./useStreamDownload";
@@ -30,6 +32,10 @@ export default function WatchHeader({
 }) {
   const isLibrary = source.kind === "library";
   const isLive = !isLibrary && Boolean(source.meta.is_live);
+  // While a broadcast is live, how many watch it now stands in for its views.
+  const liveViewers = useLiveViewers(
+    isLive && source.kind === "stream" ? (source.meta.id ?? null) : null
+  );
   const title = isLibrary
     ? source.video.title
     : source.meta.title || "Untitled";
@@ -105,7 +111,12 @@ export default function WatchHeader({
               Live
             </span>
           )}
-          {!isLibrary && source.meta.view_count != null && (
+          {isLive && liveViewers != null && (
+            <span data-horde="live-viewers">
+              <RollingNumber value={liveViewers} /> watching
+            </span>
+          )}
+          {!isLibrary && !isLive && source.meta.view_count != null && (
             <span>{formatViewCount(source.meta.view_count)}</span>
           )}
           {resolution && (
