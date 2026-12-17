@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import threading
 import time
 from datetime import UTC, datetime
 
@@ -150,3 +152,61 @@ def test_a_member_sees_when_work_resumes_but_not_which_video(
     for field in ("title", "channel", "target", "url"):
         assert member[field] is None
     assert "Library" not in str(member)
+
+
+# --- What the Status row keeps --------------------------------------------------
+
+
+def _record(exc_message: str, url: str = WATCH_URL) -> None:
+    kind, message = ytdlp_common.classify_ytdlp_error(exc_message, url=url)
+    ytdlp_common.record_extract_failure(kind, message, url=url)
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        "ERROR: [youtube] QpHySOyP59g: Premieres in 7 minutes",
+        "ERROR: [youtube] QpHySOyP59g: This live event will begin in 3 hours.",
+        "ERROR: [youtube] QpHySOyP59g: Video unavailable. This video has been removed",
+        "ERROR: [youtube] QpHySOyP59g: Join this channel to get access to "
+        "members-only content like this video",
+    ],
+)
+def test_a_videos_own_state_is_not_a_status_failure(client, monkeypatch, outcome):
+    """Not out yet, removed or members-only says nothing about Horde reaching
+    YouTube: the row keeps the last failure that does."""
+    monkeypatch.setattr(ytdlp_common, "_last_extract_failure", None)
+    _record("ERROR: [youtube] OG_qqunpIWM: Sign in to confirm you're not a bot")
+    _record(outcome, url="https://www.youtube.com/watch?v=QpHySOyP59g")
+
+    failure = _failure(client)
+    assert failure["kind"] == "bot"
+    assert failure["url"] == WATCH_URL
+
+
+def test_a_video_with_nothing_to_play_is_still_a_status_failure(client, monkeypatch):
+    """YouTube withholding formats from a blocked client looks like this too."""
+    monkeypatch.setattr(ytdlp_common, "_last_extract_failure", None)
+    _record("ERROR: [youtube] OG_qqunpIWM: Requested format is not available")
+
+    assert _failure(client)["kind"] == "unavailable"
+
+
+def test_a_failure_is_logged_with_the_task_that_hit_it(monkeypatch, caplog):
+    monkeypatch.setattr(ytdlp_common, "_last_extract_failure", None)
+    caplog.set_level(logging.DEBUG, logger=ytdlp_common.logger.name)
+
+    def lookups() -> None:
+        _record("ERROR: [youtube] OG_qqunpIWM: Sign in to confirm you're not a bot")
+        _record("ERROR: [youtube] QpHySOyP59g: Premieres in 7 minutes")
+
+    worker = threading.Thread(target=lookups, name="feed-enrich")
+    worker.start()
+    worker.join()
+
+    failed, skipped = (r for r in caplog.records if r.threadName == "feed-enrich")
+    assert failed.levelno == logging.INFO
+    assert "feed-enrich" in failed.getMessage()
+    assert "bot" in failed.getMessage()
+    assert skipped.levelno == logging.DEBUG
+    assert "Premieres in 7 minutes" in skipped.getMessage()

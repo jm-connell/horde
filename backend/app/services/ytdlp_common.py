@@ -78,7 +78,8 @@ _RATE_LIMIT_MESSAGE = re.compile(
     r"|try again later"
     r")"
 )
-_UNAVAILABLE_MESSAGE = re.compile(
+# The video itself is gone or blocked where Horde is.
+_VIDEO_GONE_MESSAGE = re.compile(
     r"(?i)("
     r"video unavailable"
     r"|has been removed"
@@ -87,10 +88,24 @@ _UNAVAILABLE_MESSAGE = re.compile(
     r"|account associated with this video has been terminated"
     r"|geo[\s-]?blocked"
     r"|not available in your country"
-    r"|no video formats found"
+    r")"
+)
+# Nothing to play, or not a video link: also how YouTube withholding formats
+# from a blocked client looks.
+_NOTHING_TO_PLAY_MESSAGE = re.compile(
+    r"(?i)("
+    r"no video formats found"
     r"|requested format is not available"
     r"|unsupported url"
     r"|is not a valid url"
+    r")"
+)
+# A video that is not out yet: a premiere or a scheduled live stream.
+_NOT_STARTED_MESSAGE = re.compile(
+    r"(?i)("
+    r"\bpremieres? (?:in|on)\b"
+    r"|\bpremiere will begin\b"
+    r"|\blive (?:event|stream) will begin\b"
     r")"
 )
 # The server could not reach the site at all: DNS, proxy, firewall, no internet.
@@ -550,7 +565,7 @@ def classify_ytdlp_error(
             "Rate limited by the source — wait and retry; avoid bursty extracts.",
         )
 
-    if _UNAVAILABLE_MESSAGE.search(raw):
+    if _VIDEO_GONE_MESSAGE.search(raw) or _NOTHING_TO_PLAY_MESSAGE.search(raw):
         return _finish(ERROR_KIND_UNAVAILABLE, raw)
 
     # After the YouTube-specific kinds: a bot check or a dead PO token provider
@@ -571,6 +586,16 @@ def classify_ytdlp_error(
     return _finish(ERROR_KIND_UNKNOWN, raw)
 
 
+def _about_the_video(kind: str, message: str) -> bool:
+    """The failure is the video's own state (not out yet, removed, members-only),
+    not a sign of whether Horde can reach YouTube."""
+    if kind == ERROR_KIND_MEMBERS:
+        return True
+    if kind == ERROR_KIND_UNAVAILABLE and _VIDEO_GONE_MESSAGE.search(message):
+        return True
+    return bool(_NOT_STARTED_MESSAGE.search(message))
+
+
 def record_extract_failure(
     kind: str,
     message: str,
@@ -579,8 +604,19 @@ def record_extract_failure(
     title: str | None = None,
     channel: str | None = None,
 ) -> None:
-    """Remember the most recent extract/download classification for /api/health."""
+    """Remember the most recent extract/download classification for /api/health.
+
+    A video's own state (not out yet, removed, members-only) is logged but not
+    kept: Settings > System > Status shows the last failure that says something
+    about Horde reaching YouTube. Each one is logged with the thread that hit
+    it, which names the background task (``feed-enrich``, ``live-poller``...).
+    """
     global _last_extract_failure
+    task = threading.current_thread().name
+    if _about_the_video(kind, message):
+        logger.debug("YouTube lookup in %s: %s (%s)", task, message, kind)
+        return
+    logger.info("YouTube lookup failed in %s (%s): %s", task, kind, message)
     target = describe_extract_target(url, title=title, channel=channel)
     payload: dict[str, Any] = {
         "kind": kind,

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from ...config import LIVE_DVR_WINDOW_SEC
 from .directory import LiveDirectory
 from .sessions import LiveSessionManager
+from .viewers import LiveViewers
 
 if TYPE_CHECKING:
     from ..workers import BackgroundWorker
@@ -19,6 +20,8 @@ class LiveRuntime:
     sessions: LiveSessionManager = field(
         default_factory=lambda: LiveSessionManager(dvr_window_sec=LIVE_DVR_WINDOW_SEC)
     )
+    #: Viewer counts of the broadcasts being watched (``/api/live/{id}/viewers``).
+    viewers: LiveViewers = field(default_factory=LiveViewers)
     #: The live-check worker once started (None in tests and the browser suite).
     poller: BackgroundWorker | None = None
 
