@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { contextAs, CSRF_HEADERS, expect, test, videoCard } from "./fixtures";
 
@@ -793,4 +795,64 @@ test("a section's Reset button keeps clear of the text under it", async ({
   const text = (await description.boundingBox())!;
   // The description used to start on the button's bottom edge.
   expect(text.y - (button.y + button.height)).toBeGreaterThanOrEqual(6);
+});
+
+test("an uploaded font becomes the interface font and can be removed again", async ({
+  page,
+  request,
+}) => {
+  const fonts = async () =>
+    (await (await request.get("/api/fonts")).json()).items as {
+      id: string;
+      filename: string;
+    }[];
+  const fontStack = () =>
+    page.evaluate(() =>
+      document.documentElement.style.getPropertyValue("--font-sans")
+    );
+  // A real font file, so the browser can load and draw it.
+  const woff2 = readFileSync(
+    fileURLToPath(
+      new URL(
+        "../node_modules/@fontsource/oxanium/files/oxanium-latin-400-normal.woff2",
+        import.meta.url
+      )
+    )
+  );
+
+  await page.goto("/settings?tab=appearance");
+  await page.getByRole("button", { name: "Font" }).click();
+  await page.getByRole("option", { name: "Add custom…" }).click();
+  await page
+    .getByText("Or upload a font file")
+    .locator("xpath=..")
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "Brand Face.woff2",
+      mimeType: "font/woff2",
+      buffer: woff2,
+    });
+
+  await expect(page.getByText("Saved “Brand Face”")).toBeVisible();
+  const [saved] = await fonts();
+  expect(saved.filename).toBe("Brand Face.woff2");
+  await expect(page.getByRole("button", { name: "Font" })).toContainText(
+    "Brand Face"
+  );
+  // The file is served back and drawn: the page's font is now this face.
+  await expect.poll(fontStack).toContain(`HordeFont_${saved.id}`);
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Font" })).toContainText(
+    "Brand Face"
+  );
+  await expect.poll(fontStack).toContain(`HordeFont_${saved.id}`);
+
+  await page.getByRole("button", { name: "Remove from dropdown" }).click();
+  const confirm = page.getByRole("dialog", { name: "Remove this font?" });
+  await expect(confirm).toContainText("its file is deleted from the server");
+  await confirm.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Removed custom font")).toBeVisible();
+  expect(await fonts()).toEqual([]);
+  await expect.poll(fontStack).not.toContain("HordeFont_");
 });
