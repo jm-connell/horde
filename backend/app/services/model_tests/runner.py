@@ -403,6 +403,13 @@ def _run_child(ctx: AppContext, run_id: int, verb: str, spec: Path, job: Path) -
                     )
                 elif name == "cost":
                     _spend(run_id, event)
+                    # The hard limit holds while a job runs, not only when
+                    # it is taken: stop at the request that reached it.
+                    refused = budget_refusal()
+                    if refused:
+                        detail = refused
+                        child.kill()
+                        break
                 elif name == "done":
                     done = True
                 elif name == "error":

@@ -200,6 +200,36 @@ def test_a_queued_run_stops_at_the_hard_budget(
     assert not store.job_dir(run_id).exists()
 
 
+def test_a_running_job_stops_when_its_spending_reaches_the_hard_budget(
+    ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The budget allows the job to start; its first reported cost reaches the
+    # hard limit, and the child is stopped then, not after the whole run.
+    from app.services.ai import cost_ledger
+
+    _test_set()
+    monkeypatch.setenv("FAKE_PLAN", "sleep")
+    run_id = _run(session)
+    checks = 0
+
+    def allows() -> None:
+        nonlocal checks
+        checks += 1
+        if checks > 1:
+            raise cost_ledger.OpenRouterBudgetExceeded(
+                "AI weekly budget of $1 exceeded"
+            )
+
+    monkeypatch.setattr(cost_ledger, "assert_budget_allows", allows)
+    started = time.monotonic()
+    assert runner.run_next(ctx) is True
+    assert time.monotonic() - started < 30
+    row = _row(session, run_id)
+    assert row.status == ModelTestStatus.failed
+    assert row.error == "AI weekly budget of $1 exceeded"
+    assert row.cost_usd == pytest.approx(0.003)
+
+
 def test_a_job_that_cannot_be_prepared_fails(
     ctx: Any, session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
