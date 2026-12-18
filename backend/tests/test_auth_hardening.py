@@ -333,8 +333,9 @@ def test_right_passwords_with_a_code_still_due_do_not_lock_the_address_for_other
     for _ in range(FREE_ATTEMPTS):
         with limiter.begin("198.51.100.1", "alice") as attempt:
             attempt.password_accepted()
-    with pytest.raises(Throttled):
+    with pytest.raises(Throttled) as locked:
         limiter.begin("198.51.100.1", "alice")
+    assert locked.value.wait > 1  # a lockout, not just a busy slot
     # They are not wrong guesses about anyone else: the address may still try other names.
     limiter.begin("198.51.100.1", "bob").release()
 

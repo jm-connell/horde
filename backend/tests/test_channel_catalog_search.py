@@ -104,6 +104,23 @@ def test_paint_and_paint_fix_match_linus_title(client, session):
     assert _found(client, "paint router", url=LTT) == set()
 
 
+def test_a_keyword_only_search_never_asks_the_embedder(client, session, monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(
+        "app.services.ai.embeddings.embed_query",
+        lambda q, *a, **k: calls.append(q) or None,
+    )
+    catalog = _add_catalog(session, url=LTT, name="Linus Tech Tips")
+    _add_video(session, catalog, yt_id="paintfix11", title=LINUS_TITLE, position=0)
+
+    # A sentence-like question: a semantic query if semantic search were on.
+    question = "how do you paint the whole house"
+    assert _found(client, question, url=LTT) == set()
+    assert _found(client, question) == set()
+
+    assert calls == []
+
+
 def test_car_does_not_match_card_or_carriers(session):
     catalog = _add_catalog(session, url=LTT, name="Linus Tech Tips")
     _add_video(

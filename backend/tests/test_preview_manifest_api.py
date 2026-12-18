@@ -115,6 +115,7 @@ def yt(client, monkeypatch):
     for thread in threading.enumerate():
         if thread.name.startswith("preview-probe"):
             thread.join(timeout=5)
+            assert not thread.is_alive()
 
 
 def _manifest(client) -> ET.Element:
