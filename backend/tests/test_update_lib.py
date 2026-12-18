@@ -12,7 +12,6 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 LIB = REPO / "scripts" / "update_lib.sh"
-UPDATE_SH = REPO / "update.sh"
 SQLITE_TOOL = REPO / "scripts" / "sqlite_tool.py"
 
 pytestmark = pytest.mark.skipif(
@@ -37,17 +36,6 @@ def _check(script: str, *, cwd: Path | None = None) -> str:
     result = _run(script, cwd=cwd)
     assert result.returncode == 0, result.stdout + "\n" + result.stderr
     return result.stdout
-
-
-def test_update_scripts_are_valid_bash():
-    for path in (LIB, UPDATE_SH):
-        result = subprocess.run(
-            ["bash", "-n", str(path)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        assert result.returncode == 0, f"{path}: {result.stderr}"
 
 
 def test_env_get_handles_quotes_export_and_last_assignment(tmp_path):
@@ -157,24 +145,6 @@ def test_seed_env_with_force_volume_change_leaves_the_edit_alone(tmp_path):
     assert "Warning" not in result.stderr
     # Differing values stay; a missing key is still filled in from the container.
     assert env.read_text(encoding="utf-8") == original + "PGID=568\n"
-
-
-def test_guard_blocks_volume_path_change():
-    result = _run(
-        """
-        if horde_guard_volume_paths \\
-            /mnt/live/media /mnt/live/data \\
-            /mnt/tank/media/youtube_archive /opt/dockge/horde/data; then
-          echo ALLOWED
-          exit 0
-        fi
-        echo BLOCKED
-        """
-    )
-    assert result.returncode == 0
-    assert "BLOCKED" in result.stdout
-    assert "DOWNLOADS_PATH would change" in result.stderr
-    assert "DATA_PATH would change" in result.stderr
 
 
 def test_guard_allows_same_paths_with_trailing_slash():

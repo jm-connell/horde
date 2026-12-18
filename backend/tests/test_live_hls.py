@@ -87,18 +87,8 @@ def test_template_supports_query_sq_and_rejects_urls_without_one():
     assert hls.segment_template("https://h.example/seg-55.ts") is None
 
 
-def test_render_media_is_contiguous_and_points_at_the_proxy():
-    body = hls.render_media(
-        [(10, 5.0), (11, 4.5)],
-        segment_uri="../seg/95/{sq}.ts",
-        ended=False,
-        target_duration=5,
-    )
-    assert "#EXT-X-MEDIA-SEQUENCE:10" in body
-    assert "#EXT-X-TARGETDURATION:5" in body
-    assert body.count("#EXTINF") == 2
-    assert "../seg/95/11.ts" in body
-    assert "#EXT-X-ENDLIST" not in body
+def test_render_media_closes_an_ended_broadcast_even_when_empty():
+    """A live playlist goes through the API in ``test_live_api.py``."""
     ended = hls.render_media([], segment_uri="{sq}", ended=True, target_duration=0)
     assert "#EXT-X-ENDLIST" in ended
 
@@ -154,17 +144,6 @@ def test_render_media_marks_discontinuities_and_counts_the_ones_before_it():
     assert "#EXT-X-DISCONTINUITY\n" not in later
 
 
-def test_render_master_lists_each_variant():
-    body = hls.render_master(
-        [
-            hls.VariantInfo("94", 1_000_000, 854, 480, 30.0, "avc1.4d401f,mp4a.40.2"),
-            hls.VariantInfo("95", 2_500_000, 1280, 720, None, None),
-        ]
-    )
-    assert 'RESOLUTION=854x480,CODECS="avc1.4d401f,mp4a.40.2",FRAME-RATE=30.000' in body
-    assert body.strip().endswith("v/95.m3u8")
-
-
 def test_render_master_declares_no_closed_captions_on_every_variant():
     # Without it Shaka downloads a whole segment from the middle of the DVR
     # window before playing, to look for embedded captions.
@@ -178,6 +157,10 @@ def test_render_master_declares_no_closed_captions_on_every_variant():
     variants = [ln for ln in body.splitlines() if ln.startswith("#EXT-X-STREAM-INF")]
     assert len(variants) == 2
     assert all("CLOSED-CAPTIONS=NONE" in ln.split(",") for ln in variants)
+    assert (
+        'RESOLUTION=3840x2160,CODECS="vp09.00.51.08,mp4a.40.2",FRAME-RATE=60.000'
+        in (variants[1])
+    )
 
 
 # Keep in step with frontend/src/utils/followUrl.test.ts (same table).

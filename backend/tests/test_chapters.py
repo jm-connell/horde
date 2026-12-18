@@ -19,13 +19,7 @@ def _write_vtt(tmp_dirs, video, body: str, *, lang: str = "en"):
 
 
 def test_parse_chapters_matches_frontend_cases():
-    desc = "Intro\n0:00 Start\n1:00 Middle\n2:30 End\n"
-    parsed = chapters_svc.parse_chapters(desc)
-    assert len(parsed) == 3
-    assert parsed[0] == {"start_sec": 0.0, "title": "Start"}
-    assert parsed[1]["start_sec"] == 60.0
-    assert parsed[2]["title"] == "End"
-
+    """The plain case goes through the API in ``test_ai_chapters.py``."""
     assert chapters_svc.parse_chapters("only one\n0:00 Intro\n") == []
     assert chapters_svc.parse_chapters("0:00 A\n0:00 B\n1:00 C") == []
     hour = chapters_svc.parse_chapters("0:00 Open\n1:00:00 Close")

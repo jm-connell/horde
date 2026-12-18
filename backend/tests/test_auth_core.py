@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 from datetime import UTC, datetime, timedelta
 
@@ -53,10 +52,10 @@ def test_old_parameters_still_verify_and_ask_for_rehash():
     )
 
 
-@pytest.mark.parametrize("password", ["", "x" * 2000])
-def test_password_policy_rejects(password):
+def test_password_policy_rejects_an_oversized_password():
+    """The empty one goes through the API in ``test_auth_api.py``."""
     with pytest.raises(passwords.PasswordPolicyError):
-        passwords.validate_password(password)
+        passwords.validate_password("x" * 2000)
 
 
 # --- limiter -----------------------------------------------------------------
@@ -202,15 +201,17 @@ def test_last_admin_is_protected(session):
     assert accounts.count_users(session) == 1
 
 
-def test_deleting_a_user_removes_their_history(session, add_video):
-    accounts.create_user(session, "root", "password-one")
-    member = accounts.create_user(session, "kid", "password-two")
+def test_deleting_a_member_through_the_api_removes_their_history(
+    client, member_user, add_video, set_watch, session
+):
     video = add_video()
-    session.add(UserVideoState(user_id=member.id, video_id=video.id, position_sec=9))
-    session.commit()
-    accounts.delete_user(session, member.id)
+    set_watch(member_user, video, 9.0)
+
+    assert client.delete(f"/api/users/{member_user.id}").status_code == 204
+
+    session.expire_all()
     assert session.exec(select(UserVideoState)).all() == []
-    assert session.get(type(video), video.id) is not None
+    assert client.get(f"/api/videos/{video.id}").status_code == 200
 
 
 # --- concurrency -------------------------------------------------------------
@@ -390,7 +391,9 @@ def test_failures_spread_over_more_than_a_day_never_reach_the_ceiling():
 EVIL_CSS = "@import url(http://evil.example/x.css); body{color:red}"
 
 
-def test_adopted_legacy_ui_has_its_custom_css_sanitized(session):
+def test_the_first_admin_adopts_the_old_ui_settings_with_custom_css_sanitized(
+    anon_client,
+):
     """The pre-accounts ui blob was saved before the sanitizer existed."""
     from app.services import app_settings
 
@@ -403,11 +406,12 @@ def test_adopted_legacy_ui_has_its_custom_css_sanitized(session):
             }
         }
     )
-    admin = accounts.create_user(session, "root", "password-one")
+    made = anon_client.post(
+        "/api/auth/bootstrap", json={"username": "root", "password": "password-one"}
+    )
+    assert made.status_code == 200, made.text
 
-    stored = session.get(UserSettings, admin.id)
-    assert stored is not None
-    ui = json.loads(stored.ui_json)
+    ui = anon_client.get("/api/settings").json()["ui"]
     assert ui["theme"] == "ember"
     assert ui["customCss"] == " body{color:red}"
     assert ui["themes"] == [{"customCss": " body{color:red}"}]
