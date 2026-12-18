@@ -592,9 +592,13 @@ and scale in from 0.97 (`components/dialogMotion.ts`) and close instantly;
 sheets, toasts and the bulk bar slide in from the edge they sit on. Opening a
 video from a card grows the card's picture (not its badges) into the watch
 page's player, a view transition of 250ms on `ease-fluid` while the rest of the
-page crossfades in 150ms (`components/watchMorph.ts`); the old page waits at
-most 300ms for the player, and keyboard or modified clicks, reduced motion and
-browsers without view transitions navigate plainly. Hover motion only applies
+page crossfades in 150ms (`components/watchMorph.ts`). It plays only when the
+video's details are loaded already (a press on a library card starts loading
+them, a rest on a stream card warms them), so it never waits on the network;
+the old page then waits at most 300ms for the player to render. Otherwise, for
+keyboard or modified clicks, under reduced motion and in browsers without view
+transitions the link navigates plainly. A press while it plays ends it: the
+page under a view transition takes no pointer input. Hover motion only applies
 under `(hover: hover) and (pointer: fine)`; Spotlight's light follows the
 mouse through one document `pointermove` listener that sets `--x` / `--y` on
 the hovered `.ui-card` (`spotlight.ts`) and fades in over 200ms. Under reduced

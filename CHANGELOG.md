@@ -16,7 +16,8 @@ All notable changes to Horde are documented here. The format follows
   whatever is behind it like the edge of a lens, more strongly on a phone;
   Safari, iPhone browsers and Firefox show frosted glass. Off by default.
 - **Opening a video grows its card's picture into the player**, and the rest
-  of the page crossfades (a plain switch under reduced motion).
+  of the page crossfades, when the video's details are ready by the click
+  (otherwise, and under reduced motion, the page just opens: nothing waits).
 - **Ambient light** (Settings → Playback, off by default): in theater mode
   the picture's own colors light the page around the player.
 - **Spotlight**, a new Hover motion: a soft light follows the mouse around a

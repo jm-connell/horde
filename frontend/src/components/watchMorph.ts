@@ -1,8 +1,22 @@
-import { startTransition, useCallback, type MouseEvent } from "react";
+import {
+  QueryObserver,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import { usePlaybackSession } from "../context/PlaybackContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { watchKey } from "../utils/watchHref";
+import { queryKeys } from "../queries/keys";
+import { videoDetailQuery } from "../queries/videos";
+import { streamUrlFromHref, watchKey } from "../utils/watchHref";
 
 /**
  * Opening a video from a card (DESIGN.md "Motion"): a view transition grows
@@ -11,12 +25,25 @@ import { watchKey } from "../utils/watchHref";
  *
  * The name goes on the clicked thumbnail for the old page and on the player
  * for the new one, only for this navigation, so no two elements ever share
- * it. Where view transitions are missing, under reduced motion, in fit
- * window, and for a keyboard or modified click, the link navigates as usual.
+ * it. It plays only when the video's details are loaded already (a press on
+ * a library card starts loading them, a rest on a stream card warms them),
+ * so it never waits on the network. Otherwise, where view transitions are
+ * missing, under reduced motion, in fit window, and for a keyboard or
+ * modified click, the link navigates as usual.
  */
 const NAME = "horde-watch-player";
-/** At most this long the old page stays on screen while the player loads. */
+/** At most this long the old page stays up while the watch page renders the
+ *  player (its details are loaded already, so this is a render, not a fetch). */
 const WAIT_MS = 300;
+/** A press keeps a library video's details this long for its click. */
+const HOLD_MS = 1500;
+
+function morphable() {
+  return (
+    typeof document.startViewTransition === "function" &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 function canMorph(e: MouseEvent) {
   return (
@@ -25,9 +52,28 @@ function canMorph(e: MouseEvent) {
     !(e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) &&
     // Enter on a focused card: keyboard actions do not animate.
     e.detail > 0 &&
-    typeof document.startViewTransition === "function" &&
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    morphable()
   );
+}
+
+/** The library video a watch href opens, else null (a stream, or an
+ *  offline-only download, whose details never come from the server). */
+function libraryId(href: string | null): number | null {
+  const id = href ? /^\/watch\/(\d+)(?:[?#]|$)/.exec(href)?.[1] : undefined;
+  return id === undefined ? null : Number(id);
+}
+
+/** Whether the watch page for `href` finds its details loaded already. */
+function detailsLoaded(client: QueryClient, href: string): boolean {
+  const id = libraryId(href);
+  const url = id == null ? streamUrlFromHref(href) : null;
+  const key =
+    id != null
+      ? queryKeys.videos.detail(id)
+      : url != null
+        ? queryKeys.preview.meta(url)
+        : null;
+  return key != null && client.getQueryData(key) !== undefined;
 }
 
 /**
@@ -78,7 +124,13 @@ function morphInto(
   // A skipped transition (another one started, the tab hidden) rejects
   // `ready` and navigates all the same; `finished` waits for the update.
   transition.ready.catch(() => undefined);
+  // The page under a view transition takes no pointer input (not even with
+  // pointer-events: none on its pseudo-elements, in Chromium): a press ends
+  // the transition instead, so the page has the next one.
+  const skip = () => transition.skipTransition();
+  window.addEventListener("pointerdown", skip, true);
   const done = () => {
+    window.removeEventListener("pointerdown", skip, true);
     delete root.dataset.watchMorph;
     release();
     if (player) player.style.viewTransitionName = "";
@@ -87,26 +139,68 @@ function morphInto(
 }
 
 /**
- * A card link's click handler: plays the morph into the page the link opens
- * and navigates, or leaves the click to the link.
+ * A card link's handlers: a press on a library card loads the video's
+ * details for the click (held until the card goes, or HOLD_MS), and the
+ * click plays the morph into the page the link opens and navigates, or
+ * leaves the click to the link.
  */
 export function useWatchMorph() {
   const navigate = useNavigate();
+  const client = useQueryClient();
   const { mode } = usePlaybackSession();
   const isMobile = useIsMobile();
   // Fit window keeps the player over the whole window, outside the page.
   const windowed = mode === "windowed" && !isMobile;
-  return useCallback(
+  const held = useRef<(() => void) | null>(null);
+  const release = useCallback(() => {
+    held.current?.();
+    held.current = null;
+  }, []);
+  useEffect(() => release, [release]);
+
+  const onPointerDown = useCallback(
+    (e: PointerEvent<HTMLAnchorElement>) => {
+      release();
+      const id = libraryId(e.currentTarget.getAttribute("href"));
+      if (id == null || e.button !== 0 || windowed || !morphable()) return;
+      // The watch page reads the same query (gcTime 0: nothing from an
+      // earlier visit), so this observer only keeps it until it mounts.
+      const observer = new QueryObserver(client, videoDetailQuery(id));
+      const stop = observer.subscribe(() => undefined);
+      const timer = window.setTimeout(release, HOLD_MS);
+      held.current = () => {
+        window.clearTimeout(timer);
+        stop();
+      };
+    },
+    [client, release, windowed]
+  );
+
+  const onClick = useCallback(
     (e: MouseEvent<HTMLAnchorElement>) => {
       const href = e.currentTarget.getAttribute("href");
       const key = href ? watchKey(href) : null;
       const thumb = e.currentTarget.querySelector<HTMLElement>(
         "[data-preview-frame]"
       );
-      if (!href || key == null || !thumb || windowed || !canMorph(e)) return;
+      if (
+        !href ||
+        key == null ||
+        !thumb ||
+        windowed ||
+        !canMorph(e) ||
+        !detailsLoaded(client, href)
+      ) {
+        return;
+      }
       e.preventDefault();
-      morphInto(thumb, href, key, () => navigate(href));
+      // As a Link does: opening the page already shown replaces it.
+      const { pathname, search, hash } = window.location;
+      const replace = pathname + search + hash === href;
+      morphInto(thumb, href, key, () => navigate(href, { replace }));
     },
-    [navigate, windowed]
+    [client, navigate, windowed]
   );
+
+  return { onPointerDown, onPointerCancel: release, onClick };
 }
