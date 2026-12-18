@@ -538,6 +538,13 @@ export default function VideoPlayer({
     onAside(showAside ? asideRef.current : null);
     return () => onAside(null);
   }, [showAside, onAside]);
+  const asideOpenerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const pending = asideOpener?.focus;
+    if (!pending?.current) return;
+    pending.current = false;
+    asideOpenerRef.current?.focus({ preventScroll: true });
+  }, [asideOpener]);
 
   const { wrapperClass, innerClass, miniStyle, videoClass, subtitleClass } =
     playerLayout({
@@ -698,6 +705,7 @@ export default function VideoPlayer({
 
         {showAside && asideOpener && (
           <button
+            ref={asideOpenerRef}
             type="button"
             data-horde="player-aside-opener"
             onClick={asideOpener.open}
@@ -801,11 +809,19 @@ export default function VideoPlayer({
       {showAside && (
         <div
           data-horde="player-aside"
-          className="relative w-[min(24rem,33%)] shrink-0 self-stretch has-[>:empty]:hidden"
+          // Room only while an open panel is in it, made and given back at
+          // once: the picture never resizes over time during playback (the
+          // panel slides in and out on its own).
+          className="w-0 shrink-0 self-stretch has-[[data-aside-open]]:w-[min(24rem,33%)]"
         >
-          {/* Out of flow: what the page puts here is as tall as the picture
-              and never makes the player taller. */}
-          <div ref={asideRef} className="absolute inset-0 flex" />
+          {/* Out of flow, at the right edge of the player and as wide as
+              the open room: what the page puts here is as tall as the
+              picture, never makes the player taller and never reflows
+              while the room opens. */}
+          <div
+            ref={asideRef}
+            className="pointer-events-none absolute inset-y-0 right-0 flex w-[min(24rem,33%)] overflow-hidden"
+          />
         </div>
       )}
     </div>

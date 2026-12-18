@@ -58,6 +58,22 @@ test("on a server the update panel still explains the cron job", async ({
   await expect(page.getByText("installs updates by hand")).toHaveCount(0);
 });
 
+test("the cron setup says its commands are examples to adapt", async ({
+  page,
+}) => {
+  await updateControl(page, false);
+  await page.goto("/settings?tab=system");
+  await page.getByText("How to set it up").click();
+  await expect(
+    page.getByText("These are examples, not commands to paste as they are")
+  ).toBeVisible();
+  // An obvious placeholder, never a real-looking server path.
+  await expect(
+    page.getByText("sudo bash /path/to/horde/scripts/update_watch.sh --setup")
+  ).toBeVisible();
+  await expect(page.getByText("/mnt/tank", { exact: false })).toHaveCount(0);
+});
+
 test("on a desktop the update confirmation says Horde restarts and does not promise a return", async ({
   page,
 }) => {

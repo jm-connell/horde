@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import type { ViewMode } from "../videoPlayerTypes";
 
 /** From this window width the player keeps room for a panel beside the picture. */
@@ -16,4 +17,7 @@ export function besidePictureOnDesktop(mode: ViewMode, wide: boolean): boolean {
 export interface AsideOpener {
   label: string;
   open: () => void;
+  /** Set when the panel was closed with the keyboard (its own button went
+   * with it): the opener takes the focus on arrival and clears it. */
+  focus?: RefObject<boolean>;
 }

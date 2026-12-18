@@ -1,15 +1,21 @@
-import { useId, useLayoutEffect, useRef, useState, type UIEvent } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { button } from "../../../components/buttons";
-import { ArrowIcon } from "../../../components/icons";
+import { ArrowIcon, PanelIcon } from "../../../components/icons";
 import LoadingIndicator from "../../../components/LoadingIndicator";
 import type { ChatReplayItem } from "../../../types";
+import { type ChatItemsStore, useChatItems } from "./chatItems";
 import type { ChatReplayState } from "./useChatReplay";
+import { useChatScroll } from "./useChatScroll";
 
 export type ChatPanelVariant =
   "sidebar" | "inline" | "sideways" | "beside-player";
-
-/** Within this many pixels of the bottom counts as "at the newest message". */
-const BOTTOM_SLACK_PX = 24;
 
 const HEIGHT: Record<ChatPanelVariant, string> = {
   // About the player's height beside it.
@@ -23,6 +29,19 @@ const HEIGHT: Record<ChatPanelVariant, string> = {
 
 /** A card on the page; a flush column inside the player. */
 const CARD = "rounded-xl border border-ink-700 ring-1 ring-ink-700";
+/**
+ * Opening and closing: on the page the panel unfolds and folds (taking the
+ * space under it along: the margin below goes with it); beside the picture it
+ * slides in from the edge into the room the player makes for it at once (the
+ * picture never resizes over time during playback). `still` (the change came
+ * from the keyboard) leaves both out.
+ */
+const MOTION = "duration-250 ease-fluid motion-reduce:transition-none";
+const UNFOLD = `transition-[grid-template-rows,opacity,margin] ${MOTION} starting:grid-rows-[0fr] starting:opacity-0 starting:mb-0`;
+const SLIDE = `transition-[translate] ${MOTION} starting:translate-x-full`;
+
+/** A new message fades in as the list glides up to it. */
+const ENTER = "transition-opacity duration-200 ease-fluid starting:opacity-0";
 const FRAME: Record<ChatPanelVariant, string> = {
   sidebar: CARD,
   inline: CARD,
@@ -36,6 +55,56 @@ function errorNote(code: string | null): string {
   }
   if (code === "youtube_unreachable") return "Could not reach YouTube.";
   return "Could not load the live chat.";
+}
+
+/** Moves the chat between beside the video and under it. */
+/**
+ * Takes the focus when `pending` is set: the button pressed to get here
+ * (Move, Hide) went away with its panel, and the keyboard should not drop to
+ * the top of the page. Checked on every render, since the panel arrived at
+ * may be one still folding away from a moment ago, opening again.
+ */
+function useFocusOnArrival(
+  ref: RefObject<HTMLButtonElement | null>,
+  pending: RefObject<boolean> | undefined
+) {
+  useLayoutEffect(() => {
+    if (!pending?.current) return;
+    pending.current = false;
+    ref.current?.focus({ preventScroll: true });
+  });
+}
+
+/** What moves the chat between beside the video and under it. */
+export type ChatMove = {
+  below: boolean;
+  onMove: (e: MouseEvent<HTMLButtonElement>) => void;
+  /** Set when Move was pressed with the keyboard focus on it. */
+  focus?: RefObject<boolean>;
+};
+
+function MoveButton({
+  below,
+  onMove,
+  focus,
+  open,
+}: ChatMove & { open: boolean }) {
+  const label = below ? "Move beside the video" : "Move under the video";
+  const ref = useRef<HTMLButtonElement>(null);
+  useFocusOnArrival(ref, open ? focus : undefined);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      data-chat-move=""
+      aria-label={label}
+      title={label}
+      className={button("quiet", "xs")}
+      onClick={onMove}
+    >
+      <PanelIcon className={`h-4 w-4${below ? "" : " rotate-90"}`} />
+    </button>
+  );
 }
 
 function AuthorName({ item }: { item: ChatReplayItem }) {
@@ -104,7 +173,7 @@ function ChatMessage({ item }: { item: ChatReplayItem }) {
       <div
         data-id={item.id}
         data-kind={item.kind}
-        className="rounded-r-md border-l-4 border-accent bg-ink-800 px-2 py-1.5"
+        className={`rounded-r-md border-l-4 border-accent bg-ink-800 px-2 py-1.5 ${ENTER}`}
         // YouTube's tier colour as the accent stripe only.
         style={item.color ? { borderLeftColor: item.color } : undefined}
       >
@@ -134,7 +203,7 @@ function ChatMessage({ item }: { item: ChatReplayItem }) {
       <div
         data-id={item.id}
         data-kind={item.kind}
-        className="text-xs text-muted"
+        className={`text-xs text-muted ${ENTER}`}
       >
         <AuthorName item={item} />
         {item.header && <span className="ml-1.5">{item.header}</span>}
@@ -150,7 +219,7 @@ function ChatMessage({ item }: { item: ChatReplayItem }) {
     <div
       data-id={item.id}
       data-kind="text"
-      className="break-words leading-snug"
+      className={`break-words leading-snug ${ENTER}`}
     >
       <span className="mr-1.5 text-xs">
         <AuthorName item={item} />
@@ -162,24 +231,6 @@ function ChatMessage({ item }: { item: ChatReplayItem }) {
   );
 }
 
-type Anchor = { id: string; top: number };
-
-/**
- * Put the list where it belongs: at the newest message, or, while the reader
- * has scrolled up, with the message they were at where it was.
- */
-function settle(el: HTMLDivElement, paused: boolean, anchor: Anchor | null) {
-  if (!paused) {
-    el.scrollTop = el.scrollHeight;
-    return;
-  }
-  if (!anchor) return;
-  const node = Array.from(el.children).find(
-    (child) => (child as HTMLElement).dataset.id === anchor.id
-  ) as HTMLElement | undefined;
-  if (node) el.scrollTop = node.offsetTop - anchor.top;
-}
-
 /**
  * A past stream's chat replay, newest message at the bottom. It follows new
  * messages; scrolling up to read pauses that (the list stays put while
@@ -189,89 +240,55 @@ export default function ChatReplayPanel({
   chat,
   variant,
   onHide,
+  move,
+  open = true,
+  still = false,
 }: {
-  chat: ChatReplayState & { note?: string | null };
+  chat: Omit<ChatReplayState, "items"> & {
+    items: ChatReplayState["items"] | ChatItemsStore;
+    note?: string | null;
+  };
   variant: ChatPanelVariant;
-  onHide: () => void;
+  onHide: (e: MouseEvent<HTMLButtonElement>) => void;
+  /** Where the viewer chose to have it, and the switch to the other place
+   * (only where that place differs in this layout). */
+  move?: ChatMove;
+  /** False while it animates away (closed, or moved elsewhere). */
+  open?: boolean;
+  /** Arrives without motion (moved or shown from the keyboard). */
+  still?: boolean;
 }) {
   const headingId = useId();
   const listRef = useRef<HTMLDivElement>(null);
-  const [paused, setPaused] = useState(false);
-  const pausedRef = useRef(false);
-  // The first message in view and its distance from the top, so the list can
-  // stay put while paused even as old messages drop off the top.
-  const anchorRef = useRef<Anchor | null>(null);
-  // The list's height at the last look. A scroll that comes with a new height
-  // is the layout's doing (the player moved or resized the panel, which also
-  // resets the scroll offset), not the reader scrolling up.
-  const heightRef = useRef(0);
-  const { items, status } = chat;
+  const items = useChatItems(chat.items);
+  const { status } = chat;
   const listShown = status === "ok" || status === "loading";
-
-  const captureAnchor = (el: HTMLDivElement) => {
-    for (const child of Array.from(el.children) as HTMLElement[]) {
-      if (child.offsetTop + child.offsetHeight > el.scrollTop) {
-        const id = child.dataset.id;
-        anchorRef.current = id
-          ? { id, top: child.offsetTop - el.scrollTop }
-          : null;
-        return;
-      }
-    }
-    anchorRef.current = null;
-  };
-
-  const setPausedBoth = (value: boolean) => {
-    pausedRef.current = value;
-    setPaused(value);
-  };
-
-  const onScroll = (e: UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    if (el.clientHeight !== heightRef.current) {
-      heightRef.current = el.clientHeight;
-      settle(el, pausedRef.current, anchorRef.current);
-      return;
-    }
-    const atBottom =
-      el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SLACK_PX;
-    if (atBottom !== !pausedRef.current) setPausedBoth(!atBottom);
-    captureAnchor(el);
-  };
-
-  useLayoutEffect(() => {
-    const el = listRef.current;
-    if (el) settle(el, pausedRef.current, anchorRef.current);
-  }, [items]);
-
-  useLayoutEffect(() => {
-    const el = listRef.current;
-    if (!listShown || !el) return;
-    heightRef.current = el.clientHeight;
-    const observer = new ResizeObserver(() => {
-      heightRef.current = el.clientHeight;
-      settle(el, pausedRef.current, anchorRef.current);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [listShown]);
-
-  const jumpToLatest = () => {
-    setPausedBoth(false);
-    const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  };
+  const { paused, jumpToLatest, listProps } = useChatScroll(
+    listRef,
+    items,
+    listShown
+  );
 
   if (status === "idle" || status === "none" || status === "unavailable") {
     return null;
   }
 
-  return (
+  const beside = variant === "beside-player";
+  const panel = (
     <section
       aria-labelledby={headingId}
       data-horde="chat-replay"
       data-variant={variant}
-      className={`ui-panel flex min-h-0 flex-col bg-ink-900 ${FRAME[variant]} ${HEIGHT[variant]}`}
+      // The player sizes its room beside the picture by this.
+      data-aside-open={beside && open ? "" : undefined}
+      // On its way out: out of reach and out of the accessibility tree.
+      inert={!open}
+      aria-hidden={open ? undefined : true}
+      className={`ui-panel flex min-h-0 flex-col bg-ink-900 ${FRAME[variant]} ${HEIGHT[variant]}${
+        beside
+          ? ` pointer-events-auto${still ? "" : ` ${SLIDE}`}${open ? "" : " translate-x-full"}`
+          : ""
+      }`}
     >
       {variant === "beside-player" ? (
         // Collapses toward the edge it sits on: an arrow at the picture's side.
@@ -279,23 +296,33 @@ export default function ChatReplayPanel({
           <button
             type="button"
             aria-label="Hide"
+            data-chat-hide=""
             title="Hide live chat"
             className={button("quiet", "xs")}
             onClick={onHide}
           >
             <ArrowIcon className="h-4 w-4 rotate-180" />
           </button>
-          <h2 id={headingId} className="text-sm font-semibold text-gray-100">
+          <h2
+            id={headingId}
+            className="flex-1 text-sm font-semibold text-gray-100"
+          >
             Live chat
           </h2>
+          {move && <MoveButton {...move} open={open} />}
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3 border-b border-ink-700 px-4 py-2">
-          <h2 id={headingId} className="text-sm font-semibold text-gray-100">
+        <div className="flex items-center gap-2 border-b border-ink-700 px-4 py-2">
+          <h2
+            id={headingId}
+            className="flex-1 text-sm font-semibold text-gray-100"
+          >
             Live chat
           </h2>
+          {move && <MoveButton {...move} open={open} />}
           <button
             type="button"
+            data-chat-hide=""
             className={button("quiet", "xs")}
             onClick={onHide}
           >
@@ -330,8 +357,9 @@ export default function ChatReplayPanel({
             data-horde="chat-replay-messages"
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
             tabIndex={0}
-            onScroll={onScroll}
-            className="horde-scrollbar relative h-full space-y-1.5 overflow-y-auto px-4 py-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            {...listProps}
+            // Kept in place by hand as old messages drop off the top.
+            className="horde-scrollbar relative h-full space-y-1.5 overflow-y-auto px-4 py-2 text-sm [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
           >
             {items.map((item) => (
               <ChatMessage key={item.id} item={item} />
@@ -358,6 +386,37 @@ export default function ChatReplayPanel({
       </div>
     </section>
   );
+  if (variant !== "sidebar" && variant !== "inline") return panel;
+  return (
+    <Unfold open={open} still={still}>
+      {panel}
+    </Unfold>
+  );
+}
+
+/**
+ * Unfolds when it appears and folds away while `open` is false (taking the
+ * space after it along), out of reach meanwhile; `still`, it just appears.
+ */
+export function Unfold({
+  open = true,
+  still = false,
+  children,
+}: {
+  open?: boolean;
+  still?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      inert={!open}
+      aria-hidden={open ? undefined : true}
+      className={`grid${still ? "" : ` ${UNFOLD}`} ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0 mb-0"}`}
+    >
+      {/* A pixel of room all round for a card's outer ring. */}
+      <div className="-m-px min-h-0 overflow-hidden p-px">{children}</div>
+    </div>
+  );
 }
 
 /**
@@ -367,12 +426,18 @@ export default function ChatReplayPanel({
 export function ShowChatBar({
   onShow,
   vertical = false,
+  focus,
 }: {
-  onShow: () => void;
+  onShow: (e: MouseEvent<HTMLButtonElement>) => void;
   vertical?: boolean;
+  /** Set when Hide was pressed with the focus on it. */
+  focus?: RefObject<boolean>;
 }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useFocusOnArrival(ref, focus);
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onShow}
       className={

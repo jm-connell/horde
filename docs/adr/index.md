@@ -63,6 +63,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0055](0055-compare-models-recommends-the-cheapest-near-the-best.md) | Compare models opens in a Basic view that recommends, per setting, the cheapest model within 5 points of the best score; Start writes the test set first when there is none | Accepted |
 | [0056](0056-the-judge-alone-scores-the-assistants-answers.md) | The judge model alone scores the Assistant's answers (Ask, questions about Horde and the asker's own things): 1 point for good, ½ for partly, 0 for wrong; wording checks stay as diagnostics, and a button that does not work costs every point | Accepted |
 | [0057](0057-backups-are-snapshots-restored-at-startup.md) | Backups are database snapshots in a zip; a restore is checked and staged, then swapped in at the next start | Accepted |
+| [0058](0058-live-chat-is-paced-in-the-browser.md) | Live chat is read ahead and shown one message at a time, as the picture reaches it | Accepted |
 
 ## Writing a new record
 

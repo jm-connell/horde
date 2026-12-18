@@ -171,6 +171,7 @@ nav:
       - 0055 Compare models recommends the cheapest near the best: adr/0055-compare-models-recommends-the-cheapest-near-the-best.md
       - 0056 The judge alone scores the Assistant's answers: adr/0056-the-judge-alone-scores-the-assistants-answers.md
       - 0057 Backups are snapshots restored at startup: adr/0057-backups-are-snapshots-restored-at-startup.md
+      - 0058 Live chat is paced in the browser: adr/0058-live-chat-is-paced-in-the-browser.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md

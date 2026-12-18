@@ -49,13 +49,16 @@ Administrators can update Horde with one click, without opening a shell.
 
 Horde runs in a container and, on purpose, cannot rebuild or restart itself. The button only leaves a note in Horde’s data folder. A small scheduled job on the server (the Docker host) looks for that note every minute and runs the update. You set that job up once; until then the button does not appear.
 
+!!! note "Change the folder in every command"
+    The commands below are examples, not ready to paste: `/path/to/horde` stands for the folder you cloned Horde into, which is different on every server (on TrueNAS with Dockge it is often something like `/mnt/<pool>/dockge/stacks/horde`). Put your own folder in its place each time.
+
 On **TrueNAS** (the same steps work for any Dockge stack):
 
 1. Open the TrueNAS shell (**System → Shell**) or SSH to the server. Do **not** use Dockge’s Bash button.
-2. Run the check below, with the path changed to where your Horde stack is:
+2. Run the check below, with your Horde folder in place of `/path/to/horde`:
 
     ```bash
-    sudo bash /mnt/tank/dockge/stacks/horde/scripts/update_watch.sh --setup
+    sudo bash /path/to/horde/scripts/update_watch.sh --setup
     ```
 
     It confirms it can find Horde’s data folder, checks in, and prints the exact command for the next step. If it prints an error instead, see [Troubleshooting](#update-troubleshooting).
@@ -64,7 +67,7 @@ On **TrueNAS** (the same steps work for any Dockge stack):
     | Field | Value |
     |-------|-------|
     | Description | `Horde update button` |
-    | Command | `bash /mnt/tank/dockge/stacks/horde/scripts/update_watch.sh` (your path) |
+    | Command | the command step 2 printed (`bash /path/to/horde/scripts/update_watch.sh` with your folder) |
     | Run As User | `root` |
     | Schedule | Custom: `* * * * *` (every minute) |
     | Hide Standard Output | leave checked |
@@ -86,7 +89,7 @@ On **other Linux hosts**, add this line to root’s crontab (`sudo crontab -e`) 
     The cron job runs scripts from the Horde checkout as root, so anyone who can write to that folder can run commands as root on the host. Keep the checkout writable only by root or your own admin user, and never put it on a network share that other people can write to.
 
 !!! note "Settings for the button’s updates"
-    The job runs `update.sh` without any of the variables you might type in front of it in the shell. Settings it should use go in the stack’s `.env` (`update.sh` reads `HORDE_UPDATE_CHANNEL`, `HORDE_ALLOW_DOWNGRADE`, `HORDE_IMAGE`, `COMPOSE_FILE` and `YTDLP_AUTO_UPDATE` from there), or in front of the cron command, for example `HORDE_COMPOSE_PROFILES=ai bash /mnt/tank/dockge/stacks/horde/scripts/update_watch.sh`. The `ai` profile is also picked up automatically while the `horde-ollama` container runs.
+    The job runs `update.sh` without any of the variables you might type in front of it in the shell. Settings it should use go in the stack’s `.env` (`update.sh` reads `HORDE_UPDATE_CHANNEL`, `HORDE_ALLOW_DOWNGRADE`, `HORDE_IMAGE`, `COMPOSE_FILE` and `YTDLP_AUTO_UPDATE` from there), or in front of the cron command, for example `HORDE_COMPOSE_PROFILES=ai bash /path/to/horde/scripts/update_watch.sh`. The `ai` profile is also picked up automatically while the `horde-ollama` container runs.
 
 Each run of the job stamps `DATA_PATH/update/watcher.env`. Horde shows the button only while the job has checked in during the last 5 minutes. With nothing to do the job prints nothing, so cron stays quiet, and a lock keeps two updates from running at once.
 
@@ -117,7 +120,7 @@ The button runs exactly this script for you. Use the shell when the button is no
 From your Horde stack / repo folder:
 
 ```bash
-cd /path/to/horde          # e.g. /mnt/tank/dockge/stacks/horde
+cd /path/to/horde          # e.g. /path/to/horde
 bash update.sh
 ```
 

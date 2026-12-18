@@ -37,6 +37,31 @@ test("the footer links to the docs and the GitHub issue tracker", async ({
   ).toHaveAttribute("href", "https://github.com/jm-connell/horde");
 });
 
+test("the footer names the release, linking to its notes", async ({ page }) => {
+  let version = "v1.5.1";
+  await page.route("**/api/health", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({
+      response,
+      json: { ...body, horde_version: version },
+    });
+  });
+  await page.goto("/");
+  const footer = page.locator('[data-horde="footer"]');
+  await expect(
+    footer.getByRole("link", { name: "Horde v1.5.1" })
+  ).toHaveAttribute(
+    "href",
+    "https://github.com/jm-connell/horde/releases/tag/v1.5.1"
+  );
+  // A build without a release shows its commit, with nothing to link to.
+  version = "2734281";
+  await page.reload();
+  await expect(footer.getByText("Horde 2734281")).toBeVisible();
+  await expect(footer.getByRole("link", { name: /^Horde / })).toHaveCount(0);
+});
+
 test("Ask opens in the corner, follows the user and moves", async ({
   page,
 }) => {

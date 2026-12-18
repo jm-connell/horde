@@ -123,6 +123,30 @@ def test_at_most_the_newest_limit(monkeypatch, init_db):
         runtime.stop_all()
 
 
+def test_reading_ahead_never_crowds_out_what_is_due(monkeypatch, init_db):
+    # A busy chat: 500 messages already due at the moment being watched and
+    # 500 more in the next 30 s. The page gets the newest due ones and the
+    # next ones ahead, and resumes right after the last one it got.
+    fake = FakeYouTube(
+        LivePoll([_item(f"m{n}", T0 + n * 50) for n in range(1000)], [], "T1", 10)
+    )
+    monkeypatch.setattr(live, "open_live_chat", fake.open)
+    monkeypatch.setattr(live, "poll_live_chat", fake.poll)
+    runtime = init_db["ctx"].live_chat
+    moment = T0 + 499 * 50
+    try:
+        page = runtime.read(YT, moment, after=0, limit=300, ahead_ms=30_000)
+        ids = [i.id for i in page.items]
+        assert ids[:300] == [f"m{n}" for n in range(200, 500)]
+        assert ids[300:] == [f"m{n}" for n in range(500, 800)]
+        rest = runtime.read(
+            YT, moment, after=page.next_after, limit=300, ahead_ms=30_000
+        )
+        assert [i.id for i in rest.items] == [f"m{n}" for n in range(800, 1000)]
+    finally:
+        runtime.stop_all()
+
+
 def test_a_deleted_message_is_removed_and_reported(yt, runtime):
     first = runtime.read(YT, cutoff_ms=T0 + 10_000, after=0)
     yt.queue.append(LivePoll([], ["a"], "T2", 10))

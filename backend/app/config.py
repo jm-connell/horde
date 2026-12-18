@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -224,6 +225,38 @@ def resolve_git_sha() -> str:
             exc_info=True,
         )
     return "unknown"
+
+
+#: A release version (``1.5.1``, ``v1.5.1``, or ``1.5.1-3-gabc1234`` from
+#: ``git describe`` past a tag). ``0.0.0`` is the desktop app's dev build.
+_RELEASE_RE = re.compile(r"^v?(?!0\.0\.0(?:\D|$))\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
+
+
+def _describe_tags() -> str | None:
+    """``git describe`` of the checkout, when Horde runs from one."""
+    try:
+        result = subprocess.run(
+            ["git", "describe", "--tags", "--match", "v[0-9]*"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+    except Exception:
+        logger.debug("git describe failed; no release version", exc_info=True)
+        return None
+    described = (result.stdout or "").strip()
+    return described if result.returncode == 0 and described else None
+
+
+def resolve_release() -> str | None:
+    """The release this install runs, as ``v1.5.1`` (``v1.5.1-3-gabc1234`` for a
+    commit past it): ``HORDE_VERSION`` (baked into release images, set by
+    ``update.sh``), else ``git describe``. None for a build with no release."""
+    for raw in (os.environ.get("HORDE_VERSION", "").strip(), _describe_tags()):
+        if raw and _RELEASE_RE.match(raw):
+            return f"v{raw.removeprefix('v')}"
+    return None
 
 
 def short_git_sha(sha: str | None = None) -> str:

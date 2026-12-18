@@ -204,7 +204,9 @@ container with a 16px gutter on phones, wider on desktop; settings and forms cap
 at `max-w-2xl`, the library grid and watch page use the full width. The library
 is a responsive card grid with an optional channel sidebar (one column on phones, then as many columns as fit the grid's own width at 200px or more each, at most five, four beside the open sidebar, both moved by the Card size setting: `.video-grid`, so docking the chat drops a column and never squeezes the cards); the watch page puts
 the player first with metadata and a related-videos sidebar beside it on wide
-screens and below it on narrow ones. Spacing is a 4px rhythm, mostly 8px
+screens and below it on narrow ones. Sidebar rows are all one height, set by
+their 160px 16:9 thumbnail: two lines of title, the channel, then duration
+and marks (Live now, Downloaded) on one line. Spacing is a 4px rhythm, mostly 8px
 (`gap-2`) inside components and 12–16px between them; panels pad 16–20px.
 
 Theater mode widens the player to the viewport. With **Ambient light** on
@@ -226,7 +228,8 @@ may reach half its height past them), then all four under them, every card the
 same size. The description, chapters and comments boxes all scroll
 with the overlay accent thumb, never a native scrollbar. The mini player docks bottom
 right and the play queue docks beside it. A quiet footer (centred
-`text-muted` links) closes every
+`text-muted` links: Docs, Report a bug or idea, Source on GitHub, then the
+version, "Horde v1.5.1", linked to its release notes) closes every
 page: pinned to the bottom of short pages, set off by an `ink-800` hairline. Respect `env(safe-area-inset-*)` for
 the header and anything fixed to an edge.
 
@@ -436,9 +439,24 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   `accent-soft`, members `success`), then the message; no avatars. Super Chats
   and Super Stickers sit on `ink-800` with the amount in `gray-100` and a 4px
   left stripe in YouTube's tier colour, the only place a colour comes from the
-  data; membership and gift notices are one `text-muted` 12px line. Scrolling up
+  data; membership and gift notices are one `text-muted` 12px line. New
+  messages fade in and the list glides up to them (~200ms ease-out) while what
+  is on screen stays put, even as old messages drop off the top. Scrolling up
   pauses following; a round `ink-800` "Jump to latest" button (down arrow) floats
   at the bottom centre until it is pressed or the list is back at the bottom.
+  A quiet icon button left of **Hide** (a picture with a panel beside or under
+  it, named "Move under the video" / "Move beside the video") switches the chat
+  between beside the video and under it, where that differs in the layout
+  (never in fullscreen, which has one place for it). Moved or hidden with the
+  keyboard, the focus goes to the control that takes the pressed one's place
+  where the viewer can see it: the moved chat's Move, the "Show live chat"
+  button, or beside the picture the arrow on it.
+  On the page the chat unfolds and folds (grid rows 0fr↔1fr with a fade,
+  250ms `ease-fluid`); beside the picture the player makes or gives back the
+  room for it at once (the picture never resizes over time during playback)
+  and the chat slides in from the right edge, or out over the picture. A move
+  folds one place as the other unfolds. Moved, hidden or shown from the
+  keyboard, it changes at once, with no fold or slide.
   Hidden, a small secondary (`xs`) "Show live chat" button brings it back:
   at the top of the sidebar where the chat sits there, otherwise at the end of
   the Description row under the video; never a bar across the column.
@@ -446,9 +464,11 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   touch screen, the chat is inside the player instead, to the right of the picture: a flush column as tall as the
   player and `min(24rem, 33%)` of it wide, with a left border and no card
   frame, whose header starts with a quiet right-arrow button (named "Hide").
-  Hidden in theater or fit window, a 32px round `black/55` button with a left arrow sits at the
+  Hidden in theater, fit window or touch-screen fullscreen, a 32px round `black/55` button with a left arrow sits at the
   picture's top right ("Show live chat"), shown and hidden with the control
   bar; theater also keeps the small "Show live chat" button in the Description row.
+  Under the video (standard view or theater) it is an `h-96` card first in
+  the column under the player, above the AI panel and description.
 - **Rows and lists.** 4–8px padding, `hover:bg-ink-800`, drag handle on the left
   when reorderable, quiet remove button on the right.
 - **Server log.** A full-width page (`max-w-6xl`): level chips (Everything,

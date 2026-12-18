@@ -76,9 +76,26 @@ All notable changes to Horde are documented here. The format follows
   marked. The test suite fails when a result moves, and
   `python -m evals compare` scores any embedding, chat or Assistant model on
   the same set before you switch to it.
+- **Live chat under the video.** A new **Live chat position** setting, and
+  a button in the chat's header, put the chat under the video instead of
+  beside it, in standard view and in theater. Fit window keeps it beside
+  the picture.
 
 ### Changed
 
+- **Live chat flows one message at a time.** Messages show as the picture
+  reaches the moment they were sent instead of arriving in two-second
+  clumps, and the list glides up to each new one instead of jumping.
+  Showing, hiding and moving the chat with the mouse or a tap animate too:
+  beside the picture the chat slides in and out while the video makes room
+  for it at once (it never resizes over time while playing). From the
+  keyboard the chat changes at once.
+- **Settings shows the release you run** (`v1.5.1`) instead of a commit
+  number; hover it for the commit. A build from source without a release
+  tag still shows its commit. The footer names it too, linked to its
+  release notes.
+- **The update button's setup steps say plainly that their commands are
+  examples:** `/path/to/horde` stands for your own Horde folder.
 - **On OpenRouter, Ask answers with `z-ai/glm-5.3-flash` by default.** While
   the background model is a preset (Budget, Best or the former Budget) and no
   Assistant model is set, Ask now uses it: it was among the best cheap models
@@ -98,6 +115,21 @@ All notable changes to Horde are documented here. The format follows
   without asking YouTube again. Its comments, related videos and download
   sizes load once it is playing. See
   [ADR 0050](docs/adr/0050-streams-start-from-a-light-lookup.md).
+
+### Fixed
+
+- **Live chat follows you back however you rewind.** Going back a few
+  seconds at a time (the seek bar's left arrow, pressed or held) now shows
+  the chat of the moment you went back to, as one long jump back does,
+  instead of keeping later messages on screen and going quiet until the
+  picture caught up.
+- **Live chat hidden in fullscreen on a touch screen comes back** with the
+  arrow on the picture, as in theater and fit window. Hiding or moving the
+  chat with the keyboard leaves the focus on a button you can see, never on
+  one under a fit window or fullscreen.
+- **Related videos beside the player line up.** Every row is the same
+  height, and thumbnails keep their shape instead of stretching and
+  losing their sides when a row had more lines of text.
 
 ## [1.5.2] - 2026-12-09
 
