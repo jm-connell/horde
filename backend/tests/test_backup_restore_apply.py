@@ -603,8 +603,8 @@ def test_a_later_start_does_not_undo_a_restore_left_swapped(
         prepare(archive, None, paths=paths, delete_archive_after=False),
         requested_by="alice",
     )
+    init_db["engine"].dispose()  # a start is a new process: nothing holds it
     apply_pending(paths)  # an earlier start, whose finish then failed
-    init_db["engine"].dispose()
     restored = (paths.data / "horde.db").read_bytes()
 
     def failing(engine) -> None:
