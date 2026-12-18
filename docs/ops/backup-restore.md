@@ -121,4 +121,4 @@ These can be left out of a snapshot and rebuilt: `data/thumbnails/` (for YouTube
 - [Environment variables](environment.md)
 - [Notifications](notifications.md)
 - [Maintenance](maintenance.md)
-- [ADR 0049: Backups are database snapshots; restore swaps at startup](../adr/0049-backups-are-snapshots-restored-at-startup.md)
+- [ADR 0057: Backups are database snapshots; restore swaps at startup](../adr/0057-backups-are-snapshots-restored-at-startup.md)

@@ -1293,6 +1293,8 @@ def test_live_broadcasts_lead_recommended_plus_when_watched_lately(
     assert lead["source"] == "channels"
     assert lead["stream"]["live_status"] == "is_live"
     assert lead["stream"]["channel_url"] == loved
+    # How many watch, for the card (the live check's count).
+    assert lead["stream"]["concurrent_view_count"] == 100
     # The live cards ride on the first page only; paging is unchanged.
     later = client.get(
         "/api/discover/feed", params={"cursor": first["next_cursor"]}

@@ -36,6 +36,7 @@ import { compatApi } from "./api/compat";
 import { discoverApi } from "./api/discover";
 import { downloadsApi } from "./api/downloads";
 import { askApi } from "./api/ask";
+import { modelTestsApi } from "./api/modelTests";
 import { notificationsApi } from "./api/notifications";
 import { playlistsApi } from "./api/playlists";
 import { reviewApi } from "./api/review";
@@ -54,6 +55,7 @@ export const api = {
   ...settingsApi,
   ...aiApi,
   ...askApi,
+  ...modelTestsApi,
   ...commentsApi,
   ...chatReplayApi,
   ...discoverApi,

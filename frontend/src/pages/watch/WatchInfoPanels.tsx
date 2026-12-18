@@ -30,6 +30,7 @@ export default function WatchInfoPanels({
   sidebarShown,
   columnBounded,
   onVideoUpdated,
+  streamStarted,
   chatInline,
   chatToggle,
   commentsRow,
@@ -41,6 +42,8 @@ export default function WatchInfoPanels({
   /** The page column already has a readable width (sidebar or theater). */
   columnBounded: boolean;
   onVideoUpdated: (video: Video) => void;
+  /** A stream has started (`useStreamStarted`): its comments may be read. */
+  streamStarted: boolean;
   /** Live chat first in the column, above the AI panel (phones, narrow windows). */
   chatInline?: ReactNode;
   /** Brings back a hidden live chat, in the Description row. */
@@ -81,6 +84,7 @@ export default function WatchInfoPanels({
         key={`stream-${source.url}`}
         videoId={null}
         streamYoutubeId={youtubeVideoIdFromUrl(source.url)}
+        readNow={streamStarted}
       />
     )
   );

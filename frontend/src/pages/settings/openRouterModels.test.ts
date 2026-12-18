@@ -61,7 +61,7 @@ describe("openRouterSelectOptions", () => {
   });
 
   it("includes every recommended slug in the pin list", () => {
-    expect(OPENROUTER_RECOMMENDED_MODELS).toHaveLength(10);
+    expect(OPENROUTER_RECOMMENDED_MODELS).toHaveLength(11);
     for (const preset of OPENROUTER_PRESETS) {
       expect(OPENROUTER_RECOMMENDED_MODELS).toContain(preset.model);
     }
@@ -71,18 +71,24 @@ describe("openRouterSelectOptions", () => {
     expect(OPENROUTER_RECOMMENDED_MODELS).toContain(
       "google/gemini-2.5-flash-lite"
     );
+    expect(OPENROUTER_RECOMMENDED_MODELS).toContain(OPENROUTER_ASSISTANT_MODEL);
   });
 });
 
 describe("assistantDefaultModel", () => {
-  it("keeps Ask on the stronger model for installs still on the former budget model", () => {
-    expect(assistantDefaultModel(true, "google/gemini-2.5-flash-lite")).toBe(
-      OPENROUTER_ASSISTANT_MODEL
-    );
+  it("puts Ask on its own model while the background model is a preset", () => {
+    expect(OPENROUTER_ASSISTANT_MODEL).toBe("z-ai/glm-5.3-flash");
+    for (const chat of [
+      ...OPENROUTER_PRESETS.map((p) => p.model),
+      "google/gemini-2.5-flash-lite",
+    ]) {
+      expect(assistantDefaultModel(true, chat)).toBe(
+        OPENROUTER_ASSISTANT_MODEL
+      );
+    }
   });
 
   it("follows the background model otherwise", () => {
-    expect(assistantDefaultModel(true, OPENROUTER_PRESETS[0].model)).toBe("");
     expect(assistantDefaultModel(true, "openai/gpt-5")).toBe("");
     expect(assistantDefaultModel(false, "google/gemini-2.5-flash-lite")).toBe(
       ""

@@ -1,0 +1,158 @@
+{
+ "kind": "chapters",
+ "model": "deepseek/deepseek-v4.1-flash",
+ "base_url": "https://openrouter.ai/api/v1",
+ "usage": {
+  "usd_per_1000": 0.323,
+  "median_seconds": 0.8
+ },
+ "metrics": {
+  "n": 5,
+  "made": 1.0,
+  "found": 1.0,
+  "titles_ok": 1.0,
+  "precise": 1.0,
+  "titled": 1.0
+ },
+ "videos": {
+  "podcast-ep47": {
+   "chapters": [
+    [
+     0.0,
+     "Fixing wake time and morning light"
+    ],
+    [
+     96.0,
+     "Caffeine timing and adenosine"
+    ],
+    [
+     168.0,
+     "The Quiet Ledger attention experiment"
+    ],
+    [
+     228.0,
+     "Walking after dinner for blood sugar"
+    ],
+    [
+     300.0,
+     "Listener questions on naps and trackers"
+    ]
+   ],
+   "made": true,
+   "found": 1.0,
+   "titles_ok": true,
+   "precise": 1.0,
+   "titled": 1.0,
+   "cost": 0.000336,
+   "seconds": 1.1
+  },
+  "apollo-1202": {
+   "chapters": [
+    [
+     0.0,
+     "Alarm 1202 during descent"
+    ],
+    [
+     72.0,
+     "Rendezvous radar overloads computer"
+    ],
+    [
+     156.0,
+     "Steve Bales and Jack Garman's call"
+    ],
+    [
+     192.0,
+     "Manual landing with low fuel"
+    ]
+   ],
+   "made": true,
+   "found": 1.0,
+   "titles_ok": true,
+   "precise": 1.0,
+   "titled": 1.0,
+   "cost": 0.00039,
+   "seconds": 0.72
+  },
+  "table-saw-kickback": {
+   "chapters": [
+    [
+     0.0,
+     "The kickback injury story"
+    ],
+    [
+     108.0,
+     "Table saw safety rules"
+    ],
+    [
+     168.0,
+     "The routine and closing"
+    ]
+   ],
+   "made": true,
+   "found": 1.0,
+   "titles_ok": true,
+   "precise": 1.0,
+   "titled": 1.0,
+   "cost": 0.000328,
+   "seconds": 0.77
+  },
+  "truenas-zfs": {
+   "chapters": [
+    [
+     0.0,
+     "Six drives: mirrors vs RAIDZ2"
+    ],
+    [
+     96.0,
+     "Burning in the new drives"
+    ],
+    [
+     132.0,
+     "ECC, scrubs and snapshots"
+    ]
+   ],
+   "made": true,
+   "found": 1.0,
+   "titles_ok": true,
+   "precise": 1.0,
+   "titled": 1.0,
+   "cost": 9.2e-05,
+   "seconds": 0.6
+  },
+  "roundup": {
+   "chapters": [
+    [
+     0.0,
+     "Fixing gummy underproofed bread"
+    ],
+    [
+     120.0,
+     "Galloping Gertie bridge collapse"
+    ],
+    [
+     180.0,
+     "Protecting the server with a UPS"
+    ],
+    [
+     240.0,
+     "Learning piano for a year"
+    ],
+    [
+     384.0,
+     "Cold showers for a month"
+    ],
+    [
+     528.0,
+     "Cooking tonkotsu ramen"
+    ]
+   ],
+   "made": true,
+   "found": 1.0,
+   "titles_ok": true,
+   "precise": 1.0,
+   "titled": 1.0,
+   "cost": 0.000471,
+   "seconds": 1.16
+  }
+ }
+}

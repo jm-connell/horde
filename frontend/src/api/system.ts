@@ -1,4 +1,6 @@
 import type {
+  MonitoringToken,
+  MonitoringTokenCreated,
   ServerLogLevel,
   ServerLogPage,
   StorageStats,
@@ -25,6 +27,30 @@ export interface ServerLogParams {
 }
 
 export const systemApi = {
+  /** Whether the read-only monitoring token exists (administrators only). */
+  getMonitoringToken(opts?: ReadOptions): Promise<MonitoringToken> {
+    return request<MonitoringToken>("/api/system/monitoring-token", opts);
+  },
+
+  /** Make the monitoring token; the response is the only place it can be read. */
+  createMonitoringToken(): Promise<MonitoringTokenCreated> {
+    return request<MonitoringTokenCreated>("/api/system/monitoring-token", {
+      method: "POST",
+    });
+  },
+
+  /** Replace the monitoring token; the old one stops working at once. */
+  rotateMonitoringToken(): Promise<MonitoringTokenCreated> {
+    return request<MonitoringTokenCreated>(
+      "/api/system/monitoring-token/rotate",
+      { method: "POST" }
+    );
+  },
+
+  revokeMonitoringToken(): Promise<void> {
+    return request<void>("/api/system/monitoring-token", { method: "DELETE" });
+  },
+
   /** The server log, newest line first (administrators only). */
   serverLog(
     params: ServerLogParams,

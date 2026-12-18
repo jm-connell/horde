@@ -208,9 +208,10 @@ screens and below it on narrow ones. Spacing is a 4px rhythm, mostly 8px
 (`gap-2`) inside components and 12–16px between them; panels pad 16–20px.
 
 Theater mode widens the player to the viewport. Under it, "More like this"
-fills the chapters' column beside the comments (same split as description and
-chapters) for as far down as the comments reach, then runs across the full
-width under them. The description, chapters and comments boxes all scroll
+is one grid of four cards to a row: the comments take the first three columns,
+so the cards fill the fourth for as far down as the comments reach (the last
+may reach half its height past them), then all four under them, every card the
+same size. The description, chapters and comments boxes all scroll
 with the overlay accent thumb, never a native scrollbar. The mini player docks bottom
 right and the play queue docks beside it. A quiet footer (centred
 `text-muted` links) closes every
@@ -530,6 +531,14 @@ breathe (`.horde-load-mark`). Something moving across the screen rather than
 entering (the Dot nav indicator) may use a strong ease-in-out,
 `cubic-bezier(0.77, 0, 0.175, 1)`, when `ease-fluid` would cover the trip in its
 first few frames.
+
+A number that changes on its own (a live viewer count, a download's
+percentage, a queue or badge count, CPU and GPU load) rolls each changed digit
+to its new value like an odometer (`RollingNumber`, 300ms on `ease-fluid`): up
+the digits when it grew, down when it shrank. It shows still on first render,
+its text stays the plain number, and under reduced motion the digits swap in
+place. Numbers the user drives (sliders, volume, the player's clock) never
+roll.
 
 ## Do's and Don'ts
 

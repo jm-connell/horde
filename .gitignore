@@ -17,6 +17,8 @@ e2e/.runtime/
 
 # App data
 data/
+# ...but not the AI evals' golden set, which is test data
+!backend/evals/data/
 /downloads/
 ollama/
 *.db
@@ -50,3 +52,5 @@ frontend/tsconfig.tsbuildinfo
 .pytest_cache/
 # Saved signed-in browser states for the e2e suite
 frontend/e2e/.auth/
+# Recordings of models that were only compared (python -m evals compare)
+backend/evals/.cache/

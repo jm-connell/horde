@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 #: Budget is the default background model. On seven test videos it named
 #: chapters better than Gemini 2.5 Flash (Best before) for under half the cost,
-#: and wrote clean summaries, tags and categories with its thinking off
+#: and wrote clean summaries and tags with its thinking off
 #: (``think=False``). Best landed on more of the creators' own chapter starts
 #: for about a third more; dearer models (up to 18 times Budget) did no better.
 OPENROUTER_PRESETS: dict[str, str] = {
@@ -42,11 +42,13 @@ OPENROUTER_DEFAULT_MODEL = OPENROUTER_PRESETS["budget"]
 #: The Budget preset before it became DeepSeek. Installs set up then still
 #: have it saved as their background model.
 OPENROUTER_FORMER_BUDGET_MODEL = "google/gemini-2.5-flash-lite"
-#: What Ask answers with on OpenRouter while the background model is the former
-#: budget model and no Assistant model is chosen (``help_model.default_model``).
-#: In a comparison on one indexed channel it gave the best-grounded answers of
-#: the cheap models, for less than half the cost of the Best preset.
-OPENROUTER_ASSISTANT_MODEL = OPENROUTER_PRESETS["budget"]
+#: What Ask answers with, and what invents the library's categories, on
+#: OpenRouter while the background model is one of the presets above (or the
+#: former Budget one) and no Assistant model is chosen
+#: (``help_model.default_model``). In the evals (docs/development/ai-evals.md)
+#: it was right on nine Ask answers in ten and wrong on one in a hundred, the
+#: best of the cheap models, for what Budget costs there.
+OPENROUTER_ASSISTANT_MODEL = "z-ai/glm-5.3-flash"
 
 ProviderKind = Literal["openrouter", "ollama", "openai_compatible"]
 Target = Literal["chat", "embed"]
@@ -495,6 +497,18 @@ class OpenAICompatProvider:
             key=lambda r: str(r["id"]).lower(),
         )
 
+    def model_endpoints(self, model: str) -> list[dict[str, Any]]:
+        """OpenRouter's providers of ``model``, each with its prices and status."""
+        with self._client(timeout=httpx.Timeout(10.0, connect=5.0)) as client:
+            resp = client.get(f"/models/{model}/endpoints")
+            resp.raise_for_status()
+            data = resp.json()
+        found = data.get("data") if isinstance(data, dict) else None
+        rows = found.get("endpoints") if isinstance(found, dict) else None
+        if not isinstance(rows, list):
+            return []
+        return [row for row in rows if isinstance(row, dict)]
+
     def has_model(self, model: str) -> bool:
         """Ollama: the model is installed. Elsewhere any non-empty id may work."""
         if not (model or "").strip():
@@ -914,7 +928,7 @@ def chat_connection() -> Connection | None:
     return Connection(url, key)
 
 
-def _embed_endpoint() -> Connection | None:
+def embed_endpoint() -> Connection | None:
     """Where embeddings go, whether or not an embedding model is set."""
     ai = app_settings.ai_settings()
     if not ai.get("enabled", True):
@@ -934,7 +948,7 @@ def embed_connection() -> Connection | None:
     """The embeddings endpoint (its own when set, else the chat one) with a model."""
     if not str(app_settings.ai_settings().get("embed_model") or ""):
         return None
-    return _embed_endpoint()
+    return embed_endpoint()
 
 
 def connection_for(target: Target) -> Connection | None:
@@ -1242,7 +1256,7 @@ def test_connection(
     sent to a different host.
     """
     invalidate_resolved_url()
-    saved = chat_connection() if target == "chat" else _embed_endpoint()
+    saved = chat_connection() if target == "chat" else embed_endpoint()
     url = normalize_base_url(base_url) if base_url is not None else ""
     if not url:
         if saved is None:

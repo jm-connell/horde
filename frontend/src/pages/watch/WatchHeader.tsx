@@ -8,6 +8,8 @@ import {
   watchProcessingLabel,
 } from "../../utils";
 import { extractYouTubeId } from "../../hooks/useSponsorBlock";
+import { useLiveViewers } from "../../queries/follows";
+import RollingNumber from "../../components/RollingNumber";
 import AddToPlaylist from "../../components/AddToPlaylist";
 import StreamDownloadControl from "./StreamDownloadControl";
 import type { StreamDownload } from "./useStreamDownload";
@@ -30,6 +32,13 @@ export default function WatchHeader({
 }) {
   const isLibrary = source.kind === "library";
   const isLive = !isLibrary && Boolean(source.meta.is_live);
+  // While a YouTube broadcast is live, how many watch it now stands in for
+  // its views (other sites' live streams have no such count).
+  const liveViewers = useLiveViewers(
+    isLive && source.kind === "stream"
+      ? extractYouTubeId(source.meta.source_url ?? source.url, "")
+      : null
+  );
   const title = isLibrary
     ? source.video.title
     : source.meta.title || "Untitled";
@@ -49,6 +58,8 @@ export default function WatchHeader({
     : safeHref(source.meta.source_url ?? source.url);
   const originalLabel =
     originalHref && extractYouTubeId(originalHref, "") ? "YouTube" : "Source";
+  // A stream that can be saved has its playlist and download controls here.
+  const hasControls = !isLibrary && !isLive;
   const backHref = channelParam
     ? `/?channel=${encodeURIComponent(channelParam)}`
     : "/";
@@ -69,15 +80,23 @@ export default function WatchHeader({
           </Link>
         )}
       </div>
-      {/* Phones keep the details on one line (the channel name truncates)
-          with the download control at its right end; wider screens let
-          the items wrap with the control inline after them. */}
+      {/* Phones keep the details on one line (the channel name truncates).
+          Beside a stream's playlist and download controls that line is too
+          short, so there the channel name gets a line to itself over the
+          rest. Wider screens let the items wrap with the controls inline
+          after them. */}
       <div className="mt-2 flex items-center gap-x-3 gap-y-1.5 text-sm text-gray-400 max-sm:gap-x-2 sm:flex-wrap">
-        <div className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs sm:contents sm:whitespace-normal sm:text-sm">
+        <div
+          className={`flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs sm:contents sm:whitespace-normal sm:text-sm ${
+            hasControls ? "max-sm:flex-wrap max-sm:gap-y-0.5" : ""
+          }`}
+        >
           {channelName && (
             <Link
               to={channelHref}
-              className="font-medium text-accent hover:underline max-sm:min-w-0 max-sm:truncate"
+              className={`font-medium text-accent hover:underline max-sm:min-w-0 max-sm:truncate ${
+                hasControls ? "max-sm:w-full max-sm:text-sm" : ""
+              }`}
             >
               {channelName}
             </Link>
@@ -95,9 +114,16 @@ export default function WatchHeader({
               Live
             </span>
           )}
-          {!isLibrary && source.meta.view_count != null && (
-            <span>{formatViewCount(source.meta.view_count)}</span>
+          {isLive && liveViewers != null && (
+            <span data-horde="live-viewers">
+              <RollingNumber value={liveViewers} /> watching
+            </span>
           )}
+          {!isLibrary &&
+            liveViewers == null &&
+            source.meta.view_count != null && (
+              <span>{formatViewCount(source.meta.view_count)}</span>
+            )}
           {resolution && (
             <span className="text-xs text-muted">{resolution}</span>
           )}
@@ -120,30 +146,35 @@ export default function WatchHeader({
                 {Math.round(source.video.frame_rate)}fps
               </span>
             )}
+          {originalHref && (
+            <a
+              href={originalHref}
+              target="_blank"
+              rel="noreferrer"
+              title={`Open on ${originalLabel}`}
+              aria-label={originalLabel}
+              className="inline-flex items-center gap-0.5 text-xs text-gray-400 hover:text-accent"
+            >
+              {/* Short on a phone, where the controls leave it little room. */}
+              {hasControls && originalLabel === "YouTube" ? (
+                <>
+                  <span className="sm:hidden">YT</span>
+                  <span className="max-sm:hidden">YouTube</span>
+                </>
+              ) : (
+                originalLabel
+              )}
+              <ExternalIcon />
+            </a>
+          )}
         </div>
-        {!isLibrary && (
+        {hasControls && (
           <div className="flex shrink-0 items-center gap-2">
-            {originalHref && (
-              <a
-                href={originalHref}
-                target="_blank"
-                rel="noreferrer"
-                title={`Open on ${originalLabel}`}
-                className="inline-flex items-center gap-0.5 text-xs text-gray-400 hover:text-accent"
-              >
-                {originalLabel}
-                <ExternalIcon />
-              </a>
-            )}
-            {!isLive && (
-              <>
-                <AddToPlaylist
-                  streamUrl={source.url}
-                  buttonClassName="rounded-lg border border-ink-600 px-3 py-1 text-xs font-medium text-gray-300 hover:border-accent hover:text-accent"
-                />
-                <StreamDownloadControl download={streamDownload} />
-              </>
-            )}
+            <AddToPlaylist
+              streamUrl={source.url}
+              buttonClassName="rounded-lg border border-ink-600 px-3 py-1 text-xs font-medium text-gray-300 hover:border-accent hover:text-accent"
+            />
+            <StreamDownloadControl download={streamDownload} />
           </div>
         )}
       </div>

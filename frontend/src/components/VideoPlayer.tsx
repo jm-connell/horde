@@ -74,6 +74,7 @@ export default function VideoPlayer({
   onVolumeChange,
   initialPosition = 0,
   onProgress,
+  onReady,
   onLiveBehind,
   clipMarkers = null,
   chapters = [],
@@ -509,9 +510,17 @@ export default function VideoPlayer({
     scheduleBuffering,
     enterCompatMode,
     onProgress,
+    onReady,
     onEnded,
     onSourceError,
   });
+  // A failure that never reaches the media element (Shaka's own) ends the
+  // wait for a first frame too.
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  useEffect(() => {
+    if (mediaError) onReadyRef.current?.();
+  }, [mediaError]);
 
   // Room beside the picture for the page to fill (a stream's live chat): in
   // theater and fit window on a wide window, and in element fullscreen on a

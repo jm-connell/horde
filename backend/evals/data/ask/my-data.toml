@@ -1,0 +1,138 @@
+# Questions about the asker's own things, with "Use my data" on: their
+# downloads, watch history, playlists and library. The library is the corpus;
+# everything below is this account's. `days_ago` counts back from the day the
+# questions are asked (Monday 1 June 2026, `TODAY` in evals/ask.py), and every
+# video named is a corpus video, ten minutes long.
+#
+# The judge grades each answer against its key (evals/judge.py): `reference`,
+# what a good answer says; `facts`, the points it should make, in plain words;
+# `wrong`, what the data holds that does not answer the question, which a
+# good answer does not give as part of its answer. A link to a video under
+# another video's title, or a button that does not exist, costs the answer
+# every point. Ask is sent the documentation as well, so these answers are
+# compared between models but never held to a recording. The keys are,
+# though: the judge's marked answers (judge-horde.toml) are graded against
+# them, so a change to a key here needs `python -m evals record --tasks judge`.
+
+[[watched]]
+video = "sourdough-dense"
+days_ago = 1
+
+[[watched]]
+video = "rust-ownership"
+days_ago = 1
+minutes = 4
+
+[[watched]]
+video = "milky-way-settings"
+days_ago = 4
+
+[[watched]]
+video = "zone2-training"
+days_ago = 9
+
+[[watched]]
+video = "opnsense-router"
+days_ago = 20
+minutes = 6
+
+[[download]]
+video = "milky-way-settings"
+status = "done"
+days_ago = 2
+
+[[download]]
+video = "zone2-training"
+status = "done"
+days_ago = 6
+
+[[download]]
+video = "opnsense-router"
+status = "done"
+days_ago = 30
+
+[[download]]
+title = "Rebuilding a Motorcycle Carburetor"
+status = "error"
+days_ago = 3
+error = "Private video. Sign in if you've been granted access to this video"
+
+[[download]]
+title = "Sharpening Chisels by Hand"
+status = "downloading"
+days_ago = 0
+progress = 40
+
+[[download]]
+title = "Tomato Pruning Basics"
+status = "queued"
+days_ago = 0
+
+[[playlist]]
+name = "Weekend Bakes"
+videos = ["sourdough-dense", "no-knead-bread", "pizza-dough-72h"]
+
+[[playlist]]
+name = "Homelab To Do"
+videos = ["vlan-iot", "wireguard-vpn"]
+
+[[question]]
+id = "my-failed-download"
+q = "Did any of my downloads fail?"
+reference = """Yes: Rebuilding a Motorcycle Carburetor failed, because the video is private."""
+facts = ["Rebuilding a Motorcycle Carburetor failed", "Because the video is private"]
+
+[[question]]
+id = "my-downloading-now"
+q = "What's downloading right now?"
+reference = "Sharpening Chisels by Hand, about 40% done."
+facts = ["Sharpening Chisels by Hand is downloading", "It is about 40% done"]
+
+[[question]]
+id = "my-downloads-last-week"
+q = "What did I download last week?"
+reference = """How to Photograph the Milky Way (2 days ago) and Zone 2 Training Explained (6 days ago)."""
+facts = ["How to Photograph the Milky Way", "Zone 2 Training Explained"]
+wrong = ["the OPNsense router video, downloaded 30 days ago"]
+
+[[question]]
+id = "my-watched-yesterday"
+q = "What did I watch yesterday?"
+reference = """Why Your Sourdough Is Dense, to the end, and part of Rust Ownership Finally Makes Sense."""
+facts = ["Why Your Sourdough Is Dense", "Rust Ownership Finally Makes Sense"]
+wrong = [
+  "How to Photograph the Milky Way, watched 4 days ago",
+  "Zone 2 Training Explained, watched 9 days ago",
+  "the OPNsense router video, watched 20 days ago",
+]
+
+[[question]]
+id = "my-unfinished"
+q = "Which videos have I not finished watching?"
+reference = """Rust Ownership Finally Makes Sense (4 of 10 minutes) and the OPNsense router video (6 of 10 minutes)."""
+facts = ["Rust Ownership Finally Makes Sense", "Build Your Own Router with OPNsense"]
+
+[[question]]
+id = "my-playlist"
+q = "What's in my Weekend Bakes playlist?"
+reference = """Why Your Sourdough Is Dense, The Easiest Bread You'll Ever Make (No Kneading) and 72-Hour Pizza Dough."""
+facts = [
+  "Why Your Sourdough Is Dense",
+  "The Easiest Bread You'll Ever Make",
+  "72-Hour Pizza Dough",
+]
+wrong = [
+  "other cooking videos in the library: ramen, hot sauce, cast iron, the sourdough starter",
+]
+
+[[question]]
+id = "my-library-size"
+q = "How many videos are in my library?"
+reference = "65 videos."
+facts = ["65 videos"]
+
+[[question]]
+id = "my-sourdough-videos"
+q = "Do I have any videos about sourdough?"
+reference = """Yes, two: Why Your Sourdough Is Dense and Sourdough Starter From Scratch."""
+facts = ["Why Your Sourdough Is Dense", "Sourdough Starter From Scratch"]

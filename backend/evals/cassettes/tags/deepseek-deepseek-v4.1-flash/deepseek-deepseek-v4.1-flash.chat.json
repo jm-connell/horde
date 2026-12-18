@@ -1,0 +1,342 @@
+{
+ "0e6e94cde11716366c94f01bcbb2f184585d26f926fcc00a03394bbaa40e5b89": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"tags\": [\n    \"photography\",\n    \"beginners\",\n    \"diy\",\n    \"film processing\",\n    \"black and white\",\n    \"darkroom\",\n    \"analog photography\",\n    \"film developing\",\n    \"home developing\"\n  ],\n  \"remove\": []\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 608,
+   "completion_tokens": 62,
+   "total_tokens": 670,
+   "cost": 0.00015948
+  },
+  "seconds": 0.73
+ },
+ "12c156ce77bd215f5a5e3b5d8fb1042b58536a926972094a18a6313e4eac2afc": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"tags\": [\"woodworking\", \"dovetails\", \"hand tools\", \"joinery\", \"chisels\", \"hand saw\", \"drawer making\", \"beginners\"],\n  \"remove\": []\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 484,
+   "completion_tokens": 47,
+   "total_tokens": 531,
+   "cost": 8.816e-05
+  },
+  "seconds": 1.74
+ },
+ "1d8ad0a94521ef813ea02a40931f0338d48d2812cc58434e64fdfc7aeaa977ed": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"tags\": [\"chess\", \"chess openings\", \"london system\", \"strategy\", \"board games\", \"beginner chess\"],\n  \"remove\": []\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 612,
+   "completion_tokens": 37,
+   "total_tokens": 649,
+   "cost": 4.02748e-05
+  },
+  "seconds": 0.38
+ },
+ "2300ae185aaa038afeadd96dee283c849c323171b2cfde383e77bdfba51d0766": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"databases\", \"sql\", \"query optimization\", \"indexes\", \"b-tree\", \"performance\", \"explain plan\", \"composite index\", \"covering index\", \"full table scan\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 619,
+   "completion_tokens": 50,
+   "total_tokens": 669,
+   "cost": 9.928e-05
+  },
+  "seconds": 0.51
+ },
+ "442fd8b4ad665c41778ce4f02783c3c53409db4b6b5cc544cbd41e4f359c6773": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"crispr\", \"genetics\", \"gene editing\", \"biotechnology\", \"molecular biology\", \"cas9\", \"sickle cell\", \"medicine\", \"science explainer\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 605,
+   "completion_tokens": 48,
+   "total_tokens": 653,
+   "cost": 0.000100582
+  },
+  "seconds": 0.44
+ },
+ "483e523d3d24b7f5bba105eac7ad7a6e56aa2a3880866bffdcf06626acff580d": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"rust\", \"programming\", \"memory management\", \"borrow checker\", \"compilers\", \"software development\", \"coding tutorial\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 597,
+   "completion_tokens": 37,
+   "total_tokens": 634,
+   "cost": 3.95203e-05
+  },
+  "seconds": 0.42
+ },
+ "5e7b3cf32361b86fedfc89fa55c4ca7976f35e4c038d172ed023bc063f26af4b": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"fermentation\", \"hot sauce\", \"food preservation\", \"cooking\", \"recipe\", \"kitchen\", \"lacto-fermentation\", \"condiments\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 608,
+   "completion_tokens": 43,
+   "total_tokens": 651,
+   "cost": 4.29536e-05
+  },
+  "seconds": 0.45
+ },
+ "77cfe08681569c40168f3075d6d64c7c6a067b1c936c132263fbdb7dbc963e77": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"roman concrete\", \"self-healing\", \"ancient engineering\", \"architecture\", \"materials science\", \"chemistry\", \"history\", \"pantheon\", \"construction\", \"volcanic ash\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 621,
+   "completion_tokens": 50,
+   "total_tokens": 671,
+   "cost": 9.952e-05
+  },
+  "seconds": 0.52
+ },
+ "975089a4ccbdbf8ec33d295a1764a0540f11e7fda61602bb08fc17c8e947f460": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"pi-hole\", \"raspberry pi\", \"ad blocking\", \"dns\", \"privacy\", \"networking\", \"homelab\", \"beginners\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 491,
+   "completion_tokens": 44,
+   "total_tokens": 535,
+   "cost": 8.092e-05
+  },
+  "seconds": 0.49
+ },
+ "9e14d8f3305042ebfbb3c322584ee35f8a676ea5a6ba2ef992eea58e88edff09": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"knife sharpening\", \"whetstone\", \"sharpening\", \"knives\", \"kitchen knives\", \"beginners\", \"diy\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 448,
+   "completion_tokens": 41,
+   "total_tokens": 489,
+   "cost": 3.39456e-05
+  },
+  "seconds": 0.44
+ },
+ "a5d11e60b7769bf9d35ab118742524a3b5dcae7192620892b91b112fadbcfd4f": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"wood finishing\", \"polyurethane\", \"oil finish\", \"hardwax oil\", \"furniture making\", \"wood protection\", \"finishing comparison\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 622,
+   "completion_tokens": 42,
+   "total_tokens": 664,
+   "cost": 4.31778e-05
+  },
+  "seconds": 0.42
+ },
+ "ae082dc967d3809c211010aeb5303b85d039ee5df3e058baa1c14f6d71be2171": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"wireguard\", \"vpn\", \"remote access\", \"networking\", \"homelab\", \"dynamic dns\", \"port forwarding\", \"tailscale\", \"self-hosted\", \"security\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 601,
+   "completion_tokens": 51,
+   "total_tokens": 652,
+   "cost": 0.00014734
+  },
+  "seconds": 0.88
+ },
+ "afba8578311192b47353d112c7341026f002fc678ac82e9b9c1d2a9ff9a29961": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"tags\": [\"cycling\", \"tubeless\", \"bike maintenance\", \"gravel\", \"mountain bike\", \"road bike\", \"beginners\", \"diy\"],\n  \"remove\": []\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 461,
+   "completion_tokens": 45,
+   "total_tokens": 506,
+   "cost": 7.692e-05
+  },
+  "seconds": 1.01
+ },
+ "c440f416297722c9a3cf1a5b35e295f1b8ea290b7c5637772f284558c2305664": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"marathon\", \"marathon training\", \"endurance training\", \"long run\", \"tapering\", \"race fueling\", \"running\", \"beginners\", \"training plan\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 628,
+   "completion_tokens": 46,
+   "total_tokens": 674,
+   "cost": 9.836e-05
+  },
+  "seconds": 0.77
+ },
+ "cddf21ab17e6a474861d9b373c4f54b0c5ff5302758261405e91c9bfef500571": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"astrophotography\", \"night sky\", \"long exposure\", \"camera settings\", \"light pollution\", \"tripod\", \"manual focus\", \"raw photography\", \"space\", \"beginners\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 622,
+   "completion_tokens": 51,
+   "total_tokens": 673,
+   "cost": 4.74978e-05
+  },
+  "seconds": 0.48
+ },
+ "db75a057967997a38d246718f28e262a220b8f96dff3ae5e83aa8d053031e94d": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"houseplants\", \"plant care\", \"monstera\", \"root rot\", \"plant rescue\", \"overwatering\", \"repotting\", \"soil mix\", \"indoor gardening\", \"plant troubleshooting\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 621,
+   "completion_tokens": 52,
+   "total_tokens": 673,
+   "cost": 0.0001606
+  },
+  "seconds": 0.53
+ },
+ "eb9ba10a89bd16c89056cd3d249f4657d65e86ab681cf0fe834e15b5f12ddc6f": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"tags\": [\"networking\", \"homelab\", \"storage\", \"gear\", \"computers\", \"diy\", \"beginners\"], \"remove\": []}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 471,
+   "completion_tokens": 36,
+   "total_tokens": 507,
+   "cost": 6.7322e-05
+  },
+  "seconds": 0.59
+ }
+}

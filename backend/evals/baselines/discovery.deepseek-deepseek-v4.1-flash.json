@@ -1,0 +1,106 @@
+{
+ "kind": "discovery",
+ "model": "deepseek/deepseek-v4.1-flash",
+ "base_url": "https://openrouter.ai/api/v1",
+ "metrics": {
+  "n": 8,
+  "enough": 1.0,
+  "on_topic": 1.0,
+  "named": 1.0,
+  "no_channel": 1.0
+ },
+ "usage": {
+  "usd_per_1000": 0.264,
+  "median_seconds": 1.1
+ },
+ "groups": {
+  "bread": {
+   "queries": [
+    "sourdough bread troubleshooting",
+    "no-knead bread recipes"
+   ],
+   "name": "Baking",
+   "enough": true,
+   "on_topic": 1.0,
+   "named": true,
+   "no_channel": true
+  },
+  "bikes": {
+   "queries": [
+    "bicycle maintenance tutorial",
+    "tubeless tire setup"
+   ],
+   "name": "Cycling",
+   "enough": true,
+   "on_topic": 1.0,
+   "named": true,
+   "no_channel": true
+  },
+  "running": {
+   "queries": [
+    "marathon training plan",
+    "zone 2 running training"
+   ],
+   "name": "Running",
+   "enough": true,
+   "on_topic": 1.0,
+   "named": true,
+   "no_channel": true
+  },
+  "home-network": {
+   "queries": [
+    "OPNsense router setup",
+    "Pi-hole ad blocking"
+   ],
+   "name": "Home Networking",
+   "enough": true,
+   "on_topic": 1.0,
+   "named": true,
+   "no_channel": true
+  },
+  "woodworking": {
+   "queries": [
+    "hand cut dovetails",
+    "woodworking projects"
+   ],
+   "name": "Woodworking",
+   "enough": true,
+   "on_topic": 1.0,
+   "named": true,
+   "no_channel": true
+  },
+  "photography": {
+   "queries": [
+    "exposure triangle tutorial",
+    "milky way photography"
+   ],
+   "name": "Photography",
+   "enough": true,
+   "on_topic": 1.0,
+   "named": true,
+   "no_channel": true
+  },
+  "programming": {
+   "queries": [
+    "Rust ownership explained",
+    "database indexing tutorial"
+   ],
+   "name": "Programming",
+   "enough": true,
+   "on_topic": 1.0,
+   "named": true,
+   "no_channel": true
+  },
+  "space": {
+   "queries": [
+    "GPS technology explained",
+    "black hole physics"
+   ],
+   "name": "Science",
+   "enough": true,
+   "on_topic": 1.0,
+   "named": true,
+   "no_channel": true
+  }
+ }
+}

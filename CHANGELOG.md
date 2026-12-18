@@ -28,9 +28,84 @@ All notable changes to Horde are documented here. The format follows
   listed by a library filter. The watch page says why there is nothing to play
   and offers **Download again**. A **Restore finished** dialog offers to queue
   them all, and Settings lists the ones that can't come back and why.
+- **Compare models on your own library before you switch.** Under
+  Settings → AI → Compare models, an administrator picks the models to try
+  for each setting (the one in use and the recommended one are already
+  there) and presses Start, which shows the estimated cost. The first time,
+  a strong model writes a test set from 30 of their videos (about $0.20 to
+  $0.60 once on OpenRouter). Each setting then gets a card saying which
+  model to use: the cheapest within 5 points of the best score, with every
+  model's score and cost and a **Use** button. **Advanced** shows the test
+  set, the writer, the judge and every run, and each run's full report has
+  every model's score per job, its cost and time, and every answer side by
+  side. The Assistant's answers are graded by a stronger model, the judge, on
+  what they say rather than their wording: a point for a good answer, half
+  for a partly good one, none for a wrong one.
+- **The quality of every AI feature is measured.** For contributors: a set of
+  made-up videos, channels and questions with known answers
+  (`backend/evals/`) is run through the real code for search, related videos,
+  summaries, tags, chapters, the duplicate check, Recommended's searches,
+  categories and Ask, including its answers about your own downloads,
+  history, playlists and library. Every answer the Assistant model gives is
+  graded by a judge model that is itself checked against answers a person
+  marked. The test suite fails when a result moves, and
+  `python -m evals compare` scores any embedding, chat or Assistant model on
+  the same set before you switch to it.
 
 ### Changed
 
+- **On OpenRouter, Ask answers with `z-ai/glm-5.3-flash` by default.** While
+  the background model is a preset (Budget, Best or the former Budget) and no
+  Assistant model is set, Ask now uses it: it was among the best cheap models
+  at Ask in the new evals, scoring 94% as graded by a stronger model and wrong
+  on one answer in a hundred, for about what Budget costs. A background model
+  you picked yourself still answers Ask too.
+- **The library's AI categories are invented by the Assistant model.** It is
+  one request per refresh over a sample of the whole library, and it must
+  keep to a format: name 8 to 15 categories and point to the sample videos in
+  each. The Budget background model ignored that and left half the library in
+  no category; the models that do well at Ask file over four videos in five.
+- **Videos that aren't downloaded start sooner.** Opening one no longer waits
+  behind the lookups Horde makes in the background, reads less from YouTube
+  first, and builds the stream from a few small requests instead of several
+  megabytes of them. A video looked up in the last 20 minutes (a card that
+  showed its quality, one you pointed at, one you opened before) starts
+  without asking YouTube again. Its comments, related videos and download
+  sizes load once it is playing. See
+  [ADR 0050](docs/adr/0050-streams-start-from-a-light-lookup.md).
+
+## [1.5.2] - 2026-12-09
+
+### Added
+
+- **A monitoring token for dashboards and Prometheus.** An administrator makes
+  it in Settings → System → Monitoring; Homepage, Grafana or Prometheus send it
+  as `Authorization: Bearer hrd_mon_...` to read the new
+  `GET /api/stats/summary` (library size, queue, live, watch time, AI and
+  system numbers, no titles or names), the full `/api/health` snapshot and
+  `/api/metrics`, and nothing else. It is shown once, stored as a hash, and can
+  be rotated or revoked. See [Monitoring](docs/ops/monitoring.md#token).
+- **More Prometheus metrics**: library channels, running time and bytes, videos
+  added, videos waiting in Review, held queue, downloads finished in the last
+  day and a `horde_downloads_finished_total` counter for failure-rate alerts,
+  followed and live channels, watch time, Ask's indexed videos, whether YouTube
+  is blocking Horde (paused, last failure, cookies, PO-token provider), process
+  memory, the network-filesystem warning, version, update available, uptime and
+  readiness. The stats summary carries the same YouTube, Review, memory and
+  storage numbers.
+- **A Server log page for the administrator.** Settings → System → Server log
+  shows what Horde logged, newest first: its own debug detail whatever
+  `HORDE_LOG_LEVEL` says, and one line per request with how long it took.
+  Filter it by level, text, request or job, follow new lines as they come, or
+  download the whole log as text for a bug report. The log is kept in
+  `DATA_DIR/logs` (about the last 50 MB) and survives restarts, so diagnosing
+  no longer needs `docker logs` on the host. Password reset codes stay on the
+  console only. See [Logging](docs/ops/logging.md#the-server-log-in-the-app).
+
+### Changed
+
+- **`/api/metrics` also accepts the monitoring token**, besides an
+  administrator's session.
 - **A live stream starts before its 1440p and 2160p qualities are found.** It
   opens at up to 1080p at once, about a second and a half sooner, and the
   taller qualities join the quality menu when YouTube has listed them. On Auto
@@ -44,8 +119,14 @@ All notable changes to Horde are documented here. The format follows
   1440p and 2160p formats no longer waits out the 1.25 s pause Horde keeps
   between YouTube lookups; it follows the stream's own lookup directly. A cold
   start measured on real broadcasts went from 5.5 to 7 seconds down to about 4.
+- yt-dlp 2026.12.6 and yt-dlp-ejs 0.9.0.
 
 ### Fixed
+
+- **Ask knows what day it is when it reads your data.** "What did I watch
+  yesterday?" and "what did I download last week?" were answered from dated
+  lists without today's date, and models said they could not tell which day
+  was yesterday.
 
 - **A live stream set to 1440p or 4K plays.** With a default quality above
   1080p (or on Auto with a fast connection, where the device decodes VP9 in
@@ -1862,7 +1943,8 @@ level. Detailed per-area entries are added by the maintainer at release time.
 - The committed `backend/static` build output and the empty root
   `package-lock.json`.
 
-[Unreleased]: https://github.com/jm-connell/horde/compare/v1.5.1...main
+[Unreleased]: https://github.com/jm-connell/horde/compare/v1.5.2...main
+[1.5.2]: https://github.com/jm-connell/horde/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/jm-connell/horde/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/jm-connell/horde/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/jm-connell/horde/compare/v1.4.1...v1.4.2

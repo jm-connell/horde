@@ -43,6 +43,7 @@ Horde is **one OS process**: a uvicorn server running one FastAPI app. There is 
 | `scanner-watchdog`, `scanner-poller` | Filesystem events plus a periodic walk of `DOWNLOADS_DIR` |
 | `metadata-sync` | Refresh stale source metadata and subscribed playlists |
 | `horde-ai-worker`, `horde-ai-timer` | Single-flight AI job runner and its scheduler |
+| `model-tests` | Compare models: writes a test set or tests models, one job at a time, as a child process (`python -m evals library`) |
 | `horde-channel-catalog` | One channel index at a time |
 | `autodownload-poller`, `subtitle-retry`, `stream-ai`, `job-metadata`, `channel-retention`, `codec-probe-backfill`, `nightly-backup` | The remaining loops |
 
@@ -56,7 +57,7 @@ Details per worker: [Background workers](../architecture/workers.md).
 2. Create the shutdown event and the registry; wrap SIGINT/SIGTERM so SSE streams end the moment the signal lands.
 3. Under `HORDE_E2E` the app seeds test data and **skips everything below**.
 4. Storage warning (network filesystem under `DATA_DIR`), `cleanup_orphans()`, load yt-dlp plugins, create the preview HTTP client.
-5. `_start_workers`: ffmpeg-children, POT probe, download queue, ffmpeg queue, reaper, then **recovery** (`download_queue.recover()` turns `downloading` into `queued`, orphaned device dirs and temp files are swept, `recover_ai_jobs()` turns `running` into `queued`, `recover_catalog_jobs()` turns `indexing` into `queued`), then sprites, scanner, metadata sync, AI, catalog, autodownload, subtitle retry, job metadata, codec probe backfill, nightly backup.
+5. `_start_workers`: ffmpeg-children, POT probe, download queue, ffmpeg queue, reaper, then **recovery** (`download_queue.recover()` turns `downloading` into `queued`, orphaned device dirs and temp files are swept, `recover_ai_jobs()` turns `running` into `queued`, `recover_catalog_jobs()` turns `indexing` into `queued`, `recover_model_tests()` marks a `running` model test failed), then sprites, scanner, metadata sync, AI, model tests, catalog, autodownload, subtitle retry, job metadata, codec probe backfill, nightly backup.
 
 Recovery runs before any job is dispatched, so a crash cannot strand work.
 
@@ -88,7 +89,7 @@ FastAPI router -> dependencies -> handler -> service -> Session -> response_mode
 errors anywhere -> install_error_handlers -> one JSON envelope
 ```
 
-- **Auth** resolves the caller from the `horde_session` cookie, else (only for GET/HEAD on stream, subtitle and thumbnail URLs) a signed `?mt=` token, else, when `HORDE_AUTH_DISABLED` is set, the proxy-vouched identity. Only the exact `PUBLIC_ROUTES` list is open; `/api`, `/docs`, `/redoc` and `/openapi.json` are protected. Reasoning: [ADR 0003](../adr/0003-auth-model.md), [ADR 0004](../adr/0004-csrf-header-policy.md).
+- **Auth** resolves the caller from the `horde_session` cookie, else (only for GET/HEAD on stream, subtitle and thumbnail URLs) a signed `?mt=` token, else, when `HORDE_AUTH_DISABLED` is set, the proxy-vouched identity. The read-only monitoring token (`Authorization: Bearer`) is not a user: it opens only GET on `MONITORING_ROUTES` ([ADR 0049](../adr/0049-monitoring-token.md)). Only the exact `PUBLIC_ROUTES` list is open; `/api`, `/docs`, `/redoc` and `/openapi.json` are protected. Reasoning: [ADR 0003](../adr/0003-auth-model.md), [ADR 0004](../adr/0004-csrf-header-policy.md).
 - **Authorisation** is per route: `Depends(require_admin)` for server-wide changes, `Depends(require_permission("..."))` for what a member needs a grant for, `Depends(current_user)` to read the caller. `tests/test_permissions.py` fails when a mutating route is not classified.
 - **Routers stay thin** (`app/api/`, one per area); logic lives in `app/services/`. New endpoints declare a `response_model` (`schemas.py`, `response_schemas.py`) or, for bytes and streams, a media type in `openapi_responses.py`.
 - **Errors** always have the shape `{detail, code, fields?, extra?, request_id?}` ([ADR 0005](../adr/0005-error-envelope-and-cursors.md)). An unexpected exception becomes a generic `500` carrying only the request id; the traceback goes to the log.

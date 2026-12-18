@@ -1,4 +1,4 @@
-# 0049: Backups are database snapshots; restore swaps at startup
+# 0057: Backups are database snapshots; restore swaps at startup
 
 Status: Accepted
 

@@ -77,10 +77,12 @@ Dependabot checks yt-dlp daily.
 
 `yt-dlp-ejs` holds the challenge-solver scripts yt-dlp runs in Deno (live 1440p
 and 2160p, made-for-kids videos). A yt-dlp release accepts only the scripts its `default` extra
-pins (`Requires-Dist: yt-dlp-ejs==…` on its PyPI page). The yt-dlp bump workflow
-changes only yt-dlp, and Dependabot proposes `yt-dlp-ejs` weekly, so after a
-yt-dlp release that moves the scripts, live streams stop at 1080p and
-made-for-kids videos fail until the `yt-dlp-ejs` pin catches up. Bump both together when you can.
+pins (`Requires-Dist: yt-dlp-ejs==…` on its PyPI page); with any other version
+live streams stop at 1080p and made-for-kids videos fail. The yt-dlp bump
+workflow therefore reads that pin from PyPI and sets `yt-dlp-ejs` to it in the
+same pull request. If a yt-dlp release pins none, the workflow keeps the
+current `yt-dlp-ejs` and warns; check it by hand. When you bump yt-dlp
+yourself, bump both together.
 
 ## Desktop app { #desktop-app }
 
@@ -111,8 +113,10 @@ Dependabot opens a weekly grouped minor and patch pull request for `/desktop`, a
 
 Two majors are held back on purpose:
 
-- **electron-builder stays on major 26.** Version 26 updates an unsigned Windows app by checking the SHA-512 in the release's update file. Version 27 refuses unsigned Windows updates by default and adds its own signature to the update file. Moving to it is a decision made together with signing ([ADR 0042](../adr/0042-desktop-apps.md)), so Dependabot ignores its major. Likewise ESLint stays on the frontend's major.
+- **electron-builder stays on major 26.** Version 26 updates an unsigned Windows app by checking the SHA-512 in the release's update file. Version 27 refuses unsigned Windows updates by default and adds its own signature to the update file. Moving to it is a decision made together with signing ([ADR 0042](../adr/0042-desktop-apps.md)), so Dependabot ignores its major. Likewise ESLint stays on the frontend's major, and TypeScript below 6.1 as there (see [Frontend](#frontend)).
 - The AppImage toolset in `desktop/electron-builder.yml` (`toolsets.appimage`) selects the static runtime, which is why the AppImage needs no FUSE. Keep it when bumping electron-builder.
+
+Major 26 keeps some of its own dependencies on lines whose advisories are fixed only in a later major: `tar` 7 (fixed in 8, a new API that `node-gyp` does not support yet, so even electron-builder 27 still brings `tar` 7), `glob` 7 and `minimatch` 9 and 10. Patch releases inside those lines still arrive through the lock file. The rest are dismissed in Dependabot, not overridden. These packages run only while the installers are built, never in the app. The archives `tar` would read are Electron and Node.js downloads checked against published checksums, and no caller uses the `glob` `ignore` option or `minimatch.escape()` that the other two advisories are about. Forcing a new major under electron-builder could change what it packages. Look at them again when moving to electron-builder 27.
 
 ## Frontend
 
@@ -125,15 +129,29 @@ npm audit --omit=dev --audit-level=high
 Node 24 or newer is required (`engines` in `package.json`); the image, CI and
 `.nvmrc` at the repo root use Node 26.
 
-`overrides` in `package.json` forces a patched version of a dependency that a
-package pins to a vulnerable range. Today it holds one: `minimatch` 11 for
-`@typescript-eslint/typescript-estree`, which still asks for 10.x
-([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249);
-lint-time only, nothing ships in the image). Remove it once a
-`typescript-eslint` release depends on `minimatch` 11.0.1 or newer, then run
-`npm install` and `npm audit`.
+`overrides` in `package.json` holds two entries:
+
+- `minimatch` 11 for `@typescript-eslint/typescript-estree`, a patched version
+  of a dependency it pins to a vulnerable range (10.x,
+  [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249);
+  lint-time only, nothing ships in the image). Remove it once a
+  `typescript-eslint` release depends on `minimatch` 11.0.1 or newer, then run
+  `npm install` and `npm audit`.
+- `typescript` for `openapi-typescript`, which still declares a `^5.x` peer
+  while the frontend is on TypeScript 6, so `npm ci` would fail with ERESOLVE.
+  The override hands it the project's own TypeScript. It only generates
+  `src/api/schema.d.ts` (`npm run gen:api`), and the gate fails if that file
+  changes, so a TypeScript that generated something different would show up
+  there; on 6.0 the output is identical. Remove it once an `openapi-typescript`
+  release accepts TypeScript 6.
 
 Dependabot is told to ignore major updates of `eslint` and `@eslint/js`:
 `eslint-plugin-jsx-a11y` 6.10.2 accepts ESLint 9 at most, so an ESLint 10 bump
 fails `npm ci`. Remove that `ignore` from `.github/dependabot.yml` once
 jsx-a11y supports ESLint 10, then bump `eslint` and `@eslint/js` together.
+
+TypeScript is held below 6.1 the same way, for the frontend and the desktop
+shell: `typescript-eslint` 8 accepts TypeScript `>=4.8.4 <6.1.0`, so a newer one
+fails `npm ci` with ERESOLVE. Remove both `typescript` entries from
+`.github/dependabot.yml` once a `typescript-eslint` release accepts it, then
+bump the two together.

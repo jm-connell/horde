@@ -151,6 +151,12 @@ function chatLog(page: Page) {
 }
 
 async function pauseAt(page: Page, sec: number) {
+  // The player starts the video itself when the file's details arrive, which
+  // undoes an earlier pause. The seek bar gets its length in that same step.
+  await expect(page.getByRole("slider", { name: "Seek" })).not.toHaveAttribute(
+    "aria-valuemax",
+    "0"
+  );
   await page
     .locator("video")
     .first()
@@ -307,6 +313,9 @@ test("theater: desktop fullscreen is video only, and chat returns after it", asy
   await openCedar(page);
   const chat = playerAside(page).getByRole("region", { name: "Live chat" });
   await expect(chat).toBeVisible();
+  // Paused, the controls stay up. Playing, they go when a click retried on a
+  // page still settling scrolls the player from under the pointer.
+  await pauseAt(page, 1);
   const box = (await page.locator("video").first().boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.getByRole("button", { name: "Fullscreen", exact: true }).click();

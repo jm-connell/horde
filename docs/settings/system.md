@@ -16,6 +16,10 @@ Where Horde sends messages (ntfy, Discord or a webhook) and which events each ta
 
 Administrators only. **Require two-step sign-in** (*Optional*, *Administrators*, *Everyone*) decides who must use a code from an authenticator app; see [Two-step sign-in](../ops/authentication.md#two-step-sign-in). Below it is a short **checklist**, computed by the server from what it can see: whether this page came over HTTPS, a proxy forwarding without `HORDE_TRUST_PROXY`, `HORDE_ALLOWED_HOSTS=*`, the two-step requirement, administrators without it, `HORDE_AUTH_DISABLED`, `HORDE_ALLOW_PRIVATE_URLS` and a waiting update. A tick is fine, a `!` is worth a look, and *How* opens the [internet exposure checklist](../ops/internet-exposure.md). It is guidance for exposing Horde, not a scanner. API: `GET /api/system/security-checklist`.
 
+## Monitoring
+
+Administrators only. A read-only token for dashboards such as Homepage, and for Prometheus: **Create token** shows it once (copy it then; Horde keeps only a hash), after which the section shows its first characters, when it was made and when it was last used. **Rotate** replaces it, **Revoke** deletes it. It reads the stats summary, the health snapshot and the metrics and nothing else. Setup examples are in [Monitoring](../ops/monitoring.md#token). API: `GET`, `POST`, `DELETE /api/system/monitoring-token`, `POST /api/system/monitoring-token/rotate`.
+
 ## Documentation
 
 When the wiki is bundled (`health.wiki_available`):
@@ -44,7 +48,7 @@ Health snapshot from `GET /api/health`:
 | Active downloads | Count + **paused** when the download queue is paused, and the reason while downloads wait for disk space |
 | AI queue | Depth (+ running / failed counts, blocked reason) from `workers` |
 | Video list queue | Depth (+ listing) from `workers` |
-| Last extract failure | Kind, the video or channel it targeted (a link, with the video's title and channel under it when Horde knows them) and the message, from `youtube.last_extract_failure` (when set). For a rate limit the message is replaced by a countdown to when Horde's paused YouTube work (comments, chat replay, captions, Recommended, live checks) resumes, then "Retrying now"; with nothing paused it says how long ago it happened. A bot check or PO token failure keeps its message and adds the countdown. Members see the kind and the countdown, not the video |
+| Last extract failure | Kind, the video or channel it targeted (a link, with the video's title and channel under it when Horde knows them) and the message, from `youtube.last_extract_failure` (when set). It is the last failure that says something about Horde reaching YouTube: a video's own state (a premiere or live stream not started yet, a removed or geo-blocked video, a members-only one) is not kept here, only logged at DEBUG; every failure that is kept is logged at INFO with the task that hit it (`YouTube lookup failed in feed-enrich (bot): ...`), so the server log says which job it was. Beside the kind, how long ago it happened ("12m ago", kept up to date while the page is open). For a rate limit the message is replaced by a countdown to when Horde's paused YouTube work (comments, chat replay, captions, Recommended, live checks) resumes, then "Retrying now". A bot check or PO token failure keeps its message and adds the countdown; other failures have no set retry, so they show no countdown. Members see the kind and the countdown, not the video |
 | Disk free | Free / total bytes on the media volume |
 
 See [Troubleshooting](../ops/troubleshooting.md) for `error_kind` values and restart recovery.

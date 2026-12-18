@@ -65,6 +65,13 @@ GATES: dict[tuple[str, str], str] = {
             ("GET", "/api/ai/jobs"),
             ("GET", "/api/system/update"),
             ("GET", "/api/system/security-checklist"),
+            # The read-only token for dashboards (and the numbers it reads,
+            # which an administrator may read too).
+            ("GET", "/api/system/monitoring-token"),
+            ("POST", "/api/system/monitoring-token"),
+            ("POST", "/api/system/monitoring-token/rotate"),
+            ("DELETE", "/api/system/monitoring-token"),
+            ("GET", "/api/stats/summary"),
             # The server log names users, addresses and every request.
             ("GET", "/api/system/logs"),
             ("GET", "/api/system/logs/download"),
@@ -74,6 +81,15 @@ GATES: dict[tuple[str, str], str] = {
             ("POST", "/api/ai/jobs/clear-failed"),
             ("POST", "/api/ai/jobs/{job_id}/retry"),
             ("POST", "/api/ai/jobs/{job_id}/cancel"),
+            # Model tests send the library's captions to the provider, at a cost.
+            ("GET", "/api/model-tests"),
+            ("GET", "/api/model-tests/test-set"),
+            ("POST", "/api/model-tests/test-set"),
+            ("POST", "/api/model-tests/estimate"),
+            ("POST", "/api/model-tests/runs"),
+            ("GET", "/api/model-tests/runs/{run_id}"),
+            ("POST", "/api/model-tests/runs/{run_id}/cancel"),
+            ("DELETE", "/api/model-tests/runs/{run_id}"),
             # Library-wide codec totals: only the compatibility settings read them.
             ("GET", "/api/compat/summary"),
             ("POST", "/api/compat/backfill"),

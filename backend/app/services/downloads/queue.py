@@ -43,6 +43,33 @@ REAPER_INTERVAL_SECONDS = 60.0
 HOLD_RECHECK_SECONDS = 30.0
 
 
+class OutcomeCounts:
+    """Download jobs that ended since the process started, by outcome.
+
+    Counters for ``/api/metrics`` (Prometheus takes ``rate()`` of them); the job
+    rows themselves come and go as finished jobs are dismissed.
+    """
+
+    OUTCOMES = (JobStatus.completed, JobStatus.error)
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._counts = dict.fromkeys(self.OUTCOMES, 0)
+
+    def record(self, status: JobStatus) -> None:
+        with self._lock:
+            if status in self._counts:
+                self._counts[status] += 1
+
+    def snapshot(self) -> dict[JobStatus, int]:
+        with self._lock:
+            return dict(self._counts)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._counts = dict.fromkeys(self.OUTCOMES, 0)
+
+
 class DownloadQueue:
     """FIFO download scheduler with global pause and bounded concurrency."""
 
@@ -70,6 +97,8 @@ class DownloadQueue:
         self._space_holds: dict[int, Hold] = {}
         #: Expected size of a job, once its metadata showed it is too big to start.
         self._size_hints: dict[int, int] = {}
+        #: Jobs that ended completed or failed since start (``dbwrite.update_job``).
+        self.outcomes = OutcomeCounts()
 
     # -- ManagedWorker protocol (registered by lifespan) -----------------------
 
@@ -326,6 +355,7 @@ class DownloadQueue:
             self._cancel_events.clear()
         self.space.invalidate()
         self.space.clear_disk_full()
+        self.outcomes.clear()
         progress_store.clear()
 
     def queued_count(self) -> int:

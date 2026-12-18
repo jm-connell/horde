@@ -15,6 +15,8 @@ Library playback uses local files (progressive). Stream preview uses adaptive **
 
 Rest the mouse on a video that isn't downloaded (a feed card, a related video, a playlist entry) for a moment, or tab to it with the keyboard, and Horde starts loading it: its details and its stream are ready by the time you click, so it plays sooner. Cards the mouse only passes over on the way are left alone, and a video you click goes ahead of any of these still waiting their turn. It loads one video at a time, the one you last pointed at, and the same video at most once every 3 minutes. Phones and tablets don't do this, because touching a card also starts a scroll.
 
+A video Horde has looked up in the last 20 minutes (a card that showed its quality badge, one you pointed at, one you already opened) starts without asking YouTube again, on any device.
+
 ## Resume position
 
 Your playback position belongs to your account, not to the device: it is
@@ -56,13 +58,17 @@ A past livestream from YouTube shows its chat replay, in step with the video: me
 
 Comments stay under the description. How chat is read: [ADR 0036](../adr/0036-chat-replay-read-around-the-position.md).
 
+## Viewer count
+
+Under the player, a broadcast that is live right now shows how many are watching it, refreshed every 15 seconds (the digits roll to each new count); live cards show it on their thumbnail. How it is read: [Live streams](../design/live-streams.md#viewer-counts).
+
 ## Live chat
 
 A YouTube broadcast that is live right now shows its live chat in the same places, with the same **Hide** and reading back. It follows where you are: at the live edge you see the newest messages; scrub back and you see what was said at the moment you are watching. Horde collects a broadcast's chat while anyone watches it (one read of YouTube every few seconds, shared by everyone watching) and keeps it in memory only. When you first open a broadcast it starts with roughly the last 75 messages, so going back further than Horde has seen shows a note instead: *Chat from before HH:MM isn't available.* Messages deleted on YouTube disappear. When the broadcast ends the chat already collected stays while you keep watching; once YouTube has finished the recording, the past stream gets [chat replay](#live-chat-replay). How it works: [ADR 0037](../adr/0037-live-chat-follows-the-viewer.md).
 
 ## Related videos
 
-When enabled in [Settings → Playback](../settings/playback.md), the watch page shows a **related videos** sidebar (library recommendations / neighbors). In theater mode the list starts in the column to the right of the comments (under the chapters, when there are any) and, past the end of the comments, continues across the full width. Related suggestions improve when AI embeddings are available ([AI features](ai-features.md)): they rank by how similar the videos are as a whole (title, description, tags, then captions), favour the same channel and shared distinctive tags, and push down videos you have already watched.
+When enabled in [Settings → Playback](../settings/playback.md), the watch page shows a **related videos** sidebar (library recommendations / neighbors). In theater mode the list is a grid of four cards to a row: it starts in the last column, to the right of the comments, and, past the end of the comments, continues across the full width with cards of the same size. Related suggestions improve when AI embeddings are available ([AI features](ai-features.md)): they rank by how similar the videos are as a whole (title, description, tags, then captions), favour the same channel and shared distinctive tags, and push down videos you have already watched.
 
 When the channel's [next part](#autoplay-the-next-part) of the series is known, it leads the related list (on a library video only when it is downloaded). On a **stream preview** the related list also includes videos from channels you have indexed that are not downloaded yet; each downloaded one is marked **Downloaded** and opens the library copy, the others open as streams. On a **live** stream, the channel's other broadcasts that are live right now come first, marked **Live now**, so switching between a tournament's A and B streams is one click (read from the channel's Streams tab, cached for a few minutes). A stream also gets the Summary section and AI chapters, and Ask answers questions about it; see [AI features](ai-features.md#streamed-videos).
 

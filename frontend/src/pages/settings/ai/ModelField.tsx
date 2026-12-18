@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import ThemedSelect from "../../../components/ThemedSelect";
 import HelpTip from "../../../components/HelpTip";
 import type { OpenRouterModel } from "../../../types";
@@ -18,6 +18,7 @@ export default function ModelField({
   placeholder,
   onSave,
   emptyOption,
+  badges,
 }: {
   label: string;
   tip: string;
@@ -28,6 +29,8 @@ export default function ModelField({
   onSave: (value: string) => void;
   /** Offered first in the list for an empty value (e.g. "Same as …"). */
   emptyOption?: string;
+  /** Shown after the label (e.g. "In use"). */
+  badges?: ReactNode;
 }) {
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -39,6 +42,7 @@ export default function ModelField({
       <span className="flex items-center gap-1.5 text-sm font-medium text-gray-200">
         {label}
         <HelpTip text={tip} />
+        {badges}
       </span>
       {listed ? (
         <ThemedSelect
