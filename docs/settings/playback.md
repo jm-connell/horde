@@ -16,7 +16,7 @@ Controls under **Settings → Playback** (`?tab=playback`). All of these keys sy
 
 ### Ambient light
 
-Off by default. In theater mode, **Ambient light** lights the page above and below the player with the colors of the picture, like a screen lighting a dark room: every second and a half while the video plays (and right after a seek), Horde takes a tiny 16 × 9 copy of the current frame and shows it stretched and heavily blurred behind the player, each new light fading in over the last. Paused, the last light stays. It costs next to nothing: nothing happens on every video frame.
+Off by default. In theater mode, **Ambient light** lights the page below the player with the colors of the picture, like a screen lighting a dark room: every second and a half while the video plays (and right after a seek), Horde takes a tiny 16 × 9 copy of the current frame and shows it stretched and heavily blurred behind the player, each new light fading in over the last. The light is dimmed enough that the title and the other text under the player stay readable even when the picture is white. Paused, the last light stays. It costs next to nothing: nothing happens on every video frame.
 
 It stays off where it would not help: on a phone or a narrow window (theater is a computer layout), on a light theme or custom colors with a light background, when the browser passes on the *Reduce transparency* accessibility setting, while the video plays picture-in-picture, and while the tab is in the background. If a browser refuses to copy frames of a streamed video, the light stays dark for that video.
 

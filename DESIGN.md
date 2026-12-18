@@ -210,7 +210,9 @@ screens and below it on narrow ones. Spacing is a 4px rhythm, mostly 8px
 Theater mode widens the player to the viewport. With **Ambient light** on
 (Settings → Playback, off by default) the picture lights the room: a 16×9
 copy of the current frame, stretched full bleed from the top of the player
-to 64px below it, blurred 56px and at 50% opacity, sits behind the page
+to 64px below it, blurred 56px, dimmed to 40% brightness and at 50% opacity
+(so even a white frame leaves muted text under the player at 3:1 and body
+text at 4.5:1), sits behind the page
 (`-z-10` in the page shell, so text and panels stay over it; `AmbientLight`).
 It is the one glow allowed, because it is the content's own light, not
 decoration. It follows a playing video every 1.5s and after a seek, each new

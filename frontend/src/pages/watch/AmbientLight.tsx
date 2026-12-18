@@ -1,6 +1,10 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { isLightInk } from "./ambientLight";
+import {
+  AMBIENT_BRIGHTNESS,
+  AMBIENT_OPACITY,
+  isLightInk,
+} from "./ambientLight";
 
 /** The frame is sampled this small: enough for its colors, nothing more. */
 const SAMPLE_W = 16;
@@ -143,8 +147,15 @@ export default function AmbientLight({
       // opaque player covers the rest); behind everything else on the page,
       // so text and panels sit over it. One blur for both canvases, clipped
       // at the top (clip-path applies after the filter) so none of it
-      // spreads under the top bar.
-      className="pointer-events-none absolute top-0 -bottom-16 left-1/2 -z-10 w-[calc(100vw-var(--horde-chat-dock,0px))] -translate-x-1/2 opacity-0 blur-[56px] [clip-path:inset(0_0_-200px_0)] transition-opacity duration-700 data-lit:opacity-50"
+      // spreads under the top bar. Dimmed before it is laid over the page,
+      // so text under the player keeps its contrast over a bright frame.
+      className="pointer-events-none absolute top-0 -bottom-16 left-1/2 -z-10 w-[calc(100vw-var(--horde-chat-dock,0px))] -translate-x-1/2 opacity-0 [clip-path:inset(0_0_-200px_0)] transition-opacity duration-700 data-lit:opacity-(--ambient-opacity)"
+      style={
+        {
+          "--ambient-opacity": AMBIENT_OPACITY,
+          filter: `blur(56px) brightness(${AMBIENT_BRIGHTNESS})`,
+        } as CSSProperties
+      }
     >
       {[0, 1].map((i) => (
         <canvas
