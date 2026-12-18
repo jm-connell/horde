@@ -56,8 +56,10 @@ def stage(
 
 
 def restart(b: context.AppContext) -> None:
-    """What the next start does with a staged restore."""
+    """What the next start does with a staged restore (``lifespan`` makes the
+    data folders before it applies one)."""
     with active(b):
+        b.paths.ensure()
         apply_pending(b.paths)
         b.engine.dispose()
         migrate(b.engine)

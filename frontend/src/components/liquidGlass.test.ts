@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { refractionMap, rimBend } from "./liquidGlass";
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { contrastRatio, type Rgb } from "../utils/contrast";
+import { canRefract, refractionMap, rimBend } from "./liquidGlass";
 
 /** [R, G, A] of the map pixel at (x, y). */
 function at(map: Uint8ClampedArray, width: number, x: number, y: number) {
@@ -47,6 +49,21 @@ describe("refractionMap", () => {
   });
 });
 
+describe("refractionMap of a box wider and taller than its rim", () => {
+  // 100 x 100, radius 10, rim 10: the middle is skipped, row by row.
+  const map = refractionMap(100, 100, 10, 10);
+
+  it("bends both sides of a middle row and leaves its middle alone", () => {
+    const [leftR] = at(map, 100, 0, 50);
+    const [rightR] = at(map, 100, 99, 50);
+    expect(leftR).toBeGreaterThan(128);
+    expect(rightR).toBeLessThan(128);
+    expect(at(map, 100, 50, 50)).toEqual([128, 128, 255]);
+    expect(at(map, 100, 11, 50)).toEqual([128, 128, 255]);
+    expect(at(map, 100, 88, 50)).toEqual([128, 128, 255]);
+  });
+});
+
 describe("refractionMap on some edges", () => {
   // A 100 x 40 bar along the top of the screen bends only at its bottom.
   const map = refractionMap(100, 40, 0, 10, ["bottom"]);
@@ -57,5 +74,118 @@ describe("refractionMap on some edges", () => {
     expect(at(map, 100, 50, 0)).toEqual([128, 128, 255]);
     expect(at(map, 100, 0, 20)).toEqual([128, 128, 255]);
     expect(at(map, 100, 99, 20)).toEqual([128, 128, 255]);
+  });
+});
+
+describe("canRefract", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const browser = (userAgent: string, uaData = false, svgBackdrop = true) => {
+    vi.stubGlobal(
+      "navigator",
+      uaData ? { userAgent, userAgentData: {} } : { userAgent }
+    );
+    vi.stubGlobal("CSS", { supports: () => svgBackdrop });
+  };
+  const chrome =
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36";
+
+  it("bends in Chromium, also over plain HTTP, which has no userAgentData", () => {
+    browser(chrome);
+    expect(canRefract()).toBe(true);
+    browser(chrome, true);
+    expect(canRefract()).toBe(true);
+    browser(`${chrome} Edg/146.0.0.0`);
+    expect(canRefract()).toBe(true);
+  });
+
+  it("frosts in Safari, every iPhone browser and Firefox", () => {
+    browser(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+    );
+    expect(canRefract()).toBe(false);
+    browser(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/146.0.0.0 Mobile/15E148 Safari/604.1"
+    );
+    expect(canRefract()).toBe(false);
+    browser(
+      "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0"
+    );
+    expect(canRefract()).toBe(false);
+  });
+
+  it("frosts where a backdrop-filter cannot hold an SVG filter", () => {
+    browser(chrome, true, false);
+    expect(canRefract()).toBe(false);
+  });
+});
+
+describe("glass contrast", () => {
+  const css = readFileSync(new URL("../index.css", import.meta.url), "utf8");
+  /** The alpha of `rgb(var(--ink-900) / a)` in the first rule for `selector`. */
+  const tint = (selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    const rule = css.slice(at, css.indexOf("}", at));
+    return Number(/rgb\(var\(--ink-900\) \/ ([\d.]+)\)/.exec(rule)![1]);
+  };
+  /** The white sheen at the top of the glass (strongest there). */
+  const sheen = () => {
+    const at = css.indexOf(".liquid-glass {");
+    const rule = css.slice(at, css.indexOf("}", at));
+    return Number(
+      /rgb\(255 255 255 \/ ([\d.]+)\),\s*rgb\(255 255 255 \/ 0\)/.exec(rule)![1]
+    );
+  };
+  /** Every built-in theme's `--ink-900`, by name. */
+  const themes = [
+    ...css.matchAll(/(?:\[data-theme="(\w+)"\]|:root) \{([^}]*)\}/g),
+  ]
+    .map(([, name, body]) => {
+      const m = /--ink-900:\s*(\d+) (\d+) (\d+);/.exec(body);
+      return m
+        ? ([name ?? "default", m.slice(1).map(Number) as Rgb] as const)
+        : null;
+    })
+    .filter((t) => t !== null);
+  const over = (top: Rgb, alpha: number, under: Rgb) =>
+    top.map((c, i) => c * alpha + under[i] * (1 - alpha)) as Rgb;
+  const white: Rgb = [255, 255, 255];
+  const black: Rgb = [0, 0, 0];
+  /** The worst contrast of `text` on this glass over a white or black page. */
+  const worst = (ink: Rgb, alpha: number, text: Rgb) =>
+    Math.min(
+      ...[white, black].map((page) =>
+        contrastRatio(text, over(white, sheen(), over(ink, alpha, page)))
+      )
+    );
+  // gray-300 on dark themes; the light themes remap it to near black.
+  const textOn = (ink: Rgb): Rgb =>
+    contrastRatio(ink, black) > contrastRatio(ink, white)
+      ? [26, 26, 26]
+      : [209, 213, 219];
+  // Nord's mid-tone surfaces are lighter than glass this clear allows.
+  const checked = themes.filter(([name]) => name !== "nord");
+
+  it("covers the themes", () => {
+    expect(checked.map(([name]) => name)).toEqual(
+      expect.arrayContaining(["default", "oled", "light"])
+    );
+  });
+
+  it("keeps text on the legible glass at 4.5:1 over any backdrop", () => {
+    for (const [name, ink] of checked) {
+      expect(
+        worst(ink, tint(".liquid-glass-legible"), textOn(ink)),
+        name
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps the tab bar's icons on the clear glass at 3:1", () => {
+    for (const [name, ink] of checked) {
+      expect(
+        worst(ink, tint(".liquid-glass"), textOn(ink)),
+        name
+      ).toBeGreaterThanOrEqual(3);
+    }
   });
 });

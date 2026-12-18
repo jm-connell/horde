@@ -250,6 +250,22 @@ def test_summary_reports_a_backup_and_a_held_queue(client, init_db, app, monkeyp
     assert body["downloads"]["held_code"] == "library_full"
 
 
+def test_summary_treats_a_backup_folder_it_cannot_read_as_no_backup(
+    client, monkeypatch
+):
+    from app.services.backup import schedule
+
+    def unreadable(_paths):
+        raise PermissionError(13, "Permission denied", "/nas/backups")
+
+    monkeypatch.setattr(schedule, "newest_archive", unreadable)
+
+    resp = client.get(URL)
+
+    assert resp.status_code == 200
+    assert resp.json()["system"]["last_backup_age_seconds"] is None
+
+
 def test_summary_is_for_administrators_and_the_token(member_client, anon_client):
     assert member_client.get(URL).status_code == 403
     assert anon_client.get(URL).status_code == 401

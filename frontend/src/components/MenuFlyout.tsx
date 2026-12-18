@@ -83,7 +83,7 @@ export function MenuFlyout({
       <Collapse
         open={expanded}
         durationClass="duration-150"
-        className="motion-reduce:transition-none"
+        className="ui-glass-collapse motion-reduce:transition-none"
       >
         <div
           ref={surfaceRef}
@@ -92,7 +92,7 @@ export function MenuFlyout({
           aria-orientation={
             menu && menu.kind !== "popup" ? "vertical" : undefined
           }
-          className={`ui-glass-host relative w-full overflow-hidden ${UI_MENU_SURFACE}`}
+          className={`ui-glass-host ui-glass-fade relative w-full overflow-hidden ${UI_MENU_SURFACE}`}
         >
           <LiquidGlass legible />
           {children}

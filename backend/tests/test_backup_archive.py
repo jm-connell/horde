@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import sqlite3
 import threading
@@ -22,6 +23,7 @@ from app.services.backup.archive import (
     write_archive,
     write_media_member,
 )
+from app.services.backup.crypto import EncryptionInfo, decrypt_to
 
 _SUBS = '[{"lang":"en","path":"A/2024/T [abcdefghijk].en.vtt","auto":false}]'
 
@@ -75,6 +77,50 @@ def test_data_only_backup_holds_the_database_settings_key_and_uploads(
     db_copy.write_bytes(zf.read("horde.db"))
     with sqlite3.connect(db_copy) as conn:
         assert conn.execute("SELECT COUNT(*) FROM videos").fetchone() == (1,)
+
+
+def _settings_in(raw: bytes, passphrase: str | None) -> dict:
+    zf = zipfile.ZipFile(io.BytesIO(raw))
+    if passphrase is None:
+        return json.loads(zf.read("app_settings.json"))
+    manifest = Manifest.from_json(zf.read("manifest.json"))
+    assert manifest.encryption is not None
+    inner = io.BytesIO()
+    with zf.open("data.enc") as src:
+        decrypt_to(
+            src, inner, passphrase, EncryptionInfo.from_dict(manifest.encryption)
+        )
+    return json.loads(zipfile.ZipFile(inner).read("app_settings.json"))
+
+
+@pytest.mark.parametrize(
+    ("passphrase", "kept"), [(None, False), ("other", False), ("nas-pass", True)]
+)
+def test_the_scheduled_passphrase_goes_only_into_a_backup_sealed_with_it(
+    init_db, passphrase, kept
+):
+    """Whoever can read a backup must not learn the scheduled backups'
+    passphrase from it. One sealed with that passphrase keeps it (it tells its
+    reader nothing new), so restoring a scheduled backup keeps encrypting."""
+    settings = {
+        "openrouter_api_key": "sk-or-1",
+        "backup": {"dir": "/nas", "passphrase": "nas-pass"},
+    }
+    (init_db["data"] / "app_settings.json").write_text(json.dumps(settings))
+    out = io.BytesIO()
+    write_archive(
+        out,
+        engine=init_db["engine"],
+        paths=init_db["ctx"].paths,
+        mode="none",
+        passphrase=passphrase,
+    )
+
+    archived = _settings_in(out.getvalue(), passphrase)
+
+    assert archived["openrouter_api_key"] == "sk-or-1"
+    assert archived["backup"]["dir"] == "/nas"
+    assert ("passphrase" in archived["backup"]) is kept
 
 
 def test_unrecoverable_mode_includes_only_videos_without_a_source(init_db, add_video):

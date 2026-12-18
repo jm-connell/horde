@@ -54,19 +54,26 @@ export function refractionMap(
   const far = (edge: GlassEdge, d: number) =>
     edges.includes(edge) ? d : Infinity;
 
+  for (let i = 0; i < out.length; i += 4) {
+    out[i] = NEUTRAL;
+    out[i + 1] = NEUTRAL;
+    out[i + 2] = NEUTRAL;
+    out[i + 3] = 255;
+  }
+  // Only a band along the sides (the rim, or the corner arcs where they are
+  // wider) can bend; the middle stays neutral and is skipped.
+  const band = Math.ceil(Math.max(rim, r));
   for (let y = 0; y < height; y++) {
     const py = y + 0.5 - halfH;
     const ay = Math.abs(py);
     const top = far("top", y + 0.5);
     const bottom = far("bottom", height - y - 0.5);
+    const middleRow = y >= band && y < height - band;
     for (let x = 0; x < width; x++) {
+      if (middleRow && x === band) x = Math.max(band, width - band);
       const px = x + 0.5 - halfW;
       const ax = Math.abs(px);
       const i = (y * width + x) * 4;
-      out[i] = NEUTRAL;
-      out[i + 1] = NEUTRAL;
-      out[i + 2] = NEUTRAL;
-      out[i + 3] = 255;
       // Depth inside the box and the direction toward the centre (+1
       // right/down), from the nearest bending side.
       let depth: number;
@@ -99,12 +106,15 @@ export function refractionMap(
 
 /**
  * Whether this browser bends the backdrop through an SVG filter. Only Blink
- * does, and only Blink has `navigator.userAgentData` (iOS browsers are all
- * WebKit, whatever their name).
+ * does. Blink names itself `Chrome/` in its user agent (Edge, Opera, Samsung
+ * Internet and Electron too) and has `navigator.userAgentData`, but only on
+ * HTTPS or localhost: Horde is often opened over plain HTTP on the LAN, so the
+ * user agent counts too. iOS browsers are all WebKit whatever their name
+ * (Chrome there says `CriOS/`), and WebKit parses the CSS without applying it.
  */
 export function canRefract(): boolean {
   return (
-    "userAgentData" in navigator &&
+    ("userAgentData" in navigator || /\bChrome\//.test(navigator.userAgent)) &&
     typeof CSS !== "undefined" &&
     CSS.supports("backdrop-filter", "url(#a)")
   );

@@ -5,7 +5,7 @@ A Horde backup is one `.zip` file holding everything needed to set up another Ho
 Everything here is in **Settings → System → Backup** (administrators only).
 
 !!! warning "Treat a backup like a password"
-    A backup holds every account's password hash and two-factor secret, the key that signs media links, and the API keys in the settings. Keep it somewhere private, or protect it with a [passphrase](#passphrase).
+    A backup holds every account's password hash and two-factor secret, the key that signs media links, and the API keys in the settings. Keep it somewhere private, or protect it with a [passphrase](#passphrase). Horde writes scheduled backups readable by its own user only, where the folder allows it (a network share may not).
 
 !!! warning "In-app reset is not a volume wipe"
     **Settings → System → Reset Horde** restores `app_settings.json` to defaults and re-runs the setup wizard. With **Erase all media**, it deletes library files *inside* the mounted downloads directory and related DB rows. It does **not** change Compose host paths, cookie files, or env API keys. To throw away an entire dataset, snapshot/delete the host `DATA_PATH` and `DOWNLOADS_PATH` volumes instead.
@@ -16,7 +16,7 @@ Everything here is in **Settings → System → Backup** (administrators only).
 |-----------------|------------------------------|
 | The database (`horde.db`: accounts, library, playlists, subscriptions, history, notes, tags, AI data), copied consistently while Horde runs | Video files, each with its subtitle files |
 | `app_settings.json` and `secret_key` | |
-| Thumbnails, profile pictures, uploaded fonts and backgrounds | |
+| Thumbnails, profile pictures, uploaded fonts and backgrounds, and the test set and reports of [Compare models](../settings/ai.md) | |
 
 Left out because Horde makes them again: seek-preview sprites, H.264 copies, the channel feed cache, the server log, update files and the trash.
 
@@ -41,10 +41,10 @@ The file is named `horde-backup-YYYYMMDD-HHMMSS.zip`, with `-videos` or `-all-vi
 | Setting | Meaning |
 |---------|---------|
 | **Back up automatically** | On or off. |
-| **Folder** | Where backups go: a local folder, another disk, or a network share mounted into the container (Horde does not mount shares itself). Horde checks it can write there before saving. A folder inside Horde's data folder works, but the page suggests another disk: a disk failure would take both. |
+| **Folder** | Where backups go: a local folder, another disk, or a network share mounted into the container (Horde does not mount shares itself). Horde checks it can write there before saving. Inside Horde's data folder only its `backups` folder (the default) or a folder in it is allowed, and the page suggests another disk: a disk failure would take both. |
 | **How often** | **Daily**, or **Weekly**: 7 days after the last backup that worked. |
 | **At (server time)** | The hour after which a due backup runs. If Horde was off then, it runs once it is back. |
-| **Backups to keep** | Older backups in the folder are deleted after each one that works. |
+| **Backups to keep** | Older backups in the folder are deleted after each one that works, except one a restore is still copying video files back from. |
 | **Videos** | The same three choices as a download. |
 | **Protect with a passphrase** | See [Passphrase](#passphrase). |
 
@@ -52,7 +52,7 @@ The file is named `horde-backup-YYYYMMDD-HHMMSS.zip`, with `-videos` or `-all-vi
 
 Until an administrator saves this section, its defaults come from `HORDE_BACKUP_ENABLED`, `HORDE_BACKUP_HOUR` and `HORDE_BACKUP_KEEP` ([Environment variables](environment.md)): daily at 4:00, keeping 7, in `DATA_DIR/backups`, without videos.
 
-**Video files in scheduled backups.** Copying the whole library into every backup would rewrite it every day. Instead, a scheduled backup with videos keeps the files in a `media/` folder beside the backups and copies only files that are new or changed since the last run. Each backup's manifest lists the files it needs; a file in `media/` is deleted only when no kept backup lists it, so restoring any kept backup finds its files. Keep the `media/` folder with the backups when you move them. Horde marks the `media/` folder it makes (`.horde-backup-mirror`) and only ever writes to or deletes from that one: it refuses a backup folder whose `media/` folder already holds other files, or holds the library or Horde's data folder, and checks the folder again before each run.
+**Video files in scheduled backups.** Copying the whole library into every backup would rewrite it every day. Instead, a scheduled backup with videos keeps the files in a `media/` folder beside the backups and copies only files that are new or changed since the last run. Each backup's manifest lists the files it needs; a file in `media/` is deleted only when no kept backup lists it, a restore is not still copying it back, and it is not the file of a video shown "Not on disk" (which may be its only copy), so restoring any kept backup finds its files. Keep the `media/` folder with the backups when you move them. Horde marks the `media/` folder it makes (`.horde-backup-mirror`) and only ever writes to or deletes from that one: it refuses a backup folder whose `media/` folder already holds other files, or holds the library or Horde's data folder, and checks the folder again before each run.
 
 ??? note "The old nightly database copies"
     Before this, Horde copied only the database each night, to `DATA_DIR/backups/horde-nightly-YYYYMMDD.db`. Scheduled backups replace that copy. Old `horde-nightly-*.db` files are no longer deleted by Horde, and you can delete them yourself.
@@ -66,7 +66,7 @@ A passphrase is off by default. With one, the database, settings, secret key and
 - `manifest.json`, so a backup can be previewed and scheduled backups pruned without the passphrase. It holds dates, versions, counts and the list of video files, and nothing secret.
 - The video files. They hold no secrets, and encrypting them would make every backup with videos slow.
 
-You type the passphrase twice when you set it. **Without it the backup can't be restored, and Horde can't recover it.** A scheduled-backup passphrase is saved in `app_settings.json` like the API keys: it protects the copies written outside the data folder, not the data folder itself. It is never shown again in Settings or returned by the API; to change it, choose **Change it**.
+You type the passphrase twice when you set it. **Without it the backup can't be restored, and Horde can't recover it.** A scheduled-backup passphrase is saved in `app_settings.json` like the API keys: it protects the copies written outside the data folder, not the data folder itself. It is never shown again in Settings or returned by the API; to change it, choose **Change it**. A backup carries it only when the backup is encrypted with that same passphrase (a scheduled one): any other backup leaves it out, so whoever reads that backup can't open the scheduled ones. After restoring such a backup, automatic backups have no passphrase until you set it again.
 
 ## Restore a backup { #restore }
 
@@ -80,12 +80,14 @@ A restore **replaces everything** on this Horde with the backup. It cannot merge
 2. **Check the preview.** Horde reads the backup and checks it before anything changes: when it was made and by which version, how many videos, accounts and playlists, which videos it carries and, for a backup in a folder, how many of them are in the `media/` folder beside it. A damaged or unsafe file is refused here. A backup from a newer Horde is refused with the version to update to first; one from an older Horde is upgraded as it is restored.
 3. **Restore.** In Settings, type `RESTORE` to confirm. Horde stops and starts again (Docker's restart policy and the desktop app do this; if you run `uvicorn` by hand, start it again yourself). The page waits and reloads when Horde is back.
 
-While starting, Horde moves the current data aside into `DATA_DIR/restore/previous/`, puts the backup's data in place, and upgrades its database if it came from an older version. If that fails, the previous data goes back, Horde starts as it was, and the error is shown in Settings. The previous data is deleted 7 days after a restore that worked.
+While starting, Horde moves the current data aside into `DATA_DIR/restore/previous/`, puts the backup's data in place, and upgrades its database if it came from an older version. If that fails, the previous data goes back, Horde starts as it was, and the error is shown in Settings. The previous data is deleted 7 days after a restore that worked, and never while a restore is still unfinished.
 
 ### After a restore
 
 - **Everyone signs in again** with their old password: sessions are not restored.
+- **The monitoring token and unused invite links are not restored**: either may have been revoked since the backup was made. Make a new [token](monitoring.md#token) or new invites after a restore.
 - **Unfinished downloads are dropped**, so nothing downloads until you say so. Finished download history stays.
+- **Model tests that were queued or running are stopped** (Compare models shows them as stopped by a restore), so none spends money on its own.
 - **Videos whose file isn't on this server are listed as "Not on disk"** ([Library](../guides/library.md#not-on-disk)): they keep their title, thumbnail, notes, tags, watch history, playlist places and AI data.
 - **Video files in the backup are copied back** in the background (Settings shows the progress, as does **Background activity**). Each video turns ready as its file lands. Restore with a backup's `media/` folder unavailable and the copy waits: make it available and restart Horde.
 - **The next time an administrator opens Horde**, a **Restore finished** dialog says what came back and how many videos can be downloaded again, and offers **Queue all**. It waits until the video files from the backup are copied back.

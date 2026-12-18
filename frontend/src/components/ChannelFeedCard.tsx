@@ -349,7 +349,7 @@ export default function ChannelFeedCard({
   const previewSrc =
     inLibrary && libraryVideoId != null ? streamUrl(libraryVideoId) : null;
   const warmup = useStreamWarmup();
-  const morphToWatch = useWatchMorph();
+  const morph = useWatchMorph();
   const { ref: previewRef, active: previewActive } = useCardPreview({
     enabled: Boolean(previewSrc),
     blocked: libraryVideoId != null && current?.id === libraryVideoId,
@@ -621,12 +621,14 @@ export default function ChannelFeedCard({
         <Link
           to={href}
           className="block h-full"
+          onPointerDown={morph.onPointerDown}
+          onPointerCancel={morph.onPointerCancel}
           onClick={(e) => {
             if (libraryVideoId != null) {
               const resumeAt = previewResumeFor(libraryVideoId);
               if (resumeAt != null) setWatchResume(libraryVideoId, resumeAt);
             }
-            morphToWatch(e);
+            morph.onClick(e);
           }}
         >
           {cardInner}

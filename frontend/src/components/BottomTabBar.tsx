@@ -244,12 +244,16 @@ export default function BottomTabBar() {
             nav, so it slides away with the bar; a sibling behind the island,
             never its ancestor (DESIGN.md "No-Nested-Glass Rule"), so the
             island's own blur still sees the page; z-0 keeps its layers under
-            the island. Two layers, as many as a phone should composite. */}
-        <ProgressiveBlur
-          height="calc(100% + 12px)"
-          blurLevels={[3, 12]}
-          className="z-0 [@media(prefers-reduced-transparency:reduce)]:hidden"
-        />
+            the island. Two layers, as many as a phone should composite. None
+            at all while panels are opaque (glass ignores that setting), so it
+            costs nothing then. */}
+        {(settings.translucentPanelStrength > 0 || settings.liquidGlass) && (
+          <ProgressiveBlur
+            height="calc(100% + 12px)"
+            blurLevels={[3, 12]}
+            className="z-0 [@media(prefers-reduced-transparency:reduce)]:hidden"
+          />
+        )}
         <div
           className={`ui-panel ui-glass-host relative flex max-w-[calc(100vw-1.5rem)] items-center gap-1 rounded-full border border-ink-700/70 bg-ink-900/95 p-1.5 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur-md ${
             typing ? "" : "pointer-events-auto"
