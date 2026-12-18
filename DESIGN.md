@@ -245,7 +245,8 @@ lower it is, as under iOS's bars: a band from 12px above the bar to the
 bottom of the screen, two `backdrop-filter` layers (3px, then 12px) masked
 into steps (`ProgressiveBlur`, adapted from Magic UI). The band is the
 island's sibling, never its ancestor, catches no taps, and is gone under
-reduced transparency. It slides down out of the way, band and all, while
+reduced transparency and, unless Liquid glass is on, while the panel
+transparency is 0%. It slides down out of the way, band and all, while
 the on-screen keyboard is up. Its height (with the home-indicator inset) is `--horde-bottom-bar` on
 `<html>` (0 while it is away for the keyboard); anything fixed to the bottom
 of the screen (mini player, queue dock, toasts, floating panels, the phone
