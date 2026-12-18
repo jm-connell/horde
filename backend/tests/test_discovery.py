@@ -2636,3 +2636,51 @@ def test_a_gatherer_run_names_on_its_way(
     gather.gather_for(session, runtime, admin_user.id)
     gather.name_due(runtime)
     assert len(chat_model) == 1
+
+
+def test_a_refresh_does_not_ask_the_chat_model_again(
+    session, add_video, set_watch, admin_user, ai_on, youtube, tmp_dirs, monkeypatch
+):
+    """The chat model is asked when naming is due, not on every gatherer run:
+    a run a Refresh asked for in between searches with the searches the
+    categories already have, so a member's Refresh cannot drive requests."""
+    from app.services.discovery import category_store, gather
+
+    runtime = tmp_dirs["ctx"].discovery
+    shown: list[int] = []
+
+    def name(groups):
+        asked = [g for g in groups if not g.rest]
+        shown.append(len(asked))
+        for g in asked:
+            g.name = "Astronomy"
+            g.queries = ["deep sky astrophotography"]
+        return Naming.ANSWERED
+
+    monkeypatch.setattr(category_store, "llm_queries", name)
+    planned: list[list[str]] = []
+    real_plan = gather.plan_requests
+
+    def plan(recent, *args, **kwargs):
+        planned.append([q for g in recent if not g.rest for q in g.queries])
+        return real_plan(recent, *args, **kwargs)
+
+    monkeypatch.setattr(gather, "plan_requests", plan)
+    for n in range(6):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            _vec(0.01 * n),
+            channel="Sky Lab",
+            title=f"Telescope stars part {n}",
+            days_ago=n + 1,
+        )
+    _viewing(session, admin_user)
+    gather.gather_for(session, runtime, admin_user.id)
+    assert shown == [1]
+    gather.gather_for(session, runtime, admin_user.id)
+    assert shown == [1]
+    # ... and the second run's searches are the category's, the model's.
+    assert planned[-1] == ["deep sky astrophotography"]

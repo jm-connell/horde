@@ -526,11 +526,19 @@ def gather_for(
         if not tuned.use_youtube:
             raise _Halt("the user turned off videos found on YouTube")
         # One small request to the chat model for every account, whatever
-        # its permissions: it is what names the category chips.
-        recent, dormant, naming = category_store.named_groups(
-            session, runtime, user_id, history, now, tuned.window
+        # its permissions: it is what names the category chips. Only when
+        # naming is due, as for the pass of its own: a run a Refresh asked
+        # for in between searches with what the categories have.
+        due = runtime.naming_due(
+            user_id, RUN_INTERVAL.total_seconds(), REFRESH_MIN_GAP.total_seconds()
         )
-        runtime.named(user_id, naming is Naming.ANSWERED)
+        recent, dormant, naming = category_store.named_groups(
+            session, runtime, user_id, history, now, tuned.window, ask=due
+        )
+        if due and naming is not Naming.UNAVAILABLE:
+            # (Unavailable: ``name_due`` notes it, or skips it while no
+            # model may be asked, so naming starts at once when one may.)
+            runtime.named(user_id, naming is Naming.ANSWERED)
         # The groups are the user's category chips: keep their rows in step.
         categories = category_store.sync(
             session, user_id, recent + dormant, now, runtime=runtime

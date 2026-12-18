@@ -344,6 +344,17 @@ def can_name() -> bool:
     return allowed
 
 
+def _row_queries(session: Session, user_id: int, groups: list[Interest]) -> None:
+    """A group that is a stored category (``note_rows``) and has no searches
+    from the chat model this time takes the category's, which are the
+    model's from when it last wrote some."""
+    stored = {r.id: r for r in rows(session, user_id)}
+    for g in groups:
+        row = stored.get(g.row) if g.row is not None else None
+        if row is not None and not g.queries:
+            g.queries = queries(row)[:3]
+
+
 def named_groups(
     session: Session,
     runtime: DiscoveryRuntime,
@@ -351,15 +362,20 @@ def named_groups(
     history: list[Watch],
     now: datetime,
     window: TasteWindow,
+    *,
+    ask: bool = True,
 ) -> tuple[list[Interest], list[Interest], Naming]:
     """(recent, dormant) interest groups of ``history`` with the chat model's
     names and searches, those that are one interest made one, and what came
-    of asking the model. It can take a minute: never on a request."""
+    of asking the model. ``ask=False``: the model is not asked (naming is not
+    due) and the result is ``Naming.UNAVAILABLE``. It can take a minute:
+    never on a request."""
     recent, dormant = interests(session, runtime, history, now, window)
     groups = recent + dormant
     note_rows(session, runtime, user_id, groups)
-    asked = llm_queries(groups)
-    # Searches the chat model wrote none for (all of them, without one).
+    asked = llm_queries(groups) if ask else Naming.UNAVAILABLE
+    _row_queries(session, user_id, groups)
+    # Searches no one wrote (all of them, without a chat model).
     keyword_queries(session, groups, history)
     return merge_same(recent), merge_same(dormant), asked
 
