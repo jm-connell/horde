@@ -648,6 +648,7 @@ def test_lifespan_puts_the_old_data_back_when_init_db_fails_on_a_restore(
     # A start is a new process: the test's own session must not hold horde.db
     # open while the restore swaps it (Windows refuses to move an open file).
     session.close()
+    init_db["engine"].dispose()  # the app starts on an engine of its own
 
     with TestClient(main.app):
         pass
