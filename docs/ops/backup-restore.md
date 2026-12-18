@@ -5,7 +5,7 @@ A Horde backup is one `.zip` file holding everything needed to set up another Ho
 Everything here is in **Settings → System → Backup** (administrators only).
 
 !!! warning "Treat a backup like a password"
-    A backup holds every account's password hash and two-factor secret, the key that signs media links, and the API keys in the settings. Keep it somewhere private, or protect it with a [passphrase](#passphrase).
+    A backup holds every account's password hash and two-factor secret, the key that signs media links, and the API keys in the settings. Keep it somewhere private, or protect it with a [passphrase](#passphrase). Horde writes scheduled backups readable by its own user only, where the folder allows it (a network share may not).
 
 !!! warning "In-app reset is not a volume wipe"
     **Settings → System → Reset Horde** restores `app_settings.json` to defaults and re-runs the setup wizard. With **Erase all media**, it deletes library files *inside* the mounted downloads directory and related DB rows. It does **not** change Compose host paths, cookie files, or env API keys. To throw away an entire dataset, snapshot/delete the host `DATA_PATH` and `DOWNLOADS_PATH` volumes instead.

@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import IO, Any, Literal, cast
 
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -313,6 +313,15 @@ def _not_on_disk(engine: Engine) -> set[str]:
     }
 
 
+def _owner_only(out: IO[bytes]) -> None:
+    """Before anything is written: a backup holds password hashes and keys, so
+    only Horde's user may read it, where the folder allows (a share may not)."""
+    try:
+        os.fchmod(out.fileno(), 0o600)
+    except OSError:
+        logger.debug("could not make %s owner-only", out.name, exc_info=True)
+
+
 def _write_backup(
     ctx: AppContext, settings: BackupSettings, when: datetime, stop: threading.Event
 ) -> Path:
@@ -329,6 +338,7 @@ def _write_backup(
     part = folder / (name + PART_SUFFIX)
     try:
         with part.open("wb") as out:
+            _owner_only(out)
             manifest = write_archive(
                 out,
                 engine=ctx.engine,

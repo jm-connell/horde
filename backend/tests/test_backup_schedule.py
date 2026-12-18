@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import stat
 import threading
 import time
 import zipfile
@@ -137,6 +138,23 @@ def test_a_run_writes_an_archive_and_prunes_to_keep(init_db, add_video):
     assert ctx.backup.running is None
     manifest = inspect(folder / "horde-backup-20261003-050000.zip")
     assert manifest.counts["videos"] == 1
+
+
+def test_an_archive_is_readable_by_horde_s_user_only(init_db, monkeypatch):
+    """It holds password hashes, the secret key and API keys. Where the folder
+    (a network share, say) refuses the mode, the backup is still written."""
+    ctx = init_db["ctx"]
+
+    first = run_backup(ctx, reason="manual", now=_at(d=1))
+
+    assert first.ok and first.path is not None
+    assert stat.S_IMODE(Path(first.path).stat().st_mode) == 0o600
+
+    def refused(_fd: int, _mode: int) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(schedule.os, "fchmod", refused)
+    assert run_backup(ctx, reason="manual", now=_at(d=2)).ok
 
 
 def test_a_failed_run_leaves_no_part_and_notifies(init_db, monkeypatch):
