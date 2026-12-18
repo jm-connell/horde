@@ -483,6 +483,20 @@ def test_metrics_report_the_newest_scheduled_archive(init_db, client):
     assert sample() == int(Path(newest.path).stat().st_mtime)
 
 
+def test_metrics_treat_an_archive_that_cannot_be_read_as_none(
+    init_db, client, monkeypatch
+):
+    """Pruned (or its share gone) between listing and reading: not a failed scrape."""
+    monkeypatch.setattr(
+        schedule, "newest_archive", lambda _paths: init_db["data"] / "gone.zip"
+    )
+
+    resp = client.get("/api/metrics")
+
+    assert resp.status_code == 200
+    assert re.search(r"^horde_last_backup_timestamp_seconds 0$", resp.text, re.M)
+
+
 def test_a_backup_can_run_while_other_threads_write(init_db):
     ctx = init_db["ctx"]
     stop = threading.Event()
