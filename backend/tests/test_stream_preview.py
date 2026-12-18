@@ -73,7 +73,7 @@ def builds(monkeypatch):
     )
     state = {"calls": 0, "release": threading.Event(), "fail_first": False}
 
-    def build(url, info):
+    def build(url, info, *, wait_for_all=False):
         state["calls"] += 1
         call = state["calls"]
         state["release"].wait(5)
@@ -257,7 +257,7 @@ def test_adaptive_ranges_are_read_once_the_url_works(monkeypatch, sleeps):
     order: list[str] = []
     monkeypatch.setattr(stream_preview.time, "sleep", lambda s: order.append("wait"))
 
-    def probe(direct, headers):
+    def probe(direct, headers, *, duration=None):
         order.append("probe")
         sidx = {
             "timescale": 1000,
@@ -304,7 +304,9 @@ def test_meta_background_lookups_wait_behind_interactive_ones(client, monkeypatc
 
     monkeypatch.setattr(stream_preview, "extract_info_gated", gated)
     assert client.get("/api/preview/meta", params={"url": url}).status_code == 200
-    res = client.get("/api/preview/meta", params={"url": url, "background": "true"})
+    # Another video: the first one's details are remembered, so it is not read again.
+    other = "https://www.youtube.com/watch?v=warmupprio2"
+    res = client.get("/api/preview/meta", params={"url": other, "background": "true"})
     assert res.status_code == 200, res.text
     assert seen == [
         ytdlp_common.EXTRACT_PRIORITY_INTERACTIVE,
@@ -412,3 +414,18 @@ def test_dash_manifest_escapes_attribute_values():
     assert base is not None and base.text is not None
     assert "itag=" in base.text
     assert audio_set.get("lang") == odd
+
+
+def test_a_stalled_preview_lookup_is_given_up_on_sooner(monkeypatch):
+    # yt-dlp's defaults wait 20 s for an unresponsive host and try a request
+    # four times: somebody opening a video waited up to 80 s for an error.
+    seen: dict = {}
+
+    def gated(target: str, opts: dict, **kwargs):
+        seen.update(opts)
+        return {"id": "stalledlook", "title": "t", "formats": [{"url": "u"}]}
+
+    monkeypatch.setattr(stream_preview, "extract_info_gated", gated)
+    stream_preview._extract_preview_info("https://www.youtube.com/watch?v=stalledlook")
+    assert seen["socket_timeout"] == 8
+    assert seen["extractor_retries"] == 1

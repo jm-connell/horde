@@ -73,14 +73,16 @@ All metadata `extract_info` calls (feed cards, download preview, stream preview,
 
 | Control | Value | Purpose |
 |---------|-------|---------|
-| Semaphore | **1** | One extract at a time |
+| Semaphore | **1**, plus **1** for a video being opened | One extract at a time. A video somebody is opening (interactive priority) runs in a lane of its own, one at a time, so it does not wait for a badge lookup or a warm-up that happens to be running ([ADR 0050](../adr/0050-streams-start-from-a-light-lookup.md)); when that lookup is of the same video, it waits for its answer instead |
 | Priority | interactive **0**, download-meta **1**, background **2** | Preview/stream-preview jump job-metadata fills |
-| Min interval | **1.25 s** | Spacing between extracts |
-| Result cache | **180 s** TTL (max 48 entries) | Shared by preview, download-meta, and stream preview (`cache_key=url`) |
+| Min interval | **1.25 s** | Spacing between extracts; videos being opened keep it among themselves. One exception: a live broadcast's 1440p/2160p lookup starts straight after the stream's own lookup, so the taller qualities are found before the stream shows its first frame |
+| Result cache | **20 min** for a finished video, **180 s** for lists, searches and anything live (max 48 entries) | Shared by preview, download-meta, and stream preview (`cache_key=url`). A finished video's media addresses last about six hours, so a card's badge lookup still serves a click minutes later |
 
 Downloads themselves stay limited by `MAX_DOWNLOAD_CONCURRENCY` (default **2**). The extract gate is specifically for metadata bursts when scrolling feeds or opening many previews. Caption fetches after download share a separate timedtext cooldown so a 429 does not drop subtitles forever — see [subtitle retry](../architecture/workers.md#subtitle-retry). [Ask](../guides/ask.md) fetches captions for whole channels through the same gate at background priority, about one video every 15 seconds, and only while no library caption retry is due; a 429 it hits pushes every caption fetch back five minutes (`services/timedtext.py`, held on the `AppContext`).
 
 `force=True` bypasses cache reads (used when refreshing CDN URLs for DASH/progressive preview).
+
+A stream preview reads a YouTube video without its HLS and DASH manifests (`skip=hls,dash`), which a finished video's stream does not use. A live or just-ended broadcast, or a video that comes back without separate video and audio files, is read again in full under the same turn at the gate, and only that answer is cached; a video Horde already knows is live skips the first try. Each interactive lookup logs how long it waited and ran (`YouTube request (interactive): waited …, ran …`), a stream's lookup when yt-dlp began each of its steps (`Stream lookup steps for …`), and each manifest how long its probes took (`Preview manifest probed …`), in the [server log](logging.md#the-server-log-in-the-app).
 
 Resting the mouse on a not-downloaded video also asks for its stream preview ahead of the click (a **hover warm-up**, see [Watching](../guides/watching.md#starting-a-stream-sooner)). These go through the same gate as background lookups (`background=true`, like a feed card's resolution badge), so a video someone is opening goes ahead of any still waiting: one at a time per browser tab, each video at most once every 3 minutes, never on touch, and only after the pointer rests 400 ms, so sweeping across cards adds no lookups.
 

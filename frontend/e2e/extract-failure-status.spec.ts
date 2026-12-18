@@ -61,6 +61,38 @@ test("without a pause the rate limit says when it happened", async ({
   await expect(page.getByText("wait and retry")).toHaveCount(0);
 });
 
+test("a countdown to the retry still says when the failure happened", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  const retryAt = new Date(NOW.getTime() + (41 * 60 + 52) * 1000);
+  await withFailure(page, { retry_at: retryAt.toISOString() });
+  await page.goto("/settings?tab=system");
+
+  await expect(page.getByText(/^Retrying in /)).toBeVisible();
+  await expect(page.getByText("12m ago")).toBeVisible();
+});
+
+test("any failure says when it happened, and the age keeps up", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  await withFailure(page, {
+    kind: "unknown",
+    message: "ERROR: [youtube] QpHySOyP59g: Premieres in 7 minutes",
+    target: null,
+    url: null,
+    title: null,
+    channel: null,
+  });
+  await page.goto("/settings?tab=system");
+
+  await expect(page.getByText("Premieres in 7 minutes")).toBeVisible();
+  await expect(page.getByText("12m ago")).toBeVisible();
+  await page.clock.runFor(60_000);
+  await expect(page.getByText("13m ago")).toBeVisible();
+});
+
 test("the failed video is a link, with its title and channel under it", async ({
   page,
 }) => {

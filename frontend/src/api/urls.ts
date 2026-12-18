@@ -6,6 +6,17 @@ export function liveMasterUrl(videoId: string): string {
   return `/api/live/${videoId}/master.m3u8`;
 }
 
+/**
+ * Where to ask which qualities a live stream's master playlist lists now
+ * (null for a URL that is not one).
+ */
+export function liveVariantsUrl(masterUrl: string): string | null {
+  const name = "/master.m3u8";
+  return masterUrl.endsWith(name)
+    ? `${masterUrl.slice(0, -name.length)}/variants`
+    : null;
+}
+
 export function thumbnailUrl(video: Video): string | null {
   return video.has_thumbnail ? `/api/thumbnails/${video.id}` : null;
 }

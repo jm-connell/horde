@@ -27,12 +27,19 @@ import {
   type QualityChoice,
 } from "../videoPlayerQuality";
 import type { StreamType } from "../videoPlayerTypes";
+import { useLiveLadder } from "./useLiveLadder";
+import { liveResumeTime } from "./useLiveResume";
+
+/** A viewer this close to the newest segment counts as watching live. */
+const LIVE_EDGE_SEC = 45;
 
 interface Options {
   videoRef: RefObject<HTMLVideoElement | null>;
   shakaPlayerRef: MutableRefObject<ShakaPlayer | null>;
   src: string;
   streamType: StreamType;
+  /** A live broadcast: its ladder can grow after it starts (`useLiveLadder`). */
+  live: boolean;
   compatMode: boolean;
   shakaReady: boolean;
   dashReloadToken: number;
@@ -54,6 +61,7 @@ export function useStreamQuality({
   shakaPlayerRef,
   src,
   streamType: effectiveStreamType,
+  live,
   compatMode,
   shakaReady,
   dashReloadToken,
@@ -74,6 +82,12 @@ export function useStreamQuality({
   const [activeQuality, setActiveQuality] = useState<number | null>(null);
   const qualityChoiceRef = useRef(qualityChoice);
   qualityChoiceRef.current = qualityChoice;
+  /**
+   * What the viewer asked for (the setting, or a pick from the menu). A load
+   * relabels the choice to the best quality its ladder has; a live stream's
+   * ladder can grow afterwards, and then this is the choice again.
+   */
+  const wantedChoiceRef = useRef(qualityChoice);
   const variantTracksRef = useRef<
     {
       width?: number | null;
@@ -86,7 +100,8 @@ export function useStreamQuality({
     streamStateRef.current = freshStreamState();
     setAvailableHeights([]);
     setActiveQuality(null);
-    setQualityChoice(streamQualityToChoice(defaultStreamQuality));
+    wantedChoiceRef.current = streamQualityToChoice(defaultStreamQuality);
+    setQualityChoice(wantedChoiceRef.current);
   }, [defaultStreamQuality]);
 
   // Keep the quality chip honest: Auto often sits well below the ladder ceiling.
@@ -156,8 +171,82 @@ export function useStreamQuality({
     setDashReloadToken((n) => n + 1);
   }, [videoRef, pendingSeekRef, setDashReloadToken]);
 
+  /** Where the viewer was when the grown ladder was loaded (see below). */
+  const ladderLeftRef = useRef<{ behind: number; paused: boolean } | null>(
+    null
+  );
+  /**
+   * The live ladder gained qualities: load it, at the quality asked for. A
+   * live load starts at the live edge and playing, so where the viewer was
+   * (behind live, paused) is put back once it is ready.
+   */
+  const loadGrownLadder = useCallback(() => {
+    const video = videoRef.current;
+    const p = shakaPlayerRef.current;
+    if (video && p) {
+      try {
+        ladderLeftRef.current = {
+          behind: Math.max(0, p.seekRange().end - video.currentTime),
+          paused: video.paused,
+        };
+      } catch {
+        ladderLeftRef.current = null; // The player may be mid-destroy.
+      }
+    }
+    const wanted = wantedChoiceRef.current;
+    const now = qualityChoiceRef.current;
+    if (
+      typeof wanted === "number" &&
+      typeof now === "number" &&
+      wanted > now &&
+      !streamStateRef.current.downgrade
+    ) {
+      setQualityChoice(wanted);
+    }
+    reloadHere();
+  }, [reloadHere, videoRef, shakaPlayerRef]);
+  useEffect(() => {
+    const left = ladderLeftRef.current;
+    const video = videoRef.current;
+    const p = shakaPlayerRef.current;
+    if (!shakaReady || !left || !video || !p) return;
+    ladderLeftRef.current = null;
+    const restore = () => {
+      try {
+        // At the live edge a load lands there by itself.
+        if (left.behind > LIVE_EDGE_SEC) {
+          video.currentTime = liveResumeTime(p.seekRange(), left.behind);
+        }
+      } catch (err) {
+        console.warn(
+          "[live] could not return to where the stream was left",
+          err
+        );
+      }
+      if (left.paused) video.pause();
+    };
+    // Not before the new load can play: Shaka moves the playhead to the live
+    // edge once it has the metadata, and the page starts it playing then.
+    if (video.readyState >= 3) {
+      restore();
+      return;
+    }
+    video.addEventListener("canplay", restore, { once: true });
+    return () => video.removeEventListener("canplay", restore);
+  }, [shakaReady, videoRef, shakaPlayerRef]);
+  useLiveLadder({
+    live,
+    src,
+    shakaReady,
+    streamStateRef,
+    qualityChoiceRef,
+    capabilityMaxHeightRef,
+    loadGrownLadder,
+  });
+
   const pickQuality = useCallback(
     (choice: QualityChoice) => {
+      wantedChoiceRef.current = choice;
       const stream = streamStateRef.current;
       const next = stateAfterPick(stream, choice);
       if (next) {

@@ -1,6 +1,8 @@
+import { Link } from "react-router-dom";
 import { describeError } from "../../apiErrors";
 import { useSettingsPage } from "./context";
 import { useAiCore } from "./ai/useAiCore";
+import BackupSection from "./system/BackupSection";
 import ResetHordePanel from "./system/ResetHordePanel";
 import StatusSection from "./system/StatusSection";
 import StorageSection from "./system/StorageSection";
@@ -14,7 +16,9 @@ import AiQueueStatus from "./AiQueueStatus";
 import BackgroundActivity from "./BackgroundActivity";
 import NotificationsSection from "./NotificationsSection";
 import SecuritySection from "./system/SecuritySection";
+import MonitoringSection from "./system/MonitoringSection";
 import SystemStatsSnippet from "./SystemStatsSnippet";
+import RollingNumber from "../../components/RollingNumber";
 
 export default function SystemTab() {
   const confirm = useConfirm();
@@ -47,6 +51,8 @@ export default function SystemTab() {
 
       <StorageSection storage={storage} />
 
+      <BackupSection />
+
       <Section
         anchor="resources"
         title="Resources"
@@ -74,6 +80,30 @@ export default function SystemTab() {
       </Section>
 
       <StatusSection system={system} />
+
+      <Section
+        anchor="server-log"
+        title="Server log"
+        description="Everything Horde logs, with its debug detail and how long each request took, kept across restarts. Read and follow it here instead of docker logs."
+        action={
+          <Link to="/logs" className={PANEL_BTN}>
+            Open server log
+          </Link>
+        }
+        hidden={
+          !match(
+            "server log",
+            "logs",
+            "log",
+            "debug",
+            "errors",
+            "warnings",
+            "requests",
+            "troubleshooting",
+            "docker logs"
+          )
+        }
+      />
 
       <Section
         anchor="background-activity"
@@ -190,7 +220,8 @@ export default function SystemTab() {
                   <div className="flex justify-between gap-3">
                     <dt className="text-gray-400">Queue</dt>
                     <dd className="text-gray-200">
-                      {catalogStatus.queue_depth} pending
+                      <RollingNumber value={catalogStatus.queue_depth} />{" "}
+                      pending
                       {catalogStatus.running ? " · running" : ""}
                     </dd>
                   </div>
@@ -313,6 +344,8 @@ export default function SystemTab() {
       </Section>
 
       <SecuritySection wiki={!!health?.wiki_available} />
+
+      <MonitoringSection wiki={!!health?.wiki_available} />
 
       <NotificationsSection />
 

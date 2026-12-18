@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import sys
+import threading
 import types
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -711,7 +713,77 @@ def tall(monkeypatch, extracted):
     return state
 
 
+def _settle(client, app) -> None:
+    """Let what a session started behind its opening finish (the first
+    playlists, the DVR probe, the 1440p/2160p lookup)."""
+
+    async def wait() -> None:
+        for live_session in app.state.ctx.live.sessions.sessions():
+            while live_session._tasks:
+                await asyncio.sleep(0.01)
+
+    client.portal.call(wait)
+
+
+def _variants(client) -> dict[str, Any]:
+    resp = client.get(f"/api/live/{VID}/variants")
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def test_the_stream_starts_without_waiting_for_the_taller_lookup(
+    client, upstream, tall, monkeypatch
+):
+    release = threading.Event()
+
+    def slow(url: str, *, force: bool = False) -> list[dict[str, Any]]:
+        release.wait(5)
+        return [TALL_FORMAT]
+
+    monkeypatch.setattr("app.services.live.extract.extract_tall_formats", slow)
+    try:
+        # The master and the playlists answer while the lookup is still running.
+        master = client.get(f"/api/live/{VID}/master.m3u8")
+        assert master.status_code == 200
+        assert _media_lines(master.text) == ["v/232.m3u8"]
+        assert client.get(f"/api/live/{VID}/v/232.m3u8").status_code == 200
+    finally:
+        release.set()
+    # ...and once it is over, the playlist lists what it found.
+    assert _variants(client) == {
+        "settled": True,
+        "variants": [
+            {"width": 1280, "height": 720},
+            {"width": 3840, "height": 2160},
+        ],
+    }
+    assert "v/315.m3u8" in client.get(f"/api/live/{VID}/master.m3u8").text
+
+
+def test_variants_answers_unsettled_when_the_lookup_outlasts_the_wait(
+    client, upstream, tall, monkeypatch
+):
+    release = threading.Event()
+
+    def slow(url: str, *, force: bool = False) -> list[dict[str, Any]]:
+        release.wait(5)
+        return [TALL_FORMAT]
+
+    monkeypatch.setattr("app.services.live.extract.extract_tall_formats", slow)
+    monkeypatch.setattr("app.api.live.VARIANTS_WAIT_SEC", 0.05)
+    try:
+        assert _variants(client) == {
+            "settled": False,
+            "variants": [{"width": 1280, "height": 720}],
+        }
+    finally:
+        release.set()
+    monkeypatch.setattr("app.api.live.VARIANTS_WAIT_SEC", 5.0)
+    assert _variants(client)["settled"] is True
+
+
 def test_tall_vp9_variant_is_listed_and_served_as_webm(client, upstream, tall):
+    assert _variants(client)["settled"] is True
     master = client.get(f"/api/live/{VID}/master.m3u8").text
     assert "v/315.m3u8" in master and 'CODECS="vp09.00.51.08,mp4a.40.2"' in master
     assert tall["calls"] == [(f"https://www.youtube.com/watch?v={VID}", False)]
@@ -724,10 +796,24 @@ def test_tall_vp9_variant_is_listed_and_served_as_webm(client, upstream, tall):
     assert TALL + "&sq=101" in upstream.requests
 
 
-def test_tall_segment_head_answers_the_type_without_fetching(client, upstream, tall):
+def test_opening_a_stream_logs_how_long_each_lookup_took(
+    client, upstream, tall, caplog
+):
+    with caplog.at_level("INFO", logger="app.api.live"):
+        assert _variants(client)["settled"] is True
+    timed = [r.getMessage() for r in caplog.records if "lookup took" in r.message]
+    assert len(timed) == 2 and all(VID in line for line in timed)
+    assert timed[0].startswith("live stream lookup took")
+    assert timed[1].startswith("live 1440p/2160p lookup took")
+
+
+def test_tall_segment_head_answers_the_type_without_fetching(
+    client, app, upstream, tall
+):
     # Shaka asks HEAD for a segment type its URL does not name (HLS has no
     # WebM); that must not pull a 9 MB segment from YouTube.
     client.get(f"/api/live/{VID}/master.m3u8")
+    _settle(client, app)
     before = list(upstream.requests)
     resp = client.head(f"/api/live/{VID}/seg/315/101.webm")
     assert resp.status_code == 200
@@ -743,6 +829,10 @@ def test_a_failing_tall_lookup_still_plays_the_hls_ladder(
         raise HTTPException(429, "busy")  # e.g. the yt-dlp slot wait ran out
 
     monkeypatch.setattr("app.services.live.extract.extract_tall_formats", busy)
+    assert _variants(client) == {
+        "settled": True,
+        "variants": [{"width": 1280, "height": 720}],
+    }
     resp = client.get(f"/api/live/{VID}/master.m3u8")
     assert resp.status_code == 200
     assert "v/232.m3u8" in resp.text and "v/315.m3u8" not in resp.text
@@ -750,9 +840,46 @@ def test_a_failing_tall_lookup_still_plays_the_hls_ladder(
 
 def test_no_tall_lookup_without_a_js_runtime(client, upstream, tall, monkeypatch):
     monkeypatch.setattr("app.services.live.extract.YTDLP_JS_RUNTIME", "")
+    assert _variants(client)["settled"] is True
     master = client.get(f"/api/live/{VID}/master.m3u8").text
     assert "v/315.m3u8" not in master and "v/232.m3u8" in master
     assert tall["calls"] == []
+
+
+def test_a_url_refresh_looks_the_taller_formats_up_again(client, app, upstream, tall):
+    assert _variants(client)["settled"] is True
+    [live_session] = app.state.ctx.live.sessions.sessions()
+    live_session._resolved_at -= 3600  # the 8 s re-extraction debounce has passed
+    upstream.segment_statuses = [403]
+    assert client.get(f"/api/live/{VID}/seg/232/101.ts").status_code == 200
+    url = f"https://www.youtube.com/watch?v={VID}"
+    assert tall["calls"] == [(url, False), (url, True)]
+    assert "v/315.m3u8" in client.get(f"/api/live/{VID}/master.m3u8").text
+
+
+def test_a_muxed_ladder_runs_no_taller_lookup(client, upstream, tall, extracted):
+    # The taller formats are video only; without a separate audio rendition
+    # they cannot play, so they are not looked up.
+    extracted["info"] = _info()
+    assert _variants(client) == {
+        "settled": True,
+        "variants": [{"width": 1280, "height": 720}],
+    }
+    assert tall["calls"] == []
+
+
+def test_opening_fetches_the_first_playlists_before_a_player_asks(
+    client, app, upstream, extracted
+):
+    extracted["info"] = _split_info()
+    client.get(f"/api/live/{VID}/master.m3u8")
+    _settle(client, app)
+    # One fetch each for the tallest video variant and the audio rendition
+    # (the fixture serves one playlist URL for both), then the DVR probe.
+    assert upstream.requests[:2] == [MANIFEST, MANIFEST]
+    [live_session] = app.state.ctx.live.sessions.sessions()
+    assert live_session.variants["232"].rendered is not None
+    assert live_session.variants["234"].rendered is not None
 
 
 def test_not_live_master_is_409(client, upstream, extracted):

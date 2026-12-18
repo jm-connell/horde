@@ -151,6 +151,12 @@ function chatLog(page: Page) {
 }
 
 async function pauseAt(page: Page, sec: number) {
+  // The player starts the video itself when the file's details arrive, which
+  // undoes an earlier pause. The seek bar gets its length in that same step.
+  await expect(page.getByRole("slider", { name: "Seek" })).not.toHaveAttribute(
+    "aria-valuemax",
+    "0"
+  );
   await page
     .locator("video")
     .first()
@@ -307,8 +313,9 @@ test("theater: desktop fullscreen is video only, and chat returns after it", asy
   await openCedar(page);
   const chat = playerAside(page).getByRole("region", { name: "Live chat" });
   await expect(chat).toBeVisible();
-  // Paused: the 20 s clip must not end (and autoplay another video) meanwhile.
-  await pauseAt(page, 5);
+  // Paused, the controls stay up. Playing, they go when a click retried on a
+  // page still settling scrolls the player from under the pointer.
+  await pauseAt(page, 1);
   const box = (await page.locator("video").first().boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
@@ -339,11 +346,7 @@ test("theater to fit window and back keeps following the newest message", async 
     .poll(async () => (await chat.boundingBox())!.height)
     .toBeGreaterThan(890);
   await page.waitForTimeout(500);
-  // Still following: back at the newest message once its glide there ends
-  // (the clip may play on, so messages can be arriving).
-  await expect
-    .poll(() => scrollState(page).then((s) => s.fromBottom))
-    .toBeLessThan(30);
+  expect((await scrollState(page)).fromBottom).toBeLessThan(30);
   await expect(jump).toHaveCount(0);
 
   await page.keyboard.press("Escape");
@@ -351,11 +354,7 @@ test("theater to fit window and back keeps following the newest message", async 
     .poll(async () => (await chat.boundingBox())!.height)
     .toBeLessThan(800);
   await page.waitForTimeout(500);
-  // Still following: back at the newest message once its glide there ends
-  // (the clip may play on, so messages can be arriving).
-  await expect
-    .poll(() => scrollState(page).then((s) => s.fromBottom))
-    .toBeLessThan(30);
+  expect((await scrollState(page)).fromBottom).toBeLessThan(30);
   await expect(jump).toHaveCount(0);
 });
 
@@ -433,247 +432,6 @@ test("fit window: the arrow opens a hidden chat", async ({ page }) => {
   ).toBeVisible();
 });
 
-/** Open with these settings (once: later reloads keep what the test chose). */
-async function startWith(page: Page, settings: Record<string, unknown>) {
-  await page.addInitScript((initial) => {
-    if (sessionStorage.getItem("horde-e2e-settings")) return;
-    sessionStorage.setItem("horde-e2e-settings", "1");
-    localStorage.setItem("horde.settings", JSON.stringify(initial));
-  }, settings);
-}
-
-/** The chat sits under the picture, across the page column. */
-async function expectUnderVideo(page: Page) {
-  const chat = chatRegion(page);
-  await expect(chat).toBeVisible();
-  await expect(playerAside(page).getByRole("region")).toHaveCount(0);
-  await expect(
-    page.locator("aside").getByRole("region", { name: "Live chat" })
-  ).toHaveCount(0);
-  const video = (await page.locator("video").first().boundingBox())!;
-  const box = (await chat.boundingBox())!;
-  expect(box.y).toBeGreaterThanOrEqual(video.y + video.height - 1);
-}
-
-test("under the video: standard view keeps related videos in the column", async ({
-  page,
-}) => {
-  await startWith(page, { chatPosition: "below" });
-  await openCedar(page);
-  await expectUnderVideo(page);
-  await expect(
-    page.locator("aside").getByRole("heading", { name: "More like this" })
-  ).toBeVisible();
-  // Above the comments, like on a narrow window.
-  const chatBox = (await chatRegion(page).boundingBox())!;
-  const comments = (await page
-    .getByRole("region", { name: /Comments/ })
-    .boundingBox())!;
-  expect(comments.y).toBeGreaterThan(chatBox.y + chatBox.height - 1);
-});
-
-test("under the video: theater gives the picture the whole width", async ({
-  page,
-}) => {
-  await startWith(page, { playbackMode: "theater", chatPosition: "below" });
-  await openCedar(page);
-  await expectUnderVideo(page);
-  await expect
-    .poll(
-      async () => (await page.locator("video").first().boundingBox())!.width
-    )
-    .toBe(1440);
-  // Fit window has no room under the picture: the chat stays beside it.
-  await page.keyboard.press("f");
-  await expect(
-    playerAside(page).getByRole("region", { name: "Live chat" })
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expectUnderVideo(page);
-});
-
-test("the chat's header moves it under the video and back", async ({
-  page,
-}) => {
-  await openCedar(page);
-  const chat = chatRegion(page);
-  await expect(page.locator("aside").getByRole("region")).toBeVisible();
-  await chat.getByRole("button", { name: "Move under the video" }).click();
-  await expectUnderVideo(page);
-  // Remembered.
-  await page.reload();
-  await expectUnderVideo(page);
-  await chatRegion(page)
-    .getByRole("button", { name: "Move beside the video" })
-    .click();
-  await expect(
-    page.locator("aside").getByRole("region", { name: "Live chat" })
-  ).toBeVisible();
-  // Theater: from beside the picture to under it.
-  await page.keyboard.press("t");
-  const beside = playerAside(page).getByRole("region", { name: "Live chat" });
-  await expect(beside).toBeVisible();
-  await beside.getByRole("button", { name: "Move under the video" }).click();
-  await expectUnderVideo(page);
-});
-
-test("moving or hiding the chat by keyboard keeps the focus on the chat's controls", async ({
-  page,
-}) => {
-  await openCedar(page);
-  await expect(chatRegion(page)).toBeVisible();
-  await chatRegion(page)
-    .getByRole("button", { name: "Move under the video" })
-    .press("Enter");
-  await expect(
-    chatRegion(page).getByRole("button", { name: "Move beside the video" })
-  ).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(
-    page.locator("aside").getByRole("button", { name: "Move under the video" })
-  ).toBeFocused();
-  await page
-    .locator("aside")
-    .getByRole("button", { name: "Hide", exact: true })
-    .press("Enter");
-  await expect(
-    page.locator("aside").getByRole("button", { name: "Show live chat" })
-  ).toBeFocused();
-});
-
-test("a narrow window has one place for the chat and no move button", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1100, height: 800 });
-  await openCedar(page);
-  await expect(chatRegion(page)).toBeVisible();
-  await expect(
-    chatRegion(page).getByRole("button", { name: /^Move / })
-  ).toHaveCount(0);
-});
-
-/**
- * Run `act`, then read `measure` every frame for `ms`: what a change looks
- * like on screen. Distinct values between the first and last mean it moved
- * there smoothly; two values mean it jumped.
- */
-async function framesOf(
-  page: Page,
-  selector: string,
-  side: "width" | "top",
-  act: () => Promise<void>,
-  ms = 600
-): Promise<number[]> {
-  const sampling = page.evaluate(
-    ({ selector, side, ms }) =>
-      new Promise<number[]>((done) => {
-        const values: number[] = [];
-        const end = performance.now() + ms;
-        const frame = () => {
-          const el = document.querySelector(selector);
-          values.push(el ? Math.round(el.getBoundingClientRect()[side]) : -1);
-          if (performance.now() < end) requestAnimationFrame(frame);
-          else done(values);
-        };
-        requestAnimationFrame(frame);
-      }),
-    { selector, side, ms }
-  );
-  await act();
-  return sampling;
-}
-
-/** How many times the change turned back (a bounce, or a jump at the end). */
-function reversals(values: number[]): number {
-  let turns = 0;
-  let direction = 0;
-  for (let i = 1; i < values.length; i++) {
-    const d = Math.sign(values[i] - values[i - 1]);
-    if (d !== 0 && direction !== 0 && d !== direction) turns += 1;
-    if (d !== 0) direction = d;
-  }
-  return turns;
-}
-
-/** How many different values the change passed through (a jump: none; a
- * slow machine still shows a few). */
-function stepsBetween(values: number[]): number {
-  const first = values[0];
-  const last = values[values.length - 1];
-  const lo = Math.min(first, last);
-  const hi = Math.max(first, last);
-  return new Set(values.filter((v) => v > lo && v < hi)).size;
-}
-
-test("theater: hiding and showing the chat resizes the picture smoothly", async ({
-  page,
-}) => {
-  await theater(page);
-  await openCedar(page);
-  await pauseAt(page, 5);
-  const chat = playerAside(page).getByRole("region", { name: "Live chat" });
-  await expect(chat).toBeVisible();
-  await page.waitForTimeout(400); // its own opening is over
-  const hiding = await framesOf(page, "video", "width", () =>
-    chat.getByRole("button", { name: "Hide" }).click()
-  );
-  expect(hiding[hiding.length - 1]).toBe(1440);
-  expect(stepsBetween(hiding)).toBeGreaterThanOrEqual(2);
-  expect(reversals(hiding)).toBe(0);
-  await expect(chatRegion(page)).toHaveCount(0);
-
-  await overVideo(page);
-  const showing = await framesOf(page, "video", "width", () =>
-    opener(page).click()
-  );
-  expect(showing[showing.length - 1]).toBeLessThan(1440);
-  expect(stepsBetween(showing)).toBeGreaterThanOrEqual(2);
-  expect(reversals(showing)).toBe(0);
-  await expect(chat).toBeVisible();
-});
-
-test("standard view: hiding folds the chat away under the related videos", async ({
-  page,
-}) => {
-  await openCedar(page);
-  await pauseAt(page, 5);
-  const chat = chatRegion(page);
-  await expect(chat).toBeVisible();
-  await page.waitForTimeout(400);
-  const related = "aside h3";
-  const folding = await framesOf(page, related, "top", () =>
-    chat.getByRole("button", { name: "Hide" }).click()
-  );
-  expect(stepsBetween(folding)).toBeGreaterThanOrEqual(2);
-  expect(reversals(folding)).toBe(0);
-  // Moving beside / under folds one place and unfolds the other.
-  await page.getByRole("button", { name: "Show live chat" }).click();
-  await expect(chat).toBeVisible();
-  await page.waitForTimeout(400);
-  const moving = await framesOf(page, related, "top", () =>
-    chat.getByRole("button", { name: "Move under the video" }).click()
-  );
-  expect(stepsBetween(moving)).toBeGreaterThanOrEqual(2);
-  expect(reversals(moving)).toBe(0);
-  await expect(chatRegion(page)).toHaveCount(1);
-});
-
-test("with reduced motion the chat opens and closes at once", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await theater(page);
-  await openCedar(page);
-  await pauseAt(page, 5);
-  const chat = playerAside(page).getByRole("region", { name: "Live chat" });
-  await expect(chat).toBeVisible();
-  const hiding = await framesOf(page, "video", "width", () =>
-    chat.getByRole("button", { name: "Hide" }).click()
-  );
-  expect(hiding[hiding.length - 1]).toBe(1440);
-  expect(stepsBetween(hiding)).toBe(0);
-});
-
 test("theater: a video with no chat has no arrow and the whole width", async ({
   page,
 }) => {
@@ -702,13 +460,6 @@ test("theater: a hidden chat's button sits small under the video", async ({
     .getByRole("button", { name: "Show live chat" })
     .filter({ hasText: "Show live chat" });
   await expect(show).toBeVisible();
-  // Once the picture has taken the width back (it glides there).
-  await expect
-    .poll(
-      async () => (await page.locator("video").first().boundingBox())!.width
-    )
-    .toBe(1440);
-  await page.waitForTimeout(100);
   // Not a bar across the page: a button in the Description row, between the
   // video and the comments.
   const showBox = (await show.boundingBox())!;
@@ -1017,24 +768,6 @@ test.describe("touch screen fullscreen", () => {
     ).toBeVisible();
     await page.evaluate(() => document.exitFullscreen());
     await expect(aside).toHaveCount(0);
-  });
-
-  test("chat chosen under the video still comes along in theater", async ({
-    page,
-  }) => {
-    await startWith(page, { playbackMode: "theater", chatPosition: "below" });
-    await openCedar(page);
-    await expectUnderVideo(page);
-    await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
-    await expect
-      .poll(() => page.evaluate(() => document.fullscreenElement !== null))
-      .toBe(true);
-    await expect(
-      playerAside(page).getByRole("region", { name: "Live chat" })
-    ).toBeVisible();
-    await page.evaluate(() => document.exitFullscreen());
-    await expect(playerAside(page).getByRole("region")).toHaveCount(0);
-    await expectUnderVideo(page);
   });
 });
 

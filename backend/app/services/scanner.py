@@ -201,8 +201,16 @@ def _unplayable_files() -> UnplayableFiles:
 
 
 def _known_file_paths(session: Session) -> set[str]:
-    """Every ``Video.file_path`` (library and review queue), read once per pass."""
-    return set(session.exec(select(col(Video.file_path))).all())
+    """Every ``Video.file_path`` (library and review queue), read once per pass.
+
+    A ``missing`` row's path is left out: a file appearing there goes through
+    ``ingest_media_file``, which turns the row ready again.
+    """
+    return set(
+        session.exec(
+            select(col(Video.file_path)).where(col(Video.status) != VideoStatus.missing)
+        ).all()
+    )
 
 
 def _is_known(known: set[str], rel_path: str) -> bool:
@@ -213,6 +221,24 @@ def _is_known(known: set[str], rel_path: str) -> bool:
     """
     posix = rel_path.replace("\\", "/")
     return posix in known or rel_path in known or posix.replace("/", "\\") in known
+
+
+def _found_missing_file(session: Session, video: Video, path: Path) -> None:
+    """A restored video's file is back (copied in by hand or by the restore job).
+
+    The row already carries what a probe would find (it came from the backup),
+    so it only needs its size and the ready status again.
+    """
+    try:
+        size = path.stat().st_size
+    except OSError:
+        logger.debug("could not stat returning file %s", path, exc_info=True)
+        return
+    video.status = VideoStatus.ready
+    video.file_size = size
+    session.add(video)
+    session.commit()
+    logger.info("file for video %s is back on disk: %s", video.id, video.file_path)
 
 
 def ingest_media_file(
@@ -248,6 +274,8 @@ def ingest_media_file(
 
     existing = find_video_by_path(session, rel_path)
     if existing is not None:
+        if existing.status == VideoStatus.missing:
+            _found_missing_file(session, existing, path)
         return None
 
     if unplayable is not None and unplayable.contains(rel_path, path):
@@ -469,7 +497,12 @@ def cleanup_orphans() -> int:
     removed = 0
     doomed: list[Path] = []
     with Session(get_engine()) as session:
-        rows = session.exec(select(Video).where(Video.needs_review == True)).all()  # noqa: E712 - SQL column comparison, not a Python truth test
+        rows = session.exec(
+            select(Video)
+            .where(Video.needs_review == True)  # noqa: E712 - SQL column comparison, not a Python truth test
+            # Restored without its file, which may still be on its way back.
+            .where(col(Video.status) != VideoStatus.missing)
+        ).all()
         for video in rows:
             if (get_paths().downloads / video.file_path).exists():
                 continue

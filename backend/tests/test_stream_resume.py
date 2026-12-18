@@ -124,3 +124,73 @@ def test_a_downloaded_or_old_stream_leaves_continue_watching(
     assert _continue_ids(client) == ["resumeme001"]
     add_video(title="Downloaded since", yt_id="resumeme001")
     assert _continue_ids(client) == []
+
+
+def test_a_recording_that_played_on_from_a_live_watch_is_not_continued(
+    client, member_client
+):
+    # The broadcast ended and the page went on with its recording by itself:
+    # kept (it resumes, History lists it) but not something to continue.
+    _watch(client, 2640, began_live=True)
+    assert _continue_ids(client) == []
+    assert _resume_sec(client) == 2640
+    keys = [i["key"] for i in client.get("/api/history/watches").json()["items"]]
+    assert keys == ["resumeme001"]
+
+    # Someone who opened the finished stream is offered it as usual.
+    _watch(member_client, 2640)
+    assert _continue_ids(member_client) == ["resumeme001"]
+
+
+def test_opening_the_finished_stream_afterwards_counts_like_any_other(client):
+    _watch(client, 120, began_live=True)
+    assert _continue_ids(client) == []
+    _watch(client, 2640)
+    assert _continue_ids(client) == ["resumeme001"]
+
+
+def test_a_playback_that_began_live_does_not_replace_a_watch_of_the_recording(
+    client,
+):
+    # Caught up on the finished stream on one device...
+    _watch(client, 2640)
+    # ...while a page left on the live broadcast goes on with the recording.
+    _watch(client, 45, began_live=True)
+    assert _continue_ids(client) == ["resumeme001"]
+    assert _resume_sec(client) == 2640
+
+
+def test_a_first_report_racing_one_that_began_live_is_not_replaced(client, monkeypatch):
+    # Two tabs report the video for the first time at once. The one left on
+    # the live broadcast reads no row yet; the one that opened the finished
+    # stream saves first, so the other's insert fails and is tried again.
+    from sqlmodel import Session
+
+    from app.context import get_engine
+    from app.services.discovery import history
+
+    user_id = client.get("/api/auth/state").json()["user"]["id"]
+    normalize = history.normalize_channel_url
+    raced: list[bool] = []
+
+    def other_tab_saves_first(channel_url: str) -> str | None:
+        if not raced:
+            raced.append(True)
+            with Session(get_engine()) as other:
+                history.record_stream_watch(
+                    other,
+                    user_id,
+                    url=URL,
+                    title=None,
+                    channel=None,
+                    channel_url=None,
+                    position_sec=2640,
+                    duration_sec=3600,
+                    finished=False,
+                )
+        return normalize(channel_url)
+
+    monkeypatch.setattr(history, "normalize_channel_url", other_tab_saves_first)
+    _watch(client, 45, began_live=True)
+    assert _continue_ids(client) == ["resumeme001"]
+    assert _resume_sec(client) == 2640

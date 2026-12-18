@@ -179,6 +179,21 @@ def test_render_master_with_a_separate_audio_rendition():
     assert body.strip().endswith("v/232.m3u8")
 
 
+def test_render_master_declares_no_closed_captions_on_every_variant():
+    # Without it Shaka downloads a whole segment from the middle of the DVR
+    # window before playing, to look for embedded captions.
+    body = hls.render_master(
+        [
+            hls.VariantInfo("232", 2_400_000, 1280, 720, None, "avc1.4d401f"),
+            hls.VariantInfo("315", 18_000_000, 3840, 2160, 60.0, "vp09.00.51.08"),
+        ],
+        hls.VariantInfo("234", 128_000, None, None, None, "mp4a.40.2"),
+    )
+    variants = [ln for ln in body.splitlines() if ln.startswith("#EXT-X-STREAM-INF")]
+    assert len(variants) == 2
+    assert all("CLOSED-CAPTIONS=NONE" in ln.split(",") for ln in variants)
+
+
 # Keep in step with frontend/src/utils/followUrl.test.ts (same table).
 NORMALIZE_CASES = [
     ("https://www.youtube.com/@Foo/live", "https://youtube.com/@foo"),

@@ -1,0 +1,102 @@
+{
+ "kind": "duplicates",
+ "model": "deepseek/deepseek-v4.1-flash",
+ "base_url": "https://openrouter.ai/api/v1",
+ "usage": {
+  "usd_per_1000": 0.043,
+  "median_seconds": 0.5
+ },
+ "metrics": {
+  "n": 14,
+  "right": 1.0,
+  "read": 1.0,
+  "caught": 1.0,
+  "false_same": 0.0
+ },
+ "pairs": {
+  "identical": {
+   "verdict": "same",
+   "right": true,
+   "cost": 5.4e-05,
+   "seconds": 0.38
+  },
+  "reupload-other-channel": {
+   "verdict": "same",
+   "right": true,
+   "cost": 4.4e-05,
+   "seconds": 0.57
+  },
+  "retitled-same-file": {
+   "verdict": "same",
+   "right": true,
+   "cost": 4.2e-05,
+   "seconds": 0.46
+  },
+  "same-talk-two-resolutions": {
+   "verdict": "same",
+   "right": true,
+   "cost": 4.3e-05,
+   "seconds": 0.52
+  },
+  "series-part-1-and-2": {
+   "verdict": "different",
+   "right": true,
+   "cost": 2.5e-05,
+   "seconds": 0.45
+  },
+  "full-video-and-short-clip": {
+   "verdict": "similar",
+   "right": true,
+   "cost": 2.5e-05,
+   "seconds": 0.5
+  },
+  "same-subject-two-creators": {
+   "verdict": "similar",
+   "right": true,
+   "cost": 6.7e-05,
+   "seconds": 0.65
+  },
+  "remake-a-year-later": {
+   "verdict": "similar",
+   "right": true,
+   "cost": 4.8e-05,
+   "seconds": 0.57
+  },
+  "unrelated": {
+   "verdict": "different",
+   "right": true,
+   "cost": 5e-05,
+   "seconds": 0.48
+  },
+  "consecutive-episodes": {
+   "verdict": "different",
+   "right": true,
+   "cost": 4e-05,
+   "seconds": 0.58
+  },
+  "same-title-different-video": {
+   "verdict": "different",
+   "right": true,
+   "cost": 3.9e-05,
+   "seconds": 0.61
+  },
+  "same-length-different-video": {
+   "verdict": "different",
+   "right": true,
+   "cost": 4.6e-05,
+   "seconds": 0.43
+  },
+  "livestream-and-highlights": {
+   "verdict": "similar",
+   "right": true,
+   "cost": 3.9e-05,
+   "seconds": 0.43
+  },
+  "translated-dub": {
+   "verdict": "same",
+   "right": true,
+   "cost": 3.9e-05,
+   "seconds": 0.59
+  }
+ }
+}

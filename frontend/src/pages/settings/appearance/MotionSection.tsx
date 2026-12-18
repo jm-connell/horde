@@ -123,7 +123,14 @@ export default function MotionSection({
           <div
             data-setting="hover-motion"
             className={`min-w-0 flex-1 ${
-              match("hover motion", "cards", "controls", "glow", "lift")
+              match(
+                "hover motion",
+                "cards",
+                "controls",
+                "glow",
+                "lift",
+                "spotlight"
+              )
                 ? ""
                 : q
                   ? "hidden"

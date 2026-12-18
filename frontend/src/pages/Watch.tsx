@@ -34,6 +34,7 @@ import { chatPlacement, chatTarget } from "./watch/chatReplay/model";
 import { useChatReplay } from "./watch/chatReplay/useChatReplay";
 import { useLiveChat } from "./watch/chatReplay/useLiveChat";
 import { useHeldOn, useLeaving } from "./watch/chatReplay/usePresence";
+import MissingFilePanel from "./watch/MissingFilePanel";
 import RedownloadDialog from "./watch/RedownloadDialog";
 import StreamActions from "./watch/StreamActions";
 import WatchActions from "./watch/WatchActions";
@@ -49,6 +50,7 @@ import {
 import { libraryRelatedItems, streamRelatedItems } from "./watch/relatedItems";
 import { useRelatedFeed } from "./watch/useRelatedFeed";
 import { useStreamDownload } from "./watch/useStreamDownload";
+import { useStreamStarted } from "./watch/useStreamStarted";
 import { useWatchActions } from "./watch/useWatchActions";
 import { useWatchAi } from "./watch/useWatchAi";
 import { useWatchVideo } from "./watch/useWatchVideo";
@@ -91,12 +93,15 @@ export default function Watch() {
     channelParam,
     startParam,
   });
+  // What a stream does not need to start waits until it has (see the hook).
+  const streamStarted = useStreamStarted(source);
   const streamDownload = useStreamDownload({
     source,
     setSource,
     streamUrlParam,
     libraryValid,
     channelParam,
+    streamStarted,
   });
   const video = source?.kind === "library" ? source.video : null;
   const actions = useWatchActions({ video, setSource });
@@ -150,7 +155,7 @@ export default function Watch() {
   useAskPageVideo(location.pathname, ai.askVideo);
   const related = useRelatedFeed(video?.id);
   const streamRelated = useStreamRelated(
-    source?.kind === "stream" ? source.url : undefined
+    source?.kind === "stream" && streamStarted ? source.url : undefined
   );
   const relatedItems = useMemo(
     () =>
@@ -389,10 +394,21 @@ export default function Watch() {
           source={source}
           isMobile={isMobile}
           isWide={isWide}
+          ambientLight={isWide && settings.ambientLight}
           channelParam={channelParam}
           streamDownload={streamDownload}
           onVideoUpdated={setVideo}
           dockRef={dockRef}
+          unavailable={
+            video?.status === "missing" ? (
+              <MissingFilePanel
+                video={video}
+                canDownload={can("download")}
+                downloading={actions.redownloading}
+                onDownloadAgain={actions.onDownloadAgain}
+              />
+            ) : null
+          }
           sideways={
             !sideways ? undefined : chatShown ? (
               <ChatReplayPanel
@@ -424,6 +440,7 @@ export default function Watch() {
             sidebarShown={sidebarShown}
             columnBounded={sidebarShown || isWide}
             onVideoUpdated={setVideo}
+            streamStarted={streamStarted}
             chatInline={pageChat("inline") ?? undefined}
             chatToggle={chatPlace === "sidebar" ? null : showChatButton}
             commentsRow={(comments) =>

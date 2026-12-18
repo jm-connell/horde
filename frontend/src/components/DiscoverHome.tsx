@@ -1,10 +1,17 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { usePlaybackActions } from "../context/PlaybackContext";
-import { useSubscribe } from "../queries/follows";
+import { useLiveNow, useSubscribe } from "../queries/follows";
 import { useDownloads } from "../context/DownloadContext";
 import { useGridColumns } from "../hooks/useGridColumns";
 import { normalizeChannelUrl } from "../utils/followUrl";
@@ -35,6 +42,7 @@ import SuggestedChannels from "./discover/SuggestedChannels";
 import WhyDialog from "./discover/WhyDialog";
 import { CloseIcon, RefreshIcon, SlidersIcon } from "./icons";
 import LoadingIndicator, { LoadingMark } from "./LoadingIndicator";
+import LiquidGlass from "./LiquidGlass";
 import { PULL_REFRESH_EVENT } from "./PullToRefresh";
 import VideoCard from "./VideoCard";
 import { useSettings } from "../hooks/useSettings";
@@ -462,6 +470,16 @@ export default function DiscoverHome({
       });
   };
 
+  // The live list is re-read every minute: its counts keep the live cards'
+  // viewers current while the feed stays as it was loaded.
+  const { live: liveNow } = useLiveNow({
+    enabled: items.some((i) => i.reason.kind === "live"),
+  });
+  const liveViewers = useMemo(
+    () => new Map(liveNow.map((b) => [b.video_id, b.viewers ?? null])),
+    [liveNow]
+  );
+
   const hideLive = useHideLive((url) =>
     setItems((prev) =>
       prev.filter(
@@ -610,6 +628,9 @@ export default function DiscoverHome({
           ) : item.stream ? (
             <ChannelFeedCard
               entry={item.stream}
+              viewers={
+                item.stream.id ? liveViewers.get(item.stream.id) : undefined
+              }
               channelName={item.stream.channel || "Unknown channel"}
               layout="grid"
               inLibrary={false}
@@ -739,8 +760,9 @@ export default function DiscoverHome({
             <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+5rem)] z-20 flex justify-center px-3">
               <div
                 role="status"
-                className="ui-panel flex w-fit flex-col items-center gap-1 rounded-xl border border-ink-700 bg-ink-900/95 px-4 pb-2.5 pt-2 text-sm text-gray-200 shadow-lg"
+                className="ui-panel ui-glass-host relative flex w-fit flex-col items-center gap-1 rounded-xl border border-ink-700 bg-ink-900/95 px-4 pb-2.5 pt-2 text-sm text-gray-200 shadow-lg"
               >
+                <LiquidGlass legible />
                 {/* The animation on its own line, the words under it. */}
                 <LoadingMark
                   style={normalizeLoadingStyle(settings.loadingStyle)}

@@ -6,7 +6,9 @@ installed its own handlers by then, so the config here replaces the handlers of 
 
 Environment:
 
-* ``HORDE_LOG_LEVEL``  DEBUG / INFO / WARNING / ERROR (default INFO).
+* ``HORDE_LOG_LEVEL``  DEBUG / INFO / WARNING / ERROR (default INFO), for the
+  console and for libraries. Horde's own loggers (``app.*``) always make DEBUG
+  records, which only the server log file keeps (``services/server_log``).
 * ``HORDE_LOG_FORMAT`` ``text`` (default) or ``json`` (one object per line).
 
 Two context variables tag every record emitted while they are set: ``request_id``
@@ -33,6 +35,11 @@ LOG_FORMAT_ENV = "HORDE_LOG_FORMAT"
 
 #: Name of the stream handler installed on the root logger by ``build_config``.
 HANDLER_NAME = "horde-console"
+
+#: ``extra=CONSOLE_ONLY`` keeps a record out of the server log file that Horde's
+#: own UI shows (``services/server_log``): it reaches standard error only.
+CONSOLE_ONLY_ATTR = "horde_console_only"
+CONSOLE_ONLY: dict[str, Any] = {CONSOLE_ONLY_ATTR: True}
 
 request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "horde_request_id", default=None
@@ -87,6 +94,9 @@ class JsonFormatter(logging.Formatter):
     """One JSON object per line; no dependency."""
 
     def format(self, record: logging.LogRecord) -> str:
+        return json.dumps(self.fields(record), default=str)
+
+    def fields(self, record: logging.LogRecord) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "ts": datetime.fromtimestamp(record.created, UTC).isoformat(
                 timespec="milliseconds"
@@ -106,7 +116,7 @@ class JsonFormatter(logging.Formatter):
             payload["exc_info"] = self.formatException(record.exc_info)
         if record.stack_info:
             payload["stack"] = self.formatStack(record.stack_info)
-        return json.dumps(payload, default=str)
+        return payload
 
 
 class FailureLog:
@@ -161,10 +171,14 @@ def build_config(level: str = "INFO", fmt: str = "text") -> dict[str, Any]:
                 "formatter": "horde",
                 "filters": ["context"],
                 "stream": "ext://sys.stderr",
+                "level": level,
             }
         },
         "root": {"handlers": [HANDLER_NAME], "level": level},
         "loggers": {
+            # Horde's own DEBUG lines are made whatever the level, for the server
+            # log file (services/server_log); the console handler drops them.
+            "app": {"level": "DEBUG"},
             # Uvicorn installs its own handlers; route them through ours.
             "uvicorn": {"handlers": [], "level": level, "propagate": True},
             "uvicorn.error": {"handlers": [], "level": level, "propagate": True},

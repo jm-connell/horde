@@ -16,7 +16,7 @@ Horde is configured primarily through environment variables. Most values have se
 | `HORDE_STREAM_AI_RETENTION_DAYS` | `30` | How long the AI summary, chapters and chat of a streamed (not downloaded) video are kept after it was last opened. Downloading the video moves them onto it instead. Minimum 1. |
 | `HORDE_ASK_SPONSORBLOCK` | `1` | Ask asks [SponsorBlock](https://sponsor.ajay.app) for the ad segments of each video it indexes (one request per video, repeated daily while a video is under 30 days old; only its public YouTube id is sent) and leaves sponsor reads out of answers. `0` turns the requests off; segments already stored are still used. |
 | `HORDE_TRASH_DAYS` | `7` | How many days a video the user deleted waits in the [trash](../guides/library.md#trash) before it is erased for good. `0` turns the trash off: new deletes are immediate and permanent (entries already in it still expire after 7 days). |
-| `HORDE_LOG_LEVEL` | `INFO` | Log level for Horde and uvicorn (`DEBUG`, `INFO`, `WARNING`, `ERROR`). See [Logging](logging.md). |
+| `HORDE_LOG_LEVEL` | `INFO` | Log level of standard error and of libraries (`DEBUG`, `INFO`, `WARNING`, `ERROR`). The server log in the app always keeps Horde's own `DEBUG` lines. See [Logging](logging.md). |
 | `HORDE_LOG_FORMAT` | `text` | `json` writes one JSON object per log line (for Loki, Vector and similar). See [Logging](logging.md). |
 | `HORDE_YTDLP_REQUEST_THREADS` | `8` | How many requests may be inside yt-dlp work (link checks, previews, feeds, searches) at once. Extra requests wait up to 15 s without using a worker thread, then get HTTP 429, so slow YouTube calls can never freeze the rest of the API. |
 | `HORDE_EXTRACT_QUEUE_TIMEOUT_SEC` | `180` | How long one yt-dlp call waits its turn on the global extract queue before giving up with an error. |
@@ -24,9 +24,9 @@ Horde is configured primarily through environment variables. Most values have se
 | `HORDE_LIVE_POLL_SEC` | `300` | How often each subscribed channel is checked for a live broadcast (seconds). `0` turns the checks off. See [Live streams](../design/live-streams.md). |
 | `HORDE_LIVE_POLL_SPACING_SEC` | `2` | Pause between two live checks, so a long subscription list never bursts requests at YouTube. |
 | `HORDE_LIVE_DVR_HOURS` | `24` | How far back the player can scrub in a live stream: the whole broadcast, up to this many hours (YouTube serves the segments that long and longer). |
-| `HORDE_BACKUP_ENABLED` | `1` | `0` turns the [nightly database backup](backup-restore.md#nightly) off. |
-| `HORDE_BACKUP_HOUR` | `4` | Local hour (0-23) after which the nightly backup is taken. |
-| `HORDE_BACKUP_KEEP` | `7` | How many nightly backups to keep (minimum 1). |
+| `HORDE_BACKUP_ENABLED` | `1` | Default for **Automatic backups** in Settings → System → Backup: `0` starts with them off. Once an admin saves that section, the saved settings win. |
+| `HORDE_BACKUP_HOUR` | `4` | Default local hour (0-23) after which a due [scheduled backup](backup-restore.md) runs. |
+| `HORDE_BACKUP_KEEP` | `7` | Default number of scheduled backups to keep (minimum 1). |
 | `HOST` | `0.0.0.0` | Bind address for uvicorn. |
 | `PORT` | `8080` | Listen port **inside** the process/container. |
 | `MAX_DOWNLOAD_CONCURRENCY` | `2` | Max simultaneous yt-dlp download workers (FIFO queue). |

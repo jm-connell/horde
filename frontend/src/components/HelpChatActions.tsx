@@ -31,6 +31,8 @@ import {
   settingHref,
 } from "./helpTokens";
 import { CheckIcon } from "./icons";
+import RollingNumber from "./RollingNumber";
+import { secondsText } from "./rollingNumber";
 import ThemedSelect from "./ThemedSelect";
 
 const CHIP =
@@ -773,8 +775,8 @@ export function CssPreviewCard({ css }: { css: string }) {
           >
             <span>
               Previewing CSS · reverts in{" "}
-              <span className="tabular-nums">{Math.max(left, 0)}</span>s (Esc
-              reverts now)
+              <RollingNumber value={Math.max(left, 0)} format={secondsText} />{" "}
+              (Esc reverts now)
             </span>
             <button
               type="button"

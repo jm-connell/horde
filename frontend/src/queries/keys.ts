@@ -34,12 +34,26 @@ export const queryKeys = {
     helpCatalog: ["ai", "help-catalog"] as const,
     helpInfo: ["ai", "help-info"] as const,
   },
+  modelTests: {
+    all: ["model-tests"] as const,
+    overview: ["model-tests", "overview"] as const,
+    testSet: ["model-tests", "test-set"] as const,
+    reports: ["model-tests", "report"] as const,
+    report: (id: number) => ["model-tests", "report", id] as const,
+    /** Keyed on the request body, so each choice is asked for once. */
+    estimate: (body: string) => ["model-tests", "estimate", body] as const,
+  },
   system: {
     stats: ["system", "stats"] as const,
     activity: ["system", "activity"] as const,
     update: ["system", "update"] as const,
     storage: ["system", "storage"] as const,
     securityChecklist: ["system", "security-checklist"] as const,
+    monitoringToken: ["system", "monitoring-token"] as const,
+    /** `filters`: the level, text, request and job a reader asked for. */
+    serverLog: (filters: string) => ["system", "server-log", filters] as const,
+    serverLogTail: (filters: string, after: number) =>
+      ["system", "server-log-tail", filters, after] as const,
   },
   compat: {
     summary: ["compat", "summary"] as const,
@@ -87,6 +101,7 @@ export const queryKeys = {
   live: {
     now: ["live", "now"] as const,
     channel: (url: string) => ["live", "channel", url] as const,
+    viewers: (videoId: string) => ["live", "viewers", videoId] as const,
   },
   playlists: {
     all: ["playlists"] as const,
@@ -133,5 +148,16 @@ export const queryKeys = {
     threads: ["ask", "threads"] as const,
     search: (q: string, channelIds: number[]) =>
       ["ask", "search", q, channelIds] as const,
+  },
+  backup: {
+    all: ["backup"] as const,
+    estimate: ["backup", "estimate"] as const,
+    settings: ["backup", "settings"] as const,
+    status: ["backup", "status"] as const,
+    lastRestore: ["backup", "last-restore"] as const,
+    /** Every page of the report, for any reason. */
+    reportAll: ["backup", "report"] as const,
+    report: (reason: string | null) =>
+      ["backup", "report", reason ?? "all"] as const,
   },
 };

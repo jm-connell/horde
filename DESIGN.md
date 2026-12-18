@@ -209,10 +209,21 @@ their 160px 16:9 thumbnail: two lines of title, the channel, then duration
 and marks (Live now, Downloaded) on one line. Spacing is a 4px rhythm, mostly 8px
 (`gap-2`) inside components and 12–16px between them; panels pad 16–20px.
 
-Theater mode widens the player to the viewport. Under it, "More like this"
-fills the chapters' column beside the comments (same split as description and
-chapters) for as far down as the comments reach, then runs across the full
-width under them. The description, chapters and comments boxes all scroll
+Theater mode widens the player to the viewport. With **Ambient light** on
+(Settings → Playback, off by default) the picture lights the room: a 16×9
+copy of the current frame, stretched full bleed from the top of the player
+to 64px below it, blurred 56px and at 50% opacity, sits behind the page
+(`-z-10` in the page shell, so text and panels stay over it; `AmbientLight`).
+It is the one glow allowed, because it is the content's own light, not
+decoration. It follows a playing video every 1.5s and after a seek, each new
+light fading in over the last in 0.6s (linear, a fade only, so it stays under
+reduced motion); paused, the last light stays. Never on phones, on a light
+page (`--ink-950` that dark text reads better on), under reduced
+transparency, in picture-in-picture or in a hidden tab. Under it, "More like this"
+is one grid of four cards to a row: the comments take the first three columns,
+so the cards fill the fourth for as far down as the comments reach (the last
+may reach half its height past them), then all four under them, every card the
+same size. The description, chapters and comments boxes all scroll
 with the overlay accent thumb, never a native scrollbar. The mini player docks bottom
 right and the play queue docks beside it. A quiet footer (centred
 `text-muted` links: Docs, Report a bug or idea, Source on GitHub, then the
@@ -225,11 +236,17 @@ island (`BottomTabBar`): a centred `rounded-full` `.ui-panel` pill with an
 `ink-700` hairline and a soft drop shadow, sitting just above the home
 indicator (12px off the bottom without one). It follows the panel
 transparency, blur and tint but never takes `.ui-panel-legible`: it holds
-icons, not text. Tabs are 44px-tall capsules with 22px line icons (24px grid,
-1.9 stroke, round caps and joins); the current tab fills with `accent/15`
+icons, not text; with Liquid glass on it is clear glass (see Elevation &
+Depth). Tabs are 44px-tall capsules with 22px line icons (24px grid, 1.9
+stroke, round caps and joins); the current tab fills with `accent/15`
 and its label opens out beside the icon, the others are icon-only in
 `gray-300`. The user picks the tabs and their order (Settings → Appearance →
-Tab bar, `src/tabBar.ts`, at most 5). It slides down out of the way while
+Tab bar, `src/tabBar.ts`, at most 5). Behind it the page blurs more the
+lower it is, as under iOS's bars: a band from 12px above the bar to the
+bottom of the screen, two `backdrop-filter` layers (3px, then 12px) masked
+into steps (`ProgressiveBlur`, adapted from Magic UI). The band is the
+island's sibling, never its ancestor, catches no taps, and is gone under
+reduced transparency. It slides down out of the way, band and all, while
 the on-screen keyboard is up. Its height (with the home-indicator inset) is `--horde-bottom-bar` on
 `<html>` (0 while it is away for the keyboard); anything fixed to the bottom
 of the screen (mini player, queue dock, toasts, floating panels, the phone
@@ -254,7 +271,31 @@ default), panels and cards become translucent with a backdrop blur over the
 optional animated background, so layering reads as glass rather than shadow.
 Shadows appear only on floating layers (menus, dialogs, the mini player and
 docked queue: `shadow-lg` to `shadow-2xl`) and as a response to hover when the
-user's hover motion setting asks for it (lift shadow or accent glow).
+user's hover motion setting asks for it (lift shadow or accent glow). Spotlight
+is light rather than lift: a soft accent radial (full accent at the mouse,
+fading through `accent/25`) lights only the hovered card's 1px edge where the
+mouse is, never its fill or thumbnail, and stands in for the card's own accent
+hover ring.
+
+**Liquid glass** (Settings → Appearance → Panels, off by default) turns the
+floating layers into glass: the top bar and phone menu, the tab bar, menus,
+toasts, the selection bars, the confirmation dialog, the side panels (Ask,
+Tune), tooltips, the Recommended loading note, the skip notice in the player
+and the gesture marks. Content in the page flow is never glass. The glass is
+a layer behind the host's contents (`<LiquidGlass />` inside a `.ui-glass-host`,
+which gives up its own fill, ring and blur), so menus hanging out of a glass
+bar keep their own blur. It has an `ink-900/30` body under a faint white top
+sheen, a lit 1px rim (inset white highlights, brightest along the top) and a
+soft drop shadow, frosted with a 14px blur; the legible kind for text is
+`ink-900/62` with a 20px blur. In Chromium the rim also bends what is behind
+it like the edge of a lens: an SVG displacement map drawn for the layer's
+size and corner radius (`liquidGlass.ts`) is its `backdrop-filter`, with a
+1px blur (8px for text). The rim is 20px wide with a 48 bend on a phone, 14px
+and 30 on a computer; bars flush with the screen bend only on the side that
+faces the page. WebKit and Gecko drop a backdrop-filter that holds an SVG
+filter, so they keep the frost; reduced transparency makes the glass solid.
+A glass host never fades as a whole (below full opacity it is a backdrop root
+and the glass would see nothing): the gesture marks fade their icon instead.
 
 ### Named Rules
 **The Flat-At-Rest Rule.** Surfaces in the page flow carry no shadow at rest.
@@ -340,6 +381,14 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   device; live states (looking, backing off) are an unclosable muted line.
   When new picks are ready, **Show new picks** is a centred accent pill
   above the grid, the view's one primary action.
+- **Sideways rows.** A row that scrolls sideways (the category chips,
+  Continue watching) fades its content out over the last 28px of each side
+  that has more to scroll to, so a phone, which may not show the arrow
+  buttons, still shows there is more (`.scroll-fade`, a `mask-image`
+  gradient whose sides ease in and out over 200ms). A side at its end stays
+  sharp, and a row that fits has no mask: the mask makes the row a backdrop
+  root, so while it overflows the frosted chips and cards in it show a
+  background image or animation through their tint unblurred.
 - **Search placeholder card.** Holds a late result's place in a grid (YouTube
   in mixed search results) so nothing moves when it lands: the video card's
   frame, a thumbnail of `accent/15` fading into `ink-800`/`ink-900` with a
@@ -408,6 +457,15 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   the column under the player, above the AI panel and description.
 - **Rows and lists.** 4–8px padding, `hover:bg-ink-800`, drag handle on the left
   when reorderable, quiet remove button on the right.
+- **Server log.** A full-width page (`max-w-6xl`): level chips (Everything,
+  Info, Warnings, Errors), a filter box and a removable "Request …" chip,
+  then one `ui-panel` list of `font-mono` `text-xs` rows divided by `ink-800`
+  hairlines: muted `tabular-nums` time, the level (muted DEBUG, `gray-300`
+  INFO, `warning`, `danger`), the muted short logger name, the message in
+  `gray-200`, and quiet muted `req …` / job / Traceback buttons that turn
+  accent on hover. Error rows take a `danger/5` wash; a traceback opens under
+  its row on `ink-950`. Scrolled away from the top while following, new lines
+  wait above and an accent pill near the top says how many.
 - **Inputs and selects.** `ink-800` fill, `ink-700` ring, accent focus ring;
   `ThemedSelect` for custom option lists.
 - **Menus and dialogs.** `ui-menu` / `MenuFlyout` drop from their trigger in
@@ -418,6 +476,15 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   search box is 128px, 192px from `xl`, so the links still fit beside both. Under the hamburger layout it is a
   chat icon beside the search icon, hidden while searching and in the
   installed app (its tab bar has Ask).
+- **Download progress ring.** While downloads run, a thin accent ring shows
+  their mean progress (a job past its download counts as done), so it can be
+  followed from any page: around the Download tab's icon in the installed
+  app's tab bar (32px, its count badge moved out onto the ring's edge), and
+  24px around the Download link's count in the top bar and phone menu, so the
+  count and its progress are one badge. `AnimatedCircularProgressBar`, adapted from Magic UI: an accent
+  arc from 12 o'clock and an `accent/25` arc for the rest, with small gaps;
+  the fill is linear over 300ms and jumps under reduced motion. Nothing while
+  downloads only wait; it follows the download count setting.
 - **Recent searches.** Focusing the empty search box drops the account's
   recent searches under it on the `ui-menu` surface, right-aligned, at least
   256px wide: a muted uppercase "Recent searches" label, then 36px rows (a
@@ -517,24 +584,58 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   **Revert**; the countdown and Escape still revert CSS that hides it.
 - **Progress.** Full-width fill moved with `translateX`, linear, on an `ink-700`
   or `ink-800` track; accent for downloads, sky for background jobs, red on
-  failure.
+  failure. While a download runs (fetching or a post-download step such as
+  merging), a soft light sweeps along the filled part on the
+  `horde-search-sheen` keyframe (transform only, 1.8s), so the bar reads as
+  live even when its fill stands still: white over the fill, or accent along
+  the empty track while there is no percentage yet. Under reduced motion it is
+  not shown.
 
 ### Motion
 One curve, `ease-fluid` (`cubic-bezier(0.22, 1, 0.36, 1)`, a strong ease-out),
 for anything entering, expanding or moving. Durations: press 80ms, hover and
 small toggles 150–200ms, menus 150ms, panels and collapses 200–300ms, nothing in
 routine UI over 300ms. Progress is linear. Animate `transform` and `opacity`;
-new list items enter with `@starting-style` (Tailwind `starting:`). Modals fade
+new list items enter with `@starting-style` (Tailwind `starting:`). A chat
+reply fades in as it streams (Ask, `AiMarkdown`'s `streaming`, `.ai-stream-in`):
+each new block or list item, and the newest text of a growing one, eases in
+over 150ms (`ease-out`, opacity only). The text is on screen as soon as it
+arrives, and text already shown never fades again; under reduced motion it
+simply appears (one fade per burst would read as flicker). Modals fade
 and scale in from 0.97 (`components/dialogMotion.ts`) and close instantly;
-sheets, toasts and the bulk bar slide in from the edge they sit on. Hover motion
-only applies under `(hover: hover) and (pointer: fine)`. Under reduced motion,
+sheets, toasts and the bulk bar slide in from the edge they sit on. Opening a
+video from a card grows the card's picture (not its badges) into the watch
+page's player, a view transition of 250ms on `ease-fluid` while the rest of the
+page crossfades in 150ms (`components/watchMorph.ts`); the old page waits at
+most 300ms for the player, and keyboard or modified clicks, reduced motion and
+browsers without view transitions navigate plainly. Hover motion only applies
+under `(hover: hover) and (pointer: fine)`; Spotlight's light follows the
+mouse through one document `pointermove` listener that sets `--x` / `--y` on
+the hovered `.ui-card` (`spotlight.ts`) and fades in over 200ms. Under reduced
+motion,
 fades stay and movement goes. Loading marks show exactly when the page is
 busiest, so they move only by `transform` and `opacity` where practical (those run off the
 main thread and keep their pace), and under reduced motion hold still and
-breathe (`.horde-load-mark`). Something moving across the screen rather than
+breathe (`.horde-load-mark`). A theme picked with the mouse (the theme list,
+a saved theme's Apply, an extracted palette color) is revealed by a view
+transition: the new theme grows as a circle from the centre of what was
+clicked to cover the screen, 300ms on `ease-fluid`, with the controls' own
+color transitions held off so it lands settled (`themeReveal.ts`). Under
+reduced motion it is a 150ms crossfade; key presses, the color pickers,
+sync and load just switch. Something moving across the screen rather than
 entering (the Dot nav indicator) may use a strong ease-in-out,
 `cubic-bezier(0.77, 0, 0.175, 1)`, when `ease-fluid` would cover the trip in its
-first few frames.
+first few frames. The theater player's ambient light crossfades linearly (0.6s)
+because it follows the picture, not the user.
+
+A number that changes on its own (a live viewer count, a download's
+percentage, a queue or badge count, CPU and GPU load, a countdown, the History
+stats when the period changes) rolls each changed digit
+to its new value like an odometer (`RollingNumber`, 300ms on `ease-fluid`): up
+the digits when it grew, down when it shrank. It shows still on first render,
+its text stays the plain number, and under reduced motion the digits swap in
+place. Numbers the user drives (sliders, volume, the player's clock) never
+roll.
 
 ## Do's and Don'ts
 
@@ -550,7 +651,8 @@ first few frames.
 
 **Don't**
 - Hard-code hex colors, Tailwind palette grays for surfaces, or a second accent.
-- Add shadows to in-flow surfaces, gradient text, or decorative glow.
+- Add shadows to in-flow surfaces, gradient text, or decorative glow (the
+  theater player's ambient light is the picture's own light, not decoration).
 - Animate `width`, `height`, `top` or `left` on anything that repeats or runs
   during playback.
 - Animate keyboard-initiated actions or anything users trigger many times a

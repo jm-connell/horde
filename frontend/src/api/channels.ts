@@ -9,6 +9,8 @@ import type {
   FollowList,
   LiveList,
   ChannelLive,
+  LiveVariants,
+  LiveViewers,
   ChannelAvatar,
   UnfollowResult,
   RetentionLimits,
@@ -338,5 +340,21 @@ export const channelsApi = {
       `/api/live/channel?url=${encodeURIComponent(url)}`,
       opts
     );
+  },
+
+  /** How many are watching a live broadcast now (null once it is not live). */
+  getLiveViewers(videoId: string, opts?: ReadOptions): Promise<LiveViewers> {
+    return request<LiveViewers>(
+      `/api/live/${encodeURIComponent(videoId)}/viewers`,
+      opts
+    );
+  },
+
+  /**
+   * The qualities a live stream's master playlist lists, answered once the
+   * server's lookup of the 1440p and 2160p ones is over (`liveVariantsUrl`).
+   */
+  getLiveVariants(url: string, opts?: ReadOptions): Promise<LiveVariants> {
+    return request<LiveVariants>(url, opts);
   },
 };

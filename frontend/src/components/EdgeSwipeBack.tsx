@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useSettings } from "../hooks/useSettings";
+import LiquidGlass from "./LiquidGlass";
 
 /** A swipe must start this close to the left edge… */
 const EDGE_PX = 24;
@@ -55,6 +57,7 @@ function blocksSwipe(target: EventTarget | null): boolean {
  */
 export default function EdgeSwipeBack() {
   const navigate = useNavigate();
+  const [settings] = useSettings();
   const [drag, setDrag] = useState<{ dx: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -128,24 +131,34 @@ export default function EdgeSwipeBack() {
   if (!drag) return null;
   const progress = Math.min(drag.dx / COMMIT_PX, 1);
   const ready = progress >= 1;
+  const fade = 0.4 + 0.6 * progress;
+  // Glass fades its arrow only (below full opacity the mark would see
+  // nothing behind it to bend), and turns the arrow, not the fill, accent.
+  const glass = settings.liquidGlass;
   return (
     <div
       aria-hidden
       data-horde="edge-swipe-back"
       data-ready={ready ? "true" : undefined}
-      className={`pointer-events-none fixed left-0 z-50 flex h-10 w-10 items-center justify-center rounded-full shadow-xl ring-1 transition-colors duration-150 ${
-        ready
-          ? "bg-accent text-on-accent ring-accent"
-          : "bg-ink-800 text-gray-300 ring-ink-600"
+      className={`ui-glass-host pointer-events-none fixed left-0 z-50 flex h-10 w-10 items-center justify-center rounded-full shadow-xl ring-1 transition-colors duration-150 ${
+        glass
+          ? ready
+            ? "text-accent"
+            : "text-gray-300"
+          : ready
+            ? "bg-accent text-on-accent ring-accent"
+            : "bg-ink-800 text-gray-300 ring-ink-600"
       }`}
       style={{
         top: drag.y - 20,
-        opacity: 0.4 + 0.6 * progress,
+        opacity: glass ? undefined : fade,
         transform: `translateX(${-40 + 52 * progress}px)`,
       }}
     >
+      <LiquidGlass />
       <svg
         viewBox="0 0 24 24"
+        style={glass ? { opacity: fade } : undefined}
         className="h-5 w-5"
         fill="none"
         stroke="currentColor"

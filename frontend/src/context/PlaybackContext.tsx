@@ -133,6 +133,12 @@ export type MiniPlayerRect = {
 export interface PlaybackSession {
   current: Video | null;
   stream: StreamSession | null;
+  /**
+   * The URL of the stream whose first frame is ready, or whose loading
+   * failed (null until then). The watch page holds its other requests to
+   * the server until then: they would slow the start.
+   */
+  streamReady: string | null;
   queue: QueueEntry[];
   mode: ViewMode;
   /** True when the floating mini-player is showing (browsing away from Watch). */
@@ -167,6 +173,16 @@ export interface PlaybackActions {
   playStream: (session: StreamSession) => void;
   /** Latest stream playback position (seconds). */
   getStreamPosition: () => number;
+  /**
+   * The stream at `url` is what plays, and its playback began while it was a
+   * live broadcast (it may be showing the recording by now).
+   */
+  streamBeganLive: (url: string) => boolean;
+  /**
+   * The stream at `url` was opened anew as the finished stream it is by now:
+   * what plays of it no longer counts as a playback that began live.
+   */
+  forgetStreamBeganLive: (url: string) => void;
   /** Live stream: seconds the playhead is behind the live edge (null if not live). */
   getStreamBehindLive: () => number | null;
   /** Show the clip being picked on the stream's seek bar (null hides it). */
@@ -235,6 +251,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
   const [current, setCurrent] = useState<Video | null>(null);
   const [stream, setStream] = useState<StreamSession | null>(null);
+  const [streamReady, setStreamReady] = useState<string | null>(null);
   const [queue, setQueue] = useState<QueueEntry[]>(loadQueue);
   const [dock, setDock] = useState<HTMLElement | null>(null);
   const [mode, setModeState] = useState<ViewMode>(
@@ -318,7 +335,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const progressSaver = useProgressSaver(noteSaved);
   const streamWatch = useStreamWatchReporter();
   // A stream's last position is sent when another one (or a library video)
-  // starts. Its cached details hold the position it was opened at: drop them,
+  // starts, which also ends a playback that began live (see the reporter).
+  // Its cached details hold the position it was opened at: drop them,
   // so opening it again asks the server where it was left. A watch page still
   // showing them (about to navigate away) keeps them, or it would load them
   // again and restart the stream.
@@ -326,7 +344,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const playingStreamUrl = stream?.url;
   useEffect(
     () => () => {
-      streamWatch.flush();
+      streamWatch.end(playingStreamUrl);
       if (playingStreamUrl) {
         queryClient.removeQueries({
           queryKey: queryKeys.preview.meta(playingStreamUrl),
@@ -546,6 +564,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   );
 
   const playStream = useCallback((session: StreamSession) => {
+    setStreamReady((ready) => (ready === session.url ? ready : null));
     setCurrent(null);
     setMediaSuspended(false);
     streamPosRef.current = 0;
@@ -556,6 +575,16 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const getStreamPosition = useCallback(() => streamPosRef.current, []);
+  const streamBeganLive = useCallback(
+    (url: string) => streamWatch.beganLive(url),
+    [streamWatch]
+  );
+  const forgetStreamBeganLive = useCallback(
+    (url: string) => {
+      if (streamWatch.beganLive(url)) streamWatch.end(url);
+    },
+    [streamWatch]
+  );
   const getStreamBehindLive = useCallback(
     () => (streamRef.current?.liveVideoId ? streamBehindLiveRef.current : null),
     []
@@ -912,8 +941,15 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, [pollCurrentVideo, refreshCurrentVideo]);
 
   const session = useMemo<PlaybackSession>(
-    () => ({ current, stream, queue, mode: shownMode, miniPlayerActive }),
-    [current, stream, queue, shownMode, miniPlayerActive]
+    () => ({
+      current,
+      stream,
+      streamReady,
+      queue,
+      mode: shownMode,
+      miniPlayerActive,
+    }),
+    [current, stream, streamReady, queue, shownMode, miniPlayerActive]
   );
   const layout = useMemo<PlaybackLayout>(
     () => ({
@@ -931,6 +967,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       playVideo,
       playStream,
       getStreamPosition,
+      streamBeganLive,
+      forgetStreamBeganLive,
       getStreamBehindLive,
       setClipMarkers,
       setAsideOpener,
@@ -952,6 +990,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       playVideo,
       playStream,
       getStreamPosition,
+      streamBeganLive,
+      forgetStreamBeganLive,
       getStreamBehindLive,
       setClipMarkers,
       setAsideOpener,
@@ -1181,7 +1221,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           src: previewSubtitleUrl(stream.url, t.lang),
         }))}
         onEnded={handleEnded}
-        onExpand={() => navigate(streamExpandPath(stream))}
+        // The watch page goes on with this playback (`useWatchVideo`).
+        onExpand={() =>
+          navigate(streamExpandPath(stream), { state: { samePlayback: true } })
+        }
         onClose={close}
         subtitleSize={settings.subtitleSize}
         subtitleLeft={settings.subtitleLeft}
@@ -1196,6 +1239,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           streamPosRef.current = sec;
           streamWatch.report(watchedStream(stream), sec);
         }}
+        onReady={() => setStreamReady(stream.url)}
         onLiveBehind={handleLiveBehind}
         clipMarkers={clipMarkers}
         storyboard={stream.storyboard ?? null}

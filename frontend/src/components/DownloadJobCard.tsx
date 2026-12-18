@@ -53,10 +53,13 @@ import {
   canRedownloadRemovedJob,
   heldReasonFor,
   isLibraryVideoGone,
+  showsWorkingSheen,
 } from "./downloadJobCardState";
 
 import { getItem, setItem } from "../storage";
 import { ArrowIcon, CheckIcon, CloseIcon } from "./icons";
+import RollingNumber from "./RollingNumber";
+import { percentText } from "./rollingNumber";
 interface Props {
   job: DownloadJob;
   live?: ProgressEvent;
@@ -110,6 +113,7 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
     status === "downloading" ? downloaded : undefined,
     liveTotal
   );
+  const sheen = showsWorkingSheen(status);
   const completed = status === "completed";
   const failed = status === "error";
   const cancelled = status === "cancelled";
@@ -411,21 +415,25 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
     live?.held_reason,
     job.held_reason
   );
-  const statusLabel = failed
-    ? downloadErrorLabel(live?.error_kind ?? job.error_kind)
-    : cancelled
-      ? "Cancelled"
-      : completed
-        ? "Done"
-        : status === "processing"
-          ? downloadProcessingLabel(live?.stage)
-          : status === "queued"
-            ? heldReason
-              ? "Waiting"
-              : job.paused || live?.status === "queued"
-                ? "Paused"
-                : "Queued"
-            : `${percent}%`;
+  const statusLabel = failed ? (
+    downloadErrorLabel(live?.error_kind ?? job.error_kind)
+  ) : cancelled ? (
+    "Cancelled"
+  ) : completed ? (
+    "Done"
+  ) : status === "processing" ? (
+    downloadProcessingLabel(live?.stage)
+  ) : status === "queued" ? (
+    heldReason ? (
+      "Waiting"
+    ) : job.paused || live?.status === "queued" ? (
+      "Paused"
+    ) : (
+      "Queued"
+    )
+  ) : (
+    <RollingNumber value={percent} format={percentText} />
+  );
 
   const remoteList = youtubeListThumbnailUrl(job.url, job.thumbnail_url);
   const thumbFallbacks = [
@@ -624,11 +632,27 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
 
           <div className="min-w-0 flex-1">
             {!completed && !failed && !cancelled && (
-              <div className="mb-4 h-2.5 w-full overflow-hidden rounded-full bg-ink-700">
+              <div className="relative mb-4 h-1.5 w-full overflow-hidden rounded-full bg-ink-700">
                 <div
                   className="h-full w-full rounded-full bg-accent transition-transform duration-300 ease-linear"
                   style={{ transform: `translateX(${percent - 100}%)` }}
                 />
+                {sheen && (
+                  // Along the fill while a download runs; along the empty
+                  // track while it has no percentage yet (merging).
+                  <span
+                    aria-hidden
+                    data-horde="download-sheen"
+                    className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden rounded-full"
+                    style={{ width: `${percent || 100}%` }}
+                  >
+                    <span
+                      className={`absolute inset-0 animate-[horde-search-sheen_1.8s_ease-in-out_infinite] bg-gradient-to-r from-transparent from-25% to-transparent to-75% motion-reduce:hidden ${
+                        percent ? "via-white/45" : "via-accent/50"
+                      }`}
+                    />
+                  </span>
+                )}
               </div>
             )}
 
@@ -694,7 +718,11 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
                 (offlineItem?.status === "queued" ||
                   offlineItem?.status === "downloading") && (
                   <span className="shrink-0 whitespace-nowrap text-xs text-gray-400 sm:text-sm">
-                    Saving offline {Math.round(offlineProgress * 100)}%
+                    Saving offline{" "}
+                    <RollingNumber
+                      value={Math.round(offlineProgress * 100)}
+                      format={percentText}
+                    />
                   </span>
                 )}
               {completed && isDeviceJob && offlineItem?.status === "error" && (

@@ -7,9 +7,11 @@ Usage, inside the container (or from ``backend/`` with ``PYTHONPATH=.``)::
 Runs the same ``LiveSession`` the ``/api/live`` proxy uses and plays one
 variant like a player would: it re-reads the playlist every half target
 duration and downloads every new segment. It prints what a viewer would have
-felt: segments fetched, failures, how long the edge stalled, URL refreshes and
-how far back the DVR window reaches. Nothing is written to the library or the
-database. Exit status 0 when every segment arrived.
+felt: how long each step of starting the stream took (the two yt-dlp lookups,
+the first playlist, the first segment), segments fetched, failures, how long
+the edge stalled, URL refreshes and how far back the DVR window reaches.
+Nothing is written to the library or the database. Exit status 0 when every
+segment arrived.
 """
 
 from __future__ import annotations
@@ -40,13 +42,14 @@ class _Counter(logging.Handler):
         if msg.startswith("refreshing live stream"):
             self.refreshes.append(msg)
             print(f"  [{time.strftime('%H:%M:%S')}] {msg}")
-        elif "DVR" in msg or "has ended" in msg:
+        elif "DVR" in msg or "has ended" in msg or "first playlist" in msg:
             print(f"  [{time.strftime('%H:%M:%S')}] {msg}")
 
 
 async def _run(url: str, minutes: float, variant_pick: str | None) -> int:
     from app.config import LIVE_DVR_WINDOW_SEC
     from app.services import stream_preview
+    from app.services.live import extract as live_extract
     from app.services.live.sessions import (
         LiveNotAvailable,
         LiveSegmentMissing,
@@ -92,6 +95,15 @@ async def _run(url: str, minutes: float, variant_pick: str | None) -> int:
         print(f"Not playable as live: {exc}")
         return 2
     print(f"Extracted in {time.time() - started:.1f}s: {session.title!r}")
+    # Only timed: the probe plays the HLS ladder, as it always has.
+    if live_extract.enabled():
+        t0 = time.time()
+        tall = await asyncio.to_thread(
+            live_extract.extract_tall_formats, session.source_url
+        )
+        print(f"1440p/2160p lookup: {time.time() - t0:.1f}s ({len(tall)} formats)")
+    else:
+        print("1440p/2160p lookup: off (YTDLP_JS_RUNTIME is not set)")
     keys = list(session.variants)
     print(
         "Variants:",
@@ -131,6 +143,11 @@ async def _run(url: str, minutes: float, variant_pick: str | None) -> int:
                     await resp.aclose()
                     seg_ok += 1
                     done = time.time()
+                    if seg_ok == 1:
+                        print(
+                            f"  first segment in {done - t0:.1f}s, "
+                            f"{done - started:.1f}s after starting\n"
+                        )
                     seg_times.append(done - t0)
                     longest_stall = max(longest_stall, done - last_new)
                     last_new = done

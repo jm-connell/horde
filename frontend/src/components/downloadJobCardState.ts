@@ -53,6 +53,15 @@ export function canChangeJobQuality(
   );
 }
 
+/**
+ * A download is under way: fetching, or a post-download step (merging,
+ * remuxing, transcoding...). A light then moves along the bar so it reads
+ * as live, even while a step's fill stands still. Paused jobs are queued.
+ */
+export function showsWorkingSheen(status: string): boolean {
+  return status === "downloading" || status === "processing";
+}
+
 /** Drop optional action-row chips until the row fits, in this order. */
 export const ACTION_COLLAPSE_ORDER = [
   "done",

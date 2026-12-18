@@ -48,7 +48,11 @@ export default function PlaybackTab() {
             "live chat",
             "chat replay",
             "chat position",
-            "autoplay"
+            "autoplay",
+            "ambient light",
+            "theater",
+            "glow",
+            "ambilight"
           )
         }
       >
@@ -126,6 +130,24 @@ export default function PlaybackTab() {
                 onChange={() =>
                   update({
                     autoplayRelated: !settings.autoplayRelated,
+                  })
+                }
+              />
+            }
+          />
+          <SettingRow
+            anchor="ambient-light"
+            title="Ambient light"
+            description="In theater mode, the page around the player glows faintly with the colors of the picture. Not on phones, light themes or with reduced transparency."
+            hidden={
+              !!q && !match("ambient light", "theater", "glow", "ambilight")
+            }
+            control={
+              <Toggle
+                checked={settings.ambientLight}
+                onChange={() =>
+                  update({
+                    ambientLight: !settings.ambientLight,
                   })
                 }
               />

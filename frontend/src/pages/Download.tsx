@@ -49,6 +49,7 @@ import PlaylistModePicker from "./download/PlaylistModePicker";
 import { toastBulkSkips } from "./download/skips";
 import { ChevronIcon } from "../components/icons";
 import { button } from "../components/buttons";
+import RollingNumber from "../components/RollingNumber";
 
 const ACTIVE_COLLAPSE_KEY = "horde.downloads.active-collapsed";
 
@@ -877,7 +878,7 @@ export default function Download() {
                 Active downloads
               </span>
               <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">
-                {activeCount}
+                <RollingNumber value={activeCount} />
               </span>
             </button>
             <div className="flex shrink-0 gap-2">

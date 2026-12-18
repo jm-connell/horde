@@ -257,7 +257,7 @@ test("AI chapters generated for a stream replace the empty chapter list", async 
   expect(gap).toBeLessThan(40);
 });
 
-test("on a phone the control bar and stream details each stay on one line", async ({
+test("on a phone the control bar stays on one line and a stream's channel name gets its own", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 430, height: 932 });
@@ -280,16 +280,27 @@ test("on a phone the control bar and stream details each stay on one line", asyn
   expect(Math.abs((await centerY(play)) - (await centerY(speed)))).toBeLessThan(
     6
   );
-  // The download button sits at the right of the channel / duration line.
+  // The channel name has a line to itself, shown whole, over the views and
+  // the link to the original page.
   const channel = page.getByRole("link", { name: "Test Channel" });
-  const download = page.getByRole("button", { name: /^Download / });
-  expect(
-    Math.abs((await centerY(channel)) - (await centerY(download)))
-  ).toBeLessThan(6);
+  expect(await channel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true
+  );
+  const channelBox = (await channel.boundingBox())!;
+  const views = page.getByText("1.2K views");
   const original = page.getByRole("link", { name: /^Source$/ });
+  expect(await centerY(views)).toBeGreaterThan(
+    channelBox.y + channelBox.height
+  );
   expect(
-    Math.abs((await centerY(channel)) - (await centerY(original)))
+    Math.abs((await centerY(views)) - (await centerY(original)))
   ).toBeLessThan(6);
+  // The download button sits at their right, beside the two lines.
+  const download = page.getByRole("button", { name: /^Download / });
+  const downloadBox = (await download.boundingBox())!;
+  expect(downloadBox.x).toBeGreaterThan(channelBox.x + channelBox.width);
+  expect(await centerY(download)).toBeGreaterThan(channelBox.y);
+  expect(await centerY(download)).toBeLessThan((await centerY(original)) + 6);
 });
 
 test("a streamed video links to its original page", async ({ page }) => {

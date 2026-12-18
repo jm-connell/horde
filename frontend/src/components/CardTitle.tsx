@@ -7,6 +7,7 @@ import {
   type MouseEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import LiquidGlass from "./LiquidGlass";
 
 const TIP_WIDTH = 288;
 const VIEW_MARGIN = 8;
@@ -172,7 +173,7 @@ export default function CardTitle({
           <span
             id={tipId}
             role="tooltip"
-            className="ui-panel ui-panel-legible pointer-events-none fixed z-200 w-72 max-w-[calc(100vw-1.5rem)] wrap-break-word rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-left text-xs font-medium leading-relaxed text-gray-100 shadow-xl ring-1 ring-ink-700"
+            className="ui-panel ui-panel-legible ui-glass-host pointer-events-none fixed z-200 w-72 max-w-[calc(100vw-1.5rem)] wrap-break-word rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-left text-xs font-medium leading-relaxed text-gray-100 shadow-xl ring-1 ring-ink-700"
             style={{
               top: coords.top,
               left: coords.left,
@@ -180,6 +181,7 @@ export default function CardTitle({
                 coords.place === "bottom" ? undefined : "translateY(-100%)",
             }}
           >
+            <LiquidGlass legible />
             {text}
           </span>,
           document.body

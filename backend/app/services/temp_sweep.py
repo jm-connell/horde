@@ -22,7 +22,12 @@ from ..context import get_engine, get_paths
 from ..models import DownloadJob, JobStatus, Video
 from .downloads.staging import remove_staging_dir
 from .fsutil import is_within, restore_displaced, safe_unlink
-from .paths import COMPAT_SIDECAR_TOKEN, STAGING_DIR_NAME, TRASH_DIR_NAME
+from .paths import (
+    COMPAT_SIDECAR_TOKEN,
+    RESTORE_UPLOAD_DIR_NAME,
+    STAGING_DIR_NAME,
+    TRASH_DIR_NAME,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +68,8 @@ def reap_staging_dirs() -> list[Path]:
     for child in sorted(root.iterdir()):
         if child.name.isdigit() and int(child.name) in active:
             continue
+        if child.name == RESTORE_UPLOAD_DIR_NAME:
+            continue  # uploaded backups (a restore may still read one)
         if child.is_dir() and not child.is_symlink():
             with Session(get_engine()) as session:
                 if _referenced_under(session, f"{STAGING_DIR_NAME}/{child.name}/"):

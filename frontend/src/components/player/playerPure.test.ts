@@ -7,6 +7,11 @@ import {
   isChapterActive,
   nextChapterStartAfter,
 } from "./useChapters";
+import {
+  ladderLimit,
+  masterPlaylistQualities,
+  qualitiesToLoad,
+} from "./useLiveLadder";
 import { liveResumeTime } from "./useLiveResume";
 import { noticeReducer, skipNoticeText } from "./useSkipSegments";
 
@@ -131,5 +136,65 @@ describe("besidePictureOnDesktop", () => {
     expect(besidePictureOnDesktop("windowed", true)).toBe(true);
     expect(besidePictureOnDesktop("standard", true)).toBe(false);
     expect(besidePictureOnDesktop("theater", false)).toBe(false);
+  });
+});
+
+describe("a live ladder that grew", () => {
+  const hls = [
+    { width: 1280, height: 720 },
+    { width: 1920, height: 1080 },
+  ];
+  const taller = [
+    ...hls,
+    { width: 2560, height: 1440 },
+    { width: 3840, height: 2160 },
+  ];
+  const vp9 = { vp9Supported: true, maxSupportedHeight: 2160 };
+
+  it("reads the qualities a master playlist lists", () => {
+    const master = [
+      "#EXTM3U",
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",URI="v/234.m3u8"',
+      '#EXT-X-STREAM-INF:BANDWIDTH=2576000,RESOLUTION=1280x720,CODECS="avc1.4D401F,mp4a.40.2",AUDIO="audio"',
+      "v/232.m3u8",
+      '#EXT-X-STREAM-INF:BANDWIDTH=18144000,RESOLUTION=3840x2160,CODECS="vp09.00.51.08,mp4a.40.2"',
+      "v/315.m3u8",
+      "#EXT-X-STREAM-INF:BANDWIDTH=500000",
+      "v/audio-only.m3u8",
+    ].join("\n");
+    expect(masterPlaylistQualities(master)).toEqual([2160, 720]);
+    expect(masterPlaylistQualities("#EXTM3U\n#EXTINF:5.0,\nseg.ts")).toEqual(
+      []
+    );
+  });
+
+  it("has nothing to load while the server lists what the playlist did", () => {
+    expect(qualitiesToLoad(hls, [1080, 720], 2160)).toEqual([]);
+    // Listed already, even where this browser dropped them: no reload for
+    // qualities a load cannot bring.
+    expect(qualitiesToLoad(taller, [2160, 1440, 1080, 720], 2160)).toEqual([]);
+  });
+
+  it("counts the new qualities up to the limit", () => {
+    expect(qualitiesToLoad(taller, [1080, 720], 2160)).toEqual([2160, 1440]);
+    expect(qualitiesToLoad(taller, [1080, 720], 1440)).toEqual([1440]);
+    expect(qualitiesToLoad(taller, [1080, 720], 1080)).toEqual([]);
+  });
+
+  it("does not guess when the playlist's qualities are unknown", () => {
+    expect(qualitiesToLoad(taller, [], 2160)).toEqual([]);
+  });
+
+  it("limits Auto to what the device decodes well", () => {
+    expect(ladderLimit("auto", 1080, vp9)).toBe(1080);
+    expect(ladderLimit("auto", 2160, vp9)).toBe(2160);
+  });
+
+  it("limits a picked quality to what the browser can decode at all", () => {
+    expect(ladderLimit(720, 1080, vp9)).toBe(2160);
+    // The taller qualities are VP9 only: without it a load lists none.
+    expect(
+      ladderLimit(720, 1080, { vp9Supported: false, maxSupportedHeight: 2160 })
+    ).toBe(0);
   });
 });

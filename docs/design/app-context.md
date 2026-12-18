@@ -14,6 +14,7 @@ It holds the things that used to be import-time constants and singletons:
 | `watch_refs` | The previous progress save of recently watched videos (a bounded LRU), which watch-time counting compares each save with ([History](../guides/history.md#how-watch-time-is-counted)) |
 | `discovery` | Recommended (`DiscoveryRuntime`): the gatherer's worker, back-off and hourly request log, the stacked catalog/discovered vector matrix, the catalog's candidates (read again only when the catalog changes), and ranked feeds, cached for paging and ranked ahead of a visit by the `discovery-rank` worker ([ADR 0019](../adr/0019-recommended-plus.md)) |
 | `auth` | The app's `AuthRuntime` (copied from `app.state.auth`) |
+| `server_log` | While `lifespan` runs, the handler that writes the server log file on the root logger (`services/server_log.py`, [Logging](../ops/logging.md#the-server-log-in-the-app)) |
 | `ai` | `AiRuntimeState`: the AI worker's wake event and "blocked" reason |
 | `timedtext` | `TimedtextPacer`: when YouTube's caption endpoint may next be called, by library caption work (the block after a 429 or between retries) and by Ask's indexing (a separate spaced slot that never blocks library work) |
 | `knowledge` | Ask (`KnowledgeRuntime`): the Ask worker's wake event and the per-channel passage vector matrices ([Channel knowledge](channel-knowledge.md)) |

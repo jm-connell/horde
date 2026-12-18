@@ -1,4 +1,11 @@
-import { expect, openNav, test, videoCard, type Page } from "./fixtures";
+import {
+  expect,
+  morphDone,
+  openNav,
+  test,
+  videoCard,
+  type Page,
+} from "./fixtures";
 
 // Player behaviour: keyboard, scrubbing, volume, speed, chapters, SponsorBlock,
 // fullscreen and the mini player. Desktop only: the phone layout drops the
@@ -58,6 +65,7 @@ async function openPlayer(page: Page, opts: PlayerOptions = {}) {
   await page.goto("/");
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\//);
+  await morphDone(page);
   await expect
     .poll(() => videoState(page).then((s) => s.duration))
     .toBeGreaterThan(5);

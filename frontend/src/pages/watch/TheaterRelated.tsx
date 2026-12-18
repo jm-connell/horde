@@ -1,15 +1,14 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { META_SPLIT_COLUMNS, metaSplitStyle } from "../../components/metaSplit";
-import { usePanelSize } from "../../hooks/usePanelSize";
 import { besideCount } from "./theaterRelatedFit";
 
 const HEADING = "text-xs font-semibold uppercase tracking-wide text-gray-400";
 
 /**
- * Theater: the comments (and the actions under them) in the description's
- * column, "More like this" beside them in the chapters' column for as far as
- * the comments reach, and the rest of it across the whole width under them.
- * Under `lg` there is one column and every card goes under the comments.
+ * Theater: "More like this" is a grid of four cards to a row. The comments
+ * (and the actions under them) take the first three columns, so the cards
+ * fill the fourth for as far as the comments reach (`besideCount`) and all
+ * four under them, every card the same size. Under `lg` every card goes
+ * under the comments.
  *
  * Every layout of the watch page renders the comments through this, with
  * `columns` off outside theater, so they keep their place (and what they
@@ -29,7 +28,6 @@ export default function TheaterRelated({
   /** After the cards (the infinite-scroll sentinel). */
   footer?: ReactNode;
 }) {
-  const [split] = usePanelSize("metaSplit");
   const mainRef = useRef<HTMLDivElement>(null);
   const sideRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -94,25 +92,24 @@ export default function TheaterRelated({
   return (
     <>
       <div
-        style={metaSplitStyle(split)}
-        className={
-          columns
-            ? `grid items-start gap-4 ${META_SPLIT_COLUMNS} lg:gap-x-0`
-            : "grid"
-        }
+        className={columns ? "grid items-start gap-3 lg:grid-cols-4" : "grid"}
       >
-        <div ref={mainRef} className="min-w-0">
+        <div
+          ref={mainRef}
+          className={`min-w-0 ${columns ? "lg:col-span-3" : ""}`}
+        >
           {main}
         </div>
-        <div className={columns ? "hidden lg:block" : "hidden"} aria-hidden />
         <div
           ref={sideRef}
           className={columns ? "hidden min-w-0 lg:block" : "hidden"}
         >
-          {/* Kept while empty (invisible) so the room for cards is known. */}
+          {/* Kept while empty (invisible) so the room for cards is known.
+              The height of the Comments heading row, so the cards start
+              level with the comments box. */}
           <h3
             aria-hidden={beside === 0 ? true : undefined}
-            className={`mb-3 ${HEADING} ${beside === 0 ? "invisible" : ""}`}
+            className={`py-2 ${HEADING} ${beside === 0 ? "invisible" : ""}`}
           >
             More like this
           </h3>
@@ -122,11 +119,15 @@ export default function TheaterRelated({
         </div>
       </div>
       {rest.length > 0 && (
-        <div className="mt-6">
+        // After cards beside the comments, the next rows of the same grid.
+        <div className={beside === 0 ? "mt-6" : "mt-3"}>
           {beside === 0 && (
             <h3 className={`mb-3 ${HEADING}`}>More like this</h3>
           )}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          <div
+            data-horde="related-under"
+            className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"
+          >
             {rest}
           </div>
         </div>

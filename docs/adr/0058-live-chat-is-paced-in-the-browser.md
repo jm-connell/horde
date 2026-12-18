@@ -1,4 +1,4 @@
-# 0046: Live chat is paced in the browser, one message at a time
+# 0058: Live chat is paced in the browser, one message at a time
 
 Status: Accepted
 

@@ -1,0 +1,79 @@
+# Videos that are tagged from nothing (their own tags are held back), and what
+# a good set of tags covers. `topics`: one list per subject, any wording of
+# which some tag states. `reuse`: tags two or more other videos already carry
+# that fit this one; Horde offers them and asks for the same spelling.
+
+[[video]]
+video = "wireguard-vpn"
+topics = [["vpn", "wireguard"], ["remote access", "network*", "self-host*", "homelab", "home lab", "home server*"]]
+reuse = ["homelab"]
+
+[[video]]
+video = "ten-gig-budget"
+topics = [["10gbe", "10 gig*", "10g", "10 gb*", "ten gig*", "ethernet", "sfp*", "switch*"], ["network*", "homelab", "home lab"]]
+reuse = ["homelab", "networking"]
+
+[[video]]
+video = "pihole-dns"
+topics = [["pi-hole", "pihole", "ad block*", "adblock*", "dns"], ["raspberry pi", "dns", "network*", "homelab", "self-host*"]]
+reuse = ["homelab"]
+
+[[video]]
+video = "hand-cut-dovetails"
+topics = [["dovetail*", "joinery"], ["hand tool*", "woodworking", "wood*"]]
+reuse = ["woodworking"]
+
+[[video]]
+video = "oil-vs-poly"
+topics = [["finish*"], ["oil*", "polyurethane", "poly", "varnish"]]
+reuse = ["woodworking"]
+
+[[video]]
+video = "tubeless-setup"
+topics = [["tubeless", "tyre*", "tire*"], ["cycling", "bike*", "bicycle*", "maintenance"]]
+reuse = ["cycling"]
+
+[[video]]
+video = "first-marathon"
+topics = [["marathon"], ["training*", "plan*", "running"]]
+reuse = ["running"]
+
+[[video]]
+video = "hot-sauce-ferment"
+topics = [["ferment*"], ["hot sauce", "chil*", "pepper*", "sauce*"]]
+
+[[video]]
+video = "knife-sharpening"
+topics = [["sharpen*", "whetstone*"], ["knife", "knives", "kitchen*"]]
+
+[[video]]
+video = "milky-way-settings"
+topics = [["astrophotography", "milky way", "night*", "star*"], ["photograph*", "camera*"]]
+
+[[video]]
+video = "bw-film-developing"
+topics = [["film*", "analog*"], ["develop*", "darkroom", "black and white", "b&w"]]
+
+[[video]]
+video = "rust-ownership"
+topics = [["rust"], ["ownership", "memory*", "borrow*", "programming"]]
+
+[[video]]
+video = "sql-indexes"
+topics = [["sql", "database*"], ["index*", "performance", "quer*", "optimi*"]]
+
+[[video]]
+video = "crispr-explained"
+topics = [["crispr", "gene*", "genetic*", "genom*"], ["biology", "biotech*", "medicine", "science", "dna"]]
+
+[[video]]
+video = "roman-concrete"
+topics = [["concrete"], ["roman*", "rome", "history", "ancient*", "engineering", "materials"]]
+
+[[video]]
+video = "london-system"
+topics = [["chess"], ["opening*", "london system", "strategy"]]
+
+[[video]]
+video = "monstera-repot"
+topics = [["monstera", "houseplant*", "plant*"], ["root rot", "repot*", "plant care", "care"]]

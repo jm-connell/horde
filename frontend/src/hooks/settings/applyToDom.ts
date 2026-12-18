@@ -159,6 +159,7 @@ export function applyMotionPrefs(settings: Settings): void {
     settings.translucentPanelTintEnabled &&
     settings.translucentPanelTintStrength > 0;
   root.dataset.panelTint = tintOn ? "on" : "off";
+  root.dataset.liquidGlass = settings.liquidGlass ? "on" : "off";
   const tintMix = Math.round(
     Math.min(1, Math.max(0, settings.translucentPanelTintStrength)) * 100
   );

@@ -20,6 +20,7 @@ import { useSettingsPage } from "../context";
 import { BACKGROUND_EFFECT_WORDS } from "../search";
 import type { AppearanceState } from "../useAppearanceState";
 import { CloseIcon } from "../../../components/icons";
+import { pointerOrigin, revealTheme } from "./themeReveal";
 
 const EFFECT_SELECT_OPTIONS = BACKGROUND_EFFECT_OPTIONS.map((o) => ({
   value: o.value,
@@ -348,7 +349,11 @@ export default function BackgroundSection({
                         key={c}
                         type="button"
                         title={`Use ${c} as accent`}
-                        onClick={() => applyPaletteColor(c)}
+                        onClick={(e) =>
+                          revealTheme(pointerOrigin(e), () =>
+                            applyPaletteColor(c)
+                          )
+                        }
                         className="ui-interactive h-8 w-8 rounded-full ring-1 ring-ink-700 hover:ring-accent"
                         style={{ backgroundColor: c }}
                       />

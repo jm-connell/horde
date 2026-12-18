@@ -34,6 +34,7 @@ function harness(details: (url: string) => Meta = () => PLAIN) {
         })
     ),
     fetchManifest: vi.fn(async (url: string) => void url),
+    warmLive: vi.fn(async (videoId: string) => void videoId),
     now: () => clock,
   };
   const warmer = new StreamWarmer(deps);
@@ -157,7 +158,7 @@ describe("StreamWarmer", () => {
   it("the manifest follows the details unless live or downloaded", async () => {
     const h = harness((url) =>
       url === "live"
-        ? { is_live: true, library_video_id: null }
+        ? { is_live: true, library_video_id: null, id: "liveid00001" }
         : url === "saved"
           ? { is_live: false, library_video_id: 7 }
           : PLAIN
@@ -168,6 +169,21 @@ describe("StreamWarmer", () => {
     }
     await h.warmer.idle();
     expect(h.deps.fetchManifest.mock.calls).toEqual([["plain"]]);
+  });
+
+  it("a live stream's session is opened instead", async () => {
+    // The server then has its first playlists, the DVR probe and the
+    // 1440p/2160p lookup under way before the click.
+    const h = harness(() => ({
+      is_live: true,
+      library_video_id: null,
+      id: "liveid00001",
+    }));
+    h.warmer.warm("live");
+    await h.answer("live");
+    await h.warmer.idle();
+    expect(h.deps.warmLive.mock.calls).toEqual([["liveid00001"]]);
+    expect(h.deps.fetchManifest).not.toHaveBeenCalled();
   });
 
   it("one at a time and the newest pending wins", async () => {
