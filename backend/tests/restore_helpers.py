@@ -59,6 +59,9 @@ def restart(b: context.AppContext) -> None:
     """What the next start does with a staged restore (``lifespan`` makes the
     data folders before it applies one)."""
     with active(b):
+        # A start is a new process: nothing holds the database open while the
+        # restore swaps it (Windows refuses to move an open file).
+        b.engine.dispose()
         b.paths.ensure()
         apply_pending(b.paths)
         b.engine.dispose()

@@ -140,6 +140,7 @@ def test_a_run_writes_an_archive_and_prunes_to_keep(init_db, add_video):
     assert manifest.counts["videos"] == 1
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no owner-only file mode")
 def test_an_archive_is_readable_by_horde_s_user_only(init_db, monkeypatch):
     """It holds password hashes, the secret key and API keys. Where the folder
     (a network share, say) refuses the mode, the backup is still written."""
@@ -440,7 +441,8 @@ def test_unwritable_dir_is_refused_with_a_reason(init_db, tmp_path):
     with pytest.raises(BackupDirError, match="library"):
         save_settings(paths, replace(current, dir=str(init_db["downloads"] / "bk")))
 
-    if os.geteuid() != 0:  # root can write to a read-only directory
+    # Root can write to a read-only directory; Windows ignores a folder's mode.
+    if os.name != "nt" and os.geteuid() != 0:
         locked = tmp_path / "locked"
         locked.mkdir()
         locked.chmod(0o500)

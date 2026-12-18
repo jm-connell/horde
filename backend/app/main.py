@@ -327,6 +327,9 @@ async def lifespan(app: FastAPI):
         logger.info("Horde is starting")
         swapped = False
         if not ctx.e2e:
+            # No connection may hold horde.db open while a restore swaps it
+            # (Windows refuses to move an open file).
+            ctx.engine.dispose()
             swapped = apply_pending(ctx.paths)
             # The swap may have replaced horde.db: no pooled connection may still
             # hold the old file open.
@@ -334,13 +337,14 @@ async def lifespan(app: FastAPI):
         try:
             init_db(ctx.engine)
         except Exception as exc:
+            # The failed upgrade may still hold the restored file open.
+            ctx.engine.dispose()
             # A database this start restored that cannot be upgraded: start on
             # the old data. Any other start's failure is not the restore's.
             if not swapped or not undo_swapped(
                 ctx.paths, f"The restored database could not be opened: {exc}"
             ):
                 raise
-            ctx.engine.dispose()
             init_db(ctx.engine)
         if not ctx.e2e:
             finish_pending(ctx.engine, ctx.paths)

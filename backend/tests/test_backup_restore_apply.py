@@ -603,8 +603,8 @@ def test_a_later_start_does_not_undo_a_restore_left_swapped(
         prepare(archive, None, paths=paths, delete_archive_after=False),
         requested_by="alice",
     )
+    init_db["engine"].dispose()  # a start is a new process: nothing holds it
     apply_pending(paths)  # an earlier start, whose finish then failed
-    init_db["engine"].dispose()
     restored = (paths.data / "horde.db").read_bytes()
 
     def failing(engine) -> None:
@@ -621,7 +621,7 @@ def test_a_later_start_does_not_undo_a_restore_left_swapped(
 
 
 def test_lifespan_puts_the_old_data_back_when_init_db_fails_on_a_restore(
-    init_db, add_video, tmp_path, monkeypatch
+    init_db, add_video, session, tmp_path, monkeypatch
 ):
     from app import main
 
@@ -645,6 +645,10 @@ def test_lifespan_puts_the_old_data_back_when_init_db_fails_on_a_restore(
 
     monkeypatch.setattr(main, "init_db", init_once_failing)
     monkeypatch.setattr("app.services.ytdlp_common.ensure_plugins_loaded", lambda: None)
+    # A start is a new process: the test's own session must not hold horde.db
+    # open while the restore swaps it (Windows refuses to move an open file).
+    session.close()
+    init_db["engine"].dispose()  # the app starts on an engine of its own
 
     with TestClient(main.app):
         pass
