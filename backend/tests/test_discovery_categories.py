@@ -170,6 +170,30 @@ def test_a_category_of_another_vector_size_does_not_stop_naming(
     assert [r.name for r in rows] == ["Now"]
 
 
+def test_the_chat_model_is_not_asked_about_groups_no_category_comes_of(
+    session, admin_user, monkeypatch
+):
+    """Without vectors (no embeddings, or a new install with too few to
+    measure with) a group is a channel and has no centre: no category can
+    come of it, so the model is not asked; its searches are its titles'."""
+    prompts = _chat_model(
+        monkeypatch,
+        '{"groups": [{"group": 1, "name": "MMA", "queries": ["mma fights"]}]}',
+    )
+    history = [_watch(f"Title fight night {n}") for n in range(5)]
+    recent, _dormant, asked = category_store.named_groups(
+        session,
+        DiscoveryRuntime(),
+        admin_user.id,
+        history,
+        NOW,
+        interests.DEFAULT_WINDOW,
+    )
+    assert (prompts, asked) == ([], interests.Naming.UNAVAILABLE)
+    assert recent[0].centroid is None
+    assert recent[0].queries == ["title fight night"]
+
+
 def test_a_group_without_a_name_or_a_centre_is_no_category(session, admin_user):
     nameless = _group(0.0)
     flat = _group(0.0, name="Channel")

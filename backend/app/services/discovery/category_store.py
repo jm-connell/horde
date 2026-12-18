@@ -368,12 +368,15 @@ def named_groups(
     """(recent, dormant) interest groups of ``history`` with the chat model's
     names and searches, those that are one interest made one, and what came
     of asking the model. ``ask=False``: the model is not asked (naming is not
-    due) and the result is ``Naming.UNAVAILABLE``. It can take a minute:
-    never on a request."""
+    due) and the result is ``Naming.UNAVAILABLE``, as when no group has a
+    centre (no embeddings, or too few vectors to measure with): no category
+    can come of those, and their searches are their titles'. It can take a
+    minute: never on a request."""
     recent, dormant = interests(session, runtime, history, now, window)
     groups = recent + dormant
     note_rows(session, runtime, user_id, groups)
-    asked = llm_queries(groups) if ask else Naming.UNAVAILABLE
+    nameable = any(g.centroid is not None for g in groups if not g.rest)
+    asked = llm_queries(groups) if ask and nameable else Naming.UNAVAILABLE
     _row_queries(session, user_id, groups)
     # Searches no one wrote (all of them, without a chat model).
     keyword_queries(session, groups, history)
