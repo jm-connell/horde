@@ -189,15 +189,19 @@ def note_rows(
     mean = _reference(session, runtime, groups)
     if mean is None:
         return
-    stored = [(r, closeness.centred(centre(r), mean)) for r in rows(session, user_id)]
+    # A row of another embed model's size cannot be compared (``sync``
+    # replaces it): centring it against this reference would raise.
+    stored = [
+        (r, closeness.centred(centre(r), mean))
+        for r in rows(session, user_id)
+        if r.dim == len(mean)
+    ]
     for g in groups:
         if g.centre is None or g.rest:
             continue
         flat = closeness.centred(g.centre, mean)
         best = SAME_INTEREST
         for row, row_centre in stored:
-            if row.dim != len(flat):
-                continue
             sim = float(row_centre @ flat)
             if sim >= best:
                 best, g.row, g.known_as = sim, row.id, row.name

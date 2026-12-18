@@ -25,6 +25,7 @@ from app.services.discovery.candidates import Candidate
 from app.services.discovery.history import Watch
 from app.services.discovery.interests import Interest
 from app.services.discovery.picks import Feed
+from app.services.discovery.runtime import DiscoveryRuntime
 from app.services.discovery.tuning import DEFAULTS, PRESETS
 
 NOW = datetime(2026, 11, 26, tzinfo=UTC)
@@ -136,6 +137,36 @@ def test_categories_of_another_vector_size_are_replaced(session, admin_user):
     )
     session.commit()
     rows = category_store.sync(session, admin_user.id, [_group(0.0, name="Now")], NOW)
+    assert [r.name for r in rows] == ["Now"]
+
+
+def test_a_category_of_another_vector_size_does_not_stop_naming(
+    session, admin_user, monkeypatch
+):
+    """After the embed model changed, a stored row has the old model's size:
+    the groups are told nothing about it, the pass goes on, and ``sync``
+    replaces it."""
+    session.add(
+        RecCategory(
+            user_id=admin_user.id,
+            name="Stale",
+            centroid=embeddings.pack_vector([1.0, 0.0]),
+            dim=2,
+        )
+    )
+    session.commit()
+    monkeypatch.setattr(
+        category_store, "interests", lambda *_args, **_kwargs: ([_group(0.0)], [])
+    )
+    _chat_model(
+        monkeypatch,
+        '{"groups": [{"group": 1, "name": "Now", "queries": ["a search"]}]}',
+    )
+    recent, dormant, _answered = category_store.named_groups(
+        session, DiscoveryRuntime(), admin_user.id, [], NOW, interests.DEFAULT_WINDOW
+    )
+    assert (recent[0].row, recent[0].known_as) == (None, None)
+    rows = category_store.sync(session, admin_user.id, recent + dormant, NOW)
     assert [r.name for r in rows] == ["Now"]
 
 
