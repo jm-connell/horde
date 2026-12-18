@@ -1,0 +1,321 @@
+{
+ "kind": "tags",
+ "model": "deepseek/deepseek-v4.1-flash",
+ "base_url": "https://openrouter.ai/api/v1",
+ "usage": {
+  "usd_per_1000": 0.084,
+  "median_seconds": 0.5
+ },
+ "metrics": {
+  "n": 17,
+  "topics": 0.9706,
+  "count_ok": 1.0,
+  "short": 1.0,
+  "reused": 0.8571
+ },
+ "videos": {
+  "wireguard-vpn": {
+   "tags": [
+    "wireguard",
+    "vpn",
+    "remote access",
+    "networking",
+    "homelab",
+    "dynamic dns",
+    "port forwarding",
+    "tailscale",
+    "self-hosted",
+    "security"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "reused": 1.0,
+   "cost": 0.000147,
+   "seconds": 0.88
+  },
+  "ten-gig-budget": {
+   "tags": [
+    "networking",
+    "homelab",
+    "storage",
+    "gear",
+    "computers",
+    "diy",
+    "beginners"
+   ],
+   "topics": 0.5,
+   "count_ok": true,
+   "short": true,
+   "reused": 1.0,
+   "cost": 6.7e-05,
+   "seconds": 0.59
+  },
+  "pihole-dns": {
+   "tags": [
+    "pi-hole",
+    "raspberry pi",
+    "ad blocking",
+    "dns",
+    "privacy",
+    "networking",
+    "homelab",
+    "beginners"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "reused": 1.0,
+   "cost": 8.1e-05,
+   "seconds": 0.49
+  },
+  "hand-cut-dovetails": {
+   "tags": [
+    "woodworking",
+    "dovetails",
+    "hand tools",
+    "joinery",
+    "chisels",
+    "hand saw",
+    "drawer making",
+    "beginners"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "reused": 1.0,
+   "cost": 8.8e-05,
+   "seconds": 1.74
+  },
+  "oil-vs-poly": {
+   "tags": [
+    "wood finishing",
+    "polyurethane",
+    "oil finish",
+    "hardwax oil",
+    "furniture making",
+    "wood protection",
+    "finishing comparison"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "reused": 0.0,
+   "cost": 4.3e-05,
+   "seconds": 0.42
+  },
+  "tubeless-setup": {
+   "tags": [
+    "cycling",
+    "tubeless",
+    "bike maintenance",
+    "gravel",
+    "mountain bike",
+    "road bike",
+    "beginners",
+    "diy"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "reused": 1.0,
+   "cost": 7.7e-05,
+   "seconds": 1.01
+  },
+  "first-marathon": {
+   "tags": [
+    "marathon",
+    "marathon training",
+    "endurance training",
+    "long run",
+    "tapering",
+    "race fueling",
+    "running",
+    "beginners",
+    "training plan"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "reused": 1.0,
+   "cost": 9.8e-05,
+   "seconds": 0.77
+  },
+  "hot-sauce-ferment": {
+   "tags": [
+    "fermentation",
+    "hot sauce",
+    "food preservation",
+    "cooking",
+    "recipe",
+    "kitchen",
+    "lacto-fermentation",
+    "condiments"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "cost": 4.3e-05,
+   "seconds": 0.45
+  },
+  "knife-sharpening": {
+   "tags": [
+    "knife sharpening",
+    "whetstone",
+    "sharpening",
+    "knives",
+    "kitchen knives",
+    "beginners",
+    "diy"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "cost": 3.4e-05,
+   "seconds": 0.44
+  },
+  "milky-way-settings": {
+   "tags": [
+    "astrophotography",
+    "night sky",
+    "long exposure",
+    "camera settings",
+    "light pollution",
+    "tripod",
+    "manual focus",
+    "raw photography",
+    "space",
+    "beginners"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "cost": 4.7e-05,
+   "seconds": 0.48
+  },
+  "bw-film-developing": {
+   "tags": [
+    "photography",
+    "beginners",
+    "diy",
+    "film processing",
+    "black and white",
+    "darkroom",
+    "analog photography",
+    "film developing",
+    "home developing"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "cost": 0.000159,
+   "seconds": 0.73
+  },
+  "rust-ownership": {
+   "tags": [
+    "rust",
+    "programming",
+    "memory management",
+    "borrow checker",
+    "compilers",
+    "software development",
+    "coding tutorial"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "cost": 4e-05,
+   "seconds": 0.42
+  },
+  "sql-indexes": {
+   "tags": [
+    "databases",
+    "sql",
+    "query optimization",
+    "indexes",
+    "b-tree",
+    "performance",
+    "explain plan",
+    "composite index",
+    "covering index",
+    "full table scan"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "cost": 9.9e-05,
+   "seconds": 0.51
+  },
+  "crispr-explained": {
+   "tags": [
+    "crispr",
+    "genetics",
+    "gene editing",
+    "biotechnology",
+    "molecular biology",
+    "cas9",
+    "sickle cell",
+    "medicine",
+    "science explainer"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "cost": 0.000101,
+   "seconds": 0.44
+  },
+  "roman-concrete": {
+   "tags": [
+    "roman concrete",
+    "self-healing",
+    "ancient engineering",
+    "architecture",
+    "materials science",
+    "chemistry",
+    "history",
+    "pantheon",
+    "construction",
+    "volcanic ash"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "cost": 0.0001,
+   "seconds": 0.52
+  },
+  "london-system": {
+   "tags": [
+    "chess",
+    "chess openings",
+    "london system",
+    "strategy",
+    "board games",
+    "beginner chess"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "cost": 4e-05,
+   "seconds": 0.38
+  },
+  "monstera-repot": {
+   "tags": [
+    "houseplants",
+    "plant care",
+    "monstera",
+    "root rot",
+    "plant rescue",
+    "overwatering",
+    "repotting",
+    "soil mix",
+    "indoor gardening",
+    "plant troubleshooting"
+   ],
+   "topics": 1.0,
+   "count_ok": true,
+   "short": true,
+   "cost": 0.000161,
+   "seconds": 0.53
+  }
+ }
+}

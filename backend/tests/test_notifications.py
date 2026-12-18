@@ -131,11 +131,22 @@ def test_every_event_has_wording():
         assert message.title and message.body and message.event == spec.name
 
 
+def test_a_failed_backup_names_the_reason_and_the_folder():
+    message = render(
+        "backup_failed",
+        [{"error": "No space left on device", "dir": "/mnt/nas/horde"}],
+    )
+    assert message.title == "Horde backup failed"
+    assert message.body == "No space left on device (backing up to /mnt/nas/horde)"
+    assert message.urgent and message.path == "/settings?tab=system"
+
+
 def test_defaults_are_the_documented_ones():
     assert events.default_events() == [
         "download_failed",
         "queue_held",
         "update_failed",
+        "backup_failed",
         "login_failures",
     ]
     assert events.default_options() == {"only_automatic": True}
@@ -174,6 +185,7 @@ def test_a_new_target_gets_the_default_events_and_hides_its_token(client):
         "download_failed",
         "queue_held",
         "update_failed",
+        "backup_failed",
         "login_failures",
     ]
     assert made["options"] == {"only_automatic": True}

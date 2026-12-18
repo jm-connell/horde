@@ -12,12 +12,12 @@ Horde's Docker image and desktop app include or install the software below. Each
 | Shaka Player | 5.3.x | Apache-2.0 | In-browser DASH playback | [shaka-project/shaka-player](https://github.com/shaka-project/shaka-player) |
 | Oxanium font (`@fontsource/oxanium`) | 5.3.0 | SIL Open Font License 1.1 | The interface font | [fontsource/font-files](https://github.com/fontsource/font-files/tree/main/fonts/google/oxanium) |
 | React | 19.x | MIT | The web interface | [facebook/react](https://github.com/facebook/react) |
-| NumberFlow (`@number-flow/react`) | 0.6.2 | MIT | Rolling digits on counts that change on screen (nav badges, countdowns, History stats) | [barvian/number-flow](https://github.com/barvian/number-flow) |
 | FastAPI | 0.165.0 | MIT | The API server | [fastapi/fastapi](https://github.com/fastapi/fastapi) |
 | SQLModel | 0.0.50 | MIT | Database models | [fastapi/sqlmodel](https://github.com/fastapi/sqlmodel) |
 | SQLAlchemy | 2.1.4 | MIT | Database access | [sqlalchemy/sqlalchemy](https://github.com/sqlalchemy/sqlalchemy) |
 | Alembic | 1.20.1 | MIT | Database migrations | [sqlalchemy/alembic](https://github.com/sqlalchemy/alembic) |
 | Uvicorn | 0.54.0 | BSD-3-Clause | The web server process | [encode/uvicorn](https://github.com/encode/uvicorn) |
+| cryptography | 51.0.1 | Apache-2.0 or BSD-3-Clause | Encrypts backups made with a passphrase | [pyca/cryptography](https://github.com/pyca/cryptography) |
 | Material for MkDocs | 9.8.2 | MIT | Builds this documentation, which Horde ships as built pages | [squidfunk/mkdocs-material](https://github.com/squidfunk/mkdocs-material) |
 | Ollama | image pinned in `docker-compose.yml` | MIT | Optional, in a separate container started only with `--profile ai` | [ollama/ollama](https://github.com/ollama/ollama) |
 | Magic UI components (vendored, adapted) | Progressive blur from the registry copy of 2025-09-24 (commit `a45689e`); progress ring from commit `1ac985a` (2026-11-08) | MIT | The phone tab bar's progressive blur (`frontend/src/components/ProgressiveBlur.tsx`) and the download progress ring (`frontend/src/components/AnimatedCircularProgressBar.tsx`) | [magicuidesign/magicui](https://github.com/magicuidesign/magicui) |

@@ -1,0 +1,282 @@
+{
+ "108dc27a26a7e8c503ba6f631b0769c227d2a7b89bd48f9eceabcf58617ed8f7": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"different\", \"confidence\": 1.0, \"reason\": \"Different repair topics: drywall hole patching vs faucet cartridge replacement.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 178,
+   "completion_tokens": 36,
+   "total_tokens": 214,
+   "cost": 4.5828e-05
+  },
+  "seconds": 0.43
+ },
+ "2643265cec5222250d32b9658ed4af7a3847499c2516e42f410788b33e43085c": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"similar\", \"confidence\": 0.9, \"reason\": \"Same channel and topic, but B is a short clip of the full video A.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 171,
+   "completion_tokens": 38,
+   "total_tokens": 209,
+   "cost": 2.47741e-05
+  },
+  "seconds": 0.5
+ },
+ "28bf00e785150b84d9e4762d1383a9e4acfd82b96aa3d723df72a118c6fcb636": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"same\", \"confidence\": 0.99, \"reason\": \"Identical title, channel, description, and near-identical duration; only a resolution tag differs.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 190,
+   "completion_tokens": 41,
+   "total_tokens": 231,
+   "cost": 4.33e-05
+  },
+  "seconds": 0.52
+ },
+ "365a4b4be630a013995f42182529c690c4472f1606ab06afeea6a7be53a27dcb": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"similar\", \"confidence\": 0.85, \"reason\": \"Both cover making a sourdough starter, but different channels, durations, and methods (7-day vs 5-day rye).\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 180,
+   "completion_tokens": 47,
+   "total_tokens": 227,
+   "cost": 6.741e-05
+  },
+  "seconds": 0.65
+ },
+ "478bb4713690f94ddae120f4288a2947ce8c64a6efbfdc75d3a1f2444e6c70fd": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"similar\", \"confidence\": 0.95, \"reason\": \"Same stream content but full VOD vs highlights edit\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 160,
+   "completion_tokens": 31,
+   "total_tokens": 191,
+   "cost": 3.9158e-05
+  },
+  "seconds": 0.43
+ },
+ "5a730050c84b1ae6f9a365ad95cf26a6c2f2e39019d0ee129d91adb20d6ecb54": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"same\", \"confidence\": 0.97, \"reason\": \"Same title and content, B is an explicit reupload of the Old Stones video with near-identical duration.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 198,
+   "completion_tokens": 43,
+   "total_tokens": 241,
+   "cost": 4.44e-05
+  },
+  "seconds": 0.57
+ },
+ "5abb09cab1dfe67f6b54178f9c005c04fbaf029eb59c27afe62443dd91ba947e": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"different\", \"confidence\": 0.95, \"reason\": \"Different episode numbers, titles, and descriptions; consecutive episodes of same podcast.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 174,
+   "completion_tokens": 36,
+   "total_tokens": 210,
+   "cost": 3.9522e-05
+  },
+  "seconds": 0.58
+ },
+ "83b3fd5f7acee1b9aa9560675bb7d44b9e513baaa3a6246bf768e1230e0757c1": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"same\", \"confidence\": 0.95, \"reason\": \"Same duration and content, Spanish dubbed version of the same video.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 174,
+   "completion_tokens": 34,
+   "total_tokens": 208,
+   "cost": 3.864e-05
+  },
+  "seconds": 0.59
+ },
+ "9594f7325c54ba4d302e3fb0e9ec284e9ab41d5122d085fc47005d42d0ddc919": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"same\", \"confidence\": 1.0, \"reason\": \"Identical title, channel, duration, and description.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 176,
+   "completion_tokens": 32,
+   "total_tokens": 208,
+   "cost": 5.424e-05
+  },
+  "seconds": 0.38
+ },
+ "99eb20f96a2ab02859a4ae4700b5faa7ff3cf12989f3cb66fa06e13c2f3ae60e": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"similar\", \"confidence\": 0.9, \"reason\": \"Same channel and topic, but B is a 2026 update with new installer, Docker option, and different blocklists; longer duration.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 198,
+   "completion_tokens": 49,
+   "total_tokens": 247,
+   "cost": 4.826e-05
+  },
+  "seconds": 0.57
+ },
+ "9b73e5b74c713634fca8de3db41042a458193d7215a8a7e017db021d4101985d": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"different\", \"confidence\": 0.95, \"reason\": \"Same title but different channels, durations, and unrelated topics (server UPS vs camera gear).\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 165,
+   "completion_tokens": 39,
+   "total_tokens": 204,
+   "cost": 3.948e-05
+  },
+  "seconds": 0.61
+ },
+ "bd8d80c26e80bebdfaf9148d184f1a5c13b444b98dc650ff76fe777fcf28c64c": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"same\", \"confidence\": 1.0, \"reason\": \"Identical channel, duration, and description; titles match aside from formatting.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 199,
+   "completion_tokens": 36,
+   "total_tokens": 235,
+   "cost": 4.188e-05
+  },
+  "seconds": 0.46
+ },
+ "c0cea95303c671889fbc30e01663c76585f2c075587a96026c9f54a7c0149acc": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"different\", \"confidence\": 0.95, \"reason\": \"Part 1 and Part 2 of a series, covering different build stages\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 194,
+   "completion_tokens": 36,
+   "total_tokens": 230,
+   "cost": 2.4971e-05
+  },
+  "seconds": 0.45
+ },
+ "f0b7d5ef8b103674b3faf337e5e418916b6603029aa723a8323bc354e7ceda69": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"verdict\": \"different\", \"confidence\": 1.0, \"reason\": \"One is about whetstone knife sharpening; the other is about the James Webb Telescope's orbit and sunshield.\"}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 171,
+   "completion_tokens": 45,
+   "total_tokens": 216,
+   "cost": 5.0348e-05
+  },
+  "seconds": 0.48
+ }
+}

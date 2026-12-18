@@ -1,6 +1,6 @@
 import re
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
@@ -8,6 +8,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validat
 from .models import (
     DownloadDestination,
     JobStatus,
+    ModelTestKind,
+    ModelTestStatus,
     PlaylistSource,
     PlaylistVisibility,
     VideoStatus,
@@ -540,6 +542,8 @@ class ChannelFeedEntry(BaseModel):
     match_reason: SearchMatchReason | None = None
     #: yt-dlp live_status: ``is_live`` (live now), ``was_live`` (a past stream), ...
     live_status: str | None = None
+    #: People watching a broadcast live now, when known.
+    concurrent_view_count: int | None = None
     #: The viewer watched it on YouTube (their imported Takeout history).
     youtube_watched: bool = False
 
@@ -1433,6 +1437,13 @@ class LiveListResponse(BaseModel):
     enabled: bool = True
 
 
+class LiveViewersRead(BaseModel):
+    """How many are watching a live broadcast now (``viewers: null`` once it is
+    not live, or while no count is known)."""
+
+    viewers: int | None = None
+
+
 class LiveVariantRead(BaseModel):
     """One video quality of a live broadcast."""
 
@@ -2141,3 +2152,384 @@ class SubscriptionRead(BaseModel):
 class SubscriptionList(BaseModel):
     items: list[SubscriptionRead] = []
     next_cursor: str | None = None
+
+
+# --- Backup and restore ------------------------------------------------------
+
+BackupMode = Literal["none", "unrecoverable", "all"]
+RestoreReason = Literal["unrecoverable", "not_queued", "downloading", "failed"]
+ServerPath = Annotated[str, Field(min_length=1, max_length=4096)]
+#: Never logged or returned.
+Passphrase = Annotated[str, Field(max_length=1024)]
+
+
+class ModeEstimateRead(BaseModel):
+    bytes: int = Field(description="Rough size of the backup file.")
+    videos: int = Field(description="Video files it would include.")
+
+
+class BackupEstimateRead(BaseModel):
+    """How large a backup would be in each mode."""
+
+    none: ModeEstimateRead
+    unrecoverable: ModeEstimateRead
+    all: ModeEstimateRead
+
+
+class BackupSettingsRead(BaseModel):
+    enabled: bool
+    dir: str
+    frequency: Literal["daily", "weekly"]
+    hour: int
+    keep: int
+    media: BackupMode
+    #: The passphrase itself is never returned.
+    passphrase_set: bool
+    #: The folder is inside Horde's data folder (so on the same disk).
+    dir_inside_data: bool
+
+
+class BackupSettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+    dir: ServerPath
+    frequency: Literal["daily", "weekly"]
+    hour: int = Field(ge=0, le=23)
+    keep: int = Field(ge=1, le=3650)
+    media: BackupMode
+    passphrase: Passphrase | None = Field(
+        default=None,
+        description="None keeps the stored passphrase; an empty string removes it.",
+    )
+
+
+class BackupRunRead(BaseModel):
+    at: datetime
+    ok: bool
+    path: str | None = None
+    size: int | None = None
+    error: str | None = None
+
+
+class MediaRestoreRead(BaseModel):
+    """Copying a restored backup's video files back into the library."""
+
+    total: int
+    done: int
+    failed: int
+    current: str | None = None
+    #: Why the copy stopped early (it runs again at the next start).
+    error: str | None = None
+    #: Still copying: Queue all waits until it ends.
+    running: bool = False
+
+
+class BackupStatusRead(BaseModel):
+    running: Literal["scheduled", "manual"] | None = None
+    last: BackupRunRead | None = None
+    media_restore: MediaRestoreRead | None = None
+
+
+class DownloadTokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    media: BackupMode
+    passphrase: Passphrase | None = None
+
+
+class DownloadTokenRead(BaseModel):
+    #: Single use, valid for a minute: open it as an ordinary link.
+    url: str
+
+
+class BackupCountsRead(BaseModel):
+    videos: int = 0
+    users: int = 0
+    playlists: int = 0
+    #: Videos that can't be downloaded again (no source link).
+    unrecoverable: int = 0
+
+
+class RestoreScanRequest(BaseModel):
+    folder: ServerPath
+
+
+class FoundBackupRead(BaseModel):
+    path: str
+    created_at: datetime
+    horde_version: str
+    mode: BackupMode
+    encrypted: bool
+    size: int
+    counts: BackupCountsRead
+
+
+class RestorePrepareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: ServerPath
+    passphrase: Passphrase | None = None
+
+
+class PreparedRead(BaseModel):
+    """A checked backup, ready to restore with ``POST .../start``."""
+
+    id: str
+    created_at: datetime
+    horde_version: str
+    mode: BackupMode
+    encrypted: bool
+    counts: BackupCountsRead
+    #: Video files the backup lists that were found (in it or its mirror).
+    media_found: int
+    media_missing: int
+    size: int
+
+
+class RestoreStartRequest(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+
+
+class RestoreStartedRead(BaseModel):
+    #: Horde stops now; it is started again by Docker or the desktop app.
+    restarting: bool = True
+
+
+class LastRestoreRead(BaseModel):
+    at: datetime
+    backup_created_at: datetime
+    horde_version: str
+    counts: BackupCountsRead
+    #: Videos left "not on disk" once the data was in place.
+    missing: int
+    #: Files still to be copied back from the backup.
+    media_pending: int
+    error: str | None = None
+    #: The administrator has seen the Restore finished dialog.
+    answered: bool
+
+
+class RestoreReasonCounts(BaseModel):
+    unrecoverable: int = 0
+    not_queued: int = 0
+    downloading: int = 0
+    failed: int = 0
+
+
+class RestoreReportItemRead(BaseModel):
+    video_id: int
+    title: str
+    channel: str | None = None
+    reason: RestoreReason
+    error: str | None = None
+    error_kind: str | None = None
+    size: int | None = None
+
+
+class RestoreReportPage(BaseModel):
+    """Restored videos that are not on disk, and why."""
+
+    items: list[RestoreReportItemRead]
+    next_cursor: str | None = None
+    counts: RestoreReasonCounts
+    #: Known file sizes added up per reason.
+    sizes: RestoreReasonCounts
+
+
+class RestoreQueueRequest(BaseModel):
+    #: Only videos whose last download failed (else every one not queued yet).
+    only_failed: bool = False
+
+
+class RestoreQueueRead(BaseModel):
+    queued: int
+
+
+# --- Model tests (Settings -> AI -> Model tests) ---
+
+ModelTestSetting = Literal["embedding", "background", "assistant"]
+#: A setting's run, or writing the test set.
+ModelTestJob = Literal["test_set", "embedding", "background", "assistant"]
+
+
+class ModelTestRunRead(BaseModel):
+    """A model-test job: writing the test set, or testing models for one
+    setting. ``progress_*`` follow the job while it runs; ``cost_usd`` is what
+    the provider reported so far, beside the estimate made when it started."""
+
+    id: int
+    kind: ModelTestKind
+    status: ModelTestStatus
+    models: list[str]
+    judge_model: str | None = None
+    writer_model: str | None = None
+    sample_size: int | None = None
+    progress_step: str = ""
+    progress_done: int = 0
+    progress_total: int = 0
+    cost_usd: float = 0.0
+    estimate_low_usd: float | None = None
+    estimate_high_usd: float | None = None
+    error: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class ModelTestRunPage(BaseModel):
+    """Newest first. Pass ``next_cursor`` back as ``cursor``."""
+
+    items: list[ModelTestRunRead]
+    next_cursor: str | None = None
+
+
+class TestSetSummary(BaseModel):
+    written_at: str
+    writer_model: str
+    #: Videos the set holds keys for.
+    videos: int
+    cost_usd: float
+    #: Keys the checks dropped (a video can lose several).
+    dropped: int
+
+
+class TestSetDropped(BaseModel):
+    video: str
+    title: str
+    reason: str
+
+
+class TestSetPart(BaseModel):
+    at: str
+    about: list[str]
+
+
+class TestSetSearch(BaseModel):
+    q: str
+    kind: str
+
+
+class TestSetQuestion(BaseModel):
+    q: str
+    reference: str
+    facts: list[str]
+
+
+class TestSetVideo(BaseModel):
+    """One video's keys: what its summary must say (each group's wordings are
+    alternatives), the subjects its tags must cover, where its chapters begin,
+    the searches that must find it and the questions it answers."""
+
+    id: str
+    title: str
+    channel: str
+    facts: list[list[str]]
+    topics: list[list[str]]
+    parts: list[TestSetPart]
+    searches: list[TestSetSearch]
+    questions: list[TestSetQuestion]
+
+
+class TestSetRead(TestSetSummary):
+    items: list[TestSetVideo]
+    dropped_videos: list[TestSetDropped]
+
+
+class ModelTestSettingModels(BaseModel):
+    current: str
+    #: "" where Horde has no recommendation for this provider.
+    recommended: str
+
+
+class ModelTestDefaults(BaseModel):
+    writer: str
+    judge: str
+    settings: dict[ModelTestSetting, ModelTestSettingModels]
+
+
+class ModelTestsOverview(BaseModel):
+    test_set: TestSetSummary | None = None
+    defaults: ModelTestDefaults
+    runs: ModelTestRunPage
+
+
+def _model_name(name: str) -> str:
+    name = name.strip()
+    if not name:
+        raise ValueError("A model name is required")
+    return name
+
+
+ModelName = Annotated[
+    str, Field(min_length=1, max_length=200), AfterValidator(_model_name)
+]
+
+
+class WriteTestSetRequest(BaseModel):
+    writer_model: ModelName
+    sample_size: int = Field(30, ge=10, le=100)
+
+
+class RunChoice(BaseModel):
+    setting: ModelTestSetting
+    models: list[ModelName] = Field(min_length=1, max_length=4)
+
+    @field_validator("models")
+    @classmethod
+    def _each_model_once(cls, models: list[str]) -> list[str]:
+        if len(set(models)) != len(models):
+            raise ValueError("Each model is tested once per run")
+        return models
+
+
+class StartRunsRequest(BaseModel):
+    #: Write a new test set first; the runs are tested on it.
+    write: WriteTestSetRequest | None = None
+    runs: list[RunChoice] = Field(min_length=1, max_length=3)
+    #: The Assistant run's judge; its default when left out.
+    judge_model: str | None = Field(None, max_length=200)
+
+
+class EstimateRequest(BaseModel):
+    write: WriteTestSetRequest | None = None
+    runs: list[RunChoice] = Field(default_factory=list, max_length=3)
+    judge_model: str | None = Field(None, max_length=200)
+
+
+class EstimateLineRead(BaseModel):
+    setting: ModelTestJob
+    model: str
+    role: Literal["tested", "judge", "writer"]
+    #: None when the model has no price (``reason`` says why).
+    low_usd: float | None = None
+    high_usd: float | None = None
+    reason: str | None = None
+
+
+class EstimateRead(BaseModel):
+    """The priced lines added up; a range because a model that reasons
+    writes more than it shows."""
+
+    low_usd: float
+    high_usd: float
+    lines: list[EstimateLineRead]
+
+
+class ReportQuestion(TestSetQuestion):
+    """An Ask question as it was asked: from its video's page, or over its
+    channel."""
+
+    id: str
+    video: str
+
+
+class ModelTestReport(BaseModel):
+    run: ModelTestRunRead
+    #: The run's report, once it is done, without its copy of the keys
+    #: (every caption): ``items`` and ``questions`` carry what it shows.
+    report: dict[str, Any] | None = None
+    #: The keys the run was scored against (the report's own copy), by video.
+    items: list[TestSetVideo] = []
+    #: Every Ask question in that copy, as asked.
+    questions: list[ReportQuestion] = []

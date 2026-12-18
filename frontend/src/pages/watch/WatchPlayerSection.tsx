@@ -20,6 +20,7 @@ export default function WatchPlayerSection({
   onVideoUpdated,
   dockRef,
   belowPlayer,
+  unavailable,
   sideways,
   children,
 }: {
@@ -35,6 +36,8 @@ export default function WatchPlayerSection({
   dockRef: RefObject<HTMLDivElement | null>;
   /** Shown right under the player, above the title (the clip picker). */
   belowPlayer?: ReactNode;
+  /** Shown where the player would be when there is nothing to play. */
+  unavailable?: ReactNode;
   /**
    * A phone turned sideways on a past stream: the player and this (the live
    * chat, or the button that brings it back) fill the screen side by side.
@@ -90,6 +93,7 @@ export default function WatchPlayerSection({
             }
           >
             <div ref={dockRef} className="w-full" />
+            {unavailable}
           </div>
           {isSideways && (
             <div className="flex h-full shrink-0 py-2 pr-2">{sideways}</div>

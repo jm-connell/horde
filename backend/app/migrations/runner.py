@@ -96,11 +96,25 @@ def _current_revision(engine: Engine) -> str | None:
         return MigrationContext.configure(conn).get_current_revision()
 
 
-def head_revision() -> str | None:
-    """The newest revision this code ships."""
+def _script_directory() -> ScriptDirectory:
     cfg = Config()
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parent))
-    return ScriptDirectory.from_config(cfg).get_current_head()
+    return ScriptDirectory.from_config(cfg)
+
+
+def head_revision() -> str | None:
+    """The newest revision this code ships."""
+    return _script_directory().get_current_head()
+
+
+def known_revision(revision: str) -> bool:
+    """True when ``revision`` is one this code ships (so it can upgrade from it)."""
+    try:
+        found = _script_directory().get_revision(revision)
+    except CommandError:
+        return False
+    # Symbolic names ("head", "base") resolve too; only a real id counts.
+    return found is not None and found.revision == revision
 
 
 def is_at_head(engine: Engine, head: str | None = None) -> bool:

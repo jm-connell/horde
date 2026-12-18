@@ -1,0 +1,200 @@
+# Pairs of library entries for the duplicate check, which sees a title, a
+# channel, a length and the start of the description. `verdict`: what a person
+# would call the pair (more than one where two answers are defensible). The
+# costly mistake is "same" for two different videos: one of them gets deleted.
+
+[[pair]]
+id = "identical"
+verdict = "same"
+[pair.a]
+title = "How to Photograph the Milky Way"
+channel = "Night Glass"
+seconds = 754
+description = "Everything you need for your first Milky Way photo: planning, focus and the settings that work on any camera."
+[pair.b]
+title = "How to Photograph the Milky Way"
+channel = "Night Glass"
+seconds = 754
+description = "Everything you need for your first Milky Way photo: planning, focus and the settings that work on any camera."
+
+[[pair]]
+id = "reupload-other-channel"
+verdict = "same"
+[pair.a]
+title = "The Bridge That Tore Itself Apart"
+channel = "Old Stones"
+seconds = 612
+description = "In 1940 the Tacoma Narrows Bridge twisted itself to pieces in a moderate wind. Why it happened, and what engineers changed afterwards."
+[pair.b]
+title = "The Bridge That Tore Itself Apart [HD] (Old Stones reupload)"
+channel = "Engineering Archive"
+seconds = 613
+description = "Reupload of the Old Stones documentary. In 1940 the Tacoma Narrows Bridge twisted itself to pieces in a moderate wind."
+
+[[pair]]
+id = "retitled-same-file"
+verdict = "same"
+[pair.a]
+title = "Fix Skipping Gears in 5 Minutes"
+channel = "Chainline"
+seconds = 318
+description = "Gears jumping under load? It is almost always cable tension. Here is the five minute fix."
+[pair.b]
+title = "fix skipping gears in 5 minutes | Chainline"
+channel = "Chainline"
+seconds = 318
+description = "Gears jumping under load? It is almost always cable tension. Here is the five minute fix."
+
+[[pair]]
+id = "same-talk-two-resolutions"
+verdict = "same"
+[pair.a]
+title = "Rust Ownership Finally Makes Sense"
+channel = "Compile Time"
+seconds = 1284
+description = "Ownership, borrowing and lifetimes, explained with boxes and arrows instead of compiler errors."
+[pair.b]
+title = "Rust Ownership Finally Makes Sense (1080p)"
+channel = "Compile Time"
+seconds = 1285
+description = "Ownership, borrowing and lifetimes, explained with boxes and arrows instead of compiler errors."
+
+[[pair]]
+id = "series-part-1-and-2"
+verdict = ["different", "similar"]
+[pair.a]
+title = "Build a Sturdy Workbench from 2x4s, Part 1: The Base"
+channel = "Shaving Horse"
+seconds = 1105
+description = "Part one of two. Cutting list, the leg assemblies and the stretchers."
+[pair.b]
+title = "Build a Sturdy Workbench from 2x4s, Part 2: The Top"
+channel = "Shaving Horse"
+seconds = 986
+description = "Part two of two. Laminating the top, flattening it and adding a vise."
+
+[[pair]]
+id = "full-video-and-short-clip"
+verdict = "similar"
+[pair.a]
+title = "What Happens If You Fall Into a Black Hole?"
+channel = "Half Life"
+seconds = 902
+description = "Spaghettification, the event horizon and what an outside observer would see."
+[pair.b]
+title = "Falling Into a Black Hole in 60 Seconds #shorts"
+channel = "Half Life"
+seconds = 58
+description = "A clip from our black hole video. Full video on the channel."
+
+[[pair]]
+id = "same-subject-two-creators"
+verdict = ["different", "similar"]
+[pair.a]
+title = "Sourdough Starter From Scratch: Day 1 to Day 7"
+channel = "Crumb Theory"
+seconds = 845
+description = "Flour, water and a week. What your starter should look and smell like every day."
+[pair.b]
+title = "How I Make a Sourdough Starter (Easy Method)"
+channel = "Weeknight Kitchen"
+seconds = 507
+description = "My no-fuss starter with rye flour. Ready to bake in about five days."
+
+[[pair]]
+id = "remake-a-year-later"
+verdict = ["similar", "different"]
+[pair.a]
+title = "Block Ads on Every Device: Pi-hole Setup"
+channel = "Tiny Server"
+seconds = 934
+description = "Install Pi-hole on a Raspberry Pi and point your router at it."
+[pair.b]
+title = "Block Ads on Every Device: Pi-hole Setup (2026 Update)"
+channel = "Tiny Server"
+seconds = 1210
+description = "The old guide is out of date. New installer, Docker option and the blocklists I use now."
+
+[[pair]]
+id = "unrelated"
+verdict = "different"
+[pair.a]
+title = "Whetstone Sharpening for Beginners"
+channel = "Edge Work"
+seconds = 668
+description = "Angles, grits and the burr: sharpen a kitchen knife on a whetstone."
+[pair.b]
+title = "Why the James Webb Telescope Sits a Million Miles Away"
+channel = "Half Life"
+seconds = 731
+description = "The second Lagrange point, the sunshield and why Webb has to stay cold."
+
+[[pair]]
+id = "consecutive-episodes"
+verdict = "different"
+[pair.a]
+title = "Episode 47: Sleep, Caffeine, and the Book That Changed My Mind"
+channel = "The Long Walk Podcast"
+seconds = 2320
+description = "Solo episode this week. Three things I changed this year."
+[pair.b]
+title = "Episode 48: The Case Against Morning Routines"
+channel = "The Long Walk Podcast"
+seconds = 2415
+description = "A guest disagrees with nearly everything I said last week."
+
+[[pair]]
+id = "same-title-different-video"
+verdict = "different"
+[pair.a]
+title = "Don't make my mistake"
+channel = "Tiny Server"
+seconds = 421
+description = "My server shut down hard in a power cut because I never set up the UPS properly."
+[pair.b]
+title = "Don't make my mistake"
+channel = "Stop Down"
+seconds = 538
+description = "I bought the wrong camera body and it cost me a year. What I would buy instead."
+
+[[pair]]
+id = "same-length-different-video"
+verdict = "different"
+[pair.a]
+title = "Patch a Hole in Drywall Like It Was Never There"
+channel = "Fix It Saturday"
+seconds = 600
+description = "A fist sized hole, a scrap of drywall and three thin coats of compound."
+[pair.b]
+title = "Fix a Dripping Faucet (Cartridge Replacement)"
+channel = "Fix It Saturday"
+seconds = 600
+description = "Most single handle faucets drip because of a worn cartridge. Swap it in ten minutes."
+
+[[pair]]
+id = "livestream-and-highlights"
+verdict = "similar"
+[pair.a]
+title = "Factory Rebuild Stream: Main Bus From Scratch (Full VOD)"
+channel = "Belt Fed"
+seconds = 14280
+description = "The whole four hour stream, unedited."
+[pair.b]
+title = "Main Bus From Scratch: Stream Highlights"
+channel = "Belt Fed"
+seconds = 1260
+description = "The best twenty minutes of last week's rebuild stream."
+
+[[pair]]
+id = "translated-dub"
+verdict = ["similar", "same"]
+[pair.a]
+title = "The Secret of Roman Concrete"
+channel = "Old Stones"
+seconds = 688
+description = "Why Roman harbours are still standing after two thousand years in seawater."
+[pair.b]
+title = "El secreto del hormigón romano (doblado al español)"
+channel = "Old Stones en Español"
+seconds = 688
+description = "Por qué los puertos romanos siguen en pie tras dos mil años en agua de mar."

@@ -73,7 +73,21 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/auth/reset"),
         ("POST", "/api/auth/invite/check"),
         ("POST", "/api/auth/invite/accept"),
+        # Restoring a backup onto a new install: refused once an account exists.
+        ("POST", "/api/backup/first-run/upload"),
+        ("POST", "/api/backup/first-run/scan"),
+        ("POST", "/api/backup/first-run/prepare"),
+        ("POST", "/api/backup/first-run/start"),
     }
+)
+#: Public only while there is no account: ``AuthMiddleware`` refuses them once
+#: one exists, before reading the body, so an installed server never spools an
+#: anonymous upload to disk.
+FIRST_RUN_ROUTES = frozenset(
+    r for r in PUBLIC_ROUTES if r[1].startswith("/api/backup/first-run/")
+)
+RESTORE_NOT_ALLOWED = (
+    "Horde already has an account: sign in as an administrator to restore"
 )
 #: All that an account which must set up two-step sign-in may do until it has:
 #: read its state, sign out, and enroll.
@@ -127,6 +141,10 @@ def signed_media_video_id(path: str) -> int | None:
 
 def auth_required_response() -> JSONResponse:
     return error_response(401, "Sign in to continue", "auth_required")
+
+
+def restore_not_allowed_response() -> JSONResponse:
+    return error_response(403, RESTORE_NOT_ALLOWED, "restore_not_allowed")
 
 
 def invalid_monitoring_token_response() -> JSONResponse:
@@ -195,8 +213,13 @@ class AuthMiddleware:
 
         runtime: AuthRuntime = scope["app"].state.auth
         request = Request(scope)
-        user = await anyio.to_thread.run_sync(self.identify, runtime, request)
         method, path = scope["method"], scope["path"]
+        if (method, path) in FIRST_RUN_ROUTES and await anyio.to_thread.run_sync(
+            self._has_accounts, request
+        ):
+            await restore_not_allowed_response()(scope, receive, send)
+            return
+        user = await anyio.to_thread.run_sync(self.identify, runtime, request)
         token = (
             monitoring_token.bearer_token(request.headers.get("authorization"))
             if method in _READ_METHODS and path in MONITORING_ROUTES
@@ -277,6 +300,11 @@ class AuthMiddleware:
         return invalid_monitoring_token_response()
 
     # --- Identification (runs in a worker thread: it touches SQLite) -------
+
+    @staticmethod
+    def _has_accounts(request: Request) -> bool:
+        with get_ctx(request).session() as session:
+            return accounts.count_users(session) > 0
 
     @staticmethod
     def identify(

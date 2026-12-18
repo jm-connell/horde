@@ -216,3 +216,31 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   await start.getByRole("link", { name: "Open Subscriptions" }).click();
   await expect(page).toHaveURL(/\/subscriptions$/);
 });
+
+test("the first step can restore a backup instead", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", {
+      name: "Moving from another Horde? Restore from a backup",
+    })
+    .click();
+
+  await expect(
+    page.getByRole("heading", { name: "Restore from a backup" })
+  ).toBeVisible();
+  // Nobody is signed in: the server still checks what is uploaded.
+  await page.getByLabel("Backup file (.zip)").setInputFiles({
+    name: "not-a-backup.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("not a zip"),
+  });
+  await page.getByRole("button", { name: "Upload and check" }).click();
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Create a new account instead" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Create the admin account" })
+  ).toBeVisible();
+});

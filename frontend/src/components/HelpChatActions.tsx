@@ -32,6 +32,7 @@ import {
 } from "./helpTokens";
 import { CheckIcon } from "./icons";
 import RollingNumber from "./RollingNumber";
+import { secondsText } from "./rollingNumber";
 import ThemedSelect from "./ThemedSelect";
 
 const CHIP =
@@ -774,8 +775,8 @@ export function CssPreviewCard({ css }: { css: string }) {
           >
             <span>
               Previewing CSS · reverts in{" "}
-              <RollingNumber value={Math.max(left, 0)} suffix="s" /> (Esc
-              reverts now)
+              <RollingNumber value={Math.max(left, 0)} format={secondsText} />{" "}
+              (Esc reverts now)
             </span>
             <button
               type="button"

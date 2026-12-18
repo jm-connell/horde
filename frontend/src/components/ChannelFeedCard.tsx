@@ -18,7 +18,7 @@ import {
   youtubeListThumbnailUrl,
   youtubeThumbnailUrl,
 } from "../utils";
-import { formatViewers } from "../utils/followUrl";
+import { formatViewerCount, formatViewers } from "../utils/followUrl";
 import { enqueueYtPreview } from "../utils/ytPreviewQueue";
 import { previewResumeFor } from "../utils/cardPreview";
 import { setWatchResume } from "../utils/watchHandoff";
@@ -31,6 +31,7 @@ import ThumbPlaceholder from "./ThumbPlaceholder";
 import MatchReasonBadge from "./MatchReasonBadge";
 import QueueButton from "./QueueButton";
 import { useWatchMorph } from "./watchMorph";
+import RollingNumber from "./RollingNumber";
 import { visibleMatchReasonTip } from "../pages/libraryCatalogProgress";
 import { CheckIcon, DownloadIcon, PlayIcon } from "./icons";
 import { button } from "./buttons";
@@ -80,17 +81,12 @@ function likeRatioTitle(
 }
 
 /**
- * The facts under a grid card's title: who is watching (a live broadcast),
- * when, views, likes, and (optional, to fill a taller row) that it is in the
- * library.
+ * The facts under a grid card's title: when, views, likes, and (optional, to
+ * fill a taller row) that it is in the library. A live broadcast's viewers
+ * are on its thumbnail.
  */
-function feedFacts(
-  entry: ChannelFeedEntry,
-  inLibrary: boolean,
-  watching: string | null
-): CardFact[] {
+function feedFacts(entry: ChannelFeedEntry, inLibrary: boolean): CardFact[] {
   const facts: CardFact[] = [];
-  if (watching) facts.push({ text: watching });
   const dateLabel = formatPublishedAt(
     entry.published_at,
     entry.published_label
@@ -191,7 +187,10 @@ function FeedThumbnail({
   queueEntry,
   watchedOnYoutube = false,
   progress,
+  viewers = null,
 }: {
+  /** People watching a live broadcast now: a count on the thumbnail. */
+  viewers?: number | null;
   /** How much of it was watched (0 to 1): a bar along the bottom. */
   progress?: number;
   /** Shows a "+ Queue" button on hover. */
@@ -266,14 +265,24 @@ function FeedThumbnail({
             LIVE
           </span>
         )}
-        {watchedOnYoutube && (
+        {live && viewers != null ? (
           <span
-            className="pointer-events-none absolute bottom-2 left-2 z-20 inline-flex items-center gap-1 rounded bg-black/80 px-1.5 py-0.5 text-xs font-medium text-white"
-            title="You watched this on YouTube"
+            data-horde="live-viewers"
+            className="pointer-events-none absolute bottom-2 left-2 z-20 rounded bg-black/80 px-1.5 py-0.5 text-xs font-medium text-white"
           >
-            <CheckIcon className="h-3 w-3" />
-            Watched
+            <RollingNumber value={viewers} format={formatViewerCount} />{" "}
+            watching
           </span>
+        ) : (
+          watchedOnYoutube && (
+            <span
+              className="pointer-events-none absolute bottom-2 left-2 z-20 inline-flex items-center gap-1 rounded bg-black/80 px-1.5 py-0.5 text-xs font-medium text-white"
+              title="You watched this on YouTube"
+            >
+              <CheckIcon className="h-3 w-3" />
+              Watched
+            </span>
+          )
         )}
         {!live && showDuration && duration && (
           <span
@@ -395,7 +404,11 @@ export default function ChannelFeedCard({
           url: entry.channel_url ?? null,
         })
     : undefined;
-  const watching = isLive ? formatViewers(viewers) : null;
+  // The live list's count when the page has one (fresher), else the feed's.
+  const liveViewers = isLive
+    ? (viewers ?? entry.concurrent_view_count ?? null)
+    : null;
+  const watching = formatViewers(liveViewers);
   const listStats = joinDotList([
     watching,
     duration,
@@ -552,6 +565,7 @@ export default function ChannelFeedCard({
           thumbSrc={thumbSrc}
           duration={duration}
           live={isLive}
+          viewers={liveViewers}
           className="aspect-video w-full"
           progress={progress}
           matchTip={matchTip}
@@ -571,8 +585,8 @@ export default function ChannelFeedCard({
               className={className}
             />
           )}
-          facts={feedFacts(entry, inLibrary, watching)}
-          required={feedFacts(entry, false, watching).length}
+          facts={feedFacts(entry, inLibrary)}
+          required={feedFacts(entry, false).length}
           resolution={maxRes}
           action={
             <FeedAction

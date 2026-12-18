@@ -146,9 +146,9 @@ export function useWatchActions({
     });
   };
 
-  const onNormalizeVolume = () => {
-    if (!video) return;
-    const h = video.height_px;
+  /** The preset at or under the video's old height, from those offered. */
+  const presetForCurrentHeight = (v: Video): string => {
+    const h = v.height_px;
     let preset = "best";
     if (h && h > 0) {
       if (h >= 2160) preset = "2160p";
@@ -160,9 +160,26 @@ export function useWatchActions({
     if (!presets.includes(preset)) {
       preset = presets.includes("1080p") ? "1080p" : (presets[0] ?? "best");
     }
+    return preset;
+  };
+
+  /** A video restored without its file: download it into the same entry. */
+  const onDownloadAgain = () => {
+    if (!video) return;
     redownloadMutation.mutate({
       id: video.id,
-      preset,
+      preset: presetForCurrentHeight(video),
+      normalize: settings.normalizeVolumeOnDownload,
+      message: "Downloading it again — check the Download page for progress.",
+      closeDialog: false,
+    });
+  };
+
+  const onNormalizeVolume = () => {
+    if (!video) return;
+    redownloadMutation.mutate({
+      id: video.id,
+      preset: presetForCurrentHeight(video),
       normalize: true,
       message:
         "Normalizing via redownload — check the Download page for progress.",
@@ -198,6 +215,7 @@ export function useWatchActions({
     presets,
     redownloading,
     onRedownload,
+    onDownloadAgain,
     onNormalizeVolume,
     onDelete,
   };

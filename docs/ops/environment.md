@@ -24,9 +24,9 @@ Horde is configured primarily through environment variables. Most values have se
 | `HORDE_LIVE_POLL_SEC` | `300` | How often each subscribed channel is checked for a live broadcast (seconds). `0` turns the checks off. See [Live streams](../design/live-streams.md). |
 | `HORDE_LIVE_POLL_SPACING_SEC` | `2` | Pause between two live checks, so a long subscription list never bursts requests at YouTube. |
 | `HORDE_LIVE_DVR_HOURS` | `24` | How far back the player can scrub in a live stream: the whole broadcast, up to this many hours (YouTube serves the segments that long and longer). |
-| `HORDE_BACKUP_ENABLED` | `1` | `0` turns the [nightly database backup](backup-restore.md#nightly) off. |
-| `HORDE_BACKUP_HOUR` | `4` | Local hour (0-23) after which the nightly backup is taken. |
-| `HORDE_BACKUP_KEEP` | `7` | How many nightly backups to keep (minimum 1). |
+| `HORDE_BACKUP_ENABLED` | `1` | Default for **Automatic backups** in Settings → System → Backup: `0` starts with them off. Once an admin saves that section, the saved settings win. |
+| `HORDE_BACKUP_HOUR` | `4` | Default local hour (0-23) after which a due [scheduled backup](backup-restore.md) runs. |
+| `HORDE_BACKUP_KEEP` | `7` | Default number of scheduled backups to keep (minimum 1). |
 | `HOST` | `0.0.0.0` | Bind address for uvicorn. |
 | `PORT` | `8080` | Listen port **inside** the process/container. |
 | `MAX_DOWNLOAD_CONCURRENCY` | `2` | Max simultaneous yt-dlp download workers (FIFO queue). |

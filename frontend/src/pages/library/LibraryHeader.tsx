@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { HomeTab } from "../libraryStorage";
 import type { Settings } from "../../hooks/useSettings";
 import SourceLegend from "../../components/discover/SourceLegend";
+import { CloseIcon } from "../../components/icons";
 import HomeTabs from "./HomeTabs";
 
 /**
@@ -17,6 +18,8 @@ export default function LibraryHeader({
   showHomeTabs,
   homeTab,
   onHomeTab,
+  missingOnly,
+  onClearMissing,
   settings,
   children,
 }: {
@@ -25,6 +28,9 @@ export default function LibraryHeader({
   showHomeTabs: boolean;
   homeTab: HomeTab;
   onHomeTab: (tab: HomeTab) => void;
+  /** The list shows only videos whose file is not on disk (`?missing=1`). */
+  missingOnly: boolean;
+  onClearMissing: () => void;
   settings: Settings;
   children: ReactNode;
 }) {
@@ -45,6 +51,17 @@ export default function LibraryHeader({
       >
         {headline}
       </h1>
+
+      {missingOnly && (
+        <button
+          type="button"
+          onClick={onClearMissing}
+          aria-label="Clear filter: Not on disk"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-medium text-on-accent"
+        >
+          Not on disk <CloseIcon />
+        </button>
+      )}
 
       {showHomeTabs && (
         <HomeTabs

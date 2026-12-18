@@ -14,7 +14,7 @@ from sqlmodel import Session, SQLModel, select
 
 from app.migrations.runner import CONTEXT_OPTIONS, SchemaTooNewError
 
-HEAD = "0040_monitoring_token"
+HEAD = "0041_model_test_runs"
 LEGACY_SQL = Path(__file__).parent / "fixtures" / "pre_alembic_schema.sql"
 
 
@@ -987,6 +987,7 @@ def test_orphans_do_not_block_a_pending_migration(init_db):
     try:
         con.executescript(
             """
+            DROP TABLE model_test_runs;
             DROP TABLE monitoring_tokens;
             ALTER TABLE user_stream_state DROP COLUMN began_live;
             DROP TABLE rec_categories;

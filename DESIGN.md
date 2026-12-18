@@ -620,6 +620,14 @@ number. Never on progress percentages, sizes or anything that updates several
 times a second. The theater player's ambient light crossfades linearly (0.6s)
 because it follows the picture, not the user.
 
+A number that changes on its own (a live viewer count, a download's
+percentage, a queue or badge count, CPU and GPU load) rolls each changed digit
+to its new value like an odometer (`RollingNumber`, 300ms on `ease-fluid`): up
+the digits when it grew, down when it shrank. It shows still on first render,
+its text stays the plain number, and under reduced motion the digits swap in
+place. Numbers the user drives (sliders, volume, the player's clock) never
+roll.
+
 ## Do's and Don'ts
 
 **Do**

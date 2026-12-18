@@ -24,16 +24,71 @@ All notable changes to Horde are documented here. The format follows
 - **Downloads show their progress from any page**: a ring around the
   Download link and tab, and a light moving along a download's bar while it
   is merging or its size is unknown, so it no longer looks stuck.
-- **Counts roll to their new value**: the Download and Import badges,
-  countdowns and the History stats when the period changes (uses NumberFlow).
+- **Numbers that change on screen roll to their new value**, like an
+  odometer: live viewer counts (now under the player and on live cards),
+  download progress and the Download, Import and queue counts, countdowns,
+  CPU and GPU use, and the History stats when the period changes.
 - **A picked theme spreads as a circle from where it was clicked.**
 - **Ask replies fade in as they stream** instead of jumping in bursts.
 - **Sideways rows fade at the edge with more to scroll to** (category chips,
   Continue watching), and the phone app's tab bar blurs the page more the
   lower it is, as on iOS.
+- **Backups you can restore on a new Horde.** Settings → System → Backup
+  downloads one file with the accounts, settings, playlists, subscriptions,
+  watch history, notes, tags and the list of videos, with no videos, only the
+  ones that can't be downloaded again, or all of them (each with its size
+  shown first), and optionally protected by a passphrase. Restore it from the
+  first screen of a new install, or in Settings on a running one: Horde checks
+  it, restarts with its data, and everyone signs in with their old password.
+- **Scheduled backups to a folder or network share**, daily or weekly, with
+  how many to keep, the same video choices and passphrase, the last result and
+  **Back up now**. With videos, only new or changed files are copied each time.
+  They replace the nightly database copy and start with its settings
+  (`HORDE_BACKUP_ENABLED`, `HORDE_BACKUP_HOUR`, `HORDE_BACKUP_KEEP`); old
+  `horde-nightly-*.db` files are no longer deleted and can be removed by hand.
+  A failure sends the new **Backup failed** notification.
+- **"Not on disk" videos after a restore.** Videos whose file didn't come back
+  stay in the library with everything attached to them, marked with a badge and
+  listed by a library filter. The watch page says why there is nothing to play
+  and offers **Download again**. A **Restore finished** dialog offers to queue
+  them all, and Settings lists the ones that can't come back and why.
+- **Compare models on your own library before you switch.** Under
+  Settings → AI → Compare models, an administrator picks the models to try
+  for each setting (the one in use and the recommended one are already
+  there) and presses Start, which shows the estimated cost. The first time,
+  a strong model writes a test set from 30 of their videos (about $0.20 to
+  $0.60 once on OpenRouter). Each setting then gets a card saying which
+  model to use: the cheapest within 5 points of the best score, with every
+  model's score and cost and a **Use** button. **Advanced** shows the test
+  set, the writer, the judge and every run, and each run's full report has
+  every model's score per job, its cost and time, and every answer side by
+  side. The Assistant's answers are graded by a stronger model, the judge, on
+  what they say rather than their wording: a point for a good answer, half
+  for a partly good one, none for a wrong one.
+- **The quality of every AI feature is measured.** For contributors: a set of
+  made-up videos, channels and questions with known answers
+  (`backend/evals/`) is run through the real code for search, related videos,
+  summaries, tags, chapters, the duplicate check, Recommended's searches,
+  categories and Ask, including its answers about your own downloads,
+  history, playlists and library. Every answer the Assistant model gives is
+  graded by a judge model that is itself checked against answers a person
+  marked. The test suite fails when a result moves, and
+  `python -m evals compare` scores any embedding, chat or Assistant model on
+  the same set before you switch to it.
 
 ### Changed
 
+- **On OpenRouter, Ask answers with `z-ai/glm-5.3-flash` by default.** While
+  the background model is a preset (Budget, Best or the former Budget) and no
+  Assistant model is set, Ask now uses it: it was among the best cheap models
+  at Ask in the new evals, scoring 94% as graded by a stronger model and wrong
+  on one answer in a hundred, for about what Budget costs. A background model
+  you picked yourself still answers Ask too.
+- **The library's AI categories are invented by the Assistant model.** It is
+  one request per refresh over a sample of the whole library, and it must
+  keep to a format: name 8 to 15 categories and point to the sample videos in
+  each. The Budget background model ignored that and left half the library in
+  no category; the models that do well at Ask file over four videos in five.
 - **Videos that aren't downloaded start sooner.** Opening one no longer waits
   behind the lookups Horde makes in the background, reads less from YouTube
   first, and builds the stream from a few small requests instead of several
@@ -91,6 +146,11 @@ All notable changes to Horde are documented here. The format follows
 - yt-dlp 2026.12.6 and yt-dlp-ejs 0.9.0.
 
 ### Fixed
+
+- **Ask knows what day it is when it reads your data.** "What did I watch
+  yesterday?" and "what did I download last week?" were answered from dated
+  lists without today's date, and models said they could not tell which day
+  was yesterday.
 
 - **A live stream set to 1440p or 4K plays.** With a default quality above
   1080p (or on Auto with a fast connection, where the device decodes VP9 in

@@ -377,6 +377,24 @@ def test_user_data_is_sent_only_when_allowed(client, help_env, add_video):
     assert "The user lets you read their downloads" in with_data
 
 
+def test_with_the_users_data_the_model_knows_what_day_it_is(
+    client, help_env, monkeypatch
+):
+    """The data is dated ("FAILED 2026-05-29"): without today's date models
+    could not tell what "yesterday" or "last week" was, and said so."""
+    from datetime import UTC, datetime
+
+    monkeypatch.setattr(
+        help_chat, "utcnow", lambda: datetime(2026, 6, 1, 23, 30, tzinfo=UTC)
+    )
+    body = {"message": "what did I watch yesterday?"}
+    client.post("/api/ai/help/chat", json={**body, "data_consent": "cloud"})
+    client.post("/api/ai/help/chat", json=body)
+    with_data, without = (call["system"] for call in help_env)
+    assert "Today is 2026-06-01" in with_data
+    assert "Today is" not in without
+
+
 def test_a_question_that_looks_nothing_up_says_so(client, help_env, add_video):
     # With nothing to go on, a model had listed made-up videos ("[[video|12345]]").
     add_video(title="Sourdough basics", channel="Bakery")

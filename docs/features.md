@@ -188,7 +188,8 @@ Details: [Appearance](settings/appearance.md), [Custom CSS](settings/custom-css.
 - **Desktop app (beta)**: the same Horde as a single installer for your own computer, with no Docker. Builds for Windows and Linux (64-bit) and for Macs with Apple silicon (the Mac app does not update itself yet). The apps are unsigned, so your system warns you the first time you open one ([Install the desktop app](getting-started/install-desktop.md))
 - **Updates**: **Settings → System → Updates → Update now**, or `bash update.sh`. Each update backs up the database and rolls back if the new version does not start ([Updating](getting-started/updating.md))
 - **Notifications** to ntfy, Discord or any webhook when a download fails, the queue pauses or an update rolls back ([Notifications](ops/notifications.md))
-- **Backups**, storage and background activity on **Settings → System** ([System](settings/system.md), [Backup & restore](ops/backup-restore.md))
+- **Backups**: download one from **Settings → System → Backup**, or schedule them to a folder or network share, with or without the video files and optionally protected by a passphrase. Restore one on a new Horde (right from its first screen) and the accounts, settings, playlists and history come back, with one button to download the videos again ([Backup & restore](ops/backup-restore.md))
+- Storage and background activity on **Settings → System** ([System](settings/system.md))
 
 Full docs in a running instance: **Settings → System → Documentation**, or `/wiki/`. Interactive API: `/docs`.
 

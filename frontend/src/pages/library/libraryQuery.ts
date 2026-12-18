@@ -7,6 +7,8 @@ export interface LibraryParams {
   tag: string | null;
   /** An old link opened a channel on its `feed` tab, which is now a setting. */
   legacyFeedTab: boolean;
+  /** Only the videos whose file is not on disk (`?missing=1`, after a restore). */
+  missing: boolean;
 }
 
 export function readLibraryParams(params: URLSearchParams): LibraryParams {
@@ -15,6 +17,7 @@ export function readLibraryParams(params: URLSearchParams): LibraryParams {
     channel,
     tag: params.get("tag"),
     legacyFeedTab: params.get("tab") === "feed" && Boolean(channel),
+    missing: params.get("missing") === "1",
   };
 }
 
@@ -67,6 +70,7 @@ export function buildVideoFilters(input: {
   search: string;
   channel: string | null;
   tag: string | null;
+  missing: boolean;
   sort: LibrarySortState["sort"];
   order: LibrarySortState["order"];
   randomSeed: number | undefined;
@@ -75,6 +79,7 @@ export function buildVideoFilters(input: {
     q: input.search || undefined,
     channel: input.channel || undefined,
     tag: input.tag || undefined,
+    missing: input.missing || undefined,
     sort: input.sort,
     order: input.order,
     seed: input.sort === "random" ? input.randomSeed : undefined,

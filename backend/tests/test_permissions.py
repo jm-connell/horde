@@ -39,6 +39,22 @@ GATES: dict[tuple[str, str], str] = {
             ("POST", "/api/users/invites"),
             ("DELETE", "/api/users/invites/{invite_id}"),
             ("POST", "/api/setup/reset"),
+            # Backups hold every account's password hash and the API keys.
+            ("GET", "/api/backup/estimate"),
+            ("POST", "/api/backup/download-token"),
+            ("GET", "/api/backup/download/{token}"),
+            ("GET", "/api/backup/settings"),
+            ("PUT", "/api/backup/settings"),
+            ("POST", "/api/backup/run"),
+            ("GET", "/api/backup/status"),
+            ("POST", "/api/backup/restore/upload"),
+            ("POST", "/api/backup/restore/scan"),
+            ("POST", "/api/backup/restore/prepare"),
+            ("POST", "/api/backup/restore/start"),
+            ("GET", "/api/backup/restore/last"),
+            ("POST", "/api/backup/restore/dismiss"),
+            ("GET", "/api/backup/restore/report"),
+            ("POST", "/api/backup/restore/queue"),
             ("POST", "/api/ai/apply-workload"),
             ("POST", "/api/ai/test"),
             ("POST", "/api/ai/detect"),
@@ -65,6 +81,15 @@ GATES: dict[tuple[str, str], str] = {
             ("POST", "/api/ai/jobs/clear-failed"),
             ("POST", "/api/ai/jobs/{job_id}/retry"),
             ("POST", "/api/ai/jobs/{job_id}/cancel"),
+            # Model tests send the library's captions to the provider, at a cost.
+            ("GET", "/api/model-tests"),
+            ("GET", "/api/model-tests/test-set"),
+            ("POST", "/api/model-tests/test-set"),
+            ("POST", "/api/model-tests/estimate"),
+            ("POST", "/api/model-tests/runs"),
+            ("GET", "/api/model-tests/runs/{run_id}"),
+            ("POST", "/api/model-tests/runs/{run_id}/cancel"),
+            ("DELETE", "/api/model-tests/runs/{run_id}"),
             # Library-wide codec totals: only the compatibility settings read them.
             ("GET", "/api/compat/summary"),
             ("POST", "/api/compat/backfill"),
@@ -282,6 +307,11 @@ PUBLIC = {
     ("POST", "/api/auth/reset"),
     ("POST", "/api/auth/invite/check"),
     ("POST", "/api/auth/invite/accept"),
+    # Only while no account exists (tests/test_api_backup.py).
+    ("POST", "/api/backup/first-run/upload"),
+    ("POST", "/api/backup/first-run/scan"),
+    ("POST", "/api/backup/first-run/prepare"),
+    ("POST", "/api/backup/first-run/start"),
 }
 SAFE = {"GET", "HEAD", "OPTIONS"}
 

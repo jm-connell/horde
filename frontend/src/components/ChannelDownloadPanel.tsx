@@ -17,6 +17,7 @@ import type { PendingChannelDownload } from "../hooks/useChannelDownloadQueue";
 import { youtubeThumbnailUrl } from "../utils";
 import ChannelDownloadEditModal from "./ChannelDownloadEditModal";
 import RollingNumber from "./RollingNumber";
+import { secondsText } from "./rollingNumber";
 import ThemedSelect from "./ThemedSelect";
 import { button } from "./buttons";
 
@@ -184,7 +185,10 @@ export default function ChannelDownloadPanel({
                       {hiddenCount > 0
                         ? `+${hiddenCount} more · `
                         : "Downloading in "}
-                      <RollingNumber value={item.secondsLeft} suffix="s" />
+                      <RollingNumber
+                        value={item.secondsLeft}
+                        format={secondsText}
+                      />
                     </>
                   )}
                 </span>

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { NumberFlowGroup } from "@number-flow/react";
-import RollingNumber, { RollingDigits } from "../../components/RollingNumber";
+import RollingNumber from "../../components/RollingNumber";
 import type {
   HistoryStats,
   HistoryStatsChannel,
@@ -69,24 +68,21 @@ function Card({
   );
 }
 
+const hoursText = (n: number) => `${n.toLocaleString("en-US")}h`;
+const minutesText = (n: number) => `${n}m`;
+
 /** `formatWatchTime` with digits that roll when the period changes. */
 function RollingWatchTime({ seconds }: { seconds: number }) {
   const parts = watchTimeParts(seconds);
+  if (!parts) return <>{formatWatchTime(seconds)}</>;
   return (
     <>
-      <span className="sr-only">{formatWatchTime(seconds)}</span>
-      {parts ? (
-        <NumberFlowGroup>
-          {parts.hours !== undefined && (
-            <RollingDigits value={parts.hours} suffix="h" locales="en-US" />
-          )}
-          {parts.hours !== undefined && parts.minutes !== undefined && " "}
-          {parts.minutes !== undefined && (
-            <RollingDigits value={parts.minutes} suffix="m" />
-          )}
-        </NumberFlowGroup>
-      ) : (
-        <span aria-hidden="true">{formatWatchTime(seconds)}</span>
+      {parts.hours !== undefined && (
+        <RollingNumber value={parts.hours} format={hoursText} />
+      )}
+      {parts.hours !== undefined && parts.minutes !== undefined && " "}
+      {parts.minutes !== undefined && (
+        <RollingNumber value={parts.minutes} format={minutesText} />
       )}
     </>
   );

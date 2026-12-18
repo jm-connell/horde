@@ -32,6 +32,7 @@ from sqlmodel import Session
 if TYPE_CHECKING:
     from .services.ai.state import AiRuntimeState
     from .services.auth.runtime import AuthRuntime
+    from .services.backup.state import BackupState
     from .services.chat_replay.live_runtime import LiveChatRuntime
     from .services.chat_replay.runtime import ChatReplayRuntime
     from .services.comments.runtime import CommentsRuntime
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
     from .services.knowledge.runtime import KnowledgeRuntime
     from .services.live.runtime import LiveRuntime
     from .services.media_sidecars import SidecarJobs
+    from .services.model_tests.runtime import ModelTestsRuntime
     from .services.notifications.notifier import Notifier
     from .services.server_log import ServerLog
     from .services.timedtext import TimedtextPacer
@@ -155,6 +157,10 @@ class AppContext:
     live_chat: LiveChatRuntime = field(default_factory=lambda: _new_live_chat())
     #: The desktop status file's inputs (services/desktop_status).
     desktop: DesktopRuntime = field(default_factory=lambda: _new_desktop())
+    #: Backup runs, browser download tokens and the copy-back of restored files.
+    backup: BackupState = field(default_factory=lambda: _new_backup_state())
+    #: Model tests: the worker's wake event, the running job, catalog prices.
+    model_tests: ModelTestsRuntime = field(default_factory=lambda: _new_model_tests())
     #: The app's ``AuthRuntime`` (``install_context`` copies it from ``app.state``).
     auth: AuthRuntime | None = None
     #: The server log file handler while ``lifespan`` runs (services/server_log).
@@ -172,6 +178,12 @@ def _new_ai_state() -> AiRuntimeState:
     from .services.ai.state import AiRuntimeState
 
     return AiRuntimeState()
+
+
+def _new_backup_state() -> BackupState:
+    from .services.backup.state import BackupState
+
+    return BackupState()
 
 
 def _new_live_runtime() -> LiveRuntime:
@@ -208,6 +220,12 @@ def _new_desktop() -> DesktopRuntime:
     from .services.desktop_status import DesktopRuntime
 
     return DesktopRuntime()
+
+
+def _new_model_tests() -> ModelTestsRuntime:
+    from .services.model_tests.runtime import ModelTestsRuntime
+
+    return ModelTestsRuntime()
 
 
 def _new_timedtext() -> TimedtextPacer:

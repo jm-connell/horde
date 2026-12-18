@@ -58,6 +58,8 @@ import {
 
 import { getItem, setItem } from "../storage";
 import { ArrowIcon, CheckIcon, CloseIcon } from "./icons";
+import RollingNumber from "./RollingNumber";
+import { percentText } from "./rollingNumber";
 interface Props {
   job: DownloadJob;
   live?: ProgressEvent;
@@ -413,21 +415,25 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
     live?.held_reason,
     job.held_reason
   );
-  const statusLabel = failed
-    ? downloadErrorLabel(live?.error_kind ?? job.error_kind)
-    : cancelled
-      ? "Cancelled"
-      : completed
-        ? "Done"
-        : status === "processing"
-          ? downloadProcessingLabel(live?.stage)
-          : status === "queued"
-            ? heldReason
-              ? "Waiting"
-              : job.paused || live?.status === "queued"
-                ? "Paused"
-                : "Queued"
-            : `${percent}%`;
+  const statusLabel = failed ? (
+    downloadErrorLabel(live?.error_kind ?? job.error_kind)
+  ) : cancelled ? (
+    "Cancelled"
+  ) : completed ? (
+    "Done"
+  ) : status === "processing" ? (
+    downloadProcessingLabel(live?.stage)
+  ) : status === "queued" ? (
+    heldReason ? (
+      "Waiting"
+    ) : job.paused || live?.status === "queued" ? (
+      "Paused"
+    ) : (
+      "Queued"
+    )
+  ) : (
+    <RollingNumber value={percent} format={percentText} />
+  );
 
   const remoteList = youtubeListThumbnailUrl(job.url, job.thumbnail_url);
   const thumbFallbacks = [
@@ -712,7 +718,11 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
                 (offlineItem?.status === "queued" ||
                   offlineItem?.status === "downloading") && (
                   <span className="shrink-0 whitespace-nowrap text-xs text-gray-400 sm:text-sm">
-                    Saving offline {Math.round(offlineProgress * 100)}%
+                    Saving offline{" "}
+                    <RollingNumber
+                      value={Math.round(offlineProgress * 100)}
+                      format={percentText}
+                    />
                   </span>
                 )}
               {completed && isDeviceJob && offlineItem?.status === "error" && (

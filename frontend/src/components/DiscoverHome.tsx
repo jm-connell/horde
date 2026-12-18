@@ -1,10 +1,17 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { usePlaybackActions } from "../context/PlaybackContext";
-import { useSubscribe } from "../queries/follows";
+import { useLiveNow, useSubscribe } from "../queries/follows";
 import { useDownloads } from "../context/DownloadContext";
 import { useGridColumns } from "../hooks/useGridColumns";
 import { normalizeChannelUrl } from "../utils/followUrl";
@@ -463,6 +470,16 @@ export default function DiscoverHome({
       });
   };
 
+  // The live list is re-read every minute: its counts keep the live cards'
+  // viewers current while the feed stays as it was loaded.
+  const { live: liveNow } = useLiveNow({
+    enabled: items.some((i) => i.reason.kind === "live"),
+  });
+  const liveViewers = useMemo(
+    () => new Map(liveNow.map((b) => [b.video_id, b.viewers ?? null])),
+    [liveNow]
+  );
+
   const hideLive = useHideLive((url) =>
     setItems((prev) =>
       prev.filter(
@@ -611,6 +628,9 @@ export default function DiscoverHome({
           ) : item.stream ? (
             <ChannelFeedCard
               entry={item.stream}
+              viewers={
+                item.stream.id ? liveViewers.get(item.stream.id) : undefined
+              }
               channelName={item.stream.channel || "Unknown channel"}
               layout="grid"
               inLibrary={false}

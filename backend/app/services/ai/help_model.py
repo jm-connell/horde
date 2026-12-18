@@ -1,8 +1,8 @@
 """Which model Ask about Horde runs on, and what that means for the user.
 
 The assistant uses the administrator's Assistant model when one is set, else
-the chat model every other AI feature uses (on OpenRouter with its budget chat
-model, a stronger one: ``default_model``). Its rough strength (``tier``)
+the chat model every other AI feature uses (on OpenRouter with one of its
+preset chat models, a model fit for Ask: ``default_model``). Its rough strength (``tier``)
 comes from the model's name: small local models can link to settings and
 answer how-to questions but write poor CSS, so the chat says so and suggests
 something better. Whether the provider runs on this network decides how the
@@ -22,12 +22,18 @@ from ..auth.accounts import AuthUser
 from .provider import (
     OPENROUTER_ASSISTANT_MODEL,
     OPENROUTER_FORMER_BUDGET_MODEL,
+    OPENROUTER_PRESETS,
     Connection,
     chat_connection,
     llm_features_allowed,
 )
 
 Tier = Literal["small", "medium", "large"]
+
+#: The chat models Horde picks on OpenRouter, today's and the former Budget.
+_OPENROUTER_PRESETS = frozenset(
+    {*OPENROUTER_PRESETS.values(), OPENROUTER_FORMER_BUDGET_MODEL}
+)
 
 #: Parameter counts in names: ``llama3.2:3b``, ``qwen3-235b-a22b``, ``8x7b``.
 _SIZE = re.compile(r"(?<![a-z0-9.])(?:\d+x)?(\d+(?:\.\d+)?)b(?![a-z])")
@@ -51,19 +57,14 @@ _CLOUD_TAG = re.compile(r"(?::|-)cloud$")
 
 
 def default_model() -> str:
-    """The assistant's model while none is chosen and the chat model is still
-    OpenRouter's former budget default: ``OPENROUTER_ASSISTANT_MODEL``. Ask
-    reads dozens of passages and must cite them correctly, which that model,
-    picked for cheap summaries and tags, does noticeably worse. "" otherwise:
-    the assistant follows the chat model (today's budget default is the
-    assistant model itself), and a chat model someone chose is theirs to keep."""
+    """The assistant's model while none is chosen and the chat model is one of
+    OpenRouter's presets: ``OPENROUTER_ASSISTANT_MODEL``. Ask reads dozens of
+    passages and must cite them correctly, which the presets, picked for the
+    jobs that run on every video, do worse. "" otherwise: the assistant follows
+    the chat model, and a chat model someone chose is theirs to keep."""
     conn = chat_connection()
     chat = str(app_settings.ai_settings().get("chat_model") or "").strip()
-    if (
-        conn is not None
-        and conn.is_openrouter
-        and chat == OPENROUTER_FORMER_BUDGET_MODEL
-    ):
+    if conn is not None and conn.is_openrouter and chat in _OPENROUTER_PRESETS:
         return OPENROUTER_ASSISTANT_MODEL
     return ""
 

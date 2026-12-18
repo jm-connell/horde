@@ -1,64 +1,68 @@
-import NumberFlow from "@number-flow/react";
-import { EASE_FLUID } from "../motion";
+import { useState, type CSSProperties } from "react";
+import { REST, rollTo, slots } from "./rollingNumber";
 
-// NumberFlow's own timing is a 900ms spring; Horde keeps to its one curve and
-// under 300ms (DESIGN.md, Motion).
-const ROLL = { duration: 300, easing: EASE_FLUID };
-const FADE = { duration: 150, easing: "ease-out" };
-// NumberFlow pads its digits above and below by half its mask height, room
-// for the fade; give that back so a rolling count keeps the line (and a
-// badge its height) that the plain number had.
-const SAME_LINE = {
-  marginBlock:
-    "calc(-1 * round(nearest, calc(var(--number-flow-mask-height, 0.25em) / 2), 1px))",
-};
-
-/**
- * Digits that roll to a new value (NumberFlow), for a count that changes
- * while it is on screen. Still on first render and under reduced motion.
- * Decoration only: NumberFlow keeps every digit 0-9 in its shadow DOM, so
- * pair it with the plain text for screen readers and text search, as
- * `RollingNumber` does.
- */
-export function RollingDigits({
-  value,
-  suffix,
-  locales,
-}: {
-  value: number;
-  suffix?: string;
-  locales?: string;
-}) {
+function Digit({ digit, up }: { digit: number; up: boolean }) {
+  const [wheel, setWheel] = useState({
+    digit,
+    pos: REST + digit,
+    moving: false,
+  });
+  if (wheel.digit !== digit) {
+    const next = rollTo(wheel.pos, digit, up);
+    setWheel({ digit, pos: next.pos, moving: next.animate });
+  }
   return (
-    <NumberFlow
-      value={value}
-      suffix={suffix}
-      locales={locales}
-      aria-hidden="true"
-      className="tabular-nums"
-      style={SAME_LINE}
-      transformTiming={ROLL}
-      spinTiming={ROLL}
-      opacityTiming={FADE}
-    />
+    <span
+      className="rolling-digit"
+      data-moving={wheel.moving || undefined}
+      style={{ "--pos": wheel.pos } as CSSProperties}
+      onTransitionEnd={(e) => {
+        e.stopPropagation();
+        // Back to the middle run (the same digit), without a transition.
+        setWheel((w) => ({ ...w, pos: REST + w.digit, moving: false }));
+      }}
+    >
+      <span className="rolling-digit__glyph">{digit}</span>
+      <span className="rolling-digit__wheel" />
+    </span>
   );
 }
 
-/** A count whose digits roll when it changes; read as the plain number. */
+const plain = (n: number) => n.toLocaleString();
+
+/**
+ * A number that changes on its own (a live count, a progress figure): when it
+ * changes, each digit that differs rolls to its new value like an odometer,
+ * up the digits when the number grew and down when it shrank. It shows still
+ * on first render, and under reduced motion the digits swap in place. The
+ * element's text is the formatted number itself (each wheel is drawn by CSS),
+ * so it reads, copies and matches in tests as plain text. Not for numbers the
+ * user drives (sliders, the player's clock): those must follow at once.
+ */
 export default function RollingNumber({
   value,
-  suffix = "",
+  format = plain,
+  className = "",
 }: {
   value: number;
-  suffix?: string;
+  /** The text shown: digits roll, every other character is fixed. */
+  format?: (value: number) => string;
+  className?: string;
 }) {
+  const [last, setLast] = useState({ value, up: true });
+  // Object.is: a NaN that stays NaN must not set state on every render.
+  if (!Object.is(last.value, value)) {
+    setLast({ value, up: value > last.value });
+  }
   return (
-    <>
-      <span className="sr-only">
-        {value.toLocaleString()}
-        {suffix}
-      </span>
-      <RollingDigits value={value} suffix={suffix} />
-    </>
+    <span className={`whitespace-nowrap tabular-nums ${className}`}>
+      {slots(format(value)).map((slot) =>
+        slot.digit == null ? (
+          <span key={slot.key}>{slot.char}</span>
+        ) : (
+          <Digit key={slot.key} digit={slot.digit} up={last.up} />
+        )
+      )}
+    </span>
   );
 }

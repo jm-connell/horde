@@ -56,6 +56,13 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0048](0048-a-playback-that-began-live.md) | A recording that plays on from a live watch is saved, but marked and left out of Continue watching | Accepted |
 | [0049](0049-monitoring-token.md) | Dashboards read stats with one read-only monitoring token, not an account's API key | Accepted |
 | [0050](0050-streams-start-from-a-light-lookup.md) | A stream starts from a lookup without manifests, in its own lane, with small probes that do not wait for stragglers | Accepted |
+| [0051](0051-ai-quality-is-measured-on-a-golden-set.md) | Search and summary quality are measured on a golden set, replayed from recorded model answers and gated on an exact baseline | Accepted |
+| [0052](0052-every-ai-feature-is-evaluated.md) | Every AI feature has an eval under the model setting it tests; Ask answers are scored by exact checks and by a judge model that is itself checked against marked answers | Accepted; the two graders are superseded by [0056](0056-the-judge-alone-scores-the-assistants-answers.md) |
+| [0053](0053-ask-and-categories-use-the-evals-best-model.md) | On OpenRouter an empty Assistant model is `z-ai/glm-5.3-flash` while the background model is a preset, and the library's categories are invented by the Assistant model | Accepted |
+| [0054](0054-model-tests-on-the-users-library.md) | Model tests score models on the user's own library against keys a strong model writes once and the captions confirm, with the eval engine as a child process shipped in the image | Accepted |
+| [0055](0055-compare-models-recommends-the-cheapest-near-the-best.md) | Compare models opens in a Basic view that recommends, per setting, the cheapest model within 5 points of the best score; Start writes the test set first when there is none | Accepted |
+| [0056](0056-the-judge-alone-scores-the-assistants-answers.md) | The judge model alone scores the Assistant's answers (Ask, questions about Horde and the asker's own things): 1 point for good, ½ for partly, 0 for wrong; wording checks stay as diagnostics, and a button that does not work costs every point | Accepted |
+| [0057](0057-backups-are-snapshots-restored-at-startup.md) | Backups are database snapshots in a zip; a restore is checked and staged, then swapped in at the next start | Accepted |
 
 ## Writing a new record
 

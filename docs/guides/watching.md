@@ -58,6 +58,10 @@ A past livestream from YouTube shows its chat replay, in step with the video: me
 
 Comments stay under the description. How chat is read: [ADR 0036](../adr/0036-chat-replay-read-around-the-position.md).
 
+## Viewer count
+
+Under the player, a broadcast that is live right now shows how many are watching it, refreshed every 15 seconds (the digits roll to each new count); live cards show it on their thumbnail. How it is read: [Live streams](../design/live-streams.md#viewer-counts).
+
 ## Live chat
 
 A YouTube broadcast that is live right now shows its live chat in the same places, with the same **Hide** and reading back. It follows where you are: at the live edge you see the newest messages; scrub back and you see what was said at the moment you are watching. Horde collects a broadcast's chat while anyone watches it (one read of YouTube every few seconds, shared by everyone watching) and keeps it in memory only. When you first open a broadcast it starts with roughly the last 75 messages, so going back further than Horde has seen shows a note instead: *Chat from before HH:MM isn't available.* Messages deleted on YouTube disappear. When the broadcast ends the chat already collected stays while you keep watching; once YouTube has finished the recording, the past stream gets [chat replay](#live-chat-replay). How it works: [ADR 0037](../adr/0037-live-chat-follows-the-viewer.md).

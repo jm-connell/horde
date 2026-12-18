@@ -19,7 +19,8 @@ import {
 
 /**
  * The state that decides which videos the library lists: the channel and tag
- * (from the address, and set by clicks), the sort and the typed search.
+ * (from the address, and set by clicks), the Not on disk filter (address only),
+ * the sort and the typed search.
  */
 export function useLibraryQuery(
   settings: Settings,
@@ -63,10 +64,19 @@ export function useLibraryQuery(
     return () => clearTimeout(id);
   }, [search]);
 
+  // Read from the address each render: only a link sets it (after a restore).
+  const missingOnly = readLibraryParams(searchParams).missing;
+  const clearMissing = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("missing");
+    setSearchParams(next);
+  };
+
   const mainFilters = buildVideoFilters({
     search: debouncedSearch,
     channel: activeChannel,
     tag: activeTag,
+    missing: missingOnly,
     sort,
     order,
     randomSeed,
@@ -85,6 +95,8 @@ export function useLibraryQuery(
     setActiveChannel,
     activeTag,
     setActiveTag,
+    missingOnly,
+    clearMissing,
     sort,
     order,
     debouncedSearch,
