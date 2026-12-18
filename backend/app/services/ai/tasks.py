@@ -937,7 +937,9 @@ def run_refresh_categories(session: Session, _video_id: int | None = None) -> No
     ai = app_settings.ai_settings()
     # One request per refresh over the whole library that must keep to its
     # format: the Assistant model, not the cheap one that summarizes every video.
-    model = help_model.assistant_model()
+    # Read as saved: picking (and pulling) a bigger local model is not a
+    # background job's call.
+    model = help_model.configured_model()
     embed_model = resolve_embed_model(embed_provider)
     from .provider import ensure_models
 

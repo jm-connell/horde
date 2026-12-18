@@ -14,7 +14,7 @@ The evals ([ADR 0052](0052-every-ai-feature-is-evaluated.md), [results](../devel
 ## Decision
 
 - **An empty Assistant model on OpenRouter is `z-ai/glm-5.3-flash` while the background model is a preset** (Budget, Best, or the former Budget `google/gemini-2.5-flash-lite`): `help_model.default_model`, mirrored by the settings page's `assistantDefaultModel`. A background model someone picked themselves still answers Ask too, as before.
-- **The categories refresh asks the Assistant model** (`help_model.assistant_model()`), as Ask does. The background model keeps the jobs that run for every video, where `deepseek-v4.1-flash` scored best and costs least.
+- **The categories refresh asks the Assistant model**, as Ask does, read as saved (`help_model.configured_model()`): a background job never picks or pulls a bigger local model the way an Ask request may (`help_model.assistant_model()`). The background model keeps the jobs that run for every video, where `deepseek-v4.1-flash` scored best and costs least.
 
 **Rejected:** a model setting for each job. It would give the administrator four or five model choices where two do: every job of the background model is easy for a cheap model, and the one that is not (categories) asks for the same thing Ask does, a model that keeps to a format over a long prompt. **Rejected:** making `glm-5.3-flash` the Budget background model. It is no better on the per-video jobs, misplaced one chapter change and wrote over-long chapter titles, and costs a third more there. **Rejected:** moving Ask off a background model someone chose. They picked it, and it may be a stronger model than the default.
 
