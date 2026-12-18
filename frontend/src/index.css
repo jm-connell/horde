@@ -1472,9 +1472,22 @@ html[data-hover-motion="spotlight"]
 }
 
 /* Spotlight: a soft accent light follows the mouse round the hovered card's
-   edge (spotlight.ts sets --x / --y on the card). It is drawn on a 1px frame
-   masked out of a layer over the card, so it lights the edge and never the
-   fill or thumbnail. */
+   edge (spotlight.ts sets --spotlight-x / --spotlight-y on the card). It is
+   drawn on a 1px frame masked out of a layer over the card, so it lights the
+   edge and never the fill or thumbnail. The two are registered and not
+   inherited (only the light takes them), so a mouse move restyles the light,
+   not everything in the card. */
+@property --spotlight-x {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+@property --spotlight-y {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+
 @media (hover: hover) and (pointer: fine) {
   html[data-hover-motion="spotlight"] .ui-card {
     position: relative;
@@ -1488,8 +1501,10 @@ html[data-hover-motion="spotlight"]
     z-index: 30;
     padding: 1px;
     border-radius: inherit;
+    --spotlight-x: inherit;
+    --spotlight-y: inherit;
     background: radial-gradient(
-      200px circle at var(--x, 50%) var(--y, 50%),
+      200px circle at var(--spotlight-x) var(--spotlight-y),
       rgb(var(--accent)) 12%,
       rgb(var(--accent) / 0.25) 55%,
       transparent

@@ -607,8 +607,9 @@ keyboard or modified clicks, under reduced motion and in browsers without view
 transitions the link navigates plainly. A press while it plays ends it: the
 page under a view transition takes no pointer input. Hover motion only applies
 under `(hover: hover) and (pointer: fine)`; Spotlight's light follows the
-mouse through one document `pointermove` listener that sets `--x` / `--y` on
-the hovered `.ui-card` (`spotlight.ts`) and fades in over 200ms. Under reduced
+mouse through one document `pointermove` listener that sets `--spotlight-x` /
+`--spotlight-y` on the hovered `.ui-card` (`spotlight.ts`; registered and not
+inherited, so a move restyles the light alone) and fades in over 200ms. Under reduced
 motion,
 fades stay and movement goes. Loading marks show exactly when the page is
 busiest, so they move only by `transform` and `opacity` where practical (those run off the

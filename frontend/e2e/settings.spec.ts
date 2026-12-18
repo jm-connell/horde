@@ -193,12 +193,24 @@ test("Spotlight lights the card under the mouse, and not under reduced motion", 
   await expect
     .poll(() =>
       card.evaluate((el) =>
-        ["--x", "--y"].map((v) =>
+        ["--spotlight-x", "--spotlight-y"].map((v) =>
           Math.round(parseFloat(el.style.getPropertyValue(v)))
         )
       )
     )
     .toEqual([30, 10]);
+  // Only the light reads where the mouse is: the card's contents do not
+  // inherit it, so a move restyles the light and nothing else.
+  expect(
+    await card.evaluate((el) =>
+      getComputedStyle(el, "::after").getPropertyValue("--spotlight-x")
+    )
+  ).toBe("30px");
+  expect(
+    await card.evaluate((el) =>
+      getComputedStyle(el.firstElementChild!).getPropertyValue("--spotlight-x")
+    )
+  ).not.toBe("30px");
   const light = (title: string) =>
     videoCard(page, title)
       .evaluate((el) => getComputedStyle(el, "::after").opacity)
