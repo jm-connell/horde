@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../../../api";
-import type { ChatReplayItem } from "../../../types";
+import {
+  type ChatItemsStore,
+  chatItemsStore,
+  fixedChatItems,
+} from "./chatItems";
 import {
   EMPTY_FEED,
   type LiveFeed,
@@ -29,18 +33,23 @@ const JUMP_READ_MS = 500;
 /** Failed reads in a row (each waiting a little longer) before giving up. */
 const MAX_FAILURES = 3;
 
-export type LiveChatState = ChatReplayState & {
+export type LiveChatState = Omit<ChatReplayState, "items"> & {
+  /** The messages on show, read by the panel alone: they change up to ten
+   * times a second, and the page around it need not render for each. */
+  items: ChatItemsStore;
   /** "Chat from before HH:MM isn't available." when the viewer is that early. */
   note: string | null;
 };
+
+const NO_ITEMS = fixedChatItems([]);
 
 /**
  * A live broadcast's chat at the moment being watched. Every 2 s it reads what
  * the server holds up to a little past the viewer (`getBehindLiveSec()` behind
  * the live edge), after the last message read; a rewind (one jump or several
- * small steps) reads afresh from that moment. Messages wait in a queue and show one by one as the picture
- * (`getPositionSec()`) reaches their send time, so the list moves steadily
- * instead of in clumps. One request at a time; a failed read is tried again a
+ * small steps) reads afresh from that moment. Messages wait in a queue and
+ * show one by one as the picture (`getPositionSec()`) reaches their send time,
+ * so the list moves steadily instead of in clumps. One request at a time; a failed read is tried again a
  * little later, and only three in a row stop reading until `retry`. `null`
  * stops.
  */
@@ -50,7 +59,7 @@ export function useLiveChat(
   getPositionSec: () => number
 ): LiveChatState {
   const [status, setStatus] = useState<ChatReplayStatus>("idle");
-  const [items, setItems] = useState<ChatReplayItem[]>([]);
+  const [items] = useState(chatItemsStore);
   const [note, setNote] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -66,7 +75,7 @@ export function useLiveChat(
 
   useEffect(() => {
     stateFor.current = videoId;
-    setItems([]);
+    items.set([]);
     setNote(null);
     setErrorCode(null);
     if (!videoId) {
@@ -96,7 +105,7 @@ export function useLiveChat(
     };
 
     const publish = (next: LiveFeed) => {
-      if (next.shown !== feed.shown) setItems(next.shown);
+      if (next.shown !== feed.shown) items.set(next.shown);
       feed = next;
     };
 
@@ -201,13 +210,13 @@ export function useLiveChat(
       stop();
       controller.abort();
     };
-  }, [videoId, attempt]);
+  }, [videoId, attempt, items]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   if (stateFor.current !== videoId) {
     return {
       status: videoId ? "loading" : "idle",
-      items: [],
+      items: NO_ITEMS,
       errorCode: null,
       note: null,
       retry,

@@ -195,6 +195,121 @@ test("new messages glide in: rows on screen never jump a whole line", async ({
     .toBeLessThan(2);
 });
 
+/**
+ * Count how often the watch page itself renders, through React's devtools
+ * hook (a production build reports its commits to it too). Install before
+ * the page loads; `start` once it is on screen, then `count`.
+ */
+async function watchPageRenders(page: Page) {
+  await page.addInitScript(() => {
+    type Fiber = {
+      type: unknown;
+      flags: number;
+      child: Fiber | null;
+      sibling: Fiber | null;
+      return: Fiber | null;
+      stateNode: unknown;
+    };
+    const state = {
+      type: null as unknown,
+      last: null as Fiber | null,
+      count: 0,
+      find(top: Fiber | null): Fiber | null {
+        const stack = top ? [top] : [];
+        while (stack.length) {
+          const f = stack.pop()!;
+          if (f.type === state.type) return f;
+          if (f.sibling) stack.push(f.sibling);
+          if (f.child) stack.push(f.child);
+        }
+        return null;
+      },
+    };
+    const w = window as unknown as Record<string, unknown>;
+    w.__watchPageRenders = state;
+    w.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+      supportsFiber: true,
+      isDisabled: false,
+      renderers: new Map(),
+      inject: () => 1,
+      checkDCE: () => {},
+      onScheduleFiberRoot: () => {},
+      onCommitFiberUnmount: () => {},
+      onPostCommitFiberRoot: () => {},
+      onCommitFiberRoot: (_id: number, root: { current: Fiber }) => {
+        if (!state.type) return;
+        const fiber = state.find(root.current);
+        // A render swaps in the other fiber of the pair and marks it as
+        // having done work (PerformedWork, 1); a skip leaves the same one.
+        if (fiber && fiber !== state.last && fiber.flags & 1) state.count += 1;
+        state.last = fiber;
+      },
+    };
+  });
+  return {
+    start: () =>
+      page.evaluate(() => {
+        const fiberOf = (el: Element) =>
+          (el as unknown as Record<string, unknown>)[
+            Object.keys(el).find((k) => k.startsWith("__reactFiber$"))!
+          ] as { type: unknown; return: unknown } | undefined;
+        // The page's outermost element is the watch page's own.
+        const el = document.querySelector(
+          "main div[class*='transition-[margin-top]']"
+        )!;
+        const page = (fiberOf(el) as { return: { type: unknown } }).return;
+        const container = document.getElementById("root")!;
+        const hostRoot = (container as unknown as Record<string, unknown>)[
+          Object.keys(container).find((k) => k.startsWith("__reactContainer$"))!
+        ] as { stateNode: { current: unknown } };
+        const state = (window as unknown as Record<string, unknown>)
+          .__watchPageRenders as {
+          type: unknown;
+          last: unknown;
+          count: number;
+          find: (f: unknown) => unknown;
+        };
+        state.type = page.type;
+        state.last = state.find(hostRoot.stateNode.current);
+        state.count = 0;
+        return state.last !== null;
+      }),
+    count: () =>
+      page.evaluate(
+        () =>
+          (
+            (window as unknown as Record<string, unknown>)
+              .__watchPageRenders as { count: number }
+          ).count
+      ),
+  };
+}
+
+test("showing messages one by one does not render the watch page again", async ({
+  page,
+}) => {
+  const renders = await watchPageRenders(page);
+  const burst = Array.from({ length: 20 }, (_, n) =>
+    message(`b${n}`, `burst ${n}`)
+  );
+  await openLive(page, [
+    json(chatPage([message("a", "first")])),
+    json({ ...chatPage([]), next_after: 1 }),
+    json({ ...chatPage(burst), next_after: 21 }),
+    json({ ...chatPage([]), next_after: 21 }),
+  ]);
+  await expect(chatLog(page)).toContainText("first");
+  expect(await renders.start()).toBe(true);
+  await expect(chatLog(page).locator("[data-id]")).toHaveCount(21);
+  // Twenty messages come out over a second, a few at a time: the panel
+  // shows each step, and the page around the player (with the comments,
+  // description and related videos) stays as it was. (Something else, such
+  // as the related videos arriving, may render it once or twice; each step
+  // rendering it, as it once did, came to 14.)
+  const count = await renders.count();
+  expect(count).toBeLessThanOrEqual(3);
+});
+
 test("a message deleted on YouTube disappears", async ({ page }) => {
   await openLive(page, [
     json(chatPage([message("a", "spam spam"), message("b", "nice")])),

@@ -9,6 +9,7 @@ import { button } from "../../../components/buttons";
 import { ArrowIcon, PanelIcon } from "../../../components/icons";
 import LoadingIndicator from "../../../components/LoadingIndicator";
 import type { ChatReplayItem } from "../../../types";
+import { type ChatItemsStore, useChatItems } from "./chatItems";
 import type { ChatReplayState } from "./useChatReplay";
 import { useChatScroll } from "./useChatScroll";
 
@@ -239,7 +240,10 @@ export default function ChatReplayPanel({
   move,
   open = true,
 }: {
-  chat: ChatReplayState & { note?: string | null };
+  chat: Omit<ChatReplayState, "items"> & {
+    items: ChatReplayState["items"] | ChatItemsStore;
+    note?: string | null;
+  };
   variant: ChatPanelVariant;
   onHide: () => void;
   /** Where the viewer chose to have it, and the switch to the other place
@@ -250,7 +254,8 @@ export default function ChatReplayPanel({
 }) {
   const headingId = useId();
   const listRef = useRef<HTMLDivElement>(null);
-  const { items, status } = chat;
+  const items = useChatItems(chat.items);
+  const { status } = chat;
   const listShown = status === "ok" || status === "loading";
   const { paused, jumpToLatest, listProps } = useChatScroll(
     listRef,
