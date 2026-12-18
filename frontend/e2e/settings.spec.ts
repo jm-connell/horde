@@ -348,6 +348,50 @@ test("glass never fades as a whole, so its blur always has a backdrop", async ({
   }
 });
 
+test("the confirmation dialog's glass stays behind it as it scrolls", async ({
+  page,
+}) => {
+  await setLiquidGlass(page, true);
+  try {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await videoCard(page, "Kiln fire").click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    // Too short a window for the dialog: its contents scroll to the end.
+    await page.setViewportSize({ width: 1440, height: 200 });
+    await expect
+      .poll(() =>
+        dialog.evaluate((el) => {
+          let scrolled = false;
+          for (const node of [el, ...el.querySelectorAll("*")]) {
+            if (node.scrollHeight > node.clientHeight + 1) {
+              node.scrollTop = node.scrollHeight;
+              scrolled ||= node.scrollTop > 0;
+            }
+          }
+          return scrolled;
+        })
+      )
+      .toBe(true);
+    const glass = dialog.locator(".liquid-glass");
+    const covers = async () => {
+      const [box, layer] = await Promise.all([
+        dialog.boundingBox(),
+        glass.boundingBox(),
+      ]);
+      return (
+        layer!.y <= box!.y + 1 &&
+        layer!.y + layer!.height >= box!.y + box!.height - 1
+      );
+    };
+    await expect.poll(covers).toBe(true);
+  } finally {
+    await setLiquidGlass(page, false);
+  }
+});
+
 test("text size and card size change without the interface size", async ({
   page,
 }) => {
