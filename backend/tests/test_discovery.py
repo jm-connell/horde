@@ -590,22 +590,6 @@ def _history(session, add_video, set_watch, user):
         set_watch(user, video, 0, datetime.now(UTC) - timedelta(days=n + 1))
 
 
-def _embedded_history(session, add_video, set_watch, user):
-    """Six embedded watches on one subject: an interest with a centre, which
-    the chat model is asked to name (one without is never shown to it)."""
-    for n in range(6):
-        _watched(
-            session,
-            add_video,
-            set_watch,
-            user,
-            _vec(0.01 * n),
-            channel="Sky Lab",
-            title=f"Telescope stars part {n}",
-            days_ago=n + 1,
-        )
-
-
 def test_gather_run_stores_hits_and_does_not_repeat_itself(
     session, add_video, set_watch, admin_user, youtube, tmp_dirs
 ):
@@ -1267,7 +1251,7 @@ def test_first_visit_state_is_created_once(session, admin_user, tmp_dirs):
 
 
 def test_interests_are_named_whatever_the_accounts_permissions(
-    session, add_video, set_watch, member_user, ai_on, youtube, tmp_dirs, chat_model
+    session, add_video, set_watch, member_user, youtube, tmp_dirs, chat_model
 ):
     """Without a name from the chat model an interest is no category, so the
     one small request that names them is made for every account, also one
@@ -1276,7 +1260,7 @@ def test_interests_are_named_whatever_the_accounts_permissions(
 
     session.get(type(member_user), member_user.id).permissions = '["download"]'
     session.commit()
-    _embedded_history(session, add_video, set_watch, member_user)
+    _history(session, add_video, set_watch, member_user)
     gather.gather_for(session, tmp_dirs["ctx"].discovery, member_user.id)
     assert chat_model and chat_model[0] >= 1
     calls, _ = youtube
@@ -2560,12 +2544,12 @@ def test_interests_are_named_with_looking_on_youtube_off(
 
 
 def test_the_chat_model_is_asked_again_only_when_it_is_time(
-    session, add_video, set_watch, admin_user, ai_on, tmp_dirs, chat_model, monkeypatch
+    session, add_video, set_watch, admin_user, tmp_dirs, chat_model, monkeypatch
 ):
     from app.services.discovery import category_store, gather
 
     runtime = tmp_dirs["ctx"].discovery
-    _embedded_history(session, add_video, set_watch, admin_user)
+    _history(session, add_video, set_watch, admin_user)
     _viewing(session, admin_user)
     gather.name_due(runtime)
     gather.name_due(runtime)
@@ -2640,14 +2624,14 @@ def test_without_a_chat_model_nothing_is_grouped_for_naming(
 
 
 def test_a_gatherer_run_names_on_its_way(
-    session, add_video, set_watch, admin_user, ai_on, youtube, tmp_dirs, chat_model
+    session, add_video, set_watch, admin_user, youtube, tmp_dirs, chat_model
 ):
     """A run needs the groups and their searches anyway: whoever it reached
     is not asked about a second time right after."""
     from app.services.discovery import gather
 
     runtime = tmp_dirs["ctx"].discovery
-    _embedded_history(session, add_video, set_watch, admin_user)
+    _history(session, add_video, set_watch, admin_user)
     _viewing(session, admin_user)
     gather.gather_for(session, runtime, admin_user.id)
     gather.name_due(runtime)
