@@ -81,7 +81,7 @@ REPLY_TOKENS: Mapping[str, int] = MappingProxyType(
 BUILTIN_TOKENS: Mapping[str, tuple[int, int]] = MappingProxyType(
     {
         "duplicates": (2_500, 540),
-        "discovery": (800, 340),
+        "discovery": (940, 360),
         "help": (186_000, 6_000),
         "categories": (6_900, 700),
     }
