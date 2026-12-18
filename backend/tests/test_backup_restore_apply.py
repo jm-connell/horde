@@ -17,13 +17,16 @@ from restore_helpers import active as _active
 from restore_helpers import backup_of_a as _backup_of_a
 from restore_helpers import restart as _restart
 from restore_helpers import stage as _stage
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app import context
 from app.database import init_db as migrate
 from app.models import (
     DownloadJob,
     JobStatus,
+    ModelTestKind,
+    ModelTestRun,
+    ModelTestStatus,
     Playlist,
     PlaylistItem,
     TrashEntry,
@@ -142,6 +145,30 @@ def test_sessions_and_unfinished_downloads_are_dropped(
         assert [j.status for j in s.exec(select(DownloadJob)).all()] == [
             JobStatus.completed
         ]
+
+
+def test_model_tests_left_to_run_are_ended(init_db, session, tmp_path, install_b):
+    """Like unfinished downloads: a model test queued or running when the backup
+    was made would run on its own after the restore, spending money."""
+    for status in (
+        ModelTestStatus.queued,
+        ModelTestStatus.running,
+        ModelTestStatus.done,
+    ):
+        session.add(ModelTestRun(kind=ModelTestKind.test_set, status=status))
+    session.commit()
+
+    _restore(init_db, tmp_path, install_b)
+
+    with Session(install_b.engine) as s:
+        runs = s.exec(select(ModelTestRun).order_by(col(ModelTestRun.id))).all()
+    assert [r.status for r in runs] == [
+        ModelTestStatus.cancelled,
+        ModelTestStatus.cancelled,
+        ModelTestStatus.done,
+    ]
+    assert runs[0].error == restore.STOPPED_BY_RESTORE
+    assert runs[0].finished_at is not None and runs[2].error is None
 
 
 def test_videos_without_files_become_missing_and_files_present_stay_ready(

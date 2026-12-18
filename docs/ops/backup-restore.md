@@ -86,6 +86,7 @@ While starting, Horde moves the current data aside into `DATA_DIR/restore/previo
 
 - **Everyone signs in again** with their old password: sessions are not restored.
 - **Unfinished downloads are dropped**, so nothing downloads until you say so. Finished download history stays.
+- **Model tests that were queued or running are stopped** (Compare models shows them as stopped by a restore), so none spends money on its own.
 - **Videos whose file isn't on this server are listed as "Not on disk"** ([Library](../guides/library.md#not-on-disk)): they keep their title, thumbnail, notes, tags, watch history, playlist places and AI data.
 - **Video files in the backup are copied back** in the background (Settings shows the progress, as does **Background activity**). Each video turns ready as its file lands. Restore with a backup's `media/` folder unavailable and the copy waits: make it available and restart Horde.
 - **The next time an administrator opens Horde**, a **Restore finished** dialog says what came back and how many videos can be downloaded again, and offers **Queue all**. It waits until the video files from the backup are copied back.

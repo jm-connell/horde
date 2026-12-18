@@ -41,7 +41,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import IO, Any
 
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, col, select
 
@@ -50,11 +50,14 @@ from ...migrations.runner import known_revision
 from ...models import (
     DownloadJob,
     JobStatus,
+    ModelTestRun,
+    ModelTestStatus,
     Playlist,
     TrashEntry,
     UserSession,
     Video,
     VideoStatus,
+    utcnow,
 )
 from .. import app_settings
 from ..fsutil import is_within
@@ -586,6 +589,8 @@ PREVIOUS_DIR = "previous"
 LAST_RESTORE_FILE = "last-restore.json"
 PENDING_MEDIA_FILE = "pending-media.json"
 KEEP_PREVIOUS = timedelta(days=7)
+#: Why a model test queued or running in the backup never ran.
+STOPPED_BY_RESTORE = "Stopped by a restore"
 #: What a restore replaces in DATA_DIR. The database's side files go too, so a
 #: stale write-ahead log is never replayed onto the restored database.
 _SWAP_NAMES = (
@@ -916,6 +921,20 @@ def _fix_up(session: Session, paths: Paths, old_data: str) -> int:
     session.execute(
         delete(DownloadJob).where(
             col(DownloadJob.status).in_((JobStatus.queued, JobStatus.downloading))
+        )
+    )
+    # Nor does a model test, which would spend money on the restored API keys.
+    session.execute(
+        update(ModelTestRun)
+        .where(
+            col(ModelTestRun.status).in_(
+                (ModelTestStatus.queued, ModelTestStatus.running)
+            )
+        )
+        .values(
+            status=ModelTestStatus.cancelled,
+            error=STOPPED_BY_RESTORE,
+            finished_at=utcnow(),
         )
     )
     trash = paths.downloads / TRASH_DIR_NAME
