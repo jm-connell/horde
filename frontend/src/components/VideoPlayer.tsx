@@ -538,6 +538,13 @@ export default function VideoPlayer({
     onAside(showAside ? asideRef.current : null);
     return () => onAside(null);
   }, [showAside, onAside]);
+  const asideOpenerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const pending = asideOpener?.focus;
+    if (!pending?.current) return;
+    pending.current = false;
+    asideOpenerRef.current?.focus({ preventScroll: true });
+  }, [asideOpener]);
 
   const { wrapperClass, innerClass, miniStyle, videoClass, subtitleClass } =
     playerLayout({
@@ -698,6 +705,7 @@ export default function VideoPlayer({
 
         {showAside && asideOpener && (
           <button
+            ref={asideOpenerRef}
             type="button"
             data-horde="player-aside-opener"
             onClick={asideOpener.open}

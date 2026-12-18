@@ -120,6 +120,10 @@ All notable changes to Horde are documented here. The format follows
   the chat of the moment you went back to, as one long jump back does,
   instead of keeping later messages on screen and going quiet until the
   picture caught up.
+- **Live chat hidden in fullscreen on a touch screen comes back** with the
+  arrow on the picture, as in theater and fit window. Hiding or moving the
+  chat with the keyboard leaves the focus on a button you can see, never on
+  one under a fit window or fullscreen.
 - **Related videos beside the player line up.** Every row is the same
   height, and thumbnails keep their shape instead of stretching and
   losing their sides when a row had more lines of text.

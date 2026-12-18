@@ -558,6 +558,24 @@ test("moving or hiding the chat by keyboard keeps the focus on the chat's contro
   ).toBeFocused();
 });
 
+test("fit window: hiding by keyboard puts the focus on the picture's arrow", async ({
+  page,
+}) => {
+  await openCedar(page);
+  await expect(chatRegion(page)).toBeVisible();
+  // Paused: the 20 s clip must not end (and autoplay another video) meanwhile.
+  await pauseAt(page, 1);
+  await page.keyboard.press("f");
+  const chat = playerAside(page).getByRole("region", { name: "Live chat" });
+  await expect(chat).toBeVisible();
+  await chat.getByRole("button", { name: "Hide" }).press("Enter");
+  // Not the page's own "Show live chat", which the fit window covers.
+  await expect(opener(page)).toBeFocused();
+  await expect(opener(page)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(chat).toBeVisible();
+});
+
 test("a narrow window has one place for the chat and no move button", async ({
   page,
 }) => {
@@ -1046,12 +1064,37 @@ test.describe("touch screen fullscreen", () => {
     await expect
       .poll(() => page.evaluate(() => document.fullscreenElement !== null))
       .toBe(true);
-    await expect(
-      playerAside(page).getByRole("region", { name: "Live chat" })
-    ).toBeVisible();
+    const chat = playerAside(page).getByRole("region", { name: "Live chat" });
+    await expect(chat).toBeVisible();
+    // Fullscreen has one place for the chat: nothing to move it to.
+    await expect(chat.getByRole("button", { name: /^Move / })).toHaveCount(0);
     await page.evaluate(() => document.exitFullscreen());
     await expect(playerAside(page).getByRole("region")).toHaveCount(0);
     await expectUnderVideo(page);
+  });
+
+  test("hiding by keyboard keeps the focus in fullscreen, on the arrow that brings it back", async ({
+    page,
+  }) => {
+    await openCedar(page);
+    await expect(chatRegion(page)).toBeVisible();
+    await pauseAt(page, 1);
+    await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement !== null))
+      .toBe(true);
+    const chat = playerAside(page).getByRole("region", { name: "Live chat" });
+    await expect(chat).toBeVisible();
+    await chat.getByRole("button", { name: "Hide" }).press("Enter");
+    await expect(opener(page)).toBeFocused();
+    expect(
+      await page.evaluate(
+        () =>
+          document.fullscreenElement?.contains(document.activeElement) ?? false
+      )
+    ).toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(chat).toBeVisible();
   });
 });
 

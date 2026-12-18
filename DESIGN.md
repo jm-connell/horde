@@ -438,7 +438,11 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   at the bottom centre until it is pressed or the list is back at the bottom.
   A quiet icon button left of **Hide** (a picture with a panel beside or under
   it, named "Move under the video" / "Move beside the video") switches the chat
-  between beside the video and under it, where that differs in the layout.
+  between beside the video and under it, where that differs in the layout
+  (never in fullscreen, which has one place for it). Moved or hidden with the
+  keyboard, the focus goes to the control that takes the pressed one's place
+  where the viewer can see it: the moved chat's Move, the "Show live chat"
+  button, or beside the picture the arrow on it.
   On the page the chat unfolds and folds (grid rows 0fr↔1fr with a fade,
   250ms `ease-fluid`); beside the picture it slides in from the right edge
   while the player's room for it widens in step. A move folds one place as the
@@ -450,7 +454,7 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   touch screen, the chat is inside the player instead, to the right of the picture: a flush column as tall as the
   player and `min(24rem, 33%)` of it wide, with a left border and no card
   frame, whose header starts with a quiet right-arrow button (named "Hide").
-  Hidden in theater or fit window, a 32px round `black/55` button with a left arrow sits at the
+  Hidden in theater, fit window or touch-screen fullscreen, a 32px round `black/55` button with a left arrow sits at the
   picture's top right ("Show live chat"), shown and hidden with the control
   bar; theater also keeps the small "Show live chat" button in the Description row.
   Under the video (standard view or theater) it is an `h-96` card first in

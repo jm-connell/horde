@@ -197,14 +197,29 @@ export default function Watch() {
   };
   const chatBelow = settings.chatPosition === "below";
   const chatPlace = chatPlacement({ ...chatLayout, below: chatBelow });
-  // The panel can switch beside / under where the other choice puts it
-  // somewhere else in this layout.
-  // Moving or hiding the chat takes its button away: the button that
-  // appears in its place (the moved chat's Move, Show live chat) takes the
-  // keyboard focus when the pressed one had it.
+  // Fullscreen hides the page: chat can only be beside the picture then.
+  const [fullscreen, setFullscreen] = useState(
+    () => document.fullscreenElement != null
+  );
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement != null);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  // Moving or hiding the chat takes its button away: the button that takes
+  // its place gets the keyboard focus when the pressed one had it, and only
+  // one the viewer can see. Hidden beside the picture (theater, fit window,
+  // fullscreen) that is the arrow on the picture, never the page's own
+  // "Show live chat" under a fit window or fullscreen. Asked for here, taken
+  // as the change renders, and dropped if nothing took it (the effect after
+  // the opener's, below).
   const focusAfterMove = useRef(false);
-  const focusAfterHide = useRef(false);
+  const focusBarAfterHide = useRef(false);
+  const focusArrowAfterHide = useRef(false);
+  // The panel can switch beside / under where the other choice puts it
+  // somewhere else in this layout (fullscreen has one place for it).
   const chatMove: ChatMove | undefined =
+    fullscreen ||
     chatPlacement({ ...chatLayout, below: !chatBelow }) === chatPlace
       ? undefined
       : {
@@ -237,22 +252,13 @@ export default function Watch() {
       ? chatPlace
       : null;
   const pageChatLeaving = useLeaving(pageChatAt);
-  // Fullscreen hides the page: chat can only be beside the picture then.
-  const [fullscreen, setFullscreen] = useState(
-    () => document.fullscreenElement != null
-  );
-  useEffect(() => {
-    const onChange = () => setFullscreen(document.fullscreenElement != null);
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
   // Theater, fit window, and fullscreen on a touch screen: the chat beside
   // the picture, in the room the player keeps for it (in theater only when
   // the viewer wants it beside the video).
-  const asideChatOpen =
+  const asidePlace =
     playerAside != null &&
-    chatShown &&
     (chatPlace === "beside-player" || !chatLayout.besidePlayer || fullscreen);
+  const asideChatOpen = asidePlace && chatShown;
   const asideChatLeaving = useLeaving(asideChatOpen ? "aside" : null) != null;
   // The sidebar's "Show live chat" button unfolds as the chat folds away and
   // folds as it comes back, so what is under them glides instead of jumping.
@@ -272,13 +278,26 @@ export default function Watch() {
     // the dock and can collapse the player into mini layout.
   }, [registerDock, source]);
   // Hidden where the chat would sit beside the picture: the player shows the
-  // arrow that brings it back (fit window covers the page's own bar).
-  const chatOpener = chatHidden && chatPlace === "beside-player";
+  // arrow that brings it back (fit window and fullscreen cover the page's
+  // own bar). It takes the focus when Hide had it (the player clears that).
+  const chatOpener = chatHidden && asidePlace;
   useEffect(() => {
     if (!chatOpener) return;
-    setAsideOpener({ label: "Show live chat", open: showChat });
+    setAsideOpener({
+      label: "Show live chat",
+      open: showChat,
+      focus: focusArrowAfterHide,
+    });
     return () => setAsideOpener(null);
   }, [chatOpener, setAsideOpener, showChat]);
+  // A focus asked for and not taken as its change rendered is dropped, so it
+  // never pulls the keyboard somewhere later. (The panels' buttons take it
+  // in the same render; the arrow, in the player's next one.)
+  useEffect(() => {
+    focusAfterMove.current = false;
+    focusBarAfterHide.current = false;
+    if (!chatOpener) focusArrowAfterHide.current = false;
+  });
 
   if (loading) {
     return (
@@ -317,7 +336,13 @@ export default function Watch() {
   // across the width (the queue, when there is one, has that column).
   const relatedBeside = isWide && !queueVisible && relatedItems.length > 0;
   const hideChat = () => {
-    focusAfterHide.current = hasFocus("[data-chat-hide]");
+    const pressed = hasFocus("[data-chat-hide]");
+    // Beside the picture, the arrow on it; on the page, the page's button.
+    const beside =
+      pressed &&
+      document.activeElement?.closest("[data-horde='player-aside']") != null;
+    focusBarAfterHide.current = pressed && !beside;
+    focusArrowAfterHide.current = beside;
     updateSettings({ showChatReplay: false });
   };
   const actionsNode = video ? (
@@ -353,13 +378,13 @@ export default function Watch() {
   // the chat sits there, else in the Description row under the video.
   const showChatButton =
     chatHidden && !sideways ? (
-      <ShowChatBar onShow={showChat} focus={focusAfterHide} />
+      <ShowChatBar onShow={showChat} focus={focusBarAfterHide} />
     ) : null;
   const sidebarPanel = pageChat("sidebar");
   const sidebarButton =
     (sidebarButtonAt && showChatButton) || sidebarButtonLeaving ? (
       <Unfold open={sidebarButtonAt}>
-        <ShowChatBar onShow={showChat} focus={focusAfterHide} />
+        <ShowChatBar onShow={showChat} focus={focusBarAfterHide} />
       </Unfold>
     ) : null;
   const sidebarChat =
@@ -417,7 +442,11 @@ export default function Watch() {
                 onHide={hideChat}
               />
             ) : (
-              <ShowChatBar onShow={showChat} vertical />
+              <ShowChatBar
+                onShow={showChat}
+                vertical
+                focus={focusBarAfterHide}
+              />
             )
           }
           belowPlayer={
