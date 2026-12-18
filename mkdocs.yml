@@ -164,9 +164,16 @@ nav:
       - 0048 A playback that began live: adr/0048-a-playback-that-began-live.md
       - 0049 Monitoring token: adr/0049-monitoring-token.md
       - 0050 Streams start from a light lookup: adr/0050-streams-start-from-a-light-lookup.md
+      - 0051 AI quality is measured on a golden set: adr/0051-ai-quality-is-measured-on-a-golden-set.md
+      - 0052 Every AI feature is evaluated: adr/0052-every-ai-feature-is-evaluated.md
+      - 0053 Ask and categories use the evals' best model: adr/0053-ask-and-categories-use-the-evals-best-model.md
+      - 0054 Model tests on the user's library: adr/0054-model-tests-on-the-users-library.md
+      - 0055 Compare models recommends the cheapest near the best: adr/0055-compare-models-recommends-the-cheapest-near-the-best.md
+      - 0056 The judge alone scores the Assistant's answers: adr/0056-the-judge-alone-scores-the-assistants-answers.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md
+      - AI quality evals: development/ai-evals.md
   - Design decisions:
       - Why Horde: design/why-horde.md
       - Security model: design/security-model.md

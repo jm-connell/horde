@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from .services.knowledge.runtime import KnowledgeRuntime
     from .services.live.runtime import LiveRuntime
     from .services.media_sidecars import SidecarJobs
+    from .services.model_tests.runtime import ModelTestsRuntime
     from .services.notifications.notifier import Notifier
     from .services.server_log import ServerLog
     from .services.timedtext import TimedtextPacer
@@ -155,6 +156,8 @@ class AppContext:
     live_chat: LiveChatRuntime = field(default_factory=lambda: _new_live_chat())
     #: The desktop status file's inputs (services/desktop_status).
     desktop: DesktopRuntime = field(default_factory=lambda: _new_desktop())
+    #: Model tests: the worker's wake event, the running job, catalog prices.
+    model_tests: ModelTestsRuntime = field(default_factory=lambda: _new_model_tests())
     #: The app's ``AuthRuntime`` (``install_context`` copies it from ``app.state``).
     auth: AuthRuntime | None = None
     #: The server log file handler while ``lifespan`` runs (services/server_log).
@@ -208,6 +211,12 @@ def _new_desktop() -> DesktopRuntime:
     from .services.desktop_status import DesktopRuntime
 
     return DesktopRuntime()
+
+
+def _new_model_tests() -> ModelTestsRuntime:
+    from .services.model_tests.runtime import ModelTestsRuntime
+
+    return ModelTestsRuntime()
 
 
 def _new_timedtext() -> TimedtextPacer:

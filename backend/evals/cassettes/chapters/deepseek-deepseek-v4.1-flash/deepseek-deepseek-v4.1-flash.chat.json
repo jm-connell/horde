@@ -1,0 +1,102 @@
+{
+ "39e5df0eb1762052aefc9aff1aeb61af38447c046d5e084edde1419e616ea350": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"parts\":[\"Fixing gummy underproofed bread\",\"Indexing a rear derailleur\",\"Galloping Gertie bridge collapse\",\"Protecting the server with a UPS\",\"Learning piano for a year\",\"Cold showers for a month\",\"Cooking tonkotsu ramen\"],\"chapters\":[{\"part\":\"Fixing gummy underproofed bread\",\"start\":\"0:00\"},{\"part\":\"Indexing a rear derailleur\",\"start\":\"1:00\"},{\"part\":\"Galloping Gertie bridge collapse\",\"start\":\"2:00\"},{\"part\":\"Protecting the server with a UPS\",\"start\":\"3:00\"},{\"part\":\"Learning piano for a year\",\"start\":\"4:00\"},{\"part\":\"Cold showers for a month\",\"start\":\"6:24\"},{\"part\":\"Cooking tonkotsu ramen\",\"start\":\"8:48\"}]}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 3207,
+   "completion_tokens": 180,
+   "total_tokens": 3387,
+   "cost": 0.00047124
+  },
+  "seconds": 1.16
+ },
+ "720d3ec431f65e4a3bc9a99bdba04e898229d2c715e2d1af16357cec8d2aac98": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"chapters\":[{\"part\":\"Alarm 1202 during descent\",\"start\":\"0:00\"},{\"part\":\"What alarm 1202 meant\",\"start\":\"0:36\"},{\"part\":\"Rendezvous radar overloads computer\",\"start\":\"1:12\"},{\"part\":\"Margaret Hamilton's restart software\",\"start\":\"2:00\"},{\"part\":\"Steve Bales and Jack Garman's call\",\"start\":\"2:36\"},{\"part\":\"Manual landing with low fuel\",\"start\":\"3:12\"}],\"parts\":[\"Alarm 1202 during descent\",\"What alarm 1202 meant\",\"Rendezvous radar overloads computer\",\"Margaret Hamilton's restart software\",\"Steve Bales and Jack Garman's call\",\"Manual landing with low fuel\"]}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1519,
+   "completion_tokens": 156,
+   "total_tokens": 1675,
+   "cost": 0.00039001
+  },
+  "seconds": 0.72
+ },
+ "7c62de7a85374ee4e6f692a68837453785cc58e49699535396b3dcebf488f57f": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"parts\":[\"The kickback injury story\",\"Table saw safety rules\",\"The routine and closing\"],\"chapters\":[{\"part\":\"The kickback injury story\",\"start\":\"0:00\"},{\"part\":\"Table saw safety rules\",\"start\":\"1:48\"},{\"part\":\"The routine and closing\",\"start\":\"2:48\"}]}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1394,
+   "completion_tokens": 70,
+   "total_tokens": 1464,
+   "cost": 0.0003278
+  },
+  "seconds": 0.77
+ },
+ "7f3cd0b12eee3bd18b1ad6c324869171d562c0fa7f6cfe476ad24e2652c1d6a2": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"chapters\":[{\"part\":\"Six drives: mirrors vs RAIDZ2\",\"start\":\"0:00\"},{\"part\":\"Burning in the new drives\",\"start\":\"1:36\"},{\"part\":\"ECC, scrubs and snapshots\",\"start\":\"2:12\"}],\"parts\":[\"Six drives: mirrors vs RAIDZ2\",\"Burning in the new drives\",\"ECC, scrubs and snapshots\"]}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 1337,
+   "completion_tokens": 85,
+   "total_tokens": 1422,
+   "cost": 9.15135e-05
+  },
+  "seconds": 0.6
+ },
+ "9b4767e18b2d51c59128ebad23a808c33b19e43570c529da00fd8d05ee278061": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\"parts\":[\"Fixing wake time and morning light\",\"Cool bedroom for deeper sleep\",\"Caffeine timing and adenosine\",\"The Quiet Ledger attention experiment\",\"Walking after dinner for blood sugar\",\"Listener questions on naps and trackers\"],\"chapters\":[{\"part\":\"Fixing wake time and morning light\",\"start\":\"0:00\"},{\"part\":\"Cool bedroom for deeper sleep\",\"start\":\"1:12\"},{\"part\":\"Caffeine timing and adenosine\",\"start\":\"1:36\"},{\"part\":\"The Quiet Ledger attention experiment\",\"start\":\"2:48\"},{\"part\":\"Walking after dinner for blood sugar\",\"start\":\"3:48\"},{\"part\":\"Listener questions on naps and trackers\",\"start\":\"5:00\"}]}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 2002,
+   "completion_tokens": 149,
+   "total_tokens": 2151,
+   "cost": 0.0003356
+  },
+  "seconds": 1.1
+ }
+}

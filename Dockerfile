@@ -104,6 +104,9 @@ COPY --from=deno /deno /opt/deno/deno
 ENV YTDLP_JS_RUNTIME=deno:/opt/deno/deno
 
 COPY backend/app ./app
+# The eval engine, for Settings -> AI -> Model tests (run as a child process;
+# the app never imports it). Its recordings and baselines stay out (.dockerignore).
+COPY backend/evals ./evals
 COPY --from=frontend /build/dist ./static
 COPY --from=docs /docs-out ./static/wiki
 # The Markdown and source "Ask about Horde" answers from (services/ai/help_chat.py);

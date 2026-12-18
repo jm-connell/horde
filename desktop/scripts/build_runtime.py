@@ -182,6 +182,15 @@ def assemble_python(vendor: Path, out: Path, target: str) -> Path:
 def assemble_backend(out: Path, web: Path, wiki: Path) -> Path:
     backend = out / "backend"
     shutil.copytree(REPO / "backend" / "app", backend / "app", ignore=_IGNORE)
+    # Compare models runs the eval engine as `python -m evals` from here. Its
+    # recordings and baselines are for the test suite only (as .dockerignore).
+    shutil.copytree(
+        REPO / "backend" / "evals",
+        backend / "evals",
+        ignore=shutil.ignore_patterns(
+            "__pycache__", "*.pyc", "cassettes", "baselines", ".cache"
+        ),
+    )
     if not (web / "index.html").is_file():
         raise SystemExit(f"no built web UI in {web} (run `npm run build` in frontend/)")
     shutil.copytree(web, backend / "static")
@@ -328,6 +337,22 @@ def smoke_test(out: Path, target: str, lock: dict[str, dict[str, str]]) -> None:
 
     python = python_exe(out / "python", target)
     backend = out / "backend"
+    clean_env = {
+        k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")
+    }
+    engine = subprocess.run(
+        [str(python), "-m", "evals", "--help"],
+        cwd=backend,
+        env=clean_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if engine.returncode != 0:
+        raise SystemExit(
+            f"the eval engine (Compare models) does not start:\n"
+            f"{engine.stdout}{engine.stderr}"
+        )
     port = _free_port()
     with tempfile.TemporaryDirectory(prefix="horde smoke ") as tmp:
         # HORDE_E2E empties these folders, so the server only accepts ones marked
@@ -452,7 +477,7 @@ def main() -> int:
     assemble_pot(args.vendor, args.out, bin_dir, args.target)
     assemble_licenses(args.out, lock)
     write_build_info(backend, bin_dir, args.target, args.version, args.sha)
-    compile_bytecode(python, [args.out / "python", backend / "app"])
+    compile_bytecode(python, [args.out / "python", backend / "app", backend / "evals"])
     smoke_test(args.out, args.target, lock)
     smoke_test_pot(args.out, args.target, lock)
     return 0

@@ -37,6 +37,7 @@ EXPECTED_WORKERS = {
     "horde-ai-worker",
     "horde-ai-timer",
     "horde-channel-catalog",
+    "model-tests",
     "autodownload-poller",
     "live-poller",
     "subtitle-retry",

@@ -34,6 +34,15 @@ export const queryKeys = {
     helpCatalog: ["ai", "help-catalog"] as const,
     helpInfo: ["ai", "help-info"] as const,
   },
+  modelTests: {
+    all: ["model-tests"] as const,
+    overview: ["model-tests", "overview"] as const,
+    testSet: ["model-tests", "test-set"] as const,
+    reports: ["model-tests", "report"] as const,
+    report: (id: number) => ["model-tests", "report", id] as const,
+    /** Keyed on the request body, so each choice is asked for once. */
+    estimate: (body: string) => ["model-tests", "estimate", body] as const,
+  },
   system: {
     stats: ["system", "stats"] as const,
     activity: ["system", "activity"] as const,
