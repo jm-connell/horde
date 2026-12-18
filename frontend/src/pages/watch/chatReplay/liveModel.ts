@@ -2,14 +2,17 @@
  * Live chat that follows the viewer's position in a live stream's DVR window:
  * the server filters its buffer at the moment being watched (and a little
  * after it); these rules queue what it sends, show each message when the
- * picture reaches it, decide when a scrub back needs a fresh read, and word the
+ * picture reaches it, decide when a rewind needs a fresh read, and word the
  * note for chat older than Horde holds. Pure, so it is unit-tested.
  */
 import type { ChatReplayItem, LiveChatPage } from "../../../types";
 import { CHAT_KEEP } from "./model";
 
-/** Moving back this much further behind live reads the chat afresh. */
+/** Falling this much further behind live between reads reads the chat afresh. */
 export const LIVE_RESET_MS = 5_000;
+/** The picture this far before the furthest point it reached since the last
+ * fresh read is a rewind: the chat is read afresh. */
+export const REWIND_RESET_SEC = 2;
 /** Messages due at once come out over about this long, not in one clump. */
 export const DRAIN_MS = 1_000;
 /** A message this late is shown at once (a late batch, a tab coming back). */
@@ -152,14 +155,33 @@ export function nextAnchor(
   return { momentMs: cutoffMs, positionSec, atMs };
 }
 
-/** A scrub back (further behind live than before): read from that moment. */
-export function needsLiveReset(
-  previousBehindMs: number | null,
-  behindMs: number
-): boolean {
-  return (
-    previousBehindMs !== null && behindMs > previousBehindMs + LIVE_RESET_MS
-  );
+/** Where playback has been since the last fresh read: how far behind live the
+ * last read was, and the furthest position the picture had reached. */
+export type Travel = { behindMs: number; furthestSec: number };
+
+/**
+ * Whether a read at `positionSec` (`behindMs` behind live) starts afresh, and
+ * the travel to keep. A rewind does, however it was made: the picture is more
+ * than `REWIND_RESET_SEC` before the furthest point it reached since the last
+ * fresh read (one jump, or several five-second steps with a read after each),
+ * or it is over `LIVE_RESET_MS` further behind live than at the last read (the
+ * player reloading the stream further back, where positions start over).
+ * Pausing does not: the picture holds while live moves on a little per read.
+ */
+export function rewindCheck(
+  travel: Travel | null,
+  behindMs: number,
+  positionSec: number
+): { reset: boolean; travel: Travel } {
+  const reset =
+    travel !== null &&
+    (travel.furthestSec - positionSec > REWIND_RESET_SEC ||
+      behindMs > travel.behindMs + LIVE_RESET_MS);
+  const furthestSec =
+    reset || travel === null
+      ? positionSec
+      : Math.max(travel.furthestSec, positionSec);
+  return { reset, travel: { behindMs, furthestSec } };
 }
 
 /** When the viewer is earlier than the oldest message Horde holds. */

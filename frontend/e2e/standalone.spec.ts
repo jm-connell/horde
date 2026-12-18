@@ -1,5 +1,6 @@
 import { devices, type CDPSession, type Page } from "@playwright/test";
 import {
+  CSRF_HEADERS,
   expect,
   morphDone,
   queuedJobId,
@@ -273,6 +274,28 @@ test("the page blurs more the lower it is behind the tab bar", async ({
     features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
   });
   await expect(band).toBeHidden();
+});
+
+test("with panels made opaque, nothing blurs behind the tab bar", async ({
+  page,
+}) => {
+  const transparency = async (strength: number) => {
+    const res = await page.request.patch("/api/settings", {
+      headers: CSRF_HEADERS,
+      data: { ui: { translucent_panel_strength: strength } },
+    });
+    expect(res.ok()).toBeTruthy();
+  };
+  await transparency(0);
+  try {
+    await launch(page, "/");
+    const tabs = page.getByRole("navigation", { name: "Tabs" });
+    await expect(tabs.getByRole("link", { name: "Home" })).toBeVisible();
+    // Not hidden: not there, so its blur layers cost nothing.
+    await expect(tabs.locator(".gradient-blur")).toHaveCount(0);
+  } finally {
+    await transparency(0.5);
+  }
 });
 
 test("the Download tab rings the progress of running downloads", async ({

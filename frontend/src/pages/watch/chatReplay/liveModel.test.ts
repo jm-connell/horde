@@ -12,9 +12,10 @@ import {
   MAX_LATE_MS,
   ingestLive,
   momentAt,
-  needsLiveReset,
   nextAnchor,
   releaseDue,
+  rewindCheck,
+  type Travel,
   unavailableNote,
 } from "./liveModel";
 
@@ -170,12 +171,74 @@ describe("the moment being watched", () => {
   });
 });
 
-describe("needsLiveReset", () => {
-  it("only a scrub back reads afresh", () => {
-    expect(needsLiveReset(null, 0)).toBe(false);
-    expect(needsLiveReset(0, 2_000)).toBe(false); // drift
-    expect(needsLiveReset(0, 60_000)).toBe(true); // scrubbed back a minute
-    expect(needsLiveReset(60_000, 0)).toBe(false); // back to live: newer messages follow
+describe("rewindCheck", () => {
+  /** Reads at these (behind live ms, position s): which start afresh. */
+  function resets(reads: [number, number][]): boolean[] {
+    let travel: Travel | null = null;
+    return reads.map(([behindMs, positionSec]) => {
+      const check = rewindCheck(travel, behindMs, positionSec);
+      travel = check.travel;
+      return check.reset;
+    });
+  }
+
+  it("a jump back reads afresh; drift, pausing and going live do not", () => {
+    expect(resets([[20_000, 100]])).toEqual([false]);
+    // Playing: behind live wobbles with the once-a-second edge sample.
+    expect(
+      resets([
+        [20_000, 100],
+        [21_000, 102],
+        [19_500, 104],
+      ])
+    ).toEqual([false, false, false]);
+    // Paused: the picture holds while live moves on, a read every 2 s.
+    expect(
+      resets([
+        [20_000, 100],
+        [22_000, 100],
+        [24_000, 100],
+      ])
+    ).toEqual([false, false, false]);
+    // Scrubbed back a minute in one go.
+    expect(
+      resets([
+        [20_000, 100],
+        [80_000, 40],
+      ])
+    ).toEqual([false, true]);
+    // Back to live: newer messages follow.
+    expect(
+      resets([
+        [80_000, 40],
+        [3_000, 117],
+      ])
+    ).toEqual([false, false]);
+  });
+
+  it("five-second steps back each read afresh, though each reads soon after", () => {
+    // Each press of the seek bar's left arrow is read about 0.3 s later (the
+    // page asks where the picture went): behind live grows by under 5 s each
+    // time, but the picture is well before where it had got.
+    expect(
+      resets([
+        [20_000, 100],
+        [20_000, 102],
+        [24_700, 97.3],
+        [29_400, 92.6],
+        [34_100, 87.9],
+      ])
+    ).toEqual([false, false, true, true, true]);
+  });
+
+  it("a reload that lands further behind live reads afresh", () => {
+    // The media clock starts over, so the position says nothing; live does.
+    expect(
+      resets([
+        [20_000, 3_600],
+        [45_000, 3_610],
+      ])
+    ).toEqual([false, true]);
   });
 });
 

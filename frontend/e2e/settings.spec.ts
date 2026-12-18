@@ -1,4 +1,5 @@
-import { contextAs, expect, test, videoCard } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { contextAs, CSRF_HEADERS, expect, test, videoCard } from "./fixtures";
 
 /**
  * The response to the PATCH /api/settings that carries `field` set to `value`.
@@ -192,12 +193,24 @@ test("Spotlight lights the card under the mouse, and not under reduced motion", 
   await expect
     .poll(() =>
       card.evaluate((el) =>
-        ["--x", "--y"].map((v) =>
+        ["--spotlight-x", "--spotlight-y"].map((v) =>
           Math.round(parseFloat(el.style.getPropertyValue(v)))
         )
       )
     )
     .toEqual([30, 10]);
+  // Only the light reads where the mouse is: the card's contents do not
+  // inherit it, so a move restyles the light and nothing else.
+  expect(
+    await card.evaluate((el) =>
+      getComputedStyle(el, "::after").getPropertyValue("--spotlight-x")
+    )
+  ).toBe("30px");
+  expect(
+    await card.evaluate((el) =>
+      getComputedStyle(el.firstElementChild!).getPropertyValue("--spotlight-x")
+    )
+  ).not.toBe("30px");
   const light = (title: string) =>
     videoCard(page, title)
       .evaluate((el) => getComputedStyle(el, "::after").opacity)
@@ -229,6 +242,166 @@ test("Liquid glass puts the menus on glass, and sticks", async ({ page }) => {
     ""
   );
   await expect(menu).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
+/** Liquid glass on or off for the signed-in account, through the API. */
+async function setLiquidGlass(page: Page, on: boolean) {
+  const res = await page.request.patch("/api/settings", {
+    headers: CSRF_HEADERS,
+    data: { ui: { liquid_glass: on } },
+  });
+  expect(res.ok()).toBeTruthy();
+}
+
+test.describe("glass maps", () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test("are drawn at the glass's own size and released with it", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const urls = { made: [] as string[], freed: [] as string[] };
+      (window as Window & { glassUrls?: typeof urls }).glassUrls = urls;
+      const make = URL.createObjectURL.bind(URL);
+      const free = URL.revokeObjectURL.bind(URL);
+      URL.createObjectURL = (obj) => {
+        const url = make(obj);
+        urls.made.push(url);
+        return url;
+      };
+      URL.revokeObjectURL = (url) => {
+        urls.freed.push(url);
+        free(url);
+      };
+    });
+    await setLiquidGlass(page, true);
+    try {
+      await page.goto("/");
+      await page.locator("header button[aria-haspopup='menu']").last().click();
+      const menu = page.getByRole("menu", { name: "Account" });
+      const layer = menu.locator(".liquid-glass-legible");
+      await expect(layer).toHaveAttribute("data-refract", "");
+      // An object URL, not a data URL encoded on the main thread, and one
+      // pixel of map per CSS pixel even on a 2x screen (the map is smooth).
+      const href = await menu.locator("feImage").getAttribute("href");
+      expect(href).toMatch(/^blob:/);
+      const sizes = await layer.evaluate(async (el, url) => {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        return [
+          [img.naturalWidth, img.naturalHeight],
+          [el.offsetWidth, el.offsetHeight],
+        ];
+      }, href!);
+      expect(sizes[0]).toEqual(sizes[1]);
+      // Closing the menu lets its map go.
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              (window as Window & { glassUrls?: { freed: string[] } })
+                .glassUrls!.freed
+          )
+        )
+        .toContain(href);
+    } finally {
+      await setLiquidGlass(page, false);
+    }
+  });
+});
+
+test("glass never fades as a whole, so its blur always has a backdrop", async ({
+  page,
+}) => {
+  await setLiquidGlass(page, true);
+  try {
+    await page.goto("/");
+    // Every transition slowed down, so one fading a glass host (or anything
+    // around one) is caught while it runs.
+    await page.addStyleTag({
+      content: "*, *::before, *::after { transition-duration: 3s !important; }",
+    });
+    const fadingGlass = () =>
+      page.evaluate(() =>
+        document
+          .getAnimations()
+          .filter(
+            (a) =>
+              a instanceof CSSTransition &&
+              a.transitionProperty === "opacity" &&
+              a.playState === "running"
+          )
+          .map((a) => (a.effect as KeyframeEffect).target)
+          .filter(
+            (el): el is Element =>
+              el instanceof Element && el.querySelector(".liquid-glass") != null
+          )
+          .map((el) => el.className.toString().slice(0, 80))
+      );
+    // The selection bar slides in, its menu opens, the dialog scales in.
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await videoCard(page, "Kiln fire").click();
+    await expect(page.getByText("1 selected")).toBeVisible();
+    expect(await fadingGlass()).toEqual([]);
+    await page.getByRole("button", { name: "+ Playlist" }).click();
+    await expect(
+      page.getByRole("menu", { name: "Add to playlist" })
+    ).toBeVisible();
+    expect(await fadingGlass()).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(await fadingGlass()).toEqual([]);
+  } finally {
+    await setLiquidGlass(page, false);
+  }
+});
+
+test("the confirmation dialog's glass stays behind it as it scrolls", async ({
+  page,
+}) => {
+  await setLiquidGlass(page, true);
+  try {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await videoCard(page, "Kiln fire").click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    // Too short a window for the dialog: its contents scroll to the end.
+    await page.setViewportSize({ width: 1440, height: 200 });
+    await expect
+      .poll(() =>
+        dialog.evaluate((el) => {
+          let scrolled = false;
+          for (const node of [el, ...el.querySelectorAll("*")]) {
+            if (node.scrollHeight > node.clientHeight + 1) {
+              node.scrollTop = node.scrollHeight;
+              scrolled ||= node.scrollTop > 0;
+            }
+          }
+          return scrolled;
+        })
+      )
+      .toBe(true);
+    const glass = dialog.locator(".liquid-glass");
+    const covers = async () => {
+      const [box, layer] = await Promise.all([
+        dialog.boundingBox(),
+        glass.boundingBox(),
+      ]);
+      return (
+        layer!.y <= box!.y + 1 &&
+        layer!.y + layer!.height >= box!.y + box!.height - 1
+      );
+    };
+    await expect.poll(covers).toBe(true);
+  } finally {
+    await setLiquidGlass(page, false);
+  }
 });
 
 test("text size and card size change without the interface size", async ({

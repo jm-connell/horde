@@ -212,7 +212,9 @@ and marks (Live now, Downloaded) on one line. Spacing is a 4px rhythm, mostly 8p
 Theater mode widens the player to the viewport. With **Ambient light** on
 (Settings → Playback, off by default) the picture lights the room: a 16×9
 copy of the current frame, stretched full bleed from the top of the player
-to 64px below it, blurred 56px and at 50% opacity, sits behind the page
+to 64px below it, blurred 56px, dimmed to 40% brightness and at 50% opacity
+(so even a white frame leaves muted text under the player at 3:1 and body
+text at 4.5:1), sits behind the page
 (`-z-10` in the page shell, so text and panels stay over it; `AmbientLight`).
 It is the one glow allowed, because it is the content's own light, not
 decoration. It follows a playing video every 1.5s and after a seek, each new
@@ -246,7 +248,8 @@ lower it is, as under iOS's bars: a band from 12px above the bar to the
 bottom of the screen, two `backdrop-filter` layers (3px, then 12px) masked
 into steps (`ProgressiveBlur`, adapted from Magic UI). The band is the
 island's sibling, never its ancestor, catches no taps, and is gone under
-reduced transparency. It slides down out of the way, band and all, while
+reduced transparency and, unless Liquid glass is on, while the panel
+transparency is 0%. It slides down out of the way, band and all, while
 the on-screen keyboard is up. Its height (with the home-indicator inset) is `--horde-bottom-bar` on
 `<html>` (0 while it is away for the keyboard); anything fixed to the bottom
 of the screen (mini player, queue dock, toasts, floating panels, the phone
@@ -284,10 +287,12 @@ Tune), tooltips, the Recommended loading note, the skip notice in the player
 and the gesture marks. Content in the page flow is never glass. The glass is
 a layer behind the host's contents (`<LiquidGlass />` inside a `.ui-glass-host`,
 which gives up its own fill, ring and blur), so menus hanging out of a glass
-bar keep their own blur. It has an `ink-900/30` body under a faint white top
+bar keep their own blur. It has an `ink-900/70` body under a faint white top
 sheen, a lit 1px rim (inset white highlights, brightest along the top) and a
 soft drop shadow, frosted with a 14px blur; the legible kind for text is
-`ink-900/62` with a 20px blur. In Chromium the rim also bends what is behind
+`ink-900/85` with a 20px blur. Over a white or black page, gray-300 text keeps
+4.5:1 on the legible kind and icons 3:1 on the clear one, in every built-in
+theme but Nord (`liquidGlass.test.ts`). In Chromium the rim also bends what is behind
 it like the edge of a lens: an SVG displacement map drawn for the layer's
 size and corner radius (`liquidGlass.ts`) is its `backdrop-filter`, with a
 1px blur (8px for text). The rim is 20px wide with a 48 bend on a phone, 14px
@@ -295,7 +300,10 @@ and 30 on a computer; bars flush with the screen bend only on the side that
 faces the page. WebKit and Gecko drop a backdrop-filter that holds an SVG
 filter, so they keep the frost; reduced transparency makes the glass solid.
 A glass host never fades as a whole (below full opacity it is a backdrop root
-and the glass would see nothing): the gesture marks fade their icon instead.
+and the glass would see nothing): the gesture marks fade their icon instead,
+and toasts, the selection bars, the confirmation dialog, the skip notice and
+menus fade their contents, glass and all (`.ui-glass-fade`), while a menu's
+collapse opens by its height alone (`.ui-glass-collapse`).
 
 ### Named Rules
 **The Flat-At-Rest Rule.** Surfaces in the page flow carry no shadow at rest.
@@ -438,11 +446,17 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   at the bottom centre until it is pressed or the list is back at the bottom.
   A quiet icon button left of **Hide** (a picture with a panel beside or under
   it, named "Move under the video" / "Move beside the video") switches the chat
-  between beside the video and under it, where that differs in the layout.
+  between beside the video and under it, where that differs in the layout
+  (never in fullscreen, which has one place for it). Moved or hidden with the
+  keyboard, the focus goes to the control that takes the pressed one's place
+  where the viewer can see it: the moved chat's Move, the "Show live chat"
+  button, or beside the picture the arrow on it.
   On the page the chat unfolds and folds (grid rows 0fr↔1fr with a fade,
-  250ms `ease-fluid`); beside the picture it slides in from the right edge
-  while the player's room for it widens in step. A move folds one place as the
-  other unfolds.
+  250ms `ease-fluid`); beside the picture the player makes or gives back the
+  room for it at once (the picture never resizes over time during playback)
+  and the chat slides in from the right edge, or out over the picture. A move
+  folds one place as the other unfolds. Moved, hidden or shown from the
+  keyboard, it changes at once, with no fold or slide.
   Hidden, a small secondary (`xs`) "Show live chat" button brings it back:
   at the top of the sidebar where the chat sits there, otherwise at the end of
   the Description row under the video; never a bar across the column.
@@ -450,7 +464,7 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   touch screen, the chat is inside the player instead, to the right of the picture: a flush column as tall as the
   player and `min(24rem, 33%)` of it wide, with a left border and no card
   frame, whose header starts with a quiet right-arrow button (named "Hide").
-  Hidden in theater or fit window, a 32px round `black/55` button with a left arrow sits at the
+  Hidden in theater, fit window or touch-screen fullscreen, a 32px round `black/55` button with a left arrow sits at the
   picture's top right ("Show live chat"), shown and hidden with the control
   bar; theater also keeps the small "Show live chat" button in the Description row.
   Under the video (standard view or theater) it is an `h-96` card first in
@@ -606,12 +620,17 @@ and scale in from 0.97 (`components/dialogMotion.ts`) and close instantly;
 sheets, toasts and the bulk bar slide in from the edge they sit on. Opening a
 video from a card grows the card's picture (not its badges) into the watch
 page's player, a view transition of 250ms on `ease-fluid` while the rest of the
-page crossfades in 150ms (`components/watchMorph.ts`); the old page waits at
-most 300ms for the player, and keyboard or modified clicks, reduced motion and
-browsers without view transitions navigate plainly. Hover motion only applies
+page crossfades in 150ms (`components/watchMorph.ts`). It plays only when the
+video's details are loaded already (a press on a library card starts loading
+them, a rest on a stream card warms them), so it never waits on the network;
+the old page then waits at most 300ms for the player to render. Otherwise, for
+keyboard or modified clicks, under reduced motion and in browsers without view
+transitions the link navigates plainly. A press while it plays ends it: the
+page under a view transition takes no pointer input. Hover motion only applies
 under `(hover: hover) and (pointer: fine)`; Spotlight's light follows the
-mouse through one document `pointermove` listener that sets `--x` / `--y` on
-the hovered `.ui-card` (`spotlight.ts`) and fades in over 200ms. Under reduced
+mouse through one document `pointermove` listener that sets `--spotlight-x` /
+`--spotlight-y` on the hovered `.ui-card` (`spotlight.ts`; registered and not
+inherited, so a move restyles the light alone) and fades in over 200ms. Under reduced
 motion,
 fades stay and movement goes. Loading marks show exactly when the page is
 busiest, so they move only by `transform` and `opacity` where practical (those run off the

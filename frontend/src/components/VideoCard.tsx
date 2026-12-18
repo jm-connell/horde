@@ -75,7 +75,7 @@ export default function VideoCard({
 }) {
   const { current } = usePlaybackSession();
   const [settings] = useSettings();
-  const morphToWatch = useWatchMorph();
+  const morph = useWatchMorph();
   const thumb = thumbnailUrl(video);
   const duration = formatDuration(video.duration_sec);
   const resolution = formatResolution(video.height_px);
@@ -118,7 +118,7 @@ export default function VideoCard({
     }
     const resumeAt = previewResumeFor(video.id);
     if (resumeAt != null) setWatchResume(video.id, resumeAt);
-    morphToWatch(e);
+    morph.onClick(e);
   };
 
   const feed = layout === "feed";
@@ -139,6 +139,8 @@ export default function VideoCard({
     <Link
       to={`/watch/${video.id}`}
       onClick={handleClick}
+      onPointerDown={selectable ? undefined : morph.onPointerDown}
+      onPointerCancel={morph.onPointerCancel}
       className={cardClass}
       data-horde="video-card"
       data-preview-active={previewActive ? "true" : undefined}

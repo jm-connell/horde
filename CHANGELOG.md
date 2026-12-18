@@ -16,7 +16,8 @@ All notable changes to Horde are documented here. The format follows
   whatever is behind it like the edge of a lens, more strongly on a phone;
   Safari, iPhone browsers and Firefox show frosted glass. Off by default.
 - **Opening a video grows its card's picture into the player**, and the rest
-  of the page crossfades (a plain switch under reduced motion).
+  of the page crossfades, when the video's details are ready by the click
+  (otherwise, and under reduced motion, the page just opens: nothing waits).
 - **Ambient light** (Settings → Playback, off by default): in theater mode
   the picture's own colors light the page around the player.
 - **Spotlight**, a new Hover motion: a soft light follows the mouse around a
@@ -95,8 +96,10 @@ All notable changes to Horde are documented here. The format follows
 - **Live chat flows one message at a time.** Messages show as the picture
   reaches the moment they were sent instead of arriving in two-second
   clumps, and the list glides up to each new one instead of jumping.
-  Showing, hiding and moving the chat animate too: beside the picture the
-  chat slides in and the video resizes smoothly.
+  Showing, hiding and moving the chat with the mouse or a tap animate too:
+  beside the picture the chat slides in and out while the video makes room
+  for it at once (it never resizes over time while playing). From the
+  keyboard the chat changes at once.
 - **Settings shows the release you run** (`v1.5.1`) instead of a commit
   number; hover it for the commit. A build from source without a release
   tag still shows its commit. The footer names it too, linked to its
@@ -141,6 +144,15 @@ All notable changes to Horde are documented here. The format follows
 - **Recommended no longer searches YouTube for leftovers.** Searches come from
   interests only, not from a group of unrelated watches ("interesting short
   facts explained").
+- **Live chat follows you back however you rewind.** Going back a few
+  seconds at a time (the seek bar's left arrow, pressed or held) now shows
+  the chat of the moment you went back to, as one long jump back does,
+  instead of keeping later messages on screen and going quiet until the
+  picture caught up.
+- **Live chat hidden in fullscreen on a touch screen comes back** with the
+  arrow on the picture, as in theater and fit window. Hiding or moving the
+  chat with the keyboard leaves the focus on a button you can see, never on
+  one under a fit window or fullscreen.
 - **Related videos beside the player line up.** Every row is the same
   height, and thumbnails keep their shape instead of stretching and
   losing their sides when a row had more lines of text.

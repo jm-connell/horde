@@ -42,12 +42,13 @@ export default function SkipNoticeChip({
       : "bottom-3";
   return (
     <div
-      className={`ui-panel ui-panel-legible ui-glass-host absolute right-3 z-8 flex cursor-auto items-center gap-2 rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1.5 shadow-lg ring-1 ring-ink-600 transition-[translate,opacity] ease-fluid starting:translate-x-4 starting:opacity-0 motion-reduce:transition-none ${position} ${
+      className={`ui-panel ui-panel-legible ui-glass-host ui-glass-fade absolute right-3 z-8 flex cursor-auto items-center gap-2 rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1.5 shadow-lg ring-1 ring-ink-600 transition-[translate,opacity] ease-fluid starting:translate-x-4 starting:opacity-0 motion-reduce:transition-none ${position} ${
         leaving
           ? "pointer-events-none translate-x-4 opacity-0 duration-200"
           : "pointer-events-auto duration-300"
       }`}
       role="status"
+      data-leaving={leaving || undefined}
       aria-hidden={leaving || undefined}
     >
       <LiquidGlass legible />

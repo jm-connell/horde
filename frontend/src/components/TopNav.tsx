@@ -709,11 +709,11 @@ export default function TopNav() {
           >
             <Collapse
               open={menuShown}
-              className="motion-reduce:transition-none"
+              className="ui-glass-collapse motion-reduce:transition-none"
             >
               <div
                 data-horde="nav-menu"
-                className={`ui-panel ui-glass-host relative border-b border-ink-700 bg-ink-950 shadow-2xl ${
+                className={`ui-panel ui-glass-host ui-glass-fade relative border-b border-ink-700 bg-ink-950 shadow-2xl ${
                   settings.translucentPanelLegibility ? "ui-panel-legible" : ""
                 }`}
               >
