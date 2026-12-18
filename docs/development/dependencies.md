@@ -129,13 +129,21 @@ npm audit --omit=dev --audit-level=high
 Node 24 or newer is required (`engines` in `package.json`); the image, CI and
 `.nvmrc` at the repo root use Node 26.
 
-`overrides` in `package.json` forces a patched version of a dependency that a
-package pins to a vulnerable range. Today it holds one: `minimatch` 11 for
-`@typescript-eslint/typescript-estree`, which still asks for 10.x
-([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249);
-lint-time only, nothing ships in the image). Remove it once a
-`typescript-eslint` release depends on `minimatch` 11.0.1 or newer, then run
-`npm install` and `npm audit`.
+`overrides` in `package.json` holds two entries:
+
+- `minimatch` 11 for `@typescript-eslint/typescript-estree`, a patched version
+  of a dependency it pins to a vulnerable range (10.x,
+  [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249);
+  lint-time only, nothing ships in the image). Remove it once a
+  `typescript-eslint` release depends on `minimatch` 11.0.1 or newer, then run
+  `npm install` and `npm audit`.
+- `typescript` for `openapi-typescript`, which still declares a `^5.x` peer
+  while the frontend is on TypeScript 6, so `npm ci` would fail with ERESOLVE.
+  The override hands it the project's own TypeScript. It only generates
+  `src/api/schema.d.ts` (`npm run gen:api`), and the gate fails if that file
+  changes, so a TypeScript that generated something different would show up
+  there; on 6.0 the output is identical. Remove it once an `openapi-typescript`
+  release accepts TypeScript 6.
 
 Dependabot is told to ignore major updates of `eslint` and `@eslint/js`:
 `eslint-plugin-jsx-a11y` 6.10.2 accepts ESLint 9 at most, so an ESLint 10 bump
