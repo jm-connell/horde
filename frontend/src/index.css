@@ -2506,9 +2506,10 @@ html[data-chat-docked] [data-horde="footer"] {
    stays on the glyph; overflow hidden, so the column below adds no scrolling)
    whose ::before draws 0-9 three times in a column, shifted to cell --pos.
    The empty alt text keeps the column out of the accessible name. */
+/* Inline, not inline-block: screen readers would read an atomic box per digit
+   ("2 0" for 20). The wheel is a line tall, centred on the glyph. */
 .rolling-digit {
   position: relative;
-  display: inline-block;
 }
 
 .rolling-digit__glyph {
@@ -2517,7 +2518,10 @@ html[data-chat-docked] [data-horde="footer"] {
 
 .rolling-digit__wheel {
   position: absolute;
-  inset: 0;
+  inset-inline: 0;
+  top: 50%;
+  height: 1lh;
+  translate: 0 -50%;
   overflow: hidden;
 }
 

@@ -23,7 +23,7 @@ function Digit({ digit, up }: { digit: number; up: boolean }) {
       }}
     >
       <span className="rolling-digit__glyph">{digit}</span>
-      <span className="rolling-digit__wheel" />
+      <span className="rolling-digit__wheel" aria-hidden="true" />
     </span>
   );
 }

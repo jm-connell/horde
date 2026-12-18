@@ -64,6 +64,8 @@ test("a live broadcast shows how many watch it, rolling to each new count", asyn
   const reads = await openLive(page, [9776, 9801]);
   const count = page.locator('[data-horde="live-viewers"]');
   await expect(count).toHaveText("9,776 watching");
+  // Screen readers get the whole number, not one box per digit ("9 , 7 7 6").
+  expect(await count.ariaSnapshot()).toContain("9,776 watching");
   // The total views say less than the live count while it is live.
   await expect(page.getByText("31.3K views")).toHaveCount(0);
   // Still on first show.
