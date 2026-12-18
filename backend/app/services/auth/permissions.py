@@ -63,7 +63,8 @@ PERMISSION_TABLE: tuple[Permission, ...] = (
         "Use AI",
         "AI chat, on-demand summaries, tags and chapters, and the embedding half of "
         "library and channel-catalog search (these can cost money with a paid "
-        "provider).",
+        "provider). Not what Horde does by itself for every account, such as "
+        "naming Recommended's categories.",
         True,
     ),
     Permission(
