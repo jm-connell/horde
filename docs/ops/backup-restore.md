@@ -16,7 +16,7 @@ Everything here is in **Settings → System → Backup** (administrators only).
 |-----------------|------------------------------|
 | The database (`horde.db`: accounts, library, playlists, subscriptions, history, notes, tags, AI data), copied consistently while Horde runs | Video files, each with its subtitle files |
 | `app_settings.json` and `secret_key` | |
-| Thumbnails, profile pictures, uploaded fonts and backgrounds | |
+| Thumbnails, profile pictures, uploaded fonts and backgrounds, and the test set and reports of [Compare models](../settings/ai.md) | |
 
 Left out because Horde makes them again: seek-preview sprites, H.264 copies, the channel feed cache, the server log, update files and the trash.
 

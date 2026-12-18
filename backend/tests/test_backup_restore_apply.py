@@ -97,6 +97,22 @@ def test_restore_brings_back_accounts_settings_history_and_playlists(
     assert not (install_b.paths.data / "restore" / "pending.json").exists()
 
 
+def test_model_test_files_come_with_the_backup(init_db, tmp_path, install_b):
+    """Model test reports are named by run id: they must come with the restored
+    runs, not stay behind as another install's reports under the same ids."""
+    report = Path("model-tests") / "runs" / "1.json"
+    (init_db["data"] / report).parent.mkdir(parents=True)
+    (init_db["data"] / report).write_text('{"from": "A"}')
+    (install_b.paths.data / report).parent.mkdir(parents=True)
+    (install_b.paths.data / report).write_text('{"from": "B"}')
+
+    _restore(init_db, tmp_path, install_b)
+
+    assert (install_b.paths.data / report).read_text() == '{"from": "A"}'
+    previous = install_b.paths.data / "restore" / "previous"
+    assert (previous / report).read_text() == '{"from": "B"}'
+
+
 def test_sessions_and_unfinished_downloads_are_dropped(
     init_db, session, tmp_path, install_b
 ):

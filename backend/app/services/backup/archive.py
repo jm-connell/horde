@@ -2,7 +2,8 @@
 in the video modes, the library's files.
 
 Members: ``horde.db`` (a ``VACUUM INTO`` snapshot), ``app_settings.json``,
-``secret_key``, ``avatars/``, ``fonts/``, ``backgrounds/`` and ``thumbnails/``,
+``secret_key``, ``avatars/``, ``fonts/``, ``backgrounds/``, ``thumbnails/`` and
+``model-tests/`` (its reports are named by run id, so they go with the database),
 deflated; ``media/<file_path>`` for each included video and its subtitle
 sidecars, stored; and ``manifest.json``, written last so it lists only what was
 actually included.
@@ -60,7 +61,7 @@ ENCRYPTED_MEMBER = "data.enc"
 MEDIA_PREFIX = "media/"
 SETTINGS_FILE = "app_settings.json"
 DATA_FILES = (SETTINGS_FILE, "secret_key")
-DATA_DIRS = ("avatars", "fonts", "backgrounds", "thumbnails")
+DATA_DIRS = ("avatars", "fonts", "backgrounds", "thumbnails", "model-tests")
 SNAPSHOT_PREFIX = ".backup-snapshot-"
 
 _BLOCK = 1 << 20
