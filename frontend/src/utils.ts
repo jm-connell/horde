@@ -257,7 +257,17 @@ const RELATIVE_AGO_RE =
 const YEAR_ONLY_RE = /^\d{4}$/;
 const YEAR_MONTH_RE = /^[A-Za-z]{3,9}\s+\d{4}$/;
 
-/** Calendar date when known; otherwise YouTube-style '3 years ago' or a year. */
+/** A publish time given only as YouTube's wording or a year (no real day). */
+function isApproximatePublished(s: string): boolean {
+  return (
+    YEAR_ONLY_RE.test(s) || RELATIVE_AGO_RE.test(s) || YEAR_MONTH_RE.test(s)
+  );
+}
+
+/**
+ * YouTube-style label when the source gives one ('3 years ago'); otherwise a
+ * full date becomes '3h ago' / '2d ago', a year or month stays as it is.
+ */
 export function formatPublishedAt(
   iso: string | null | undefined,
   label?: string | null
@@ -266,14 +276,21 @@ export function formatPublishedAt(
   if (trimmedLabel) return trimmedLabel;
   if (!iso) return "";
   const s = iso.trim();
-  if (
-    YEAR_ONLY_RE.test(s) ||
-    RELATIVE_AGO_RE.test(s) ||
-    YEAR_MONTH_RE.test(s)
-  ) {
-    return s;
-  }
-  return formatDate(s);
+  if (isApproximatePublished(s)) return s;
+  return formatRelative(s);
+}
+
+/**
+ * The calendar date behind formatPublishedAt's relative time, for a tooltip;
+ * empty when it showed the source's own wording (there is no day to show).
+ */
+export function publishedAtTitle(
+  iso: string | null | undefined,
+  label?: string | null
+): string {
+  if (label?.trim() || !iso) return "";
+  const s = iso.trim();
+  return isApproximatePublished(s) ? "" : formatDate(s);
 }
 
 /** 1500 → "1.5K", 23000 → "23K", 1_000_000 → "1M". */

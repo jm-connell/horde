@@ -16,9 +16,13 @@ test("home shows the library, continue watching, tag pages, and search", async (
     page.getByRole("heading", { name: "Continue watching" })
   ).toBeVisible();
   await expect(videoCard(page, "Aurora Drift").first()).toBeVisible();
+  // Posted (May 14, 2024) as relative time, with the date as its tooltip.
   await expect(videoCard(page, "Aurora Drift").first()).toContainText(
-    "May 14, 2024"
+    /\b\d+y ago/
   );
+  await expect(
+    videoCard(page, "Aurora Drift").first().locator('[title="May 14, 2024"]')
+  ).toHaveText(/^\d+y ago$/);
   await expect(videoCard(page, "Kiln fire")).toBeVisible();
   if (hasChannelRail(page)) {
     await expect(page.getByRole("button", { name: /Northwind/ })).toBeVisible();

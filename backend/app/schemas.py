@@ -340,6 +340,8 @@ class StreamPreviewMeta(BaseModel):
     description: str | None = None
     duration: float | None = None
     view_count: int | None = None
+    #: When the video was published (UTC); None when the source does not say.
+    published_at: datetime | None = None
     source_url: str | None = None
     preview_height: int | None = None
     library_video_id: int | None = None

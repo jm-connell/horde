@@ -15,6 +15,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote, urlparse
 from xml.sax.saxutils import escape as xml_escape
@@ -1163,6 +1164,20 @@ def _remember_meta(url: str, meta: dict[str, Any]) -> None:
                 cache.pop(key, None)
 
 
+def _published_at(info: dict[str, Any]) -> datetime | None:
+    """yt-dlp's ``timestamp`` (epoch seconds) as UTC; None when absent or unusable."""
+    raw = info.get("timestamp")
+    if raw is None:
+        return None
+    try:
+        seconds = int(raw)
+    except TypeError, ValueError:
+        return None
+    if seconds <= 0:
+        return None
+    return datetime.fromtimestamp(seconds, UTC)
+
+
 def extract_stream_preview_meta(
     url: str, *, priority: int = EXTRACT_PRIORITY_INTERACTIVE
 ) -> dict[str, Any]:
@@ -1210,6 +1225,7 @@ def extract_stream_preview_meta(
         "description": info.get("description"),
         "duration": duration,
         "view_count": view_count,
+        "published_at": _published_at(info),
         "source_url": source,
         "preview_height": preview_height,
         "available_presets": _available_presets(info),

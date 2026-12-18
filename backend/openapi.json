@@ -14816,6 +14816,18 @@
             ],
             "title": "Preview Height"
           },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
           "resume_sec": {
             "default": 0.0,
             "title": "Resume Sec",

@@ -1015,6 +1015,25 @@ def test_preview_meta_reports_is_live(client, monkeypatch, live):
     assert resp.json()["was_live"] is (not live)
 
 
+def test_preview_meta_reports_published_at(client, monkeypatch):
+    monkeypatch.setattr(
+        "app.services.stream_preview.extract_stream_preview_meta",
+        lambda url, **_kw: {
+            "id": VID,
+            "title": "x",
+            "published_at": datetime(2024, 9, 1, 12, tzinfo=UTC),
+        },
+    )
+    resp = client.get(
+        "/api/preview/meta", params={"url": f"https://www.youtube.com/watch?v={VID}"}
+    )
+    assert resp.status_code == 200, resp.text
+    published = datetime.fromisoformat(
+        resp.json()["published_at"].replace("Z", "+00:00")
+    )
+    assert published == datetime(2024, 9, 1, 12, tzinfo=UTC)
+
+
 def test_preview_meta_is_live_defaults_to_false(client, monkeypatch):
     monkeypatch.setattr(
         "app.services.stream_preview.extract_stream_preview_meta",
@@ -1026,3 +1045,4 @@ def test_preview_meta_is_live_defaults_to_false(client, monkeypatch):
     assert resp.status_code == 200
     assert resp.json()["is_live"] is False
     assert resp.json()["was_live"] is False
+    assert resp.json()["published_at"] is None

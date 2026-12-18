@@ -2,10 +2,21 @@
 
 import threading
 import time
+from datetime import UTC, datetime
 
 import pytest
 
 from app.services import stream_preview
+
+
+def test_published_at_reads_ytdlp_timestamp():
+    assert stream_preview._published_at({"timestamp": 1_725_192_000}) == datetime(
+        2024, 9, 1, 12, tzinfo=UTC
+    )
+    assert stream_preview._published_at({}) is None
+    assert stream_preview._published_at({"timestamp": None}) is None
+    assert stream_preview._published_at({"timestamp": "yesterday"}) is None
+    assert stream_preview._published_at({"timestamp": 0}) is None
 
 
 def test_resolve_preview_stream_force_bypasses_cache(monkeypatch):

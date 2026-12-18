@@ -628,6 +628,7 @@ def preview_meta(
         description=meta.get("description"),
         duration=meta.get("duration"),
         view_count=meta.get("view_count"),
+        published_at=meta.get("published_at"),
         source_url=meta.get("source_url"),
         preview_height=meta.get("preview_height"),
         library_video_id=library_video_id,

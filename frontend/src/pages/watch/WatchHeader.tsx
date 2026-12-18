@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import {
   formatDate,
+  formatRelative,
   formatResolution,
   formatSize,
   formatViewCount,
@@ -45,6 +46,13 @@ export default function WatchHeader({
   const channelName = isLibrary
     ? source.video.channel
     : source.meta.channel || channelParam;
+  // When it was posted, as relative time with the date as its tooltip. A live
+  // broadcast has none to show: it is live now.
+  const publishedAt = isLibrary
+    ? source.video.published_at
+    : isLive
+      ? null
+      : source.meta.published_at;
   const resolution = isLibrary
     ? formatResolution(source.video.height_px)
     : null;
@@ -60,6 +68,21 @@ export default function WatchHeader({
     originalHref && extractYouTubeId(originalHref, "") ? "YouTube" : "Source";
   // A stream that can be saved has its playlist and download controls here.
   const hasControls = !isLibrary && !isLive;
+  const channelLink = channelName ? (
+    <Link
+      to={channelHref}
+      className={`font-medium text-accent hover:underline max-sm:min-w-0 max-sm:truncate ${
+        hasControls ? "max-sm:text-sm" : ""
+      }`}
+    >
+      {channelName}
+    </Link>
+  ) : null;
+  const posted = publishedAt ? (
+    <span title={formatDate(publishedAt)} className="shrink-0">
+      {formatRelative(publishedAt)}
+    </span>
+  ) : null;
   const backHref = channelParam
     ? `/?channel=${encodeURIComponent(channelParam)}`
     : "/";
@@ -82,27 +105,32 @@ export default function WatchHeader({
       </div>
       {/* Phones keep the details on one line (the channel name truncates).
           Beside a stream's playlist and download controls that line is too
-          short, so there the channel name gets a line to itself over the
-          rest. Wider screens let the items wrap with the controls inline
-          after them. */}
+          short, so there the channel name and posted date get a line to
+          themselves over the rest. Wider screens let the items wrap with the
+          controls inline after them. */}
       <div className="mt-2 flex items-center gap-x-3 gap-y-1.5 text-sm text-gray-400 max-sm:gap-x-2 sm:flex-wrap">
         <div
           className={`flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs sm:contents sm:whitespace-normal sm:text-sm ${
             hasControls ? "max-sm:flex-wrap max-sm:gap-y-0.5" : ""
           }`}
         >
-          {channelName && (
-            <Link
-              to={channelHref}
-              className={`font-medium text-accent hover:underline max-sm:min-w-0 max-sm:truncate ${
-                hasControls ? "max-sm:w-full max-sm:text-sm" : ""
-              }`}
-            >
-              {channelName}
-            </Link>
-          )}
-          {isLibrary && source.video.published_at && (
-            <span>{formatDate(source.video.published_at)}</span>
+          {hasControls && channelLink ? (
+            // The channel's line on a phone: the posted date joins it
+            // ("Channel · 3d ago"), so the details stay two lines.
+            <span className="flex min-w-0 items-center gap-x-1.5 max-sm:w-full sm:contents">
+              {channelLink}
+              {posted && (
+                <span aria-hidden className="sm:hidden">
+                  ·
+                </span>
+              )}
+              {posted}
+            </span>
+          ) : (
+            <>
+              {channelLink}
+              {posted}
+            </>
           )}
           {isLibrary && <span>{formatSize(source.video.file_size)}</span>}
           {isLive && (
