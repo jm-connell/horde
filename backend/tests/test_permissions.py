@@ -375,6 +375,11 @@ STEP_UP_ALWAYS = {
     ("DELETE", "/api/users/{user_id}"),
     ("DELETE", "/api/users/{user_id}/two-factor"),
     ("POST", "/api/setup/reset"),
+    # Downloading a backup hands over every account's data.
+    ("POST", "/api/backup/download-token"),
+    # Replaces the whole library, and the settings hold the backup password.
+    ("POST", "/api/backup/restore/start"),
+    ("PUT", "/api/backup/settings"),
 }
 #: Asked for in the handler, because it depends on what changes or on whose it is.
 STEP_UP_IN_HANDLER = {
