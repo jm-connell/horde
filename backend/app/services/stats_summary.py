@@ -230,8 +230,8 @@ def _system(app: FastAPI, ctx: AppContext) -> dict[str, Any]:
     readiness = build_readiness(app, ctx.engine, cache.head_revision)
     try:
         latest = backup_schedule.newest_archive(ctx.paths)
-    except app_settings.SettingsError:
-        logger.debug("backup settings unavailable for the summary", exc_info=True)
+    except app_settings.SettingsError, OSError:
+        logger.debug("the newest backup is unavailable for the summary", exc_info=True)
         latest = None
     backup_age = None
     if latest is not None:

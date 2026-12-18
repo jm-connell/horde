@@ -34,7 +34,7 @@ from .state import MediaRestoreProgress
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["WORKER_NAME", "create_worker", "run_media_restore"]
+__all__ = ["WORKER_NAME", "create_worker", "files_still_needed", "run_media_restore"]
 
 WORKER_NAME = "backup-media-restore"
 PART_SUFFIX = ".restore-part"
@@ -79,6 +79,22 @@ def _read_pending(paths: Paths) -> _Pending:
         entries=entries,
         delete_archive_after=bool(raw["delete_archive_after"]),
     )
+
+
+def files_still_needed(paths: Paths, folder: Path) -> set[str]:
+    """The files the copy-back has yet to read from the mirror in ``folder``."""
+    try:
+        pending = _read_pending(paths)
+    except FileNotFoundError:
+        return set()
+    except OSError, KeyError, TypeError, ValueError:
+        logger.warning(
+            "the list of video files to copy back is unreadable", exc_info=True
+        )
+        return set()
+    if pending.media_in_archive or pending.archive.resolve().parent != folder.resolve():
+        return set()
+    return {entry.file_path for entry in pending.entries}
 
 
 class _Source:

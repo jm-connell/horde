@@ -25,11 +25,17 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import IO, Any, Literal, cast
+
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
+from sqlmodel import Session, col, select
 
 from ...context import AppContext, Paths
+from ...models import Video, VideoStatus
 from .. import activity, app_settings
 from ..fsutil import is_within
+from ..library import parse_subtitles
 from ..notifications.events import BACKUP_FAILED
 from ..workers import BackgroundWorker
 from .archive import (
@@ -37,8 +43,10 @@ from .archive import (
     BackupCancelled,
     MediaMode,
     archive_name,
+    safe_media_path,
     write_archive,
 )
+from .media_restore import files_still_needed
 from .mirror import (
     ARCHIVE_GLOB,
     FOREIGN_MIRROR,
@@ -48,7 +56,7 @@ from .mirror import (
     prune,
     sync_mirror,
 )
-from .restore import MIRROR_DIR, prune_previous
+from .restore import MIRROR_DIR, archives_in_use, prune_previous
 from .state import SETTINGS_KEY, BackupRunResult, RunReason
 
 logger = logging.getLogger(__name__)
@@ -72,6 +80,8 @@ FREQUENCIES: tuple[Frequency, ...] = ("daily", "weekly")
 WORKER_NAME = "nightly-backup"
 MANUAL_WORKER_NAME = "backup-now"
 DEFAULT_HOUR = 4
+#: The default backup folder, in DATA_DIR: the only place there backups may go.
+BACKUPS_DIR_NAME = "backups"
 DEFAULT_KEEP = 7
 MAX_KEEP = 3650
 WEEK_DAYS = 7
@@ -134,7 +144,7 @@ def _env_int(name: str, default: int, *, minimum: int, maximum: int) -> int:
 def _defaults(paths: Paths) -> BackupSettings:
     return BackupSettings(
         enabled=_env_flag("HORDE_BACKUP_ENABLED", default=True),
-        dir=str(paths.data / "backups"),
+        dir=str(paths.data / BACKUPS_DIR_NAME),
         frequency="daily",
         hour=_env_int("HORDE_BACKUP_HOUR", DEFAULT_HOUR, minimum=0, maximum=23),
         keep=_env_int("HORDE_BACKUP_KEEP", DEFAULT_KEEP, minimum=1, maximum=MAX_KEEP),
@@ -190,6 +200,13 @@ def check_dir(paths: Paths, folder: str, *, create: bool = True) -> Path:
         raise BackupDirError(
             "Choose a folder outside the library folder: Horde would import the "
             "backup's copies of your videos as new videos."
+        )
+    data = paths.data.resolve()
+    if is_within(resolved, data) and not is_within(resolved, data / BACKUPS_DIR_NAME):
+        raise BackupDirError(
+            "Choose a folder outside the data folder, or its backups folder: "
+            "anywhere else in it, a backup would hold the earlier ones, or a "
+            "restore would move them aside with the data."
         )
     # Horde deletes mirror files no backup lists: never where its own files live.
     mirror_root = (resolved / MIRROR_DIR).resolve()
@@ -276,6 +293,35 @@ def _describe(exc: BaseException) -> str:
     return str(exc) or type(exc).__name__
 
 
+def _not_on_disk(engine: Engine) -> set[str]:
+    """The files of the videos shown "not on disk", with their subtitle sidecars:
+    no new backup lists them, and the mirror may hold the only copy."""
+    with Session(engine) as session:
+        videos = session.exec(
+            select(Video).where(col(Video.status) == VideoStatus.missing)
+        ).all()
+    return {
+        rel
+        for video in videos
+        for raw in [
+            video.file_path,
+            *(t.get("path") for t in parse_subtitles(video.subtitles)),
+        ]
+        if isinstance(raw, str)
+        for rel in [safe_media_path(raw)]
+        if rel is not None
+    }
+
+
+def _owner_only(out: IO[bytes]) -> None:
+    """Before anything is written: a backup holds password hashes and keys, so
+    only Horde's user may read it, where the folder allows (a share may not)."""
+    try:
+        os.fchmod(out.fileno(), 0o600)
+    except OSError:
+        logger.debug("could not make %s owner-only", out.name, exc_info=True)
+
+
 def _write_backup(
     ctx: AppContext, settings: BackupSettings, when: datetime, stop: threading.Event
 ) -> Path:
@@ -292,6 +338,7 @@ def _write_backup(
     part = folder / (name + PART_SUFFIX)
     try:
         with part.open("wb") as out:
+            _owner_only(out)
             manifest = write_archive(
                 out,
                 engine=ctx.engine,
@@ -311,8 +358,15 @@ def _write_backup(
         part.unlink(missing_ok=True)
         raise
     try:
-        prune(folder, settings.keep)
-    except OSError:
+        # Never what a restore is still copying files back from, nor the only
+        # copy of a video that is not on disk.
+        prune(
+            folder,
+            settings.keep,
+            in_use=archives_in_use(ctx.paths),
+            needed=files_still_needed(ctx.paths, folder) | _not_on_disk(ctx.engine),
+        )
+    except OSError, SQLAlchemyError:
         logger.exception("could not remove old backups from %s", folder)
     return target
 

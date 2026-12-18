@@ -41,7 +41,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import IO, Any
 
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, col, select
 
@@ -50,11 +50,16 @@ from ...migrations.runner import known_revision
 from ...models import (
     DownloadJob,
     JobStatus,
+    ModelTestRun,
+    ModelTestStatus,
+    MonitoringToken,
     Playlist,
     TrashEntry,
+    UserInvite,
     UserSession,
     Video,
     VideoStatus,
+    utcnow,
 )
 from .. import app_settings
 from ..fsutil import is_within
@@ -87,6 +92,7 @@ __all__ = [
     "Prepared",
     "WrongPassphrase",
     "apply_pending",
+    "archives_in_use",
     "discard_prepared",
     "finish_pending",
     "inspect",
@@ -477,8 +483,9 @@ def _sweep_staged(paths: Paths) -> None:
             _remove_tree(staged)
 
 
-def _archives_in_use(paths: Paths) -> set[Path]:
-    """The backups a started restore, or the copy of its files, still reads."""
+def archives_in_use(paths: Paths) -> set[Path]:
+    """The backups a started restore, or the copy of its files, still reads
+    (resolved): neither an upload sweep nor a backup prune may delete them."""
     root = restore_dir(paths)
     used: set[Path] = set()
     pending = _read_json(root / PENDING_FILE)
@@ -501,7 +508,7 @@ def sweep_unused(paths: Paths) -> None:
     folder = upload_dir(paths)
     if not folder.is_dir() or folder.is_symlink():
         return
-    keep = _archives_in_use(paths)
+    keep = archives_in_use(paths)
     for path in folder.iterdir():
         if not path.is_symlink() and path.resolve() in keep:
             continue
@@ -584,6 +591,8 @@ PREVIOUS_DIR = "previous"
 LAST_RESTORE_FILE = "last-restore.json"
 PENDING_MEDIA_FILE = "pending-media.json"
 KEEP_PREVIOUS = timedelta(days=7)
+#: Why a model test queued or running in the backup never ran.
+STOPPED_BY_RESTORE = "Stopped by a restore"
 #: What a restore replaces in DATA_DIR. The database's side files go too, so a
 #: stale write-ahead log is never replayed onto the restored database.
 _SWAP_NAMES = (
@@ -671,17 +680,24 @@ def _unswap(paths: Paths, staged: Path, previous: Path, aside: list[str]) -> Non
     Every original listed in ``aside`` was moved out before any staged item was
     moved in, so: an original in ``previous`` means what is live under that name
     came from the backup, and a live name that had no original came from the
-    backup too. Raises if a move fails; the next start tries again.
+    backup too, unless it is an empty folder: ``paths.ensure()`` makes those at
+    every start, before this runs. Raises if a move fails.
     """
     for name in _SWAP_NAMES:
         live = paths.data / name
         original_aside = name in aside and _exists(previous / name)
         if name in aside and not original_aside:
             continue  # never moved; nothing from the backup was placed yet
-        if _exists(live):
+        if _is_empty_dir(live):
+            live.rmdir()
+        elif _exists(live):
             _move(live, staged / name)
         if original_aside:
             _move(previous / name, live)
+
+
+def _is_empty_dir(path: Path) -> bool:
+    return path.is_dir() and not path.is_symlink() and not any(path.iterdir())
 
 
 def _write_last(paths: Paths, report: LastRestore) -> None:
@@ -740,10 +756,12 @@ def apply_pending(paths: Paths) -> bool:
     if not staged.is_dir() or not is_within(staged, root):
         _abandon(paths, prepared, "The staged restore files are gone")
         return False
-    if pending["phase"] == "swapping":
-        logger.warning("a restore was cut short while swapping files; undoing it first")
-        _unswap(paths, staged, previous, list(pending.get("aside") or []))
     try:
+        if pending["phase"] == "swapping":
+            logger.warning(
+                "a restore was cut short while swapping files; undoing it first"
+            )
+            _unswap(paths, staged, previous, list(pending.get("aside") or []))
         if _exists(previous):
             _remove_tree(previous)
         previous.mkdir(parents=True)
@@ -901,10 +919,28 @@ def _fix_up(session: Session, paths: Paths, old_data: str) -> int:
         session.add(playlist)
     # Everyone signs in again (with the password they had).
     session.execute(delete(UserSession))
+    # Revoking either deletes its row, so a restored one may have been revoked
+    # since: the administrator makes new ones. Used invites stay as history.
+    session.execute(delete(MonitoringToken))
+    session.execute(delete(UserInvite).where(col(UserInvite.used_at).is_(None)))
     # Nothing downloads before the admin says so; finished history stays.
     session.execute(
         delete(DownloadJob).where(
             col(DownloadJob.status).in_((JobStatus.queued, JobStatus.downloading))
+        )
+    )
+    # Nor does a model test, which would spend money on the restored API keys.
+    session.execute(
+        update(ModelTestRun)
+        .where(
+            col(ModelTestRun.status).in_(
+                (ModelTestStatus.queued, ModelTestStatus.running)
+            )
+        )
+        .values(
+            status=ModelTestStatus.cancelled,
+            error=STOPPED_BY_RESTORE,
+            finished_at=utcnow(),
         )
     )
     trash = paths.downloads / TRASH_DIR_NAME
@@ -998,7 +1034,12 @@ def mark_media_copied(paths: Paths) -> None:
 
 
 def prune_previous(paths: Paths, now: datetime) -> bool:
-    """Delete the data a restore replaced, once it is ``KEEP_PREVIOUS`` old."""
+    """Delete the data a restore replaced, once it is ``KEEP_PREVIOUS`` old.
+
+    Never while a restore is pending: its report is not written yet, so the one
+    on disk dates an earlier restore, not the data in ``previous/``."""
+    if (restore_dir(paths) / PENDING_FILE).exists():
+        return False
     previous = restore_dir(paths) / PREVIOUS_DIR
     report = last_restore(paths)
     if report is None or not previous.is_dir() or now - report.at <= KEEP_PREVIOUS:

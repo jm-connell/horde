@@ -17,23 +17,28 @@ from restore_helpers import active as _active
 from restore_helpers import backup_of_a as _backup_of_a
 from restore_helpers import restart as _restart
 from restore_helpers import stage as _stage
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app import context
 from app.database import init_db as migrate
 from app.models import (
     DownloadJob,
     JobStatus,
+    ModelTestKind,
+    ModelTestRun,
+    ModelTestStatus,
+    MonitoringToken,
     Playlist,
     PlaylistItem,
     TrashEntry,
+    UserInvite,
     UserSession,
     UserVideoState,
     Video,
     VideoStatus,
 )
 from app.services import app_settings
-from app.services.auth import accounts, passwords
+from app.services.auth import accounts, invites, monitoring_token, passwords
 from app.services.backup import restore
 from app.services.backup.restore import (
     apply_pending,
@@ -97,6 +102,22 @@ def test_restore_brings_back_accounts_settings_history_and_playlists(
     assert not (install_b.paths.data / "restore" / "pending.json").exists()
 
 
+def test_model_test_files_come_with_the_backup(init_db, tmp_path, install_b):
+    """Model test reports are named by run id: they must come with the restored
+    runs, not stay behind as another install's reports under the same ids."""
+    report = Path("model-tests") / "runs" / "1.json"
+    (init_db["data"] / report).parent.mkdir(parents=True)
+    (init_db["data"] / report).write_text('{"from": "A"}')
+    (install_b.paths.data / report).parent.mkdir(parents=True)
+    (install_b.paths.data / report).write_text('{"from": "B"}')
+
+    _restore(init_db, tmp_path, install_b)
+
+    assert (install_b.paths.data / report).read_text() == '{"from": "A"}'
+    previous = install_b.paths.data / "restore" / "previous"
+    assert (previous / report).read_text() == '{"from": "B"}'
+
+
 def test_sessions_and_unfinished_downloads_are_dropped(
     init_db, session, tmp_path, install_b
 ):
@@ -126,6 +147,51 @@ def test_sessions_and_unfinished_downloads_are_dropped(
         assert [j.status for j in s.exec(select(DownloadJob)).all()] == [
             JobStatus.completed
         ]
+
+
+def test_credentials_revoked_since_the_backup_do_not_come_back(
+    init_db, session, tmp_path, install_b
+):
+    """Revoking the monitoring token or an invite deletes its row, so a restored
+    one may be one revoked since the backup: neither comes back. An invite
+    already used stays, as the record of who joined."""
+    alice = _alice(session)
+    monitoring_token.create(session)
+    invites.create(session, alice.id, granted=None, label="unused")
+    used, _token = invites.create(session, alice.id, granted=None, label="used")
+    used.used_at = datetime.now(UTC)
+    session.add(used)
+    session.commit()
+
+    _restore(init_db, tmp_path, install_b)
+
+    with Session(install_b.engine) as s:
+        assert s.exec(select(MonitoringToken)).all() == []
+        assert [i.label for i in s.exec(select(UserInvite)).all()] == ["used"]
+
+
+def test_model_tests_left_to_run_are_ended(init_db, session, tmp_path, install_b):
+    """Like unfinished downloads: a model test queued or running when the backup
+    was made would run on its own after the restore, spending money."""
+    for status in (
+        ModelTestStatus.queued,
+        ModelTestStatus.running,
+        ModelTestStatus.done,
+    ):
+        session.add(ModelTestRun(kind=ModelTestKind.test_set, status=status))
+    session.commit()
+
+    _restore(init_db, tmp_path, install_b)
+
+    with Session(install_b.engine) as s:
+        runs = s.exec(select(ModelTestRun).order_by(col(ModelTestRun.id))).all()
+    assert [r.status for r in runs] == [
+        ModelTestStatus.cancelled,
+        ModelTestStatus.cancelled,
+        ModelTestStatus.done,
+    ]
+    assert runs[0].error == restore.STOPPED_BY_RESTORE
+    assert runs[0].finished_at is not None and runs[2].error is None
 
 
 def test_videos_without_files_become_missing_and_files_present_stay_ready(
@@ -303,6 +369,84 @@ def test_a_swap_cut_short_by_a_crash_is_undone_and_redone(
     assert report is not None and report.error is None
 
 
+def test_a_swap_cut_short_after_a_folder_moved_aside_is_undone(
+    init_db, add_video, tmp_path, install_b, monkeypatch
+):
+    """Killed between moving the live ``thumbnails/`` aside and moving the
+    backup's in: the next start's ``paths.ensure()`` makes an empty one, which
+    the undo must not try to move onto the backup's (not empty) folder."""
+    add_video()
+    (init_db["data"] / "thumbnails").mkdir(exist_ok=True)
+    (init_db["data"] / "thumbnails" / "a.jpg").write_bytes(b"A")
+    install_b.paths.thumbnails.mkdir()
+    (install_b.paths.thumbnails / "b.jpg").write_bytes(b"B")
+    _stage(_backup_of_a(init_db, tmp_path), install_b)
+    real_move = restore._move
+
+    class Crash(BaseException):
+        """Stands in for the process being killed part way through the swap."""
+
+    def crashing(src: Path, dest: Path) -> None:
+        if src.name == "thumbnails" and "staged-" in str(src):
+            raise Crash
+        real_move(src, dest)
+
+    monkeypatch.setattr(restore, "_move", crashing)
+    with _active(install_b), pytest.raises(Crash):
+        apply_pending(install_b.paths)
+    monkeypatch.setattr(restore, "_move", real_move)
+
+    _restart(install_b)
+
+    assert (install_b.paths.thumbnails / "a.jpg").read_bytes() == b"A"
+    assert (
+        install_b.paths.data / "restore" / "previous" / "thumbnails" / "b.jpg"
+    ).read_bytes() == b"B"
+    report = last_restore(install_b.paths)
+    assert report is not None and report.error is None
+
+
+def test_an_undo_of_a_cut_short_swap_that_fails_once_starts_on_the_old_data(
+    init_db, add_video, tmp_path, install_b, monkeypatch
+):
+    """The undo of a swap cut short is handled like any failed swap: a move
+    that fails is retried once, then the restore is given up with its reason
+    instead of stopping the start."""
+    add_video()
+    (install_b.paths.data / "secret_key").write_bytes(b"B" * 32)
+    (init_db["data"] / "secret_key").write_bytes(b"A" * 32)
+    _stage(_backup_of_a(init_db, tmp_path), install_b)
+    real_move = restore._move
+
+    class Crash(BaseException):
+        """Stands in for the process being killed part way through the swap."""
+
+    def crashing(src: Path, dest: Path) -> None:
+        if src.name == "secret_key" and "staged-" in str(src):
+            raise Crash
+        real_move(src, dest)
+
+    monkeypatch.setattr(restore, "_move", crashing)
+    with _active(install_b), pytest.raises(Crash):
+        apply_pending(install_b.paths)
+    failures = [OSError(5, "Input/output error")]
+
+    def flaky(src: Path, dest: Path) -> None:
+        if failures:
+            raise failures.pop()
+        real_move(src, dest)
+
+    monkeypatch.setattr(restore, "_move", flaky)
+    with _active(install_b):
+        install_b.paths.ensure()
+        assert apply_pending(install_b.paths) is False
+
+    assert (install_b.paths.data / "secret_key").read_bytes() == b"B" * 32
+    report = last_restore(install_b.paths)
+    assert report is not None and report.error is not None
+    assert "Input/output error" in report.error
+
+
 def test_finish_is_resumable_after_a_crash(init_db, add_video, tmp_path, install_b):
     add_video()
     _stage(_backup_of_a(init_db, tmp_path), install_b)
@@ -329,6 +473,30 @@ def test_previous_state_is_kept_then_pruned_after_7_days(init_db, tmp_path, inst
     assert previous.is_dir()
     assert prune_previous(install_b.paths, report.at + timedelta(days=8)) is True
     assert not previous.exists()
+
+
+def test_previous_state_is_kept_while_a_restore_is_unfinished(
+    init_db, tmp_path, install_b, monkeypatch
+):
+    """An earlier restore's report must not date the data this one replaced:
+    while the new restore is not finished, nothing in ``previous/`` goes."""
+    _restore(init_db, tmp_path, install_b)
+    earlier = last_restore(install_b.paths)
+    assert earlier is not None
+    original_db = (install_b.paths.data / "horde.db").read_bytes()
+    (tmp_path / "second").mkdir()
+    _stage(_backup_of_a(init_db, tmp_path / "second"), install_b)
+
+    def failing(*_args, **_kwargs):
+        raise RuntimeError("fix-up failed")
+
+    monkeypatch.setattr(restore, "_fix_up", failing)
+    _restart(install_b)
+    previous = install_b.paths.data / "restore" / "previous"
+    assert (previous / "horde.db").read_bytes() == original_db
+
+    assert prune_previous(install_b.paths, earlier.at + timedelta(days=30)) is False
+    assert (previous / "horde.db").read_bytes() == original_db
 
 
 def test_the_finished_dialog_is_answered_once(init_db, tmp_path, install_b):
