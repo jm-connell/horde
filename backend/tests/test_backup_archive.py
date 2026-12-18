@@ -246,7 +246,9 @@ def _sparse_files_supported(folder: Path) -> bool:
     probe = folder / "probe"
     with probe.open("wb") as f:
         f.truncate(64 << 20)
-    sparse = probe.stat().st_blocks * 512 < (64 << 20)
+    # Windows reports no block count: take its files as not sparse.
+    blocks = getattr(probe.stat(), "st_blocks", None)
+    sparse = blocks is not None and blocks * 512 < (64 << 20)
     probe.unlink()
     return sparse
 
