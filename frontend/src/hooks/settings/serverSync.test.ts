@@ -90,6 +90,24 @@ describe("hydration generation guard", () => {
   });
 });
 
+describe("legacy preferences", () => {
+  const legacy = async (isAdmin: boolean) => {
+    const ctx = await load();
+    ctx.store.persistLocal({ ...ctx.store.loadSettings(), theme: "nord" });
+    ctx.sync.adoptSettingsOwner(5, isAdmin);
+    getAppSettings.mockResolvedValue(remote({}));
+    await ctx.sync.ensureServerHydration();
+    await vi.runAllTimersAsync();
+    return ctx;
+  };
+
+  it("are uploaded for the administrator who owns them", async () => {
+    await legacy(true);
+    expect(updateAppSettings).toHaveBeenCalledTimes(1);
+    expect(updateAppSettings.mock.calls[0][0].ui.theme).toBe("nord");
+  });
+});
+
 describe("pending changes", () => {
   it("send nothing when no key changed", async () => {
     const { sync } = await load();
