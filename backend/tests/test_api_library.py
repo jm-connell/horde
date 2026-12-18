@@ -599,7 +599,7 @@ def test_a_caption_track_is_served_and_only_from_inside_the_library(
     video = add_video(write_file=True)
     track = Path(video.file_path).with_suffix(".en.vtt")
     cues = "WEBVTT\n\n00:00.000 --> 00:01.000\nHello there\n"
-    (init_db["downloads"] / track).write_text(cues, encoding="utf-8")
+    (init_db["downloads"] / track).write_bytes(cues.encode())
     (init_db["downloads"].parent / "private.vtt").write_text("WEBVTT\n\nnot yours\n")
     video.subtitles = json.dumps(
         [
