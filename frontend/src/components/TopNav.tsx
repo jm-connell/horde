@@ -20,6 +20,7 @@ import { useVisualViewport } from "../hooks/useVisualViewport";
 import { loadSettings, useSettings } from "../hooks/useSettings";
 import { addSearch, removeSearch } from "../searchHistory";
 import AccountMenu from "./auth/AccountMenu";
+import { AnimatedCircularProgressBar } from "./AnimatedCircularProgressBar";
 import { queryKeys } from "../queries/keys";
 import { useReviewCount } from "../queries/status";
 import Collapse from "./Collapse";
@@ -30,17 +31,18 @@ import {
   useConnectivity,
   useOfflineDownloads,
 } from "../offline/hooks";
+import LiquidGlass from "./LiquidGlass";
 import LiquidNav from "./LiquidNav";
 import NavAskButton from "./NavAskButton";
 import { isLinkActive, useNavLinks } from "./navLinks";
 import NavSearchField from "./NavSearchField";
+import RollingNumber from "./RollingNumber";
 import { actionForKey, resolveHotkeys } from "../hotkeys";
 import {
   isInteractiveControl,
   isTextEntryTarget,
   ownsArrowKeys,
 } from "../utils/keyboardTarget";
-import RollingNumber from "./RollingNumber";
 
 /** Ask, search box and account button before the desktop layout has been measured. */
 const DESKTOP_RIGHT_ESTIMATE_PX = 380;
@@ -62,7 +64,7 @@ export default function TopNav() {
   // fullscreen) without resizing the header's content box, so a measured
   // total went stale and left a gap or put the nav over the page.
   const [barH, setBarH] = useState(56);
-  const { activeCount } = useDownloads();
+  const { activeCount, runningPercent } = useDownloads();
   const { search, setSearch, commitSearch } = useSearch();
   const { resetHome } = useHomeReset();
   const [settings, updateSettings] = useSettings();
@@ -115,6 +117,7 @@ export default function TopNav() {
   const navOffset = `calc(env(safe-area-inset-top) + ${barH}px)`;
 
   const showDownloadBadge = settings.showDownloadNavBadge && activeCount > 0;
+  const showDownloadRing = showDownloadBadge && runningPercent !== null;
 
   // Refresh the badge when navigating to the import page (e.g. after the
   // scanner ingested files).
@@ -218,6 +221,7 @@ export default function TopNav() {
     settings.textSize,
     importCount,
     showDownloadBadge,
+    showDownloadRing,
     activeCount,
     net.status,
     net.offerOffline,
@@ -424,7 +428,21 @@ export default function TopNav() {
     ) : null;
 
   const importBadge = badge(importCount);
-  const downloadBadge = badge(showDownloadBadge ? activeCount : 0);
+  // While downloads run, the count sits inside a ring of their progress:
+  // one badge, not two.
+  const downloadBadge = showDownloadRing ? (
+    <AnimatedCircularProgressBar
+      value={runningPercent ?? 0}
+      strokeWidth={9}
+      className="relative h-6 w-6 shrink-0"
+    >
+      <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-on-accent">
+        <RollingNumber value={activeCount} />
+      </span>
+    </AnimatedCircularProgressBar>
+  ) : (
+    badge(showDownloadBadge ? activeCount : 0)
+  );
 
   const mobileBadgeCount = importCount + (showDownloadBadge ? activeCount : 0);
 
@@ -461,12 +479,13 @@ export default function TopNav() {
         data-horde="nav"
         data-nav-hidden={navHidden ? "true" : undefined}
         style={viewport?.keyboard ? { top: viewport.top } : undefined}
-        className={`ui-panel fixed inset-x-0 top-0 z-30 border-b border-ink-700 bg-ink-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm motion-reduce:transition-none ${
+        className={`ui-panel ui-glass-host fixed inset-x-0 top-0 z-30 border-b border-ink-700 bg-ink-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm motion-reduce:transition-none ${
           settings.translucentPanelLegibility ? "ui-panel-legible" : ""
         } ${
           useHamburger ? "transition-transform duration-200 ease-out" : ""
         } ${navHidden ? "pointer-events-none -translate-y-full" : "translate-y-0"}`}
       >
+        <LiquidGlass legible edges={["bottom"]} />
         <div
           ref={headerRowRef}
           className={`relative z-50 mx-auto flex items-center gap-2 py-1.5 transition-[max-width] duration-300 ease-out md:py-3 ${
@@ -690,14 +709,15 @@ export default function TopNav() {
           >
             <Collapse
               open={menuShown}
-              className="motion-reduce:transition-none"
+              className="ui-glass-collapse motion-reduce:transition-none"
             >
               <div
                 data-horde="nav-menu"
-                className={`ui-panel border-b border-ink-700 bg-ink-950 shadow-2xl ${
+                className={`ui-panel ui-glass-host ui-glass-fade relative border-b border-ink-700 bg-ink-950 shadow-2xl ${
                   settings.translucentPanelLegibility ? "ui-panel-legible" : ""
                 }`}
               >
+                <LiquidGlass legible edges={["bottom"]} />
                 <LiquidNav
                   className="mx-auto flex max-w-[1920px] flex-col gap-1 px-3 py-3 md:px-6"
                   dependency={location.pathname}

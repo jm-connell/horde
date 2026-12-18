@@ -110,13 +110,14 @@ Written to localStorage always; synced to `app_settings.json` → `ui` as **snak
 | `customBackgroundTintOpacity` | `0.45` | number | 0–1 | UI blob |
 | `pauseBackgroundWhileWatching` | `false` | bool | | UI blob |
 | `navIndicator` | `"underline"` | string | `none` \| `liquid` \| `underline` \| `fade` \| `dot` \| `focus` | UI blob |
-| `hoverMotion` | `"subtle"` | string | `off` \| `subtle` \| `lift` \| `glow` | UI blob |
+| `hoverMotion` | `"subtle"` | string | `off` \| `subtle` \| `lift` \| `glow` \| `spotlight` | UI blob |
 | `translucentPanelStrength` | `0.5` | number | 0–1 (higher = more see-through) | UI blob |
 | `translucentPanelBlur` | `0.5` | number | 0–1 (higher = stronger frost) | UI blob |
 | `translucentPanelTintEnabled` | `false` | bool | | UI blob |
 | `translucentPanelTint` | `"#ffffff"` | string | Hex | UI blob |
 | `translucentPanelTintStrength` | `0.35` | number | 0–1 | UI blob |
 | `translucentPanelLegibility` | `true` | bool | | UI blob |
+| `liquidGlass` | `false` | bool | Floating bars, menus, toasts and dialogs as glass (bends the backdrop in Chromium, frosted elsewhere) | UI blob |
 | `loadingStyle` | `"dots"` | string | `spinner` \| `orbit` \| `helix` \| `infinity` \| `sweep` \| `spokes` \| `dots` \| `pulse` \| `wave` \| `cube` \| `spiral` \| `swarm` \| `leapfrog` | UI blob |
 | `fontSize` | `"medium"` | string | Interface size: `small` \| `medium` \| `large` \| `xl` | UI blob |
 | `textSize` | `"medium"` | string | Text size alone: `small` \| `medium` \| `large` \| `xl` | UI blob |
@@ -155,6 +156,7 @@ Written to localStorage always; synced to `app_settings.json` → `ui` as **snak
 | `showDescription` | `true` | bool | | UI blob |
 | `showRelatedVideos` | `true` | bool | | UI blob |
 | `autoplayRelated` | `true` | bool | Up-next countdown: next part of a series, else (library videos) a related video | UI blob |
+| `ambientLight` | `false` | bool | Theater mode: the page around the player glows with the picture's colors | UI blob |
 | `previewOnHover` | `true` | bool | Thumbnail previews (hover, or centered card on touch screens) | UI blob |
 | `playerShortcuts` | `true` | bool | Single-character hotkeys on/off | UI blob |
 | `hotkeys` | `{}` | object | Rebound hotkeys: action id → keys; missing actions use defaults | UI blob |

@@ -19,11 +19,23 @@ export default function PanelsSection() {
           "frost",
           "glass",
           "tint",
-          "legibility"
+          "legibility",
+          "liquid glass"
         )
       }
     >
       <div className="space-y-3">
+        <SettingRow
+          anchor="liquid-glass"
+          title="Liquid glass"
+          description="Floating bars, menus, toasts and dialogs become glass that bends what is behind it, more strongly on a phone. The bending needs Chrome, Edge or another Chromium browser (Android); Safari, iPhone browsers and Firefox show frosted glass. Glass ignores the transparency, blur and tint below."
+          control={
+            <Toggle
+              checked={settings.liquidGlass}
+              onChange={() => update({ liquidGlass: !settings.liquidGlass })}
+            />
+          }
+        />
         <label className="block">
           <span className="mb-2 flex items-center justify-between text-sm text-gray-300">
             <span>Transparency</span>

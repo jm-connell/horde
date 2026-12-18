@@ -23,6 +23,7 @@ import {
   Subscriptions,
   Setup,
   Watch,
+  preloadWatchWhenIdle,
 } from "./pages/lazy";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ConnectionTag from "./components/ConnectionTag";
@@ -163,6 +164,7 @@ function AppShell() {
   useOfflineQuotaToast();
   const { ready, completed } = useSetupGate();
   const { isAdmin, offlineAs } = useAuth();
+  useEffect(() => preloadWatchWhenIdle(), []);
 
   if (!ready) {
     return (

@@ -69,7 +69,7 @@ export type BackgroundEffect =
 
 export type FlowingGradientPreset = "theme" | "rgb" | "cool" | "warm" | "mono";
 
-export type HoverMotion = "off" | "subtle" | "lift" | "glow";
+export type HoverMotion = "off" | "subtle" | "lift" | "glow" | "spotlight";
 export type NavIndicator =
   "none" | "liquid" | "underline" | "fade" | "dot" | "focus";
 /** Extra per-background slider values, keyed by effect then slider. */
@@ -172,6 +172,8 @@ export interface Settings {
   translucentPanelTintStrength: number;
   /** Raise opacity on panels marked .ui-panel-legible / .ui-menu. */
   translucentPanelLegibility: boolean;
+  /** Floating bars, menus, toasts and dialogs as liquid glass. */
+  liquidGlass: boolean;
   loadingStyle: LoadingStyle;
   /**
    * Interface size: the rem root (documentElement font-size), so text,
@@ -257,6 +259,11 @@ export interface Settings {
    * the series, even if it is not downloaded, otherwise a related video.
    */
   autoplayRelated: boolean;
+  /**
+   * Theater mode lights the page around the player with the picture's own
+   * colors (a blurred, faint, slowly updated copy of the frame behind it).
+   */
+  ambientLight: boolean;
   /** Single-character player shortcuts (WCAG 2.1.4: must be switchable off). */
   playerShortcuts: boolean;
   /** Rebound shortcuts; actions not listed keep their default keys. */

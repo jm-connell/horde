@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTrashRetentionDays } from "../queries/trash";
 import { deleteConfirmCopy } from "../trash";
 import ConfirmDialog from "./ConfirmDialog";
+import LiquidGlass from "./LiquidGlass";
 import { MenuFlyout, MenuScroll } from "./MenuFlyout";
 import type { Playlist } from "../types";
 import { focusOnMount } from "../utils";
@@ -72,7 +73,8 @@ export default function LibraryBulkBar({
 
   return (
     <>
-      <div className="ui-panel ui-panel-legible fixed inset-x-0 bottom-0 z-40 border border-ink-700 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[opacity,translate] duration-200 ease-fluid starting:translate-y-full starting:opacity-0 motion-reduce:starting:translate-y-0">
+      <div className="ui-panel ui-panel-legible ui-glass-host ui-glass-fade fixed inset-x-0 bottom-0 z-40 border border-ink-700 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[opacity,translate] duration-200 ease-fluid starting:translate-y-full starting:opacity-0 motion-reduce:starting:translate-y-0">
+        <LiquidGlass legible edges={["top"]} />
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-3">
           <span className="text-sm font-medium text-gray-300">
             {selectedCount} selected

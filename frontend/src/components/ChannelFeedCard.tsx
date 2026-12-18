@@ -30,6 +30,7 @@ import FadeImage from "./FadeImage";
 import ThumbPlaceholder from "./ThumbPlaceholder";
 import MatchReasonBadge from "./MatchReasonBadge";
 import QueueButton from "./QueueButton";
+import { useWatchMorph } from "./watchMorph";
 import RollingNumber from "./RollingNumber";
 import { visibleMatchReasonTip } from "../pages/libraryCatalogProgress";
 import { CheckIcon, DownloadIcon, PlayIcon } from "./icons";
@@ -348,6 +349,7 @@ export default function ChannelFeedCard({
   const previewSrc =
     inLibrary && libraryVideoId != null ? streamUrl(libraryVideoId) : null;
   const warmup = useStreamWarmup();
+  const morph = useWatchMorph();
   const { ref: previewRef, active: previewActive } = useCardPreview({
     enabled: Boolean(previewSrc),
     blocked: libraryVideoId != null && current?.id === libraryVideoId,
@@ -619,10 +621,14 @@ export default function ChannelFeedCard({
         <Link
           to={href}
           className="block h-full"
-          onClick={() => {
-            if (libraryVideoId == null) return;
-            const resumeAt = previewResumeFor(libraryVideoId);
-            if (resumeAt != null) setWatchResume(libraryVideoId, resumeAt);
+          onPointerDown={morph.onPointerDown}
+          onPointerCancel={morph.onPointerCancel}
+          onClick={(e) => {
+            if (libraryVideoId != null) {
+              const resumeAt = previewResumeFor(libraryVideoId);
+              if (resumeAt != null) setWatchResume(libraryVideoId, resumeAt);
+            }
+            morph.onClick(e);
           }}
         >
           {cardInner}

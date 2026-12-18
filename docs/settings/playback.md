@@ -10,8 +10,15 @@ Controls under **Settings → Playback** (`?tab=playback`). All of these keys sy
 | Show related videos in sidebar | `showRelatedVideos` | `true` | Desktop normal view: recommendations to the right of the player |
 | Show live chat | `showChatReplay` | `true` | A livestream's chat beside the video, live now or replayed in step with a past stream; **Hide** on the chat turns this off ([Live chat](../guides/watching.md#live-chat), [replay](../guides/watching.md#live-chat-replay)) |
 | Autoplay related | `autoplayRelated` | `true` | When a video ends and the queue is empty, count down and play the [next part](../guides/watching.md#autoplay-the-next-part) of a series if there is one, otherwise (library videos) a related video (also toggled in player controls) |
+| Ambient light | `ambientLight` | `false` | In theater mode, the page around the player glows with the picture's colors ([below](#ambient-light)) |
 | Show undownloaded on channel pages | `showUndownloadedOnChannel` | `true` | Include uploads not yet in the library; off = downloaded only |
 | Default stream quality | `defaultStreamQuality` | `auto` | Starting quality for streamed (not downloaded) video |
+
+### Ambient light
+
+Off by default. In theater mode, **Ambient light** lights the page below the player with the colors of the picture, like a screen lighting a dark room: every second and a half while the video plays (and right after a seek), Horde takes a tiny 16 × 9 copy of the current frame and shows it stretched and heavily blurred behind the player, each new light fading in over the last. The light is dimmed enough that the title and the other text under the player stay readable even when the picture is white. Paused, the last light stays. It costs next to nothing: nothing happens on every video frame.
+
+It stays off where it would not help: on a phone or a narrow window (theater is a computer layout), on a light theme or custom colors with a light background, when the browser passes on the *Reduce transparency* accessibility setting, while the video plays picture-in-picture, and while the tab is in the background. If a browser refuses to copy frames of a streamed video, the light stays dark for that video.
 
 ### Stream quality values
 

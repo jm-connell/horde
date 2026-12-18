@@ -1,5 +1,13 @@
 import { devices, type CDPSession, type Page } from "@playwright/test";
-import { expect, test, videoCard } from "./fixtures";
+import {
+  CSRF_HEADERS,
+  expect,
+  morphDone,
+  queuedJobId,
+  streamQueueEvents,
+  test,
+  videoCard,
+} from "./fixtures";
 
 // The installed iOS app: a phone with touch, launched from the home screen
 // (iOS reports that as `navigator.standalone`).
@@ -68,6 +76,8 @@ async function openFirstVideo(page: Page) {
   await launch(page, "/");
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\//);
+  // Touches during the card's grow-into-the-player transition are dropped.
+  await morphDone(page);
 }
 
 test("a swipe from the left edge goes back", async ({ page }) => {
@@ -221,6 +231,102 @@ test("the installed app on a phone has a floating tab bar", async ({
   expect(island!.y + island!.height).toBeLessThan(844);
 });
 
+test("the page blurs more the lower it is behind the tab bar", async ({
+  page,
+}) => {
+  await launch(page, "/");
+  const tabs = page.getByRole("navigation", { name: "Tabs" });
+  const band = tabs.locator(".gradient-blur");
+  // Two masked layers, the stronger one toward the bottom, beside the
+  // island (it slides away with the bar) and never around it.
+  await expect(band.locator("> div")).toHaveCount(2);
+  await expect(band.locator("> div").first()).toHaveCSS(
+    "backdrop-filter",
+    "blur(3px)"
+  );
+  await expect(band.locator("> div").last()).toHaveCSS(
+    "backdrop-filter",
+    "blur(12px)"
+  );
+  await expect(band.locator(".ui-glass-host")).toHaveCount(0);
+  // From a little above the island to the bottom of the screen.
+  const box = (await band.boundingBox())!;
+  const island = (await tabs.locator(".ui-glass-host").boundingBox())!;
+  expect(box.y).toBeLessThan(island.y - 8);
+  expect(box.y + box.height).toBe(844);
+
+  // It catches no taps: the tabs and the page beside the island get them.
+  const hit = ([x, y]: number[]) =>
+    page.evaluate(
+      ([x, y]) => {
+        const el = document.elementFromPoint(x, y);
+        return el?.closest("a")?.textContent ?? el?.closest("nav")?.ariaLabel;
+      },
+      [x, y]
+    );
+  const home = (await tabs.getByRole("link", { name: "Home" }).boundingBox())!;
+  expect(await hit([home.x + 10, home.y + home.height / 2])).toBe("Home");
+  expect(await hit([4, box.y + 4])).not.toBe("Tabs");
+
+  // Off where the system asks for less transparency.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+  });
+  await expect(band).toBeHidden();
+});
+
+test("with panels made opaque, nothing blurs behind the tab bar", async ({
+  page,
+}) => {
+  const transparency = async (strength: number) => {
+    const res = await page.request.patch("/api/settings", {
+      headers: CSRF_HEADERS,
+      data: { ui: { translucent_panel_strength: strength } },
+    });
+    expect(res.ok()).toBeTruthy();
+  };
+  await transparency(0);
+  try {
+    await launch(page, "/");
+    const tabs = page.getByRole("navigation", { name: "Tabs" });
+    await expect(tabs.getByRole("link", { name: "Home" })).toBeVisible();
+    // Not hidden: not there, so its blur layers cost nothing.
+    await expect(tabs.locator(".gradient-blur")).toHaveCount(0);
+  } finally {
+    await transparency(0.5);
+  }
+});
+
+test("the Download tab rings the progress of running downloads", async ({
+  page,
+}) => {
+  const id = await queuedJobId(page);
+  let frames: object[] = [];
+  await streamQueueEvents(page, () => frames);
+  await launch(page, "/");
+  const tab = page
+    .getByRole("navigation", { name: "Tabs" })
+    .getByRole("link", { name: /Download/ });
+  const ring = tab.locator("[data-current-value]");
+  await expect(tab).toContainText("1");
+  await expect(ring).toHaveCount(0);
+
+  frames = [
+    {
+      job_id: id,
+      status: "downloading",
+      progress: 40,
+      downloaded_bytes: 400,
+      total_bytes: 1000,
+    },
+  ];
+  await expect(ring).toHaveAttribute("data-current-value", "40");
+  // Post-processing: the download itself is done.
+  frames = [{ job_id: id, status: "processing", stage: "merging" }];
+  await expect(ring).toHaveAttribute("data-current-value", "100");
+});
+
 test("the Search tab opens the search box and Ask opens the chat", async ({
   page,
 }) => {
@@ -324,6 +430,53 @@ test("Settings chooses the tabs and their order", async ({ page }) => {
     /Download/,
     /Ask/,
   ]);
+});
+
+test("Liquid glass turns the floating bars into glass that bends", async ({
+  page,
+}) => {
+  await launch(page, "/settings?tab=appearance");
+  const tabs = page.getByRole("navigation", { name: "Tabs" });
+  const island = tabs.locator(".ui-glass-host");
+  await expect(page.locator(".liquid-glass")).toHaveCount(0);
+  await page.getByRole("switch", { name: /Liquid glass/ }).click();
+  const glass = island.locator(".liquid-glass");
+  // Chromium bends the backdrop through the bar's own displacement map; the
+  // bar gives up its own fill to the glass layer behind its tabs.
+  await expect(glass).toHaveAttribute("data-refract", "");
+  await expect(glass).toHaveCSS("backdrop-filter", /^url\("#liquid-glass-/);
+  await expect(island).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // The top bar too, as the darker glass that text sits on.
+  await expect(
+    page.locator("header[data-horde='nav'] > .liquid-glass-legible")
+  ).toHaveAttribute("data-refract", "");
+  const filterId = await glass.locator("filter").getAttribute("id");
+  // A wider bar (another tab's label open) gets a map of its own size.
+  await tabs.getByRole("link", { name: "Download" }).click();
+  await expect(glass.locator("filter")).not.toHaveId(filterId!);
+  await expect(tabs.locator("a, button")).toHaveText([
+    /Home/,
+    /Search/,
+    /Download/,
+    /Ask/,
+  ]);
+});
+
+test("Liquid glass is frosted where the backdrop cannot bend", async ({
+  page,
+}) => {
+  // Safari, every iPhone browser and Firefox: no userAgentData.
+  await page.addInitScript(() => {
+    delete (Navigator.prototype as { userAgentData?: unknown }).userAgentData;
+  });
+  await launch(page, "/settings?tab=appearance");
+  await page.getByRole("switch", { name: /Liquid glass/ }).click();
+  const glass = page
+    .getByRole("navigation", { name: "Tabs" })
+    .locator(".liquid-glass");
+  await expect(glass).toHaveCSS("backdrop-filter", /^blur\(/);
+  await expect(glass).not.toHaveAttribute("data-refract");
+  await expect(glass.locator("filter")).toHaveCount(0);
 });
 
 test("the tab bar steps aside for the keyboard", async ({ page }) => {

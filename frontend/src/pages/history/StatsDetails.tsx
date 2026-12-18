@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import RollingNumber from "../../components/RollingNumber";
 import type {
   HistoryStats,
   HistoryStatsChannel,
@@ -15,6 +16,7 @@ import {
   formatWatchTime,
   RANGE_OPTIONS,
   rangePhrase,
+  watchTimeParts,
 } from "./statsFormat";
 import WatchTimeChart from "./WatchTimeChart";
 
@@ -63,6 +65,26 @@ function Card({
       </div>
       {children}
     </section>
+  );
+}
+
+const hoursText = (n: number) => `${n.toLocaleString("en-US")}h`;
+const minutesText = (n: number) => `${n}m`;
+
+/** `formatWatchTime` with digits that roll when the period changes. */
+function RollingWatchTime({ seconds }: { seconds: number }) {
+  const parts = watchTimeParts(seconds);
+  if (!parts) return <>{formatWatchTime(seconds)}</>;
+  return (
+    <>
+      {parts.hours !== undefined && (
+        <RollingNumber value={parts.hours} format={hoursText} />
+      )}
+      {parts.hours !== undefined && parts.minutes !== undefined && " "}
+      {parts.minutes !== undefined && (
+        <RollingNumber value={parts.minutes} format={minutesText} />
+      )}
+    </>
   );
 }
 
@@ -204,7 +226,7 @@ function TagsAndLibrary({ stats }: { stats: HistoryStats }) {
           <div>
             <dt className="text-xs text-muted">{ADDED_LABEL[stats.range]}</dt>
             <dd className="font-semibold text-gray-100">
-              {lib.added_in_range.toLocaleString()}
+              <RollingNumber value={lib.added_in_range} />
             </dd>
           </div>
         </dl>
@@ -258,15 +280,16 @@ export default function StatsDetails({
         {totals && stats && (
           <p className="text-sm text-muted" aria-live="polite">
             <span className="font-medium text-gray-200">
-              {formatWatchTime(totals.watch_seconds)}
+              <RollingWatchTime seconds={totals.watch_seconds} />
             </span>{" "}
-            watched · {totals.active_days} active day
-            {totals.active_days === 1 ? "" : "s"} · {totals.videos_started}{" "}
-            video{totals.videos_started === 1 ? "" : "s"} started
+            watched · <RollingNumber value={totals.active_days} /> active day
+            {totals.active_days === 1 ? "" : "s"} ·{" "}
+            <RollingNumber value={totals.videos_started} /> video
+            {totals.videos_started === 1 ? "" : "s"} started
             {stats.includes_youtube && totals.youtube_views > 0 && (
               <>
                 {" "}
-                · {totals.youtube_views.toLocaleString()} YouTube view
+                · <RollingNumber value={totals.youtube_views} /> YouTube view
                 {totals.youtube_views === 1 ? "" : "s"}
               </>
             )}

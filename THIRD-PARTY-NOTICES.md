@@ -20,6 +20,7 @@ Horde's Docker image and desktop app include or install the software below. Each
 | cryptography | 51.0.1 | Apache-2.0 or BSD-3-Clause | Encrypts backups made with a passphrase | [pyca/cryptography](https://github.com/pyca/cryptography) |
 | Material for MkDocs | 9.8.2 | MIT | Builds this documentation, which Horde ships as built pages | [squidfunk/mkdocs-material](https://github.com/squidfunk/mkdocs-material) |
 | Ollama | image pinned in `docker-compose.yml` | MIT | Optional, in a separate container started only with `--profile ai` | [ollama/ollama](https://github.com/ollama/ollama) |
+| Magic UI components (vendored, adapted) | Progressive blur from the registry copy of 2025-09-24 (commit `a45689e`); progress ring from commit `1ac985a` (2026-11-08) | MIT | The phone tab bar's progressive blur (`frontend/src/components/ProgressiveBlur.tsx`) and the download progress ring (`frontend/src/components/AnimatedCircularProgressBar.tsx`) | [magicuidesign/magicui](https://github.com/magicuidesign/magicui) |
 
 The desktop app also includes a CPython runtime from [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (Python Software Foundation License). Its own `licenses/THIRD-PARTY.txt` lists the programs bundled in that build, with their licence texts.
 

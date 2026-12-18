@@ -424,6 +424,11 @@ export const HOVER_MOTION_OPTIONS: {
     label: "Glow",
     description: "Accent glow around hovered surfaces",
   },
+  {
+    value: "spotlight",
+    label: "Spotlight",
+    description: "A soft accent light follows the mouse round a card’s edge",
+  },
 ];
 
 export const NAV_INDICATOR_OPTIONS: {

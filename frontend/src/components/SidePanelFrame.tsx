@@ -26,6 +26,7 @@ import {
   resizeFromTopLeft,
 } from "./helpChatLayout";
 import { HELP_PANEL_ID } from "./helpChat";
+import LiquidGlass from "./LiquidGlass";
 import { ChevronIcon, CloseIcon, CollapseIcon, ExpandIcon } from "./icons";
 import { ActiveCtx, SlotCtx } from "./sidePanelContext";
 
@@ -426,7 +427,7 @@ export default function SidePanelFrame({
       style={placement}
       data-docked={dockedHere ? "true" : undefined}
       data-minimized={minimized ? "true" : undefined}
-      className={`ui-panel ui-panel-legible fixed z-45 flex flex-col overflow-hidden bg-ink-900 ${
+      className={`ui-panel ui-panel-legible ui-glass-host fixed z-45 flex flex-col overflow-hidden bg-ink-900 ${
         dockedHere
           ? "border-l border-ink-700"
           : "rounded-xl shadow-2xl ring-1 ring-ink-600"
@@ -438,6 +439,7 @@ export default function SidePanelFrame({
           : ""
       }`}
     >
+      <LiquidGlass legible edges={dockedHere ? ["left"] : undefined} />
       {/* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- a focusable separator is the ARIA window-splitter pattern (as in ResizeHandle); it takes pointer and arrow-key input */}
       {dockedHere && (
         <div

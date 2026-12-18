@@ -9,6 +9,7 @@ import {
   formatWatchTime,
   formatWatchTimeLong,
   heatLevel,
+  watchTimeParts,
 } from "./statsFormat";
 
 function days(seconds: number[]): HistoryStatsDay[] {
@@ -29,6 +30,15 @@ describe("formatWatchTime", () => {
     expect(formatWatchTime(2 * 3600)).toBe("2h");
     expect(formatWatchTime(10 * 3600 + 40 * 60)).toBe("11h");
     expect(formatWatchTime(1204 * 3600)).toBe("1,204h");
+  });
+
+  it("splits into the numbers that roll", () => {
+    expect(watchTimeParts(0)).toEqual({ minutes: 0 });
+    expect(watchTimeParts(20)).toBeNull();
+    expect(watchTimeParts(45 * 60)).toEqual({ minutes: 45 });
+    expect(watchTimeParts(119 * 60)).toEqual({ hours: 1, minutes: 59 });
+    expect(watchTimeParts(2 * 3600)).toEqual({ hours: 2 });
+    expect(watchTimeParts(10 * 3600 + 40 * 60)).toEqual({ hours: 11 });
   });
 
   it("has a spoken form", () => {
