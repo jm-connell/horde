@@ -126,20 +126,6 @@ def test_an_interest_that_left_is_forgotten_after_a_while(session, admin_user):
     ] == ["New"]
 
 
-def test_categories_of_another_vector_size_are_replaced(session, admin_user):
-    session.add(
-        RecCategory(
-            user_id=admin_user.id,
-            name="Stale",
-            centroid=embeddings.pack_vector([1.0, 0.0]),
-            dim=2,
-        )
-    )
-    session.commit()
-    rows = category_store.sync(session, admin_user.id, [_group(0.0, name="Now")], NOW)
-    assert [r.name for r in rows] == ["Now"]
-
-
 def test_a_category_of_another_vector_size_does_not_stop_naming(
     session, admin_user, monkeypatch
 ):

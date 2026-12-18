@@ -2554,13 +2554,58 @@ def test_the_chat_model_is_asked_again_only_when_it_is_time(
     gather.name_due(runtime)
     assert len(chat_model) == 2
     # It did not answer (unreachable): sooner than that, not at once.
-    monkeypatch.setattr(category_store, "llm_queries", lambda groups: Naming.FAILED)
+    failed: list[int] = []
+    monkeypatch.setattr(
+        category_store,
+        "llm_queries",
+        lambda groups: failed.append(1) or Naming.FAILED,
+    )
     since(gather.RUN_INTERVAL.total_seconds() + 1)
     gather.name_due(runtime)
-    assert runtime._named[admin_user.id][1] == 1
-    assert not runtime.naming_due(admin_user.id, 6 * 3600.0, 20 * 60.0)
+    gather.name_due(runtime)
+    assert len(failed) == 1
     since(gather.REFRESH_MIN_GAP.total_seconds() + 1, failures=1)
-    assert runtime.naming_due(admin_user.id, 6 * 3600.0, 20 * 60.0)
+    gather.name_due(runtime)
+    assert len(failed) == 2
+
+
+def test_a_naming_pass_that_breaks_for_one_user_still_names_the_others(
+    session,
+    add_video,
+    set_watch,
+    admin_user,
+    member_user,
+    tmp_dirs,
+    chat_model,
+    monkeypatch,
+):
+    """An error in one user's pass is logged and counted as a failure (so it
+    waits before trying again); the worker goes on to the next user."""
+    from app.models import Video
+    from app.services.discovery import category_store, gather
+
+    runtime = tmp_dirs["ctx"].discovery
+    real = category_store.name
+
+    def name(session, runtime, user_id, *args):
+        if user_id == admin_user.id:
+            raise RuntimeError("broken history")
+        return real(session, runtime, user_id, *args)
+
+    monkeypatch.setattr(category_store, "name", name)
+    _history(session, add_video, set_watch, admin_user)
+    for n, video in enumerate(session.exec(select(Video)).all()):
+        set_watch(member_user, video, 0, datetime.now(UTC) - timedelta(days=n + 1))
+    for user in (admin_user, member_user):
+        _viewing(session, user)
+    gather.name_due(runtime)
+    assert len(chat_model) == 1
+    # The broken one waits like a failed answer before it is tried again.
+    assert not runtime.naming_due(
+        admin_user.id,
+        gather.RUN_INTERVAL.total_seconds(),
+        gather.REFRESH_MIN_GAP.total_seconds(),
+    )
 
 
 def test_naming_waits_longer_after_each_failure(monkeypatch):

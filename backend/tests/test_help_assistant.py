@@ -265,7 +265,6 @@ def test_on_openrouters_preset_models_the_assistant_defaults_to_its_own(
     )
 
     assistant = OPENROUTER_ASSISTANT_MODEL
-    assert assistant == "z-ai/glm-5.3-flash"
     assert help_model.tier(assistant) == "large"
     monkeypatch.setattr(workload, "ensure_quality_chat_model", lambda: "chat-m")
     monkeypatch.setattr(

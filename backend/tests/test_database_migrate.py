@@ -1430,7 +1430,7 @@ def test_ask_limit_revision_keeps_what_large_channels_have(tmp_dirs):
 
 
 def test_category_reset_revision_drops_chips_made_under_the_old_rules(tmp_dirs):
-    """0040 -> 0041: stored categories are deleted (their names were given by
+    """0041 -> 0042: stored categories are deleted (their names were given by
     the old grouping); nothing else of the user's goes."""
     from alembic import command
 
