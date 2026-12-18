@@ -146,7 +146,10 @@ export default function VideoAiPanel({
   if (!showSummary) return null;
 
   return (
-    <div>
+    // Folded to its heading row, it sits a little closer to what follows.
+    <div
+      className={`transition-[margin] duration-300 ease-fluid ${expanded ? "" : "-mb-2"}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
         <button
           type="button"

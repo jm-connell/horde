@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from query_counter import count_queries
@@ -230,13 +231,13 @@ def test_summary_has_no_names(client, library):
 
 
 def test_summary_reports_a_backup_and_a_held_queue(client, init_db, app, monkeypatch):
-    from app.services import backup
+    from app.context import get_paths
+    from app.services.backup import schedule
     from app.services.downloads.space import Hold
 
-    directory = backup.backup_dir(init_db["engine"])
-    assert directory is not None
+    directory = Path(schedule.load_settings(get_paths()).dir)
     directory.mkdir(parents=True, exist_ok=True)
-    path = backup.nightly_path(directory, NOW)
+    path = directory / f"horde-backup-{NOW:%Y%m%d-%H%M%S}.zip"
     path.write_bytes(b"x")
     old = time.time() - 3600
     import os

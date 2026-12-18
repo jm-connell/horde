@@ -160,6 +160,19 @@ def render(
             data=data,
         )
 
+    if event == events.BACKUP_FAILED:
+        reason = clean(first.get("error") or "Unknown error")
+        folder = clean(first.get("dir"), _TITLE_MAX)
+        return Message(
+            event,
+            "Horde backup failed",
+            f"{reason} (backing up to {folder})" if folder else reason,
+            "/settings?tab=system",
+            urgent=True,
+            tags=("warning",),
+            data=data,
+        )
+
     if event == events.CHANNEL_LIVE:
         if count == 1:
             channel = clean(first.get("channel") or "A channel", _TITLE_MAX)

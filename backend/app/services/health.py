@@ -20,7 +20,7 @@ from fastapi import FastAPI
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from ..config import YTDLP_POT_BASE_URL, resolve_git_sha
+from ..config import YTDLP_POT_BASE_URL, resolve_git_sha, resolve_release
 from ..migrations.runner import head_revision, stored_revision
 from ..schemas import ReadyResponse
 from .workers import BackgroundWorker
@@ -68,6 +68,7 @@ class HealthCache:
     ) -> None:
         self.pot_base_url = pot_base_url
         self.git_sha = resolve_git_sha()
+        self.release = resolve_release()
         self.ytdlp_version = ytdlp_version()
         #: The newest migration this code ships (read once; /api/ready compares to it).
         self.head_revision = head_revision()

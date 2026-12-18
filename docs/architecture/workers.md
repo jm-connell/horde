@@ -24,7 +24,7 @@ The registry also feeds [`GET /api/ready`](../ops/monitoring.md#ready) and the `
 | `download-queue`, `ffmpeg-queue`, `download-reaper` | Download threads (bounded by `MAX_DOWNLOAD_CONCURRENCY`), the postprocess pool and the stuck-job reaper (which also re-checks held downloads every 30 s). |
 | `sprites` | One bounded pool of `SPRITE_CONCURRENCY` threads fed from a queue; a bulk import queues entries, not threads. Stopping the pool cancels the running ffmpeg. Sprite ffmpeg (and the scanner's thumbnail grab) runs under `nice -n 15` where `nice` exists, so it yields CPU to playback and streaming on small servers. |
 | `scanner-watchdog`, `scanner-poller` | File watcher and the polling walk. |
-| `metadata-sync`, `horde-ai-worker`, `horde-ai-timer`, `horde-channel-catalog`, `autodownload-poller`, `subtitle-retry`, `ask`, `comments`, `stream-ai`, `discovery`, `discovery-rank`, `job-metadata`, `trash-purge`, `channel-retention`, `notifications`, `media-sidecars`, `codec-probe-backfill`, `pot-probe`, `nightly-backup` | The loops described below. |
+| `metadata-sync`, `horde-ai-worker`, `horde-ai-timer`, `model-tests`, `horde-channel-catalog`, `autodownload-poller`, `subtitle-retry`, `ask`, `comments`, `stream-ai`, `discovery`, `discovery-rank`, `job-metadata`, `trash-purge`, `channel-retention`, `notifications`, `media-sidecars`, `codec-probe-backfill`, `pot-probe`, `nightly-backup`, `backup-media-restore` | The loops described below. |
 
 Short-lived threads started by a request (bulk metadata sync, playlist sync, H.264 copies) are not registered; they are daemon threads and every database write they make is transactional.
 
@@ -94,6 +94,20 @@ The loop itself ticks about hourly; playlist membership is cheap compared to per
 
 Design note: [Single-flight AI](../design/single-flight-ai.md).
 
+## Model tests
+
+**Recover:** `recover_model_tests()` on startup: a job left `running` was cut off by the restart and is marked `failed` ("Interrupted by a restart"); queued jobs stay queued.
+
+**Start:** `model_tests.runner.create_worker()` (`model-tests`): **one job at a time**, in the order queued, for [Settings → AI → Compare models](../settings/ai.md#compare-models-panetests). A job writes the test set or tests one setting's models.
+
+| Behavior | Detail |
+|----------|--------|
+| Process | The job runs as a child process, `python -m evals library write|run --spec FILE`, so the eval engine never runs inside the app. Provider keys go in its environment only. It works on its own scratch library in `DATA_DIR/model-tests/jobs/<id>/`, deleted when it ends |
+| Progress | The child's JSON-line events update the row's progress; each `cost` event goes to the AI cost ledger (kind `model_test`) as it is paid |
+| Files | The test set in `DATA_DIR/model-tests/test-set/` (a new one is written beside it and swapped in when done); each run's report in `DATA_DIR/model-tests/runs/<id>.json` until the run is deleted |
+| Cancel / stop | Cancel kills the child and marks the job `cancelled`. Shutdown kills it too and marks the job failed ("Interrupted by a restart"); a job the process died under is marked so at the next start |
+| Runs behind a write | Runs queued after a test-set write (up to the next write) are tested on what it writes. When it fails, they fail with its reason ("The test set was not written: …"); when it is cancelled or deleted, they are cancelled. Jobs are taken by id, so a clock that steps back cannot reorder them |
+
 ## Catalog worker
 
 **Recover:** `recover_catalog_jobs()` on startup — catalogs left `indexing` → `queued` (then wake).
@@ -141,7 +155,7 @@ Videos added in the last **48 hours** that never got a metadata sync and still h
 
 **Start:** `discovery.gather.create_worker(ctx.discovery)` after stream AI. After 90 seconds, and then whenever woken (a person's first visit or a refresh) or every 10 minutes, it runs for each person who opened Recommended in the last 3 days and is due (6 hours since their last run, or asked): up to 4 YouTube searches and 3 up next lists through the extract gate at background priority, at most 30 calls an hour in all, 20 seconds apart, pausing 30 minutes (doubling to 12 hours) after a bot check or rate limit. It then embeds what it found and prunes old hits. Asking YouTube is off when `discovery_enabled` or `youtube_video_search` is off. See [ADR 0019](../adr/0019-recommended-plus.md).
 
-The same worker has the chat model name those people's interests, which makes them the category chips of Recommended: on a run's way, and for whoever no run reached (looking on YouTube off, or paused after a bot check) in a pass of its own, every 6 hours, or 20 minutes after the model did not answer. One request a person; nothing is asked of YouTube. A first page wakes the worker when a person's naming is due. See [ADR 0050](../adr/0050-interests-are-groups-that-share-a-subject.md).
+The same worker has the chat model name those people's interests, which makes them the category chips of Recommended: on a run's way, and for whoever no run reached (looking on YouTube off, or paused after a bot check) in a pass of its own, every 6 hours, or 20 minutes after the model did not answer. One request a person; nothing is asked of YouTube. A first page wakes the worker when a person's naming is due. See [ADR 0059](../adr/0059-interests-are-groups-that-share-a-subject.md).
 
 ### Recommended ranking
 
@@ -175,9 +189,13 @@ So the request ranks when it comes first: right after a watch, on a new account'
 
 **Start:** `ctx.sidecars.create_worker()` after the notifier (`media-sidecars`). It runs the library-wide jobs of the optional [Jellyfin / Kodi / Plex files](../guides/media-servers.md), one at a time, from a small queue on `ctx.sidecars` (`SidecarJobs` in `services/media_sidecars.py`): the backfill when the setting is turned on, a rewrite of a renamed channel's videos, and the removal of every file. It writes only when the bytes differ, pauses briefly after each video it wrote, stops when the setting is switched off mid-run, and reports done/total under System → Background activity (kind `sidecars`). Single-video changes (a download finishing, an edit, a thumbnail change, a metadata resync, AI tagging) do not use the queue: they call `media_sidecars.refresh(video_id)` in the thread that made the change, which logs and swallows its own failures.
 
-## Nightly backup
+## Scheduled backups
 
-**Start:** `backup.create_backup_worker()` unless `HORDE_BACKUP_ENABLED=0`. Checks every minute; once the configured local hour has passed and today's `horde-nightly-YYYYMMDD.db` does not exist, it writes it with `VACUUM INTO` and prunes older nightly files. A failed attempt (disk full, volume gone) is logged and retried an hour later. See [Backup & restore](../ops/backup-restore.md#nightly).
+**Start:** `backup_schedule.create_worker(ctx)`, always (`nightly-backup`, the name the database-only copy had). It checks every minute whether a backup is due under the settings in Settings → System → Backup (`services/backup/schedule.py`): daily or 7 days after the last one, once the local hour has passed. A run writes a whole backup archive to `horde-backup-….zip.part`, copies the video files a video mode lists into the `media/` mirror beside it (`mirror.py`), renames the archive and prunes to the number to keep. Runs are one at a time (`ctx.backup.lock`), shown under Background activity (kind `backup`), and a failure sends the **Backup failed** notification and is retried an hour later. Once a day it also deletes the data a restore replaced, 7 days after the restore (`restore.prune_previous`). See [Backup & restore](../ops/backup-restore.md).
+
+## Copying restored video files
+
+**Start:** `media_restore.create_worker(ctx)`, only when a restore left video files to copy (`backup-media-restore`, a one-shot job). It copies them from the backup archive or its `media/` mirror into `DOWNLOADS_DIR` and turns each video ready as its file lands; see [Backup & restore](../ops/backup-restore.md).
 
 ## Related
 

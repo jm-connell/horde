@@ -12,6 +12,9 @@ _YT_ID_IN_PATH = re.compile(r"\[([A-Za-z0-9_-]{11})\]")
 
 # Hidden per-job download staging under DOWNLOADS_DIR (never scanned or served).
 STAGING_DIR_NAME = ".horde-staging"
+# Uploaded backups waiting to be restored, under STAGING_DIR_NAME. The restore
+# owns this folder (``services/backup/restore.py``); the download reaper keeps out.
+RESTORE_UPLOAD_DIR_NAME = "restore"
 
 # Hidden folder under DOWNLOADS_DIR where deleted videos wait (``services/trash.py``).
 # The scanner, the import queue and the temp sweep never look inside.
@@ -198,6 +201,22 @@ def is_manual_import(video: Video) -> bool:
     if video.source_url:
         return False
     return not _YT_ID_IN_PATH.search(video.file_path or "")
+
+
+def effective_source_url(video: Video) -> str | None:
+    """Where the video can be downloaded again: its source URL, else the YouTube id
+    in its file name. None for a file that came from nowhere Horde can fetch."""
+    return redownload_url(video.source_url, video.file_path)
+
+
+def redownload_url(source_url: str | None, file_path: str) -> str | None:
+    """``effective_source_url`` for a row read without the model (a backup's database)."""
+    if source_url and source_url.strip():
+        return source_url.strip()
+    match = re.search(r"\[([A-Za-z0-9_-]{11})\]", file_path)
+    if match:
+        return f"https://www.youtube.com/watch?v={match.group(1)}"
+    return None
 
 
 def manual_import_rel_path(channel: str | None, title: str, ext: str) -> str:

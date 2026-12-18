@@ -77,6 +77,8 @@ export interface LibraryQuery {
   order?: string;
   continue_watching?: boolean;
   watched_only?: boolean;
+  /** Only videos whose file is not on disk. */
+  missing?: boolean;
   seed?: number;
   signal?: AbortSignal;
 }

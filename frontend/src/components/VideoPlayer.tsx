@@ -74,6 +74,7 @@ export default function VideoPlayer({
   onVolumeChange,
   initialPosition = 0,
   onProgress,
+  onReady,
   onLiveBehind,
   clipMarkers = null,
   chapters = [],
@@ -509,9 +510,17 @@ export default function VideoPlayer({
     scheduleBuffering,
     enterCompatMode,
     onProgress,
+    onReady,
     onEnded,
     onSourceError,
   });
+  // A failure that never reaches the media element (Shaka's own) ends the
+  // wait for a first frame too.
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  useEffect(() => {
+    if (mediaError) onReadyRef.current?.();
+  }, [mediaError]);
 
   // Room beside the picture for the page to fill (a stream's live chat): in
   // theater and fit window on a wide window, and in element fullscreen on a
@@ -792,11 +801,19 @@ export default function VideoPlayer({
       {showAside && (
         <div
           data-horde="player-aside"
-          className="relative w-[min(24rem,33%)] shrink-0 self-stretch has-[>:empty]:hidden"
+          // Room only while an open panel is in it, widening and narrowing
+          // with the panel's slide (same time and curve), so the picture
+          // resizes smoothly.
+          className="w-0 shrink-0 self-stretch transition-[width] duration-250 ease-fluid motion-reduce:transition-none has-[[data-aside-open]]:w-[min(24rem,33%)]"
         >
-          {/* Out of flow: what the page puts here is as tall as the picture
-              and never makes the player taller. */}
-          <div ref={asideRef} className="absolute inset-0 flex" />
+          {/* Out of flow, at the right edge of the player and as wide as
+              the open room: what the page puts here is as tall as the
+              picture, never makes the player taller and never reflows
+              while the room opens. */}
+          <div
+            ref={asideRef}
+            className="pointer-events-none absolute inset-y-0 right-0 flex w-[min(24rem,33%)] overflow-hidden"
+          />
         </div>
       )}
     </div>

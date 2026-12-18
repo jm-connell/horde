@@ -105,6 +105,96 @@ test("a live stream shows its live chat, asked at the moment being watched", asy
   expect(reads[1]).toContain("after=1");
 });
 
+test("messages that arrive together come in a few at a time, not in one jump", async ({
+  page,
+}) => {
+  const burst = Array.from({ length: 20 }, (_, n) =>
+    message(`b${n}`, `burst ${n}`)
+  );
+  await openLive(page, [
+    json(chatPage([message("a", "first")])),
+    json({ ...chatPage(burst), next_after: 21 }),
+    json({ ...chatPage([]), next_after: 21 }),
+  ]);
+  await expect(chatLog(page)).toContainText("first");
+  // Count the rows each time the list changes.
+  await chatLog(page).evaluate((el) => {
+    const counts: number[] = [];
+    (window as unknown as { chatCounts: number[] }).chatCounts = counts;
+    new MutationObserver(() =>
+      counts.push(el.querySelectorAll("[data-id]").length)
+    ).observe(el, { childList: true, subtree: true });
+  });
+  await expect(chatLog(page).locator("[data-id]")).toHaveCount(21);
+  const counts = await page.evaluate(
+    () => (window as unknown as { chatCounts: number[] }).chatCounts
+  );
+  const steps = counts.map((c, i) => c - (i ? counts[i - 1] : 1));
+  // A few at a time (more when a slow machine runs late), never all 20 at
+  // once, and over many steps.
+  expect(Math.max(...steps)).toBeLessThanOrEqual(5);
+  expect(steps.filter((s) => s > 0).length).toBeGreaterThanOrEqual(5);
+});
+
+test("new messages glide in: rows on screen never jump a whole line", async ({
+  page,
+}) => {
+  // A full list (old messages drop off the top as new ones come), then more.
+  const full = Array.from({ length: 300 }, (_, n) =>
+    message(`f${n}`, `earlier ${n}`)
+  );
+  const more = Array.from({ length: 8 }, (_, n) =>
+    message(`n${n}`, `newer ${n}`)
+  );
+  await openLive(page, [
+    json({ ...chatPage(full), next_after: 300 }),
+    json({ ...chatPage(more), next_after: 308 }),
+    json({ ...chatPage([]), next_after: 308 }),
+  ]);
+  const log = chatLog(page);
+  await expect(log).toContainText("earlier 299");
+  // Follow one row on screen frame by frame while the new ones arrive, and
+  // how far the list is from the newest message.
+  const watch = log.evaluate((el) => {
+    const row = el.querySelector("[data-id='f299']") as HTMLElement;
+    const lineHeight = row.getBoundingClientRect().height;
+    const frames: { top: number; gap: number }[] = [];
+    return new Promise<{
+      lineHeight: number;
+      frames: { top: number; gap: number }[];
+    }>((done) => {
+      const frame = () => {
+        frames.push({
+          top: row.getBoundingClientRect().top,
+          gap: el.scrollHeight - el.scrollTop - el.clientHeight,
+        });
+        if (el.querySelector("[data-id='n7']") && frames.length > 30) {
+          done({ lineHeight, frames });
+        } else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+  });
+  const { lineHeight, frames } = await watch;
+  expect(frames[0].top - frames[frames.length - 1].top).toBeGreaterThan(
+    lineHeight * 4
+  );
+  // A snap moves a whole line and lands on the newest message in one frame.
+  // The glide never does: each frame covers part of the way, however slow
+  // the machine (which only makes the parts bigger).
+  const snaps = frames.filter(
+    (f, i) =>
+      i > 0 && frames[i - 1].top - f.top >= lineHeight * 0.9 && f.gap < 1
+  );
+  expect(snaps).toHaveLength(0);
+  // And it settles at the newest message.
+  await expect
+    .poll(() =>
+      log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)
+    )
+    .toBeLessThan(2);
+});
+
 test("a message deleted on YouTube disappears", async ({ page }) => {
   await openLive(page, [
     json(chatPage([message("a", "spam spam"), message("b", "nice")])),

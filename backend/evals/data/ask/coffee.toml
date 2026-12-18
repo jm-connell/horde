@@ -1,0 +1,101 @@
+# Ask golden set: two espresso channels. Every video and product is made up.
+#
+# What they are built to test: two channels asked at once that agree on some
+# things (the grinder comes first, fresh beans) and disagree on others (WDT,
+# shot time), and a host who changes her mind (pre-infusion).
+
+[[channel]]
+name = "Daily Grind Coffee"
+url = "https://www.youtube.com/@dailygrindcoffee"
+
+[[channel.video]]
+id = "dgc-dialing-in"
+title = "Dialing In Espresso: The Only Recipe You Need"
+published = "2024-02-08"
+description = """
+One recipe, one variable. How I dial in any new bag of beans in three shots.
+"""
+captions = """
+People make dialing in espresso far too complicated. Here is the only recipe you need. Eighteen grams of coffee in, thirty six grams of espresso out, in twenty five to thirty seconds. That's a one to two ratio, and the time is your target. Weigh the dose and weigh the shot, every time, because a scoop is not a measurement. Water at ninety three degrees. Now you only change one thing, the grind. If the shot runs faster than twenty five seconds and tastes sour, grind finer. If it takes longer than thirty and tastes bitter, grind coarser. That's it. Don't touch the dose, don't touch the temperature, one variable. People ask me about pre-infusion, wetting the puck at low pressure before the shot. Skip it. On a home machine it's one more thing to get wrong, and I can't taste the difference. Three shots and you should be there. If you're not, the beans are probably stale.
+"""
+
+[[channel.video]]
+id = "dgc-wdt"
+title = "Stop Skipping WDT"
+published = "2024-09-19"
+description = """
+The ten dollar tool that fixed my channeling. What WDT is, how to do it in ten seconds, and what it looks like when you don't.
+"""
+captions = """
+If I could make every home barista do one thing, it's WDT. That stands for the Weiss distribution technique, and all it means is stirring the ground coffee in the basket with thin needles before you tamp. The grinder drops the coffee in clumps, and water takes the easy path around the clumps. That's channeling, and it gives you a shot that's sour and bitter at the same time. Stirring breaks up the clumps and evens the bed out. For me WDT is essential, not optional. I do it on every single shot. The tool matters a little. You want needles of about zero point four millimetres, the thick ones just push the coffee around. A good one costs ten dollars. Stir in small circles from the bottom of the basket up, for about ten seconds, then tamp level. I pulled the same coffee with and without it on a bottomless portafilter, and without it you can see the spurts. With it, one clean stream.
+"""
+
+[[channel.video]]
+id = "dgc-grinder-first"
+title = "Your Grinder Matters More Than Your Machine"
+published = "2025-05-06"
+description = """
+Where to spend the money on a first espresso setup. Hint: not on the shiny machine.
+"""
+captions = """
+The most common mistake I see is a twelve hundred dollar machine next to a sixty dollar grinder. It should be the other way round. Your grinder matters more than your machine. The machine only pushes hot water. The grinder decides whether that water can extract evenly, and no machine can fix a bad grind. My rule is to spend about sixty percent of your budget on the grinder. For most people I recommend the Varro G2. It's three hundred and forty nine dollars, it has flat burrs, and it will outlast two machines. The second thing that matters more than the machine is the beans. Use them within four weeks of the roast date. After that the gas is gone, and no setting will bring the crema back. If the bag has no roast date on it, don't buy it. Buy the grinder first, buy fresh beans, and then buy whatever machine is left in the budget.
+"""
+
+[[channel.video]]
+id = "dgc-pre-infusion"
+title = "I Changed My Mind About Pre-Infusion"
+published = "2026-03-03"
+description = """
+Two years ago I told you to skip pre-infusion. With light roasts, I was wrong. What changed, and the setting I use now.
+"""
+captions = """
+Two years ago, in my dialing in video, I told you to skip pre-infusion. I've changed my mind, at least for light roasts. Light roasted coffee is dense and hard to extract, and when I hit it with full pressure straight away, I kept getting sour shots however fine I ground. What fixed it was eight seconds of pre-infusion. The puck gets wet at low pressure, it swells, and then the full pressure extracts it evenly. So my advice now is this. For light roasts, use eight seconds of pre-infusion. For medium and dark roasts I still don't bother, they extract easily without it. If your machine can't do pre-infusion, you can fake it. Switch the pump on for two seconds, switch it off for six, then pull the shot as normal. Everything else in the recipe stays the same, eighteen grams in, thirty six out.
+"""
+
+[[channel]]
+name = "Extraction Point"
+url = "https://www.youtube.com/@extractionpoint"
+
+[[channel.video]]
+id = "ep-rules-i-ignore"
+title = "Espresso Rules I Ignore"
+published = "2024-05-22"
+description = """
+Twenty five to thirty seconds. One to two. Says who? The rules I stopped following and what I do instead.
+"""
+captions = """
+There are rules in espresso that everyone repeats and almost nobody tests. The biggest one is that a shot has to take twenty five to thirty seconds. I ignore it. Shot time is a result, not a target. I've had light roasts that tasted best at forty seconds and dark roasts that were perfect at eighteen. If you chase the clock you end up changing the grind on a shot that already tasted good. So what do I do instead? I go by taste and by ratio. For light roasts I pull longer, about one to two and a half, so eighteen grams in and forty five out, because they need more water to open up. For dark roasts I stay nearer one to two. Then I taste it. Sour means go finer or pull longer. Bitter means go coarser or pull shorter. The second rule I ignore is preheating the cup for five minutes. Thirty seconds under hot water does exactly the same thing.
+"""
+
+[[channel.video]]
+id = "ep-wdt-overrated"
+title = "WDT Is Overrated (Blind Test)"
+published = "2025-01-14"
+description = """
+Twenty shots, four tasters, nobody knew which was which. Does stirring the grounds actually change the cup?
+"""
+captions = """
+Everyone online will tell you that you have to do WDT, stirring the grounds with needles. So I ran a blind test. Twenty shots of the same coffee, ten with WDT and ten without, and four tasters who didn't know which was which. The result? They could not tell them apart. They picked the WDT shot as the better one about half the time, which is the same as guessing. Here's the catch. I used a good grinder that doesn't clump. So my conclusion is that WDT is overrated. With a good grinder it's unnecessary, the coffee already lands evenly. It only helps with cheap grinders that throw clumps. I repeated a few shots on an old blade grinder and there the stirring did make a difference. So if you own a decent burr grinder, skip it and save yourself ten seconds a shot. If your grinder clumps, do it, or better, put the money towards a better grinder.
+"""
+
+[[channel.video]]
+id = "ep-400-setup"
+title = "The $400 Setup I'd Buy Today"
+published = "2025-10-07"
+description = """
+Four hundred dollars, everything included. The grinder, the machine and where the money goes.
+"""
+captions = """
+If I had four hundred dollars and nothing else, this is the espresso setup I'd buy today. And the first thing to know is that the grinder comes first. The grinder matters more than the machine, always. So nearly half the money goes there. I'd buy the Kilo K8 hand grinder for a hundred and eighty dollars. Yes, you turn a handle for thirty seconds. In return you get burrs that would cost five hundred dollars in an electric grinder. For the machine, buy used. A second hand single boiler machine for about a hundred and fifty dollars, and replace the gasket. That leaves seventy dollars for a scale that reads to a tenth of a gram and for beans. And buy fresh beans, roasted within the last month, from a roaster who prints the date on the bag. Stale beans are the one thing no grinder can fix.
+"""
+
+[[channel.video]]
+id = "ep-milk-steaming"
+title = "Milk Steaming Basics"
+published = "2026-02-17"
+description = """
+Silky milk in three steps: stretch, spin, stop. And the temperature where milk stops tasting sweet.
+"""
+captions = """
+Steaming milk has three steps. Stretch, spin, stop. Stretch means letting in air. Keep the tip of the wand just under the surface for the first three or four seconds, and you should hear a sound like paper tearing. Spin means sinking the tip a little deeper and off centre, so the milk rolls in a whirlpool and the big bubbles fold in. Stop means stopping at the right temperature, which is sixty to sixty five degrees. Above seventy the milk stops tasting sweet and starts to taste cooked. If you don't have a thermometer, hold the side of the jug, and stop when it's too hot to keep your hand there for more than a second. Use cold milk and a cold jug, that gives you more time to get the texture right. Then tap the jug on the counter once and swirl it, and pour straight away before it separates.
+"""

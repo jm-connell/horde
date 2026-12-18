@@ -256,11 +256,12 @@ def test_the_assistant_model_wins_over_the_chat_model(app, monkeypatch):
     assert help_model.assistant_model() == "strong-m"
 
 
-def test_on_openrouters_former_budget_setup_the_assistant_defaults_to_a_stronger_model(
+def test_on_openrouters_preset_models_the_assistant_defaults_to_its_own(
     app, monkeypatch
 ):
-    """Ask on the former budget model miscited videos; an install still on it
-    keeps its background jobs there and Ask on the stronger model."""
+    """The background presets were picked for the jobs that run on every video.
+    Ask, and inventing the library's categories, did best on another cheap
+    model in the evals. A background model someone chose stays theirs for Ask."""
     from app.services.ai import workload
     from app.services.ai.provider import (
         OPENROUTER_ASSISTANT_MODEL,
@@ -269,34 +270,34 @@ def test_on_openrouters_former_budget_setup_the_assistant_defaults_to_a_stronger
         Connection,
     )
 
-    budget, best = OPENROUTER_FORMER_BUDGET_MODEL, OPENROUTER_ASSISTANT_MODEL
-    assert budget == "google/gemini-2.5-flash-lite"
-    # Today's budget default is that stronger model: Ask just follows it.
-    assert OPENROUTER_PRESETS["budget"] == best == "deepseek/deepseek-v4.1-flash"
-    assert help_model.tier(best) == "large"
+    assistant = OPENROUTER_ASSISTANT_MODEL
+    assert assistant == "z-ai/glm-5.3-flash"
+    assert help_model.tier(assistant) == "large"
     monkeypatch.setattr(workload, "ensure_quality_chat_model", lambda: "chat-m")
     monkeypatch.setattr(
         help_model,
         "chat_connection",
         lambda: Connection("https://openrouter.ai/api/v1", "k"),
     )
-    app_settings.save({"ai": {"chat_model": budget}})
-    assert help_model.assistant_model() == best
-    assert help_model.configured_model() == best
+    presets = [*OPENROUTER_PRESETS.values(), OPENROUTER_FORMER_BUDGET_MODEL]
+    for chat in presets:
+        app_settings.save({"ai": {"chat_model": chat}})
+        assert help_model.default_model() == assistant
+        assert help_model.assistant_model() == assistant
+        assert help_model.configured_model() == assistant
     # A chosen Assistant model wins; so does a chat model someone picked.
     app_settings.save({"ai": {"help_model": "anthropic/claude-sonnet-4.5"}})
     assert help_model.assistant_model() == "anthropic/claude-sonnet-4.5"
     app_settings.save({"ai": {"help_model": "", "chat_model": "openai/gpt-5"}})
-    assert help_model.assistant_model() == "chat-m"
-    app_settings.save({"ai": {"chat_model": OPENROUTER_PRESETS["budget"]}})
     assert help_model.default_model() == ""
-    # Another provider's budget model is not OpenRouter's.
+    assert help_model.assistant_model() == "chat-m"
+    # Another provider's model of the same name is not OpenRouter's preset.
     monkeypatch.setattr(
         help_model,
         "chat_connection",
         lambda: Connection("http://localhost:11434/v1", ""),
     )
-    app_settings.save({"ai": {"chat_model": budget}})
+    app_settings.save({"ai": {"chat_model": OPENROUTER_PRESETS["budget"]}})
     assert help_model.assistant_model() == "chat-m"
 
 

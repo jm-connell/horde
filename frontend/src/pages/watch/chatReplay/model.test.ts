@@ -227,6 +227,48 @@ describe("chatPlacement", () => {
       })
     ).toBe("inline");
   });
+
+  it("puts the chat under the video when asked, in standard view and theater", () => {
+    const desktop = { isMobile: false, landscape: false };
+    // Standard view on a wide window: under the video, not the sidebar.
+    expect(
+      chatPlacement({
+        ...desktop,
+        besidePlayer: false,
+        wide: true,
+        below: true,
+      })
+    ).toBe("inline");
+    // Theater: under the video, not beside the picture.
+    expect(
+      chatPlacement({
+        ...desktop,
+        besidePlayer: true,
+        wide: false,
+        below: true,
+      })
+    ).toBe("inline");
+    // Fit window covers the page: still beside the picture.
+    expect(
+      chatPlacement({
+        ...desktop,
+        besidePlayer: true,
+        wide: false,
+        below: true,
+        fitWindow: true,
+      })
+    ).toBe("beside-player");
+    // Phones keep their own places.
+    expect(
+      chatPlacement({
+        isMobile: true,
+        landscape: true,
+        besidePlayer: false,
+        wide: false,
+        below: true,
+      })
+    ).toBe("sideways");
+  });
 });
 
 describe("trimBehind", () => {

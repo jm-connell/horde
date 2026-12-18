@@ -7,7 +7,7 @@
 # always built on the build host (fast, no emulation) even for arm64 images.
 
 # --- Stage 1: build the React frontend ---
-FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS frontend
+FROM --platform=$BUILDPLATFORM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS frontend
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -18,7 +18,7 @@ COPY backend/app/services/ai/help_catalog.json /backend/app/services/ai/help_cat
 RUN npm run build
 
 # --- Stage 2: build the MkDocs wiki ---
-FROM --platform=$BUILDPLATFORM python:3.14.10-slim-bookworm@sha256:e60ad028afdcdd14772a3d46decf0eaf616720f9102aeb4397a2045ff6718c3d AS docs
+FROM --platform=$BUILDPLATFORM python:3.14.11-slim-bookworm@sha256:b295aff0442bf828c71e01c8e6f4eab2076635fd84acc31099132efda6baffb7 AS docs
 WORKDIR /docs
 COPY docs/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
@@ -29,10 +29,10 @@ RUN mkdocs build -d /docs-out --strict
 # --- Deno: the JavaScript runtime yt-dlp needs to find a live stream's 1440p
 # and 2160p formats (docs/adr/0038-live-1440p-and-2160p-need-deno.md). Built
 # for the target platform. ---
-FROM denoland/deno:bin-2.9.8@sha256:b507583d3c68ba69f3ed2ce5969ae5b8b70f43421c781279c7aea06435263543 AS deno
+FROM denoland/deno:bin-2.9.9@sha256:74bca2de49326b26819757c96ba4f88a1dc38e4e63e02793a34891a5f5e704b9 AS deno
 
 # --- Stage 3: python runtime serving API + static build + wiki ---
-FROM python:3.14.10-slim-bookworm@sha256:e60ad028afdcdd14772a3d46decf0eaf616720f9102aeb4397a2045ff6718c3d AS runtime
+FROM python:3.14.11-slim-bookworm@sha256:b295aff0442bf828c71e01c8e6f4eab2076635fd84acc31099132efda6baffb7 AS runtime
 WORKDIR /app
 
 # Which ffmpeg to ship. The build FAILS if the requested flavor cannot be
@@ -104,6 +104,9 @@ COPY --from=deno /deno /opt/deno/deno
 ENV YTDLP_JS_RUNTIME=deno:/opt/deno/deno
 
 COPY backend/app ./app
+# The eval engine, for Settings -> AI -> Model tests (run as a child process;
+# the app never imports it). Its recordings and baselines stay out (.dockerignore).
+COPY backend/evals ./evals
 COPY --from=frontend /build/dist ./static
 COPY --from=docs /docs-out ./static/wiki
 # The Markdown and source "Ask about Horde" answers from (services/ai/help_chat.py);

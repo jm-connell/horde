@@ -1,5 +1,12 @@
 /** Text under a card's picture before a card has been measured (two title lines and a meta line). */
 const TEXT_ESTIMATE_PX = 64;
+/**
+ * How far past the end of the comments the last card may reach, as a share of
+ * its height. Without it a card that misses by a few pixels leaves a hole a
+ * whole card tall in the column; with it the room left over, in the column or
+ * under the comments, is never more than about half a card.
+ */
+const OVERHANG = 0.5;
 
 export interface BesideInput {
   /** From the top of the card list to the bottom of the comments column. */
@@ -17,9 +24,10 @@ export interface BesideInput {
 }
 
 /**
- * How many "More like this" cards fit beside the comments: none reaching past
- * their bottom, as many as the room takes. A card not yet shown is assumed as
- * tall as the tallest shown (or, with none shown, a picture and its text).
+ * How many "More like this" cards fit beside the comments: as many as the room
+ * takes, the last reaching no more than half its height past their bottom. A
+ * card not yet shown is assumed as tall as the tallest shown (or, with none
+ * shown, a picture and its text).
  */
 export function besideCount({
   room,
@@ -33,7 +41,7 @@ export function besideCount({
   let count = shown.length;
   while (
     count > 0 &&
-    shown[count - 1].top + shown[count - 1].height > room + 1
+    shown[count - 1].top + shown[count - 1].height * (1 - OVERHANG) > room + 1
   ) {
     count -= 1;
   }
@@ -44,7 +52,12 @@ export function besideCount({
   const last = shown[shown.length - 1];
   const used = last ? last.top + last.height + gap : 0;
   const more =
-    card > 0 ? Math.max(0, Math.floor((room - used + gap) / (card + gap))) : 0;
+    card > 0
+      ? Math.max(
+          0,
+          Math.floor((room - used + gap + card * OVERHANG) / (card + gap))
+        )
+      : 0;
   const next = Math.min(total, count + more);
   return cap == null ? next : Math.min(next, cap);
 }

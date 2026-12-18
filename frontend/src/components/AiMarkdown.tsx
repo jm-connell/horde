@@ -1,5 +1,25 @@
-import { createElement, Fragment, type ReactNode } from "react";
-import { markdownHref, parseBlocks } from "./aiMarkdownParse";
+import {
+  createElement,
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
+import {
+  blockParts,
+  fadeNode,
+  fadeText,
+  partFade,
+  recordShown,
+  SETTLE_MS,
+  settleShown,
+  type Shown,
+  STREAM_FADE,
+} from "./aiMarkdownFade";
+import { type Block, markdownHref, parseBlocks } from "./aiMarkdownParse";
 
 /**
  * Lightweight, safe markdown for AI summary/chat text.
@@ -18,8 +38,14 @@ export interface InlineRenderers {
   cite?: (n: number, key: string) => ReactNode;
 }
 
-function parseInline(text: string, render: InlineRenderers = {}): ReactNode[] {
+/** `starts`: where newly arrived text begins in `text` (it fades in). */
+function parseInline(
+  text: string,
+  render: InlineRenderers = {},
+  starts: readonly number[] = []
+): ReactNode[] {
   const out: ReactNode[] = [];
+  const leaf = (str: string, offset: number) => fadeText(str, offset, starts);
   // Tokens, then links, then ** / __ / ` before single * / _.
   const re =
     /(\[\[(?:(?!\]\])[^\n]){1,1000}\]\]|\[[^\]\n]+\]\([^)\s]+\)|\[\d{1,3}\]|\*\*[^*\n]+?\*\*|__[^_\n]+?__|`[^`\n]+?`|\*[^*\n]+?\*|_[^_\n]+?_)/g;
@@ -28,39 +54,45 @@ function parseInline(text: string, render: InlineRenderers = {}): ReactNode[] {
   let key = 0;
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) {
-      out.push(text.slice(last, m.index));
+      out.push(...leaf(text.slice(last, m.index), last));
     }
     const token = m[0];
+    const at = m.index;
+    const atom = (node: ReactNode) =>
+      fadeNode(node, at, at + token.length, starts);
     const link = /^\[([^\]\n]+)\]\(([^)\s]+)\)$/.exec(token);
     const custom = link
       ? render.link?.(link[2], link[1], `l-${key++}`)
       : undefined;
     const cite = /^\[(\d{1,3})\]$/.exec(token);
     if (token.startsWith("[[")) {
-      out.push(render.token ? render.token(token, `t-${key++}`) : token);
+      out.push(atom(render.token ? render.token(token, `t-${key++}`) : token));
     } else if (cite) {
       out.push(
-        render.cite ? render.cite(Number(cite[1]), `c-${key++}`) : token
+        atom(render.cite ? render.cite(Number(cite[1]), `c-${key++}`) : token)
       );
     } else if (custom) {
-      out.push(custom);
+      out.push(atom(custom));
     } else if (link) {
       const href = markdownHref(link[2]);
-      out.push(
-        href
-          ? createElement(
-              "a",
-              {
-                key: `a-${key++}`,
-                href,
-                target: "_blank",
-                rel: "noreferrer",
-                className: "text-accent underline underline-offset-2",
-              },
-              link[1]
-            )
-          : link[1]
-      );
+      const label = leaf(link[1], at + 1);
+      if (href) {
+        out.push(
+          createElement(
+            "a",
+            {
+              key: `a-${key++}`,
+              href,
+              target: "_blank",
+              rel: "noreferrer",
+              className: "text-accent underline underline-offset-2",
+            },
+            label
+          )
+        );
+      } else {
+        out.push(...label);
+      }
     } else if (
       (token.startsWith("**") && token.endsWith("**")) ||
       (token.startsWith("__") && token.endsWith("__"))
@@ -69,7 +101,7 @@ function parseInline(text: string, render: InlineRenderers = {}): ReactNode[] {
         createElement(
           "strong",
           { key: `b-${key++}`, className: "font-semibold text-gray-200" },
-          token.slice(2, -2)
+          leaf(token.slice(2, -2), at + 2)
         )
       );
     } else if (token.startsWith("`") && token.endsWith("`")) {
@@ -81,7 +113,7 @@ function parseInline(text: string, render: InlineRenderers = {}): ReactNode[] {
             className:
               "rounded-sm bg-ink-950/80 px-1 py-0.5 font-mono text-[0.85em] text-gray-300",
           },
-          token.slice(1, -1)
+          leaf(token.slice(1, -1), at + 1)
         )
       );
     } else if (
@@ -92,16 +124,16 @@ function parseInline(text: string, render: InlineRenderers = {}): ReactNode[] {
         createElement(
           "em",
           { key: `i-${key++}`, className: "italic text-gray-300" },
-          token.slice(1, -1)
+          leaf(token.slice(1, -1), at + 1)
         )
       );
     } else {
-      out.push(token);
+      out.push(...leaf(token, at));
     }
     last = m.index + token.length;
   }
   if (last < text.length) {
-    out.push(text.slice(last));
+    out.push(...leaf(text.slice(last), last));
   }
   return out.length ? out : [text];
 }
@@ -112,6 +144,34 @@ interface Props {
   wrapClassName?: string;
   children?: ReactNode;
   render?: InlineRenderers;
+  /**
+   * The text is still arriving (a chat reply): what arrives fades in. Stays
+   * on once set, because the last burst lands with the end of the stream.
+   */
+  streaming?: boolean;
+}
+
+/** What a streaming reply showed before this render; null when it does not fade. */
+function useStreamFade(blocks: Block[], streaming: boolean): Shown | null {
+  const [fading, setFading] = useState(streaming);
+  if (streaming && !fading) setFading(true);
+  const shown = useRef<Shown>(new Map());
+  const [, settled] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!fading) return;
+    shown.current = recordShown(
+      shown.current,
+      blockParts(blocks),
+      performance.now()
+    );
+    // Nothing new for a while: every fade is over, drop the markup.
+    const timer = window.setTimeout(() => {
+      shown.current = settleShown(shown.current);
+      settled();
+    }, SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [fading, blocks]);
+  return fading ? shown.current : null;
 }
 
 export default function AiMarkdown({
@@ -120,41 +180,59 @@ export default function AiMarkdown({
   wrapClassName,
   children,
   render,
+  streaming = false,
 }: Props) {
   const body = (text || "").trim();
+  const blocks = useMemo(() => (body ? parseBlocks(body) : []), [body]);
+  const shown = useStreamFade(blocks, streaming);
   if (!body && !children) return null;
 
-  const blocks = body ? parseBlocks(body) : [];
+  /** A block or list item: its classes, and where its new text starts. */
+  const part = (key: string, partText: string, classes: string) => {
+    const fade = shown
+      ? partFade(shown, key, partText)
+      : { element: false, starts: [] };
+    return {
+      className: fade.element ? `${classes} ${STREAM_FADE}` : classes,
+      starts: fade.starts,
+    };
+  };
 
   return (
     <div className={wrapClassName || undefined}>
       {blocks.length > 0 && (
         <div className={className}>
           {blocks.map((block, i) => {
+            const key = `${block.kind}-${i}`;
             if (block.kind === "p") {
+              const look = part(key, block.text, "leading-relaxed");
               return (
-                <p key={`p-${i}`} className="leading-relaxed">
-                  {parseInline(block.text, render)}
+                <p key={key} className={look.className}>
+                  {parseInline(block.text, render, look.starts)}
                 </p>
               );
             }
             if (block.kind === "h") {
+              const look = part(
+                key,
+                block.text,
+                "font-semibold leading-relaxed text-gray-200"
+              );
               return (
-                <p
-                  key={`h-${i}`}
-                  className="font-semibold leading-relaxed text-gray-200"
-                >
-                  {parseInline(block.text, render)}
+                <p key={key} className={look.className}>
+                  {parseInline(block.text, render, look.starts)}
                 </p>
               );
             }
             if (block.kind === "code") {
+              const look = part(
+                key,
+                block.text,
+                "horde-scrollbar overflow-x-auto rounded-md bg-ink-950/80 px-3 py-2 font-mono text-[0.85em] leading-snug text-gray-300"
+              );
               return (
-                <pre
-                  key={`code-${i}`}
-                  className="horde-scrollbar overflow-x-auto rounded-md bg-ink-950/80 px-3 py-2 font-mono text-[0.85em] leading-snug text-gray-300"
-                >
-                  <code>{block.text}</code>
+                <pre key={key} className={look.className}>
+                  <code>{fadeText(block.text, 0, look.starts)}</code>
                 </pre>
               );
             }
@@ -162,19 +240,20 @@ export default function AiMarkdown({
             return createElement(
               Tag,
               {
-                key: `${block.kind}-${i}`,
+                key,
                 className:
                   block.kind === "ol"
                     ? "list-decimal space-y-1.5 pl-5 leading-relaxed marker:text-muted"
                     : "list-disc space-y-1.5 pl-5 leading-relaxed marker:text-muted",
               },
-              block.items.map((item, j) =>
-                createElement(
+              block.items.map((item, j) => {
+                const look = part(`${key}-${j}`, item, "pl-0.5");
+                return createElement(
                   "li",
-                  { key: j, className: "pl-0.5" },
-                  parseInline(item, render)
-                )
-              )
+                  { key: j, className: look.className },
+                  parseInline(item, render, look.starts)
+                );
+              })
             );
           })}
         </div>

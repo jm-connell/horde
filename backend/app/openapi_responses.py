@@ -38,6 +38,7 @@ FILE_DOWNLOAD = media_response(
     "video/*", "audio/*", description="Media file as an attachment"
 )
 SUBTITLES = media_response("text/vtt", description="WebVTT subtitles")
+ZIP_ARCHIVE = media_response("application/zip", description="Zip archive")
 DASH_MANIFEST = media_response("application/dash+xml", description="DASH manifest")
 FONT_FILE = media_response("font/*", "application/octet-stream", description="Font")
 BACKGROUND_FILE = media_response("image/*", "video/webm", description="Background")

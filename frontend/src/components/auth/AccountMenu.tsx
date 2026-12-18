@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import UserAvatar from "./UserAvatar";
+import LiquidGlass from "../LiquidGlass";
 
 const ITEM =
   "block w-full rounded-lg px-3 py-2 text-left text-sm text-gray-300 hover:bg-ink-800 hover:text-gray-100";
@@ -103,8 +104,9 @@ export default function AccountMenu({
               id={menuId}
               role="menu"
               aria-label="Account"
-              className="ui-panel ui-menu absolute right-0 top-full z-50 mt-1 w-48 rounded-xl bg-ink-900 p-1 shadow-xl ring-1 ring-ink-600"
+              className="ui-panel ui-menu ui-glass-host absolute right-0 top-full z-50 mt-1 w-48 rounded-xl bg-ink-900 p-1 shadow-xl ring-1 ring-ink-600"
             >
+              <LiquidGlass legible />
               {items}
             </div>
           )}

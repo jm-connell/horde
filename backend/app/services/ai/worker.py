@@ -19,6 +19,7 @@ from ...models import (
     UserVideoState,
     Video,
     VideoAiMeta,
+    VideoStatus,
     as_utc,
     utcnow,
 )
@@ -960,6 +961,16 @@ def _next_job(session: Session, *, llm_ok: bool, embed_ok: bool) -> AiJob | None
             .where(AiJob.status == AiJobStatus.queued)
             .where(kinds if background else ~kinds)
             .where((col(AiJob.run_after).is_(None)) | (col(AiJob.run_after) <= now))
+            # A restored video whose file is not back yet waits: the job would
+            # redo its summary and tags without its captions.
+            .where(
+                col(AiJob.video_id).is_(None)
+                | col(AiJob.video_id).not_in(
+                    select(col(Video.id)).where(
+                        col(Video.status) == VideoStatus.missing
+                    )
+                )
+            )
             .order_by(col(AiJob.created_at).asc())
             .limit(32)
         ).all()

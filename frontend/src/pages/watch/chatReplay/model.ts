@@ -148,8 +148,13 @@ export function chatPlacement(o: {
   /** Theater or fit window with room beside the picture. */
   besidePlayer: boolean;
   wide: boolean;
+  /** The viewer wants it under the video (standard view and theater). */
+  below?: boolean;
+  /** Fit window covers the page, so the chat stays beside the picture. */
+  fitWindow?: boolean;
 }): ChatPlacement {
   if (o.isMobile) return o.landscape ? "sideways" : "inline";
-  if (o.besidePlayer) return "beside-player";
+  if (o.besidePlayer && (!o.below || o.fitWindow)) return "beside-player";
+  if (o.below) return "inline";
   return o.wide ? "sidebar" : "inline";
 }

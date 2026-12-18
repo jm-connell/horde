@@ -7,7 +7,7 @@ Optional AI turns Horde from a downloader into a smarter archive: semantic searc
 AI features need **providers ready**:
 
 - **Embeddings** — the provider's embedding model, or a second server's (for library embeddings, related, catalog embeds, categories)
-- **Chat / LLM** — the **Background model** (summaries, chapters, enrich tags, category invention, duplicate confirmation) and the **Assistant model** (Ask)
+- **Chat / LLM** — the **Background model** (summaries, chapters, enrich tags, duplicate confirmation) and the **Assistant model** (Ask, AI category invention)
 
 Configure under [Settings → AI](../settings/ai.md) and follow [AI setup](../ops/ai-setup.md). Until embed/chat models are present and healthy, Library stays on a single home tab (no Recommended), hybrid search degrades to keyword-only, and LLM actions stay unavailable.
 
@@ -29,6 +29,7 @@ Configure under [Settings → AI](../settings/ai.md) and follow [AI setup](../op
 | **Enrich tags** | Suggest / apply topical tags | Chat LLM |
 | **Recommended tab** | Better ranking (by content); your own category chips, named by the chat model | Embed ready; the chips also need a chat LLM |
 | **Duplicate confirmation** | Score heuristic duplicate groups on Import | Chat (+ optional embed similarity) |
+| **[Compare models](../settings/ai.md#compare-models-panetests)** | Compares up to four models per setting on a sample of your own videos and says which to use, with cost, time and every answer side by side in the full report (admin) | Chat LLM; the embedding connection for search |
 
 ## Summaries
 
@@ -87,7 +88,7 @@ Describe a change to how Horde looks ("rounder video cards", "a frosted top bar"
 
 ### Which model it uses
 
-The assistant uses the background model unless the administrator sets an **Assistant model** under [Settings → AI → Models](../settings/ai.md#models), which lets it use a stronger model without making summaries and tags cost more. On OpenRouter the Budget background model is `deepseek/deepseek-v4.1-flash`, so Ask uses it too; an install still on the former Budget model (`google/gemini-2.5-flash-lite`) also gets it for Ask until you choose another. It knows roughly how capable its model is: on a small local model (3B or so) links, settings and how-to answers work, but it will say its CSS may be rough and suggest something better, such as `google/gemini-2.5-flash` on OpenRouter or a 14B local model.
+The assistant uses the background model unless the administrator sets an **Assistant model** under [Settings → AI → Models](../settings/ai.md#models), which lets it use a stronger model without making summaries and tags cost more. On OpenRouter, while the background model is one of the presets (or the former Budget model, `google/gemini-2.5-flash-lite`), Ask uses `z-ai/glm-5.3-flash` instead: it was the best cheap model at Ask in the [AI evals](../development/ai-evals.md), for what Budget costs there. A background model you picked yourself is used for Ask too. How the models compare, with their costs: [Choosing models](../settings/ai.md#choosing-models). To compare them on your own videos, with your provider, before switching: [Compare models](../settings/ai.md#compare-models-panetests). It knows roughly how capable its model is: on a small local model (3B or so) links, settings and how-to answers work, but it will say its CSS may be rough and suggest something better, such as `google/gemini-2.5-flash` on OpenRouter or a 14B local model.
 
 ## Streamed videos
 
@@ -109,7 +110,7 @@ The home page's **Recommended** tab works with AI off: it then ranks by what you
 
 **Categories on Recommended** are your own: the subjects among your recent watches (found by embedding; what you watched once on something else is in none), each account its own. They show as chips above Recommended; see [Library](library.md). An interest becomes a category when the background model has named it, which happens in the background for whoever uses Recommended, also with looking on YouTube off and for accounts without the **Use AI** permission (it is one small request every few hours). Without embeddings or without a chat model there are none, and a new install has none until Horde holds a few dozen embedded videos to compare with.
 
-**AI categories** (Settings → AI → Jobs → Refresh categories) are separate and site-wide: the background model invents them from a sample of the library. They now only tag the suggested channels on Recommended ("what is this channel about") and are listed in Settings → AI. Match strictness is tunable (`category_min_score`). How the scores work: [AI pipeline](../architecture/ai-pipeline.md#recommendations).
+**AI categories** (Settings → AI → Jobs → Refresh categories) are separate and site-wide: the Assistant model invents them from a sample of the library (one request per refresh that must keep to its format, which the cheap per-video models do worst). They now only tag the suggested channels on Recommended ("what is this channel about") and are listed in Settings → AI. Match strictness is tunable (`category_min_score`). How the scores work: [AI pipeline](../architecture/ai-pipeline.md#recommendations).
 
 ## Duplicate confirmation
 

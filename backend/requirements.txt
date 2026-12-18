@@ -1,10 +1,10 @@
 # Direct dependencies. The fully pinned, hash-checked set that CI and the
 # Docker image install is backend/requirements.lock — regenerate it after
 # editing this file (see docs/development/dependencies.md).
-fastapi==0.165.2
-uvicorn[standard]==0.55.0
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
 sqlmodel>=0.0.50,<0.1
-yt-dlp==2026.12.6
+yt-dlp==2026.12.12
 # The challenge-solver scripts yt-dlp runs in YTDLP_JS_RUNTIME (live 1440p/2160p).
 # Keep at the version yt-dlp's "default" extra pins for the yt-dlp above.
 yt-dlp-ejs==0.9.0
@@ -17,3 +17,5 @@ Pillow>=13.0.0,<14
 alembic>=1.20.1,<2
 numpy>=2.5.5,<3
 segno>=1.6.6,<2
+# AES-GCM for backups made with a passphrase (services/backup/crypto.py).
+cryptography>=51.0.1,<52

@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, queuedJobId, streamQueueEvents, test } from "./fixtures";
 
 test("download form previews a link and switches destination", async ({
   page,
@@ -72,6 +72,71 @@ test("queue shows active, failed, and finished jobs and can pause", async ({
   await expect(page.getByText("Bot check", { exact: true })).toBeVisible();
   await expect(page.getByText("Finished kiln tour")).toBeVisible();
   await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
+});
+
+test("a light moves along the bar while a download runs", async ({ page }) => {
+  const id = await queuedJobId(page);
+  let frames: object[] = [];
+  await streamQueueEvents(page, () => frames);
+  await page.goto("/download");
+  const sheen = page.locator("[data-horde='download-sheen']");
+  await expect(page.getByText("Queued night drive")).toBeVisible();
+  // Queued (or paused): nothing runs, nothing moves.
+  await expect(sheen).toHaveCount(0);
+
+  frames = [
+    {
+      job_id: id,
+      status: "downloading",
+      progress: 40,
+      downloaded_bytes: 400,
+      total_bytes: 1000,
+    },
+  ];
+  await expect(page.getByText("40%", { exact: true })).toBeVisible();
+  await expect(sheen).toHaveCount(1);
+
+  // Merging reports no percentage: the light runs along the empty track.
+  frames = [
+    { job_id: id, status: "processing", stage: "merging", progress: 0 },
+  ];
+  await expect(page.getByText("Merging…", { exact: true })).toBeVisible();
+  await expect(sheen).toHaveCount(1);
+});
+
+test("the Download link rings the progress of running downloads", async ({
+  page,
+}) => {
+  const id = await queuedJobId(page);
+  let frames: object[] = [];
+  await streamQueueEvents(page, () => frames);
+  await page.goto("/history");
+  const link = page
+    .locator("header[data-horde='nav']")
+    .getByRole("link", { name: /^Download/ });
+  const ring = link.locator("[data-current-value]");
+  // Only queued: the count, but nothing is running yet.
+  await expect(link).toContainText("1");
+  await expect(ring).toHaveCount(0);
+
+  frames = [
+    {
+      job_id: id,
+      status: "downloading",
+      progress: 40,
+      downloaded_bytes: 400,
+      total_bytes: 1000,
+    },
+  ];
+  await expect(ring).toHaveAttribute("data-current-value", "40");
+
+  // The ring goes with the count when the count is turned off.
+  await page.goto("/settings?tab=library");
+  await page
+    .getByRole("switch", { name: /Show active download count/ })
+    .click();
+  await expect(ring).toHaveCount(0);
+  await expect(link).not.toContainText("1");
 });
 
 test("a download waiting for disk space says why, with a link to the limit", async ({

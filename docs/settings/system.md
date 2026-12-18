@@ -38,7 +38,7 @@ Health snapshot from `GET /api/health`:
 
 | Row | Source |
 |-----|--------|
-| Horde | `horde_version` (+ update available / up to date when the update check succeeds) |
+| Horde | The release it runs (`horde_version`, for example `v1.5.1`; a `main` follower shows commits past it, `v1.5.1-3-gabc1234`; a build from source without a release tag shows its short commit). Hover for the full commit. Plus update available / up to date when the update check succeeds |
 | yt-dlp | `yt_dlp_version` |
 | PO token provider | Connected / version, or error detail |
 | AI provider | Disabled / Not set up / Connected (with the kind: OpenRouter, Ollama, OpenAI-compatible) / Not reachable — shows `ai.last_error` when not reachable |
@@ -48,7 +48,7 @@ Health snapshot from `GET /api/health`:
 | Active downloads | Count + **paused** when the download queue is paused, and the reason while downloads wait for disk space |
 | AI queue | Depth (+ running / failed counts, blocked reason) from `workers` |
 | Video list queue | Depth (+ listing) from `workers` |
-| Last extract failure | Kind, the video or channel it targeted (a link, with the video's title and channel under it when Horde knows them) and the message, from `youtube.last_extract_failure` (when set). For a rate limit the message is replaced by a countdown to when Horde's paused YouTube work (comments, chat replay, captions, Recommended, live checks) resumes, then "Retrying now"; with nothing paused it says how long ago it happened. A bot check or PO token failure keeps its message and adds the countdown. Members see the kind and the countdown, not the video |
+| Last extract failure | Kind, the video or channel it targeted (a link, with the video's title and channel under it when Horde knows them) and the message, from `youtube.last_extract_failure` (when set). It is the last failure that says something about Horde reaching YouTube: a video's own state (a premiere or live stream not started yet, a removed or geo-blocked video, a members-only one) is not kept here, only logged at DEBUG; every failure that is kept is logged at INFO with the task that hit it (`YouTube lookup failed in feed-enrich (bot): ...`), so the server log says which job it was. Beside the kind, how long ago it happened ("12m ago", kept up to date while the page is open). For a rate limit the message is replaced by a countdown to when Horde's paused YouTube work (comments, chat replay, captions, Recommended, live checks) resumes, then "Retrying now". A bot check or PO token failure keeps its message and adds the countdown; other failures have no set retry, so they show no countdown. Members see the kind and the countdown, not the video |
 | Disk free | Free / total bytes on the media volume |
 
 See [Troubleshooting](../ops/troubleshooting.md) for `error_kind` values and restart recovery.
@@ -65,13 +65,12 @@ Library footprint: total bytes used by videos, their H.264 copies, thumbnails an
 
 ## Backup
 
-Guidance for host volumes (not an in-app dump):
+Administrators only. Details: [Backup & restore](../ops/backup-restore.md).
 
-- Back up **DATA** (`horde.db`, settings, caches) and **DOWNLOADS** (media) together
-- Prefer stopping Horde briefly or a ZFS/TrueNAS snapshot of both mounts
-- Thumbnails, sprites, and embeddings are regenerable after restore
-
-Deep link from Settings: `/wiki/ops/backup-restore/` when the wiki is bundled. Full checklist: [Backup & restore](../ops/backup-restore.md).
+- **Create backup…** downloads one `.zip` with the accounts, settings, playlists, subscriptions, watch history, notes, tags and the list of videos. Choose **No videos**, **Only videos that can't be downloaded again** or **All videos** (each with its estimated size; all videos makes the backup about as large as the library), and optionally **Protect with a passphrase**.
+- **Automatic backups** writes a backup to a folder on a schedule: on or off, the folder, daily or weekly, the hour, how many to keep, the videos and an optional passphrase. It shows the last result, and **Back up now** runs one at once. The defaults come from `HORDE_BACKUP_ENABLED` / `HORDE_BACKUP_HOUR` / `HORDE_BACKUP_KEEP` until the section is saved.
+- **Restore** replaces everything on this Horde with a backup: upload one, or look for backups in a folder the server can see. Horde checks it and shows a preview; type `RESTORE` to confirm, and Horde restarts with the backup's data.
+- **Last restore**, after a restore: the videos that aren't back on disk and why, with **Queue all**, **Retry failed**, **Show in library** and **Remove from library…**, and the progress of video files being copied back from the backup.
 
 ## Resources
 

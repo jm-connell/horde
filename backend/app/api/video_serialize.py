@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from sqlmodel import Session, col, select
 
 from ..context import get_paths
+from ..errors import CodedHTTPException
 from ..models import (
     AiJob,
     AiJobKind,
@@ -20,6 +21,7 @@ from ..models import (
     UserVideoState,
     Video,
     VideoAiMeta,
+    VideoStatus,
     as_utc,
     require_id,
 )
@@ -348,6 +350,10 @@ def _to_read(
 
 
 def resolve_media(video: Video) -> Path:
+    if video.status == VideoStatus.missing:
+        raise CodedHTTPException(
+            404, "This video's file isn't on this server", "video_file_missing"
+        )
     path = (get_paths().downloads / video.file_path).resolve()
     # Guard against path traversal escaping the downloads root.
     if get_paths().downloads not in path.parents and path != get_paths().downloads:

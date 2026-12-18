@@ -56,7 +56,11 @@ declare module "shaka-player/dist/shaka-player.dash.js" {
   export interface ShakaPlayer {
     attach(element: HTMLMediaElement): Promise<void>;
     /** `startTime`: where playback begins, in seconds (the start when omitted). */
-    load(manifestUri: string, startTime?: number): Promise<void>;
+    load(
+      manifestUri: string,
+      startTime?: number,
+      mimeType?: string
+    ): Promise<void>;
     destroy(): Promise<void>;
     unload?(initializeMediaSource?: boolean): Promise<void>;
     configure(config: Record<string, unknown>): void;

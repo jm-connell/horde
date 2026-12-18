@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import ThemedSelect from "../../components/ThemedSelect";
-import type { StreamQuality } from "../../hooks/useSettings";
+import type { ChatPosition, StreamQuality } from "../../hooks/useSettings";
 import {
+  CHAT_POSITION_OPTIONS,
   INPUT_COMPACT,
   SPEED_STEPS,
   STREAM_QUALITY_OPTIONS,
@@ -46,7 +47,12 @@ export default function PlaybackTab() {
             "related videos",
             "live chat",
             "chat replay",
-            "autoplay"
+            "chat position",
+            "autoplay",
+            "ambient light",
+            "theater",
+            "glow",
+            "ambilight"
           )
         }
       >
@@ -95,6 +101,26 @@ export default function PlaybackTab() {
             }
           />
           <SettingRow
+            anchor="chat-position"
+            title="Live chat position"
+            description="Beside the video or under it, in standard view and theater. Fit window keeps it beside the picture; on a phone it stays under the video."
+            hidden={
+              !!q &&
+              !match("live chat", "chat position", "under the video", "beside")
+            }
+            control={
+              <ThemedSelect
+                aria-label="Live chat position"
+                value={settings.chatPosition}
+                options={CHAT_POSITION_OPTIONS}
+                onChange={(value) =>
+                  update({ chatPosition: value as ChatPosition })
+                }
+                className="w-full min-w-40 max-w-56"
+              />
+            }
+          />
+          <SettingRow
             title="Autoplay related"
             description="When a video ends and the queue is empty, count down and play the next part of a series, or else a related video. Also available in the player controls."
             hidden={!!q && !match("autoplay related")}
@@ -104,6 +130,24 @@ export default function PlaybackTab() {
                 onChange={() =>
                   update({
                     autoplayRelated: !settings.autoplayRelated,
+                  })
+                }
+              />
+            }
+          />
+          <SettingRow
+            anchor="ambient-light"
+            title="Ambient light"
+            description="In theater mode, the page around the player glows faintly with the colors of the picture. Not on phones, light themes or with reduced transparency."
+            hidden={
+              !!q && !match("ambient light", "theater", "glow", "ambilight")
+            }
+            control={
+              <Toggle
+                checked={settings.ambientLight}
+                onChange={() =>
+                  update({
+                    ambientLight: !settings.ambientLight,
                   })
                 }
               />

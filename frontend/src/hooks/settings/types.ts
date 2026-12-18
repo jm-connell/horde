@@ -69,7 +69,7 @@ export type BackgroundEffect =
 
 export type FlowingGradientPreset = "theme" | "rgb" | "cool" | "warm" | "mono";
 
-export type HoverMotion = "off" | "subtle" | "lift" | "glow";
+export type HoverMotion = "off" | "subtle" | "lift" | "glow" | "spotlight";
 export type NavIndicator =
   "none" | "liquid" | "underline" | "fade" | "dot" | "focus";
 /** Extra per-background slider values, keyed by effect then slider. */
@@ -116,6 +116,9 @@ export interface CustomThemePreset {
 }
 
 export type StreamQuality = "auto" | "2160" | "1440" | "1080" | "720" | "480";
+
+/** Live chat beside the video, or under it. */
+export type ChatPosition = "beside" | "below";
 
 /**
  * Playback-compatibility mode (persisted as `download_video_codec`):
@@ -172,6 +175,8 @@ export interface Settings {
   translucentPanelTintStrength: number;
   /** Raise opacity on panels marked .ui-panel-legible / .ui-menu. */
   translucentPanelLegibility: boolean;
+  /** Floating bars, menus, toasts and dialogs as liquid glass. */
+  liquidGlass: boolean;
   loadingStyle: LoadingStyle;
   /**
    * Interface size: the rem root (documentElement font-size), so text,
@@ -251,12 +256,20 @@ export interface Settings {
   showRelatedVideos: boolean;
   /** Live chat replay beside past livestreams (Hide turns it off). */
   showChatReplay: boolean;
+  /** Where the live chat sits in standard view and theater (fit window and
+   * phones keep their own place for it). */
+  chatPosition: ChatPosition;
   /**
    * When true, show an up-next countdown after a video ends (the queue still
    * advances immediately): the channel's next upload when it clearly continues
    * the series, even if it is not downloaded, otherwise a related video.
    */
   autoplayRelated: boolean;
+  /**
+   * Theater mode lights the page around the player with the picture's own
+   * colors (a blurred, faint, slowly updated copy of the frame behind it).
+   */
+  ambientLight: boolean;
   /** Single-character player shortcuts (WCAG 2.1.4: must be switchable off). */
   playerShortcuts: boolean;
   /** Rebound shortcuts; actions not listed keep their default keys. */

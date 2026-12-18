@@ -6,13 +6,16 @@ import {
   Field,
   FormError,
 } from "../components/auth/AuthForm";
+import { button } from "../components/buttons";
 import { clearLocalSettings } from "../hooks/useSettings";
 import { deviceAccounts } from "../offline/accounts";
+import RestorePanel from "./settings/system/RestorePanel";
 
 /**
  * First visit: nobody can sign in yet, so the visitor creates the administrator.
  * On a brand-new install this is step 1 of the setup wizard; on an install that
  * predates accounts it stands alone and the existing watch history moves here.
+ * Someone moving from another Horde restores a backup here instead.
  */
 export default function CreateAdminPage({
   wizard,
@@ -26,6 +29,7 @@ export default function CreateAdminPage({
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,6 +52,25 @@ export default function CreateAdminPage({
       );
     }
   };
+
+  if (restoring) {
+    return (
+      <AuthCard title="Restore from a backup">
+        <p className="mb-5 text-sm text-gray-400">
+          The accounts, settings, playlists and history come back from the
+          backup. Its videos can be downloaded again afterwards.
+        </p>
+        <RestorePanel firstRun />
+        <button
+          type="button"
+          className={`${button("quiet", "sm")} mt-5`}
+          onClick={() => setRestoring(false)}
+        >
+          Create a new account instead
+        </button>
+      </AuthCard>
+    );
+  }
 
   return (
     <AuthCard
@@ -87,6 +110,13 @@ export default function CreateAdminPage({
           {busy ? "Creating…" : "Create account"}
         </button>
       </form>
+      <button
+        type="button"
+        className={`${button("quiet", "sm")} mt-4 w-full`}
+        onClick={() => setRestoring(true)}
+      >
+        Moving from another Horde? Restore from a backup
+      </button>
     </AuthCard>
   );
 }

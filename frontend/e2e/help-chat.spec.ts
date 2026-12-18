@@ -37,6 +37,31 @@ test("the footer links to the docs and the GitHub issue tracker", async ({
   ).toHaveAttribute("href", "https://github.com/jm-connell/horde");
 });
 
+test("the footer names the release, linking to its notes", async ({ page }) => {
+  let version = "v1.5.1";
+  await page.route("**/api/health", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({
+      response,
+      json: { ...body, horde_version: version },
+    });
+  });
+  await page.goto("/");
+  const footer = page.locator('[data-horde="footer"]');
+  await expect(
+    footer.getByRole("link", { name: "Horde v1.5.1" })
+  ).toHaveAttribute(
+    "href",
+    "https://github.com/jm-connell/horde/releases/tag/v1.5.1"
+  );
+  // A build without a release shows its commit, with nothing to link to.
+  version = "2734281";
+  await page.reload();
+  await expect(footer.getByText("Horde 2734281")).toBeVisible();
+  await expect(footer.getByRole("link", { name: /^Horde / })).toHaveCount(0);
+});
+
 test("Ask opens in the corner, follows the user and moves", async ({
   page,
 }) => {
@@ -607,6 +632,114 @@ test("watching with the chat docked shows the player as theater", async ({
   await expect(panel).not.toHaveAttribute("data-docked", "true");
   await reveal();
   await expect(theater).not.toHaveClass(active);
+});
+
+/** The Ask reply the page is reading, fed one event at a time by the test. */
+interface AskStream {
+  send: (event: object) => void;
+  end: () => void;
+}
+
+test("a streaming reply fades in only the text that just arrived", async ({
+  page,
+}) => {
+  // page.route answers in one piece; this reply arrives when the test says.
+  await page.addInitScript(() => {
+    const realFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!/\/api\/ask\/chat$/.test(url)) return realFetch(input, init);
+      const encoder = new TextEncoder();
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          const stream: AskStream = {
+            send: (event) =>
+              controller.enqueue(
+                encoder.encode(`data: ${JSON.stringify(event)}\n\n`)
+              ),
+            end: () => controller.close(),
+          };
+          (window as unknown as { askStream: AskStream }).askStream = stream;
+        },
+      });
+      return Promise.resolve(
+        new Response(body, { headers: { "Content-Type": "text/event-stream" } })
+      );
+    };
+  });
+  /**
+   * Send one event; once `shows` is on screen, what is fading right then
+   * (the text of each element with the fade, and its animation).
+   */
+  const arrive = (event: object, shows: string) =>
+    page.evaluate(
+      ([event, shows]) =>
+        new Promise<{ text: string; animation: string }[]>((resolve) => {
+          const panel = document.querySelector('[data-horde="help-chat"]')!;
+          const observer = new MutationObserver(() => {
+            if (!panel.textContent?.includes(shows)) return;
+            observer.disconnect();
+            resolve(
+              [...panel.querySelectorAll(".ai-stream-in")].map((el) => ({
+                text: el.textContent ?? "",
+                animation: getComputedStyle(el).animationName,
+              }))
+            );
+          });
+          observer.observe(panel, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+          });
+          (window as unknown as { askStream: AskStream }).askStream.send(event);
+        }),
+      [event, shows] as const
+    );
+  const fading = page.locator('[data-horde="help-chat"] .ai-stream-in');
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await ask(page, "How do I change the theme?");
+  await page.waitForFunction(() => "askStream" in window);
+
+  // The first words: their paragraph fades in as it appears.
+  const first = "Open **Settings → Appearance**";
+  expect(
+    await arrive({ type: "token", text: first }, "Settings → Appearance")
+  ).toEqual([
+    { text: "Open Settings → Appearance", animation: "page-fade-in" },
+  ]);
+  await expect(fading).toHaveCount(0);
+
+  // More of the same paragraph: only the new words fade, not the paragraph.
+  const more = " and pick a theme:";
+  expect(await arrive({ type: "token", text: more }, "pick a theme")).toEqual([
+    { text: " and pick a theme:", animation: "page-fade-in" },
+  ]);
+  await expect(fading).toHaveCount(0);
+
+  // A list: each new item fades; under reduced motion it simply appears.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const list = "\n\n- Dark\n- Light";
+  expect(await arrive({ type: "token", text: list }, "Light")).toEqual([
+    { text: "Dark", animation: "none" },
+    { text: "Light", animation: "none" },
+  ]);
+  await page.evaluate(
+    (content) => {
+      const stream = (window as unknown as { askStream: AskStream }).askStream;
+      stream.send({
+        type: "done",
+        message: { id: null, role: "assistant", content },
+      });
+      stream.end();
+    },
+    first + more + list
+  );
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Light" })
+  ).toBeVisible();
+  await expect(fading).toHaveCount(0);
 });
 
 test("under reduced motion the chat docks without gliding", async ({

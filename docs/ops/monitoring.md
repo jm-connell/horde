@@ -4,7 +4,7 @@ Horde has three probe endpoints, a stats summary for dashboards and a Prometheus
 
 | Endpoint | Answers | Use it for |
 |----------|---------|-----------|
-| `GET /api/ping` | `{"ok": true}` | Liveness and the app's connectivity check. No database or disk work. |
+| `GET /api/ping` | `{"ok": true, "boot": "…"}` | Liveness and the app's connectivity check. No database or disk work. `boot` is random per process, so a page waiting for a restart (after a restore) can tell the new process from the old one. |
 | `GET /api/ready` | `200` or `503` | Readiness: can this instance serve? |
 | `GET /api/health` | Status snapshot | The Settings → System panel, `update.sh`, dashboards. |
 | `GET /api/stats/summary` | Library, queue and system numbers | Homepage and other dashboards ([Stats summary](#summary)). |
@@ -97,7 +97,7 @@ Treat the token like a read-only password for your stats. Anyone who has it can 
 | `system.uptime_seconds` | Seconds since the Horde process started. |
 | `system.ready` | What [`/api/ready`](#ready) would answer. |
 | `system.workers_down` | Background workers that are not running. |
-| `system.last_backup_age_seconds` | Age of the newest [nightly backup](backup-restore.md#nightly), `null` when there is none. |
+| `system.last_backup_age_seconds` | Age of the newest [scheduled backup](backup-restore.md#nightly) in the backup folder, `null` when there is none. |
 | `system.memory_rss_bytes` | Resident memory of the Horde process. |
 | `system.storage_warning` | The data folder is on a network filesystem, where the database can be corrupted ([Storage safety](#storage)). |
 
@@ -190,7 +190,7 @@ SQLite's write-ahead log needs shared memory and file locks that network filesys
 | `horde_library_videos` | gauge | Videos in the library. |
 | `horde_worker_up{worker}` | gauge | `1` when the background worker is running (or finished its one-shot job). |
 | `horde_db_size_bytes{file}` | gauge | Size of `horde.db` and its `-wal` file. |
-| `horde_last_backup_timestamp_seconds` | gauge | Time of the newest [nightly backup](backup-restore.md#nightly); `0` when there is none. |
+| `horde_last_backup_timestamp_seconds` | gauge | Modification time of the newest [scheduled backup](backup-restore.md) in the backup folder; `0` when there is none. |
 | `horde_disk_bytes{volume,kind}` | gauge | Free and total bytes of the downloads and data volumes. |
 | `horde_http_requests_total{status_class}` | counter | Responses by `2xx`, `4xx`, ... since start. |
 | `horde_http_request_seconds_total` | counter | Total request handling time since start. |

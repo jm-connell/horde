@@ -1049,6 +1049,356 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backup/download-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Download Token
+         * @description A single-use link, valid for a minute, that downloads a new backup.
+         */
+        post: operations["create_download_token_api_backup_download_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/download/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Backup
+         * @description The backup as a zip, written while it is sent.
+         */
+        get: operations["download_backup_api_backup_download__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Estimate
+         * @description Rough size of a backup in each mode.
+         */
+        get: operations["get_estimate_api_backup_estimate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/first-run/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** First Run Prepare */
+        post: operations["first_run_prepare_api_backup_first_run_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/first-run/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** First Run Scan */
+        post: operations["first_run_scan_api_backup_first_run_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/first-run/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** First Run Start */
+        post: operations["first_run_start_api_backup_first_run_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/first-run/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** First Run Upload */
+        post: operations["first_run_upload_api_backup_first_run_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/restore/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Last Restore
+         * @description The administrator has answered the Restore finished dialog.
+         */
+        post: operations["dismiss_last_restore_api_backup_restore_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/restore/last": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Last Restore
+         * @description The last restore, for the Restore finished dialog (null if none).
+         */
+        get: operations["get_last_restore_api_backup_restore_last_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/restore/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Prepare
+         * @description Check a backup in a folder on the server (read in place).
+         */
+        post: operations["restore_prepare_api_backup_restore_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/restore/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue Restored
+         * @description **Queue all** (every video not queued yet) or **Retry failed**.
+         */
+        post: operations["queue_restored_api_backup_restore_queue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/restore/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Restore Report
+         * @description Videos that are not on disk, why, grouped by reason.
+         */
+        get: operations["get_restore_report_api_backup_restore_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/restore/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Scan
+         * @description The backups in a folder on the server, newest first. Reads only.
+         */
+        post: operations["restore_scan_api_backup_restore_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/restore/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Start
+         * @description Replace this install's data with the checked backup: Horde restarts.
+         */
+        post: operations["restore_start_api_backup_restore_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/restore/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Upload
+         * @description Upload a backup and check it. Nothing changes until ``start``.
+         */
+        post: operations["restore_upload_api_backup_restore_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Now
+         * @description **Back up now** to the backup folder, in the background.
+         */
+        post: operations["run_now_api_backup_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Backup Settings */
+        get: operations["get_backup_settings_api_backup_settings_get"];
+        /**
+         * Put Backup Settings
+         * @description Save the schedule. The folder must be a full path Horde can write to,
+         *     outside the library folder.
+         */
+        put: operations["put_backup_settings_api_backup_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backup/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Status
+         * @description The backup running now, the last result, and the copy of restored files.
+         */
+        get: operations["get_status_api_backup_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/channels": {
         parameters: {
             query?: never;
@@ -2327,8 +2677,10 @@ export interface paths {
         /**
          * Live Chat
          * @description A live broadcast's chat at the moment being watched (``behind_ms`` behind
-         *     the player's live edge), after ``after``. Read from YouTube once per
-         *     broadcast for every viewer; kept in memory, never saved.
+         *     the player's live edge), after ``after``. ``ahead_ms`` also returns what is
+         *     due that much later, so the page can show each message when the picture
+         *     reaches it; ``cutoff_ms`` stays the moment being watched. Read from YouTube
+         *     once per broadcast for every viewer; kept in memory, never saved.
          */
         get: operations["live_chat_api_live__video_id__chat_get"];
         put?: never;
@@ -2456,6 +2808,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live/{video_id}/viewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Viewers
+         * @description How many are watching a live broadcast now (``viewers: null`` once it is
+         *     not live). Read from YouTube at most every 15 seconds per broadcast and
+         *     shared by every viewer; while YouTube cannot be asked (it pushed back, or a
+         *     read failed) the last background live check's count stands in.
+         */
+        get: operations["live_viewers_api_live__video_id__viewers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metrics": {
         parameters: {
             query?: never;
@@ -2470,6 +2845,137 @@ export interface paths {
         get: operations["metrics_api_metrics_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The test set, what each setting would start from, and the runs, newest
+         *     first.
+         */
+        get: operations["overview_api_model_tests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Cost
+         * @description What the jobs chosen would cost, the runs on the test set ``write``
+         *     would write when it is given. Changes nothing.
+         */
+        post: operations["estimate_cost_api_model_tests_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Runs
+         * @description Queue one run per setting chosen, in the order given; with ``write``,
+         *     a new test set first, which the runs are tested on.
+         */
+        post: operations["start_runs_api_model_tests_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Report
+         * @description A run and, once it is done, its report.
+         */
+        get: operations["run_report_api_model_tests_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Run
+         * @description Delete a job and its report. A running one must be cancelled first.
+         */
+        delete: operations["delete_run_api_model_tests_runs__run_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Run
+         * @description Cancel a queued or running job; a finished one is left as it is.
+         */
+        post: operations["cancel_run_api_model_tests_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-tests/test-set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Test Set
+         * @description The test set by video, with every key.
+         */
+        get: operations["test_set_api_model_tests_test_set_get"];
+        put?: never;
+        /**
+         * Write Test Set
+         * @description Queue writing a new test set; the current one stays until it is done.
+         */
+        post: operations["write_test_set_api_model_tests_test_set_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5862,10 +6368,136 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** BackupCountsRead */
+        BackupCountsRead: {
+            /**
+             * Playlists
+             * @default 0
+             */
+            playlists: number;
+            /**
+             * Unrecoverable
+             * @default 0
+             */
+            unrecoverable: number;
+            /**
+             * Users
+             * @default 0
+             */
+            users: number;
+            /**
+             * Videos
+             * @default 0
+             */
+            videos: number;
+        };
+        /**
+         * BackupEstimateRead
+         * @description How large a backup would be in each mode.
+         */
+        BackupEstimateRead: {
+            all: components["schemas"]["ModeEstimateRead"];
+            none: components["schemas"]["ModeEstimateRead"];
+            unrecoverable: components["schemas"]["ModeEstimateRead"];
+        };
+        /** BackupRunRead */
+        BackupRunRead: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Error */
+            error?: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Path */
+            path?: string | null;
+            /** Size */
+            size?: number | null;
+        };
+        /** BackupSettingsRead */
+        BackupSettingsRead: {
+            /** Dir */
+            dir: string;
+            /** Dir Inside Data */
+            dir_inside_data: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly";
+            /** Hour */
+            hour: number;
+            /** Keep */
+            keep: number;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "none" | "unrecoverable" | "all";
+            /** Passphrase Set */
+            passphrase_set: boolean;
+        };
+        /** BackupSettingsUpdate */
+        BackupSettingsUpdate: {
+            /** Dir */
+            dir: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly";
+            /** Hour */
+            hour: number;
+            /** Keep */
+            keep: number;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "none" | "unrecoverable" | "all";
+            /**
+             * Passphrase
+             * @description None keeps the stored passphrase; an empty string removes it.
+             */
+            passphrase?: string | null;
+        };
+        /** BackupStatusRead */
+        BackupStatusRead: {
+            last?: components["schemas"]["BackupRunRead"] | null;
+            media_restore?: components["schemas"]["MediaRestoreRead"] | null;
+            /** Running */
+            running?: ("scheduled" | "manual") | null;
+        };
+        /** Body_first_run_upload_api_backup_first_run_upload_post */
+        Body_first_run_upload_api_backup_first_run_upload_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Passphrase */
+            passphrase?: string | null;
+        };
         /** Body_import_takeout_api_takeout_import_post */
         Body_import_takeout_api_takeout_import_post: {
             /** Files */
             files: string[];
+        };
+        /** Body_restore_upload_api_backup_restore_upload_post */
+        Body_restore_upload_api_backup_restore_upload_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Passphrase */
+            passphrase?: string | null;
         };
         /** Body_upload_avatar_api_auth_avatar_post */
         Body_upload_avatar_api_auth_avatar_post: {
@@ -6210,6 +6842,8 @@ export interface components {
             channel?: string | null;
             /** Channel Url */
             channel_url?: string | null;
+            /** Concurrent View Count */
+            concurrent_view_count?: number | null;
             /** Dislike Count */
             dislike_count?: number | null;
             /** Duration */
@@ -6703,6 +7337,8 @@ export interface components {
             channel?: string | null;
             /** Channel Url */
             channel_url?: string | null;
+            /** Concurrent View Count */
+            concurrent_view_count?: number | null;
             /** Dislike Count */
             dislike_count?: number | null;
             /** Duration */
@@ -7118,6 +7754,21 @@ export interface components {
             /** Queued Count */
             queued_count: number;
         };
+        /** DownloadTokenRead */
+        DownloadTokenRead: {
+            /** Url */
+            url: string;
+        };
+        /** DownloadTokenRequest */
+        DownloadTokenRequest: {
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "none" | "unrecoverable" | "all";
+            /** Passphrase */
+            passphrase?: string | null;
+        };
         /** DuplicateGroupPage */
         DuplicateGroupPage: {
             /** Items */
@@ -7188,6 +7839,48 @@ export interface components {
              * @description Echo of X-Request-ID, set on unhandled 500s.
              */
             request_id?: string | null;
+        };
+        /** EstimateLineRead */
+        EstimateLineRead: {
+            /** High Usd */
+            high_usd?: number | null;
+            /** Low Usd */
+            low_usd?: number | null;
+            /** Model */
+            model: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "tested" | "judge" | "writer";
+            /**
+             * Setting
+             * @enum {string}
+             */
+            setting: "test_set" | "embedding" | "background" | "assistant";
+        };
+        /**
+         * EstimateRead
+         * @description The priced lines added up; a range because a model that reasons
+         *     writes more than it shows.
+         */
+        EstimateRead: {
+            /** High Usd */
+            high_usd: number;
+            /** Lines */
+            lines: components["schemas"]["EstimateLineRead"][];
+            /** Low Usd */
+            low_usd: number;
+        };
+        /** EstimateRequest */
+        EstimateRequest: {
+            /** Judge Model */
+            judge_model?: string | null;
+            /** Runs */
+            runs?: components["schemas"]["RunChoice"][];
+            write?: components["schemas"]["WriteTestSetRequest"] | null;
         };
         /** ExtractFailure */
         ExtractFailure: {
@@ -7296,6 +7989,28 @@ export interface components {
         ForgotPasswordRequest: {
             /** Username */
             username: string;
+        };
+        /** FoundBackupRead */
+        FoundBackupRead: {
+            counts: components["schemas"]["BackupCountsRead"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Encrypted */
+            encrypted: boolean;
+            /** Horde Version */
+            horde_version: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "none" | "unrecoverable" | "all";
+            /** Path */
+            path: string;
+            /** Size */
+            size: number;
         };
         /** GpuStats */
         GpuStats: {
@@ -7835,6 +8550,30 @@ export interface components {
          * @enum {string}
          */
         JobStatus: "queued" | "downloading" | "completed" | "error" | "cancelled";
+        /** LastRestoreRead */
+        LastRestoreRead: {
+            /** Answered */
+            answered: boolean;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Backup Created At
+             * Format: date-time
+             */
+            backup_created_at: string;
+            counts: components["schemas"]["BackupCountsRead"];
+            /** Error */
+            error?: string | null;
+            /** Horde Version */
+            horde_version: string;
+            /** Media Pending */
+            media_pending: number;
+            /** Missing */
+            missing: number;
+        };
         /** LiveChannelRead */
         LiveChannelRead: {
             /** Channel Name */
@@ -7861,7 +8600,8 @@ export interface components {
          * @description A live broadcast's chat at the viewer's moment, read from Horde's buffer.
          *
          *     ``items`` were sent at or before ``cutoff_ms`` (the moment being watched,
-         *     epoch ms) and arrived after ``after``; pass ``next_after`` back as ``after``.
+         *     epoch ms) plus the ``ahead_ms`` asked for, and arrived after ``after``; pass
+         *     ``next_after`` back as ``after``.
          *     ``removed`` lists messages YouTube deleted since ``after``. ``earliest_ms``
          *     is the send time of the oldest message Horde holds: chat from before it is
          *     not available. ``status``: ``ok``; ``none`` (no chat, or not live);
@@ -7959,6 +8699,15 @@ export interface components {
              */
             variants: components["schemas"]["LiveVariantRead"][];
         };
+        /**
+         * LiveViewersRead
+         * @description How many are watching a live broadcast now (``viewers: null`` once it is
+         *     not live, or while no count is known).
+         */
+        LiveViewersRead: {
+            /** Viewers */
+            viewers?: number | null;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Password */
@@ -7975,6 +8724,27 @@ export interface components {
             current_password?: string | null;
             /** Share Downloads */
             share_downloads: boolean;
+        };
+        /**
+         * MediaRestoreRead
+         * @description Copying a restored backup's video files back into the library.
+         */
+        MediaRestoreRead: {
+            /** Current */
+            current?: string | null;
+            /** Done */
+            done: number;
+            /** Error */
+            error?: string | null;
+            /** Failed */
+            failed: number;
+            /**
+             * Running
+             * @default false
+             */
+            running: boolean;
+            /** Total */
+            total: number;
         };
         /** MediaSidecarsRemoval */
         MediaSidecarsRemoval: {
@@ -8064,6 +8834,136 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /** ModeEstimateRead */
+        ModeEstimateRead: {
+            /**
+             * Bytes
+             * @description Rough size of the backup file.
+             */
+            bytes: number;
+            /**
+             * Videos
+             * @description Video files it would include.
+             */
+            videos: number;
+        };
+        /** ModelTestDefaults */
+        ModelTestDefaults: {
+            /** Judge */
+            judge: string;
+            /** Settings */
+            settings: {
+                [key: string]: components["schemas"]["ModelTestSettingModels"];
+            };
+            /** Writer */
+            writer: string;
+        };
+        /**
+         * ModelTestKind
+         * @enum {string}
+         */
+        ModelTestKind: "test_set" | "embedding" | "background" | "assistant";
+        /** ModelTestReport */
+        ModelTestReport: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["TestSetVideo"][];
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["ReportQuestion"][];
+            /** Report */
+            report?: {
+                [key: string]: unknown;
+            } | null;
+            run: components["schemas"]["ModelTestRunRead"];
+        };
+        /**
+         * ModelTestRunPage
+         * @description Newest first. Pass ``next_cursor`` back as ``cursor``.
+         */
+        ModelTestRunPage: {
+            /** Items */
+            items: components["schemas"]["ModelTestRunRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * ModelTestRunRead
+         * @description A model-test job: writing the test set, or testing models for one
+         *     setting. ``progress_*`` follow the job while it runs; ``cost_usd`` is what
+         *     the provider reported so far, beside the estimate made when it started.
+         */
+        ModelTestRunRead: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error?: string | null;
+            /** Estimate High Usd */
+            estimate_high_usd?: number | null;
+            /** Estimate Low Usd */
+            estimate_low_usd?: number | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Id */
+            id: number;
+            /** Judge Model */
+            judge_model?: string | null;
+            kind: components["schemas"]["ModelTestKind"];
+            /** Models */
+            models: string[];
+            /**
+             * Progress Done
+             * @default 0
+             */
+            progress_done: number;
+            /**
+             * Progress Step
+             * @default
+             */
+            progress_step: string;
+            /**
+             * Progress Total
+             * @default 0
+             */
+            progress_total: number;
+            /** Sample Size */
+            sample_size?: number | null;
+            /** Started At */
+            started_at?: string | null;
+            status: components["schemas"]["ModelTestStatus"];
+            /** Writer Model */
+            writer_model?: string | null;
+        };
+        /** ModelTestSettingModels */
+        ModelTestSettingModels: {
+            /** Current */
+            current: string;
+            /** Recommended */
+            recommended: string;
+        };
+        /**
+         * ModelTestStatus
+         * @enum {string}
+         */
+        ModelTestStatus: "queued" | "running" | "done" | "failed" | "cancelled";
+        /** ModelTestsOverview */
+        ModelTestsOverview: {
+            defaults: components["schemas"]["ModelTestDefaults"];
+            runs: components["schemas"]["ModelTestRunPage"];
+            test_set?: components["schemas"]["TestSetSummary"] | null;
         };
         /** MonitoringTokenCreated */
         MonitoringTokenCreated: {
@@ -8315,6 +9215,8 @@ export interface components {
         };
         /** PingResponse */
         PingResponse: {
+            /** Boot */
+            boot: string;
             /**
              * Ok
              * @default true
@@ -8648,6 +9550,35 @@ export interface components {
             version?: string | null;
         };
         /**
+         * PreparedRead
+         * @description A checked backup, ready to restore with ``POST .../start``.
+         */
+        PreparedRead: {
+            counts: components["schemas"]["BackupCountsRead"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Encrypted */
+            encrypted: boolean;
+            /** Horde Version */
+            horde_version: string;
+            /** Id */
+            id: string;
+            /** Media Found */
+            media_found: number;
+            /** Media Missing */
+            media_missing: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "none" | "unrecoverable" | "all";
+            /** Size */
+            size: number;
+        };
+        /**
          * ReadyResponse
          * @description ``GET /api/ready``: 200 when ``ready``, 503 otherwise.
          */
@@ -8876,6 +9807,23 @@ export interface components {
             active: string;
             custom?: components["schemas"]["Tuning-Input"] | null;
         };
+        /**
+         * ReportQuestion
+         * @description An Ask question as it was asked: from its video's page, or over its
+         *     channel.
+         */
+        ReportQuestion: {
+            /** Facts */
+            facts: string[];
+            /** Id */
+            id: string;
+            /** Q */
+            q: string;
+            /** Reference */
+            reference: string;
+            /** Video */
+            video: string;
+        };
         /** ResetRequest */
         ResetRequest: {
             /**
@@ -8903,6 +9851,99 @@ export interface components {
              * @default false
              */
             setup_completed: boolean;
+        };
+        /** RestorePrepareRequest */
+        RestorePrepareRequest: {
+            /** Passphrase */
+            passphrase?: string | null;
+            /** Path */
+            path: string;
+        };
+        /** RestoreQueueRead */
+        RestoreQueueRead: {
+            /** Queued */
+            queued: number;
+        };
+        /** RestoreQueueRequest */
+        RestoreQueueRequest: {
+            /**
+             * Only Failed
+             * @default false
+             */
+            only_failed: boolean;
+        };
+        /** RestoreReasonCounts */
+        RestoreReasonCounts: {
+            /**
+             * Downloading
+             * @default 0
+             */
+            downloading: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Not Queued
+             * @default 0
+             */
+            not_queued: number;
+            /**
+             * Unrecoverable
+             * @default 0
+             */
+            unrecoverable: number;
+        };
+        /** RestoreReportItemRead */
+        RestoreReportItemRead: {
+            /** Channel */
+            channel?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Error Kind */
+            error_kind?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "unrecoverable" | "not_queued" | "downloading" | "failed";
+            /** Size */
+            size?: number | null;
+            /** Title */
+            title: string;
+            /** Video Id */
+            video_id: number;
+        };
+        /**
+         * RestoreReportPage
+         * @description Restored videos that are not on disk, and why.
+         */
+        RestoreReportPage: {
+            counts: components["schemas"]["RestoreReasonCounts"];
+            /** Items */
+            items: components["schemas"]["RestoreReportItemRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            sizes: components["schemas"]["RestoreReasonCounts"];
+        };
+        /** RestoreScanRequest */
+        RestoreScanRequest: {
+            /** Folder */
+            folder: string;
+        };
+        /** RestoreStartRequest */
+        RestoreStartRequest: {
+            /** Id */
+            id: string;
+        };
+        /** RestoreStartedRead */
+        RestoreStartedRead: {
+            /**
+             * Restarting
+             * @default true
+             */
+            restarting: boolean;
         };
         /** RetentionException */
         RetentionException: {
@@ -9107,6 +10148,16 @@ export interface components {
             /** Views */
             views: number;
         };
+        /** RunChoice */
+        RunChoice: {
+            /** Models */
+            models: string[];
+            /**
+             * Setting
+             * @enum {string}
+             */
+            setting: "embedding" | "background" | "assistant";
+        };
         /** ScanResult */
         ScanResult: {
             /** Added */
@@ -9306,6 +10357,14 @@ export interface components {
             tile_height: number;
             /** Tile Width */
             tile_width: number;
+        };
+        /** StartRunsRequest */
+        StartRunsRequest: {
+            /** Judge Model */
+            judge_model?: string | null;
+            /** Runs */
+            runs: components["schemas"]["RunChoice"][];
+            write?: components["schemas"]["WriteTestSetRequest"] | null;
         };
         /** StatsAi */
         StatsAi: {
@@ -9944,6 +11003,92 @@ export interface components {
             channel_name?: string | null;
             /** Channel Url */
             channel_url: string;
+        };
+        /** TestSetDropped */
+        TestSetDropped: {
+            /** Reason */
+            reason: string;
+            /** Title */
+            title: string;
+            /** Video */
+            video: string;
+        };
+        /** TestSetPart */
+        TestSetPart: {
+            /** About */
+            about: string[];
+            /** At */
+            at: string;
+        };
+        /** TestSetQuestion */
+        TestSetQuestion: {
+            /** Facts */
+            facts: string[];
+            /** Q */
+            q: string;
+            /** Reference */
+            reference: string;
+        };
+        /** TestSetRead */
+        TestSetRead: {
+            /** Cost Usd */
+            cost_usd: number;
+            /** Dropped */
+            dropped: number;
+            /** Dropped Videos */
+            dropped_videos: components["schemas"]["TestSetDropped"][];
+            /** Items */
+            items: components["schemas"]["TestSetVideo"][];
+            /** Videos */
+            videos: number;
+            /** Writer Model */
+            writer_model: string;
+            /** Written At */
+            written_at: string;
+        };
+        /** TestSetSearch */
+        TestSetSearch: {
+            /** Kind */
+            kind: string;
+            /** Q */
+            q: string;
+        };
+        /** TestSetSummary */
+        TestSetSummary: {
+            /** Cost Usd */
+            cost_usd: number;
+            /** Dropped */
+            dropped: number;
+            /** Videos */
+            videos: number;
+            /** Writer Model */
+            writer_model: string;
+            /** Written At */
+            written_at: string;
+        };
+        /**
+         * TestSetVideo
+         * @description One video's keys: what its summary must say (each group's wordings are
+         *     alternatives), the subjects its tags must cover, where its chapters begin,
+         *     the searches that must find it and the questions it answers.
+         */
+        TestSetVideo: {
+            /** Channel */
+            channel: string;
+            /** Facts */
+            facts: string[][];
+            /** Id */
+            id: string;
+            /** Parts */
+            parts: components["schemas"]["TestSetPart"][];
+            /** Questions */
+            questions: components["schemas"]["TestSetQuestion"][];
+            /** Searches */
+            searches: components["schemas"]["TestSetSearch"][];
+            /** Title */
+            title: string;
+            /** Topics */
+            topics: string[][];
         };
         /** ThumbnailCandidate */
         ThumbnailCandidate: {
@@ -10662,7 +11807,7 @@ export interface components {
          * VideoStatus
          * @enum {string}
          */
-        VideoStatus: "downloading" | "ready" | "error";
+        VideoStatus: "downloading" | "ready" | "error" | "missing";
         /** VideoUpdate */
         VideoUpdate: {
             /** Channel */
@@ -10705,6 +11850,16 @@ export interface components {
              * @description When the position was reached, for a save sent late (queued on a device while the server was unreachable). It is applied only if the account has saved nothing newer since, from any device. Omitted: the position is current.
              */
             watched_at?: string | null;
+        };
+        /** WriteTestSetRequest */
+        WriteTestSetRequest: {
+            /**
+             * Sample Size
+             * @default 30
+             */
+            sample_size: number;
+            /** Writer Model */
+            writer_model: string;
         };
     };
     responses: never;
@@ -13056,6 +14211,778 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackgroundPalette"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_download_token_api_backup_download_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadTokenRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    download_backup_api_backup_download__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zip archive */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_estimate_api_backup_estimate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupEstimateRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    first_run_prepare_api_backup_first_run_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestorePrepareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreparedRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    first_run_scan_api_backup_first_run_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreScanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundBackupRead"][];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    first_run_start_api_backup_first_run_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreStartedRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    first_run_upload_api_backup_first_run_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_first_run_upload_api_backup_first_run_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreparedRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    dismiss_last_restore_api_backup_restore_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastRestoreRead"] | null;
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_last_restore_api_backup_restore_last_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastRestoreRead"] | null;
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    restore_prepare_api_backup_restore_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestorePrepareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreparedRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    queue_restored_api_backup_restore_queue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreQueueRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreQueueRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_restore_report_api_backup_restore_report_get: {
+        parameters: {
+            query?: {
+                reason?: ("unrecoverable" | "not_queued" | "downloading" | "failed") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreReportPage"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    restore_scan_api_backup_restore_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreScanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundBackupRead"][];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    restore_start_api_backup_restore_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreStartedRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    restore_upload_api_backup_restore_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_restore_upload_api_backup_restore_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreparedRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_now_api_backup_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupStatusRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_backup_settings_api_backup_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSettingsRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_backup_settings_api_backup_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSettingsRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_status_api_backup_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupStatusRead"];
                 };
             };
             /** @description Validation error */
@@ -16263,6 +18190,7 @@ export interface operations {
             query?: {
                 behind_ms?: number;
                 after?: number;
+                ahead_ms?: number;
             };
             header?: never;
             path: {
@@ -16548,6 +18476,46 @@ export interface operations {
             };
         };
     };
+    live_viewers_api_live__video_id__viewers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveViewersRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     metrics_api_metrics_get: {
         parameters: {
             query?: never;
@@ -16582,6 +18550,329 @@ export interface operations {
                 };
                 content: {
                     "text/plain": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    overview_api_model_tests_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestsOverview"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    estimate_cost_api_model_tests_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_runs_api_model_tests_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRunsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestRunPage"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_report_api_model_tests_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestReport"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_run_api_model_tests_runs__run_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_run_api_model_tests_runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestRunRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    test_set_api_model_tests_test_set_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestSetRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    write_test_set_api_model_tests_test_set_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteTestSetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestRunRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -20379,6 +22670,7 @@ export interface operations {
                 order?: string;
                 continue_watching?: boolean;
                 watched_only?: boolean;
+                missing?: boolean;
                 seed?: number | null;
                 limit?: number;
                 cursor?: string | null;

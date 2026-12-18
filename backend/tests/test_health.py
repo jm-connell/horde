@@ -142,7 +142,9 @@ def test_not_ready_when_the_database_is_unreachable(
 
 
 def test_ping_stays_a_pure_liveness_probe(client):
-    assert client.get("/api/ping").json() == {"ok": True}
+    from app.main import BOOT_ID
+
+    assert client.get("/api/ping").json() == {"ok": True, "boot": BOOT_ID}
 
 
 # -- storage safety ---------------------------------------------------------

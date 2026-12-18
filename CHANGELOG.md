@@ -7,6 +7,79 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Liquid glass.** Settings → Appearance → Panels → Liquid glass turns the
+  top bar, the phone tab bar, menus, toasts, selection bars, dialogs, the Ask
+  panel, tooltips and the phone's gesture marks into glass with a lit rim. In
+  Chrome, Edge and other Chromium browsers (Android too) the rim bends
+  whatever is behind it like the edge of a lens, more strongly on a phone;
+  Safari, iPhone browsers and Firefox show frosted glass. Off by default.
+- **Opening a video grows its card's picture into the player**, and the rest
+  of the page crossfades (a plain switch under reduced motion).
+- **Ambient light** (Settings → Playback, off by default): in theater mode
+  the picture's own colors light the page around the player.
+- **Spotlight**, a new Hover motion: a soft light follows the mouse around a
+  card's edge.
+- **Downloads show their progress from any page**: a ring around the
+  Download link and tab, and a light moving along a download's bar while it
+  is merging or its size is unknown, so it no longer looks stuck.
+- **Numbers that change on screen roll to their new value**, like an
+  odometer: live viewer counts (now under the player and on live cards),
+  download progress and the Download, Import and queue counts, countdowns,
+  CPU and GPU use, and the History stats when the period changes.
+- **A picked theme spreads as a circle from where it was clicked.**
+- **Ask replies fade in as they stream** instead of jumping in bursts.
+- **Sideways rows fade at the edge with more to scroll to** (category chips,
+  Continue watching), and the phone app's tab bar blurs the page more the
+  lower it is, as on iOS.
+- **Backups you can restore on a new Horde.** Settings → System → Backup
+  downloads one file with the accounts, settings, playlists, subscriptions,
+  watch history, notes, tags and the list of videos, with no videos, only the
+  ones that can't be downloaded again, or all of them (each with its size
+  shown first), and optionally protected by a passphrase. Restore it from the
+  first screen of a new install, or in Settings on a running one: Horde checks
+  it, restarts with its data, and everyone signs in with their old password.
+- **Scheduled backups to a folder or network share**, daily or weekly, with
+  how many to keep, the same video choices and passphrase, the last result and
+  **Back up now**. With videos, only new or changed files are copied each time.
+  They replace the nightly database copy and start with its settings
+  (`HORDE_BACKUP_ENABLED`, `HORDE_BACKUP_HOUR`, `HORDE_BACKUP_KEEP`); old
+  `horde-nightly-*.db` files are no longer deleted and can be removed by hand.
+  A failure sends the new **Backup failed** notification.
+- **"Not on disk" videos after a restore.** Videos whose file didn't come back
+  stay in the library with everything attached to them, marked with a badge and
+  listed by a library filter. The watch page says why there is nothing to play
+  and offers **Download again**. A **Restore finished** dialog offers to queue
+  them all, and Settings lists the ones that can't come back and why.
+- **Compare models on your own library before you switch.** Under
+  Settings → AI → Compare models, an administrator picks the models to try
+  for each setting (the one in use and the recommended one are already
+  there) and presses Start, which shows the estimated cost. The first time,
+  a strong model writes a test set from 30 of their videos (about $0.20 to
+  $0.60 once on OpenRouter). Each setting then gets a card saying which
+  model to use: the cheapest within 5 points of the best score, with every
+  model's score and cost and a **Use** button. **Advanced** shows the test
+  set, the writer, the judge and every run, and each run's full report has
+  every model's score per job, its cost and time, and every answer side by
+  side. The Assistant's answers are graded by a stronger model, the judge, on
+  what they say rather than their wording: a point for a good answer, half
+  for a partly good one, none for a wrong one.
+- **The quality of every AI feature is measured.** For contributors: a set of
+  made-up videos, channels and questions with known answers
+  (`backend/evals/`) is run through the real code for search, related videos,
+  summaries, tags, chapters, the duplicate check, Recommended's searches,
+  categories and Ask, including its answers about your own downloads,
+  history, playlists and library. Every answer the Assistant model gives is
+  graded by a judge model that is itself checked against answers a person
+  marked. The test suite fails when a result moves, and
+  `python -m evals compare` scores any embedding, chat or Assistant model on
+  the same set before you switch to it.
+- **Live chat under the video.** A new **Live chat position** setting, and
+  a button in the chat's header, put the chat under the video instead of
+  beside it, in standard view and in theater. Fit window keeps it beside
+  the picture.
+
 ### Changed
 
 - **A category on Recommended needs a name from the chat model.** Tags and
@@ -18,7 +91,37 @@ All notable changes to Horde are documented here. The format follows
   also with looking on YouTube off and for accounts without **Use AI** (one
   small request), and a visit never waits for it. While it cannot be reached
   the categories stay as they are. See
-  [ADR 0050](docs/adr/0050-interests-are-groups-that-share-a-subject.md).
+  [ADR 0059](docs/adr/0059-interests-are-groups-that-share-a-subject.md).
+- **Live chat flows one message at a time.** Messages show as the picture
+  reaches the moment they were sent instead of arriving in two-second
+  clumps, and the list glides up to each new one instead of jumping.
+  Showing, hiding and moving the chat animate too: beside the picture the
+  chat slides in and the video resizes smoothly.
+- **Settings shows the release you run** (`v1.5.1`) instead of a commit
+  number; hover it for the commit. A build from source without a release
+  tag still shows its commit. The footer names it too, linked to its
+  release notes.
+- **The update button's setup steps say plainly that their commands are
+  examples:** `/path/to/horde` stands for your own Horde folder.
+- **On OpenRouter, Ask answers with `z-ai/glm-5.3-flash` by default.** While
+  the background model is a preset (Budget, Best or the former Budget) and no
+  Assistant model is set, Ask now uses it: it was among the best cheap models
+  at Ask in the new evals, scoring 94% as graded by a stronger model and wrong
+  on one answer in a hundred, for about what Budget costs. A background model
+  you picked yourself still answers Ask too.
+- **The library's AI categories are invented by the Assistant model.** It is
+  one request per refresh over a sample of the whole library, and it must
+  keep to a format: name 8 to 15 categories and point to the sample videos in
+  each. The Budget background model ignored that and left half the library in
+  no category; the models that do well at Ask file over four videos in five.
+- **Videos that aren't downloaded start sooner.** Opening one no longer waits
+  behind the lookups Horde makes in the background, reads less from YouTube
+  first, and builds the stream from a few small requests instead of several
+  megabytes of them. A video looked up in the last 20 minutes (a card that
+  showed its quality, one you pointed at, one you opened before) starts
+  without asking YouTube again. Its comments, related videos and download
+  sizes load once it is playing. See
+  [ADR 0050](docs/adr/0050-streams-start-from-a-light-lookup.md).
 
 ### Fixed
 
@@ -38,6 +141,9 @@ All notable changes to Horde are documented here. The format follows
 - **Recommended no longer searches YouTube for leftovers.** Searches come from
   interests only, not from a group of unrelated watches ("interesting short
   facts explained").
+- **Related videos beside the player line up.** Every row is the same
+  height, and thumbnails keep their shape instead of stretching and
+  losing their sides when a row had more lines of text.
 
 ## [1.5.2] - 2026-12-09
 
@@ -87,6 +193,11 @@ All notable changes to Horde are documented here. The format follows
 - yt-dlp 2026.12.6 and yt-dlp-ejs 0.9.0.
 
 ### Fixed
+
+- **Ask knows what day it is when it reads your data.** "What did I watch
+  yesterday?" and "what did I download last week?" were answered from dated
+  lists without today's date, and models said they could not tell which day
+  was yesterday.
 
 - **A live stream set to 1440p or 4K plays.** With a default quality above
   1080p (or on Auto with a fast connection, where the device decodes VP9 in

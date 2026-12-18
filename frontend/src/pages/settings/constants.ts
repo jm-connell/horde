@@ -1,5 +1,6 @@
 import type {
   ChannelSort,
+  ChatPosition,
   FontSize,
   HoverMotion,
   NavIndicator,
@@ -54,7 +55,7 @@ export const METADATA_INTERVAL_TIP =
 
 export const STATUS_TIPS = {
   horde:
-    "This Horde install’s version (short git SHA). Compared to GitHub so you can see if an update is available. Install it from the Updates section above.",
+    "The Horde release this install runs (a build from source without one shows its commit). Compared to GitHub so you can see if an update is available. Install it from the Updates section above.",
   ytdlp:
     "The downloader Horde uses to fetch metadata and video files from YouTube and other sites. Keep it current — extractors break when sites change.",
   pot: "YouTube issues Proof-of-Origin (PO) tokens to tell real players from bots. Horde’s bgutil-pot sidecar mints them for yt-dlp. If this is down, downloads and previews often fail with bot-check errors.",
@@ -72,7 +73,7 @@ export const STATUS_TIPS = {
   catalogQueue:
     "Channel video lists — walking YouTube upload lists so feed search works beyond the visible page.",
   extractFailure:
-    "The most recent yt-dlp metadata error (bot check, age-restricted/private, PO token, and similar), including the video or channel it happened on.",
+    "The most recent yt-dlp metadata error (bot check, age-restricted/private, PO token, and similar), including the video or channel it happened on. A video's own state (not out yet, removed, members-only) is not shown here.",
   disk: "Free space on the downloads volume versus total size. Downloads and imports will fail if this runs out.",
 } as const;
 
@@ -82,6 +83,14 @@ export const FONT_SIZE_OPTIONS: { value: FontSize; label: string }[] = [
   { value: "medium", label: "Medium" },
   { value: "large", label: "Large" },
   { value: "xl", label: "XL" },
+];
+
+export const CHAT_POSITION_OPTIONS: {
+  value: ChatPosition;
+  label: string;
+}[] = [
+  { value: "beside", label: "Beside the video" },
+  { value: "below", label: "Under the video" },
 ];
 
 export const STREAM_QUALITY_OPTIONS: {
@@ -158,7 +167,7 @@ export const BACKGROUND_MODEL_TIP =
   "Background model — the jobs that run for every video: summaries, chapters, tags, category chips and duplicate checks. A cheap, fast model is right here. Ask answers with the Assistant model above. On Ollama, 3B-class models need about 3–6GB of VRAM.";
 
 export const HELP_MODEL_TIP =
-  "Assistant model — the model Ask answers with: questions about channels, about a video and about Horde. Ask reads dozens of passages and cites each one, so a stronger model answers noticeably better; pick any model here without paying more for summaries and tags, which stay on the background model. Left empty it is the background model, except on OpenRouter with the Budget chat model, where it is deepseek/deepseek-v4.1-flash.";
+  "Assistant model — the model Ask answers with: questions about channels, about a video and about Horde. Ask reads dozens of passages and cites each one, so a stronger model answers noticeably better; pick any model here without paying more for summaries and tags, which stay on the background model. It also invents the library's AI categories, one request per refresh. Left empty it is the background model, except on OpenRouter with a preset background model, where it is z-ai/glm-5.3-flash.";
 
 export const SUBTITLE_SIZES: { value: SubtitleSize; label: string }[] = [
   { value: "small", label: "Small" },
@@ -367,7 +376,7 @@ export const OPENROUTER_PRESETS = [
 ] as const;
 
 /** The server's `OPENROUTER_ASSISTANT_MODEL` (services/ai/provider.py). */
-export const OPENROUTER_ASSISTANT_MODEL = "deepseek/deepseek-v4.1-flash";
+export const OPENROUTER_ASSISTANT_MODEL = "z-ai/glm-5.3-flash";
 
 /** The Budget preset before it became DeepSeek (the server's
  * `OPENROUTER_FORMER_BUDGET_MODEL`); installs set up then still have it saved. */
@@ -375,22 +384,24 @@ export const OPENROUTER_FORMER_BUDGET_MODEL = "google/gemini-2.5-flash-lite";
 
 /**
  * What an empty Assistant model means on OpenRouter while the background model is
- * the former Budget preset (the server's `help_model.default_model`). "" when the
- * assistant follows the background model.
+ * one of the presets or the former Budget one (the server's
+ * `help_model.default_model`). "" when the assistant follows the background model.
  */
 export function assistantDefaultModel(
   isOpenRouter: boolean,
   chatModel: string
 ): string {
-  return isOpenRouter && chatModel === OPENROUTER_FORMER_BUDGET_MODEL
-    ? OPENROUTER_ASSISTANT_MODEL
-    : "";
+  const preset =
+    chatModel === OPENROUTER_FORMER_BUDGET_MODEL ||
+    OPENROUTER_PRESETS.some((p) => p.model === chatModel);
+  return isOpenRouter && preset ? OPENROUTER_ASSISTANT_MODEL : "";
 }
 
 /** Pinned at the top of the OpenRouter chat-model dropdown. */
 export const OPENROUTER_RECOMMENDED_MODELS = [
   "deepseek/deepseek-v4.1-flash",
   "openai/gpt-5.6-luna",
+  "z-ai/glm-5.3-flash",
   "google/gemini-2.5-flash",
   "google/gemini-2.5-flash-lite",
   "google/gemini-3.1-flash-lite",
@@ -421,6 +432,11 @@ export const HOVER_MOTION_OPTIONS: {
     value: "glow",
     label: "Glow",
     description: "Accent glow around hovered surfaces",
+  },
+  {
+    value: "spotlight",
+    label: "Spotlight",
+    description: "A soft accent light follows the mouse round a card’s edge",
   },
 ];
 

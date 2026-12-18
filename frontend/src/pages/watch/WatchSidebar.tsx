@@ -52,13 +52,16 @@ export function WatchSidebar({
             </h3>
             <div className="space-y-2">
               {/* The title link stretches over the whole row; the channel name
-                and queue button sit above it as their own targets. */}
+                and queue button sit above it as their own targets. Every row
+                is as tall as its 16:9 thumbnail: the text (two lines of title,
+                the channel, then duration and marks on one line) fits beside
+                it, so rows match and thumbnails are never stretched. */}
               {items.map((v) => (
                 <div
                   key={v.key}
                   {...warmup(v.href)}
                   data-horde="related-item"
-                  className="group relative flex gap-2 rounded-lg p-1 transition-colors hover:bg-ink-800"
+                  className="group relative flex items-start gap-2 rounded-lg p-1 transition-colors hover:bg-ink-800"
                 >
                   <div className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-ink-800">
                     {v.thumb ? (
@@ -83,10 +86,10 @@ export function WatchSidebar({
                       />
                     )}
                   </div>
-                  <div className="min-w-0 flex-1 py-0.5">
+                  <div className="max-h-[5.625rem] min-w-0 flex-1 overflow-hidden py-0.5">
                     <Link
                       to={v.href}
-                      className="line-clamp-2 block text-sm font-medium text-gray-200 after:absolute after:inset-0 after:rounded-lg group-hover:text-accent"
+                      className="line-clamp-2 text-sm font-medium text-gray-200 after:absolute after:inset-0 after:rounded-lg group-hover:text-accent"
                     >
                       {v.title}
                     </Link>
@@ -98,19 +101,13 @@ export function WatchSidebar({
                         {v.channel}
                       </Link>
                     )}
-                    {v.durationSec != null && (
-                      <p className="mt-0.5 text-xs text-muted">
-                        {formatDuration(v.durationSec)}
-                      </p>
-                    )}
-                    {v.live && (
-                      <p className="mt-1">
-                        <LiveNowLabel />
-                      </p>
-                    )}
-                    {v.downloaded && (
-                      <p className="mt-1">
-                        <DownloadedBadge />
+                    {(v.durationSec != null || v.live || v.downloaded) && (
+                      <p className="mt-0.5 flex items-center gap-2 text-xs text-muted">
+                        {v.durationSec != null && (
+                          <span>{formatDuration(v.durationSec)}</span>
+                        )}
+                        {v.live && <LiveNowLabel />}
+                        {v.downloaded && <DownloadedBadge />}
                       </p>
                     )}
                   </div>

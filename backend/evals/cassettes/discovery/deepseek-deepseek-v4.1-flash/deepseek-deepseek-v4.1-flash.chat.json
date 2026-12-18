@@ -1,0 +1,22 @@
+{
+ "3aab3ba65e87dde7969869500b5af799239e069481ad91664d1504362e1383d0": {
+  "status": 200,
+  "body": {
+   "choices": [
+    {
+     "message": {
+      "content": "{\n  \"groups\": [\n    {\n      \"group\": 1,\n      \"name\": \"Baking\",\n      \"queries\": [\n        \"sourdough bread troubleshooting\",\n        \"no-knead bread recipes\"\n      ]\n    },\n    {\n      \"group\": 2,\n      \"name\": \"Cycling\",\n      \"queries\": [\n        \"bicycle maintenance tutorial\",\n        \"tubeless tire setup\"\n      ]\n    },\n    {\n      \"group\": 3,\n      \"name\": \"Running\",\n      \"queries\": [\n        \"marathon training plan\",\n        \"zone 2 running training\"\n      ]\n    },\n    {\n      \"group\": 4,\n      \"name\": \"Home Networking\",\n      \"queries\": [\n        \"OPNsense router setup\",\n        \"Pi-hole ad blocking\"\n      ]\n    },\n    {\n      \"group\": 5,\n      \"name\": \"Woodworking\",\n      \"queries\": [\n        \"hand cut dovetails\",\n        \"woodworking projects\"\n      ]\n    },\n    {\n      \"group\": 6,\n      \"name\": \"Photography\",\n      \"queries\": [\n        \"exposure triangle tutorial\",\n        \"milky way photography\"\n      ]\n    },\n    {\n      \"group\": 7,\n      \"name\": \"Programming\",\n      \"queries\": [\n        \"Rust ownership explained\",\n        \"database indexing tutorial\"\n      ]\n    },\n    {\n      \"group\": 8,\n      \"name\": \"Science\",\n      \"queries\": [\n        \"GPS technology explained\",\n        \"black hole physics\"\n      ]\n    }\n  ]\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "usage": {
+   "prompt_tokens": 800,
+   "completion_tokens": 337,
+   "total_tokens": 1137,
+   "cost": 0.0002645
+  },
+  "seconds": 1.06
+ }
+}

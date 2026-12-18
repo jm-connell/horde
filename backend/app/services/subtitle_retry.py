@@ -16,7 +16,7 @@ from typing import Any
 from sqlmodel import Session, col, select
 
 from ..context import current, get_engine, get_paths
-from ..models import Video, as_utc
+from ..models import Video, VideoStatus, as_utc
 from . import activity, library
 from .workers import BackgroundWorker
 from .ytdlp_common import (
@@ -132,7 +132,7 @@ def outcome_from_fetch(
 
 def captions_fetch_allowed(video: Video) -> bool:
     """False while this video (or the global timedtext gate) is in backoff."""
-    if not video.source_url:
+    if not video.source_url or video.status == VideoStatus.missing:
         return False
     if seconds_until_global_cooldown() > 0:
         return False
@@ -229,6 +229,8 @@ def next_due_video(session: Session) -> Video | None:
         select(Video).where(
             Video.subtitles_pending == True,  # noqa: E712 - SQL column comparison, not a Python truth test
             col(Video.source_url).is_not(None),
+            # Captions are saved beside the file: wait until it is back on disk.
+            col(Video.status) != VideoStatus.missing,
         )
     ).all()
     due: list[Video] = []

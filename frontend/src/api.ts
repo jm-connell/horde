@@ -28,6 +28,7 @@ export * from "./api/urls";
 
 import { aiApi } from "./api/ai";
 import { authApi } from "./api/auth";
+import { backupApi } from "./api/backup";
 import { channelsApi } from "./api/channels";
 import { chatReplayApi } from "./api/chatReplay";
 import { commentsApi } from "./api/comments";
@@ -35,6 +36,7 @@ import { compatApi } from "./api/compat";
 import { discoverApi } from "./api/discover";
 import { downloadsApi } from "./api/downloads";
 import { askApi } from "./api/ask";
+import { modelTestsApi } from "./api/modelTests";
 import { notificationsApi } from "./api/notifications";
 import { playlistsApi } from "./api/playlists";
 import { reviewApi } from "./api/review";
@@ -53,6 +55,7 @@ export const api = {
   ...settingsApi,
   ...aiApi,
   ...askApi,
+  ...modelTestsApi,
   ...commentsApi,
   ...chatReplayApi,
   ...discoverApi,
@@ -63,4 +66,5 @@ export const api = {
   ...downloadsApi,
   ...playlistsApi,
   ...takeoutApi,
+  ...backupApi,
 };

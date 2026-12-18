@@ -37,6 +37,7 @@ EXPECTED_WORKERS = {
     "horde-ai-worker",
     "horde-ai-timer",
     "horde-channel-catalog",
+    "model-tests",
     "autodownload-poller",
     "live-poller",
     "subtitle-retry",
@@ -137,7 +138,7 @@ def test_initial_library_scan_does_not_delay_startup(lifespan_env, monkeypatch):
         with TestClient(main.app) as client:
             # Startup finished and the API answers while the scan is still walking.
             assert entered.wait(5)
-            assert client.get("/api/ping").json() == {"ok": True}
+            assert client.get("/api/ping").json()["ok"] is True
             assert not release.is_set()
             release.set()
     finally:

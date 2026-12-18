@@ -47,7 +47,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   },
   {
     tab: "appearance",
-    keywords: `interface motion navigation indicator nav liquid jelly underline fade dot focus glow lift hover motion cards controls translucent panels panel transparency blur frost glass tint legibility ${LOADING_STYLE_SEARCH_KEYWORDS}`,
+    keywords: `interface motion navigation indicator nav liquid jelly underline fade dot focus glow lift spotlight hover motion cards controls translucent panels panel transparency blur frost glass tint legibility ${LOADING_STYLE_SEARCH_KEYWORDS}`,
   },
   {
     tab: "appearance",
@@ -121,7 +121,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "playback",
     keywords:
-      "watch page description related videos autoplay sidebar next part series live chat replay stream",
+      "watch page description related videos autoplay sidebar next part series live chat replay stream chat position beside under below ambient light theater glow ambilight",
   },
   {
     tab: "playback",
@@ -191,6 +191,12 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     pane: "jobs",
     keywords:
       "when to run schedule process run all recent full embeds embeddings rebuild re-embed tags categories timer automatic catch up run now queue pause resume individual steps whole library gpu jobs embedded idle embed missing index missing reindex rebuild indexes",
+  },
+  {
+    tab: "ai",
+    pane: "tests",
+    keywords:
+      "compare models model tests test models evaluation evals benchmark test set judge test writer which model best model recommended cost estimate report basic advanced",
   },
   {
     tab: "ai",
@@ -280,7 +286,7 @@ export function firstMatchingTab(
 
 export function firstMatchingAiPane(query: string): AiPane | null {
   if (!query) return null;
-  for (const pane of ["providers", "features", "jobs"] as AiPane[]) {
+  for (const pane of ["providers", "features", "jobs", "tests"] as AiPane[]) {
     if (
       SEARCH_REGISTRY.some(
         (entry) =>
@@ -296,6 +302,12 @@ export function firstMatchingAiPane(query: string): AiPane | null {
 }
 
 export function resolveAiPaneParam(raw: string | null): AiPane | null {
-  if (raw === "providers" || raw === "features" || raw === "jobs") return raw;
+  if (
+    raw === "providers" ||
+    raw === "features" ||
+    raw === "jobs" ||
+    raw === "tests"
+  )
+    return raw;
   return null;
 }

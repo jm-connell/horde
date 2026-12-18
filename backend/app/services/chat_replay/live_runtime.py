@@ -113,24 +113,43 @@ class LiveChat:
         if poll.token is None:
             self.ended = True
 
-    def page(self, cutoff_ms: int, after: int, limit: int) -> LiveChatPage:
-        """Messages after ``after`` up to the first one sent past ``cutoff_ms``."""
+    def page(
+        self, cutoff_ms: int, after: int, limit: int, ahead_ms: int = 0
+    ) -> LiveChatPage:
+        """Messages after ``after`` up to the first one sent past ``cutoff_ms``
+        plus ``ahead_ms``: the newest ``limit`` already due, then at most
+        ``limit`` of those still ahead (the next read resumes after them), so
+        reading ahead never crowds out what is due."""
         if after > self.seq:
             # A cursor from an earlier buffer (a restart, or one dropped while
             # idle): start over rather than wait for the numbers to catch up.
             after = 0
-        shown: list[ChatItem] = []
+        picked: list[tuple[ChatItem, bool]] = []
+        due = ahead = 0
         next_after = after
         for seq, item in self.items:
             if seq <= after:
                 continue
-            if item.offset_ms > cutoff_ms:
+            if item.offset_ms > cutoff_ms + ahead_ms:
                 break
-            shown.append(item)
+            is_due = item.offset_ms <= cutoff_ms
+            if not is_due and ahead >= limit:
+                break
+            picked.append((item, is_due))
+            due += is_due
+            ahead += not is_due
             next_after = seq
+        # Of what is due, only the newest ``limit``.
+        drop = max(0, due - limit)
+        shown: list[ChatItem] = []
+        for item, is_due in picked:
+            if is_due and drop:
+                drop -= 1
+                continue
+            shown.append(item)
         removed = [target for seq, target in self.removed if seq > after]
         earliest = min((i.offset_ms for _, i in self.items), default=None)
-        return LiveChatPage("ok", shown[-limit:], removed, next_after, earliest)
+        return LiveChatPage("ok", shown, removed, next_after, earliest)
 
 
 @dataclass
@@ -161,9 +180,15 @@ class LiveChatRuntime:
             return chat
 
     def read(
-        self, yt_id: str, cutoff_ms: int, after: int, limit: int = 300
+        self,
+        yt_id: str,
+        cutoff_ms: int,
+        after: int,
+        limit: int = 300,
+        ahead_ms: int = 0,
     ) -> LiveChatPage:
-        """What a viewer at ``cutoff_ms`` gets after ``after``. Raises
+        """What a viewer at ``cutoff_ms`` gets after ``after`` (and up to
+        ``ahead_ms`` later). Raises
         ``ChatReplayError`` (``RETRY``, ``LATER``, ``FAILED``) only while the
         chat has never opened."""
         ctx = current()
@@ -193,7 +218,7 @@ class LiveChatRuntime:
                 and not (chat.thread and chat.thread.is_alive())
             ):
                 self._start(chat, replay)
-            return chat.page(cutoff_ms, after, limit)
+            return chat.page(cutoff_ms, after, limit, ahead_ms)
 
     def _open(self, chat: LiveChat, replay: ChatReplayRuntime) -> None:
         """Open (or reopen, or check again) the broadcast's chat (caller holds

@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 import { UI_MENU_SURFACE } from "../uiMenu";
+import LiquidGlass from "./LiquidGlass";
 import { CloseIcon, HistoryIcon } from "./icons";
 import YoutubeSearchChip from "./YoutubeSearchChip";
 
@@ -120,9 +121,10 @@ export default function NavSearchField({
           // the box when the list is clicked. The buttons in it do the work.
           role="presentation"
           onMouseDown={(e) => e.preventDefault()}
-          className={`${UI_MENU_SURFACE} absolute right-0 top-full z-50 mt-1.5 w-full overflow-hidden py-1`}
+          className={`${UI_MENU_SURFACE} ui-glass-host absolute right-0 top-full z-50 mt-1.5 w-full overflow-hidden py-1`}
           style={{ minWidth: Math.min(256, room ?? 256) }}
         >
+          <LiquidGlass legible />
           <p
             id={headingId}
             className="px-3 pb-1 pt-1.5 text-xs font-semibold uppercase tracking-wide text-muted"

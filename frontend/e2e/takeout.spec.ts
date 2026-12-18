@@ -168,7 +168,11 @@ test("suggests downloads watched often and adds YouTube views to stats on reques
 
   await openNav(page, "History");
   await page.getByRole("button", { name: /More stats/ }).click();
-  await expect(page.getByText(/4 YouTube views/)).toBeVisible();
+  // The count's rolling digits keep their other digits in the page as inert
+  // text; what is shown and read out is the paragraph's accessible text.
+  await expect(
+    page.locator("p", { hasText: "YouTube view" }).first()
+  ).toMatchAriaSnapshot("- paragraph: /· 4 YouTube views ·/");
 });
 
 test("the import dialog opens centred in the window", async ({ page }) => {

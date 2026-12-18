@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import secrets
 import shutil
 import signal
 import threading
@@ -19,6 +20,7 @@ from .api import (
     app_settings,
     ask,
     backgrounds,
+    backup,
     channels,
     chat_replay,
     comments,
@@ -30,6 +32,7 @@ from .api import (
     history,
     live,
     member_view,
+    model_tests,
     notifications,
     playlists,
     preview,
@@ -85,7 +88,15 @@ from .services import app_settings as app_settings_svc
 from .services import desktop_status, ffmpeg_progress
 from .services.ai.worker import recover_ai_jobs
 from .services.auth.accounts import AuthUser
-from .services.backup import create_backup_worker
+from .services.backup import media_restore
+from .services.backup import schedule as backup_schedule
+from .services.backup.archive import remove_stale_snapshots
+from .services.backup.restore import (
+    apply_pending,
+    finish_pending,
+    sweep_unused,
+    undo_swapped,
+)
 from .services.channel_catalog import recover_catalog_jobs
 from .services.downloads.staging import gc_orphaned_device_dirs
 from .services.duplicate_groups import DuplicateGroupCache
@@ -199,6 +210,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     from .services.knowledge import worker as knowledge_worker
     from .services.live import directory as live_directory
     from .services.metadata_sync import create_sync_worker
+    from .services.model_tests import runner as model_tests_runner
     from .services.sprites import sprite_pool
 
     registry.start(ffmpeg_progress.children_worker())
@@ -213,8 +225,11 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     from .services.temp_sweep import run_boot_cleanup
 
     run_boot_cleanup()
+    sweep_unused(ctx.paths)
+    remove_stale_snapshots(ctx.paths.data)
     recover_ai_jobs()
     recover_catalog_jobs()
+    model_tests_runner.recover_model_tests()
     registry.start(sprite_pool)
     for worker in create_scanner_workers():
         registry.start(worker)
@@ -222,6 +237,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     registry.start(create_sync_worker(settings.get("metadata_sync_interval_hours", 24)))
     for worker in ai_worker.create_workers():
         registry.start(worker)
+    registry.start(model_tests_runner.create_worker())
     registry.start(channel_catalog.create_catalog_worker())
     registry.start(channel_autodownload.create_worker())
     if LIVE_POLL_SEC > 0:
@@ -240,9 +256,10 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     registry.start(ctx.sidecars.create_worker())
     job_metadata.rehydrate_pending()
     registry.start(compat_rendition.create_probe_backfill_worker())
-    backup_worker = create_backup_worker(ctx.engine)
-    if backup_worker is not None:
-        registry.start(backup_worker)
+    registry.start(backup_schedule.create_worker(ctx))
+    media_restore_worker = media_restore.create_worker(ctx)
+    if media_restore_worker is not None:
+        registry.start(media_restore_worker)
 
 
 def install_caches(app_: FastAPI, ctx: AppContext) -> None:
@@ -308,7 +325,25 @@ async def lifespan(app: FastAPI):
         ctx.server_log.install()
         # Marks each start in the log; no "stopped" before it means a crash.
         logger.info("Horde is starting")
-        init_db(ctx.engine)
+        swapped = False
+        if not ctx.e2e:
+            swapped = apply_pending(ctx.paths)
+            # The swap may have replaced horde.db: no pooled connection may still
+            # hold the old file open.
+            ctx.engine.dispose()
+        try:
+            init_db(ctx.engine)
+        except Exception as exc:
+            # A database this start restored that cannot be upgraded: start on
+            # the old data. Any other start's failure is not the restore's.
+            if not swapped or not undo_swapped(
+                ctx.paths, f"The restored database could not be opened: {exc}"
+            ):
+                raise
+            ctx.engine.dispose()
+            init_db(ctx.engine)
+        if not ctx.e2e:
+            finish_pending(ctx.engine, ctx.paths)
         app_settings_svc.sanitize_stored_ui()
         if app.state.auth.config.disabled:
             logger.warning(
@@ -383,9 +418,16 @@ app = FastAPI(
 install_security(app, extra_public_routes=E2E_PUBLIC_ROUTES if E2E else frozenset())
 
 
+#: Random per process. ``/api/ping`` returns it, so a page that waits for a
+#: restart (after a restore) can tell the new process from the old one.
+BOOT_ID = secrets.token_urlsafe(9)
+
+
 def ping():
     """Liveness probe for the PWA: no DB or disk work, never cached."""
-    return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+    return JSONResponse(
+        {"ok": True, "boot": BOOT_ID}, headers={"Cache-Control": "no-store"}
+    )
 
 
 def ready(request: Request):
@@ -504,7 +546,8 @@ def build_health_payload(app_: FastAPI) -> dict[str, Any]:
         # "warning" while downloads wait for disk space; the rest of the payload says why.
         "status": "warning" if downloads_hold else "ok",
         "horde_sha": sha,
-        "horde_version": short_git_sha(sha),
+        # The release (v1.5.1); a build with none shows its commit.
+        "horde_version": cache.release or short_git_sha(sha),
         "yt_dlp_version": cache.ytdlp_version,
         "ffmpeg": cache.ffmpeg(),
         "pot_provider": cache.pot_status(),
@@ -620,7 +663,9 @@ def include_api(target: FastAPI) -> None:
         app_settings,
         ai,
         ask,
+        model_tests,
         system,
+        backup,
         stats,
         backgrounds,
         fonts,
@@ -679,6 +724,14 @@ if E2E:
         from .e2e_seed import add_bulk_videos
 
         add_bulk_videos(ctx_for_app(request.app).engine, count)
+        return {"ok": True}
+
+    @app.post("/api/e2e/restored", response_model=OkResponse)
+    def e2e_restored(request: Request):
+        """Leave the library as a restore would: not-on-disk videos and the prompt."""
+        from .e2e_seed import seed_restored
+
+        seed_restored(ctx_for_app(request.app))
         return {"ok": True}
 
 

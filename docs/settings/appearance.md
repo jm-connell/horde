@@ -27,6 +27,8 @@ Built-in `data-theme` values (plus **Custom**). The palette dropdown lists the d
 
 **Default:** `default`.
 
+Picking a theme with the mouse (an entry in the palette dropdown, a saved theme's **Apply**, or a color from **Extract palette**) reveals it as a circle growing over the old one from what you clicked, in about 300 ms. A theme picked with the keyboard, changed by the color pickers, synced from another device or restored on load just switches; with reduced motion it is a short crossfade, and browsers without view transitions just switch.
+
 ### Custom colors
 
 When theme is `custom`, `customColors` supplies:
@@ -192,8 +194,9 @@ Legacy boolean `liquidNav` migrates to `liquid` / `none`; the removed `stretch` 
 | `subtle` | Light lift and brightness (**default**) |
 | `lift` | Cards rise with soft shadow |
 | `glow` | Accent glow around hovered surfaces |
+| `spotlight` | A soft accent light follows the mouse round the edge of the card under it, lighting the border and never the picture; controls brighten as with `subtle` |
 
-Hover motion only shows on devices with a mouse or trackpad, so a tap on a phone does not leave a card lifted. When the system asks for reduced motion, hover motion and button press feedback are off whatever this setting says; pages, cards and thumbnails still fade in, without moving. The removed `tilt` and `zoom` become `subtle`.
+Hover motion only shows on devices with a mouse or trackpad, so a tap on a phone does not leave a card lifted. When the system asks for reduced motion, hover motion and button press feedback are off whatever this setting says, and opening a video no longer grows its thumbnail into the player; pages, cards and thumbnails still fade in, without moving. The removed `tilt` and `zoom` become `subtle`.
 
 ### Loading animation (`loadingStyle`)
 
@@ -235,6 +238,12 @@ Sliders are always visible. First install defaults to **50%** transparency and *
 
 Legacy `translucentPanels` (bool) is still read: `false` → both sliders 0%; `true` keeps the saved strength and converts the old coupled blur.
 
+### Liquid glass (`liquidGlass`)
+
+Off by default. **Liquid glass** turns what floats over the page into glass: frosted, with a lit rim, and in Chrome, Edge and other Chromium browsers (Android too) the rim bends whatever is behind it, like the edge of a lens; more strongly on a phone than on a computer. Safari, every iPhone and iPad browser (they all run on Safari's engine) and Firefox cannot bend a backdrop, so there it is frosted glass without the bending. Where the browser passes on the *Reduce transparency* accessibility setting, the glass is solid. The transparency, blur and tint above do not apply to it.
+
+It covers the top bar and the phone menu, the phone tab bar, menus and dropdowns (the account menu, video menus, the search history list), toasts, the selection bars on Home and History, the confirmation dialog, the Ask and Tune panels, the "Loading new picks" note on Recommended, the SponsorBlock skip notice in the player, tooltips, and the pull-to-refresh and swipe-back marks. Text sits on a darker, more frosted glass than the tab bar's icons.
+
 ## Top bar (`navBarItems`)
 
 On a wider screen, the bar at the top of every page links to Home, Playlists, Subscriptions, History, Offline, Download, Import and Settings. **Top bar** chooses which of these it shows and in what order: move a page earlier or later, remove it, or add it back from the list below. **Reset** puts back every page in the default order. The choice is saved with your account, so it is the same on every device you sign in on.
@@ -254,7 +263,7 @@ On a phone, the installed app (added to the Home Screen) shows a floating bar of
 | Playlists, History, Settings | Those pages |
 | Offline | The Offline page, when this device has offline downloads |
 
-A tab this account cannot use, or one that needs the server while Horde is offline, is left out of the bar. The bar follows the panel transparency, blur and tint above, but not the legibility boost. A browser tab has no tab bar.
+A tab this account cannot use, or one that needs the server while Horde is offline, is left out of the bar. The bar follows the panel transparency, blur and tint above, but not the legibility boost, and the page behind it blurs more the lower it is (not when the device is set to reduce transparency). A browser tab has no tab bar. With [Liquid glass](#liquid-glass-liquidglass) on, it is clear glass instead.
 
 ## Custom CSS
 

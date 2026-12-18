@@ -1,4 +1,4 @@
-# 0050: An interest is a group of watches that share a subject, and a category once a chat model has named it
+# 0059: An interest is a group of watches that share a subject, and a category once a chat model has named it
 
 Status: Accepted (amends [0044](0044-personal-categories.md) and [0019](0019-recommended-plus.md))
 

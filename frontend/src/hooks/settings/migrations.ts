@@ -84,7 +84,13 @@ const VALID_FLOWING_PRESETS = new Set<string>([
   "mono",
 ]);
 
-const VALID_HOVER_MOTION = new Set<string>(["off", "subtle", "lift", "glow"]);
+const VALID_HOVER_MOTION = new Set<string>([
+  "off",
+  "subtle",
+  "lift",
+  "glow",
+  "spotlight",
+]);
 const VALID_NAV_INDICATOR = new Set<string>([
   "none",
   "liquid",
@@ -501,6 +507,7 @@ export function normalizeSettings(
       parsed.translucentPanelLegibility,
       DEFAULTS.translucentPanelLegibility
     ),
+    liquidGlass: normalizeBool(parsed.liquidGlass, DEFAULTS.liquidGlass),
     fontSize: normalizeFontSize(
       parsed.fontSize,
       (parsed as { uiScale?: unknown }).uiScale
@@ -527,6 +534,7 @@ export function normalizeSettings(
       DEFAULTS.previewOnHover
     ),
     previewMuted: normalizeBool(parsed.previewMuted, DEFAULTS.previewMuted),
+    ambientLight: normalizeBool(parsed.ambientLight, DEFAULTS.ambientLight),
     downloadVideoCodec: normalizeDownloadVideoCodec(parsed.downloadVideoCodec),
     defaultDownloadPreset: (PRESET_ORDER as readonly unknown[]).includes(
       parsed.defaultDownloadPreset
