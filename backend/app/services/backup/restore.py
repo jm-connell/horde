@@ -52,8 +52,10 @@ from ...models import (
     JobStatus,
     ModelTestRun,
     ModelTestStatus,
+    MonitoringToken,
     Playlist,
     TrashEntry,
+    UserInvite,
     UserSession,
     Video,
     VideoStatus,
@@ -917,6 +919,10 @@ def _fix_up(session: Session, paths: Paths, old_data: str) -> int:
         session.add(playlist)
     # Everyone signs in again (with the password they had).
     session.execute(delete(UserSession))
+    # Revoking either deletes its row, so a restored one may have been revoked
+    # since: the administrator makes new ones. Used invites stay as history.
+    session.execute(delete(MonitoringToken))
+    session.execute(delete(UserInvite).where(col(UserInvite.used_at).is_(None)))
     # Nothing downloads before the admin says so; finished history stays.
     session.execute(
         delete(DownloadJob).where(

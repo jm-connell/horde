@@ -85,6 +85,7 @@ While starting, Horde moves the current data aside into `DATA_DIR/restore/previo
 ### After a restore
 
 - **Everyone signs in again** with their old password: sessions are not restored.
+- **The monitoring token and unused invite links are not restored**: either may have been revoked since the backup was made. Make a new [token](monitoring.md#token) or new invites after a restore.
 - **Unfinished downloads are dropped**, so nothing downloads until you say so. Finished download history stays.
 - **Model tests that were queued or running are stopped** (Compare models shows them as stopped by a restore), so none spends money on its own.
 - **Videos whose file isn't on this server are listed as "Not on disk"** ([Library](../guides/library.md#not-on-disk)): they keep their title, thumbnail, notes, tags, watch history, playlist places and AI data.

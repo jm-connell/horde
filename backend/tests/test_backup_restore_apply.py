@@ -27,16 +27,18 @@ from app.models import (
     ModelTestKind,
     ModelTestRun,
     ModelTestStatus,
+    MonitoringToken,
     Playlist,
     PlaylistItem,
     TrashEntry,
+    UserInvite,
     UserSession,
     UserVideoState,
     Video,
     VideoStatus,
 )
 from app.services import app_settings
-from app.services.auth import accounts, passwords
+from app.services.auth import accounts, invites, monitoring_token, passwords
 from app.services.backup import restore
 from app.services.backup.restore import (
     apply_pending,
@@ -145,6 +147,27 @@ def test_sessions_and_unfinished_downloads_are_dropped(
         assert [j.status for j in s.exec(select(DownloadJob)).all()] == [
             JobStatus.completed
         ]
+
+
+def test_credentials_revoked_since_the_backup_do_not_come_back(
+    init_db, session, tmp_path, install_b
+):
+    """Revoking the monitoring token or an invite deletes its row, so a restored
+    one may be one revoked since the backup: neither comes back. An invite
+    already used stays, as the record of who joined."""
+    alice = _alice(session)
+    monitoring_token.create(session)
+    invites.create(session, alice.id, granted=None, label="unused")
+    used, _token = invites.create(session, alice.id, granted=None, label="used")
+    used.used_at = datetime.now(UTC)
+    session.add(used)
+    session.commit()
+
+    _restore(init_db, tmp_path, install_b)
+
+    with Session(install_b.engine) as s:
+        assert s.exec(select(MonitoringToken)).all() == []
+        assert [i.label for i in s.exec(select(UserInvite)).all()] == ["used"]
 
 
 def test_model_tests_left_to_run_are_ended(init_db, session, tmp_path, install_b):
