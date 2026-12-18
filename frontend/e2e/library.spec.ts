@@ -476,6 +476,54 @@ test("on a phone every Continue watching card keeps its outline", async ({
   expect(await streamCard.evaluate(outline)).toBe(libraryOutline);
 });
 
+test("Continue watching fades out on the side with more to scroll to", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(/\/api\/history\/continue-streams$/, (route) =>
+    route.fulfill({
+      json: {
+        items: ["streamfade1", "streamfade2"].map((id) => ({
+          id,
+          url: `https://www.youtube.com/watch?v=${id}`,
+          title: `Streamed ${id}`,
+          channel: "Stream Channel",
+          duration: 3600,
+          position_sec: 1800,
+        })),
+        next_cursor: null,
+      },
+    })
+  );
+  await page.goto("/");
+  // Recommended's row mixes in the streams.
+  await page.getByRole("tab", { name: "Recommended", exact: true }).click();
+  const row = page
+    .locator("section")
+    .filter({
+      has: page.getByRole("heading", { name: "Continue watching" }),
+    })
+    .locator(".scroll-fade");
+  const mask = () => row.evaluate((el) => getComputedStyle(el).maskImage);
+
+  // At the start only the right side has more.
+  await expect(row).toHaveAttribute("data-fade-right");
+  await expect(row).not.toHaveAttribute("data-fade-left");
+  expect(await mask()).toContain("linear-gradient");
+
+  await row.evaluate((el) =>
+    el.scrollTo({ left: el.scrollWidth, behavior: "instant" })
+  );
+  await expect(row).toHaveAttribute("data-fade-left");
+  await expect(row).not.toHaveAttribute("data-fade-right");
+
+  // A row that fits has nothing to fade and no mask.
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect(row).not.toHaveAttribute("data-fade-left");
+  await expect(row).not.toHaveAttribute("data-fade-right");
+  expect(await mask()).toBe("none");
+});
+
 test("search keeps YouTube's places while it loads", async ({ page }) => {
   // Force YouTube search on and answer it only when the test says so.
   await page.route("**/api/settings", async (route) => {

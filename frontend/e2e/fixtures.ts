@@ -121,8 +121,47 @@ export async function openSearchBox(page: Page) {
   return box;
 }
 
+/** Serve the download queue's event stream with `frames()` on every
+ *  (re)connect, so a test can put a seeded job in any state (the e2e server
+ *  never runs downloads). The page reconnects every 300 ms. */
+export async function streamQueueEvents(page: Page, frames: () => object[]) {
+  await page.route("**/api/downloads/events", (route) =>
+    route.fulfill({
+      status: 200,
+      headers: {
+        "content-type": "text/event-stream",
+        "cache-control": "no-cache",
+      },
+      body:
+        "retry: 300\n\n" +
+        frames()
+          .map((f) => `data: ${JSON.stringify(f)}\n\n`)
+          .join(""),
+    })
+  );
+}
+
+/** The seeded job that stays queued (the e2e server never starts it). */
+export async function queuedJobId(page: Page): Promise<number> {
+  const res = await page.request.get("/api/downloads");
+  expect(res.ok()).toBeTruthy();
+  const jobs = (await res.json()) as { id: number; status: string }[];
+  const job = jobs.find((j) => j.status === "queued");
+  expect(job).toBeTruthy();
+  return job!.id;
+}
+
 export function videoCard(page: Page, title: string) {
   return page.locator("[data-horde='video-card']", { hasText: title });
+}
+
+/**
+ * Wait out the thumbnail-to-player morph of a card just clicked: while a view
+ * transition runs, the page under it takes no pointer events, so raw
+ * `page.mouse` input would be lost (locator actions wait by themselves).
+ */
+export async function morphDone(page: Page) {
+  await expect(page.locator("html")).not.toHaveAttribute("data-watch-morph");
 }
 
 /** Channel pages render feed cards, not library video cards. */

@@ -177,6 +177,47 @@ body::-webkit-scrollbar,
   background: rgb(var(--accent) / 0.7);
 }
 
+/* A row that scrolls sideways fades its content out over the last 28px on
+   each side that has more to scroll to (data-fade-left / data-fade-right,
+   from its scroll position), so a phone, where the arrow buttons may not
+   show, still shows there is more. A mask makes the row the backdrop root
+   of the frosted chips and cards in it (their blur then sees nothing behind
+   them), so a row that fits has no mask at all. The widths are registered
+   so a fade eases in and out. */
+@property --scroll-fade-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --scroll-fade-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+/* Focus and scrollIntoView stop short of the faded band, so a focused chip
+   or card (and its focus ring) is never under it. */
+.scroll-fade {
+  scroll-padding-inline: 28px;
+}
+.scroll-fade:is([data-fade-left], [data-fade-right]) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--scroll-fade-left),
+    #000 calc(100% - var(--scroll-fade-right)),
+    transparent
+  );
+  transition:
+    --scroll-fade-left 200ms var(--ease-fluid),
+    --scroll-fade-right 200ms var(--ease-fluid);
+}
+.scroll-fade[data-fade-left] {
+  --scroll-fade-left: 28px;
+}
+.scroll-fade[data-fade-right] {
+  --scroll-fade-right: 28px;
+}
+
 /* Native <select> arrows sit on the GTK box edge; draw our own inset chevron. */
 select.ui-select-chevron {
   -webkit-appearance: none;
@@ -869,6 +910,43 @@ html[data-page-fade="on"] .page-shell.page-shell--animate {
   }
 }
 
+/* Opening a video from a card (components/watchMorph.ts): a view transition
+   grows the thumbnail into the player while the rest of the page crossfades
+   quickly. Never started under reduced motion. */
+html[data-watch-morph]::view-transition-group(*) {
+  animation-duration: 250ms;
+  animation-timing-function: var(--ease-fluid);
+}
+html[data-watch-morph]::view-transition-old(root),
+html[data-watch-morph]::view-transition-new(root) {
+  animation-duration: 150ms;
+}
+/* Only the picture travels: the badges and buttons laid over it (all
+   absolutely placed, unlike the image) stay out of the snapshot. */
+[data-watch-morph-from] .absolute:not([data-horde="card-preview"]) {
+  visibility: hidden;
+}
+/* And at rest: a feed card's hover zoom and dimming stay behind too. */
+[data-watch-morph-from] * {
+  filter: none;
+  scale: none;
+  transition: none;
+}
+
+/* A chat reply fades in as it streams (AiMarkdown's streaming): a new block
+   or list item as it mounts, and the newest text of a growing one in a span,
+   so text already on screen never fades again. The text is there at once;
+   only its opacity eases. Under reduced motion it simply appears. */
+.ai-stream-in {
+  animation: page-fade-in 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-stream-in {
+    animation: none;
+  }
+}
+
 /* Cards rise and fade in as they mount, a few at a time, so a grid settles in
    instead of popping. Only the first 12 are staggered; later cards (such as
    pages appended by infinite scroll) rise at once. "backwards"
@@ -1064,6 +1142,84 @@ html[data-translucent-panels="on"] header.ui-panel {
   backdrop-filter: blur(var(--ui-panel-blur, 12px));
 }
 
+/* Liquid glass (Settings → Appearance → Panels → Liquid glass;
+   LiquidGlass.tsx). The glass is a layer behind a host's contents: frosted
+   with a lit rim in every browser; in Chromium the rim also bends the
+   backdrop through the SVG filter --liquid-glass-map points to. The legible
+   kind, for text, is darker and frosted even while it bends. The tints keep
+   text and icons readable over a white or black page (liquidGlass.test.ts
+   reads them from here). Same -webkit- first order as the panels above. */
+.liquid-glass {
+  background-color: rgb(var(--ink-900) / 0.7);
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.1),
+    rgb(255 255 255 / 0) 55%
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    inset 0 -1px 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 10px 30px rgb(0 0 0 / 0.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.8);
+  backdrop-filter: blur(14px) saturate(1.8);
+}
+.liquid-glass[data-refract] {
+  -webkit-backdrop-filter: var(--liquid-glass-map) blur(1px) saturate(1.6);
+  backdrop-filter: var(--liquid-glass-map) blur(1px) saturate(1.6);
+}
+.liquid-glass-legible {
+  background-color: rgb(var(--ink-900) / 0.85);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+}
+.liquid-glass-legible[data-refract] {
+  -webkit-backdrop-filter: var(--liquid-glass-map) blur(8px) saturate(1.6);
+  backdrop-filter: var(--liquid-glass-map) blur(8px) saturate(1.6);
+}
+/* The host gives up its own surface to the glass. The class is repeated to
+   outrank the !important panel fills below (the tinted legible header's
+   selector weighs 0,5,2). */
+:root[data-liquid-glass="on"]
+  .ui-glass-host.ui-glass-host.ui-glass-host.ui-glass-host {
+  isolation: isolate;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-liquid-glass="on"] .ui-glass-host::before {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* A glass host never fades as a whole: below full opacity it is its glass's
+   backdrop root, and the glass would see nothing behind it until the fade
+   ends. Hosts that fade in or out (.ui-glass-fade) stay opaque under glass
+   and fade their contents instead, glass layer and all, while their slide or
+   scale still runs; a Collapse around a glass menu (.ui-glass-collapse)
+   opens by its height alone. */
+:root[data-liquid-glass="on"] .ui-glass-fade,
+:root[data-liquid-glass="on"] .ui-glass-collapse {
+  opacity: 1 !important;
+}
+:root[data-liquid-glass="on"] .ui-glass-fade > * {
+  animation: page-fade-in 200ms var(--ease-fluid) backwards;
+}
+:root[data-liquid-glass="on"] .ui-glass-fade[data-leaving] > * {
+  opacity: 0;
+  transition: opacity 150ms var(--ease-fluid);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass,
+  .liquid-glass[data-refract] {
+    background-color: rgb(var(--ink-900));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 /* Phones: no gray flash over a tapped control (button press and :hover
    already acknowledge the tap), no double-tap-zoom wait before a click, and
    no text selection when a control is long-pressed. */
@@ -1232,18 +1388,24 @@ html[data-translucent-panels="on"][data-panel-legibility="on"]
 html[data-hover-motion="subtle"] .ui-card,
 html[data-hover-motion="lift"] .ui-card,
 html[data-hover-motion="glow"] .ui-card,
+html[data-hover-motion="spotlight"] .ui-card,
 html[data-hover-motion="subtle"] .ui-interactive,
 html[data-hover-motion="lift"] .ui-interactive,
 html[data-hover-motion="glow"] .ui-interactive,
+html[data-hover-motion="spotlight"] .ui-interactive,
 html[data-hover-motion="subtle"] button:not(:disabled),
 html[data-hover-motion="lift"] button:not(:disabled),
 html[data-hover-motion="glow"] button:not(:disabled),
+html[data-hover-motion="spotlight"] button:not(:disabled),
 html[data-hover-motion="subtle"] select,
 html[data-hover-motion="lift"] select,
 html[data-hover-motion="glow"] select,
+html[data-hover-motion="spotlight"] select,
 html[data-hover-motion="subtle"] input:not([type="range"]):not([type="color"]),
 html[data-hover-motion="lift"] input:not([type="range"]):not([type="color"]),
-html[data-hover-motion="glow"] input:not([type="range"]):not([type="color"]) {
+html[data-hover-motion="glow"] input:not([type="range"]):not([type="color"]),
+html[data-hover-motion="spotlight"]
+  input:not([type="range"]):not([type="color"]) {
   transition:
     transform 200ms var(--ease-fluid),
     box-shadow 200ms var(--ease-fluid),
@@ -1278,6 +1440,12 @@ html[data-hover-motion="glow"] input:not([type="range"]):not([type="color"]) {
   html[data-hover-motion="subtle"] .ui-interactive:hover,
   html[data-hover-motion="subtle"] select:hover,
   html[data-hover-motion="subtle"]
+    input:not([type="range"]):not([type="color"]):hover,
+  html[data-hover-motion="spotlight"]
+    button:not(:disabled):not(.ui-nav-icon):not(.ui-player-chrome):hover,
+  html[data-hover-motion="spotlight"] .ui-interactive:hover,
+  html[data-hover-motion="spotlight"] select:hover,
+  html[data-hover-motion="spotlight"]
     input:not([type="range"]):not([type="color"]):hover {
     filter: brightness(1.06);
   }
@@ -1300,6 +1468,64 @@ html[data-hover-motion="glow"] input:not([type="range"]):not([type="color"]) {
     box-shadow:
       0 0 0 1px rgb(var(--accent) / 0.25),
       0 0 16px rgb(var(--accent) / 0.12);
+  }
+}
+
+/* Spotlight: a soft accent light follows the mouse round the hovered card's
+   edge (spotlight.ts sets --spotlight-x / --spotlight-y on the card). It is
+   drawn on a 1px frame masked out of a layer over the card, so it lights the
+   edge and never the fill or thumbnail. The two are registered and not
+   inherited (only the light takes them), so a mouse move restyles the light,
+   not everything in the card. */
+@property --spotlight-x {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+@property --spotlight-y {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-hover-motion="spotlight"] .ui-card {
+    position: relative;
+    isolation: isolate;
+  }
+
+  html[data-hover-motion="spotlight"] .ui-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    padding: 1px;
+    border-radius: inherit;
+    --spotlight-x: inherit;
+    --spotlight-y: inherit;
+    background: radial-gradient(
+      200px circle at var(--spotlight-x) var(--spotlight-y),
+      rgb(var(--accent)) 12%,
+      rgb(var(--accent) / 0.25) 55%,
+      transparent
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    opacity: 0;
+    transition: opacity 200ms var(--ease-fluid);
+    pointer-events: none;
+  }
+
+  html[data-hover-motion="spotlight"] .ui-card:hover::after {
+    opacity: 1;
+  }
+
+  /* The light is the hover state here: a video card's own accent ring on
+     hover would drown it (a selected card keeps its ring). */
+  html[data-hover-motion="spotlight"]
+    .ui-card:is(.hover\:ring-accent\/60, .sm\:hover\:ring-accent\/60):hover {
+    --tw-ring-color: var(--color-ink-700);
   }
 }
 
@@ -1374,6 +1600,10 @@ html[data-button-press="on"] .ui-panel-toggle:active .ui-panel-toggle-press {
     box-shadow: none;
   }
 
+  html[data-hover-motion="spotlight"] .ui-card.video-card--feed::after {
+    content: none;
+  }
+
   html[data-button-press="on"] a.ui-card.video-card--feed:active {
     transform: none;
   }
@@ -1407,7 +1637,46 @@ html[data-button-press="on"] .ui-panel-toggle:active .ui-panel-toggle-press {
   }
 }
 
-/* A YouTube result's place while it is still being searched for. */
+/* Theme reveal (pages/settings/appearance/themeReveal.ts): a theme picked
+   with the pointer grows over the old one as a circle from the centre of
+   what was clicked. Under reduced motion it is the browser's crossfade,
+   shortened. The new theme is live under the circle, so controls' own color
+   transitions are held off until it has played: it lands settled. */
+html[data-theme-reveal]::view-transition-group(root) {
+  animation-duration: 150ms;
+}
+
+html[data-theme-reveal] *,
+html[data-theme-reveal] *::before,
+html[data-theme-reveal] *::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-reveal]::view-transition-old(root),
+  html[data-theme-reveal]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  html[data-theme-reveal]::view-transition-new(root) {
+    animation: theme-reveal 300ms var(--ease-fluid);
+  }
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-reveal-x) var(--theme-reveal-y));
+  }
+  to {
+    clip-path: circle(
+      var(--theme-reveal-r) at var(--theme-reveal-x) var(--theme-reveal-y)
+    );
+  }
+}
+
+/* A light crossing a YouTube result's place while it is still being searched
+   for, and a download's bar while it runs. */
 @keyframes horde-search-sheen {
   from {
     transform: translateX(-100%);
@@ -2270,9 +2539,10 @@ html[data-chat-docked] [data-horde="footer"] {
    stays on the glyph; overflow hidden, so the column below adds no scrolling)
    whose ::before draws 0-9 three times in a column, shifted to cell --pos.
    The empty alt text keeps the column out of the accessible name. */
+/* Inline, not inline-block: screen readers would read an atomic box per digit
+   ("2 0" for 20). The wheel is a line tall, centred on the glyph. */
 .rolling-digit {
   position: relative;
-  display: inline-block;
 }
 
 .rolling-digit__glyph {
@@ -2281,7 +2551,10 @@ html[data-chat-docked] [data-horde="footer"] {
 
 .rolling-digit__wheel {
   position: absolute;
-  inset: 0;
+  inset-inline: 0;
+  top: 50%;
+  height: 1lh;
+  translate: 0 -50%;
   overflow: hidden;
 }
 

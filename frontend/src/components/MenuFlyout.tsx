@@ -8,6 +8,7 @@ import {
 import { useMenuKeyboard, type MenuBehavior } from "../hooks/useMenuKeyboard";
 import { UI_MENU_SURFACE } from "../uiMenu";
 import Collapse from "./Collapse";
+import LiquidGlass from "./LiquidGlass";
 import OverlayScrollThumb from "./OverlayScrollThumb";
 
 /** Open/close height animation. Keep in sync with unmount delay. */
@@ -82,7 +83,7 @@ export function MenuFlyout({
       <Collapse
         open={expanded}
         durationClass="duration-150"
-        className="motion-reduce:transition-none"
+        className="ui-glass-collapse motion-reduce:transition-none"
       >
         <div
           ref={surfaceRef}
@@ -91,8 +92,9 @@ export function MenuFlyout({
           aria-orientation={
             menu && menu.kind !== "popup" ? "vertical" : undefined
           }
-          className={`w-full overflow-hidden ${UI_MENU_SURFACE}`}
+          className={`ui-glass-host ui-glass-fade relative w-full overflow-hidden ${UI_MENU_SURFACE}`}
         >
+          <LiquidGlass legible />
           {children}
         </div>
       </Collapse>

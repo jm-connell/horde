@@ -9,8 +9,11 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { useSettings } from "../hooks/useSettings";
 import { isTextEntryTarget } from "../utils/keyboardTarget";
 import { TAB_BAR_ICONS, TAB_BAR_LABELS, type TabBarItem } from "../tabBar";
+import { AnimatedCircularProgressBar } from "./AnimatedCircularProgressBar";
 import { HELP_PANEL_ID } from "./helpChat";
+import LiquidGlass from "./LiquidGlass";
 import { isLinkActive, useNavLinks } from "./navLinks";
+import { ProgressiveBlur } from "./ProgressiveBlur";
 import RollingNumber from "./RollingNumber";
 
 /** Fields that use a picker or file chooser instead of the keyboard. */
@@ -45,7 +48,8 @@ const BAR_RETURN_MS = 300;
  * Tapping the current tab scrolls back to the top; Search opens the header's
  * search box and Ask its chat panel; the island slides away while
  * the keyboard is up. It follows the panel transparency settings (not
- * the legibility boost: it holds icons, not text to read).
+ * the legibility boost: it holds icons, not text to read), or is clear
+ * liquid glass when that is on.
  */
 export default function BottomTabBar() {
   const installed = useInstalledApp();
@@ -55,7 +59,7 @@ export default function BottomTabBar() {
   const { resetHome } = useHomeReset();
   const { search } = useSearch();
   const help = useHelpChat();
-  const { activeCount } = useDownloads();
+  const { activeCount, runningPercent } = useDownloads();
   const [settings] = useSettings();
   const [typing, setTyping] = useState(false);
   const [barH, setBarH] = useState(0);
@@ -130,6 +134,7 @@ export default function BottomTabBar() {
   const searching = onHome && search.trim() !== "";
   const pageLinks = new Set(links.map((link) => link.to));
   const downloadBadge = settings.showDownloadNavBadge ? activeCount : 0;
+  const downloadRing = settings.showDownloadNavBadge ? runningPercent : null;
 
   const scrollTopIfCurrent = (current: boolean) => {
     if (!current) return;
@@ -173,6 +178,7 @@ export default function BottomTabBar() {
         : isLinkActive(location.pathname, to, false);
     const current = onPage && !chatOpen;
     const badge = item === "download" ? downloadBadge : 0;
+    const ring = item === "download" ? downloadRing : null;
     return (
       <NavLink
         key={item}
@@ -188,8 +194,20 @@ export default function BottomTabBar() {
       >
         <span className="relative shrink-0">
           <TabIcon d={TAB_BAR_ICONS[item]} />
+          {ring !== null && (
+            <AnimatedCircularProgressBar
+              value={ring}
+              strokeWidth={6}
+              className="pointer-events-none absolute -inset-[5px]"
+            />
+          )}
           {badge > 0 && (
-            <span className="absolute -right-2 -top-1.5 rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-on-accent">
+            // Out on the ring's edge while one shows, off the arc's start.
+            <span
+              className={`absolute rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-on-accent ${
+                ring !== null ? "-right-4 -top-3" : "-right-2 -top-1.5"
+              }`}
+            >
               <RollingNumber value={badge} />
             </span>
           )}
@@ -221,11 +239,27 @@ export default function BottomTabBar() {
           typing ? "translate-y-full opacity-0" : ""
         }`}
       >
+        {/* The page blurs more the lower it is, from a little above the bar
+            to the bottom of the screen (as iOS does under its bars). In the
+            nav, so it slides away with the bar; a sibling behind the island,
+            never its ancestor (DESIGN.md "No-Nested-Glass Rule"), so the
+            island's own blur still sees the page; z-0 keeps its layers under
+            the island. Two layers, as many as a phone should composite. None
+            at all while panels are opaque (glass ignores that setting), so it
+            costs nothing then. */}
+        {(settings.translucentPanelStrength > 0 || settings.liquidGlass) && (
+          <ProgressiveBlur
+            height="calc(100% + 12px)"
+            blurLevels={[3, 12]}
+            className="z-0 [@media(prefers-reduced-transparency:reduce)]:hidden"
+          />
+        )}
         <div
-          className={`ui-panel flex max-w-[calc(100vw-1.5rem)] items-center gap-1 rounded-full border border-ink-700/70 bg-ink-900/95 p-1.5 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur-md ${
+          className={`ui-panel ui-glass-host relative flex max-w-[calc(100vw-1.5rem)] items-center gap-1 rounded-full border border-ink-700/70 bg-ink-900/95 p-1.5 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur-md ${
             typing ? "" : "pointer-events-auto"
           }`}
         >
+          <LiquidGlass />
           {(usable.length > 0 ? usable : (["home"] as const)).map(renderTab)}
         </div>
       </nav>

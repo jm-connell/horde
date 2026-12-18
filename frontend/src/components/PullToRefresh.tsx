@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useInstalledApp } from "../hooks/useInstalledApp";
+import { useSettings } from "../hooks/useSettings";
 import { RefreshIcon } from "./icons";
+import LiquidGlass from "./LiquidGlass";
 
 /**
  * Fired on `window` when a pull is released. A page with its own idea of
@@ -51,6 +53,7 @@ function blocksPull(target: EventTarget | null): boolean {
  */
 export default function PullToRefresh() {
   const installed = useInstalledApp();
+  const [settings] = useSettings();
   const [pull, setPull] = useState<{ dy: number; top: number } | null>(null);
 
   useEffect(() => {
@@ -131,27 +134,35 @@ export default function PullToRefresh() {
   const progress = Math.min(pull.dy / COMMIT_PX, 1);
   const ready = progress >= 1;
   const turn = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fade = 0.4 + 0.6 * progress;
+  // Glass fades its icon only: below full opacity the mark would see nothing
+  // behind it to bend.
+  const glass = settings.liquidGlass;
   return (
     <div
       aria-hidden
       data-horde="pull-to-refresh"
       data-ready={ready ? "true" : undefined}
       // Glass over whatever is under the top bar; the accent only tints it.
-      className={`pointer-events-none fixed left-1/2 z-50 flex h-10 w-10 items-center justify-center rounded-full shadow-lg ring-1 backdrop-blur-md transition-colors duration-150 ${
+      className={`ui-glass-host pointer-events-none fixed left-1/2 z-50 flex h-10 w-10 items-center justify-center rounded-full shadow-lg ring-1 backdrop-blur-md transition-colors duration-150 ${
         ready
           ? "bg-accent/15 text-accent ring-accent/60"
           : "bg-ink-900/60 text-gray-300 ring-ink-600"
       }`}
       style={{
         top: pull.top,
-        opacity: 0.4 + 0.6 * progress,
+        opacity: glass ? undefined : fade,
         transform: `translate(-50%, ${-40 + Math.min(pull.dy, COMMIT_PX * 1.4) * DAMPING}px)`,
       }}
     >
+      <LiquidGlass />
       <span
         className="flex"
         // The mark turns with the pull, unless motion is reduced.
-        style={turn ? { transform: `rotate(${progress * 270}deg)` } : undefined}
+        style={{
+          transform: turn ? `rotate(${progress * 270}deg)` : undefined,
+          opacity: glass ? fade : undefined,
+        }}
       >
         <RefreshIcon className="text-xl" />
       </span>

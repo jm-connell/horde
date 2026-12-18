@@ -18,6 +18,7 @@ import { appSettingsQuery } from "../queries/app";
 import { queryKeys } from "../queries/keys";
 import { getJson, removeItem, setJson } from "../storage";
 import AiMarkdown, { type InlineRenderers } from "./AiMarkdown";
+import { SETTLE_MS } from "./aiMarkdownFade";
 import { AskCite, AskReferenceList } from "./AskReferences";
 import { markdownHref } from "./aiMarkdownParse";
 import {
@@ -203,6 +204,7 @@ function AssistantReply({
         text={text}
         render={render}
         className="space-y-2 text-sm text-gray-300"
+        streaming={streaming}
       />
       {!streaming && references && (
         <AskReferenceList references={references} onNavigate={onNavigate} />
@@ -274,6 +276,15 @@ export default function HelpChatPanel({
   const [showHistory, setShowHistory] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  // A streaming reply rewrites its newest text for the fade until SETTLE_MS
+  // after the last of it: the conversation stays aria-busy until then, so a
+  // screen reader reads the finished reply once.
+  const [settling, setSettling] = useState(false);
+  useEffect(() => {
+    if (sending || !settling) return;
+    const id = window.setTimeout(() => setSettling(false), SETTLE_MS);
+    return () => window.clearTimeout(id);
+  }, [sending, settling]);
   const [error, setError] = useState<string | null>(null);
   const { isAdmin, can } = useAuth();
   const [settings] = useSettings();
@@ -373,6 +384,7 @@ export default function HelpChatPanel({
       return;
     }
     setSending(true);
+    setSettling(true);
     const stamp = Date.now();
     const userId = `user-${stamp}`;
     const replyId = `reply-${stamp}`;
@@ -497,6 +509,7 @@ export default function HelpChatPanel({
   async function searchDocs(text: string) {
     const stamp = Date.now();
     setSending(true);
+    setSettling(true);
     setMessages((prev) => [
       ...prev,
       { id: `user-${stamp}`, role: "user", content: text },
@@ -829,6 +842,7 @@ export default function HelpChatPanel({
         aria-label="Conversation"
         className="horde-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
         aria-live="polite"
+        aria-busy={sending || settling || undefined}
       >
         {showHistory && (
           <div className="space-y-1" data-horde="ask-history">

@@ -42,6 +42,7 @@ import SuggestedChannels from "./discover/SuggestedChannels";
 import WhyDialog from "./discover/WhyDialog";
 import { CloseIcon, RefreshIcon, SlidersIcon } from "./icons";
 import LoadingIndicator, { LoadingMark } from "./LoadingIndicator";
+import LiquidGlass from "./LiquidGlass";
 import { PULL_REFRESH_EVENT } from "./PullToRefresh";
 import VideoCard from "./VideoCard";
 import { useSettings } from "../hooks/useSettings";
@@ -759,8 +760,9 @@ export default function DiscoverHome({
             <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+5rem)] z-20 flex justify-center px-3">
               <div
                 role="status"
-                className="ui-panel flex w-fit flex-col items-center gap-1 rounded-xl border border-ink-700 bg-ink-900/95 px-4 pb-2.5 pt-2 text-sm text-gray-200 shadow-lg"
+                className="ui-panel ui-glass-host relative flex w-fit flex-col items-center gap-1 rounded-xl border border-ink-700 bg-ink-900/95 px-4 pb-2.5 pt-2 text-sm text-gray-200 shadow-lg"
               >
+                <LiquidGlass legible />
                 {/* The animation on its own line, the words under it. */}
                 <LoadingMark
                   style={normalizeLoadingStyle(settings.loadingStyle)}

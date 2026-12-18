@@ -9,6 +9,31 @@ All notable changes to Horde are documented here. The format follows
 
 ### Added
 
+- **Liquid glass.** Settings → Appearance → Panels → Liquid glass turns the
+  top bar, the phone tab bar, menus, toasts, selection bars, dialogs, the Ask
+  panel, tooltips and the phone's gesture marks into glass with a lit rim. In
+  Chrome, Edge and other Chromium browsers (Android too) the rim bends
+  whatever is behind it like the edge of a lens, more strongly on a phone;
+  Safari, iPhone browsers and Firefox show frosted glass. Off by default.
+- **Opening a video grows its card's picture into the player**, and the rest
+  of the page crossfades, when the video's details are ready by the click
+  (otherwise, and under reduced motion, the page just opens: nothing waits).
+- **Ambient light** (Settings → Playback, off by default): in theater mode
+  the picture's own colors light the page around the player.
+- **Spotlight**, a new Hover motion: a soft light follows the mouse around a
+  card's edge.
+- **Downloads show their progress from any page**: a ring around the
+  Download link and tab, and a light moving along a download's bar while it
+  is merging or its size is unknown, so it no longer looks stuck.
+- **Numbers that change on screen roll to their new value**, like an
+  odometer: live viewer counts (now under the player and on live cards),
+  download progress and the Download, Import and queue counts, countdowns,
+  CPU and GPU use, and the History stats when the period changes.
+- **A picked theme spreads as a circle from where it was clicked.**
+- **Ask replies fade in as they stream** instead of jumping in bursts.
+- **Sideways rows fade at the edge with more to scroll to** (category chips,
+  Continue watching), and the phone app's tab bar blurs the page more the
+  lower it is, as on iOS.
 - **Backups you can restore on a new Horde.** Settings → System → Backup
   downloads one file with the accounts, settings, playlists, subscriptions,
   watch history, notes, tags and the list of videos, with no videos, only the

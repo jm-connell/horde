@@ -123,6 +123,7 @@ export function useSettings(): [Settings, (patch: Partial<Settings>) => void] {
     settings.translucentPanelTint,
     settings.translucentPanelTintStrength,
     settings.translucentPanelLegibility,
+    settings.liquidGlass,
     sizeKey,
     settings.cardSize,
   ]);

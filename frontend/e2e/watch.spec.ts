@@ -1,4 +1,12 @@
-import { expect, hasDesktopPlayerChrome, test, videoCard } from "./fixtures";
+import type { Locator, Page } from "@playwright/test";
+import {
+  expect,
+  hasDesktopPlayerChrome,
+  morphDone,
+  openNav,
+  test,
+  videoCard,
+} from "./fixtures";
 
 test("watch page shows metadata, chapters, and player controls", async ({
   page,
@@ -70,6 +78,175 @@ test("watch page shows metadata, chapters, and player controls", async ({
   await expect(
     page.getByRole("heading", { name: "Northwind", level: 1 })
   ).toBeVisible();
+});
+
+/** Record what each view transition animates, read as it starts. */
+async function recordMorphs(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __morphs: string[][] };
+    w.__morphs = [];
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((update) => {
+      const transition = start(update);
+      void transition.ready.then(
+        () =>
+          w.__morphs.push(
+            document
+              .getAnimations()
+              .map((a) => (a.effect as KeyframeEffect).pseudoElement ?? "")
+          ),
+        () => w.__morphs.push(["skipped"])
+      );
+      return transition;
+    }) as typeof document.startViewTransition;
+  });
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { __morphs: string[][] }).__morphs
+    );
+}
+
+/**
+ * Open a card the way a mouse usually does on a LAN: the button goes down,
+ * the video's details arrive (the press starts loading them), then it comes
+ * up. Playwright's own click is too quick for that.
+ */
+async function pressOpen(page: Page, card: Locator) {
+  const id = /^\/watch\/(\d+)$/.exec((await card.getAttribute("href")) ?? "");
+  expect(id).not.toBeNull();
+  await card.locator("[data-preview-frame]").hover();
+  const loaded = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === `/api/videos/${id![1]}` &&
+      r.request().method() === "GET"
+  );
+  await page.mouse.down();
+  await loaded;
+  await page.mouse.up();
+}
+
+test("a card's thumbnail grows into the player, also over a playing video", async ({
+  page,
+}) => {
+  const morphs = await recordMorphs(page);
+  // Every name is gone once a transition ends (the root's is the browser's).
+  const namesLeft = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("body *")]
+        .filter((el) => getComputedStyle(el).viewTransitionName !== "none")
+        .map((el) => el.outerHTML.slice(0, 80))
+    );
+  // The card is always captured; the player joins when it is laid out within
+  // the wait (300ms, too close to time here), so check the key it is found by.
+  const fromCard = "::view-transition-old(horde-watch-player)";
+  const playerKeyIsUrlId = async () => {
+    const id = /\/watch\/(\d+)$/.exec(page.url())?.[1];
+    await expect(page.locator("[data-watch-player]")).toHaveAttribute(
+      "data-watch-player",
+      id ?? "missing"
+    );
+  };
+
+  await page.goto("/");
+  await expect(videoCard(page, "Aurora Drift").first()).toBeVisible();
+  // The first open after a page load keeps the library up while the watch
+  // page's code loads: the route's "Loading" fallback would stand in the
+  // player's place for at least 300ms, past the wait.
+  await page.evaluate(() => {
+    const w = window as unknown as { __fallbackShown: boolean };
+    w.__fallbackShown = false;
+    new MutationObserver(() => {
+      w.__fallbackShown ||= [
+        ...document.querySelectorAll("main [role='status']"),
+      ].some((el) => el.textContent?.trim() === "Loading");
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await pressOpen(page, videoCard(page, "Aurora Drift").first());
+  await expect(page).toHaveURL(/\/watch\/\d+$/);
+  await expect(
+    page.getByRole("heading", { name: "Aurora Drift", level: 1 })
+  ).toBeVisible();
+  await expect.poll(morphs).toHaveLength(1);
+  expect((await morphs())[0]).toContain(fromCard);
+  await playerKeyIsUrlId();
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __fallbackShown: boolean }).__fallbackShown
+    )
+  ).toBe(false);
+  await expect.poll(namesLeft).toEqual([]);
+  await expect(page.locator("html")).not.toHaveAttribute("data-watch-morph");
+
+  // Back to the library with the video playing in the mini player.
+  await page
+    .locator("video")
+    .first()
+    .evaluate((v: HTMLVideoElement) => v.play());
+  await page.goBack();
+  await expect(page.locator(".player-mini")).toBeVisible();
+  await expect(
+    videoCard(page, "Aurora Drift").last().locator("[data-preview-frame]")
+  ).toHaveCSS("view-transition-name", "none");
+
+  // Another video opens over it: the card grows into the player.
+  await pressOpen(page, videoCard(page, "Kiln fire"));
+  await expect(
+    page.getByRole("heading", { name: "Kiln fire", level: 1 })
+  ).toBeVisible();
+  await expect(page.locator(".player-mini")).toHaveCount(0);
+  await expect.poll(morphs).toHaveLength(2);
+  expect((await morphs())[1]).toContain(fromCard);
+  await playerKeyIsUrlId();
+  await expect.poll(namesLeft).toEqual([]);
+
+  // Under reduced motion it is a plain navigation, however slow the press
+  // (which then loads nothing ahead).
+  await page.goBack();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await videoCard(page, "Paper Kites").click({ delay: 500 });
+  await expect(
+    page.getByRole("heading", { name: "Paper Kites", level: 1 })
+  ).toBeVisible();
+  expect(await morphs()).toHaveLength(2);
+});
+
+test("a card whose details are still loading opens at once, without the morph", async ({
+  page,
+}) => {
+  const morphs = await recordMorphs(page);
+  await page.goto("/");
+  const card = videoCard(page, "Kiln fire");
+  await expect(card).toBeVisible();
+  // A slow server: the details arrive long after the click.
+  await page.route(/\/api\/videos\/\d+$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await card.click();
+  await expect(page).toHaveURL(/\/watch\/\d+$/);
+  await expect(
+    page.getByRole("heading", { name: "Kiln fire", level: 1 })
+  ).toBeVisible();
+  // Nothing held the old page up waiting for them.
+  expect(await morphs()).toEqual([]);
+});
+
+test("a press while a card grows into the player ends the growing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  // Long enough that only the press can end it within the test's wait.
+  await page.addStyleTag({
+    content:
+      "html[data-watch-morph]::view-transition-group(*) { animation-duration: 20s !important; }",
+  });
+  const html = page.locator("html");
+  await pressOpen(page, videoCard(page, "Aurora Drift").first());
+  await expect(html).toHaveAttribute("data-watch-morph", "");
+  await page.mouse.click(10, 300);
+  await expect(html).not.toHaveAttribute("data-watch-morph", {
+    timeout: 3000,
+  });
 });
 
 test("watch page can add the video to a playlist", async ({ page }) => {
@@ -175,6 +352,74 @@ test("theater mode keeps the nav brand off the window edge", async ({
   await expect(row).toHaveCSS("padding-right", "24px");
 });
 
+test("ambient light glows around the theater player only when it is on", async ({
+  page,
+}) => {
+  test.skip(!hasDesktopPlayerChrome(page), "theater is desktop only");
+  await page.goto("/");
+  await videoCard(page, "Aurora Drift").first().click();
+  await expect(page).toHaveURL(/\/watch\//);
+  const watchUrl = page.url();
+  await page.locator("video").first().hover();
+  await page.getByRole("button", { name: "Theater", exact: true }).click();
+  const light = page.locator("[data-horde='ambient-light']");
+  // Off by default, even once there is a frame to light the page with.
+  await expect
+    .poll(() =>
+      page
+        .locator("video")
+        .first()
+        .evaluate((v) => (v as HTMLVideoElement).readyState)
+    )
+    .toBeGreaterThanOrEqual(2);
+  await expect(light).toHaveCount(0);
+
+  await page.goto("/settings?tab=playback");
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/api/settings") && r.request().method() === "PATCH"
+  );
+  await page.getByRole("switch", { name: /Ambient light/ }).click();
+  await saved;
+  await page.goto(watchUrl);
+  // Theater stuck; the light is lit with the picture's colors (the seeded
+  // clip is a dark blue).
+  await expect(light).toHaveAttribute("data-lit", "");
+  const sampled = () =>
+    light.evaluate((root) =>
+      Array.from(root.querySelectorAll("canvas")).some((c) => {
+        const px = c.getContext("2d")?.getImageData(8, 4, 1, 1).data;
+        return px != null && px[3] === 255 && px[2] > px[0];
+      })
+    );
+  await expect.poll(sampled).toBe(true);
+  // It reaches past the player, under the page's text.
+  const lightBox = await light.boundingBox();
+  const playerBox = await page.locator("video").first().boundingBox();
+  expect(lightBox).not.toBeNull();
+  expect(playerBox).not.toBeNull();
+  expect(lightBox!.y + lightBox!.height).toBeGreaterThan(
+    playerBox!.y + playerBox!.height
+  );
+  await expect(light).toHaveCSS("z-index", "-10");
+
+  // Expanded from the mini player, the video moves into the page already
+  // loaded (no media event says so) and lights it all the same.
+  await openNav(page, "Home");
+  const mini = page.locator(".player-mini");
+  await expect(mini).toBeVisible();
+  await expect(light).toHaveCount(0);
+  await mini.hover();
+  await mini.getByRole("button", { name: "Expand" }).click();
+  await expect(page).toHaveURL(/\/watch\//);
+  await expect(light).toHaveAttribute("data-lit", "");
+  await expect.poll(sampled).toBe(true);
+
+  // The standard view has no light.
+  await page.locator("video").first().hover();
+  await page.getByRole("button", { name: "Theater", exact: true }).click();
+  await expect(light).toHaveCount(0);
+});
+
 test("the player stays just under the nav when the safe-area inset changes", async ({
   page,
 }) => {
@@ -249,6 +494,7 @@ test("dragged description and chapter sizes stick on this device", async ({
   await page.goto("/");
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\//);
+  await morphDone(page);
   const description = page
     .locator(".ui-panel")
     .filter({ has: page.getByText("Aurora over the ridge line.") })
@@ -289,6 +535,7 @@ test("dragging the description open all the way expands it", async ({
   await page.goto("/");
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\//);
+  await morphDone(page);
   const description = page
     .locator(".ui-panel")
     .filter({ has: page.getByText("Aurora over the ridge line.") })
@@ -337,6 +584,7 @@ test("on a phone a tap shows or hides the controls and the centre button plays",
   await page.goto("/");
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\//);
+  await morphDone(page);
   const video = page.locator("video").first();
   const paused = () => video.evaluate((v: HTMLVideoElement) => v.paused);
   // The player autoplays on loadedmetadata; pausing before that would be

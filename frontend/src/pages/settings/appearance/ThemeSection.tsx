@@ -1,9 +1,11 @@
+import { useRef } from "react";
 import Collapse from "../../../components/Collapse";
 import ThemedSelect from "../../../components/ThemedSelect";
 import { INPUT, PANEL_BTN, THEMES } from "../constants";
 import { Section } from "../ui";
 import { useSettingsPage } from "../context";
 import type { AppearanceState } from "../useAppearanceState";
+import { pointerOrigin, revealTheme } from "./themeReveal";
 
 export default function ThemeSection({
   appearance,
@@ -18,6 +20,8 @@ export default function ThemeSection({
     applyCustomTheme,
     deleteCustomTheme,
   } = appearance;
+  // The theme option a pointer just clicked, for the reveal to grow from.
+  const pickedOption = useRef<Element | null>(null);
 
   return (
     <Section
@@ -40,7 +44,14 @@ export default function ThemeSection({
       }
     >
       <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-2">
-        <div>
+        <div
+          onClickCapture={(e) => {
+            pickedOption.current =
+              e.detail > 0 && e.target instanceof Element
+                ? e.target.closest('[role="option"]')
+                : null;
+          }}
+        >
           <ThemedSelect
             aria-label="Theme"
             value={settings.theme}
@@ -49,7 +60,12 @@ export default function ThemeSection({
               label: t.label,
               group: t.group,
             }))}
-            onChange={(value) => update({ theme: value })}
+            onChange={(value) => {
+              const from = pickedOption.current;
+              pickedOption.current = null;
+              if (value === settings.theme) return;
+              revealTheme(from, () => update({ theme: value }));
+            }}
             className="w-full min-w-48 max-w-[18rem]"
           />
         </div>
@@ -96,7 +112,11 @@ export default function ThemeSection({
               <span className="flex shrink-0 gap-1.5">
                 <button
                   type="button"
-                  onClick={() => applyCustomTheme(preset)}
+                  onClick={(e) =>
+                    revealTheme(pointerOrigin(e), () =>
+                      applyCustomTheme(preset)
+                    )
+                  }
                   className={PANEL_BTN}
                 >
                   Apply

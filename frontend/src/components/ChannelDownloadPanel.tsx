@@ -16,6 +16,8 @@ import type { ChannelStat } from "../types";
 import type { PendingChannelDownload } from "../hooks/useChannelDownloadQueue";
 import { youtubeThumbnailUrl } from "../utils";
 import ChannelDownloadEditModal from "./ChannelDownloadEditModal";
+import RollingNumber from "./RollingNumber";
+import { secondsText } from "./rollingNumber";
 import ThemedSelect from "./ThemedSelect";
 import { button } from "./buttons";
 
@@ -176,11 +178,19 @@ export default function ChannelDownloadPanel({
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className="text-xs text-muted">
-                  {item.submitting
-                    ? "Starting…"
-                    : hiddenCount > 0
-                      ? `+${hiddenCount} more · ${item.secondsLeft}s`
-                      : `Downloading in ${item.secondsLeft}s`}
+                  {item.submitting ? (
+                    "Starting…"
+                  ) : (
+                    <>
+                      {hiddenCount > 0
+                        ? `+${hiddenCount} more · `
+                        : "Downloading in "}
+                      <RollingNumber
+                        value={item.secondsLeft}
+                        format={secondsText}
+                      />
+                    </>
+                  )}
                 </span>
                 <div className="flex gap-1">
                   <button

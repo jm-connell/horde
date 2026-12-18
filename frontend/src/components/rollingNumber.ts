@@ -50,3 +50,4 @@ export function slots(text: string): Slot[] {
 
 /** "42%": a `RollingNumber` format for whole percentages. */
 export const percentText = (n: number) => `${n}%`;
+export const secondsText = (n: number) => `${n}s`;

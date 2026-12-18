@@ -27,3 +27,12 @@ export function streamUrlFromHref(
   if (!href?.startsWith("/watch?")) return null;
   return new URLSearchParams(href.slice("/watch?".length)).get("url") || null;
 }
+
+/**
+ * What a watch href opens, as the watch page's player names it
+ * (`data-watch-player`): a library video's id, or a stream's link.
+ */
+export function watchKey(href: string): string | null {
+  const id = /^\/watch\/(-?\d+)(?:[?#]|$)/.exec(href)?.[1];
+  return id ?? streamUrlFromHref(href);
+}

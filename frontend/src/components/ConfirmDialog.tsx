@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { button } from "./buttons";
 import { DIALOG_BACKDROP_ENTER, DIALOG_PANEL_ENTER } from "./dialogMotion";
+import LiquidGlass from "./LiquidGlass";
 
 export type ConfirmOptions = {
   title: string;
@@ -74,38 +75,42 @@ export default function ConfirmDialog({
         aria-labelledby={titleId}
         aria-describedby={hasBody ? bodyId : undefined}
         tabIndex={-1}
-        className={`ui-panel ui-panel-legible max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl bg-ink-900 p-5 shadow-xl outline-hidden ring-1 ring-ink-600 ${DIALOG_PANEL_ENTER}`}
+        className={`ui-panel ui-panel-legible ui-glass-host ui-glass-fade relative flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col rounded-xl bg-ink-900 shadow-xl outline-hidden ring-1 ring-ink-600 ${DIALOG_PANEL_ENTER}`}
       >
-        <h2 id={titleId} className="text-base font-semibold text-gray-100">
-          {title}
-        </h2>
-        {hasBody ? (
-          <div id={bodyId} className="mt-2 text-sm text-gray-300">
-            {typeof body === "string" ? (
-              <p className="wrap-break-word whitespace-pre-wrap">{body}</p>
-            ) : (
-              body
-            )}
+        <LiquidGlass legible />
+        {/* The contents scroll, not the dialog, so its glass stays behind it. */}
+        <div className="min-h-0 overflow-y-auto p-5">
+          <h2 id={titleId} className="text-base font-semibold text-gray-100">
+            {title}
+          </h2>
+          {hasBody ? (
+            <div id={bodyId} className="mt-2 text-sm text-gray-300">
+              {typeof body === "string" ? (
+                <p className="wrap-break-word whitespace-pre-wrap">{body}</p>
+              ) : (
+                body
+              )}
+            </div>
+          ) : null}
+          {children}
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={busy}
+              className={button("secondary")}
+            >
+              {cancelLabel}
+            </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={busy || confirmDisabled}
+              className={button(danger ? "dangerSolid" : "primary")}
+            >
+              {confirmText}
+            </button>
           </div>
-        ) : null}
-        {children}
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className={button("secondary")}
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={busy || confirmDisabled}
-            className={button(danger ? "dangerSolid" : "primary")}
-          >
-            {confirmText}
-          </button>
         </div>
       </div>
     </div>,

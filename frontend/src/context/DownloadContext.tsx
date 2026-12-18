@@ -33,6 +33,7 @@ import type {
   ProgressEvent,
 } from "../types";
 import { heldReasonFor } from "../components/downloadJobCardState";
+import { downloadProgressPercent } from "../utils";
 import { useToast } from "./ToastContext";
 
 interface SubmitOverrides {
@@ -46,6 +47,8 @@ interface DownloadContextValue {
   jobs: DownloadJob[];
   progress: Record<number, ProgressEvent>;
   activeCount: number;
+  /** Mean percent (0–100) of the downloads running now; null when none is. */
+  runningPercent: number | null;
   queuePaused: boolean;
   /** Set while queued downloads wait for disk space: the sentence to show. */
   queueHeldReason: string | null;
@@ -111,6 +114,28 @@ function isActiveJob(job: DownloadJob, live?: ProgressEvent): boolean {
   return (
     status === "queued" || status === "downloading" || status === "processing"
   );
+}
+
+/** A job past its download (post-processing) counts as fully downloaded. */
+function runningDownloadsPercent(
+  jobs: DownloadJob[],
+  progress: Record<number, ProgressEvent>
+): number | null {
+  const percents = jobs.flatMap((job) => {
+    const live = progress[job.id];
+    const status = jobStatus(job, live);
+    if (status === "processing") return [100];
+    if (status !== "downloading") return [];
+    return [
+      downloadProgressPercent(
+        live?.progress ?? job.progress,
+        live?.downloaded_bytes,
+        live?.total_bytes
+      ),
+    ];
+  });
+  if (percents.length === 0) return null;
+  return percents.reduce((sum, p) => sum + p, 0) / percents.length;
 }
 
 function patchJobFromEvent(
@@ -674,6 +699,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
   );
 
   const activeCount = jobs.filter((j) => isActiveJob(j, progress[j.id])).length;
+  const runningPercent = runningDownloadsPercent(jobs, progress);
   const queueHeldReason =
     jobs
       .map((j) =>
@@ -692,6 +718,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       jobs,
       progress,
       activeCount,
+      runningPercent,
       queuePaused,
       queueHeldReason,
       submitDownload,
@@ -711,6 +738,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       jobs,
       progress,
       activeCount,
+      runningPercent,
       queuePaused,
       queueHeldReason,
       submitDownload,
