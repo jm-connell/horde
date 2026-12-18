@@ -26,7 +26,41 @@ from app.models import (
     VideoEmbedding,
 )
 from app.services.ai import embeddings
+from app.services.discovery.interests import Naming
 from app.services.discovery.tuning import DEFAULTS
+
+# Hand-made vectors: closeness is their plain cosine (see the fixture).
+pytestmark = pytest.mark.usefixtures("plain_vectors")
+
+
+@pytest.fixture(autouse=True)
+def chat_model(monkeypatch):
+    """A chat model that names each group for the first two words of its most
+    watched title ("Telescope stars"), and writes no searches (those come
+    from the titles' words). Returns how many groups each request showed it."""
+    from app.services.discovery import category_store
+
+    shown: list[int] = []
+
+    def name(groups):
+        asked = [g for g in groups if not g.rest]
+        shown.append(len(asked))
+        for g in asked:
+            g.name = " ".join(g.watches[0].title.split()[:2])
+        return Naming.ANSWERED if asked else Naming.UNAVAILABLE
+
+    monkeypatch.setattr(category_store, "llm_queries", name)
+    # ... and one may be asked (AI is on and set up).
+    monkeypatch.setattr(category_store, "llm_features_allowed", lambda: (True, None))
+    return shown
+
+
+def _name_interests(session, user):
+    """The background pass in which the chat model names ``user``'s interests."""
+    from app.context import current
+    from app.services.discovery import category_store
+
+    return category_store.name(session, current().discovery, user.id)
 
 
 def _vec(angle: float, axis: int = 0) -> list[float]:
@@ -540,8 +574,6 @@ def youtube(monkeypatch):
 
     monkeypatch.setattr(gather, "search_youtube_for_discovery", search)
     monkeypatch.setattr(gather, "youtube_up_next", up_next)
-    # No chat model here: searches come from the titles.
-    monkeypatch.setattr(gather, "llm_queries", lambda groups: False)
     return calls, answers
 
 
@@ -782,7 +814,7 @@ def test_chat_model_searches_are_cleaned(monkeypatch):
     monkeypatch.setattr(interests, "get_llm_provider", lambda: Fake())
     monkeypatch.setattr(interests, "resolve_llm_model", lambda llm: "m")
     monkeypatch.setattr(interests, "require_llm_chat_model", lambda llm, m: None)
-    assert interests.llm_queries([group]) is True
+    assert interests.llm_queries([group]) is Naming.ANSWERED
     # Quotes stripped; a channel's own name and too-short text dropped.
     assert group.queries == ["server rack build", "homelab rack cooling"]
 
@@ -1218,20 +1250,19 @@ def test_first_visit_state_is_created_once(session, admin_user, tmp_dirs):
     assert row.user_id == admin_user.id
 
 
-def test_members_without_ai_get_keyword_searches(
-    session, add_video, set_watch, member_user, youtube, tmp_dirs, monkeypatch
+def test_interests_are_named_whatever_the_accounts_permissions(
+    session, add_video, set_watch, member_user, youtube, tmp_dirs, chat_model
 ):
+    """Without a name from the chat model an interest is no category, so the
+    one small request that names them is made for every account, also one
+    that may not use AI itself."""
     from app.services.discovery import gather
 
-    asked: list[str] = []
-    monkeypatch.setattr(
-        gather, "llm_queries", lambda groups: asked.append("llm") or False
-    )
     session.get(type(member_user), member_user.id).permissions = '["download"]'
     session.commit()
     _history(session, add_video, set_watch, member_user)
     gather.gather_for(session, tmp_dirs["ctx"].discovery, member_user.id)
-    assert asked == []
+    assert chat_model and chat_model[0] >= 1
     calls, _ = youtube
     assert any(kind == "search" for kind, _q in calls)
 
@@ -1440,6 +1471,7 @@ def _two_interests(session, add_video, set_watch, user):
             title=f"Rock pools crabs part {n}",
             days_ago=n + 1,
         )
+    _name_interests(session, user)
 
 
 @pytest.fixture
@@ -1453,6 +1485,256 @@ def small_categories(monkeypatch):
 def _category(body, word):
     [found] = [c for c in body["categories"] if word in c["name"].lower()]
     return found["id"]
+
+
+def test_one_off_watches_make_no_category(
+    client, session, add_video, set_watch, admin_user, ai_on, small_categories
+):
+    """Six watches on one subject and one each on four others: one category.
+
+    The four used to be handed to a second "interest" (every watch had to be
+    in one), which got a name from one of their titles and listed whatever
+    was nearest: a chip that said one thing over videos about anything."""
+    for n in range(6):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            _vec(0.01 * n),
+            channel="Sky Lab",
+            title=f"Telescope stars part {n}",
+            days_ago=n + 1,
+        )
+    one_offs = [[0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]
+    one_offs += [[-x for x in vec] for vec in one_offs]
+    for n, vec in enumerate(one_offs):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            vec,
+            channel=f"Passing {n}",
+            title=f"Lock tool review number {n}",
+            days_ago=n + 1,
+        )
+    _discovered(session, admin_user, "skyfound001", "Stars", "Sky A", _vec(0.02))
+    _discovered(session, admin_user, "oddfound001", "Odd", "Odd A", _vec(0.4, axis=2))
+    _discovered(session, admin_user, "oddfound002", "Odder", "Odd B", _vec(1.1, axis=2))
+    _name_interests(session, admin_user)
+
+    body = _feed(client)
+    assert [c["name"].lower() for c in body["categories"]] == ["telescope stars"]
+    listed = _feed(client, category=body["categories"][0]["id"])
+    assert {i["key"] for i in listed["items"]} == {"skyfound001"}
+    # They still count as watched: the feed itself may show videos like them.
+    assert "oddfound001" in {i["key"] for i in body["items"]}
+
+
+def _real(vec):
+    """``vec`` as an embed model would give it: mostly a direction all vectors
+    share, so unrelated ones have a cosine of 0.8."""
+    out = [0.436 * x for x in vec] + [0.9]
+    norm = math.sqrt(sum(x * x for x in out))
+    return [x / norm for x in out]
+
+
+@pytest.mark.parametrize("found", [30, 12])
+def test_categories_hold_when_every_vector_shares_a_direction(
+    client,
+    session,
+    add_video,
+    set_watch,
+    admin_user,
+    ai_on,
+    small_categories,
+    plain_vectors,
+    monkeypatch,
+    found,
+):
+    """A real embed model gives unrelated videos a cosine of 0.6 and more (0.8
+    here): most of a vector is what all text shares. Two subjects are still
+    two categories, each listing its own videos, because closeness is
+    measured without that part: the mean of what Horde has found, or, on a
+    small install (12 found on each subject), of that and the library."""
+    from app.services.discovery import closeness
+
+    # The real reference, made from the vectors below.
+    monkeypatch.setattr(closeness, "reference", plain_vectors)
+    real = _real
+
+    for n in range(6):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            real(_vec(0.01 * n)),
+            channel="Sky Lab",
+            title=f"Telescope stars part {n}",
+            days_ago=n + 1,
+        )
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            real(_vec(0.01 * n, axis=2)),
+            channel="Shore",
+            title=f"Rock pools crabs part {n}",
+            days_ago=n + 1,
+        )
+    for n in range(found):
+        _discovered(
+            session, admin_user, f"sky{n:08d}", "Stars", f"Sky {n}", real(_vec(0.02))
+        )
+        _discovered(
+            session,
+            admin_user,
+            f"pool{n:07d}",
+            "Crabs",
+            f"Pools {n}",
+            real(_vec(0.03, axis=2)),
+        )
+
+    assert _name_interests(session, admin_user) is Naming.ANSWERED
+    body = _feed(client)
+    assert len(body["categories"]) == 2
+    sky, pools = _category(body, "telescope"), _category(body, "pools")
+    in_sky = {i["key"] for i in _feed(client, category=sky, limit=60)["items"]}
+    in_pools = {i["key"] for i in _feed(client, category=pools, limit=60)["items"]}
+    assert in_sky == {f"sky{n:08d}" for n in range(found)}
+    assert in_pools == {f"pool{n:07d}" for n in range(found)}
+
+
+def test_too_few_vectors_to_measure_against_make_no_categories(
+    client,
+    session,
+    add_video,
+    set_watch,
+    admin_user,
+    ai_on,
+    small_categories,
+    plain_vectors,
+    monkeypatch,
+):
+    """A new install: a dozen watches, three videos found. What all vectors
+    share cannot be told from so few, and read as they are everything is
+    "close" to everything (one category of both subjects, listing all there
+    is). So there are none yet, and the feed works as it does."""
+    from app.services.discovery import closeness
+
+    monkeypatch.setattr(closeness, "reference", plain_vectors)
+    for n in range(6):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            _real(_vec(0.01 * n)),
+            channel="Sky Lab",
+            title=f"Telescope stars part {n}",
+            days_ago=n + 1,
+        )
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            _real(_vec(0.01 * n, axis=2)),
+            channel="Shore",
+            title=f"Rock pools crabs part {n}",
+            days_ago=n + 1,
+        )
+    for n in range(3):
+        _discovered(
+            session, admin_user, f"sky{n:08d}", "Stars", f"Sky {n}", _real(_vec(0.02))
+        )
+    _name_interests(session, admin_user)
+
+    body = _feed(client)
+    assert body["categories"] == []
+    assert {i["key"] for i in body["items"]} == {f"sky{n:08d}" for n in range(3)}
+
+
+def test_a_recent_watch_keeps_an_old_interest_from_being_a_throwback(
+    session, add_video, set_watch, admin_user, tmp_dirs, ai_on
+):
+    """Chess four months ago, and two games of it this week: too little to be
+    a group now, and plainly not something left behind."""
+    from app.services.discovery import history, interests
+
+    def watched(vec, channel, days_ago):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            vec,
+            channel=channel,
+            days_ago=days_ago,
+        )
+
+    chess, racing = [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]
+    for n in range(6):
+        watched(_vec(0.02 * n), "Lab", n + 1)
+        watched(chess, "Chess Club", 120 + n)
+        watched(racing, "Pit Lane", 130 + n)
+    for n in range(2):
+        watched(chess, "Chess Club", n + 1)
+    recent, dormant = interests.interests(
+        session,
+        tmp_dirs["ctx"].discovery,
+        history.watches(session, admin_user.id),
+        datetime.now(UTC),
+    )
+    assert [g.channels for g in recent if not g.rest] == [["Lab"]]
+    assert [g.channels for g in dormant] == [["Pit Lane"]]
+
+
+def test_a_pick_like_a_one_off_watch_takes_no_interests_place(
+    session, add_video, set_watch, admin_user, tmp_dirs, ai_on
+):
+    """The feed gives each interest its share of places. A video most like a
+    watch that is in no interest is still a pick, with no interest's place."""
+    from app.services.discovery import history, relevance
+    from app.services.discovery.candidates import Candidate
+
+    for n in range(6):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            _vec(0.01 * n),
+            channel="Sky Lab",
+            days_ago=n + 1,
+        )
+    for n, vec in enumerate([[0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]):
+        _watched(session, add_video, set_watch, admin_user, vec, channel=f"Passing {n}")
+    _discovered(session, admin_user, "skyfound001", "Stars", "Sky A", _vec(0.02))
+    _discovered(session, admin_user, "oddfound001", "Odd", "Odd A", _vec(0.1, axis=2))
+    cands = [
+        Candidate(
+            key=key, pool="discovery", title=key, channel="C", channel_url="", yt_id=key
+        )
+        for key in ("skyfound001", "oddfound001")
+    ]
+    runtime = tmp_dirs["ctx"].discovery
+    sim = relevance.similarity(
+        session,
+        runtime,
+        cands,
+        relevance.Vectors(session, runtime, cands),
+        history.watches(session, admin_user.id),
+        datetime.now(UTC),
+    )
+    assert sim is not None
+    assert sim.topic == [0, None]
+    assert sim.topic_shares == {0: 1.0}
+    # ... and the one-off watches still say what a pick is like.
+    assert sim.recent_seed[1] is not None
 
 
 def test_recommended_can_be_browsed_by_the_users_own_categories(
@@ -1490,24 +1772,8 @@ def test_recommended_can_be_browsed_by_the_users_own_categories(
     assert gone.status_code == 200
     assert gone.json()["items"] == []
 
-    # The ids stay when the same interests are grouped again.
-    from app.services.discovery import category_store
-
-    category_store.sync(
-        session,
-        admin_user.id,
-        sum(
-            category_store.groups_for(
-                session,
-                client.app.state.ctx.discovery,
-                admin_user.id,
-                datetime.now(UTC),
-                use_llm=False,
-            )[:2],
-            [],
-        ),
-        datetime.now(UTC),
-    )
+    # The ids stay when the same interests are grouped and named again.
+    _name_interests(session, admin_user)
     assert {c["id"] for c in _feed(client)["categories"]} == {sky, pools}
 
 
@@ -2112,11 +2378,7 @@ def test_a_list_survives_the_categories_being_brought_up_to_date(
         for i in _feed(client, category=sky, cursor=first["next_cursor"])["items"]
     ]
     assert added
-    now = datetime.now(UTC)
-    recent, dormant, _h = category_store.groups_for(
-        session, topping_up, admin_user.id, now, use_llm=False
-    )
-    category_store.sync(session, admin_user.id, recent + dormant, now)
+    category_store.name(session, topping_up, admin_user.id)
     again = _feed(client, category=sky, cursor=first["next_cursor"])
     assert [i["key"] for i in again["items"]] == added
 
@@ -2173,6 +2435,10 @@ def test_top_ups_keep_the_pause_between_youtube_calls(
     from app.services.discovery import gather, topup
 
     calls, _answers = youtube
+    # Something about each interest, or it is no category.
+    _discovered(
+        session, admin_user, "poolfound01", "Crabs", "Pools", _vec(0.03, axis=2)
+    )
     body_sky = _sky_category(client, session, add_video, set_watch, admin_user)
     shore = _category(_feed(client), "pools")
     topping_up.queue_topup((admin_user.id, body_sky), time.monotonic())
@@ -2197,19 +2463,224 @@ def test_top_ups_keep_the_pause_between_youtube_calls(
     assert set(events) - {"ask"} == {gather.REQUEST_PAUSE_SEC}
 
 
-def test_someone_without_categories_is_not_grouped_on_every_visit(
-    client, session, admin_user, monkeypatch
+def test_a_visit_never_waits_for_the_chat_model(
+    client, session, add_video, set_watch, admin_user, ai_on, tmp_dirs, chat_model
 ):
-    from app.services.discovery import category_store
+    """Opening Recommended asks nothing of the chat model: it wakes the
+    worker when naming is due, and shows the categories there are."""
+    runtime = tmp_dirs["ctx"].discovery
+    runtime.worker = _Worker()
+    for n in range(6):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            _vec(0.01 * n),
+            channel="Sky Lab",
+            title=f"Telescope stars part {n}",
+            days_ago=n + 1,
+        )
+    assert _feed(client)["categories"] == []
+    assert chat_model == []
+    woken = runtime.worker.woken
+    assert woken >= 1
+    # Named since: the next visit has nothing to ask for.
+    runtime.named(admin_user.id, True)
+    _feed(client)
+    assert runtime.worker.woken == woken
 
-    runs = []
-    real = category_store.groups_for
 
-    def counted(*args, **kwargs):
-        runs.append(1)
-        return real(*args, **kwargs)
+def _viewing(session, user):
+    """``user`` has Recommended open (the worker serves those who do)."""
+    from app.models import DiscoveryState
 
-    monkeypatch.setattr(category_store, "groups_for", counted)
-    for _ in range(3):
-        assert _feed(client)["categories"] == []
-    assert len(runs) == 1
+    session.add(DiscoveryState(user_id=user.id, last_viewed_at=datetime.now(UTC)))
+    session.commit()
+
+
+def test_interests_are_named_with_looking_on_youtube_off(
+    client,
+    session,
+    add_video,
+    set_watch,
+    admin_user,
+    ai_on,
+    small_categories,
+    youtube,
+    tmp_dirs,
+    chat_model,
+):
+    """Naming asks nothing of YouTube, so it does not wait for a gatherer run
+    that will not come: looking there is off, or YouTube is pushing back."""
+    from app.services import app_settings
+    from app.services.discovery import gather
+
+    runtime = tmp_dirs["ctx"].discovery
+    data = app_settings.load()
+    data["discovery_enabled"] = False
+    app_settings.save(data)
+    for n in range(6):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            _vec(0.01 * n),
+            channel="Sky Lab",
+            title=f"Telescope stars part {n}",
+            days_ago=n + 1,
+        )
+    downloaded = add_video(title="Milky Way", channel="Sky C", yt_id="milkyway001")
+    _embed(session, downloaded, _vec(0.04))
+    _viewing(session, admin_user)
+
+    gather.run_due(runtime)
+    assert chat_model == []
+    gather.name_due(runtime)
+    calls, _answers = youtube
+    assert (chat_model, calls) == ([1], [])
+    assert [c["name"] for c in _feed(client)["categories"]] == ["Telescope stars"]
+
+
+def test_the_chat_model_is_asked_again_only_when_it_is_time(
+    session, add_video, set_watch, admin_user, tmp_dirs, chat_model, monkeypatch
+):
+    from app.services.discovery import category_store, gather
+
+    runtime = tmp_dirs["ctx"].discovery
+    _history(session, add_video, set_watch, admin_user)
+    _viewing(session, admin_user)
+    gather.name_due(runtime)
+    gather.name_due(runtime)
+    assert len(chat_model) == 1
+
+    def since(seconds, failures=0):
+        runtime._named[admin_user.id] = (time.monotonic() - seconds, failures)
+
+    since(gather.RUN_INTERVAL.total_seconds() + 1)
+    gather.name_due(runtime)
+    assert len(chat_model) == 2
+    # It did not answer (unreachable): sooner than that, not at once.
+    monkeypatch.setattr(category_store, "llm_queries", lambda groups: Naming.FAILED)
+    since(gather.RUN_INTERVAL.total_seconds() + 1)
+    gather.name_due(runtime)
+    assert runtime._named[admin_user.id][1] == 1
+    assert not runtime.naming_due(admin_user.id, 6 * 3600.0, 20 * 60.0)
+    since(gather.REFRESH_MIN_GAP.total_seconds() + 1, failures=1)
+    assert runtime.naming_due(admin_user.id, 6 * 3600.0, 20 * 60.0)
+
+
+def test_naming_waits_longer_after_each_failure(monkeypatch):
+    """A chat model that keeps failing (no reply that parses, a timeout) is
+    asked again 20 minutes after the first failure, then 40, 80 and so on,
+    never less often than the regular six hours; an answer resets that."""
+    from types import SimpleNamespace
+
+    from app.services.discovery import runtime as runtime_module
+
+    clock = [1000.0]
+    monkeypatch.setattr(
+        runtime_module, "time", SimpleNamespace(monotonic=lambda: clock[0])
+    )
+    runtime = runtime_module.DiscoveryRuntime()
+
+    def minutes_after(answered: bool) -> float:
+        runtime.named(1, answered)
+        start = clock[0]
+        while not runtime.naming_due(1, 6 * 3600.0, 20 * 60.0):
+            clock[0] += 60.0
+        return (clock[0] - start) / 60
+
+    assert [minutes_after(False) for _ in range(7)] == [20, 40, 80, 160, 320, 360, 360]
+    assert minutes_after(True) == 360
+    assert minutes_after(False) == 20
+
+
+def test_without_a_chat_model_nothing_is_grouped_for_naming(
+    client, session, add_video, set_watch, admin_user, ai_on, tmp_dirs, monkeypatch
+):
+    """AI is off or paused, or none is set up: no pass groups anyone's
+    watches for a model that cannot be asked, and a visit does not wake the
+    worker for one."""
+    from app.services.discovery import category_store, gather
+
+    runtime = tmp_dirs["ctx"].discovery
+    runtime.worker = _Worker()
+    monkeypatch.setattr(
+        category_store, "llm_features_allowed", lambda: (False, "AI is disabled")
+    )
+    passes: list[int] = []
+    monkeypatch.setattr(
+        category_store, "name", lambda _session, _runtime, user_id: passes.append(1)
+    )
+    _history(session, add_video, set_watch, admin_user)
+    _feed(client)  # A first visit asks for a gatherer run: that wakes it.
+    woken = runtime.worker.woken
+    _feed(client)
+    assert runtime.worker.woken == woken
+    gather.name_due(runtime)
+    assert passes == []
+
+
+def test_a_gatherer_run_names_on_its_way(
+    session, add_video, set_watch, admin_user, youtube, tmp_dirs, chat_model
+):
+    """A run needs the groups and their searches anyway: whoever it reached
+    is not asked about a second time right after."""
+    from app.services.discovery import gather
+
+    runtime = tmp_dirs["ctx"].discovery
+    _history(session, add_video, set_watch, admin_user)
+    _viewing(session, admin_user)
+    gather.gather_for(session, runtime, admin_user.id)
+    gather.name_due(runtime)
+    assert len(chat_model) == 1
+
+
+def test_a_refresh_does_not_ask_the_chat_model_again(
+    session, add_video, set_watch, admin_user, ai_on, youtube, tmp_dirs, monkeypatch
+):
+    """The chat model is asked when naming is due, not on every gatherer run:
+    a run a Refresh asked for in between searches with the searches the
+    categories already have, so a member's Refresh cannot drive requests."""
+    from app.services.discovery import category_store, gather
+
+    runtime = tmp_dirs["ctx"].discovery
+    shown: list[int] = []
+
+    def name(groups):
+        asked = [g for g in groups if not g.rest]
+        shown.append(len(asked))
+        for g in asked:
+            g.name = "Astronomy"
+            g.queries = ["deep sky astrophotography"]
+        return Naming.ANSWERED
+
+    monkeypatch.setattr(category_store, "llm_queries", name)
+    planned: list[list[str]] = []
+    real_plan = gather.plan_requests
+
+    def plan(recent, *args, **kwargs):
+        planned.append([q for g in recent if not g.rest for q in g.queries])
+        return real_plan(recent, *args, **kwargs)
+
+    monkeypatch.setattr(gather, "plan_requests", plan)
+    for n in range(6):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            _vec(0.01 * n),
+            channel="Sky Lab",
+            title=f"Telescope stars part {n}",
+            days_ago=n + 1,
+        )
+    _viewing(session, admin_user)
+    gather.gather_for(session, runtime, admin_user.id)
+    assert shown == [1]
+    gather.gather_for(session, runtime, admin_user.id)
+    assert shown == [1]
+    # ... and the second run's searches are the category's, the model's.
+    assert planned[-1] == ["deep sky astrophotography"]

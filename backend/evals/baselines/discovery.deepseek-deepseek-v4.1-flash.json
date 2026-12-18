@@ -10,16 +10,16 @@
   "no_channel": 1.0
  },
  "usage": {
-  "usd_per_1000": 0.264,
-  "median_seconds": 1.1
+  "usd_per_1000": 0.31,
+  "median_seconds": 1.8
  },
  "groups": {
   "bread": {
    "queries": [
-    "sourdough bread troubleshooting",
-    "no-knead bread recipes"
+    "sourdough bread baking tips",
+    "no knead bread recipe"
    ],
-   "name": "Baking",
+   "name": "Bread Baking",
    "enough": true,
    "on_topic": 1.0,
    "named": true,
@@ -27,10 +27,10 @@
   },
   "bikes": {
    "queries": [
-    "bicycle maintenance tutorial",
-    "tubeless tire setup"
+    "bike fit saddle height adjustment",
+    "tubeless tire setup guide"
    ],
-   "name": "Cycling",
+   "name": "Bicycle Maintenance",
    "enough": true,
    "on_topic": 1.0,
    "named": true,
@@ -38,10 +38,10 @@
   },
   "running": {
    "queries": [
-    "marathon training plan",
+    "marathon training plan beginner",
     "zone 2 running training"
    ],
-   "name": "Running",
+   "name": "Running Training",
    "enough": true,
    "on_topic": 1.0,
    "named": true,
@@ -50,7 +50,7 @@
   "home-network": {
    "queries": [
     "OPNsense router setup",
-    "Pi-hole ad blocking"
+    "Pi-hole ad blocking tutorial"
    ],
    "name": "Home Networking",
    "enough": true,
@@ -60,8 +60,8 @@
   },
   "woodworking": {
    "queries": [
-    "hand cut dovetails",
-    "woodworking projects"
+    "end grain cutting board build",
+    "hand cut dovetail tutorial"
    ],
    "name": "Woodworking",
    "enough": true,
@@ -71,8 +71,8 @@
   },
   "photography": {
    "queries": [
-    "exposure triangle tutorial",
-    "milky way photography"
+    "exposure triangle explained",
+    "milky way photography tips"
    ],
    "name": "Photography",
    "enough": true,
@@ -82,8 +82,8 @@
   },
   "programming": {
    "queries": [
-    "Rust ownership explained",
-    "database indexing tutorial"
+    "Rust ownership tutorial",
+    "Python asyncio event loop"
    ],
    "name": "Programming",
    "enough": true,
@@ -93,8 +93,8 @@
   },
   "space": {
    "queries": [
-    "GPS technology explained",
-    "black hole physics"
+    "how GPS works relativity",
+    "James Webb telescope orbit explained"
    ],
    "name": "Science",
    "enough": true,

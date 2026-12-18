@@ -63,7 +63,6 @@ from ..services.auth.accounts import AuthUser
 from ..services.discovery import (
     algorithms,
     category_feed,
-    category_store,
     feedback,
     gather,
     history,
@@ -170,10 +169,11 @@ def _browse(
     refresh: bool,
 ) -> category_feed.Browse | None:
     """The user's categories measured against ``feed``; None when that fails
-    (the feed itself must still open)."""
+    (the feed itself must still open). ``refresh`` (a first page): the chat
+    model names their interests in the background when that is due."""
     try:
         if refresh:
-            category_store.ensure(session, ctx.discovery, user_id)
+            gather.want_names(ctx.discovery, user_id)
         return category_feed.prepare(
             session,
             ctx.discovery,

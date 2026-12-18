@@ -64,19 +64,46 @@ class DiscoveryRuntime:
         self._topic_vectors: OrderedDict[tuple[str, str], Any] = OrderedDict()
         #: Category top-ups by (user, category); see ``topup``.
         self._topups: dict[tuple[int, int], TopUp] = {}
-        #: When each user without categories was last looked at for some.
-        self._categories_checked: dict[int, float] = {}
+        #: When the chat model was last asked to name each user's interests
+        #: (monotonic seconds), and how many times in a row it has not
+        #: answered since it last did (``gather.name_due``).
+        self._named: dict[int, tuple[float, int]] = {}
+        #: The reference made with the library's vectors (``closeness.reference``)
+        #: and what it was made from: (key, mean or None).
+        self._reference: tuple[tuple[Any, ...], Any] | None = None
 
-    def categories_due(self, user_id: int, every_sec: float) -> bool:
-        """True (and noted) when this user's categories were not looked for in
-        the last ``every_sec`` (``category_store.ensure``)."""
-        now = time.monotonic()
+    def kept_reference(self, key: tuple[Any, ...]) -> tuple[Any] | None:
+        """``(mean,)`` when the reference kept was made from ``key``."""
         with self._lock:
-            last = self._categories_checked.get(user_id)
-            if last is not None and now - last < every_sec:
-                return False
-            self._categories_checked[user_id] = now
+            kept = self._reference
+        return (kept[1],) if kept is not None and kept[0] == key else None
+
+    def keep_reference(self, key: tuple[Any, ...], mean: Any) -> None:
+        with self._lock:
+            self._reference = (key, mean)
+
+    def named(self, user_id: int, answered: bool) -> None:
+        """The chat model was just asked to name this user's interests (or
+        their groups gave it nothing to be shown), and whether it answered."""
+        with self._lock:
+            last = self._named.get(user_id)
+            failures = 0 if answered else (last[1] if last else 0) + 1
+            self._named[user_id] = (time.monotonic(), failures)
+
+    def naming_due(self, user_id: int, every_sec: float, retry_sec: float) -> bool:
+        """Whether it is time to ask again: never asked since the server
+        started, ``every_sec`` since it answered, and after it did not,
+        ``retry_sec`` doubled for each failure in a row, up to ``every_sec``."""
+        with self._lock:
+            last = self._named.get(user_id)
+        if last is None:
             return True
+        when, failures = last
+        wait = every_sec
+        if failures:
+            # The exponent is capped: the wait reached ``every_sec`` long before.
+            wait = min(every_sec, retry_sec * 2 ** min(failures - 1, 16))
+        return time.monotonic() - when >= wait
 
     def queue_topup(self, key: tuple[int, int], now: float) -> bool:
         """Queue a top-up; False when the last one found the category exhausted

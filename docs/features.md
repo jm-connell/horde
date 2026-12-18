@@ -163,7 +163,7 @@ Turn the archive into something you can actually ask questions of. Use any OpenA
 |---------|--------|
 | Hybrid search (keyword + embeddings) | Embeddings |
 | Related videos on Watch | Embeddings |
-| Recommended category shelves | Embeddings + categories |
+| Recommended's categories (your own interests, as chips) | Embeddings + a chat model, which names them |
 | Recommended (mixed feed with channels new to you) | Works without AI; embeddings make it much sharper; a chat model writes better searches |
 | Summaries, chapters, tag enrich, Ask about a video (Ask on its watch page) | Chat LLM |
 | Duplicate help on Import | Chat (optional embed similarity) |

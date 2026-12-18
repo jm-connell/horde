@@ -28,7 +28,7 @@ When an administrator adds or edits an account they pick its **type** in *Accoun
 | `offline_download` | Save videos to the device for offline viewing, and fetch files from the server | on |
 | `edit_metadata` | Edit titles, descriptions, notes, tags and thumbnails; rename channels | on |
 | `manage_playlists` | Create App-wide playlists, make a playlist of their own App-wide, and edit or delete the App-wide playlists other people made. Every member can make private playlists and manage their own without it | on |
-| `use_ai` | AI chat, on-demand summaries, tags and chapters, and the embedding half of library and channel-catalog search (these can cost money with a paid provider) | on |
+| `use_ai` | AI chat, on-demand summaries, tags and chapters, and the embedding half of library and channel-catalog search (these can cost money with a paid provider). Not what Horde does by itself for every account, such as naming the [categories of Recommended](../guides/library.md#library-and-recommended) | on |
 | `manage_subscriptions` | Subscribe to and unsubscribe from channels (their own [subscriptions](../guides/channels.md#subscriptions)), including Takeout's subscriptions and being subscribed by a download. Without it the list stays as it is | on |
 | `manage_ask` | Turn [Ask](../guides/ask.md) on or off for channels and pause or resume their indexing (hours of caption fetching from YouTube, and disk space) | off |
 

@@ -38,6 +38,7 @@ from ..channel_catalog.query import is_hidden_catalog_video
 from ..follows import normalize_channel_url
 from ..url_clean import youtube_thumbnail_url
 from ..ytdlp_common import cookie_configured
+from .closeness import capped_mean
 from .history import library_key
 
 
@@ -307,6 +308,12 @@ class _Matrix:
     keys: list[str]
     index: dict[str, int]
     rows: np.ndarray
+    #: Whose each row is (a number for each listed channel and each found
+    #: video's channel), for the mean below.
+    owners: np.ndarray
+    #: What every row shares (``closeness.reference``); None when too few rows
+    #: count for it.
+    mean: np.ndarray | None = None
 
 
 def _unit_rows(matrix: np.ndarray) -> np.ndarray:
@@ -358,17 +365,27 @@ class VectorStore:
             if built is not None and built.fingerprint == fingerprint:
                 return built
         blobs: dict[str, tuple[int, bytes]] = {}
-        for yt_id, dim, blob in session.exec(
-            select(
-                DiscoveryVideo.yt_id, DiscoveryVideo.embed_dim, DiscoveryVideo.vector
-            ).where(DiscoveryVideo.embed_dim > 0)
+        codes: dict[str, int] = {}
+        owner_of: dict[str, int] = {}
+        for yt_id, dim, blob, channel_url, channel in session.execute(
+            sa_select(
+                col(DiscoveryVideo.yt_id),
+                col(DiscoveryVideo.embed_dim),
+                col(DiscoveryVideo.vector),
+                col(DiscoveryVideo.channel_url),
+                col(DiscoveryVideo.channel),
+            ).where(col(DiscoveryVideo.embed_dim) > 0)
         ).all():
             blobs[yt_id] = (dim, blob)
-        for yt_id, dim, blob in session.exec(
+            owner_of[yt_id] = codes.setdefault(
+                f"d:{channel_url or channel or yt_id}", len(codes)
+            )
+        for yt_id, dim, blob, catalog_id in session.exec(
             select(
                 ChannelCatalogVideo.yt_id,
                 ChannelCatalogEmbedding.dim,
                 ChannelCatalogEmbedding.vector,
+                ChannelCatalogVideo.catalog_id,
             ).join(
                 ChannelCatalogVideo,
                 col(ChannelCatalogEmbedding.catalog_video_id)
@@ -377,6 +394,7 @@ class VectorStore:
         ).all():
             if dim:
                 blobs[yt_id] = (dim, blob)
+                owner_of[yt_id] = codes.setdefault(f"c:{catalog_id}", len(codes))
         # Rows from an older embed model cannot be compared: keep the common size.
         dims = Counter(dim for dim, _blob in blobs.values())
         dim = dims.most_common(1)[0][0] if dims else 0
@@ -384,12 +402,16 @@ class VectorStore:
         rows = np.zeros((len(keys), dim), dtype=np.float32)
         for i, key in enumerate(keys):
             rows[i] = np.frombuffer(blobs[key][1], dtype=np.float32, count=dim)
+        unit_rows = _unit_rows(rows)
+        owners = np.asarray([owner_of[k] for k in keys], dtype=np.int64)
         built = _Matrix(
             fingerprint=fingerprint,
             dim=dim,
             keys=keys,
             index={k: i for i, k in enumerate(keys)},
-            rows=_unit_rows(rows),
+            rows=unit_rows,
+            owners=owners,
+            mean=capped_mean(unit_rows, owners),
         )
         with self._lock:
             self._built = built
