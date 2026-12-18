@@ -37,6 +37,7 @@ from ...models import (
     utcnow,
 )
 from ..ai import embeddings
+from ..ai.provider import llm_features_allowed
 from . import closeness, tuning
 from .candidates import parse_published
 from .feedback import exclusions
@@ -44,6 +45,7 @@ from .history import Watch, counts_as_taste, watches
 from .interests import (
     SAME_INTEREST,
     Interest,
+    Naming,
     TasteWindow,
     interests,
     keyword_queries,
@@ -335,6 +337,13 @@ def sync(
     return rows(session, user_id)
 
 
+def can_name() -> bool:
+    """Whether a chat model may be asked to name interests at all: AI is on
+    and not paused, and one is set up. Without one no pass is made."""
+    allowed, _reason = llm_features_allowed()
+    return allowed
+
+
 def named_groups(
     session: Session,
     runtime: DiscoveryRuntime,
@@ -342,17 +351,17 @@ def named_groups(
     history: list[Watch],
     now: datetime,
     window: TasteWindow,
-) -> tuple[list[Interest], list[Interest], bool]:
+) -> tuple[list[Interest], list[Interest], Naming]:
     """(recent, dormant) interest groups of ``history`` with the chat model's
-    names and searches, those that are one interest made one, and whether the
-    model answered. It can take a minute: never on a request."""
+    names and searches, those that are one interest made one, and what came
+    of asking the model. It can take a minute: never on a request."""
     recent, dormant = interests(session, runtime, history, now, window)
     groups = recent + dormant
     note_rows(session, runtime, user_id, groups)
-    answered = llm_queries(groups)
+    asked = llm_queries(groups)
     # Searches the chat model wrote none for (all of them, without one).
     keyword_queries(session, groups, history)
-    return merge_same(recent), merge_same(dormant), answered
+    return merge_same(recent), merge_same(dormant), asked
 
 
 def name(
@@ -360,10 +369,11 @@ def name(
     runtime: DiscoveryRuntime,
     user_id: int,
     now: datetime | None = None,
-) -> bool:
+) -> Naming:
     """Have the chat model name the user's interests, and bring their
-    categories in step; False when it did not answer (the categories it named
-    before are brought up to date all the same). Background only."""
+    categories in step; returns what came of asking (when it did not answer,
+    the categories it named before are brought up to date all the same).
+    Background only."""
     now = now or utcnow()
     tuned = tuning.for_user(session, user_id)
     left_out = exclusions(session, user_id).taste
@@ -376,8 +386,8 @@ def name(
         )
         if counts_as_taste(w, tuned.min_watched_pct) and w.key not in left_out
     ]
-    recent, dormant, answered = named_groups(
+    recent, dormant, asked = named_groups(
         session, runtime, user_id, history, now, tuned.window
     )
     sync(session, user_id, recent + dormant, now, runtime=runtime)
-    return answered
+    return asked

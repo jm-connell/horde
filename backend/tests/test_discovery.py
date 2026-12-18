@@ -26,6 +26,7 @@ from app.models import (
     VideoEmbedding,
 )
 from app.services.ai import embeddings
+from app.services.discovery.interests import Naming
 from app.services.discovery.tuning import DEFAULTS
 
 # Hand-made vectors: closeness is their plain cosine (see the fixture).
@@ -46,13 +47,15 @@ def chat_model(monkeypatch):
         shown.append(len(asked))
         for g in asked:
             g.name = " ".join(g.watches[0].title.split()[:2])
-        return bool(asked)
+        return Naming.ANSWERED if asked else Naming.UNAVAILABLE
 
     monkeypatch.setattr(category_store, "llm_queries", name)
+    # ... and one may be asked (AI is on and set up).
+    monkeypatch.setattr(category_store, "llm_features_allowed", lambda: (True, None))
     return shown
 
 
-def _name_interests(session, user) -> bool:
+def _name_interests(session, user):
     """The background pass in which the chat model names ``user``'s interests."""
     from app.context import current
     from app.services.discovery import category_store
@@ -811,7 +814,7 @@ def test_chat_model_searches_are_cleaned(monkeypatch):
     monkeypatch.setattr(interests, "get_llm_provider", lambda: Fake())
     monkeypatch.setattr(interests, "resolve_llm_model", lambda llm: "m")
     monkeypatch.setattr(interests, "require_llm_chat_model", lambda llm, m: None)
-    assert interests.llm_queries([group]) is True
+    assert interests.llm_queries([group]) is Naming.ANSWERED
     # Quotes stripped; a channel's own name and too-short text dropped.
     assert group.queries == ["server rack build", "homelab rack cooling"]
 
@@ -1595,7 +1598,7 @@ def test_categories_hold_when_every_vector_shares_a_direction(
             real(_vec(0.03, axis=2)),
         )
 
-    assert _name_interests(session, admin_user) is True
+    assert _name_interests(session, admin_user) is Naming.ANSWERED
     body = _feed(client)
     assert len(body["categories"]) == 2
     sky, pools = _category(body, "telescope"), _category(body, "pools")
@@ -2552,20 +2555,72 @@ def test_the_chat_model_is_asked_again_only_when_it_is_time(
     gather.name_due(runtime)
     assert len(chat_model) == 1
 
-    def since(seconds, answered=True):
-        runtime._named[admin_user.id] = (time.monotonic() - seconds, answered)
+    def since(seconds, failures=0):
+        runtime._named[admin_user.id] = (time.monotonic() - seconds, failures)
 
     since(gather.RUN_INTERVAL.total_seconds() + 1)
     gather.name_due(runtime)
     assert len(chat_model) == 2
     # It did not answer (unreachable): sooner than that, not at once.
-    monkeypatch.setattr(category_store, "llm_queries", lambda groups: False)
+    monkeypatch.setattr(category_store, "llm_queries", lambda groups: Naming.FAILED)
     since(gather.RUN_INTERVAL.total_seconds() + 1)
     gather.name_due(runtime)
-    assert runtime._named[admin_user.id][1] is False
+    assert runtime._named[admin_user.id][1] == 1
     assert not runtime.naming_due(admin_user.id, 6 * 3600.0, 20 * 60.0)
-    since(gather.REFRESH_MIN_GAP.total_seconds() + 1, answered=False)
+    since(gather.REFRESH_MIN_GAP.total_seconds() + 1, failures=1)
     assert runtime.naming_due(admin_user.id, 6 * 3600.0, 20 * 60.0)
+
+
+def test_naming_waits_longer_after_each_failure(monkeypatch):
+    """A chat model that keeps failing (no reply that parses, a timeout) is
+    asked again 20 minutes after the first failure, then 40, 80 and so on,
+    never less often than the regular six hours; an answer resets that."""
+    from types import SimpleNamespace
+
+    from app.services.discovery import runtime as runtime_module
+
+    clock = [1000.0]
+    monkeypatch.setattr(
+        runtime_module, "time", SimpleNamespace(monotonic=lambda: clock[0])
+    )
+    runtime = runtime_module.DiscoveryRuntime()
+
+    def minutes_after(answered: bool) -> float:
+        runtime.named(1, answered)
+        start = clock[0]
+        while not runtime.naming_due(1, 6 * 3600.0, 20 * 60.0):
+            clock[0] += 60.0
+        return (clock[0] - start) / 60
+
+    assert [minutes_after(False) for _ in range(7)] == [20, 40, 80, 160, 320, 360, 360]
+    assert minutes_after(True) == 360
+    assert minutes_after(False) == 20
+
+
+def test_without_a_chat_model_nothing_is_grouped_for_naming(
+    client, session, add_video, set_watch, admin_user, ai_on, tmp_dirs, monkeypatch
+):
+    """AI is off or paused, or none is set up: no pass groups anyone's
+    watches for a model that cannot be asked, and a visit does not wake the
+    worker for one."""
+    from app.services.discovery import category_store, gather
+
+    runtime = tmp_dirs["ctx"].discovery
+    runtime.worker = _Worker()
+    monkeypatch.setattr(
+        category_store, "llm_features_allowed", lambda: (False, "AI is disabled")
+    )
+    passes: list[int] = []
+    monkeypatch.setattr(
+        category_store, "name", lambda _session, _runtime, user_id: passes.append(1)
+    )
+    _history(session, add_video, set_watch, admin_user)
+    _feed(client)  # A first visit asks for a gatherer run: that wakes it.
+    woken = runtime.worker.woken
+    _feed(client)
+    assert runtime.worker.woken == woken
+    gather.name_due(runtime)
+    assert passes == []
 
 
 def test_a_gatherer_run_names_on_its_way(

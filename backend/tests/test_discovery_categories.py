@@ -786,7 +786,7 @@ def test_a_kind_of_video_is_not_a_topic(monkeypatch):
         "]}",
     )
     groups = [_plain(n) for n in ("one", "two", "three", "four")]
-    assert interests.llm_queries(groups) is True
+    assert interests.llm_queries(groups) is interests.Naming.ANSWERED
     assert [g.name for g in groups] == [None, None, None, "Home servers"]
     assert [g.no_topic for g in groups] == [True, True, True, False]
     assert "its name is null" in prompts[0]
@@ -809,7 +809,7 @@ def test_the_rest_is_not_shown_to_the_chat_model(monkeypatch):
     )
     rest, group = _plain("leftover"), _plain("server")
     rest.rest = True
-    assert interests.llm_queries([rest, group]) is True
+    assert interests.llm_queries([rest, group]) is interests.Naming.ANSWERED
     assert "leftover" not in prompts[0]
     assert (rest.name, rest.queries, group.name) == (None, [], "Home servers")
     # ... and gets no name or searches from its words either.
@@ -933,7 +933,7 @@ def test_a_name_like_one_of_several_channels_may_be_the_subject(monkeypatch):
         watches=[_watch(f"Embedded {n}", "UFC") for n in range(4)],
         weights=[1.0] * 4,
     )
-    assert interests.llm_queries([spread, theirs]) is True
+    assert interests.llm_queries([spread, theirs]) is interests.Naming.ANSWERED
     assert (spread.name, theirs.name) == ("UFC", None)
     prompt = interests._query_prompt([spread, theirs])
     assert "Group 1:" in prompt
@@ -950,8 +950,26 @@ def test_a_reply_without_a_name_is_not_a_verdict(monkeypatch):
         '{"groups": [{"group": 1, "queries": ["homelab rack tour", "proxmox setup"]}]}',
     )
     group = _plain("server")
-    assert interests.llm_queries([group]) is True
+    assert interests.llm_queries([group]) is interests.Naming.ANSWERED
     assert (group.no_topic, group.name) == (False, None)
+
+
+def test_asking_for_names_answers_fails_or_cannot_be_done(monkeypatch):
+    """A name alone is an answer (the model is not asked again within
+    minutes because none of its searches could be used); a reply that does
+    not parse is a failure; with AI off nothing is asked."""
+    prompts = _chat_model(
+        monkeypatch, '{"groups": [{"group": 1, "name": "Home servers", "queries": []}]}'
+    )
+    group = _plain("server")
+    assert interests.llm_queries([group]) is interests.Naming.ANSWERED
+    assert group.name == "Home servers"
+    _chat_model(monkeypatch, "Sorry, I can't help with that.")
+    assert interests.llm_queries([_plain("server")]) is interests.Naming.FAILED
+    monkeypatch.setattr(interests, "llm_features_allowed", lambda: (False, "paused"))
+    asked = len(prompts)
+    assert interests.llm_queries([_plain("server")]) is interests.Naming.UNAVAILABLE
+    assert len(prompts) == asked
 
 
 def test_a_group_is_the_category_nearest_to_it(session, admin_user):

@@ -65,8 +65,9 @@ class DiscoveryRuntime:
         #: Category top-ups by (user, category); see ``topup``.
         self._topups: dict[tuple[int, int], TopUp] = {}
         #: When the chat model was last asked to name each user's interests
-        #: (monotonic seconds), and whether it answered (``gather.name_due``).
-        self._named: dict[int, tuple[float, bool]] = {}
+        #: (monotonic seconds), and how many times in a row it has not
+        #: answered since it last did (``gather.name_due``).
+        self._named: dict[int, tuple[float, int]] = {}
         #: The reference made with the library's vectors (``closeness.reference``)
         #: and what it was made from: (key, mean or None).
         self._reference: tuple[tuple[Any, ...], Any] | None = None
@@ -82,19 +83,27 @@ class DiscoveryRuntime:
             self._reference = (key, mean)
 
     def named(self, user_id: int, answered: bool) -> None:
-        """The chat model was just asked to name this user's interests."""
+        """The chat model was just asked to name this user's interests (or
+        their groups gave it nothing to be shown), and whether it answered."""
         with self._lock:
-            self._named[user_id] = (time.monotonic(), answered)
+            last = self._named.get(user_id)
+            failures = 0 if answered else (last[1] if last else 0) + 1
+            self._named[user_id] = (time.monotonic(), failures)
 
     def naming_due(self, user_id: int, every_sec: float, retry_sec: float) -> bool:
         """Whether it is time to ask again: never asked since the server
-        started, ``every_sec`` since it answered, or ``retry_sec`` since it
-        did not."""
+        started, ``every_sec`` since it answered, and after it did not,
+        ``retry_sec`` doubled for each failure in a row, up to ``every_sec``."""
         with self._lock:
             last = self._named.get(user_id)
         if last is None:
             return True
-        return time.monotonic() - last[0] >= (every_sec if last[1] else retry_sec)
+        when, failures = last
+        wait = every_sec
+        if failures:
+            # The exponent is capped: the wait reached ``every_sec`` long before.
+            wait = min(every_sec, retry_sec * 2 ** min(failures - 1, 16))
+        return time.monotonic() - when >= wait
 
     def queue_topup(self, key: tuple[int, int], now: float) -> bool:
         """Queue a top-up; False when the last one found the category exhausted

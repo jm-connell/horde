@@ -61,7 +61,7 @@ from ..ytdlp_extract import search_youtube_for_discovery, youtube_up_next
 from . import category_store, topics, tuning
 from .feedback import exclusions, forget_old_impressions
 from .history import Watch, counts_as_taste, watches
-from .interests import Interest
+from .interests import Interest, Naming
 from .runtime import DiscoveryRuntime
 
 logger = logging.getLogger(__name__)
@@ -527,10 +527,10 @@ def gather_for(
             raise _Halt("the user turned off videos found on YouTube")
         # One small request to the chat model for every account, whatever
         # its permissions: it is what names the category chips.
-        recent, dormant, answered = category_store.named_groups(
+        recent, dormant, naming = category_store.named_groups(
             session, runtime, user_id, history, now, tuned.window
         )
-        runtime.named(user_id, answered)
+        runtime.named(user_id, naming is Naming.ANSWERED)
         # The groups are the user's category chips: keep their rows in step.
         categories = category_store.sync(
             session, user_id, recent + dormant, now, runtime=runtime
@@ -652,7 +652,7 @@ def run_due(runtime: DiscoveryRuntime, worker: BackgroundWorker | None = None) -
 def want_names(runtime: DiscoveryRuntime, user_id: int) -> None:
     """The user is looking at Recommended: have the chat model name their
     interests soon, when that is due (a page never waits for it)."""
-    if runtime.naming_due(
+    if category_store.can_name() and runtime.naming_due(
         user_id, RUN_INTERVAL.total_seconds(), REFRESH_MIN_GAP.total_seconds()
     ):
         runtime.wake()
@@ -660,8 +660,12 @@ def want_names(runtime: DiscoveryRuntime, user_id: int) -> None:
 
 def name_due(runtime: DiscoveryRuntime, worker: BackgroundWorker | None = None) -> None:
     """Have the chat model name the interests of the users whose turn it is:
-    every ``RUN_INTERVAL``, or ``REFRESH_MIN_GAP`` after it did not answer.
-    Nothing here asks YouTube, so it runs with looking there off or paused."""
+    every ``RUN_INTERVAL``, and after it did not answer ``REFRESH_MIN_GAP``,
+    doubling with each failure in a row up to ``RUN_INTERVAL``. Nothing here
+    asks YouTube, so it runs with looking there off or paused; nothing at all
+    runs while no chat model may be asked (AI off or paused, none set up)."""
+    if not category_store.can_name():
+        return
     with Session(get_engine()) as session:
         users = session.exec(
             select(DiscoveryState.user_id).where(
@@ -675,15 +679,17 @@ def name_due(runtime: DiscoveryRuntime, worker: BackgroundWorker | None = None) 
             user_id, RUN_INTERVAL.total_seconds(), REFRESH_MIN_GAP.total_seconds()
         ):
             continue
-        answered = False
+        naming = Naming.FAILED
         try:
             with Session(get_engine()) as session:
-                answered = category_store.name(session, runtime, user_id)
+                naming = category_store.name(session, runtime, user_id)
         except Exception:
             logger.warning(
                 "Could not name the interests of user %s", user_id, exc_info=True
             )
-        runtime.named(user_id, answered)
+        # Not answered includes groups with nothing to show the model: those
+        # are looked at again on the same lengthening waits.
+        runtime.named(user_id, naming is Naming.ANSWERED)
 
 
 def _loop(worker: BackgroundWorker) -> None:

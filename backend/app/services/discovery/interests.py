@@ -35,6 +35,7 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from enum import Enum
 
 import numpy as np
 from sqlmodel import Session, col, select
@@ -470,6 +471,20 @@ def interests(
 
 # --- searches ------------------------------------------------------------------
 
+
+class Naming(Enum):
+    """What came of asking the chat model to name groups (``llm_queries``)."""
+
+    #: It could not be asked: AI is off or paused, none is set up, or there
+    #: was nothing to show it.
+    UNAVAILABLE = "unavailable"
+    #: It was asked and gave nothing usable: unreachable, an error or a
+    #: timeout, or a reply that says nothing about any group.
+    FAILED = "failed"
+    #: It named a group, said one has no topic, or wrote a search for one.
+    ANSWERED = "answered"
+
+
 _QUERY_SYSTEM = (
     "You help a home video app find new videos on YouTube for one viewer. "
     "Reply with JSON only."
@@ -556,17 +571,22 @@ def _only_a_kind(name: str) -> bool:
     return all(t.isdigit() or t in _KINDS for t in _tokens(name))
 
 
-def llm_queries(groups: list[Interest]) -> bool:
-    """Fill each group's ``queries`` (and ``name``) from the chat model; False
-    when it cannot. The watches in no group (``rest``) are not shown to it."""
+def llm_queries(groups: list[Interest]) -> Naming:
+    """Fill each group's ``queries`` (and ``name``) from the chat model, and
+    say what came of asking (``Naming``). The watches in no group (``rest``)
+    are not shown to it."""
     groups = [g for g in groups if not g.rest]
     allowed, _reason = llm_features_allowed()
-    llm = get_llm_provider() if allowed else None
-    if llm is None or not groups:
-        return False
+    if not allowed or not groups:
+        return Naming.UNAVAILABLE
+    llm = get_llm_provider()
+    if llm is None:
+        # Set up, but not reachable now.
+        return Naming.FAILED
     model = resolve_llm_model(llm)
     if require_llm_chat_model(llm, model):
-        return False
+        # Not on the Ollama server (yet: it may be downloading).
+        return Naming.FAILED
     try:
         raw = llm.chat(
             _query_prompt(groups),
@@ -579,12 +599,12 @@ def llm_queries(groups: list[Interest]) -> bool:
         )
     except Exception:
         logger.warning("could not ask the chat model for searches", exc_info=True)
-        return False
+        return Naming.FAILED
     data = ai_tasks._parse_json_object(raw)
     items = data.get("groups")
     if not isinstance(items, list):
-        return False
-    filled = False
+        return Naming.FAILED
+    answered = False
     for item in items:
         if not isinstance(item, dict):
             continue
@@ -601,17 +621,19 @@ def llm_queries(groups: list[Interest]) -> bool:
         named = clean_name(item.get("name"), g.own_channels)
         if named:
             g.name = named
+            answered = True
         elif "name" in item and _only_a_kind(str(item["name"] or "")):
             # null, or a kind of video where it had no topic to name.
             g.no_topic = True
+            answered = True
         for q in queries[:6]:
             if len(g.queries) >= 3:
                 break
             cleaned = clean_query(str(q), g.channels)
             if cleaned and cleaned.lower() not in {x.lower() for x in g.queries}:
                 g.queries.append(cleaned)
-                filled = True
-    return filled
+                answered = True
+    return Naming.ANSWERED if answered else Naming.FAILED
 
 
 def _words(text: str) -> list[str]:
