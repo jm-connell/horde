@@ -10605,6 +10605,8 @@ export interface components {
             live_status?: string | null;
             /** Preview Height */
             preview_height?: number | null;
+            /** Published At */
+            published_at?: string | null;
             /**
              * Resume Sec
              * @default 0
