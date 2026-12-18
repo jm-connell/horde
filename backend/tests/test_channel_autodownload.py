@@ -3,10 +3,6 @@
 import pytest
 from sqlmodel import select
 
-# Loaded first: ``channel_autodownload`` cannot be the first service imported
-# (it and ``channel_catalog`` import each other), so this file failed to load
-# when run alone.
-import app.services.channel_catalog  # noqa: F401 - import order, see above
 from app import config
 from app.models import (
     ChannelAutodownload,

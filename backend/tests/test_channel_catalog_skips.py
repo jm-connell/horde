@@ -211,7 +211,10 @@ def test_index_catalog_continues_after_age_restricted_page(session, monkeypatch)
     )
     monkeypatch.setattr(idx, "_run_description_pass", lambda *_a, **_k: None)
     monkeypatch.setattr(idx, "_enqueue_catalog_embeds", lambda *_a, **_k: None)
-    monkeypatch.setattr(idx, "after_catalog_update", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        "app.services.channel_autodownload.after_catalog_update",
+        lambda *_a, **_k: None,
+    )
 
     index_catalog(catalog.id)
     session.refresh(catalog)

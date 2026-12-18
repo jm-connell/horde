@@ -60,7 +60,10 @@ def channel(monkeypatch):
     )
     monkeypatch.setattr(idx, "_run_description_pass", lambda *_a, **_k: None)
     monkeypatch.setattr(idx, "_enqueue_catalog_embeds", lambda *_a, **_k: None)
-    monkeypatch.setattr(idx, "after_catalog_update", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        "app.services.channel_autodownload.after_catalog_update",
+        lambda *_a, **_k: None,
+    )
     monkeypatch.setattr(idx, "_max_videos", lambda: 100)
     monkeypatch.setattr(idx.time, "sleep", lambda _s: None)
     return state
@@ -197,7 +200,10 @@ def test_giving_up_on_failing_pages_leaves_the_total_unknown(session, monkeypatc
     )
     monkeypatch.setattr(idx, "_run_description_pass", lambda *_a, **_k: None)
     monkeypatch.setattr(idx, "_enqueue_catalog_embeds", lambda *_a, **_k: None)
-    monkeypatch.setattr(idx, "after_catalog_update", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        "app.services.channel_autodownload.after_catalog_update",
+        lambda *_a, **_k: None,
+    )
     monkeypatch.setattr(idx.time, "sleep", lambda _s: None)
 
     idx.index_catalog(catalog.id)
