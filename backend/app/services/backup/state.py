@@ -5,9 +5,10 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from .archive import MediaMode
+if TYPE_CHECKING:
+    from .archive import MediaMode
 
 #: What started a backup run.
 RunReason = Literal["scheduled", "manual"]

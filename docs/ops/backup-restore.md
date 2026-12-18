@@ -66,7 +66,7 @@ A passphrase is off by default. With one, the database, settings, secret key and
 - `manifest.json`, so a backup can be previewed and scheduled backups pruned without the passphrase. It holds dates, versions, counts and the list of video files, and nothing secret.
 - The video files. They hold no secrets, and encrypting them would make every backup with videos slow.
 
-You type the passphrase twice when you set it. **Without it the backup can't be restored, and Horde can't recover it.** A scheduled-backup passphrase is saved in `app_settings.json` like the API keys: it protects the copies written outside the data folder, not the data folder itself. It is never shown again in Settings or returned by the API; to change it, choose **Change it**.
+You type the passphrase twice when you set it. **Without it the backup can't be restored, and Horde can't recover it.** A scheduled-backup passphrase is saved in `app_settings.json` like the API keys: it protects the copies written outside the data folder, not the data folder itself. It is never shown again in Settings or returned by the API; to change it, choose **Change it**. A backup carries it only when the backup is encrypted with that same passphrase (a scheduled one): any other backup leaves it out, so whoever reads that backup can't open the scheduled ones. After restoring such a backup, automatic backups have no passphrase until you set it again.
 
 ## Restore a backup { #restore }
 

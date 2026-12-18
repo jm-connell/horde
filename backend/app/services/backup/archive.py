@@ -45,6 +45,7 @@ from ..library import parse_subtitles
 from ..paths import effective_source_url
 from . import crypto
 from .errors import BackupInvalid
+from .state import SETTINGS_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,8 @@ DB_MEMBER = "horde.db"
 #: With a passphrase: every data member, as an encrypted inner zip.
 ENCRYPTED_MEMBER = "data.enc"
 MEDIA_PREFIX = "media/"
-DATA_FILES = ("app_settings.json", "secret_key")
+SETTINGS_FILE = "app_settings.json"
+DATA_FILES = (SETTINGS_FILE, "secret_key")
 DATA_DIRS = ("avatars", "fonts", "backgrounds", "thumbnails")
 SNAPSHOT_PREFIX = ".backup-snapshot-"
 
@@ -340,15 +342,42 @@ def write_media_member(
     return _write_member(zf, src, arcname, cancel, stored=True)
 
 
+def _archived_settings(path: Path, passphrase: str | None) -> bytes | None:
+    """``app_settings.json`` as a backup holds it: without the scheduled backups'
+    passphrase, unless this backup is sealed with that same passphrase (its
+    reader knows it already, and a restore of it keeps encrypting). None when
+    the file can't be read or parsed: it would be copied with the passphrase."""
+    try:
+        raw = path.read_bytes()
+        settings = json.loads(raw)
+    except OSError, ValueError:
+        logger.warning("backup: cannot read %s; skipped", path, exc_info=True)
+        return None
+    block = settings.get(SETTINGS_KEY) if isinstance(settings, dict) else None
+    if not isinstance(block, dict) or block.get("passphrase") in (None, "", passphrase):
+        return raw
+    settings[SETTINGS_KEY] = {k: v for k, v in block.items() if k != "passphrase"}
+    return json.dumps(settings, indent=2).encode()
+
+
 def _write_data_members(
-    zf: zipfile.ZipFile, paths: Paths, snapshot: Path, cancel: threading.Event
+    zf: zipfile.ZipFile,
+    paths: Paths,
+    snapshot: Path,
+    cancel: threading.Event,
+    passphrase: str | None,
 ) -> None:
     if _write_member(zf, snapshot, DB_MEMBER, cancel, stored=False) is None:
         raise OSError(f"cannot read the database snapshot {snapshot}")
     for name in DATA_FILES:
         path = paths.data / name
-        if path.is_file() and not path.is_symlink():
+        if not path.is_file() or path.is_symlink():
+            continue
+        if name != SETTINGS_FILE:
             _write_member(zf, path, name, cancel, stored=False)
+        elif (settings := _archived_settings(path, passphrase)) is not None:
+            info = zipfile.ZipInfo(name, date_time=_zip_time(path.stat().st_mtime))
+            zf.writestr(info, settings, zipfile.ZIP_DEFLATED)
     for folder in DATA_DIRS:
         root = paths.data / folder
         for path in _files_under(root):
@@ -370,7 +399,7 @@ def _write_encrypted_data(
     with zf.open(ENCRYPTED_MEMBER, "w", force_zip64=True) as raw:
         sealed = crypto.EncryptingWriter(raw, key, info)
         with zipfile.ZipFile(sealed, "w", strict_timestamps=False) as inner:
-            _write_data_members(inner, paths, snapshot, cancel)
+            _write_data_members(inner, paths, snapshot, cancel, passphrase)
         sealed.close()
     return info.to_dict()
 
@@ -462,7 +491,7 @@ def write_archive(
                 )
             else:
                 encryption = None
-                _write_data_members(zf, paths, snapshot, stop)
+                _write_data_members(zf, paths, snapshot, stop, None)
             media = (
                 _write_media(zf, paths, chosen, stop) if media_in_archive else chosen
             )
