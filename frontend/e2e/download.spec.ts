@@ -350,3 +350,26 @@ test("a queued download can be renamed, cancelled and cleared; a failed one retr
     "queued",
   ]);
 });
+
+test("saving a library video to the device downloads its file", async ({
+  page,
+}) => {
+  const { items } = await (await page.request.get("/api/videos")).json();
+  const kiln = items.find((v: { title: string }) => v.title === "Kiln fire");
+  await page.goto(`/watch/${kiln.id}`);
+  await expect(
+    page.getByRole("heading", { name: "Kiln fire", level: 1 })
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "More actions" }).click();
+  const saving = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Save file to device" }).click();
+  const download = await saving;
+  expect(new URL(download.url()).pathname).toBe(`/api/videos/${kiln.id}/file`);
+  expect(download.suggestedFilename()).toMatch(/\.mp4$/);
+
+  const file = await page.request.get(download.url());
+  expect(file.status()).toBe(200);
+  expect(file.headers()["content-disposition"]).toMatch(/^attachment/);
+  expect((await file.body()).length).toBeGreaterThan(100);
+});

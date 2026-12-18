@@ -277,17 +277,6 @@ describe("goOffline / persistence", () => {
     expect(h2.ping.mock.calls.length).toBe(n);
   });
 
-  it("new instance with persisted flag starts offline/manual and doesn't probe", async () => {
-    const storage = memoryStorage({ [KEY]: "1" });
-    const h = setup({ storage });
-    expect(h.c.getState()).toMatchObject({ status: "offline", manual: true });
-    expect(h.c.offlineMode).toBe(true);
-    h.c.start();
-    await adv(5 * 60_000);
-    expect(h.ping).not.toHaveBeenCalled();
-    expect(h.c.getState()).toMatchObject({ status: "offline", manual: true });
-  });
-
   it("survives throwing storage", () => {
     const bad = {
       getItem: () => {

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { ACCOUNTS } from "./accounts";
 import {
   anonymousContext,
@@ -307,5 +307,104 @@ test("progress saved offline on a shared device is only synced to the account th
   await expect.poll(() => position(kiln)).toBe(8);
   await expect.poll(() => pendingProgress(device)).toEqual([]);
   expect(await position(cedar)).toBe(0);
+  await ctx.close();
+});
+
+/**
+ * Preferences this browser cached before accounts existed: a settings blob
+ * with no owner. Set once, as an upgraded browser would hold them; later loads
+ * see whatever the app did with them.
+ */
+async function withUnownedPreferences(
+  request: APIRequestContext,
+  ctx: BrowserContext
+) {
+  // These tests use their own contexts, so reset the seed (as `page` would).
+  expect(
+    (await request.post("/api/e2e/reset", { headers: CSRF_HEADERS })).ok()
+  ).toBe(true);
+  await ctx.addInitScript(() => {
+    if (sessionStorage.getItem("e2e-unowned-seeded")) return;
+    sessionStorage.setItem("e2e-unowned-seeded", "1");
+    localStorage.setItem("horde.settings", JSON.stringify({ theme: "nord" }));
+    localStorage.removeItem("horde.settings-owner");
+  });
+}
+
+/** The theme in this browser's cached settings blob. */
+function cachedTheme(page: Page) {
+  return page.evaluate(
+    () =>
+      (
+        JSON.parse(localStorage.getItem("horde.settings") ?? "{}") as {
+          theme?: string;
+        }
+      ).theme ?? null
+  );
+}
+
+test("leftover preferences are never uploaded into a member's account", async ({
+  request,
+  browser,
+  baseURL,
+}) => {
+  // A browser that is already signed in: the sign-in form itself clears the
+  // cache, so only a session that outlived it meets the leftovers.
+  const ctx = await contextAs(browser, baseURL, "member");
+  await withUnownedPreferences(request, ctx);
+  const page = await ctx.newPage();
+  const patches: unknown[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "PATCH" && r.url().endsWith("/api/settings"))
+      patches.push(r.postDataJSON());
+  });
+
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Home", level: 1 })
+  ).toBeVisible();
+  // The member's browser drops the cache it cannot own.
+  await expect.poll(() => cachedTheme(page)).not.toBe("nord");
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "nord");
+  const settings = await (await ctx.request.get("/api/settings")).json();
+  expect(settings.ui.theme).not.toBe("nord");
+  expect(JSON.stringify(patches)).not.toContain("nord");
+  await ctx.close();
+});
+
+test("leftover preferences become the administrator's when the server has none", async ({
+  request,
+  browser,
+  baseURL,
+}) => {
+  const ctx = await contextAs(browser, baseURL, "admin");
+  await withUnownedPreferences(request, ctx);
+  const page = await ctx.newPage();
+  // The seed gives every account server-wide `ui` defaults; answer as a
+  // server with no saved preferences at all, as right after setup.
+  await page.route(/\/api\/settings$/, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    let response;
+    let json;
+    try {
+      response = await route.fetch();
+      json = await response.json();
+    } catch {
+      return; // the page moved on while this read was in flight
+    }
+    return route.fulfill({ response, json: { ...json, ui: {} } });
+  });
+
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Home", level: 1 })
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "nord");
+  await expect
+    .poll(
+      async () =>
+        (await (await ctx.request.get("/api/settings")).json()).ui.theme
+    )
+    .toBe("nord");
   await ctx.close();
 });
