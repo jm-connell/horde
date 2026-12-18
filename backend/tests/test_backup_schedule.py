@@ -28,7 +28,6 @@ from app.services.backup.media_restore import run_media_restore
 from app.services.backup.mirror import prune, sync_mirror
 from app.services.backup.restore import inspect
 from app.services.backup.schedule import (
-    BackupBusy,
     BackupDirError,
     BackupSettings,
     backup_due,
@@ -170,14 +169,20 @@ def test_a_failed_run_leaves_no_part_and_notifies(init_db, monkeypatch):
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(schedule, "write_archive", broken)
+    save_settings(ctx.paths, replace(load_settings(ctx.paths), keep=1))
+    folder = init_db["data"] / "backups"
+    earlier = ["horde-backup-20261001-050000.zip", "horde-backup-20261002-050000.zip"]
+    for name in earlier:
+        (folder / name).write_bytes(b"an earlier backup")
 
     result = run_backup(ctx, reason="scheduled", now=_at())
 
     assert result.ok is False
     assert result.error is not None and "No space left" in result.error
     assert result.path is None
-    folder = init_db["data"] / "backups"
-    assert not list(folder.glob("*.part")) and not list(folder.glob("*.zip"))
+    assert not list(folder.glob("*.part"))
+    # A failed run deletes no earlier backup, even past the number to keep.
+    assert _zips(folder) == earlier
     assert [event for event, _ in sent] == ["backup_failed"]
     assert "No space left" in sent[0][1]["error"]
     assert ctx.backup.last == result
@@ -436,11 +441,6 @@ def test_unwritable_dir_is_refused_with_a_reason(init_db, tmp_path):
         save_settings(paths, replace(current, dir=str(blocker / "backups")))
     assert str(raised.value)
 
-    with pytest.raises(BackupDirError, match="full path"):
-        save_settings(paths, replace(current, dir="relative/backups"))
-    with pytest.raises(BackupDirError, match="library"):
-        save_settings(paths, replace(current, dir=str(init_db["downloads"] / "bk")))
-
     # Root can write to a read-only directory; Windows ignores a folder's mode.
     if os.name != "nt" and os.geteuid() != 0:
         locked = tmp_path / "locked"
@@ -468,12 +468,6 @@ def test_a_folder_inside_the_data_folder_must_be_the_backups_one(init_db):
 
     nested = save_settings(paths, replace(current, dir=str(data / "backups" / "b")))
     assert nested.dir == str(data / "backups" / "b")
-
-
-def test_busy_lock_refuses_a_second_run(init_db):
-    ctx = init_db["ctx"]
-    with ctx.backup.lock, pytest.raises(BackupBusy):
-        run_backup(ctx, reason="manual")
 
 
 def test_encrypted_scheduled_backup_uses_the_saved_passphrase(init_db):

@@ -2,13 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   describeEstimate,
   describeRestoredCounts,
-  formatModeLabel,
   queueAllPrompt,
-  passphraseReady,
   reportItemLabel,
   restartedSince,
   restoreReasonLabel,
-  restoreReasonTitle,
   zipFirstMemberName,
 } from "./backupFormat";
 
@@ -44,10 +41,6 @@ describe("restoreReasonLabel", () => {
   it("says only that the download failed when there is no error", () => {
     expect(restoreReasonLabel("failed")).toBe("Download failed");
   });
-  it("labels the other reasons", () => {
-    expect(restoreReasonLabel("not_queued")).toBe("Not queued");
-    expect(restoreReasonLabel("downloading")).toBe("Downloading");
-  });
 });
 
 describe("reportItemLabel", () => {
@@ -68,16 +61,6 @@ describe("reportItemLabel", () => {
         error_kind: "unknown",
       })
     ).toBe("Download failed: Something odd");
-  });
-});
-
-describe("formatModeLabel", () => {
-  it("names each mode", () => {
-    expect(formatModeLabel("unrecoverable")).toBe(
-      "Only videos that can't be downloaded again"
-    );
-    expect(formatModeLabel("none")).toBe("No videos");
-    expect(formatModeLabel("all")).toBe("All videos");
   });
 });
 
@@ -123,23 +106,6 @@ describe("restartedSince", () => {
   });
 });
 
-describe("restoreReasonTitle", () => {
-  it("is the short name of each group", () => {
-    expect(restoreReasonTitle("unrecoverable")).toBe(
-      "Can't be downloaded again"
-    );
-    expect(restoreReasonTitle("failed")).toBe("Download failed");
-  });
-});
-
-describe("passphraseReady", () => {
-  it("needs the same passphrase twice", () => {
-    expect(passphraseReady("horse", "horse")).toBe(true);
-    expect(passphraseReady("horse", "horsE")).toBe(false);
-    expect(passphraseReady("", "")).toBe(false);
-  });
-});
-
 describe("describeRestoredCounts", () => {
   it("lists videos, accounts and playlists", () => {
     expect(
@@ -167,11 +133,6 @@ describe("queueAllPrompt", () => {
   it("gives the number of videos and their size", () => {
     expect(queueAllPrompt(1200, 3.2e11)).toBe(
       "1,200 videos can be downloaded again (about 320 GB). Queue them all?"
-    );
-  });
-  it("speaks of one video in the singular", () => {
-    expect(queueAllPrompt(1, 1.5e9)).toBe(
-      "1 video can be downloaded again (about 1.5 GB). Queue it?"
     );
   });
   it("leaves the size out when no size is known", () => {

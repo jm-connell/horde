@@ -145,3 +145,67 @@ test("a missing video with a source can be downloaded again", async ({
     page.getByText("Downloading it again", { exact: false })
   ).toBeVisible();
 });
+
+test("automatic backups refuse a relative folder and can back up now", async ({
+  page,
+}) => {
+  await page.goto("/settings?tab=system&find=backup");
+  const folder = page.getByLabel("Folder", { exact: true });
+  const saved = await folder.inputValue();
+
+  await folder.fill("backups");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect(
+    page.getByText("Use a full path to the folder, starting with /.")
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(folder).toHaveValue(saved);
+
+  await page.getByRole("button", { name: "Back up now" }).click();
+
+  await expect(page.getByText(/^Last backup/)).toBeVisible();
+  await expect(
+    page.getByText(/\/horde-backup-\d{8}-\d{6}\.zip$/)
+  ).toBeVisible();
+});
+
+test("a backup with a passphrase is checked before it can be restored", async ({
+  page,
+  request,
+}) => {
+  const token = await request.post("/api/backup/download-token", {
+    headers: CSRF_HEADERS,
+    data: { media: "none", passphrase: "orchard-lamp" },
+  });
+  expect(token.ok()).toBeTruthy();
+  const zip = await request.get(((await token.json()) as { url: string }).url);
+  expect(zip.ok()).toBeTruthy();
+  await page.goto("/settings?tab=system&find=restore");
+
+  await page.getByLabel("Backup file (.zip)").setInputFiles({
+    name: "locked.zip",
+    mimeType: "application/zip",
+    buffer: await zip.body(),
+  });
+  // Read from the file itself, before anything is uploaded.
+  const passphrase = page.getByLabel("This backup is protected. Passphrase");
+  await passphrase.fill("orchard-lamb");
+  await page.getByRole("button", { name: "Upload and check" }).click();
+
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Wrong passphrase" })
+  ).toBeVisible();
+
+  await passphrase.fill("orchard-lamp");
+  await page.getByRole("button", { name: "Upload and check" }).click();
+
+  await expect(page.getByText("Protected with a passphrase")).toBeVisible();
+  // Not started here: starting a restore restarts the server.
+  const restore = page.getByRole("button", { name: "Restore", exact: true });
+  await expect(restore).toBeDisabled();
+  await page.getByLabel(/to confirm/).fill("RESTORE");
+  await expect(restore).toBeEnabled();
+  await page.getByRole("button", { name: "Choose another backup" }).click();
+  await expect(page.getByLabel("Backup file (.zip)")).toBeVisible();
+});

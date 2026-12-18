@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from app.services.backup.archive import write_archive
-from app.services.backup.errors import BackupInvalid, BackupTooNew, WrongPassphrase
+from app.services.backup.errors import BackupInvalid, WrongPassphrase
 from app.services.backup.restore import (
     RESTORE_DIR,
     discard_prepared,
@@ -196,25 +196,10 @@ def test_hostile_archives_are_refused_before_anything_is_written(
     assert not (init_db["data"].parent / "evil").exists()
 
 
-def test_a_newer_schema_is_refused(init_db, tmp_path):
+def test_a_database_from_before_alembic_is_accepted(init_db, tmp_path):
+    """A newer revision is refused (``test_api_backup``); none at all is an old
+    install's database, which ``init_db`` upgrades."""
     archive = _backup(init_db, tmp_path / "b.zip")
-    future = _rebuilt(
-        archive,
-        tmp_path / "future.zip",
-        replace={
-            "horde.db": _edited_db(
-                archive,
-                tmp_path,
-                "UPDATE alembic_version SET version_num='9999_future';",
-            )
-        },
-    )
-
-    with pytest.raises(BackupTooNew) as raised:
-        _prepare(init_db, future)
-    assert raised.value.revision == "9999_future"
-    assert _staged_dirs(init_db) == []
-
     pre_alembic = _rebuilt(
         archive,
         tmp_path / "old.zip",

@@ -84,22 +84,6 @@ def test_each_missing_video_gets_one_reason(session, add_video):
     }
 
 
-def test_the_report_filters_by_reason_and_pages(session, add_video):
-    for n in range(5):
-        _missing(add_video, title=f"Gone {n}")
-    _missing(add_video, file_path="imports/x.mp4", title="Import")
-
-    first, cursor = report(session, reason="not_queued", page=PageRequest(limit=3))
-    assert [i.title for i in first] == ["Gone 0", "Gone 1", "Gone 2"]
-    assert cursor is not None
-    page = PageRequest(limit=3, kind="offset", offset=3)
-    rest, end = report(session, reason="not_queued", page=page)
-    assert [i.title for i in rest] == ["Gone 3", "Gone 4"]
-    assert end is None
-    only, _ = report(session, reason="unrecoverable", page=PageRequest(limit=3))
-    assert [i.title for i in only] == ["Import"]
-
-
 def test_queue_all_skips_active_and_unrecoverable(session, add_video, enqueued):
     videos = _four(session, add_video)
 

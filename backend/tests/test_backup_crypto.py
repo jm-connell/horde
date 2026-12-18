@@ -64,13 +64,6 @@ def test_exact_multiple_of_the_chunk_size_round_trips():
     assert _decrypt(blob, info) == data
 
 
-def test_wrong_passphrase_raises_wrong_passphrase():
-    blob, info = _encrypt(b"hello")
-
-    with pytest.raises(WrongPassphrase):
-        _decrypt(blob, info, passphrase="nope")
-
-
 def test_truncated_ciphertext_is_invalid_not_partial():
     data = os.urandom(_CHUNK * 2 + 10)
     blob, info = _encrypt(data)
