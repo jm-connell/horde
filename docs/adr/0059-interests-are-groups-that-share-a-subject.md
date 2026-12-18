@@ -37,7 +37,7 @@ Ways that were weighed:
 - **A chat model's name gives way when the model says so.** A group is told which row it is (`category_store.note_rows`) and the model is shown that row's name with the group's titles; another name from it replaces the row's. A name it gave without being shown the row's is only another wording and changes nothing. Before, a chat model's name that no title mentioned was kept for good.
 - **A channel's name may be a chip when the group is not that channel.** "UFC" among fights from three channels is the league. A channel that is half the group or more is never its name, and the model is told so for that group ("not "FORMULA 1", its channel"), to word the topic another way.
 - **A category's close matches are videos about it** (`category_feed`): at 0.35 or more from its centre, at least 0.7 of the way to its ten nearest videos (both after age has counted), and within 0.1 of the video's best category. The second rule is what keeps another league's broadcasts out of a category of one league's. From 0.2 a video is loose ("Further afield"). A category with fewer than twelve close matches is not offered, as before.
-- **Stored categories are made again** (revision `0041_reset_rec_categories` deletes the rows): their names were given under the old rules.
+- **Stored categories are made again** (revision `0042_reset_rec_categories` deletes the rows): their names were given under the old rules.
 
 ## Consequences
 
