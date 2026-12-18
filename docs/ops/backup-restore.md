@@ -80,7 +80,7 @@ A restore **replaces everything** on this Horde with the backup. It cannot merge
 2. **Check the preview.** Horde reads the backup and checks it before anything changes: when it was made and by which version, how many videos, accounts and playlists, which videos it carries and, for a backup in a folder, how many of them are in the `media/` folder beside it. A damaged or unsafe file is refused here. A backup from a newer Horde is refused with the version to update to first; one from an older Horde is upgraded as it is restored.
 3. **Restore.** In Settings, type `RESTORE` to confirm. Horde stops and starts again (Docker's restart policy and the desktop app do this; if you run `uvicorn` by hand, start it again yourself). The page waits and reloads when Horde is back.
 
-While starting, Horde moves the current data aside into `DATA_DIR/restore/previous/`, puts the backup's data in place, and upgrades its database if it came from an older version. If that fails, the previous data goes back, Horde starts as it was, and the error is shown in Settings. The previous data is deleted 7 days after a restore that worked.
+While starting, Horde moves the current data aside into `DATA_DIR/restore/previous/`, puts the backup's data in place, and upgrades its database if it came from an older version. If that fails, the previous data goes back, Horde starts as it was, and the error is shown in Settings. The previous data is deleted 7 days after a restore that worked, and never while a restore is still unfinished.
 
 ### After a restore
 

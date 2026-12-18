@@ -331,6 +331,30 @@ def test_previous_state_is_kept_then_pruned_after_7_days(init_db, tmp_path, inst
     assert not previous.exists()
 
 
+def test_previous_state_is_kept_while_a_restore_is_unfinished(
+    init_db, tmp_path, install_b, monkeypatch
+):
+    """An earlier restore's report must not date the data this one replaced:
+    while the new restore is not finished, nothing in ``previous/`` goes."""
+    _restore(init_db, tmp_path, install_b)
+    earlier = last_restore(install_b.paths)
+    assert earlier is not None
+    original_db = (install_b.paths.data / "horde.db").read_bytes()
+    (tmp_path / "second").mkdir()
+    _stage(_backup_of_a(init_db, tmp_path / "second"), install_b)
+
+    def failing(*_args, **_kwargs):
+        raise RuntimeError("fix-up failed")
+
+    monkeypatch.setattr(restore, "_fix_up", failing)
+    _restart(install_b)
+    previous = install_b.paths.data / "restore" / "previous"
+    assert (previous / "horde.db").read_bytes() == original_db
+
+    assert prune_previous(install_b.paths, earlier.at + timedelta(days=30)) is False
+    assert (previous / "horde.db").read_bytes() == original_db
+
+
 def test_the_finished_dialog_is_answered_once(init_db, tmp_path, install_b):
     _restore(init_db, tmp_path, install_b)
     report = last_restore(install_b.paths)

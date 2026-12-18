@@ -1000,7 +1000,12 @@ def mark_media_copied(paths: Paths) -> None:
 
 
 def prune_previous(paths: Paths, now: datetime) -> bool:
-    """Delete the data a restore replaced, once it is ``KEEP_PREVIOUS`` old."""
+    """Delete the data a restore replaced, once it is ``KEEP_PREVIOUS`` old.
+
+    Never while a restore is pending: its report is not written yet, so the one
+    on disk dates an earlier restore, not the data in ``previous/``."""
+    if (restore_dir(paths) / PENDING_FILE).exists():
+        return False
     previous = restore_dir(paths) / PREVIOUS_DIR
     report = last_restore(paths)
     if report is None or not previous.is_dir() or now - report.at <= KEEP_PREVIOUS:
