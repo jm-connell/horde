@@ -101,6 +101,32 @@ test("the pane lists the seeded runs", async ({ page }) => {
   await expect(page.getByText("2 videos · written")).toBeVisible();
 });
 
+test("Delete removes a finished run and its report", async ({ page }) => {
+  const overview = await page.request.get("/api/model-tests");
+  const { runs } = (await overview.json()) as {
+    runs: { items: { id: number; kind: string }[] };
+  };
+  const { id } = runs.items.find((run) => run.kind === "background")!;
+  await openPane(page);
+  await page
+    .getByTestId("model-test-run")
+    .filter({ hasText: "Background" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Delete this background report?",
+  });
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("model-test-run")).toHaveCount(3);
+  await expect(
+    page.getByTestId("model-test-run").filter({ hasText: "Background" })
+  ).toHaveCount(0);
+  expect((await page.request.get(`/api/model-tests/runs/${id}`)).status()).toBe(
+    404
+  );
+});
+
 test("Basic says which model to use from each setting's last test", async ({
   page,
 }) => {

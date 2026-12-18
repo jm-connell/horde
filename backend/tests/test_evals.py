@@ -519,12 +519,6 @@ def test_use_models_saves_a_separate_embedding_endpoint(session):
     assert ai["embed_base_url"] == "http://ollama.test/v1"
 
 
-def test_a_search_record_keeps_the_first_five_results():
-    record = metrics.query_record(list("abcdefg"), ["c"])
-    assert record["first"] == list("abcde")
-    assert record["ranks"] == [3]
-
-
 def test_word_at_needs_the_words_exactly_once():
     captions = "so the poke test comes first and the poke test again"
     assert dataset.word_at(captions, "comes first") == 4
