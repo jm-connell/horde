@@ -611,17 +611,12 @@ reduced motion it is a 150ms crossfade; key presses, the color pickers,
 sync and load just switch. Something moving across the screen rather than
 entering (the Dot nav indicator) may use a strong ease-in-out,
 `cubic-bezier(0.77, 0, 0.175, 1)`, when `ease-fluid` would cover the trip in its
-first few frames. A count that changes while you look at it (the Download and
-Import badges, the download toast's and CSS preview's countdowns, the History
-stats when the period changes) rolls its digits to the new value
-(`components/RollingNumber.tsx`, NumberFlow): 300ms on `ease-fluid`, still on
-first render and under reduced motion, read by screen readers as the plain
-number. Never on progress percentages, sizes or anything that updates several
-times a second. The theater player's ambient light crossfades linearly (0.6s)
+first few frames. The theater player's ambient light crossfades linearly (0.6s)
 because it follows the picture, not the user.
 
 A number that changes on its own (a live viewer count, a download's
-percentage, a queue or badge count, CPU and GPU load) rolls each changed digit
+percentage, a queue or badge count, CPU and GPU load, a countdown, the History
+stats when the period changes) rolls each changed digit
 to its new value like an odometer (`RollingNumber`, 300ms on `ease-fluid`): up
 the digits when it grew, down when it shrank. It shows still on first render,
 its text stays the plain number, and under reduced motion the digits swap in

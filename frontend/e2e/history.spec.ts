@@ -77,6 +77,15 @@ test("the stats band sums up the seeded watching and opens to charts", async ({
 test("the stats roll their numbers to a new period and read them as text", async ({
   page,
 }) => {
+  // Slow enough to see the wheels mid-roll; reduced motion keeps them still.
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      const style = document.createElement("style");
+      style.textContent =
+        "@media (prefers-reduced-motion: no-preference) { .rolling-digit[data-moving] .rolling-digit__wheel::before { transition-duration: 5s !important; } }";
+      document.head.append(style);
+    });
+  });
   await page.goto("/history");
   const band = page.getByRole("button", { name: /Your stats/ });
   await expect(band).toHaveAttribute("aria-expanded", /true|false/);
@@ -88,32 +97,30 @@ test("the stats roll their numbers to a new period and read them as text", async
   await expect(summary).toMatchAriaSnapshot(
     `- paragraph: /^7h 5m watched · 20 active days · 5 videos started/`
   );
-  // NumberFlow says when its digits start to move.
-  const watchRolls = () =>
-    summary.evaluate((p) => {
-      delete p.dataset.rolled;
-      for (const flow of p.querySelectorAll("number-flow-react"))
-        flow.addEventListener("animationsstart", () => {
-          p.dataset.rolled = "yes";
-        });
-    });
+  const moving = summary.locator(".rolling-digit[data-moving]");
+  // Still on first show.
+  await expect(moving).toHaveCount(0);
 
-  await watchRolls();
   await page.getByRole("button", { name: "7 days", exact: true }).click();
   // Screen readers get the plain numbers, not the rolling digits.
   await expect(summary).toMatchAriaSnapshot(
     `- paragraph: /^1h 59m watched · 6 active days · 5 videos started/`
   );
-  await expect(summary).toHaveAttribute("data-rolled", "yes");
+  await expect(moving).not.toHaveCount(0);
 
   // Reduced motion: the numbers change in place.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await watchRolls();
   await page.getByRole("button", { name: "30 days", exact: true }).click();
   await expect(summary).toMatchAriaSnapshot(
     `- paragraph: /^7h 5m watched · 20 active days/`
   );
-  await expect(summary).not.toHaveAttribute("data-rolled");
+  const durations = await summary
+    .locator(".rolling-digit__wheel")
+    .evaluateAll((wheels) =>
+      wheels.map((w) => getComputedStyle(w, "::before").transitionDuration)
+    );
+  expect(durations.length).toBeGreaterThan(0);
+  expect(durations.every((d) => d === "0s")).toBe(true);
 
   await band.click();
   await expect(band).toHaveAttribute("aria-expanded", "false");
