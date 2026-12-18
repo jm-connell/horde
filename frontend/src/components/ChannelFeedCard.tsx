@@ -15,6 +15,7 @@ import {
   formatResolution,
   formatViewCount,
   joinDotList,
+  publishedAtTitle,
   youtubeListThumbnailUrl,
   youtubeThumbnailUrl,
 } from "../utils";
@@ -81,17 +82,28 @@ function likeRatioTitle(
 }
 
 /**
- * The facts under a grid card's title: when, views, likes, and (optional, to
- * fill a taller row) that it is in the library. A live broadcast's viewers
- * are on its thumbnail.
+ * The facts under a grid card's title: when ('live' for a live broadcast),
+ * views, likes, and (optional, to fill a taller row) that it is in the
+ * library. A live broadcast's viewers are on its thumbnail.
  */
 function feedFacts(entry: ChannelFeedEntry, inLibrary: boolean): CardFact[] {
   const facts: CardFact[] = [];
-  const dateLabel = formatPublishedAt(
-    entry.published_at,
-    entry.published_label
-  );
-  if (dateLabel) facts.push({ text: dateLabel });
+  if (entry.live_status === "is_live") {
+    facts.push({ text: "live" });
+  } else {
+    const dateLabel = formatPublishedAt(
+      entry.published_at,
+      entry.published_label
+    );
+    if (dateLabel) {
+      facts.push({
+        text: dateLabel,
+        title:
+          publishedAtTitle(entry.published_at, entry.published_label) ||
+          undefined,
+      });
+    }
+  }
   if (entry.view_count != null) {
     facts.push({ text: formatViewCount(entry.view_count) });
   }
@@ -371,10 +383,13 @@ export default function ChannelFeedCard({
     return maxResCache.get(entry.url) ?? "";
   });
   const viewCount = entry.view_count;
-  const dateLabel = formatPublishedAt(
-    entry.published_at,
-    entry.published_label
-  );
+  // A live broadcast: 'live' stands in for its publish date.
+  const dateLabel = isLive
+    ? "live"
+    : formatPublishedAt(entry.published_at, entry.published_label);
+  const dateTitle = isLive
+    ? ""
+    : publishedAtTitle(entry.published_at, entry.published_label);
   const href = watchHref(
     {
       ...entry,
@@ -409,13 +424,17 @@ export default function ChannelFeedCard({
     ? (viewers ?? entry.concurrent_view_count ?? null)
     : null;
   const watching = formatViewers(liveViewers);
-  const listStats = joinDotList([
-    watching,
-    duration,
-    dateLabel,
-    viewCount != null ? formatViewCount(viewCount) : "",
-    formatLikeRatio(entry.like_count, entry.dislike_count),
-  ]);
+  const listStatsWith = (date: string) =>
+    joinDotList([
+      watching,
+      duration,
+      date,
+      viewCount != null ? formatViewCount(viewCount) : "",
+      formatLikeRatio(entry.like_count, entry.dislike_count),
+    ]);
+  const listStats = listStatsWith(dateLabel);
+  // The tooltip names the calendar date the relative time stands for.
+  const listStatsTip = listStatsWith(dateTitle || dateLabel);
   const listLikeTip = likeRatioTitle(entry.like_count, entry.dislike_count);
 
   useEffect(() => {
@@ -507,8 +526,8 @@ export default function ChannelFeedCard({
               className="truncate text-xs leading-4 text-muted"
               title={
                 listLikeTip
-                  ? `${listStats}${listStats ? " · " : ""}${listLikeTip}`
-                  : listStats || undefined
+                  ? `${listStatsTip}${listStatsTip ? " · " : ""}${listLikeTip}`
+                  : listStatsTip || undefined
               }
             >
               {listStats}

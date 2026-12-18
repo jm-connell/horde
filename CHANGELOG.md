@@ -115,6 +115,10 @@ All notable changes to Horde are documented here. The format follows
   without asking YouTube again. Its comments, related videos and download
   sizes load once it is playing. See
   [ADR 0050](docs/adr/0050-streams-start-from-a-light-lookup.md).
+- **Posted dates read as relative time** (`3h ago`, `2d ago`, `2y ago`) on
+  library and channel cards and under the player, as on YouTube; hover one
+  for the date. A video that isn't downloaded now shows when it was posted
+  too, and a live broadcast's card says `live` in place of its date.
 
 ### Fixed
 

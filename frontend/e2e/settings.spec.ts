@@ -498,8 +498,9 @@ test("library settings persist sort default, dates, and progress expiry", async 
   page,
 }) => {
   await page.goto("/");
+  // Posted May 14, 2024: relative time on the card.
   await expect(videoCard(page, "Aurora Drift").first()).toContainText(
-    "May 14, 2024"
+    /\b\d+y ago/
   );
 
   await page.goto("/settings?tab=library");
@@ -539,7 +540,7 @@ test("library settings persist sort default, dates, and progress expiry", async 
   await page.evaluate(() => localStorage.removeItem("horde.library-sort"));
   await page.goto("/");
   await expect(videoCard(page, "Aurora Drift").first()).not.toContainText(
-    "May 14, 2024"
+    /\b\d+y ago/
   );
   await expect(
     page.getByRole("button", { name: "Sort library" })

@@ -22,6 +22,10 @@ test("watch page shows metadata, chapters, and player controls", async ({
     .locator("a:not([data-horde='related-item'] a)")
     .filter({ hasText: /^Northwind$/ });
   await expect(channel).toBeVisible();
+  // Posted May 14, 2024: relative time beside the channel, the date on hover.
+  await expect(
+    channel.locator("xpath=..").locator('[title="May 14, 2024"]')
+  ).toHaveText(/^\d+y ago$/);
   await expect(page.getByText("Aurora over the ridge line.")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "0:00 Cold open" })

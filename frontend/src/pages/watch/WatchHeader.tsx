@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import {
   formatDate,
+  formatRelative,
   formatResolution,
   formatSize,
   formatViewCount,
@@ -45,6 +46,13 @@ export default function WatchHeader({
   const channelName = isLibrary
     ? source.video.channel
     : source.meta.channel || channelParam;
+  // When it was posted, as relative time with the date as its tooltip. A live
+  // broadcast has none to show: it is live now.
+  const publishedAt = isLibrary
+    ? source.video.published_at
+    : isLive
+      ? null
+      : source.meta.published_at;
   const resolution = isLibrary
     ? formatResolution(source.video.height_px)
     : null;
@@ -101,8 +109,10 @@ export default function WatchHeader({
               {channelName}
             </Link>
           )}
-          {isLibrary && source.video.published_at && (
-            <span>{formatDate(source.video.published_at)}</span>
+          {publishedAt && (
+            <span title={formatDate(publishedAt)}>
+              {formatRelative(publishedAt)}
+            </span>
           )}
           {isLibrary && <span>{formatSize(source.video.file_size)}</span>}
           {isLive && (

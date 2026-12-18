@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   dedupeSubtitleTracks,
   effectiveSourceUrl,
@@ -16,7 +16,9 @@ import {
   downloadProcessingLabel,
   formatDate,
   formatPublishedAt,
+  formatRelative,
   parseApiDate,
+  publishedAtTitle,
   parseChapters,
   chaptersFromApi,
   resolveLibraryChapters,
@@ -157,9 +159,42 @@ describe("misc helpers", () => {
     );
     expect(formatPublishedAt("3 years ago")).toBe("3 years ago");
     expect(formatDate("2024-09-01T00:00:00Z")).toMatch(/2024/);
-    expect(formatPublishedAt("2024-09-01T00:00:00Z")).toBe(
-      formatDate("2024-09-01T00:00:00Z")
-    );
+  });
+  describe("relative posted dates", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const NOW = new Date("2026-12-17T12:00:00Z");
+    const ago = (sec: number) =>
+      new Date(NOW.getTime() - sec * 1000).toISOString();
+
+    it("formats timestamps as relative time", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      expect(formatRelative(null)).toBe("");
+      expect(formatRelative("not a date")).toBe("");
+      expect(formatRelative(ago(30))).toBe("just now");
+      expect(formatRelative(ago(5 * 60))).toBe("5m ago");
+      expect(formatRelative(ago(3 * 3600))).toBe("3h ago");
+      expect(formatRelative(ago(2 * 86400))).toBe("2d ago");
+      expect(formatRelative(ago(65 * 86400))).toBe("2mo ago");
+      expect(formatRelative("2024-05-14T12:00:00Z")).toBe("2y ago");
+    });
+    it("turns a full publish date into relative time, with the date as its tooltip", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      expect(formatPublishedAt(ago(3 * 3600))).toBe("3h ago");
+      expect(formatPublishedAt("2024-05-14T12:00:00Z")).toBe("2y ago");
+      expect(publishedAtTitle("2024-05-14T12:00:00Z")).toBe(
+        formatDate("2024-05-14T12:00:00Z")
+      );
+      // YouTube's own wording or a bare year has no day to show.
+      expect(publishedAtTitle("2014-01-01T00:00:00Z", "12 years ago")).toBe("");
+      expect(publishedAtTitle("2013")).toBe("");
+      expect(publishedAtTitle("Sep 2013")).toBe("");
+      expect(publishedAtTitle("3 years ago")).toBe("");
+      expect(publishedAtTitle(null)).toBe("");
+    });
   });
   it("formats view count and like ratio", () => {
     expect(formatViewCount(42)).toBe("42 views");

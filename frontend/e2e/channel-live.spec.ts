@@ -21,6 +21,8 @@ const liveNow = {
   title: "Firing the kiln live",
   in_library: false,
   live_status: "is_live",
+  // When the broadcast started: its card says 'live' instead.
+  published_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
 };
 /** A second broadcast at the same time (a tournament's other stage). */
 const liveToo = {
@@ -100,6 +102,8 @@ test("a live channel leads with its broadcasts and lists its streams", async ({
   await expect(cards.first()).toContainText("LIVE");
   await expect(cards.first()).toContainText("Live now");
   await expect(cards.first()).toContainText("1.2K watching");
+  await expect(cards.first().getByText("live", { exact: true })).toBeVisible();
+  await expect(cards.first()).not.toContainText("2h ago");
   await expect(
     cards.first().getByRole("button", { name: "Download" })
   ).toHaveCount(0);

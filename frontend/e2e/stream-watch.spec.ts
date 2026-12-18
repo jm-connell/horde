@@ -324,6 +324,35 @@ test("stream details leave length and resolution to the player", async ({
   await expect(details).not.toContainText(/\d{3,4}p/);
 });
 
+test("a not-downloaded video shows when it was posted, with the date on hover", async ({
+  page,
+}) => {
+  await mockStream(page);
+  // Three days and two hours ago, clear of the next day's boundary.
+  const posted = new Date(
+    Date.now() - (3 * 24 + 2) * 3600 * 1000
+  ).toISOString();
+  await page.route(/\/api\/preview\/meta\?/, (route) =>
+    route.fulfill({ json: { ...META, published_at: posted } })
+  );
+  await page.goto(WATCH);
+  const details = page
+    .getByRole("link", { name: "Test Channel" })
+    .locator("xpath=..");
+  const date = details.getByText("3d ago", { exact: true });
+  await expect(date).toBeVisible();
+  const day = await page.evaluate(
+    (iso) =>
+      new Date(iso).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      }),
+    posted
+  );
+  await expect(date).toHaveAttribute("title", day);
+});
+
 test("the channel link on a stream reached from a search opens the channel", async ({
   page,
 }) => {

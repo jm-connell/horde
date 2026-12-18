@@ -8,6 +8,7 @@ import type { Video } from "../types";
 import {
   formatDate,
   formatDuration,
+  formatRelative,
   formatResolution,
   formatSize,
   formatViewCount,
@@ -90,9 +91,10 @@ export default function VideoCard({
     video.last_position_sec,
     video.duration_sec
   );
+  // When it was posted, as relative time ('2y ago'); the date is its tooltip.
   const dateLabel =
     settings.showCardDates && video.published_at
-      ? formatDate(video.published_at)
+      ? formatRelative(video.published_at)
       : "";
   const matchTip = visibleMatchReasonTip(video.match_reason, searchQuery);
   const viewLabel =
@@ -101,7 +103,9 @@ export default function VideoCard({
   // list is about them. Optional, only to fill spare lines in a taller row
   // (see cardCopyPlan): the views, when it was added, its size.
   const facts: CardFact[] = [];
-  if (dateLabel) facts.push({ text: dateLabel });
+  if (dateLabel) {
+    facts.push({ text: dateLabel, title: formatDate(video.published_at) });
+  }
   if (viewLabel && showViewCount) facts.push({ text: viewLabel });
   const required = facts.length;
   if (viewLabel && !showViewCount) facts.push({ text: viewLabel });
