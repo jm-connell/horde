@@ -87,6 +87,7 @@ __all__ = [
     "Prepared",
     "WrongPassphrase",
     "apply_pending",
+    "archives_in_use",
     "discard_prepared",
     "finish_pending",
     "inspect",
@@ -477,8 +478,9 @@ def _sweep_staged(paths: Paths) -> None:
             _remove_tree(staged)
 
 
-def _archives_in_use(paths: Paths) -> set[Path]:
-    """The backups a started restore, or the copy of its files, still reads."""
+def archives_in_use(paths: Paths) -> set[Path]:
+    """The backups a started restore, or the copy of its files, still reads
+    (resolved): neither an upload sweep nor a backup prune may delete them."""
     root = restore_dir(paths)
     used: set[Path] = set()
     pending = _read_json(root / PENDING_FILE)
@@ -501,7 +503,7 @@ def sweep_unused(paths: Paths) -> None:
     folder = upload_dir(paths)
     if not folder.is_dir() or folder.is_symlink():
         return
-    keep = _archives_in_use(paths)
+    keep = archives_in_use(paths)
     for path in folder.iterdir():
         if not path.is_symlink() and path.resolve() in keep:
             continue

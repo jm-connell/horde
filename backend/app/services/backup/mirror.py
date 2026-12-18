@@ -14,6 +14,7 @@ import logging
 import os
 import shutil
 import threading
+from collections.abc import Collection
 from pathlib import Path
 
 from ..fsutil import is_within
@@ -172,20 +173,31 @@ def _remove_empty_dirs(root: Path) -> None:
             continue  # not empty: expected for most folders
 
 
-def prune(folder: Path, keep: int) -> list[Path]:
+def prune(
+    folder: Path,
+    keep: int,
+    *,
+    in_use: Collection[Path] = (),
+    needed: Collection[str] = (),
+) -> list[Path]:
     """Delete all but the newest ``keep`` backups, then every file in Horde's
-    mirror that no kept backup lists. Returns the backups deleted."""
+    mirror that no kept backup lists. A backup in ``in_use`` (resolved paths: a
+    restore still reads it) is kept whatever its age, and so is every mirror file
+    in ``needed``. Returns the backups deleted."""
     archives = list_archives(folder)
-    removed = archives[:-keep] if keep > 0 else archives
-    for old in removed:
-        old.unlink(missing_ok=True)
-    kept = archives[len(removed) :]
+    held = set(in_use)
+    old = archives[:-keep] if keep > 0 else archives
+    removed = [path for path in old if path.resolve() not in held]
+    for path in removed:
+        path.unlink(missing_ok=True)
+    kept = [path for path in archives if path not in removed]
     root = folder / MIRROR_DIR
     if not _owned(root):
         return removed
     wanted = _referenced(kept)
     if wanted is None:
         return removed
+    wanted.update(needed)
     dropped = 0
     for path in root.rglob("*"):
         if path.is_dir() and not path.is_symlink():

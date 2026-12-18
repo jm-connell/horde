@@ -44,7 +44,7 @@ The file is named `horde-backup-YYYYMMDD-HHMMSS.zip`, with `-videos` or `-all-vi
 | **Folder** | Where backups go: a local folder, another disk, or a network share mounted into the container (Horde does not mount shares itself). Horde checks it can write there before saving. A folder inside Horde's data folder works, but the page suggests another disk: a disk failure would take both. |
 | **How often** | **Daily**, or **Weekly**: 7 days after the last backup that worked. |
 | **At (server time)** | The hour after which a due backup runs. If Horde was off then, it runs once it is back. |
-| **Backups to keep** | Older backups in the folder are deleted after each one that works. |
+| **Backups to keep** | Older backups in the folder are deleted after each one that works, except one a restore is still copying video files back from. |
 | **Videos** | The same three choices as a download. |
 | **Protect with a passphrase** | See [Passphrase](#passphrase). |
 
@@ -52,7 +52,7 @@ The file is named `horde-backup-YYYYMMDD-HHMMSS.zip`, with `-videos` or `-all-vi
 
 Until an administrator saves this section, its defaults come from `HORDE_BACKUP_ENABLED`, `HORDE_BACKUP_HOUR` and `HORDE_BACKUP_KEEP` ([Environment variables](environment.md)): daily at 4:00, keeping 7, in `DATA_DIR/backups`, without videos.
 
-**Video files in scheduled backups.** Copying the whole library into every backup would rewrite it every day. Instead, a scheduled backup with videos keeps the files in a `media/` folder beside the backups and copies only files that are new or changed since the last run. Each backup's manifest lists the files it needs; a file in `media/` is deleted only when no kept backup lists it, so restoring any kept backup finds its files. Keep the `media/` folder with the backups when you move them. Horde marks the `media/` folder it makes (`.horde-backup-mirror`) and only ever writes to or deletes from that one: it refuses a backup folder whose `media/` folder already holds other files, or holds the library or Horde's data folder, and checks the folder again before each run.
+**Video files in scheduled backups.** Copying the whole library into every backup would rewrite it every day. Instead, a scheduled backup with videos keeps the files in a `media/` folder beside the backups and copies only files that are new or changed since the last run. Each backup's manifest lists the files it needs; a file in `media/` is deleted only when no kept backup lists it, a restore is not still copying it back, and it is not the file of a video shown "Not on disk" (which may be its only copy), so restoring any kept backup finds its files. Keep the `media/` folder with the backups when you move them. Horde marks the `media/` folder it makes (`.horde-backup-mirror`) and only ever writes to or deletes from that one: it refuses a backup folder whose `media/` folder already holds other files, or holds the library or Horde's data folder, and checks the folder again before each run.
 
 ??? note "The old nightly database copies"
     Before this, Horde copied only the database each night, to `DATA_DIR/backups/horde-nightly-YYYYMMDD.db`. Scheduled backups replace that copy. Old `horde-nightly-*.db` files are no longer deleted by Horde, and you can delete them yourself.

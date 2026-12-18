@@ -15,13 +15,15 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session
+from restore_helpers import active, restart, stage
+from sqlmodel import Session, select
 
 from app import main
-from app.models import Video
+from app.models import Video, VideoStatus
 from app.services import activity, app_settings
 from app.services.backup import mirror, schedule
 from app.services.backup.archive import FORMAT_VERSION, Manifest, MediaEntry
+from app.services.backup.media_restore import run_media_restore
 from app.services.backup.mirror import prune, sync_mirror
 from app.services.backup.restore import inspect
 from app.services.backup.schedule import (
@@ -34,6 +36,7 @@ from app.services.backup.schedule import (
     run_backup,
     save_settings,
 )
+from app.services.backup.state import MediaRestoreProgress
 
 
 def _at(m: int = 10, d: int = 15, hour: int = 5, minute: int = 0) -> datetime:
@@ -192,6 +195,70 @@ def test_a_video_mode_mirrors_the_files_and_lists_them(init_db, add_video):
     assert manifest.media_in_archive is False
     assert [m.file_path for m in manifest.media] == ["imports/a.mp4"]
     assert "media/imports/a.mp4" not in zipfile.ZipFile(result.path).namelist()
+
+
+def test_a_run_keeps_the_backup_a_restore_still_copies_from(
+    init_db, add_video, tmp_path, install_b
+):
+    """Restored onto a new install, the schedule (restored with the data) runs
+    while the video files are still being copied back: it must not prune the
+    archive they come from, nor the mirror files they are read from."""
+    a = init_db["ctx"]
+    add_video(file_path="imports/a.mp4", write_file=True, file_bytes=b"A" * 3000)
+    nas = tmp_path / "nas"
+    save_settings(
+        a.paths,
+        replace(load_settings(a.paths), dir=str(nas), keep=1, media="unrecoverable"),
+    )
+    source = run_backup(a, reason="scheduled", now=_at(d=1))
+    assert source.ok and source.path is not None
+    stage(Path(source.path), install_b)
+    restart(install_b)
+
+    with active(install_b):
+        assert load_settings(install_b.paths).dir == str(nas)
+        later = run_backup(install_b, reason="scheduled", now=_at(d=2))
+        assert later.ok
+        assert _zips(nas) == [
+            "horde-backup-20261001-050000-videos.zip",
+            "horde-backup-20261002-050000-videos.zip",
+        ]
+        assert (nas / "media/imports/a.mp4").is_file()
+        progress = MediaRestoreProgress(total=0, done=0, failed=0, current=None)
+        run_media_restore(
+            install_b.paths, install_b.engine, progress, threading.Event()
+        )
+
+    assert (progress.done, progress.failed) == (1, 0)
+    assert (install_b.paths.downloads / "imports/a.mp4").read_bytes() == b"A" * 3000
+
+
+def test_mirror_copies_of_videos_not_on_disk_are_kept(init_db, add_video):
+    """A video shown "not on disk" is in no new backup's file list; its mirror
+    copy may be the only one left, so pruning keeps it."""
+    ctx = init_db["ctx"]
+    subs = '[{"lang":"en","path":"imports/a.en.vtt","auto":false}]'
+    add_video(file_path="imports/a.mp4", subtitles=subs, write_file=True)
+    (init_db["downloads"] / "imports/a.en.vtt").write_text("WEBVTT")
+    save_settings(
+        ctx.paths, replace(load_settings(ctx.paths), keep=1, media="unrecoverable")
+    )
+    assert run_backup(ctx, reason="scheduled", now=_at(d=1)).ok
+    (init_db["downloads"] / "imports/a.mp4").unlink()
+    (init_db["downloads"] / "imports/a.en.vtt").unlink()
+    with Session(init_db["engine"]) as session:
+        video = session.exec(select(Video)).one()
+        video.status = VideoStatus.missing
+        session.add(video)
+        session.commit()
+
+    for day in (2, 3):
+        assert run_backup(ctx, reason="scheduled", now=_at(d=day)).ok
+
+    folder = init_db["data"] / "backups"
+    assert _zips(folder) == ["horde-backup-20261003-050000-videos.zip"]
+    assert (folder / "media/imports/a.mp4").is_file()
+    assert (folder / "media/imports/a.en.vtt").is_file()
 
 
 def _manifest_archive(folder: Path, name: str, media: list[str]) -> Path:

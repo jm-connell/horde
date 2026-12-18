@@ -27,9 +27,15 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal, cast
 
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
+from sqlmodel import Session, col, select
+
 from ...context import AppContext, Paths
+from ...models import Video, VideoStatus
 from .. import activity, app_settings
 from ..fsutil import is_within
+from ..library import parse_subtitles
 from ..notifications.events import BACKUP_FAILED
 from ..workers import BackgroundWorker
 from .archive import (
@@ -37,8 +43,10 @@ from .archive import (
     BackupCancelled,
     MediaMode,
     archive_name,
+    safe_media_path,
     write_archive,
 )
+from .media_restore import files_still_needed
 from .mirror import (
     ARCHIVE_GLOB,
     FOREIGN_MIRROR,
@@ -48,7 +56,7 @@ from .mirror import (
     prune,
     sync_mirror,
 )
-from .restore import MIRROR_DIR, prune_previous
+from .restore import MIRROR_DIR, archives_in_use, prune_previous
 from .state import SETTINGS_KEY, BackupRunResult, RunReason
 
 logger = logging.getLogger(__name__)
@@ -276,6 +284,26 @@ def _describe(exc: BaseException) -> str:
     return str(exc) or type(exc).__name__
 
 
+def _not_on_disk(engine: Engine) -> set[str]:
+    """The files of the videos shown "not on disk", with their subtitle sidecars:
+    no new backup lists them, and the mirror may hold the only copy."""
+    with Session(engine) as session:
+        videos = session.exec(
+            select(Video).where(col(Video.status) == VideoStatus.missing)
+        ).all()
+    return {
+        rel
+        for video in videos
+        for raw in [
+            video.file_path,
+            *(t.get("path") for t in parse_subtitles(video.subtitles)),
+        ]
+        if isinstance(raw, str)
+        for rel in [safe_media_path(raw)]
+        if rel is not None
+    }
+
+
 def _write_backup(
     ctx: AppContext, settings: BackupSettings, when: datetime, stop: threading.Event
 ) -> Path:
@@ -311,8 +339,15 @@ def _write_backup(
         part.unlink(missing_ok=True)
         raise
     try:
-        prune(folder, settings.keep)
-    except OSError:
+        # Never what a restore is still copying files back from, nor the only
+        # copy of a video that is not on disk.
+        prune(
+            folder,
+            settings.keep,
+            in_use=archives_in_use(ctx.paths),
+            needed=files_still_needed(ctx.paths, folder) | _not_on_disk(ctx.engine),
+        )
+    except OSError, SQLAlchemyError:
         logger.exception("could not remove old backups from %s", folder)
     return target
 
