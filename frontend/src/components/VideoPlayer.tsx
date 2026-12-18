@@ -809,10 +809,10 @@ export default function VideoPlayer({
       {showAside && (
         <div
           data-horde="player-aside"
-          // Room only while an open panel is in it, widening and narrowing
-          // with the panel's slide (same time and curve), so the picture
-          // resizes smoothly.
-          className="w-0 shrink-0 self-stretch transition-[width] duration-250 ease-fluid motion-reduce:transition-none has-[[data-aside-open]]:w-[min(24rem,33%)]"
+          // Room only while an open panel is in it, made and given back at
+          // once: the picture never resizes over time during playback (the
+          // panel slides in and out on its own).
+          className="w-0 shrink-0 self-stretch has-[[data-aside-open]]:w-[min(24rem,33%)]"
         >
           {/* Out of flow, at the right edge of the player and as wide as
               the open room: what the page puts here is as tall as the

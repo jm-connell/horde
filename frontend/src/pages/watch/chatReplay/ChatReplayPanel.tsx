@@ -2,6 +2,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -31,11 +32,13 @@ const CARD = "rounded-xl border border-ink-700 ring-1 ring-ink-700";
 /**
  * Opening and closing: on the page the panel unfolds and folds (taking the
  * space under it along: the margin below goes with it); beside the picture it
- * slides in from the edge while the player's room for it widens in step.
+ * slides in from the edge into the room the player makes for it at once (the
+ * picture never resizes over time during playback). `still` (the change came
+ * from the keyboard) leaves both out.
  */
 const MOTION = "duration-250 ease-fluid motion-reduce:transition-none";
-const UNFOLD = `grid transition-[grid-template-rows,opacity,margin] ${MOTION} starting:grid-rows-[0fr] starting:opacity-0 starting:mb-0`;
-const SLIDE = `pointer-events-auto transition-[translate] ${MOTION} starting:translate-x-full`;
+const UNFOLD = `transition-[grid-template-rows,opacity,margin] ${MOTION} starting:grid-rows-[0fr] starting:opacity-0 starting:mb-0`;
+const SLIDE = `transition-[translate] ${MOTION} starting:translate-x-full`;
 
 /** A new message fades in as the list glides up to it. */
 const ENTER = "transition-opacity duration-200 ease-fluid starting:opacity-0";
@@ -75,7 +78,7 @@ function useFocusOnArrival(
 /** What moves the chat between beside the video and under it. */
 export type ChatMove = {
   below: boolean;
-  onMove: () => void;
+  onMove: (e: MouseEvent<HTMLButtonElement>) => void;
   /** Set when Move was pressed with the keyboard focus on it. */
   focus?: RefObject<boolean>;
 };
@@ -239,18 +242,21 @@ export default function ChatReplayPanel({
   onHide,
   move,
   open = true,
+  still = false,
 }: {
   chat: Omit<ChatReplayState, "items"> & {
     items: ChatReplayState["items"] | ChatItemsStore;
     note?: string | null;
   };
   variant: ChatPanelVariant;
-  onHide: () => void;
+  onHide: (e: MouseEvent<HTMLButtonElement>) => void;
   /** Where the viewer chose to have it, and the switch to the other place
    * (only where that place differs in this layout). */
   move?: ChatMove;
   /** False while it animates away (closed, or moved elsewhere). */
   open?: boolean;
+  /** Arrives without motion (moved or shown from the keyboard). */
+  still?: boolean;
 }) {
   const headingId = useId();
   const listRef = useRef<HTMLDivElement>(null);
@@ -279,7 +285,9 @@ export default function ChatReplayPanel({
       inert={!open}
       aria-hidden={open ? undefined : true}
       className={`ui-panel flex min-h-0 flex-col bg-ink-900 ${FRAME[variant]} ${HEIGHT[variant]}${
-        beside ? ` ${SLIDE}${open ? "" : " translate-x-full"}` : ""
+        beside
+          ? ` pointer-events-auto${still ? "" : ` ${SLIDE}`}${open ? "" : " translate-x-full"}`
+          : ""
       }`}
     >
       {variant === "beside-player" ? (
@@ -379,25 +387,31 @@ export default function ChatReplayPanel({
     </section>
   );
   if (variant !== "sidebar" && variant !== "inline") return panel;
-  return <Unfold open={open}>{panel}</Unfold>;
+  return (
+    <Unfold open={open} still={still}>
+      {panel}
+    </Unfold>
+  );
 }
 
 /**
  * Unfolds when it appears and folds away while `open` is false (taking the
- * space after it along), out of reach meanwhile.
+ * space after it along), out of reach meanwhile; `still`, it just appears.
  */
 export function Unfold({
   open = true,
+  still = false,
   children,
 }: {
   open?: boolean;
+  still?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
       inert={!open}
       aria-hidden={open ? undefined : true}
-      className={`${UNFOLD} ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0 mb-0"}`}
+      className={`grid${still ? "" : ` ${UNFOLD}`} ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0 mb-0"}`}
     >
       {/* A pixel of room all round for a card's outer ring. */}
       <div className="-m-px min-h-0 overflow-hidden p-px">{children}</div>
@@ -414,7 +428,7 @@ export function ShowChatBar({
   vertical = false,
   focus,
 }: {
-  onShow: () => void;
+  onShow: (e: MouseEvent<HTMLButtonElement>) => void;
   vertical?: boolean;
   /** Set when Hide was pressed with the focus on it. */
   focus?: RefObject<boolean>;

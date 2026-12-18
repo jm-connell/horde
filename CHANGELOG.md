@@ -85,8 +85,10 @@ All notable changes to Horde are documented here. The format follows
 - **Live chat flows one message at a time.** Messages show as the picture
   reaches the moment they were sent instead of arriving in two-second
   clumps, and the list glides up to each new one instead of jumping.
-  Showing, hiding and moving the chat animate too: beside the picture the
-  chat slides in and the video resizes smoothly.
+  Showing, hiding and moving the chat with the mouse or a tap animate too:
+  beside the picture the chat slides in and out while the video makes room
+  for it at once (it never resizes over time while playing). From the
+  keyboard the chat changes at once.
 - **Settings shows the release you run** (`v1.5.1`) instead of a commit
   number; hover it for the commit. A build from source without a release
   tag still shows its commit. The footer names it too, linked to its

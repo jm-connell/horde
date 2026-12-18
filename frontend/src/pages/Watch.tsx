@@ -61,6 +61,12 @@ import { ArrowIcon } from "../components/icons";
  * stream (`/watch?url=`). The player itself lives in PlaybackContext and is
  * docked into this page; the pieces around it are in `./watch/`.
  */
+/** A click the keyboard made (Enter or Space on a button): no pointer, no
+ * count. */
+function fromKeyboard(e?: { detail: number }): boolean {
+  return e?.detail === 0;
+}
+
 /** The keyboard focus is on an element matching `selector`. */
 function hasFocus(selector: string): boolean {
   const el = document.activeElement;
@@ -216,6 +222,13 @@ export default function Watch() {
   const focusAfterMove = useRef(false);
   const focusBarAfterHide = useRef(false);
   const focusArrowAfterHide = useRef(false);
+  // Moved, hidden or shown from the keyboard: that change is made at once,
+  // with no fold or slide (DESIGN.md: keyboard actions are not animated).
+  // Set with the change, cleared once it has rendered.
+  const [chatStill, setChatStill] = useState(false);
+  useEffect(() => {
+    if (chatStill) setChatStill(false);
+  }, [chatStill]);
   // The panel can switch beside / under where the other choice puts it
   // somewhere else in this layout (fullscreen has one place for it).
   const chatMove: ChatMove | undefined =
@@ -225,15 +238,19 @@ export default function Watch() {
       : {
           below: chatBelow,
           focus: focusAfterMove,
-          onMove: () => {
+          onMove: (e) => {
             focusAfterMove.current = hasFocus("[data-chat-move]");
+            setChatStill(fromKeyboard(e));
             updateSettings({ chatPosition: chatBelow ? "beside" : "below" });
           },
         };
   const chatHidden =
     chatFor != null && chatFor.known && !settings.showChatReplay;
   const showChat = useCallback(
-    () => updateSettings({ showChatReplay: true }),
+    (e?: { detail: number }) => {
+      setChatStill(fromKeyboard(e));
+      updateSettings({ showChatReplay: true });
+    },
     [updateSettings]
   );
   // Shown once it has something to show; a library video not yet known to be
@@ -251,7 +268,7 @@ export default function Watch() {
     chatShown && (chatPlace === "sidebar" || chatPlace === "inline")
       ? chatPlace
       : null;
-  const pageChatLeaving = useLeaving(pageChatAt);
+  const pageChatLeaving = useLeaving(pageChatAt, chatStill);
   // Theater, fit window, and fullscreen on a touch screen: the chat beside
   // the picture, in the room the player keeps for it (in theater only when
   // the viewer wants it beside the video).
@@ -259,12 +276,13 @@ export default function Watch() {
     playerAside != null &&
     (chatPlace === "beside-player" || !chatLayout.besidePlayer || fullscreen);
   const asideChatOpen = asidePlace && chatShown;
-  const asideChatLeaving = useLeaving(asideChatOpen ? "aside" : null) != null;
+  const asideChatLeaving =
+    useLeaving(asideChatOpen ? "aside" : null, chatStill) != null;
   // The sidebar's "Show live chat" button unfolds as the chat folds away and
   // folds as it comes back, so what is under them glides instead of jumping.
   const sidebarButtonAt = chatHidden && chatPlace === "sidebar";
   const sidebarButtonLeaving =
-    useLeaving(sidebarButtonAt ? "button" : null) != null;
+    useLeaving(sidebarButtonAt ? "button" : null, chatStill) != null;
 
   // Registered here, above the early returns: the loading and error views must
   // not unregister the dock, or the player would jump to the mini player.
@@ -335,7 +353,7 @@ export default function Watch() {
   // Theater: "More like this" beside the comments, under the chapters, then
   // across the width (the queue, when there is one, has that column).
   const relatedBeside = isWide && !queueVisible && relatedItems.length > 0;
-  const hideChat = () => {
+  const hideChat = (e: { detail: number }) => {
     const pressed = hasFocus("[data-chat-hide]");
     // Beside the picture, the arrow on it; on the page, the page's button.
     const beside =
@@ -343,6 +361,7 @@ export default function Watch() {
       document.activeElement?.closest("[data-horde='player-aside']") != null;
     focusBarAfterHide.current = pressed && !beside;
     focusArrowAfterHide.current = beside;
+    setChatStill(fromKeyboard(e));
     updateSettings({ showChatReplay: false });
   };
   const actionsNode = video ? (
@@ -372,6 +391,7 @@ export default function Watch() {
         onHide={hideChat}
         move={chatMove}
         open={pageChatAt === place}
+        still={chatStill}
       />
     ) : null;
   // Hidden, a small button brings it back: at the top of the sidebar where
@@ -383,7 +403,7 @@ export default function Watch() {
   const sidebarPanel = pageChat("sidebar");
   const sidebarButton =
     (sidebarButtonAt && showChatButton) || sidebarButtonLeaving ? (
-      <Unfold open={sidebarButtonAt}>
+      <Unfold open={sidebarButtonAt} still={chatStill}>
         <ShowChatBar onShow={showChat} focus={focusBarAfterHide} />
       </Unfold>
     ) : null;
@@ -538,6 +558,7 @@ export default function Watch() {
             onHide={hideChat}
             move={chatMove}
             open={asideChatOpen}
+            still={chatStill}
           />,
           playerAside
         )}

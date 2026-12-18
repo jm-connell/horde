@@ -588,34 +588,45 @@ test("a narrow window has one place for the chat and no move button", async ({
 });
 
 /**
- * Run `act`, then read `measure` every frame for `ms`: what a change looks
- * like on screen. Distinct values between the first and last mean it moved
- * there smoothly; two values mean it jumped.
+ * Read `side` of `selector` every frame from before `act` until `ms` after it
+ * is done: what a change looks like on screen. Distinct values between the
+ * first and last mean it moved there smoothly; two values mean it jumped.
+ * (Sampling starts first, so a fast `act` is never missed.)
  */
 async function framesOf(
   page: Page,
   selector: string,
-  side: "width" | "top",
+  side: "width" | "top" | "left",
   act: () => Promise<void>,
   ms = 1000
 ): Promise<number[]> {
-  const sampling = page.evaluate(
-    ({ selector, side, ms }) =>
-      new Promise<number[]>((done) => {
-        const values: number[] = [];
-        const end = performance.now() + ms;
+  type Sampler = { values: number[]; stop: boolean };
+  await page.evaluate(
+    ({ selector, side }) =>
+      new Promise<void>((started) => {
+        const sampler: Sampler = { values: [], stop: false };
+        (window as unknown as { frames_: Sampler }).frames_ = sampler;
         const frame = () => {
           const el = document.querySelector(selector);
-          values.push(el ? Math.round(el.getBoundingClientRect()[side]) : -1);
-          if (performance.now() < end) requestAnimationFrame(frame);
-          else done(values);
+          sampler.values.push(
+            el ? Math.round(el.getBoundingClientRect()[side]) : -1
+          );
+          if (!sampler.stop) requestAnimationFrame(frame);
         };
-        requestAnimationFrame(frame);
+        requestAnimationFrame(() => {
+          frame();
+          started();
+        });
       }),
-    { selector, side, ms }
+    { selector, side }
   );
   await act();
-  return sampling;
+  await page.waitForTimeout(ms);
+  return page.evaluate(() => {
+    const sampler = (window as unknown as { frames_: Sampler }).frames_;
+    sampler.stop = true;
+    return sampler.values;
+  });
 }
 
 /** How many times the change turned back (a bounce, or a jump at the end). */
@@ -640,7 +651,7 @@ function stepsBetween(values: number[]): number {
   return new Set(values.filter((v) => v > lo && v < hi)).size;
 }
 
-test("theater: hiding and showing the chat resizes the picture smoothly", async ({
+test("theater: the picture makes room at once while the chat slides", async ({
   page,
 }) => {
   await theater(page);
@@ -649,22 +660,81 @@ test("theater: hiding and showing the chat resizes the picture smoothly", async 
   const chat = playerAside(page).getByRole("region", { name: "Live chat" });
   await expect(chat).toBeVisible();
   await page.waitForTimeout(400); // its own opening is over
+  // The picture never resizes over time during playback: it takes the
+  // width back, and gives it up, in one step.
   const hiding = await framesOf(page, "video", "width", () =>
     chat.getByRole("button", { name: "Hide" }).click()
   );
   expect(hiding[hiding.length - 1]).toBe(1440);
-  expect(stepsBetween(hiding)).toBeGreaterThanOrEqual(1);
-  expect(reversals(hiding)).toBe(0);
+  expect(stepsBetween(hiding)).toBe(0);
   await expect(chatRegion(page)).toHaveCount(0);
-
   await overVideo(page);
   const showing = await framesOf(page, "video", "width", () =>
     opener(page).click()
   );
   expect(showing[showing.length - 1]).toBeLessThan(1440);
-  expect(stepsBetween(showing)).toBeGreaterThanOrEqual(1);
-  expect(reversals(showing)).toBe(0);
+  expect(stepsBetween(showing)).toBe(0);
   await expect(chat).toBeVisible();
+  await page.waitForTimeout(400);
+
+  // The chat itself slides out and back in at the right edge.
+  const panel = "[data-horde='player-aside'] [data-horde='chat-replay']";
+  const shown = (values: number[]) => values.filter((v) => v >= 0);
+  const out = await framesOf(page, panel, "left", () =>
+    chat.getByRole("button", { name: "Hide" }).click()
+  );
+  expect(stepsBetween(shown(out))).toBeGreaterThanOrEqual(1);
+  expect(reversals(shown(out))).toBe(0);
+  await expect(chatRegion(page)).toHaveCount(0);
+  await overVideo(page);
+  const back = await framesOf(page, panel, "left", () => opener(page).click());
+  expect(stepsBetween(shown(back))).toBeGreaterThanOrEqual(1);
+  expect(reversals(shown(back))).toBe(0);
+});
+
+test("moved, hidden or shown from the keyboard, the chat changes at once", async ({
+  page,
+}) => {
+  await openCedar(page);
+  await pauseAt(page, 5);
+  const chat = chatRegion(page);
+  await expect(chat).toBeVisible();
+  await page.waitForTimeout(400);
+  const related = "aside h3";
+  const changedAtOnce = (values: number[]) => {
+    expect(values[values.length - 1]).not.toBe(values[0]);
+    expect(stepsBetween(values)).toBe(0);
+  };
+  changedAtOnce(
+    await framesOf(page, related, "top", () =>
+      chat.getByRole("button", { name: "Hide" }).press("Enter")
+    )
+  );
+  // The focus went to "Show live chat". The chat comes back once it has read
+  // its messages again, which can take a moment: watch for longer.
+  const showing = await framesOf(
+    page,
+    related,
+    "top",
+    () => page.keyboard.press("Enter"),
+    3000
+  );
+  await expect(chat).toBeVisible();
+  changedAtOnce(showing);
+  changedAtOnce(
+    await framesOf(page, related, "top", () =>
+      chat.getByRole("button", { name: "Move under the video" }).press("Enter")
+    )
+  );
+  await expectUnderVideo(page);
+  // The pointer still gets the motion.
+  await page.waitForTimeout(400);
+  const moving = await framesOf(page, related, "top", () =>
+    chatRegion(page)
+      .getByRole("button", { name: "Move beside the video" })
+      .click()
+  );
+  expect(stepsBetween(moving)).toBeGreaterThanOrEqual(1);
 });
 
 test("standard view: hiding folds the chat away under the related videos", async ({

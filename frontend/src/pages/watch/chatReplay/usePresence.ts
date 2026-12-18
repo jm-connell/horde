@@ -12,14 +12,18 @@ function reducedMotion(): boolean {
  * null: the place a panel is leaving, kept on screen while it animates out.
  * Worked out during render, so the leaving panel is never gone for a frame
  * (and keeps its state: it stays where it was in the tree). Under reduced
- * motion nothing lingers.
+ * motion, or for a change made `still` (from the keyboard), nothing lingers.
  */
-export function useLeaving<T>(value: T | null, ms = CHAT_MOTION_MS): T | null {
+export function useLeaving<T>(
+  value: T | null,
+  still = false,
+  ms = CHAT_MOTION_MS
+): T | null {
   const [seen, setSeen] = useState(value);
   const [leaving, setLeaving] = useState<T | null>(null);
   if (seen !== value) {
     setSeen(value);
-    setLeaving(seen !== null && !reducedMotion() ? seen : null);
+    setLeaving(seen !== null && !still && !reducedMotion() ? seen : null);
   }
   useEffect(() => {
     if (leaving === null) return;
@@ -31,5 +35,5 @@ export function useLeaving<T>(value: T | null, ms = CHAT_MOTION_MS): T | null {
 
 /** True while `on`, and for `ms` after it turns off (while something closes). */
 export function useHeldOn(on: boolean, ms = CHAT_MOTION_MS): boolean {
-  return useLeaving(on ? true : null, ms) !== null || on;
+  return useLeaving(on ? true : null, false, ms) !== null || on;
 }

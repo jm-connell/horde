@@ -444,9 +444,11 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   where the viewer can see it: the moved chat's Move, the "Show live chat"
   button, or beside the picture the arrow on it.
   On the page the chat unfolds and folds (grid rows 0fr↔1fr with a fade,
-  250ms `ease-fluid`); beside the picture it slides in from the right edge
-  while the player's room for it widens in step. A move folds one place as the
-  other unfolds.
+  250ms `ease-fluid`); beside the picture the player makes or gives back the
+  room for it at once (the picture never resizes over time during playback)
+  and the chat slides in from the right edge, or out over the picture. A move
+  folds one place as the other unfolds. Moved, hidden or shown from the
+  keyboard, it changes at once, with no fold or slide.
   Hidden, a small secondary (`xs`) "Show live chat" button brings it back:
   at the top of the sidebar where the chat sits there, otherwise at the end of
   the Description row under the video; never a bar across the column.
