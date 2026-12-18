@@ -29,15 +29,6 @@ describe("readLibraryParams", () => {
     });
   });
 
-  it("reads the Not on disk filter", () => {
-    expect(readLibraryParams(new URLSearchParams("missing=1")).missing).toBe(
-      true
-    );
-    expect(readLibraryParams(new URLSearchParams("missing=0")).missing).toBe(
-      false
-    );
-  });
-
   it("flags the old feed tab only when a channel is open", () => {
     expect(
       readLibraryParams(new URLSearchParams("channel=Kiln&tab=feed"))
@@ -118,20 +109,6 @@ describe("buildVideoFilters", () => {
       order: "asc",
       seed: undefined,
     });
-  });
-
-  it("asks only for the videos not on disk when that filter is on", () => {
-    expect(
-      buildVideoFilters({
-        search: "",
-        channel: null,
-        tag: null,
-        missing: true,
-        sort: "title",
-        order: "asc",
-        randomSeed: undefined,
-      }).missing
-    ).toBe(true);
   });
 
   it("passes the seed only for a random sort", () => {

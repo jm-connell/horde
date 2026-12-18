@@ -772,11 +772,27 @@ test("with reduced motion the chat opens and closes at once", async ({
   await pauseAt(page, 5);
   const chat = playerAside(page).getByRole("region", { name: "Live chat" });
   await expect(chat).toBeVisible();
-  const hiding = await framesOf(page, "video", "width", () =>
+  // The panel that slides with motion (the theater test above) goes and
+  // comes back in one step. (The picture's width always changes at once.)
+  const panel = "[data-horde='player-aside'] [data-horde='chat-replay']";
+  const shown = (values: number[]) => values.filter((v) => v >= 0);
+  const out = await framesOf(page, panel, "left", () =>
     chat.getByRole("button", { name: "Hide" }).click()
   );
-  expect(hiding[hiding.length - 1]).toBe(1440);
-  expect(stepsBetween(hiding)).toBe(0);
+  expect(out[out.length - 1]).toBe(-1);
+  expect(stepsBetween(shown(out))).toBe(0);
+  expect(new Set(shown(out)).size).toBe(1);
+  await expect(chatRegion(page)).toHaveCount(0);
+  await overVideo(page);
+  const back = await framesOf(
+    page,
+    panel,
+    "left",
+    () => opener(page).click(),
+    2000
+  );
+  await expect(chat).toBeVisible();
+  expect(new Set(shown(back)).size).toBe(1);
 });
 
 test("theater: a video with no chat has no arrow and the whole width", async ({

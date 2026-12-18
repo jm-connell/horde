@@ -228,37 +228,9 @@ describe("chatPlacement", () => {
     ).toBe("inline");
   });
 
-  it("puts the chat under the video when asked, in standard view and theater", () => {
-    const desktop = { isMobile: false, landscape: false };
-    // Standard view on a wide window: under the video, not the sidebar.
-    expect(
-      chatPlacement({
-        ...desktop,
-        besidePlayer: false,
-        wide: true,
-        below: true,
-      })
-    ).toBe("inline");
-    // Theater: under the video, not beside the picture.
-    expect(
-      chatPlacement({
-        ...desktop,
-        besidePlayer: true,
-        wide: false,
-        below: true,
-      })
-    ).toBe("inline");
-    // Fit window covers the page: still beside the picture.
-    expect(
-      chatPlacement({
-        ...desktop,
-        besidePlayer: true,
-        wide: false,
-        below: true,
-        fitWindow: true,
-      })
-    ).toBe("beside-player");
-    // Phones keep their own places.
+  it("a phone keeps its own place for the chat when it is asked under the video", () => {
+    // The desktop cases (standard view, theater, fit window) are in
+    // e2e/chat-replay.spec.ts "under the video: ...".
     expect(
       chatPlacement({
         isMobile: true,

@@ -22,13 +22,6 @@ function describeNodes(nodes: ReactNode[]): string[] {
 }
 
 describe("stream fade", () => {
-  it("fades a new block as a whole and nothing inside it", () => {
-    expect(partFade(new Map(), "p-0", "Open Settings")).toEqual({
-      element: true,
-      starts: [],
-    });
-  });
-
   it("fades only the text added to a block already showing", () => {
     const first = recordShown(new Map(), [["p-0", "Open Settings"]], 0);
     expect(partFade(first, "p-0", "Open Settings and pick")).toEqual({

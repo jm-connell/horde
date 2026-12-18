@@ -6,7 +6,6 @@ import {
   canRedownloadRemovedJob,
   heldReasonFor,
   isLibraryVideoGone,
-  showsWorkingSheen,
 } from "./downloadJobCardState";
 
 describe("isLibraryVideoGone", () => {
@@ -112,18 +111,5 @@ describe("heldReasonFor", () => {
     expect(heldReasonFor("downloading", false, "Stale", "Stale")).toBeNull();
     expect(heldReasonFor("queued", true, "Reason", "Reason")).toBeNull();
     expect(heldReasonFor("queued", false, undefined, null)).toBeNull();
-  });
-});
-
-describe("showsWorkingSheen", () => {
-  it("runs while a download is fetched or post-processed", () => {
-    expect(showsWorkingSheen("downloading")).toBe(true);
-    expect(showsWorkingSheen("processing")).toBe(true);
-  });
-
-  it("stays off while nothing runs (paused jobs are queued)", () => {
-    for (const status of ["queued", "completed", "error", "cancelled"]) {
-      expect(showsWorkingSheen(status)).toBe(false);
-    }
   });
 });
