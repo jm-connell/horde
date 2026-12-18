@@ -10,6 +10,8 @@ import type { Page, Request } from "@playwright/test";
 const STREAM_URL = "https://video.example.test/watch?v=abc123";
 const WATCH = `/watch?url=${encodeURIComponent(STREAM_URL)}&channel=Test%20Channel`;
 const SUMMARY = "A walk along the ridge at dusk.";
+/** Three days and two hours ago ("3d ago"), clear of the next day's boundary. */
+const POSTED = new Date(Date.now() - (3 * 24 + 2) * 3600 * 1000).toISOString();
 
 const META = {
   id: "abc123",
@@ -24,6 +26,7 @@ const META = {
   subtitles: [{ lang: "en", auto: false }],
   available_presets: [],
   view_count: 1200,
+  published_at: POSTED,
 };
 
 type StreamAiState = {
@@ -280,13 +283,20 @@ test("on a phone the control bar stays on one line and a stream's channel name g
   expect(Math.abs((await centerY(play)) - (await centerY(speed)))).toBeLessThan(
     6
   );
-  // The channel name has a line to itself, shown whole, over the views and
-  // the link to the original page.
+  // The channel name has a line to itself (with the posted date), shown
+  // whole, over the views and the link to the original page.
   const channel = page.getByRole("link", { name: "Test Channel" });
   expect(await channel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true
   );
   const channelBox = (await channel.boundingBox())!;
+  const posted = page.getByText("3d ago", { exact: true });
+  expect(
+    Math.abs((await centerY(posted)) - (await centerY(channel)))
+  ).toBeLessThan(6);
+  expect((await posted.boundingBox())!.x).toBeGreaterThan(
+    channelBox.x + channelBox.width
+  );
   const views = page.getByText("1.2K views");
   const original = page.getByRole("link", { name: /^Source$/ });
   expect(await centerY(views)).toBeGreaterThan(
@@ -299,6 +309,8 @@ test("on a phone the control bar stays on one line and a stream's channel name g
   const download = page.getByRole("button", { name: /^Download / });
   const downloadBox = (await download.boundingBox())!;
   expect(downloadBox.x).toBeGreaterThan(channelBox.x + channelBox.width);
+  const postedBox = (await posted.boundingBox())!;
+  expect(downloadBox.x).toBeGreaterThan(postedBox.x + postedBox.width);
   expect(await centerY(download)).toBeGreaterThan(channelBox.y);
   expect(await centerY(download)).toBeLessThan((await centerY(original)) + 6);
 });
@@ -318,7 +330,7 @@ test("stream details leave length and resolution to the player", async ({
   await page.goto(WATCH);
   const details = page
     .getByRole("link", { name: "Test Channel" })
-    .locator("xpath=..");
+    .locator("xpath=ancestor::div[1]");
   await expect(details).toContainText("1.2K views");
   await expect(details).not.toContainText("10:00");
   await expect(details).not.toContainText(/\d{3,4}p/);
@@ -328,17 +340,10 @@ test("a not-downloaded video shows when it was posted, with the date on hover", 
   page,
 }) => {
   await mockStream(page);
-  // Three days and two hours ago, clear of the next day's boundary.
-  const posted = new Date(
-    Date.now() - (3 * 24 + 2) * 3600 * 1000
-  ).toISOString();
-  await page.route(/\/api\/preview\/meta\?/, (route) =>
-    route.fulfill({ json: { ...META, published_at: posted } })
-  );
   await page.goto(WATCH);
   const details = page
     .getByRole("link", { name: "Test Channel" })
-    .locator("xpath=..");
+    .locator("xpath=ancestor::div[1]");
   const date = details.getByText("3d ago", { exact: true });
   await expect(date).toBeVisible();
   const day = await page.evaluate(
@@ -348,7 +353,7 @@ test("a not-downloaded video shows when it was posted, with the date on hover", 
         month: "short",
         day: "numeric",
       }),
-    posted
+    POSTED
   );
   await expect(date).toHaveAttribute("title", day);
 });
