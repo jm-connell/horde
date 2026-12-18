@@ -99,12 +99,15 @@ export function refractionMap(
 
 /**
  * Whether this browser bends the backdrop through an SVG filter. Only Blink
- * does, and only Blink has `navigator.userAgentData` (iOS browsers are all
- * WebKit, whatever their name).
+ * does. Blink names itself `Chrome/` in its user agent (Edge, Opera, Samsung
+ * Internet and Electron too) and has `navigator.userAgentData`, but only on
+ * HTTPS or localhost: Horde is often opened over plain HTTP on the LAN, so the
+ * user agent counts too. iOS browsers are all WebKit whatever their name
+ * (Chrome there says `CriOS/`), and WebKit parses the CSS without applying it.
  */
 export function canRefract(): boolean {
   return (
-    "userAgentData" in navigator &&
+    ("userAgentData" in navigator || /\bChrome\//.test(navigator.userAgent)) &&
     typeof CSS !== "undefined" &&
     CSS.supports("backdrop-filter", "url(#a)")
   );

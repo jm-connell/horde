@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { refractionMap, rimBend } from "./liquidGlass";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { canRefract, refractionMap, rimBend } from "./liquidGlass";
 
 /** [R, G, A] of the map pixel at (x, y). */
 function at(map: Uint8ClampedArray, width: number, x: number, y: number) {
@@ -57,5 +57,47 @@ describe("refractionMap on some edges", () => {
     expect(at(map, 100, 50, 0)).toEqual([128, 128, 255]);
     expect(at(map, 100, 0, 20)).toEqual([128, 128, 255]);
     expect(at(map, 100, 99, 20)).toEqual([128, 128, 255]);
+  });
+});
+
+describe("canRefract", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const browser = (userAgent: string, uaData = false, svgBackdrop = true) => {
+    vi.stubGlobal(
+      "navigator",
+      uaData ? { userAgent, userAgentData: {} } : { userAgent }
+    );
+    vi.stubGlobal("CSS", { supports: () => svgBackdrop });
+  };
+  const chrome =
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36";
+
+  it("bends in Chromium, also over plain HTTP, which has no userAgentData", () => {
+    browser(chrome);
+    expect(canRefract()).toBe(true);
+    browser(chrome, true);
+    expect(canRefract()).toBe(true);
+    browser(`${chrome} Edg/146.0.0.0`);
+    expect(canRefract()).toBe(true);
+  });
+
+  it("frosts in Safari, every iPhone browser and Firefox", () => {
+    browser(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+    );
+    expect(canRefract()).toBe(false);
+    browser(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/146.0.0.0 Mobile/15E148 Safari/604.1"
+    );
+    expect(canRefract()).toBe(false);
+    browser(
+      "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0"
+    );
+    expect(canRefract()).toBe(false);
+  });
+
+  it("frosts where a backdrop-filter cannot hold an SVG filter", () => {
+    browser(chrome, true, false);
+    expect(canRefract()).toBe(false);
   });
 });
