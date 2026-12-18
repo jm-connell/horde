@@ -69,44 +69,62 @@ function GlassLayer({ legible = false, edges }: GlassProps) {
   useEffect(() => {
     if (shape.w < 1 || shape.h < 1) return;
     let cancelled = false;
-    const draw = async () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.round(shape.w * dpr);
-      const h = Math.round(shape.h * dpr);
+    const draw = () => {
+      // One map pixel per CSS pixel on any screen: the map is smooth, and
+      // feImage stretches it over the layer.
+      const w = Math.round(shape.w);
+      const h = Math.round(shape.h);
       const canvas = document.createElement("canvas");
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       const sides = edgeKey ? (edgeKey.split(" ") as GlassEdge[]) : undefined;
-      const rimPx = Math.min(rim, shape.w / 2, shape.h / 2) * dpr;
+      const rimPx = Math.min(rim, shape.w / 2, shape.h / 2);
       ctx.putImageData(
-        new ImageData(refractionMap(w, h, shape.r * dpr, rimPx, sides), w, h),
+        new ImageData(refractionMap(w, h, shape.r, rimPx, sides), w, h),
         0,
         0
       );
-      const url = canvas.toDataURL();
-      // Decoded before the filter uses it, so no frame bends by a blank map
-      // (one that fails to decode is used anyway, as it would be unwaited).
-      const img = new Image();
-      img.src = url;
-      await img.decode().catch(() => undefined);
-      if (cancelled) return;
-      // A new id per map: Chromium keeps a filter's output under its id.
-      drawn.current += 1;
-      setMap({ id: `${baseId}-${drawn.current}`, url });
+      // Encoded off the main thread, into an object URL that goes once a
+      // newer map replaces it (below).
+      canvas.toBlob((blob) => {
+        if (cancelled || !blob) return;
+        const url = URL.createObjectURL(blob);
+        // Decoded before the filter uses it, so no frame bends by a blank
+        // map (one that fails to decode is used anyway, as it would be
+        // unwaited).
+        const img = new Image();
+        img.src = url;
+        void img
+          .decode()
+          .catch(() => undefined)
+          .then(() => {
+            if (cancelled) {
+              URL.revokeObjectURL(url);
+              return;
+            }
+            // A new id per map: Chromium keeps a filter's output under its id.
+            drawn.current += 1;
+            setMap({ id: `${baseId}-${drawn.current}`, url });
+          });
+      });
     };
     // The first map at once; later ones once the size stops changing (the
     // old map stretches to fit meanwhile).
-    const timer = window.setTimeout(
-      () => void draw(),
-      drawn.current ? REDRAW_MS : 0
-    );
+    const timer = window.setTimeout(draw, drawn.current ? REDRAW_MS : 0);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
   }, [shape, rim, edgeKey, baseId]);
+
+  // A map's URL is let go once the filter that read it is gone: replaced by
+  // a newer map, or with the glass.
+  useEffect(() => {
+    if (!map) return;
+    return () => URL.revokeObjectURL(map.url);
+  }, [map]);
 
   return (
     <span

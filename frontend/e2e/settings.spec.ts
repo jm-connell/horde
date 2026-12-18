@@ -1,4 +1,5 @@
-import { contextAs, expect, test, videoCard } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { contextAs, CSRF_HEADERS, expect, test, videoCard } from "./fixtures";
 
 /**
  * The response to the PATCH /api/settings that carries `field` set to `value`.
@@ -229,6 +230,75 @@ test("Liquid glass puts the menus on glass, and sticks", async ({ page }) => {
     ""
   );
   await expect(menu).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
+/** Liquid glass on or off for the signed-in account, through the API. */
+async function setLiquidGlass(page: Page, on: boolean) {
+  const res = await page.request.patch("/api/settings", {
+    headers: CSRF_HEADERS,
+    data: { ui: { liquid_glass: on } },
+  });
+  expect(res.ok()).toBeTruthy();
+}
+
+test.describe("glass maps", () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test("are drawn at the glass's own size and released with it", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const urls = { made: [] as string[], freed: [] as string[] };
+      (window as Window & { glassUrls?: typeof urls }).glassUrls = urls;
+      const make = URL.createObjectURL.bind(URL);
+      const free = URL.revokeObjectURL.bind(URL);
+      URL.createObjectURL = (obj) => {
+        const url = make(obj);
+        urls.made.push(url);
+        return url;
+      };
+      URL.revokeObjectURL = (url) => {
+        urls.freed.push(url);
+        free(url);
+      };
+    });
+    await setLiquidGlass(page, true);
+    try {
+      await page.goto("/");
+      await page.locator("header button[aria-haspopup='menu']").last().click();
+      const menu = page.getByRole("menu", { name: "Account" });
+      const layer = menu.locator(".liquid-glass-legible");
+      await expect(layer).toHaveAttribute("data-refract", "");
+      // An object URL, not a data URL encoded on the main thread, and one
+      // pixel of map per CSS pixel even on a 2x screen (the map is smooth).
+      const href = await menu.locator("feImage").getAttribute("href");
+      expect(href).toMatch(/^blob:/);
+      const sizes = await layer.evaluate(async (el, url) => {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        return [
+          [img.naturalWidth, img.naturalHeight],
+          [el.offsetWidth, el.offsetHeight],
+        ];
+      }, href!);
+      expect(sizes[0]).toEqual(sizes[1]);
+      // Closing the menu lets its map go.
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              (window as Window & { glassUrls?: { freed: string[] } })
+                .glassUrls!.freed
+          )
+        )
+        .toContain(href);
+    } finally {
+      await setLiquidGlass(page, false);
+    }
+  });
 });
 
 test("text size and card size change without the interface size", async ({

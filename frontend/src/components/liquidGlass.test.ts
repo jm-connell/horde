@@ -47,6 +47,21 @@ describe("refractionMap", () => {
   });
 });
 
+describe("refractionMap of a box wider and taller than its rim", () => {
+  // 100 x 100, radius 10, rim 10: the middle is skipped, row by row.
+  const map = refractionMap(100, 100, 10, 10);
+
+  it("bends both sides of a middle row and leaves its middle alone", () => {
+    const [leftR] = at(map, 100, 0, 50);
+    const [rightR] = at(map, 100, 99, 50);
+    expect(leftR).toBeGreaterThan(128);
+    expect(rightR).toBeLessThan(128);
+    expect(at(map, 100, 50, 50)).toEqual([128, 128, 255]);
+    expect(at(map, 100, 11, 50)).toEqual([128, 128, 255]);
+    expect(at(map, 100, 88, 50)).toEqual([128, 128, 255]);
+  });
+});
+
 describe("refractionMap on some edges", () => {
   // A 100 x 40 bar along the top of the screen bends only at its bottom.
   const map = refractionMap(100, 40, 0, 10, ["bottom"]);

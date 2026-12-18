@@ -54,19 +54,26 @@ export function refractionMap(
   const far = (edge: GlassEdge, d: number) =>
     edges.includes(edge) ? d : Infinity;
 
+  for (let i = 0; i < out.length; i += 4) {
+    out[i] = NEUTRAL;
+    out[i + 1] = NEUTRAL;
+    out[i + 2] = NEUTRAL;
+    out[i + 3] = 255;
+  }
+  // Only a band along the sides (the rim, or the corner arcs where they are
+  // wider) can bend; the middle stays neutral and is skipped.
+  const band = Math.ceil(Math.max(rim, r));
   for (let y = 0; y < height; y++) {
     const py = y + 0.5 - halfH;
     const ay = Math.abs(py);
     const top = far("top", y + 0.5);
     const bottom = far("bottom", height - y - 0.5);
+    const middleRow = y >= band && y < height - band;
     for (let x = 0; x < width; x++) {
+      if (middleRow && x === band) x = Math.max(band, width - band);
       const px = x + 0.5 - halfW;
       const ax = Math.abs(px);
       const i = (y * width + x) * 4;
-      out[i] = NEUTRAL;
-      out[i + 1] = NEUTRAL;
-      out[i + 2] = NEUTRAL;
-      out[i + 3] = 255;
       // Depth inside the box and the direction toward the centre (+1
       // right/down), from the nearest bending side.
       let depth: number;
