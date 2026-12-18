@@ -41,7 +41,7 @@ The file is named `horde-backup-YYYYMMDD-HHMMSS.zip`, with `-videos` or `-all-vi
 | Setting | Meaning |
 |---------|---------|
 | **Back up automatically** | On or off. |
-| **Folder** | Where backups go: a local folder, another disk, or a network share mounted into the container (Horde does not mount shares itself). Horde checks it can write there before saving. A folder inside Horde's data folder works, but the page suggests another disk: a disk failure would take both. |
+| **Folder** | Where backups go: a local folder, another disk, or a network share mounted into the container (Horde does not mount shares itself). Horde checks it can write there before saving. Inside Horde's data folder only its `backups` folder (the default) or a folder in it is allowed, and the page suggests another disk: a disk failure would take both. |
 | **How often** | **Daily**, or **Weekly**: 7 days after the last backup that worked. |
 | **At (server time)** | The hour after which a due backup runs. If Horde was off then, it runs once it is back. |
 | **Backups to keep** | Older backups in the folder are deleted after each one that works, except one a restore is still copying video files back from. |

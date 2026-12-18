@@ -80,6 +80,8 @@ FREQUENCIES: tuple[Frequency, ...] = ("daily", "weekly")
 WORKER_NAME = "nightly-backup"
 MANUAL_WORKER_NAME = "backup-now"
 DEFAULT_HOUR = 4
+#: The default backup folder, in DATA_DIR: the only place there backups may go.
+BACKUPS_DIR_NAME = "backups"
 DEFAULT_KEEP = 7
 MAX_KEEP = 3650
 WEEK_DAYS = 7
@@ -142,7 +144,7 @@ def _env_int(name: str, default: int, *, minimum: int, maximum: int) -> int:
 def _defaults(paths: Paths) -> BackupSettings:
     return BackupSettings(
         enabled=_env_flag("HORDE_BACKUP_ENABLED", default=True),
-        dir=str(paths.data / "backups"),
+        dir=str(paths.data / BACKUPS_DIR_NAME),
         frequency="daily",
         hour=_env_int("HORDE_BACKUP_HOUR", DEFAULT_HOUR, minimum=0, maximum=23),
         keep=_env_int("HORDE_BACKUP_KEEP", DEFAULT_KEEP, minimum=1, maximum=MAX_KEEP),
@@ -198,6 +200,13 @@ def check_dir(paths: Paths, folder: str, *, create: bool = True) -> Path:
         raise BackupDirError(
             "Choose a folder outside the library folder: Horde would import the "
             "backup's copies of your videos as new videos."
+        )
+    data = paths.data.resolve()
+    if is_within(resolved, data) and not is_within(resolved, data / BACKUPS_DIR_NAME):
+        raise BackupDirError(
+            "Choose a folder outside the data folder, or its backups folder: "
+            "anywhere else in it, a backup would hold the earlier ones, or a "
+            "restore would move them aside with the data."
         )
     # Horde deletes mirror files no backup lists: never where its own files live.
     mirror_root = (resolved / MIRROR_DIR).resolve()

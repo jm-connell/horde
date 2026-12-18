@@ -434,6 +434,22 @@ def test_unwritable_dir_is_refused_with_a_reason(init_db, tmp_path):
     assert load_settings(paths) == current
 
 
+def test_a_folder_inside_the_data_folder_must_be_the_backups_one(init_db):
+    """Elsewhere in the data folder, a backup would hold the earlier ones (in
+    thumbnails/, say) or a restore would move them aside with the data."""
+    paths = init_db["ctx"].paths
+    current = load_settings(paths)
+    data = init_db["data"]
+
+    for inside in (data, data / "thumbnails", data / "restore" / "previous"):
+        with pytest.raises(BackupDirError, match="data folder"):
+            save_settings(paths, replace(current, dir=str(inside)))
+    assert load_settings(paths) == current
+
+    nested = save_settings(paths, replace(current, dir=str(data / "backups" / "b")))
+    assert nested.dir == str(data / "backups" / "b")
+
+
 def test_busy_lock_refuses_a_second_run(init_db):
     ctx = init_db["ctx"]
     with ctx.backup.lock, pytest.raises(BackupBusy):
