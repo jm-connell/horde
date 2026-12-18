@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { contrastRatio, type Rgb } from "../utils/contrast";
 import { canRefract, refractionMap, rimBend } from "./liquidGlass";
 
 /** [R, G, A] of the map pixel at (x, y). */
@@ -114,5 +116,76 @@ describe("canRefract", () => {
   it("frosts where a backdrop-filter cannot hold an SVG filter", () => {
     browser(chrome, true, false);
     expect(canRefract()).toBe(false);
+  });
+});
+
+describe("glass contrast", () => {
+  const css = readFileSync(new URL("../index.css", import.meta.url), "utf8");
+  /** The alpha of `rgb(var(--ink-900) / a)` in the first rule for `selector`. */
+  const tint = (selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    const rule = css.slice(at, css.indexOf("}", at));
+    return Number(/rgb\(var\(--ink-900\) \/ ([\d.]+)\)/.exec(rule)![1]);
+  };
+  /** The white sheen at the top of the glass (strongest there). */
+  const sheen = () => {
+    const at = css.indexOf(".liquid-glass {");
+    const rule = css.slice(at, css.indexOf("}", at));
+    return Number(
+      /rgb\(255 255 255 \/ ([\d.]+)\),\s*rgb\(255 255 255 \/ 0\)/.exec(rule)![1]
+    );
+  };
+  /** Every built-in theme's `--ink-900`, by name. */
+  const themes = [
+    ...css.matchAll(/(?:\[data-theme="(\w+)"\]|:root) \{([^}]*)\}/g),
+  ]
+    .map(([, name, body]) => {
+      const m = /--ink-900:\s*(\d+) (\d+) (\d+);/.exec(body);
+      return m
+        ? ([name ?? "default", m.slice(1).map(Number) as Rgb] as const)
+        : null;
+    })
+    .filter((t) => t !== null);
+  const over = (top: Rgb, alpha: number, under: Rgb) =>
+    top.map((c, i) => c * alpha + under[i] * (1 - alpha)) as Rgb;
+  const white: Rgb = [255, 255, 255];
+  const black: Rgb = [0, 0, 0];
+  /** The worst contrast of `text` on this glass over a white or black page. */
+  const worst = (ink: Rgb, alpha: number, text: Rgb) =>
+    Math.min(
+      ...[white, black].map((page) =>
+        contrastRatio(text, over(white, sheen(), over(ink, alpha, page)))
+      )
+    );
+  // gray-300 on dark themes; the light themes remap it to near black.
+  const textOn = (ink: Rgb): Rgb =>
+    contrastRatio(ink, black) > contrastRatio(ink, white)
+      ? [26, 26, 26]
+      : [209, 213, 219];
+  // Nord's mid-tone surfaces are lighter than glass this clear allows.
+  const checked = themes.filter(([name]) => name !== "nord");
+
+  it("covers the themes", () => {
+    expect(checked.map(([name]) => name)).toEqual(
+      expect.arrayContaining(["default", "oled", "light"])
+    );
+  });
+
+  it("keeps text on the legible glass at 4.5:1 over any backdrop", () => {
+    for (const [name, ink] of checked) {
+      expect(
+        worst(ink, tint(".liquid-glass-legible"), textOn(ink)),
+        name
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps the tab bar's icons on the clear glass at 3:1", () => {
+    for (const [name, ink] of checked) {
+      expect(
+        worst(ink, tint(".liquid-glass"), textOn(ink)),
+        name
+      ).toBeGreaterThanOrEqual(3);
+    }
   });
 });

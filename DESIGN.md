@@ -283,10 +283,12 @@ Tune), tooltips, the Recommended loading note, the skip notice in the player
 and the gesture marks. Content in the page flow is never glass. The glass is
 a layer behind the host's contents (`<LiquidGlass />` inside a `.ui-glass-host`,
 which gives up its own fill, ring and blur), so menus hanging out of a glass
-bar keep their own blur. It has an `ink-900/30` body under a faint white top
+bar keep their own blur. It has an `ink-900/70` body under a faint white top
 sheen, a lit 1px rim (inset white highlights, brightest along the top) and a
 soft drop shadow, frosted with a 14px blur; the legible kind for text is
-`ink-900/62` with a 20px blur. In Chromium the rim also bends what is behind
+`ink-900/85` with a 20px blur. Over a white or black page, gray-300 text keeps
+4.5:1 on the legible kind and icons 3:1 on the clear one, in every built-in
+theme but Nord (`liquidGlass.test.ts`). In Chromium the rim also bends what is behind
 it like the edge of a lens: an SVG displacement map drawn for the layer's
 size and corner radius (`liquidGlass.ts`) is its `backdrop-filter`, with a
 1px blur (8px for text). The rim is 20px wide with a 48 bend on a phone, 14px
