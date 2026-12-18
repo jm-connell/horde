@@ -591,9 +591,7 @@ def test_a_job_the_worker_takes_as_it_is_deleted_is_kept(
     assert [r.id for r in _runs(session)] == [run_id]
 
 
-def _write_and_run(
-    session: Session, write_status: ModelTestStatus
-) -> tuple[int, int]:
+def _write_and_run(session: Session, write_status: ModelTestStatus) -> tuple[int, int]:
     """A test-set write with ``write_status`` and a run queued after it."""
     write = ModelTestRun(kind=ModelTestKind.test_set, status=write_status)
     session.add(write)
@@ -613,9 +611,7 @@ def test_deleting_a_finished_write_leaves_later_runs_queued(
     write, run = _write_and_run(session, ModelTestStatus.done)
     assert client.delete(f"/api/model-tests/runs/{write}").status_code == 204
     session.expire_all()
-    assert [(r.id, r.status) for r in _runs(session)] == [
-        (run, ModelTestStatus.queued)
-    ]
+    assert [(r.id, r.status) for r in _runs(session)] == [(run, ModelTestStatus.queued)]
 
 
 def test_deleting_a_queued_write_cancels_the_runs_behind_it(
