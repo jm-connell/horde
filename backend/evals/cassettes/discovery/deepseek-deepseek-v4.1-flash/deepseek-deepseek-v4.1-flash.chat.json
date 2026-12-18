@@ -1,22 +1,22 @@
 {
- "3aab3ba65e87dde7969869500b5af799239e069481ad91664d1504362e1383d0": {
+ "cdeb84bbb6d6b9021f983abc053160c559c2a3361a903f5bee709aaf4e0f51fa": {
   "status": 200,
   "body": {
    "choices": [
     {
      "message": {
-      "content": "{\n  \"groups\": [\n    {\n      \"group\": 1,\n      \"name\": \"Baking\",\n      \"queries\": [\n        \"sourdough bread troubleshooting\",\n        \"no-knead bread recipes\"\n      ]\n    },\n    {\n      \"group\": 2,\n      \"name\": \"Cycling\",\n      \"queries\": [\n        \"bicycle maintenance tutorial\",\n        \"tubeless tire setup\"\n      ]\n    },\n    {\n      \"group\": 3,\n      \"name\": \"Running\",\n      \"queries\": [\n        \"marathon training plan\",\n        \"zone 2 running training\"\n      ]\n    },\n    {\n      \"group\": 4,\n      \"name\": \"Home Networking\",\n      \"queries\": [\n        \"OPNsense router setup\",\n        \"Pi-hole ad blocking\"\n      ]\n    },\n    {\n      \"group\": 5,\n      \"name\": \"Woodworking\",\n      \"queries\": [\n        \"hand cut dovetails\",\n        \"woodworking projects\"\n      ]\n    },\n    {\n      \"group\": 6,\n      \"name\": \"Photography\",\n      \"queries\": [\n        \"exposure triangle tutorial\",\n        \"milky way photography\"\n      ]\n    },\n    {\n      \"group\": 7,\n      \"name\": \"Programming\",\n      \"queries\": [\n        \"Rust ownership explained\",\n        \"database indexing tutorial\"\n      ]\n    },\n    {\n      \"group\": 8,\n      \"name\": \"Science\",\n      \"queries\": [\n        \"GPS technology explained\",\n        \"black hole physics\"\n      ]\n    }\n  ]\n}"
+      "content": "{\n  \"groups\": [\n    {\n      \"group\": 1,\n      \"name\": \"Bread Baking\",\n      \"queries\": [\n        \"sourdough bread baking tips\",\n        \"no knead bread recipe\"\n      ]\n    },\n    {\n      \"group\": 2,\n      \"name\": \"Bicycle Maintenance\",\n      \"queries\": [\n        \"bike fit saddle height adjustment\",\n        \"tubeless tire setup guide\"\n      ]\n    },\n    {\n      \"group\": 3,\n      \"name\": \"Running Training\",\n      \"queries\": [\n        \"marathon training plan beginner\",\n        \"zone 2 running training\"\n      ]\n    },\n    {\n      \"group\": 4,\n      \"name\": \"Home Networking\",\n      \"queries\": [\n        \"OPNsense router setup\",\n        \"Pi-hole ad blocking tutorial\"\n      ]\n    },\n    {\n      \"group\": 5,\n      \"name\": \"Woodworking\",\n      \"queries\": [\n        \"end grain cutting board build\",\n        \"hand cut dovetail tutorial\"\n      ]\n    },\n    {\n      \"group\": 6,\n      \"name\": \"Photography\",\n      \"queries\": [\n        \"exposure triangle explained\",\n        \"milky way photography tips\"\n      ]\n    },\n    {\n      \"group\": 7,\n      \"name\": \"Programming\",\n      \"queries\": [\n        \"Rust ownership tutorial\",\n        \"Python asyncio event loop\"\n      ]\n    },\n    {\n      \"group\": 8,\n      \"name\": \"Science\",\n      \"queries\": [\n        \"how GPS works relativity\",\n        \"James Webb telescope orbit explained\"\n      ]\n    }\n  ]\n}"
      },
      "finish_reason": "stop"
     }
    ]
   },
   "usage": {
-   "prompt_tokens": 800,
-   "completion_tokens": 337,
-   "total_tokens": 1137,
-   "cost": 0.0002645
+   "prompt_tokens": 938,
+   "completion_tokens": 355,
+   "total_tokens": 1293,
+   "cost": 0.000309614
   },
-  "seconds": 1.06
+  "seconds": 1.77
  }
 }
