@@ -303,6 +303,84 @@ def test_a_swap_cut_short_by_a_crash_is_undone_and_redone(
     assert report is not None and report.error is None
 
 
+def test_a_swap_cut_short_after_a_folder_moved_aside_is_undone(
+    init_db, add_video, tmp_path, install_b, monkeypatch
+):
+    """Killed between moving the live ``thumbnails/`` aside and moving the
+    backup's in: the next start's ``paths.ensure()`` makes an empty one, which
+    the undo must not try to move onto the backup's (not empty) folder."""
+    add_video()
+    (init_db["data"] / "thumbnails").mkdir(exist_ok=True)
+    (init_db["data"] / "thumbnails" / "a.jpg").write_bytes(b"A")
+    install_b.paths.thumbnails.mkdir()
+    (install_b.paths.thumbnails / "b.jpg").write_bytes(b"B")
+    _stage(_backup_of_a(init_db, tmp_path), install_b)
+    real_move = restore._move
+
+    class Crash(BaseException):
+        """Stands in for the process being killed part way through the swap."""
+
+    def crashing(src: Path, dest: Path) -> None:
+        if src.name == "thumbnails" and "staged-" in str(src):
+            raise Crash
+        real_move(src, dest)
+
+    monkeypatch.setattr(restore, "_move", crashing)
+    with _active(install_b), pytest.raises(Crash):
+        apply_pending(install_b.paths)
+    monkeypatch.setattr(restore, "_move", real_move)
+
+    _restart(install_b)
+
+    assert (install_b.paths.thumbnails / "a.jpg").read_bytes() == b"A"
+    assert (
+        install_b.paths.data / "restore" / "previous" / "thumbnails" / "b.jpg"
+    ).read_bytes() == b"B"
+    report = last_restore(install_b.paths)
+    assert report is not None and report.error is None
+
+
+def test_an_undo_of_a_cut_short_swap_that_fails_once_starts_on_the_old_data(
+    init_db, add_video, tmp_path, install_b, monkeypatch
+):
+    """The undo of a swap cut short is handled like any failed swap: a move
+    that fails is retried once, then the restore is given up with its reason
+    instead of stopping the start."""
+    add_video()
+    (install_b.paths.data / "secret_key").write_bytes(b"B" * 32)
+    (init_db["data"] / "secret_key").write_bytes(b"A" * 32)
+    _stage(_backup_of_a(init_db, tmp_path), install_b)
+    real_move = restore._move
+
+    class Crash(BaseException):
+        """Stands in for the process being killed part way through the swap."""
+
+    def crashing(src: Path, dest: Path) -> None:
+        if src.name == "secret_key" and "staged-" in str(src):
+            raise Crash
+        real_move(src, dest)
+
+    monkeypatch.setattr(restore, "_move", crashing)
+    with _active(install_b), pytest.raises(Crash):
+        apply_pending(install_b.paths)
+    failures = [OSError(5, "Input/output error")]
+
+    def flaky(src: Path, dest: Path) -> None:
+        if failures:
+            raise failures.pop()
+        real_move(src, dest)
+
+    monkeypatch.setattr(restore, "_move", flaky)
+    with _active(install_b):
+        install_b.paths.ensure()
+        assert apply_pending(install_b.paths) is False
+
+    assert (install_b.paths.data / "secret_key").read_bytes() == b"B" * 32
+    report = last_restore(install_b.paths)
+    assert report is not None and report.error is not None
+    assert "Input/output error" in report.error
+
+
 def test_finish_is_resumable_after_a_crash(init_db, add_video, tmp_path, install_b):
     add_video()
     _stage(_backup_of_a(init_db, tmp_path), install_b)

@@ -673,17 +673,24 @@ def _unswap(paths: Paths, staged: Path, previous: Path, aside: list[str]) -> Non
     Every original listed in ``aside`` was moved out before any staged item was
     moved in, so: an original in ``previous`` means what is live under that name
     came from the backup, and a live name that had no original came from the
-    backup too. Raises if a move fails; the next start tries again.
+    backup too, unless it is an empty folder: ``paths.ensure()`` makes those at
+    every start, before this runs. Raises if a move fails.
     """
     for name in _SWAP_NAMES:
         live = paths.data / name
         original_aside = name in aside and _exists(previous / name)
         if name in aside and not original_aside:
             continue  # never moved; nothing from the backup was placed yet
-        if _exists(live):
+        if _is_empty_dir(live):
+            live.rmdir()
+        elif _exists(live):
             _move(live, staged / name)
         if original_aside:
             _move(previous / name, live)
+
+
+def _is_empty_dir(path: Path) -> bool:
+    return path.is_dir() and not path.is_symlink() and not any(path.iterdir())
 
 
 def _write_last(paths: Paths, report: LastRestore) -> None:
@@ -742,10 +749,12 @@ def apply_pending(paths: Paths) -> bool:
     if not staged.is_dir() or not is_within(staged, root):
         _abandon(paths, prepared, "The staged restore files are gone")
         return False
-    if pending["phase"] == "swapping":
-        logger.warning("a restore was cut short while swapping files; undoing it first")
-        _unswap(paths, staged, previous, list(pending.get("aside") or []))
     try:
+        if pending["phase"] == "swapping":
+            logger.warning(
+                "a restore was cut short while swapping files; undoing it first"
+            )
+            _unswap(paths, staged, previous, list(pending.get("aside") or []))
         if _exists(previous):
             _remove_tree(previous)
         previous.mkdir(parents=True)
