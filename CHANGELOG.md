@@ -115,6 +115,11 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **Live chat follows you back however you rewind.** Going back a few
+  seconds at a time (the seek bar's left arrow, pressed or held) now shows
+  the chat of the moment you went back to, as one long jump back does,
+  instead of keeping later messages on screen and going quiet until the
+  picture caught up.
 - **Related videos beside the player line up.** Every row is the same
   height, and thumbnails keep their shape instead of stretching and
   losing their sides when a row had more lines of text.

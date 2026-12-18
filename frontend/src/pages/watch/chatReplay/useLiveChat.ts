@@ -5,11 +5,12 @@ import {
   EMPTY_FEED,
   type LiveFeed,
   type MomentAnchor,
+  type Travel,
   ingestLive,
   momentAt,
-  needsLiveReset,
   nextAnchor,
   releaseDue,
+  rewindCheck,
   unavailableNote,
 } from "./liveModel";
 import type { ChatReplayState, ChatReplayStatus } from "./useChatReplay";
@@ -36,8 +37,8 @@ export type LiveChatState = ChatReplayState & {
 /**
  * A live broadcast's chat at the moment being watched. Every 2 s it reads what
  * the server holds up to a little past the viewer (`getBehindLiveSec()` behind
- * the live edge), after the last message read; a scrub back reads afresh from
- * that moment. Messages wait in a queue and show one by one as the picture
+ * the live edge), after the last message read; a rewind (one jump or several
+ * small steps) reads afresh from that moment. Messages wait in a queue and show one by one as the picture
  * (`getPositionSec()`) reaches their send time, so the list moves steadily
  * instead of in clumps. One request at a time; a failed read is tried again a
  * little later, and only three in a row stop reading until `retry`. `null`
@@ -79,7 +80,7 @@ export function useLiveChat(
     let failures = 0;
     let skip = 0;
     let after = 0;
-    let previousBehindMs: number | null = null;
+    let travel: Travel | null = null;
     let feed: LiveFeed = EMPTY_FEED;
     let anchor: MomentAnchor | null = null;
     let lastShow = performance.now();
@@ -106,9 +107,10 @@ export function useLiveChat(
       // picture was when it was asked, however long it takes to come back.
       const positionSec = getPosition.current();
       const askedAt = Date.now();
-      const reset = needsLiveReset(previousBehindMs, behindMs);
+      const check = rewindCheck(travel, behindMs, positionSec);
+      const reset = check.reset;
       if (reset) after = 0;
-      previousBehindMs = behindMs;
+      travel = check.travel;
       inFlight = true;
       api
         .liveChat(videoId, behindMs, after, AHEAD_MS, {
@@ -129,7 +131,7 @@ export function useLiveChat(
             anchor = nextAnchor(anchor, page.cutoff_ms, positionSec, askedAt);
             let next = ingestLive(feed, page, fresh);
             if (fresh) {
-              // A first read or a scrub back: what was already said shows at
+              // A first read or a rewind: what was already said shows at
               // once; only what follows is paced.
               const moment =
                 momentAt(anchor, getPosition.current(), Date.now()) ??
