@@ -382,7 +382,7 @@ export default function History() {
 
       {selecting && (
         <div
-          className="ui-panel ui-panel-legible ui-glass-host fixed inset-x-0 bottom-0 z-40 border border-ink-700 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[opacity,translate] duration-200 ease-fluid starting:translate-y-full starting:opacity-0 motion-reduce:starting:translate-y-0"
+          className="ui-panel ui-panel-legible ui-glass-host ui-glass-fade fixed inset-x-0 bottom-0 z-40 border border-ink-700 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[opacity,translate] duration-200 ease-fluid starting:translate-y-full starting:opacity-0 motion-reduce:starting:translate-y-0"
           data-horde="history-bulk-bar"
         >
           <LiquidGlass legible edges={["top"]} />

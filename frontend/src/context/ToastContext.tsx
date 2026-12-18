@@ -154,7 +154,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       data-variant={t.variant}
       data-leaving={t.leaving ? "" : undefined}
       aria-hidden={t.leaving || undefined}
-      className={`ui-glass-host relative flex items-start gap-3 rounded-lg bg-ink-800 px-4 py-3 text-sm text-gray-100 shadow-xl ring-1 transition-[opacity,translate] ease-fluid starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0 ${
+      className={`ui-glass-host ui-glass-fade relative flex items-start gap-3 rounded-lg bg-ink-800 px-4 py-3 text-sm text-gray-100 shadow-xl ring-1 transition-[opacity,translate] ease-fluid starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0 ${
         t.variant === "error" ? "ring-danger/60" : "ring-ink-600"
       } ${
         t.leaving

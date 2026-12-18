@@ -294,7 +294,10 @@ and 30 on a computer; bars flush with the screen bend only on the side that
 faces the page. WebKit and Gecko drop a backdrop-filter that holds an SVG
 filter, so they keep the frost; reduced transparency makes the glass solid.
 A glass host never fades as a whole (below full opacity it is a backdrop root
-and the glass would see nothing): the gesture marks fade their icon instead.
+and the glass would see nothing): the gesture marks fade their icon instead,
+and toasts, the selection bars, the confirmation dialog, the skip notice and
+menus fade their contents, glass and all (`.ui-glass-fade`), while a menu's
+collapse opens by its height alone (`.ui-glass-collapse`).
 
 ### Named Rules
 **The Flat-At-Rest Rule.** Surfaces in the page flow carry no shadow at rest.

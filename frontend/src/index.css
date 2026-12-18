@@ -1193,6 +1193,23 @@ html[data-translucent-panels="on"] header.ui-panel {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+/* A glass host never fades as a whole: below full opacity it is its glass's
+   backdrop root, and the glass would see nothing behind it until the fade
+   ends. Hosts that fade in or out (.ui-glass-fade) stay opaque under glass
+   and fade their contents instead, glass layer and all, while their slide or
+   scale still runs; a Collapse around a glass menu (.ui-glass-collapse)
+   opens by its height alone. */
+:root[data-liquid-glass="on"] .ui-glass-fade,
+:root[data-liquid-glass="on"] .ui-glass-collapse {
+  opacity: 1 !important;
+}
+:root[data-liquid-glass="on"] .ui-glass-fade > * {
+  animation: page-fade-in 200ms var(--ease-fluid) backwards;
+}
+:root[data-liquid-glass="on"] .ui-glass-fade[data-leaving] > * {
+  opacity: 0;
+  transition: opacity 150ms var(--ease-fluid);
+}
 @media (prefers-reduced-transparency: reduce) {
   .liquid-glass,
   .liquid-glass[data-refract] {

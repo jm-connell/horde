@@ -301,6 +301,53 @@ test.describe("glass maps", () => {
   });
 });
 
+test("glass never fades as a whole, so its blur always has a backdrop", async ({
+  page,
+}) => {
+  await setLiquidGlass(page, true);
+  try {
+    await page.goto("/");
+    // Every transition slowed down, so one fading a glass host (or anything
+    // around one) is caught while it runs.
+    await page.addStyleTag({
+      content: "*, *::before, *::after { transition-duration: 3s !important; }",
+    });
+    const fadingGlass = () =>
+      page.evaluate(() =>
+        document
+          .getAnimations()
+          .filter(
+            (a) =>
+              a instanceof CSSTransition &&
+              a.transitionProperty === "opacity" &&
+              a.playState === "running"
+          )
+          .map((a) => (a.effect as KeyframeEffect).target)
+          .filter(
+            (el): el is Element =>
+              el instanceof Element && el.querySelector(".liquid-glass") != null
+          )
+          .map((el) => el.className.toString().slice(0, 80))
+      );
+    // The selection bar slides in, its menu opens, the dialog scales in.
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await videoCard(page, "Kiln fire").click();
+    await expect(page.getByText("1 selected")).toBeVisible();
+    expect(await fadingGlass()).toEqual([]);
+    await page.getByRole("button", { name: "+ Playlist" }).click();
+    await expect(
+      page.getByRole("menu", { name: "Add to playlist" })
+    ).toBeVisible();
+    expect(await fadingGlass()).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(await fadingGlass()).toEqual([]);
+  } finally {
+    await setLiquidGlass(page, false);
+  }
+});
+
 test("text size and card size change without the interface size", async ({
   page,
 }) => {
