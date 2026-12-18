@@ -13,7 +13,14 @@ from sqlalchemy import select as sa_select
 from sqlalchemy.orm import Mapped
 from sqlmodel import Session, col, select
 
-from ..models import ChannelRetention, UserVideoState, Video, VideoTag, require_id
+from ..models import (
+    ChannelRetention,
+    UserVideoState,
+    Video,
+    VideoStatus,
+    VideoTag,
+    require_id,
+)
 from . import next_part, parental
 from .pagination import PageRequest, random_key
 from .parental import AllowList, video_allowed
@@ -208,6 +215,7 @@ def query_videos(
     needs_review: bool | None = None,
     continue_watching: bool = False,
     watched_only: bool = False,
+    missing_only: bool = False,
     seed: int | None = None,
     user_id: int | None = None,
     page: PageRequest | None = None,
@@ -229,6 +237,7 @@ def query_videos(
     needs_review: bool | None = None,
     continue_watching: bool = False,
     watched_only: bool = False,
+    missing_only: bool = False,
     seed: int | None = None,
     user_id: int | None = None,
     page: PageRequest | None = None,
@@ -249,6 +258,7 @@ def query_videos(
     needs_review: bool | None = None,
     continue_watching: bool = False,
     watched_only: bool = False,
+    missing_only: bool = False,
     seed: int | None = None,
     user_id: int | None = None,
     page: PageRequest | None = None,
@@ -286,12 +296,16 @@ def query_videos(
         statement = statement.where(parental.video_clause(allowed))
     if needs_review is not None:
         statement = statement.where(Video.needs_review == needs_review)
+    if missing_only:
+        statement = statement.where(col(Video.status) == VideoStatus.missing)
     if continue_watching:
         from .app_settings import load as load_app_settings
 
         settings = load_app_settings()
         cw_days = settings.get("continue_watching_days", CONTINUE_WATCHING_DAYS)
         cw_cutoff = datetime.now(UTC) - timedelta(days=cw_days)
+        # Nothing to continue in a video whose file is not on disk.
+        statement = statement.where(col(Video.status) != VideoStatus.missing)
         # Started but not effectively finished (within the last 10% of runtime).
         statement = statement.where(UserVideoState.position_sec >= 30).where(
             (col(Video.duration_sec).is_(None))

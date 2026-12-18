@@ -309,6 +309,8 @@ class UpdateControlRead(BaseModel):
 
 class PingResponse(BaseModel):
     ok: bool = True
+    #: Changes when Horde restarts (``AppContext.boot_id``).
+    boot: str
 
 
 # --- Health ------------------------------------------------------------------

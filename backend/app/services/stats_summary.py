@@ -39,7 +39,8 @@ from ..models import (
     utcnow,
 )
 from ..response_schemas import StatsSummary
-from . import backup, follows, updates
+from . import app_settings, follows, updates
+from .backup import schedule as backup_schedule
 from .extract_failure import youtube_resume_at
 from .health import build_readiness, health_cache
 from .knowledge import captions
@@ -227,7 +228,11 @@ def _youtube(app: FastAPI, ctx: AppContext) -> dict[str, Any]:
 def _system(app: FastAPI, ctx: AppContext) -> dict[str, Any]:
     cache = health_cache(app)
     readiness = build_readiness(app, ctx.engine, cache.head_revision)
-    latest = backup.latest_nightly(ctx.engine)
+    try:
+        latest = backup_schedule.newest_archive(ctx.paths)
+    except app_settings.SettingsError, OSError:
+        logger.debug("the newest backup is unavailable for the summary", exc_info=True)
+        latest = None
     backup_age = None
     if latest is not None:
         try:

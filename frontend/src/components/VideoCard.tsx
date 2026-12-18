@@ -78,6 +78,8 @@ export default function VideoCard({
   const duration = formatDuration(video.duration_sec);
   const resolution = formatResolution(video.height_px);
   const canPreview = video.status === "ready";
+  // Restored without its file (see the Backup settings): listed, not playable.
+  const missing = video.status === "missing";
   const { ref: previewRef, active: previewActive } = useCardPreview({
     enabled: canPreview,
     blocked: current?.id === video.id,
@@ -151,7 +153,9 @@ export default function VideoCard({
             src={thumb}
             alt={video.title}
             loading="lazy"
-            className="h-full w-full object-cover"
+            className={`h-full w-full object-cover ${
+              missing ? "opacity-50 grayscale" : ""
+            }`}
             fallback={<ThumbPlaceholder />}
           />
         ) : (
@@ -165,6 +169,11 @@ export default function VideoCard({
             active={previewActive}
           />
         ) : null}
+        {missing && (
+          <span className="pointer-events-none absolute bottom-2 left-2 z-10 rounded bg-black/80 px-1.5 py-0.5 text-xs font-medium text-white">
+            Not on disk
+          </span>
+        )}
         {duration && (
           <span
             className={`pointer-events-none absolute right-2 z-10 rounded bg-black/80 px-1.5 py-0.5 text-xs font-medium text-white ${
@@ -208,7 +217,7 @@ export default function VideoCard({
             )}
           </div>
         ) : (
-          !hideQueueButton && <QueueButton entry={video} />
+          !hideQueueButton && !missing && <QueueButton entry={video} />
         )}
         <MatchReasonBadge
           text={matchTip}

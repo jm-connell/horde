@@ -279,6 +279,8 @@
      "about": "Horde's version and installing updates", "keywords": "version upgrade update"},
     {"id": "storage-limit", "label": "Library size limit", "tab": "system", "anchor": "storage", "access": "admin", "chat": "link",
      "about": "Downloads wait once the library reaches this size", "keywords": "disk space quota max storage"},
+    {"id": "backup", "label": "Backup and restore", "tab": "system", "access": "admin", "chat": "link",
+     "about": "Download a backup, back up to a folder on a schedule, or restore a backup", "keywords": "backup restore export move migrate passphrase"},
     {"id": "background-activity", "label": "Background activity", "tab": "system", "access": "admin", "chat": "link",
      "about": "What Horde is doing in the background, refresh or relist channel video lists", "keywords": "tasks catalog relist reindex"},
     {"id": "notifications", "label": "Notifications", "tab": "system", "access": "admin", "chat": "link",

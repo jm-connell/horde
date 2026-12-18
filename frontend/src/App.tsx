@@ -49,6 +49,7 @@ import { useServiceWorkerUpdate } from "./hooks/useServiceWorkerUpdate";
 import RequirePermission from "./components/auth/RequirePermission";
 import { KeepLoginLook } from "./components/auth/LoginLook";
 import CustomCssOffNotice from "./components/CustomCssOffNotice";
+import RestoreFinishedDialog from "./components/RestoreFinishedDialog";
 import { AuthGate, AuthProvider, useAuth } from "./context/AuthContext";
 import { createQueryClient } from "./queries/client";
 
@@ -221,6 +222,7 @@ function AppShell() {
       <AppFooter />
       <BottomTabBar />
       <HelpChatHost />
+      {isAdmin && <RestoreFinishedDialog />}
       <EdgeSwipeBack />
       <PullToRefresh />
     </div>

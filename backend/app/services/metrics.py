@@ -31,7 +31,8 @@ from ..models import (
     Video,
 )
 from ..response_schemas import StatsSummary
-from . import backup
+from . import app_settings
+from .backup import schedule as backup_schedule
 from .stats_summary import summary_cache
 
 logger = logging.getLogger(__name__)
@@ -345,12 +346,18 @@ def render_metrics(app: FastAPI, engine: Engine) -> str:
                 ({"file": "wal"}, _file_size(db_path.with_name(db_path.name + "-wal"))),
             ],
         )
-    latest = backup.latest_nightly(engine)
+    try:
+        latest = backup_schedule.newest_archive(get_paths())
+        backup_time = int(latest.stat().st_mtime) if latest is not None else 0
+    except app_settings.SettingsError, OSError:
+        # A prune or a share that went away between listing and reading.
+        logger.debug("the newest backup is unavailable for metrics", exc_info=True)
+        backup_time = 0
     out.metric(
         "horde_last_backup_timestamp_seconds",
-        "Modification time of the newest nightly backup (0 when there is none).",
+        "Modification time of the newest scheduled backup (0 when there is none).",
         "gauge",
-        [({}, int(latest.stat().st_mtime) if latest is not None else 0)],
+        [({}, backup_time)],
     )
 
     disk_samples: list[tuple[dict[str, str], float | int]] = []

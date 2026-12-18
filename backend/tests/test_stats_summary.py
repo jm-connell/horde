@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from query_counter import count_queries
@@ -230,13 +231,13 @@ def test_summary_has_no_names(client, library):
 
 
 def test_summary_reports_a_backup_and_a_held_queue(client, init_db, app, monkeypatch):
-    from app.services import backup
+    from app.context import get_paths
+    from app.services.backup import schedule
     from app.services.downloads.space import Hold
 
-    directory = backup.backup_dir(init_db["engine"])
-    assert directory is not None
+    directory = Path(schedule.load_settings(get_paths()).dir)
     directory.mkdir(parents=True, exist_ok=True)
-    path = backup.nightly_path(directory, NOW)
+    path = directory / f"horde-backup-{NOW:%Y%m%d-%H%M%S}.zip"
     path.write_bytes(b"x")
     old = time.time() - 3600
     import os
@@ -247,6 +248,22 @@ def test_summary_reports_a_backup_and_a_held_queue(client, init_db, app, monkeyp
     body = client.get(URL).json()
     assert 3590 <= body["system"]["last_backup_age_seconds"] <= 3700
     assert body["downloads"]["held_code"] == "library_full"
+
+
+def test_summary_treats_a_backup_folder_it_cannot_read_as_no_backup(
+    client, monkeypatch
+):
+    from app.services.backup import schedule
+
+    def unreadable(_paths):
+        raise PermissionError(13, "Permission denied", "/nas/backups")
+
+    monkeypatch.setattr(schedule, "newest_archive", unreadable)
+
+    resp = client.get(URL)
+
+    assert resp.status_code == 200
+    assert resp.json()["system"]["last_backup_age_seconds"] is None
 
 
 def test_summary_is_for_administrators_and_the_token(member_client, anon_client):

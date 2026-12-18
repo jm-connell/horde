@@ -170,6 +170,7 @@ nav:
       - 0054 Model tests on the user's library: adr/0054-model-tests-on-the-users-library.md
       - 0055 Compare models recommends the cheapest near the best: adr/0055-compare-models-recommends-the-cheapest-near-the-best.md
       - 0056 The judge alone scores the Assistant's answers: adr/0056-the-judge-alone-scores-the-assistants-answers.md
+      - 0057 Backups are snapshots restored at startup: adr/0057-backups-are-snapshots-restored-at-startup.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md

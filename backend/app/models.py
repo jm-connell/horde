@@ -30,6 +30,9 @@ class VideoStatus(str, Enum):
     downloading = "downloading"
     ready = "ready"
     error = "error"
+    # Restored from a backup without its file; a redownload or the file
+    # reappearing makes it ready again (services/backup).
+    missing = "missing"
 
 
 class JobStatus(str, Enum):
