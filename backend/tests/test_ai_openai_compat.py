@@ -111,6 +111,26 @@ def test_openrouter_reports_cost_into_the_ledger(session, serve_ai):
     assert [(r.kind, r.cost) for r in rows] == [("summary", 0.0012)]
 
 
+def test_openrouter_turns_thinking_off_only_when_asked(session, serve_ai):
+    server = FakeServer()
+    serve_ai(server)
+    _configure(base_url=OR_URL, api_key="sk-or", chat_model="google/x")
+
+    llm = provider.get_llm_provider()
+    assert llm is not None
+    # Ask thinks (its default): no switch, so the model keeps its own setting.
+    llm.chat("hi", "google/x", think=True)
+    llm.chat("hi", "google/x", think=False)
+
+    bodies = [
+        json.loads(r.content)
+        for r in server.requests
+        if r.url.path == "/api/v1/chat/completions"
+    ]
+    assert "reasoning" not in bodies[0]
+    assert bodies[1]["reasoning"] == {"enabled": False}
+
+
 def _rate_limited_then(stream_body: str, *, limited: int, retry_after=None):
     """A chat endpoint that answers 429 ``limited`` times, then streams."""
     calls: list[httpx.Request] = []

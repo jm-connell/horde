@@ -171,9 +171,10 @@ def _parts(*chapters: tuple[str, str]) -> str:
 @pytest.fixture
 def chat_model(serve_ai):
     """``chat_model(replies)``: a saved AI endpoint that answers chat requests
-    with ``replies`` in turn (then ``{  }``). Returns the request bodies."""
+    with ``replies`` in turn (then ``{  }``). Returns the request bodies.
+    ``url`` picks the endpoint (OpenRouter is sent the thinking switch)."""
 
-    def start(replies: list[str]) -> list[dict]:
+    def start(replies: list[str], *, url: str = "http://ai.test/v1") -> list[dict]:
         bodies: list[dict] = []
         pending = list(replies)
 
@@ -193,7 +194,7 @@ def chat_model(serve_ai):
             {
                 "ai": {
                     "enabled": True,
-                    "base_url": "http://ai.test/v1",
+                    "base_url": url,
                     "api_key": "k",
                     "chat_model": "chat-model",
                 }
@@ -221,11 +222,14 @@ def test_generating_chapters_stores_the_models_parts(
                 ("6:40", "Main argument"),
                 ("15:00", "Wrap up"),
             )
-        ]
+        ],
+        url="https://openrouter.ai/api/v1",
     )
 
     res = _generate(client, video)
     assert res.status_code == 200, res.text
+    # A short structured reply: thinking would use up its token budget.
+    assert bodies[0]["reasoning"] == {"enabled": False}
     # "6:40" is read as a clock time (400 seconds), not as a number.
     chapters = [
         {"start_sec": 0.0, "title": "Opening remarks"},
@@ -498,6 +502,8 @@ def test_get_video_description_chapters(client, add_video):
     video = add_video(description="Intro\n0:00 Start\n1:00 Middle\n2:30 End\n")
     body = client.get(f"/api/videos/{video.id}").json()
     assert body["chapters_source"] == "description"
-    assert len(body["chapters"]) == 3
-    assert body["chapters"][0]["title"] == "Start"
-    assert body["chapters"][0]["start_sec"] == 0
+    assert body["chapters"] == [
+        {"start_sec": 0.0, "title": "Start"},
+        {"start_sec": 60.0, "title": "Middle"},
+        {"start_sec": 150.0, "title": "End"},
+    ]

@@ -1,5 +1,10 @@
 """Channel autodownload policy, candidate selection, and HTTP."""
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from sqlmodel import select
 
@@ -518,8 +523,10 @@ def test_one_channel_that_cannot_be_read_does_not_stop_the_poll(
     )
     _turn_on(client, previous_mode="none")
     working = ytdlp_extract.fetch_channel_feed
+    asked: list[str] = []
 
     def flaky(channel_url, *args, **kwargs):
+        asked.append(channel_url)
         if "broken" in channel_url:
             raise RuntimeError("Sign in to confirm you're not a bot")
         return working(channel_url, *args, **kwargs)
@@ -528,6 +535,8 @@ def test_one_channel_that_cannot_be_read_does_not_stop_the_poll(
     uploads.insert(0, "newupload01")
     ad.poll_enabled_channels()
 
+    # The broken channel came first, so the working one was polled after it.
+    assert "broken" in asked[0]
     assert [yt_id for yt_id, _ in _queued(client)] == ["newupload01"]
 
 
@@ -657,3 +666,19 @@ def test_a_deleted_skip_does_not_hide_a_members_only_one(session):
     )
     # The members-only finding wins: the video must leave the feed.
     assert channel_catalog.skipped_yt_ids(session, catalog.id) == {GONE}
+
+
+def test_the_autodownload_module_imports_on_its_own():
+    # It and channel_catalog.index import each other. A fresh interpreter sees
+    # a cycle that a full run hides (an earlier test has imported app.main).
+    backend = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        [sys.executable, "-c", "import app.services.channel_autodownload"],
+        cwd=backend,
+        env={**os.environ, "PYTHONPATH": str(backend)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

@@ -8,8 +8,17 @@ from typing import Any
 
 import pytest
 
-from app.models import ChannelCatalog, ChannelCatalogStatus, ChannelCatalogVideo
+from app.models import (
+    ChannelAutodownload,
+    ChannelCatalog,
+    ChannelCatalogStatus,
+    ChannelCatalogVideo,
+)
+from app.services import channel_autodownload as ad
 from app.services.channel_catalog import index as idx
+
+# Bound before the fixtures stub it.
+_REAL_AFTER_CATALOG_UPDATE = ad.after_catalog_update
 
 URL = "https://www.youtube.com/@alpha"
 
@@ -80,6 +89,38 @@ def test_listing_end_replaces_a_stale_total(session, channel):
     assert catalog.indexed_count == 60
     assert catalog.channel_total == 60
     assert catalog.complete is True
+
+
+def test_an_indexed_page_queues_the_channels_autodownload(
+    session, channel, monkeypatch
+):
+    # The real hook, not the fixture's stub: autodownload of the two newest.
+    monkeypatch.setattr(ad, "after_catalog_update", _REAL_AFTER_CATALOG_UPDATE)
+    session.add(
+        ChannelAutodownload(
+            channel_url=URL,
+            channel_name="Alpha",
+            enabled=True,
+            previous_mode="count",
+            previous_count=2,
+            quality_preset="1080p",
+            anchor_ready=True,
+        )
+    )
+    session.commit()
+    queued: list[str] = []
+    monkeypatch.setattr(
+        ad, "enqueue_catalog_row", lambda _s, row, _p: queued.append(row.yt_id) or 1
+    )
+    catalog = _catalog(session)
+    # Ten-minute uploads: not shorts, not live.
+    channel["uploads"] = [
+        {**e, "duration": 600, "live_status": "not_live"} for e in _entries(5)
+    ]
+
+    idx.index_catalog(catalog.id)
+
+    assert queued == ["v0000000000", "v0000000001"]
 
 
 def test_cap_reached_is_not_complete_even_with_a_stale_total(session, channel):
