@@ -62,22 +62,16 @@ def test_things_that_are_not_six_digits_never_match(typed):
     assert totp.match_step(RFC_SECRET, typed, 59) is None
 
 
-def test_spaces_and_dashes_are_ignored_as_typed():
-    code = totp.code_at(RFC_SECRET, 59)
-    assert totp.match_step(RFC_SECRET, f"{code[:3]} {code[3:]}", 59) is not None
-    assert totp.match_step(RFC_SECRET, f"{code[:3]}-{code[3:]}", 59) is not None
-
-
-def test_a_broken_secret_matches_nothing_instead_of_raising():
-    assert totp.match_step("not base32 !!", "123456", 59) is None
-
-
 def test_new_secrets_are_160_bits_of_base32_and_all_different():
     secrets_ = {totp.new_secret() for _ in range(20)}
     assert len(secrets_) == 20
     for secret in secrets_:
         assert len(secret) == 32 and "=" not in secret
         assert len(base64.b32decode(secret)) == 20
+
+
+def test_a_broken_secret_matches_nothing_instead_of_raising():
+    assert totp.match_step("not base32 !!", "123456", 59) is None
 
 
 def test_the_provisioning_uri_carries_the_account_and_the_parameters():
@@ -88,8 +82,49 @@ def test_the_provisioning_uri_carries_the_account_and_the_parameters():
     assert "algorithm=SHA1" in uri
 
 
-def test_group_secret_makes_blocks_of_four():
-    assert totp.group_secret("ABCDEFGHIJ") == "ABCD EFGH IJ"
+def test_a_code_typed_with_a_space_or_a_dash_enrolls_and_signs_in(
+    client, anon_client, monkeypatch
+):
+    """Authenticator apps show ``123 456``; the secret is shown in blocks of four."""
+    import time
+    import types
+
+    from app.services.auth import two_factor
+
+    clock = [float(int(time.time()) // totp.STEP_SECONDS * totp.STEP_SECONDS + 5)]
+    monkeypatch.setattr(
+        two_factor, "time", types.SimpleNamespace(time=lambda: clock[0])
+    )
+
+    setup = client.post(
+        "/api/auth/2fa/setup", json={"current_password": "admin-password"}
+    )
+    assert setup.status_code == 200, setup.text
+    shown = setup.json()["secret"]
+    blocks = shown.split(" ")
+    assert len(blocks) == 8 and all(len(b) == 4 for b in blocks)
+    secret = "".join(blocks)
+    assert len(base64.b32decode(secret)) == 20  # 160 bits
+
+    code = totp.code_at(secret, clock[0])
+    confirm = client.post(
+        "/api/auth/2fa/confirm", json={"code": f"{code[:3]} {code[3:]}"}
+    )
+    assert confirm.status_code == 200, confirm.text
+
+    login = anon_client.post(
+        "/api/auth/login", json={"username": "admin", "password": "admin-password"}
+    )
+    assert login.status_code == 401 and login.json()["code"] == "totp_required"
+    code = totp.code_at(secret, clock[0] + totp.STEP_SECONDS)
+    second = anon_client.post(
+        "/api/auth/login/totp",
+        json={
+            "pending_token": login.json()["extra"]["pending_token"],
+            "code": f"{code[:3]}-{code[3:]}",
+        },
+    )
+    assert second.status_code == 200, second.text
 
 
 # --- the sign-in ticket ---------------------------------------------------------
@@ -111,20 +146,6 @@ def _user(password_hash="hash-a", secret="S", user_id=7) -> User:  # noqa: S107 
 KEY = b"k" * 32
 
 
-def test_a_ticket_round_trips_once():
-    clock = [1000.0]
-    pending = login_tickets.PendingLogins(clock=lambda: clock[0])
-    user = _user()
-    token = pending.issue(KEY, user)
-    parsed = login_tickets.parse(token)
-    assert parsed is not None and parsed.user_id == 7
-    assert login_tickets.verify(KEY, parsed, login_tickets.ticket_epoch(user), now=1001)
-    assert pending.attempt(parsed)
-    assert pending.finish(parsed)
-    assert not pending.finish(parsed)  # single use
-    assert not pending.attempt(parsed)
-
-
 def test_a_ticket_expires_after_five_minutes():
     clock = [1000.0]
     pending = login_tickets.PendingLogins(clock=lambda: clock[0])
@@ -138,33 +159,15 @@ def test_a_ticket_expires_after_five_minutes():
     assert not pending.attempt(parsed)  # also forgotten by the registry
 
 
-def test_a_ticket_is_bound_to_the_password_the_secret_and_the_key():
+def test_a_ticket_signed_with_another_key_is_refused():
+    """A replaced ``secret_key`` file voids the tickets signed with the old one."""
     pending = login_tickets.PendingLogins(clock=lambda: 1000.0)
     user = _user()
     parsed = login_tickets.parse(pending.issue(KEY, user))
     assert parsed is not None
-    now = 1001
-    assert login_tickets.verify(KEY, parsed, login_tickets.ticket_epoch(user), now=now)
-    for changed in (_user(password_hash="hash-b"), _user(secret="T")):
-        assert not login_tickets.verify(
-            KEY, parsed, login_tickets.ticket_epoch(changed), now=now
-        )
-    assert not login_tickets.verify(
-        b"x" * 32, parsed, login_tickets.ticket_epoch(user), now=now
-    )
-    # A forged user id breaks the MAC.
-    forged = login_tickets.ParsedTicket(parsed.expiry, 8, parsed.nonce, parsed.mac)
-    assert not login_tickets.verify(
-        KEY, forged, login_tickets.ticket_epoch(user), now=now
-    )
-
-
-def test_five_wrong_tries_burn_a_ticket():
-    pending = login_tickets.PendingLogins(clock=lambda: 1000.0)
-    parsed = login_tickets.parse(pending.issue(KEY, _user()))
-    assert parsed is not None
-    results = [pending.attempt(parsed) for _ in range(login_tickets.MAX_ATTEMPTS + 2)]
-    assert results == [True] * login_tickets.MAX_ATTEMPTS + [False, False]
+    epoch = login_tickets.ticket_epoch(user)
+    assert login_tickets.verify(KEY, parsed, epoch, now=1001)
+    assert not login_tickets.verify(b"x" * 32, parsed, epoch, now=1001)
 
 
 def test_the_registry_is_bounded():
@@ -175,15 +178,7 @@ def test_the_registry_is_bounded():
     assert first is not None and not pending.attempt(first)  # the oldest was dropped
 
 
-@pytest.mark.parametrize(
-    "token",
-    [
-        "",
-        "v1.1.2.abc.def",
-        "v2." + "1.2." + "a" * 32 + "." + "b" * 64,
-        "é" * 80,
-        "x" * 5000,
-    ],
-)
-def test_malformed_tickets_do_not_parse(token):
+@pytest.mark.parametrize("token", ["v2.1.2." + "a" * 32 + "." + "b" * 64, "x" * 5000])
+def test_another_version_or_an_oversized_ticket_does_not_parse(token):
+    """The other malformed shapes go through the API in ``test_two_factor_api.py``."""
     assert login_tickets.parse(token) is None

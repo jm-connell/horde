@@ -441,10 +441,12 @@ def test_a_recipe_scores_its_terms_in_order():
 
     now = datetime.now(UTC)
     scorer = scoring.Scorer(DEFAULTS, now)
+    recipe = scoring.RECIPES["subscriptions"]
+    fresh, channel, taste = recipe.terms
     parts = scorer.parts(
         "subscriptions",
         {"channel_now": 0.6, "taste_capped": 0.5},
-        now - timedelta(days=10),
+        now - timedelta(days=recipe.half_life_days),
         0.5,
         {"channel_now": "Followed channel"},
     )
@@ -454,9 +456,12 @@ def test_a_recipe_scores_its_terms_in_order():
         "Match to your taste",
         "Popularity",
     ]
-    # Ten days is the subscriptions half-life: half of the freshness weight.
-    assert parts[0][1] == pytest.approx(0.55 / 2)
-    assert [value for _label, value in parts[1:]] == pytest.approx([0.15, 0.1, 0.0])
+    # One half-life old: half of the freshness weight. The other terms are
+    # their weight times the signal; a middling view count leans neither way.
+    assert parts[0][1] == pytest.approx(fresh.weight / 2)
+    assert [value for _label, value in parts[1:]] == pytest.approx(
+        [channel.weight * 0.6, taste.weight * 0.5, 0.0]
+    )
     # A rewatch is not scored on views at all.
     rewatch = scorer.parts(
         "rewatch",
@@ -1236,18 +1241,6 @@ def test_household_switch_stops_cold_start_pooling(
     client.patch("/api/settings", json={"discovery_household": False})
     pooled, cold = household.taste_history(session, member_user.id)
     assert cold and pooled == []
-
-
-def test_first_visit_state_is_created_once(session, admin_user, tmp_dirs):
-    from app.models import DiscoveryState
-    from app.services.discovery import gather
-
-    session.add(DiscoveryState(user_id=admin_user.id))
-    session.commit()
-    # A second request that missed the row still gets it, not an error.
-    session.expunge_all()
-    row = gather._state(session, admin_user.id)
-    assert row.user_id == admin_user.id
 
 
 def test_interests_are_named_whatever_the_accounts_permissions(
@@ -2249,7 +2242,7 @@ def test_a_top_up_asks_each_thing_once_then_says_there_is_no_more(
     topping_up,
     youtube,
 ):
-    from app.services.discovery import gather, topup
+    from app.services.discovery import topup
 
     calls, _answers = youtube
     sky = _sky_category(client, session, add_video, set_watch, admin_user)
@@ -2270,7 +2263,6 @@ def test_a_top_up_asks_each_thing_once_then_says_there_is_no_more(
     end = _feed(client, category=sky, limit=60)
     assert (end["more"], end["next_cursor"]) == ("exhausted", None)
     assert topping_up.next_topup() is None
-    assert gather.RESULTS_PER_SEARCH  # (the searches used the gatherer's limit)
 
 
 def test_no_top_up_when_youtube_may_not_be_asked(
@@ -2562,13 +2554,58 @@ def test_the_chat_model_is_asked_again_only_when_it_is_time(
     gather.name_due(runtime)
     assert len(chat_model) == 2
     # It did not answer (unreachable): sooner than that, not at once.
-    monkeypatch.setattr(category_store, "llm_queries", lambda groups: Naming.FAILED)
+    failed: list[int] = []
+    monkeypatch.setattr(
+        category_store,
+        "llm_queries",
+        lambda groups: failed.append(1) or Naming.FAILED,
+    )
     since(gather.RUN_INTERVAL.total_seconds() + 1)
     gather.name_due(runtime)
-    assert runtime._named[admin_user.id][1] == 1
-    assert not runtime.naming_due(admin_user.id, 6 * 3600.0, 20 * 60.0)
+    gather.name_due(runtime)
+    assert len(failed) == 1
     since(gather.REFRESH_MIN_GAP.total_seconds() + 1, failures=1)
-    assert runtime.naming_due(admin_user.id, 6 * 3600.0, 20 * 60.0)
+    gather.name_due(runtime)
+    assert len(failed) == 2
+
+
+def test_a_naming_pass_that_breaks_for_one_user_still_names_the_others(
+    session,
+    add_video,
+    set_watch,
+    admin_user,
+    member_user,
+    tmp_dirs,
+    chat_model,
+    monkeypatch,
+):
+    """An error in one user's pass is logged and counted as a failure (so it
+    waits before trying again); the worker goes on to the next user."""
+    from app.models import Video
+    from app.services.discovery import category_store, gather
+
+    runtime = tmp_dirs["ctx"].discovery
+    real = category_store.name
+
+    def name(session, runtime, user_id, *args):
+        if user_id == admin_user.id:
+            raise RuntimeError("broken history")
+        return real(session, runtime, user_id, *args)
+
+    monkeypatch.setattr(category_store, "name", name)
+    _history(session, add_video, set_watch, admin_user)
+    for n, video in enumerate(session.exec(select(Video)).all()):
+        set_watch(member_user, video, 0, datetime.now(UTC) - timedelta(days=n + 1))
+    for user in (admin_user, member_user):
+        _viewing(session, user)
+    gather.name_due(runtime)
+    assert len(chat_model) == 1
+    # The broken one waits like a failed answer before it is tried again.
+    assert not runtime.naming_due(
+        admin_user.id,
+        gather.RUN_INTERVAL.total_seconds(),
+        gather.REFRESH_MIN_GAP.total_seconds(),
+    )
 
 
 def test_naming_waits_longer_after_each_failure(monkeypatch):

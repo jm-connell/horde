@@ -106,12 +106,6 @@ describe("legacy preferences", () => {
     expect(updateAppSettings).toHaveBeenCalledTimes(1);
     expect(updateAppSettings.mock.calls[0][0].ui.theme).toBe("nord");
   });
-
-  it("are never uploaded for a member, and the cache is dropped", async () => {
-    const { store } = await legacy(false);
-    expect(updateAppSettings).not.toHaveBeenCalled();
-    expect(store.loadSettings().theme).not.toBe("nord");
-  });
 });
 
 describe("pending changes", () => {

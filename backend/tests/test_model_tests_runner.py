@@ -250,13 +250,6 @@ def test_a_job_that_cannot_be_prepared_fails(
     assert not store.job_dir(run_id).exists()
 
 
-def test_cancel_takes_a_queued_job_off_the_queue(ctx: Any, session: Session) -> None:
-    _test_set()
-    run_id = _run(session)
-    assert runner.cancel(session, run_id).status == ModelTestStatus.cancelled
-    assert runner.run_next(ctx) is False
-
-
 def test_a_cancel_as_the_worker_takes_the_job_holds(ctx: Any, session: Session) -> None:
     # The cancel lands between the worker's read of the queue and its claim:
     # the job must stay cancelled and its child never start.
@@ -397,24 +390,6 @@ def test_recover_marks_running_as_failed(ctx: Any, session: Session) -> None:
     assert not store.job_dir(row.id).exists()
 
 
-def test_jobs_run_one_at_a_time_oldest_first(ctx: Any, session: Session) -> None:
-    _test_set()
-    first, second = runner.queue_runs(
-        session,
-        [
-            (ModelTestKind.embedding, ["e1"], None),
-            (ModelTestKind.background, ["m1"], None),
-        ],
-        judge=None,
-    )
-    assert first.id is not None and second.id is not None
-    runner.run_next(ctx)
-    assert _row(session, first.id).status == ModelTestStatus.done
-    assert _row(session, second.id).status == ModelTestStatus.queued
-    runner.run_next(ctx)
-    assert _row(session, second.id).status == ModelTestStatus.done
-
-
 def test_a_run_without_a_test_set_fails_with_a_reason(
     ctx: Any, session: Session
 ) -> None:
@@ -485,15 +460,6 @@ def test_new_test_set_replaces_the_old_only_when_done(
     assert not store.test_set_dir().with_name("test-set.old").exists()
 
 
-def test_writing_a_test_set_needs_captioned_videos(ctx: Any, session: Session) -> None:
-    row = runner.queue_test_set(session, writer="w1", sample_size=10, estimate=None)
-    runner.run_next(ctx)
-    assert row.id is not None
-    failed = _row(session, row.id)
-    assert failed.status == ModelTestStatus.failed
-    assert failed.error is not None and "captions" in failed.error
-
-
 def _write_then_runs(session: Session) -> tuple[int, list[int]]:
     """A test-set write with two runs queued behind it, as a start that
     writes first queues them."""
@@ -522,7 +488,9 @@ def test_runs_behind_a_failed_write_fail_with_its_reason(
         session, [(ModelTestKind.background, ["m3"], None)], judge=None
     )
     runner.run_next(ctx)  # no captioned video: the write fails as it starts
-    assert _row(session, write).status == ModelTestStatus.failed
+    failed = _row(session, write)
+    assert failed.status == ModelTestStatus.failed
+    assert failed.error is not None and "captions" in failed.error
     for run_id in runs:
         row = _row(session, run_id)
         assert row.status == ModelTestStatus.failed
@@ -557,15 +525,6 @@ def test_cancelling_a_write_cancels_the_runs_behind_it(
     runner.cancel(session, write)
     assert [_row(session, r).status for r in runs] == [ModelTestStatus.cancelled] * 2
     assert runner.run_next(ctx) is False
-
-
-def test_deleting_a_queued_write_cancels_the_runs_behind_it(
-    client: Any, ctx: Any, session: Session
-) -> None:
-    _test_set()
-    write, runs = _write_then_runs(session)
-    assert client.delete(f"/api/model-tests/runs/{write}").status_code == 204
-    assert [_row(session, r).status for r in runs] == [ModelTestStatus.cancelled] * 2
 
 
 def test_runs_behind_a_write_cut_off_by_a_restart_fail(
@@ -746,8 +705,3 @@ def test_read_test_set_groups_the_keys_by_video(ctx: Any) -> None:
             "facts": ["The poke test"],
         }
     ]
-
-
-def test_no_test_set_reads_as_none(ctx: Any) -> None:
-    assert store.read_test_set() is None
-    assert store.read_about() is None

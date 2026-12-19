@@ -233,7 +233,6 @@ describe("DeviceAccounts", () => {
     await accounts.record(user(JON, "jon", false), "jon-password");
     expect(stored.get(JON)?.verifier).toBeUndefined();
     expect(await accounts.unlock(JON, "jon-password")).toBeNull();
-    expect(accounts.hasVerifier(JON)).toBe(false);
   });
 
   it("makes one once the first download is saved and the password is confirmed", async () => {
@@ -242,7 +241,6 @@ describe("DeviceAccounts", () => {
     await accounts.record(user(JON, "jon", false), "jon-password");
     await accounts.setVerifier(JON, "jon-password");
     expect(stored.get(JON)?.verifier).toBeDefined();
-    expect(accounts.hasVerifier(JON)).toBe(true);
     expect((await accounts.unlock(JON, "jon-password"))?.userId).toBe(JON);
   });
 
@@ -260,9 +258,7 @@ describe("DeviceAccounts", () => {
     const { store, stored } = memoryStore();
     const accounts = new DeviceAccounts(store, FAST, HAS_ITEMS);
     await accounts.record(user(JON, "jon", false), "jon-password");
-    expect(accounts.hasVerifier(JON)).toBe(true);
     await accounts.clearVerifier(JON);
-    expect(accounts.hasVerifier(JON)).toBe(false);
     expect(stored.get(JON)?.verifier).toBeUndefined();
     expect(stored.get(JON)?.username).toBe("jon");
     await accounts.clearVerifier(JON); // nothing left to delete
@@ -275,19 +271,6 @@ describe("DeviceAccounts", () => {
     await accounts.record(user(KID, "kid", true), "kid-password");
     await accounts.setVerifier(KID, "kid-password");
     expect(stored.get(KID)?.verifier).toBeUndefined();
-  });
-
-  it("lets the UI ask once for the password, and be told to stop asking", async () => {
-    const { store } = memoryStore();
-    const accounts = new DeviceAccounts(store, FAST, NO_ITEMS);
-    let calls = 0;
-    accounts.subscribe(() => (calls += 1));
-    expect(accounts.getSetupRequest()).toBeNull();
-    accounts.requestSetup(JON);
-    expect(accounts.getSetupRequest()).toBe(JON);
-    accounts.dismissSetup();
-    expect(accounts.getSetupRequest()).toBeNull();
-    expect(calls).toBe(2);
   });
 
   it("loads what an earlier visit stored, offline", async () => {

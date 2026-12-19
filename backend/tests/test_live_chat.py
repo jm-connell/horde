@@ -100,14 +100,6 @@ def test_two_viewers_share_one_poller(yt, runtime):
     assert yt.opens == 1
 
 
-def test_only_messages_up_to_the_cutoff_and_after_the_cursor(yt, runtime):
-    page = runtime.read(YT, cutoff_ms=T0 + 500, after=0)
-    assert [i.id for i in page.items] == ["a"]
-    assert page.earliest_ms == T0
-    more = runtime.read(YT, cutoff_ms=T0 + 5_000, after=page.next_after)
-    assert [i.id for i in more.items] == ["b"]
-
-
 def test_at_most_the_newest_limit(monkeypatch, init_db):
     fake = FakeYouTube(
         LivePoll([_item(f"m{n}", T0 + n) for n in range(500)], [], "T1", 10)

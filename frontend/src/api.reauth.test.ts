@@ -44,40 +44,6 @@ function stubWindow(answer: "confirm" | "cancel" | "nobody") {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a 403 reauth_required", () => {
-  it("asks for the password, then sends the same request once more", async () => {
-    const win = stubWindow("confirm");
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(reply(403, REAUTH_BODY))
-      .mockResolvedValueOnce(reply(201, { id: 7 }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    await api.createUser({ username: "kid", password: "kid-password-1" });
-
-    expect(win.asked()).toBe(1);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1][0]).toBe(fetchMock.mock.calls[0][0]);
-    expect(fetchMock.mock.calls[1][1].body).toBe(
-      fetchMock.mock.calls[0][1].body
-    );
-    // The dialog handles it: no "not allowed" toast.
-    expect(win.denied).toEqual([]);
-  });
-
-  it("fails with the error when the user cancels", async () => {
-    stubWindow("cancel");
-    const fetchMock = vi.fn(() => Promise.resolve(reply(403, REAUTH_BODY)));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const err = await api
-      .createUser({ username: "kid", password: "kid-password-1" })
-      .catch((e: unknown) => e);
-
-    expect(err).toBeInstanceOf(ApiError);
-    expect((err as ApiError).code).toBe("reauth_required");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
   it("fails at once when nothing can ask", async () => {
     stubWindow("nobody");
     const fetchMock = vi.fn(() => Promise.resolve(reply(403, REAUTH_BODY)));
@@ -99,6 +65,8 @@ describe("a 403 reauth_required", () => {
     ).rejects.toMatchObject({ code: "reauth_required" });
     expect(win.asked()).toBe(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    // The dialog handles it: no "not allowed" toast.
+    expect(win.denied).toEqual([]);
   });
 });
 

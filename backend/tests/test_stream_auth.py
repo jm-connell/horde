@@ -9,7 +9,6 @@ from contextlib import contextmanager
 import pytest
 from sqlmodel import Session
 
-from app.auth import STREAM_KEEPALIVE
 from app.models import DownloadJob, JobStatus
 from app.services.auth import accounts, sessions
 from tests.conftest import _client, _session_cookie
@@ -99,10 +98,6 @@ def running_job(session, monkeypatch) -> DownloadJob:
     session.commit()
     session.refresh(job)
     return job
-
-
-def test_keepalive_constant_is_an_sse_comment():
-    assert STREAM_KEEPALIVE == ": keepalive\n\n"
 
 
 @pytest.mark.parametrize("which", ["queue", "job"])

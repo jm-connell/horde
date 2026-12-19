@@ -1,6 +1,6 @@
-"""The model tests API: admin only; a test set or a run is refused before
-anything is queued when it cannot start; the estimate changes nothing; a
-run's report is served and deleting a run removes it."""
+"""The model tests API (admin only: ``test_permissions.py``): a test set or a
+run is refused before anything is queued when it cannot start; the estimate
+changes nothing; a run's report is served and deleting a run removes it."""
 
 from __future__ import annotations
 
@@ -15,22 +15,10 @@ from app.models import ModelTestKind, ModelTestRun, ModelTestStatus, Video
 from app.services import app_settings
 from app.services.model_tests import choices, estimate, store
 from evals import judge as eval_judge
-from evals.library import writer as eval_writer
 from tests.sql_race import after_first_read
 
 OPENROUTER = "https://openrouter.ai/api/v1"
 BACKGROUND = {"setting": "background", "models": ["m/one"]}
-
-ROUTES: list[tuple[str, str, dict[str, Any] | None]] = [
-    ("get", "/api/model-tests", None),
-    ("get", "/api/model-tests/test-set", None),
-    ("post", "/api/model-tests/test-set", {"writer_model": "w"}),
-    ("post", "/api/model-tests/estimate", {"runs": [BACKGROUND]}),
-    ("post", "/api/model-tests/runs", {"runs": [BACKGROUND]}),
-    ("get", "/api/model-tests/runs/1", None),
-    ("post", "/api/model-tests/runs/1/cancel", None),
-    ("delete", "/api/model-tests/runs/1", None),
-]
 
 
 @pytest.fixture
@@ -84,15 +72,6 @@ def _done_run(session: Session, report: dict[str, Any] | None) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(report))
     return row.id
-
-
-@pytest.mark.parametrize(("method", "path", "body"), ROUTES)
-def test_member_gets_403_everywhere(
-    member_client: Any, method: str, path: str, body: dict[str, Any] | None
-) -> None:
-    kwargs = {"json": body} if body is not None else {}
-    response = getattr(member_client, method)(path, **kwargs)
-    assert response.status_code == 403
 
 
 def test_write_test_set_without_captions_is_refused(
@@ -431,6 +410,7 @@ def test_the_assistant_estimate_follows_the_embedding_model(
     # answers about Horde and the asker's own things.
     serve_ai(_catalog)
     _test_set()
+    tested: dict[str, float] = {}
     judge: dict[str, float] = {}
     for embed_model in ("", "e/mbed"):
         app_settings.save(
@@ -452,7 +432,9 @@ def test_the_assistant_estimate_follows_the_embedding_model(
         assert response.status_code == 200, response.text
         lines = response.json()["lines"]
         assert [line["role"] for line in lines] == ["tested", "judge"]
+        tested[embed_model] = lines[0]["low_usd"]
         judge[embed_model] = lines[1]["low_usd"]
+    assert 0 < tested[""] < tested["e/mbed"]
     assert 0 < judge[""] < judge["e/mbed"]
 
 
@@ -527,6 +509,9 @@ def test_overview_has_the_test_set_the_defaults_and_the_runs(
     more = client.get("/api/model-tests", params={"limit": 1, "cursor": cursor}).json()
     assert [r["id"] for r in more["runs"]["items"]] == [first]
     assert more["runs"]["next_cursor"] is None
+    broken = client.get("/api/model-tests", params={"cursor": "not-a-cursor"})
+    assert broken.status_code == 400
+    assert broken.json()["code"] == "invalid_cursor"
 
 
 def test_test_set_reads_by_video(client: Any, openrouter: None) -> None:
@@ -744,7 +729,9 @@ def test_report_with_broken_keys_still_reads(
     assert body["items"] == [] and body["questions"] == []
 
 
-def test_cancel_a_queued_run(client: Any, session: Session, openrouter: None) -> None:
+def test_cancel_a_queued_run_and_leave_a_finished_one(
+    client: Any, session: Session, openrouter: None
+) -> None:
     queued = ModelTestRun(kind=ModelTestKind.background)
     session.add(queued)
     session.commit()
@@ -752,12 +739,15 @@ def test_cancel_a_queued_run(client: Any, session: Session, openrouter: None) ->
     response = client.post(f"/api/model-tests/runs/{queued.id}/cancel")
     assert response.status_code == 200
     assert response.json()["status"] == "cancelled"
-
-
-def test_the_writer_caption_cut_matches_the_engine() -> None:
-    assert estimate.WRITER_CAPTION_CHARS == eval_writer.CAPTION_CAP_CHARS
-    # The writer is also shown the opening captions tagging reads.
-    assert estimate.TAG_CAPTION_CHARS == eval_writer.TAGS_READ
+    # A finished run keeps its result and its report.
+    done = _done_run(session, {"setting": "background", "results": {}})
+    response = client.post(f"/api/model-tests/runs/{done}/cancel")
+    assert response.status_code == 200
+    assert response.json()["status"] == "done"
+    assert client.get(f"/api/model-tests/runs/{done}").json()["report"] is not None
+    missing = client.post("/api/model-tests/runs/999/cancel")
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "model_test_not_found"
 
 
 def _captioned(add_video: Any, *, words: int) -> Video:

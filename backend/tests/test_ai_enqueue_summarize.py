@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.models import AiJob, AiJobKind, AiJobStatus, VideoAiMeta
+from app.models import AiJobKind, VideoAiMeta
 from app.services import library
 from app.services.ai import tasks, worker
 
@@ -124,21 +124,3 @@ def test_dispatch_summarize_skips_without_captions(add_video, session, monkeypat
     reason = tasks.dispatch(session, AiJobKind.summarize, video.id)
     assert reason
     assert "subtitle" in reason.lower() or "caption" in reason.lower()
-
-
-def test_get_video_processing_summary(client, add_video, session):
-    video = add_video()
-    session.add(
-        AiJob(
-            kind=AiJobKind.summarize,
-            video_id=video.id,
-            status=AiJobStatus.queued,
-        )
-    )
-    session.commit()
-    body = client.get(f"/api/videos/{video.id}").json()
-    assert body["processing_summary"] is True
-    assert body["processing_sprites"] is False
-    listed = client.get("/api/videos").json()["items"]
-    row = next(v for v in listed if v["id"] == video.id)
-    assert row["processing_summary"] is False

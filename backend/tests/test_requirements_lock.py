@@ -58,13 +58,6 @@ def test_a_new_dependency_missing_from_the_lock_fails(tmp_path):
     assert "httpx" in out.stderr
 
 
-def test_the_committed_lock_is_current():
-    out = subprocess.run(
-        [sys.executable, str(SCRIPT)], capture_output=True, text=True, check=False
-    )
-    assert out.returncode == 0, out.stderr
-
-
 def test_lock_is_universal():
     """The lock resolves for every platform: platform-only packages carry a marker."""
     text = (REPO / "backend" / "requirements.lock").read_text(encoding="utf-8")

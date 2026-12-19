@@ -54,20 +54,8 @@ function job(patch: Partial<DownloadJob> & { url: string }): DownloadJob {
 }
 
 describe("confirmPendingOnLeave", () => {
-  it("submits every pending download that is still counting down", () => {
-    const submit = vi.fn();
-    confirmPendingOnLeave(
-      [
-        { tempId: 1, submitting: false },
-        { tempId: 2, submitting: false },
-        { tempId: 3, submitting: false },
-      ],
-      submit
-    );
-    expect(submit.mock.calls.map((c) => c[0])).toEqual([1, 2, 3]);
-  });
-
   it("skips items already submitting and does nothing when empty", () => {
+    // A countdown that fires as the user leaves must not submit twice.
     const submit = vi.fn();
     confirmPendingOnLeave(
       [

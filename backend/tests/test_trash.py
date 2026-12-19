@@ -651,30 +651,22 @@ def test_factory_reset_with_media_empties_the_trash(client, init_db, add_video):
     )
 
 
-def test_member_needs_the_delete_right(
+def test_a_member_given_the_delete_right_can_restore_from_the_trash(
     member_client, client, init_db, add_video, member_user
 ):
+    """Which routes need the right is pinned in test_permissions.GATES."""
     video = add_video(write_file=True)
     entry_id = int(
         client.delete(f"/api/videos/{video.id}?delete_file=true").headers[ENTRY_HEADER]
     )
-    for method, path in [
-        ("get", "/api/trash"),
-        ("get", "/api/trash/summary"),
-        ("post", "/api/trash/empty"),
-        ("get", f"/api/trash/{entry_id}/thumbnail"),
-        ("post", f"/api/trash/{entry_id}/restore"),
-        ("delete", f"/api/trash/{entry_id}"),
-    ]:
-        resp = getattr(member_client, method)(path)
-        assert resp.status_code == 403, (method, path)
-    # Nothing happened.
-    assert client.get("/api/trash/summary").json()["count"] == 1
+    assert member_client.post(f"/api/trash/{entry_id}/restore").status_code == 403
+    assert client.get("/api/trash/summary").json()["count"] == 1  # nothing happened
 
     with Session(init_db["engine"]) as session:
         accounts.update_user(session, member_user.id, granted=["delete_videos"])
     assert member_client.get("/api/trash/summary").json()["count"] == 1
     assert member_client.post(f"/api/trash/{entry_id}/restore").status_code == 200
+    assert member_client.get(f"/api/videos/{video.id}").status_code == 200
 
 
 def test_the_purge_worker_runs_the_sweep(init_db, add_video, monkeypatch):

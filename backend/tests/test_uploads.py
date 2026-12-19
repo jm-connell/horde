@@ -81,6 +81,25 @@ def test_stored_fonts_are_capped(client, init_db, monkeypatch):
     assert codes == [200, 200, 400]
 
 
+def test_a_stored_font_is_served_then_gone_once_deleted(client, anon_client, init_db):
+    font = client.post("/api/fonts", files={"file": ("My Font.woff2", _woff2())}).json()
+    assert font["filename"] == "My Font.woff2"
+
+    served = client.get(font["url"])
+    assert served.status_code == 200
+    assert served.content == _woff2()
+    assert served.headers["content-type"] == "font/woff2"
+    assert "immutable" in served.headers["cache-control"]
+    assert anon_client.get(font["url"]).status_code == 401
+
+    assert client.delete(font["url"]).json() == {"ok": True}
+
+    assert client.get(font["url"]).status_code == 404
+    assert client.delete(font["url"]).status_code == 404
+    assert client.get("/api/fonts").json() == {"items": []}
+    assert list(init_db["data"].joinpath("fonts").iterdir()) == []
+
+
 # --- backgrounds -----------------------------------------------------------------------
 
 
@@ -120,6 +139,45 @@ def test_stored_backgrounds_are_capped(client, init_db, monkeypatch):
     second = client.post("/api/backgrounds", files={"file": ("c.png", _png())})
 
     assert (first.status_code, second.status_code) == (200, 400)
+
+
+def test_a_stored_background_is_served_gives_a_palette_and_can_be_deleted(
+    client, anon_client, init_db
+):
+    bg = client.post("/api/backgrounds", files={"file": ("b.png", _png())}).json()
+    assert (bg["mime"], bg["animated"], bg["filename"]) == ("image/png", False, "b.png")
+
+    served = client.get(bg["url"])
+    assert served.status_code == 200
+    assert served.content == _png()
+    assert served.headers["content-type"] == "image/png"
+    assert anon_client.get(bg["url"]).status_code == 401
+
+    # _png() is one flat colour, so that colour is the whole palette.
+    palette = client.post(f"{bg['url']}/palette")
+    assert palette.json() == {"colors": ["#0a78c8"]}
+
+    assert client.delete(bg["url"]).json() == {"ok": True}
+
+    assert client.get(bg["url"]).status_code == 404
+    assert client.post(f"{bg['url']}/palette").status_code == 404
+    assert client.get("/api/backgrounds").json() == {"items": []}
+    assert list(init_db["data"].joinpath("backgrounds").iterdir()) == []
+
+
+def test_a_video_background_is_animated_and_has_no_palette(client, init_db):
+    webm = b"\x1a\x45\xdf\xa3" + b"\x00" * 16
+    bg = client.post("/api/backgrounds", files={"file": ("loop.webm", webm)}).json()
+
+    assert (bg["mime"], bg["animated"]) == ("video/webm", True)
+    assert client.get(bg["url"]).headers["content-type"] == "video/webm"
+    assert client.post(f"{bg['url']}/palette").json() == {"colors": []}
+
+
+@pytest.mark.parametrize("area", ["fonts", "backgrounds"])
+def test_a_file_id_with_two_dots_is_refused(client, area):
+    assert client.get(f"/api/{area}/..x").status_code == 400
+    assert client.delete(f"/api/{area}/..x").status_code == 400
 
 
 # --- thumbnails and covers --------------------------------------------------------------

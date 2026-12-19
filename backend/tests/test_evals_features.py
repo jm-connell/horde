@@ -12,7 +12,7 @@ import pytest
 
 from app.services.ai import help_catalog, help_data
 from evals import __main__ as cli
-from evals import ask, dataset, features, harness, judge, metrics, report, tasks
+from evals import ask, dataset, harness, judge, metrics, report, tasks
 from evals.cassette import Deck
 from evals.dataset import (
     VIDEO,
@@ -1425,11 +1425,6 @@ def test_the_report_puts_the_chat_model_s_jobs_side_by_side(golden, tmp_path):
         assert heading in text
     # One job alone needs no overview.
     assert "side by side" not in report.render(results[:1])
-
-
-def test_the_features_module_is_what_the_registry_runs():
-    assert tasks.TASKS["tags"].run is features.evaluate_tags
-    assert not tasks.TASKS["categories"].gated and not tasks.TASKS["help"].gated
 
 
 def test_the_evals_whose_answers_vary_are_the_ones_run_several_times():

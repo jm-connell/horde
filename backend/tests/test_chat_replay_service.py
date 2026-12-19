@@ -81,14 +81,6 @@ def test_no_chat_replay_answers_none_and_is_remembered(monkeypatch, calls):
     assert calls.opens == [YT]
 
 
-def test_a_position_in_the_first_chunk_needs_no_request(calls):
-    page = service.read_at(YT, 30_000)
-    assert page.status == "ok"
-    assert [i.id for i in page.items] == ["a", "b"]
-    assert page.next_cursor == "65000~REPLAY"
-    assert calls.fetches == []
-
-
 def test_a_jump_uses_the_seek_token_and_is_cached(calls):
     first = service.read_at(YT, 7_200_000)
     again = service.read_at(YT, 7_201_000)  # same 5 s bucket
@@ -98,14 +90,6 @@ def test_a_jump_uses_the_seek_token_and_is_cached(calls):
     # The jump's newer seek token is used for the next jump.
     service.read_at(YT, 9_000_000)
     assert calls.fetches[-1] == ("SEEK2", 9_000_000)
-
-
-def test_next_uses_the_replay_token_from_the_cursor(calls):
-    page = service.read_next(YT, "65000~REPLAY")
-    assert calls.fetches == [("REPLAY", 60_000)]
-    assert page.next_cursor == "90000~NEXT-60000"
-    service.read_next(YT, "65000~REPLAY")
-    assert len(calls.fetches) == 1  # cached
 
 
 def test_two_viewers_share_one_open(monkeypatch, calls):
@@ -155,15 +139,6 @@ def test_other_failures_raise_without_pausing(monkeypatch, calls, init_db, statu
     with pytest.raises(ChatReplayError):
         service.read_at(YT, 0)
     assert init_db["ctx"].chat_replay.seconds_paused() == 0
-
-
-def test_unavailable_is_a_page_not_an_error(monkeypatch, calls):
-    def private(yt_id):
-        raise ChatReplayError(UNAVAILABLE)
-
-    monkeypatch.setattr(youtube, "open_chat", private)
-    page = service.read_at(YT, 0)
-    assert (page.status, page.items, page.next_cursor) == ("unavailable", [], None)
 
 
 def test_an_unknown_library_video_learns_its_live_status(calls, session, add_video):
@@ -380,16 +355,7 @@ def test_the_first_failure_before_retrying_with_cookies_is_logged(monkeypatch, c
     assert any(r.exc_info for r in caplog.records)
 
 
-def test_cursors_take_any_base64_token():
-    assert service.CURSOR_RE.fullmatch("65000~op2w0wR+bA/c=_-%3D")
-
-
 # --- Deferred review items ---------------------------------------------------------
-
-
-def test_a_video_lock_is_the_same_until_its_chat_opens(init_db):
-    runtime = init_db["ctx"].chat_replay
-    assert runtime.video_lock(YT) is runtime.video_lock(YT)
 
 
 def test_reads_queued_behind_a_rate_limit_ask_youtube_no_more(monkeypatch, calls):

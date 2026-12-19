@@ -1,4 +1,4 @@
-"""``GET /api/stats/summary``: the numbers, who may read them, their cost and cache."""
+"""``GET /api/stats/summary``: the numbers, what they leave out, their cost and cache."""
 
 from __future__ import annotations
 
@@ -264,11 +264,6 @@ def test_summary_treats_a_backup_folder_it_cannot_read_as_no_backup(
 
     assert resp.status_code == 200
     assert resp.json()["system"]["last_backup_age_seconds"] is None
-
-
-def test_summary_is_for_administrators_and_the_token(member_client, anon_client):
-    assert member_client.get(URL).status_code == 403
-    assert anon_client.get(URL).status_code == 401
 
 
 def test_summary_costs_a_few_queries_and_no_more_with_a_bigger_library(

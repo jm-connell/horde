@@ -5,8 +5,10 @@ from __future__ import annotations
 import io
 import json
 import re
+import sqlite3
 import time
 import zipfile
+from collections import namedtuple
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -16,8 +18,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, update
 from sqlmodel import Session
 
+from app import main
 from app.models import User, UserSession, VideoStatus, utcnow
-from app.services.backup import restore as restore_svc
 from app.services.backup.archive import write_archive
 from app.services.backup.restore import (
     LAST_RESTORE_FILE,
@@ -27,7 +29,7 @@ from app.services.backup.restore import (
 )
 from app.services.backup.schedule import load_settings
 from app.services.backup.state import DownloadToken, MediaRestoreProgress
-from tests.conftest import CSRF
+from tests.conftest import ADMIN_PASSWORD, CSRF
 
 FIRST_RUN = "/api/backup/first-run/"
 
@@ -88,14 +90,20 @@ def test_member_gets_403_on_every_backup_route(app, member_client):
 
 
 def test_estimate_gives_each_mode(client, add_video):
-    add_video(file_size=1000)
+    add_video(file_size=1000)  # from YouTube: it can be downloaded again
+    add_video(file_path="imports/a.mp4", file_size=500)  # an import: it cannot
 
     body = client.get("/api/backup/estimate").json()
 
     assert set(body) == {"none", "unrecoverable", "all"}
-    assert body["all"]["videos"] == 1
-    assert body["all"]["bytes"] >= body["none"]["bytes"] + 1000
-    assert body["none"]["videos"] == 0
+    assert [body[mode]["videos"] for mode in ("none", "unrecoverable", "all")] == [
+        0,
+        1,
+        2,
+    ]
+    assert body["unrecoverable"]["bytes"] == body["none"]["bytes"] + 500
+    assert body["all"]["bytes"] == body["none"]["bytes"] + 1500
+    assert body["none"]["bytes"] > 0
 
 
 def test_download_token_then_download_streams_a_zip(client, add_video):
@@ -299,9 +307,12 @@ def test_status_reports_a_running_backup_and_the_media_copy(client, init_db):
     assert body["last"] is None
 
 
-def test_restore_flow_through_the_api(client, init_db, add_video, tmp_path, restarts):
+def test_restore_flow_through_the_api(
+    client, init_db, add_video, session, tmp_path, restarts, monkeypatch
+):
     add_video(title="Kept")
     archive = _backup(init_db, tmp_path / "b.zip")
+    add_video(title="Made after the backup")
 
     resp = _upload(client, archive)
 
@@ -320,6 +331,28 @@ def test_restore_flow_through_the_api(client, init_db, add_video, tmp_path, rest
     pending = init_db["data"] / RESTORE_DIR / PENDING_FILE
     assert pending.is_file()
     assert json.loads(pending.read_text())["requested_by"] == "admin"
+
+    # The restart: a new process, so nothing holds horde.db open.
+    monkeypatch.setattr("app.services.ytdlp_common.ensure_plugins_loaded", lambda: None)
+    session.close()
+    init_db["engine"].dispose()
+    with TestClient(main.app):
+        pass
+
+    # Everyone signs in again, with the password from the backup.
+    assert client.get("/api/backup/restore/last").status_code == 401
+    login = client.post(
+        "/api/auth/login", json={"username": "admin", "password": ADMIN_PASSWORD}
+    )
+    assert login.status_code == 200, login.text
+    titles = [v["title"] for v in client.get("/api/videos").json()["items"]]
+    assert titles == ["Kept"]
+    last = client.get("/api/backup/restore/last").json()
+    assert last["error"] is None
+    assert last["counts"]["videos"] == 1
+    assert last["answered"] is False
+    assert not pending.exists()
+    assert list(staging.iterdir()) == []  # the upload is no longer needed
 
 
 def test_start_with_an_unknown_id_is_404(client, restarts):
@@ -353,9 +386,24 @@ def test_scan_and_prepare_from_a_folder(client, init_db, tmp_path):
     assert missing.json()["code"] == "backup_invalid"
 
 
-def test_wrong_passphrase_and_too_new_map_to_their_codes(
-    client, init_db, tmp_path, monkeypatch
-):
+def _from_a_newer_horde(archive: Path, tmp_path: Path) -> Path:
+    """A copy of ``archive`` whose database is at a revision this Horde lacks."""
+    db = tmp_path / "future.db"
+    with zipfile.ZipFile(archive) as zf:
+        db.write_bytes(zf.read("horde.db"))
+    conn = sqlite3.connect(db)
+    with conn:
+        conn.execute("UPDATE alembic_version SET version_num = '9999_future'")
+    conn.close()
+    future = tmp_path / "future.zip"
+    with zipfile.ZipFile(archive) as old, zipfile.ZipFile(future, "w") as new:
+        for info in old.infolist():
+            data = db.read_bytes() if info.filename == "horde.db" else old.read(info)
+            new.writestr(info, data)
+    return future
+
+
+def test_wrong_passphrase_and_too_new_map_to_their_codes(client, init_db, tmp_path):
     locked = _backup(init_db, tmp_path / "locked.zip", passphrase="right one")
     junk = tmp_path / "junk.zip"
     junk.write_bytes(b"hello")
@@ -371,16 +419,32 @@ def test_wrong_passphrase_and_too_new_map_to_their_codes(
     assert invalid.status_code == 400
     assert invalid.json()["code"] == "backup_invalid"
 
-    def too_new(*_a, **_k):
-        raise restore_svc.BackupTooNew("9999_future")
-
-    monkeypatch.setattr("app.api.backup.prepare", too_new)
-    future = _upload(client, _backup(init_db, tmp_path / "b.zip"))
+    future = _upload(
+        client, _from_a_newer_horde(_backup(init_db, tmp_path / "b.zip"), tmp_path)
+    )
     assert future.status_code == 409
     assert future.json()["code"] == "backup_too_new"
     assert future.json()["extra"]["revision"] == "9999_future"
     staging = init_db["downloads"] / ".horde-staging" / "restore"
     assert list(staging.iterdir()) == []  # failed uploads are not kept
+    assert not list((init_db["data"] / RESTORE_DIR).glob("staged-*"))
+
+
+def test_an_upload_the_disk_has_no_room_for_is_refused(
+    client, init_db, tmp_path, monkeypatch
+):
+    archive = _backup(init_db, tmp_path / "b.zip")
+    usage = namedtuple("usage", "total used free")
+    monkeypatch.setattr(
+        "app.services.uploads.shutil.disk_usage", lambda _p: usage(10, 10, 0)
+    )
+
+    resp = _upload(client, archive)
+
+    assert resp.status_code == 507, resp.text
+    assert resp.json()["code"] == "not_enough_space"
+    staging = init_db["downloads"] / ".horde-staging" / "restore"
+    assert not staging.exists() or list(staging.iterdir()) == []
 
 
 def test_an_upload_over_the_limit_is_refused(client, init_db, tmp_path, monkeypatch):

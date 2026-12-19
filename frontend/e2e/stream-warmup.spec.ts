@@ -173,12 +173,24 @@ test("a click during a hover's lookup asks again at full priority", async ({
   expect(counts.metaBackground[A.url]).toBe(1);
 });
 
-test("a live card warms its details but not a manifest", async ({ page }) => {
+test("a live card warms its details and live session but not a manifest", async ({
+  page,
+}) => {
   const counts = await stubChannel(page);
+  let liveMaster = 0;
+  await page.route(`**/api/live/${L.id}/master.m3u8`, (route) => {
+    liveMaster += 1;
+    return route.fulfill({
+      contentType: "application/vnd.apple.mpegurl",
+      body: "#EXTM3U\n",
+    });
+  });
   await page.goto("/?channel=Kiln");
 
   await feedCard(page, L.title).hover();
   await expect.poll(() => counts.meta[L.url] ?? 0).toBe(1);
+  // The server opens the broadcast's session so the click plays at once.
+  await expect.poll(() => liveMaster).toBe(1);
   await page.waitForTimeout(300);
   expect(counts.manifest[L.url] ?? 0).toBe(0);
 });

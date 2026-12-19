@@ -1,5 +1,10 @@
 """Channel autodownload policy, candidate selection, and HTTP."""
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from sqlmodel import select
 
@@ -14,7 +19,7 @@ from app.models import (
     JobStatus,
 )
 from app.services import channel_autodownload as ad
-from app.services import channel_catalog
+from app.services import channel_catalog, ytdlp_extract
 from app.services.channel_catalog.query import catalog_feed_page
 from app.services.ytdlp_extract import (
     _map_flat_video_entry,
@@ -341,6 +346,19 @@ def test_autodownload_api_get_default_and_put(client, session, monkeypatch):
     assert off.json()["enabled"] is False
     assert off.json()["previous_count"] == 7
 
+    # A count or quality outside what Horde offers is brought back inside it.
+    for sent, kept in ((9999, 500), (0, 1)):
+        odd = client.put(
+            "/api/channels/autodownload",
+            json={
+                "url": LTT,
+                "previous_mode": "count",
+                "previous_count": sent,
+                "quality_preset": "nope",
+            },
+        ).json()
+        assert (odd["previous_count"], odd["quality_preset"]) == (kept, "1080p")
+
 
 def test_autodownload_api_rejects_non_youtube(client):
     bad = client.get(
@@ -390,13 +408,136 @@ def test_create_download_drops_short_watch_url_after_metadata(
         assert session.get(DownloadJob, job_id) is None
 
 
-def test_normalize_helpers():
-    assert ad.normalize_previous_count(0) == 1
-    assert ad.normalize_previous_count(9999) == 500
-    assert ad.normalize_quality_preset("nope") == "1080p"
-    assert ad.normalize_quality_preset("2160p") == "2160p"
-    assert ad.normalize_previous_mode("ALL") == "all"
-    assert ad.normalize_previous_mode("weird") == "none"
+# --- New uploads are found and queued -------------------------------------------
+
+
+@pytest.fixture
+def uploads(monkeypatch):
+    """The ids of the channel's uploads as YouTube lists them, newest first.
+
+    Saving the settings applies them at once (not in a thread), and nothing is
+    really downloaded.
+    """
+    ids: list[str] = []
+
+    def fake_feed(channel_url, offset=0, limit=30, *, tab="videos"):
+        entries = [
+            {
+                "id": yt_id,
+                "url": f"https://www.youtube.com/watch?v={yt_id}",
+                "title": f"Talk {yt_id}",
+                "duration": 600,
+                "live_status": "not_live",
+            }
+            for yt_id in ids
+        ]
+        return {
+            "channel": "Linus Tech Tips",
+            "channel_url": channel_url,
+            "entries": entries[offset : offset + limit],
+            "has_more": False,
+            "playlist_count": None,
+        }
+
+    monkeypatch.setattr(ytdlp_extract, "fetch_channel_feed", fake_feed)
+    monkeypatch.setattr(ad, "schedule_apply_saved_policy", ad.apply_saved_policy)
+    monkeypatch.setattr(
+        "app.services.downloads.jobs.enqueue_download", lambda job_id: None
+    )
+    return ids
+
+
+def _turn_on(client, **fields) -> None:
+    resp = client.put(
+        "/api/channels/autodownload",
+        json={"url": LTT, "channel": "Linus Tech Tips", "enabled": True, **fields},
+    )
+    assert resp.status_code == 200, resp.text
+
+
+def _queued(client) -> list[tuple[str, str]]:
+    """The download jobs: (video id, quality), oldest first."""
+    jobs = sorted(client.get("/api/downloads").json(), key=lambda j: j["id"])
+    return [(j["url"][-11:], j["quality_preset"]) for j in jobs]
+
+
+def test_a_new_upload_is_queued_by_the_next_poll(client, session, uploads):
+    uploads[:] = ["oldupload01", "oldupload02"]
+    _turn_on(client, previous_mode="none", quality_preset="720p")
+    # Turning it on fetches nothing that was there already.
+    assert _queued(client) == []
+
+    uploads.insert(0, "newupload01")
+    ad.poll_enabled_channels()
+
+    assert _queued(client) == [("newupload01", "720p")]
+    job = session.exec(select(DownloadJob)).one()
+    assert job.origin == "channel_autodownload"
+    assert (job.title, job.channel) == ("Talk newupload01", "Linus Tech Tips")
+    # It is on the channel's video list too, first.
+    page = catalog_feed_page(session, LTT)
+    assert [e["id"] for e in page["entries"]][0] == "newupload01"
+
+    # The same upload is not queued twice.
+    ad.poll_enabled_channels()
+    assert _queued(client) == [("newupload01", "720p")]
+
+
+def test_turning_it_on_queues_the_latest_videos_asked_for(client, uploads):
+    uploads[:] = ["upload00001", "upload00002", "upload00003"]
+
+    _turn_on(client, previous_mode="count", previous_count=2)
+
+    assert sorted(_queued(client)) == [
+        ("upload00001", "1080p"),
+        ("upload00002", "1080p"),
+    ]
+
+
+def test_a_channel_turned_off_is_not_polled(client, session, uploads):
+    uploads[:] = ["oldupload01"]
+    _turn_on(client, previous_mode="none")
+    client.put("/api/channels/autodownload", json={"url": LTT, "enabled": False})
+
+    uploads.insert(0, "newupload01")
+    ad.poll_enabled_channels()
+
+    assert _queued(client) == []
+    # YouTube was not asked about it at all: its video list is as it was.
+    page = catalog_feed_page(session, LTT)
+    assert [e["id"] for e in page["entries"]] == ["oldupload01"]
+
+
+def test_one_channel_that_cannot_be_read_does_not_stop_the_poll(
+    client, uploads, monkeypatch
+):
+    uploads[:] = ["oldupload01"]
+    # Saved first, so it is the first one the poll asks about.
+    client.put(
+        "/api/channels/autodownload",
+        json={
+            "url": "https://www.youtube.com/@broken",
+            "enabled": True,
+            "previous_mode": "none",
+        },
+    )
+    _turn_on(client, previous_mode="none")
+    working = ytdlp_extract.fetch_channel_feed
+    asked: list[str] = []
+
+    def flaky(channel_url, *args, **kwargs):
+        asked.append(channel_url)
+        if "broken" in channel_url:
+            raise RuntimeError("Sign in to confirm you're not a bot")
+        return working(channel_url, *args, **kwargs)
+
+    monkeypatch.setattr(ytdlp_extract, "fetch_channel_feed", flaky)
+    uploads.insert(0, "newupload01")
+    ad.poll_enabled_channels()
+
+    # The broken channel came first, so the working one was polled after it.
+    assert "broken" in asked[0]
+    assert [yt_id for yt_id, _ in _queued(client)] == ["newupload01"]
 
 
 # --- A deleted video is not downloaded again ---------------------------------
@@ -525,3 +666,19 @@ def test_a_deleted_skip_does_not_hide_a_members_only_one(session):
     )
     # The members-only finding wins: the video must leave the feed.
     assert channel_catalog.skipped_yt_ids(session, catalog.id) == {GONE}
+
+
+def test_the_autodownload_module_imports_on_its_own():
+    # It and channel_catalog.index import each other. A fresh interpreter sees
+    # a cycle that a full run hides (an earlier test has imported app.main).
+    backend = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        [sys.executable, "-c", "import app.services.channel_autodownload"],
+        cwd=backend,
+        env={**os.environ, "PYTHONPATH": str(backend)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

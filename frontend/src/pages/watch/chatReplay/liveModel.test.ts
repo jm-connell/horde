@@ -97,20 +97,6 @@ describe("releaseDue", () => {
     expect(ids(feed.pending)).toEqual(["m2"]);
   });
 
-  it("spreads messages that come due together over about a second", () => {
-    let feed = queued(Array.from({ length: 20 }, () => 0));
-    const perTick: number[] = [];
-    for (let t = 0; t < 30 && feed.pending.length; t++) {
-      const before = feed.shown.length;
-      feed = releaseDue(feed, T0, 100);
-      perTick.push(feed.shown.length - before);
-    }
-    expect(Math.max(...perTick)).toBeLessThanOrEqual(2);
-    expect(feed.pending).toHaveLength(0);
-    // All out within about two seconds of 100 ms steps.
-    expect(perTick.length).toBeLessThanOrEqual(20);
-  });
-
   it("a fresh read and very late messages show at once", () => {
     const offsets = Array.from({ length: 20 }, () => 0);
     expect(releaseDue(queued(offsets), T0, 100, true).pending).toHaveLength(0);

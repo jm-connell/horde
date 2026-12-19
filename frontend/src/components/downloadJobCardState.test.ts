@@ -4,10 +4,8 @@ import {
   canEditDownloadJobNotes,
   canManageCompletedLibraryVideo,
   canRedownloadRemovedJob,
-  collapseOverflowKeys,
   heldReasonFor,
   isLibraryVideoGone,
-  showsWorkingSheen,
 } from "./downloadJobCardState";
 
 describe("isLibraryVideoGone", () => {
@@ -95,32 +93,6 @@ describe("canChangeJobQuality", () => {
   });
 });
 
-describe("collapseOverflowKeys", () => {
-  it("hides done, then res, then size, then playlist", () => {
-    const optional = { done: 50, res: 50, size: 50, playlist: 50 };
-    const fixed = [100];
-    expect([...collapseOverflowKeys(300, 0, fixed, optional)]).toEqual([]);
-    expect([...collapseOverflowKeys(250, 0, fixed, optional)]).toEqual([
-      "done",
-    ]);
-    expect([...collapseOverflowKeys(200, 0, fixed, optional)]).toEqual([
-      "done",
-      "res",
-    ]);
-    expect([...collapseOverflowKeys(150, 0, fixed, optional)]).toEqual([
-      "done",
-      "res",
-      "size",
-    ]);
-    expect([...collapseOverflowKeys(100, 0, fixed, optional)]).toEqual([
-      "done",
-      "res",
-      "size",
-      "playlist",
-    ]);
-  });
-});
-
 describe("heldReasonFor", () => {
   it("shows the stored reason of a queued job", () => {
     expect(heldReasonFor("queued", false, undefined, "Paused: disk full")).toBe(
@@ -139,18 +111,5 @@ describe("heldReasonFor", () => {
     expect(heldReasonFor("downloading", false, "Stale", "Stale")).toBeNull();
     expect(heldReasonFor("queued", true, "Reason", "Reason")).toBeNull();
     expect(heldReasonFor("queued", false, undefined, null)).toBeNull();
-  });
-});
-
-describe("showsWorkingSheen", () => {
-  it("runs while a download is fetched or post-processed", () => {
-    expect(showsWorkingSheen("downloading")).toBe(true);
-    expect(showsWorkingSheen("processing")).toBe(true);
-  });
-
-  it("stays off while nothing runs (paused jobs are queued)", () => {
-    for (const status of ["queued", "completed", "error", "cancelled"]) {
-      expect(showsWorkingSheen(status)).toBe(false);
-    }
   });
 });

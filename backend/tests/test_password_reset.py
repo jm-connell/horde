@@ -133,6 +133,31 @@ def test_repeated_wrong_codes_are_throttled(anon_client, ask):
     assert limited.json()["code"] == "rate_limited"
 
 
+def test_a_name_that_is_no_account_is_answered_like_a_wrong_code(anon_client, ask):
+    """The reset form must not tell which usernames exist."""
+    assert ask("member") is not None
+    wrong = _reset(anon_client, "member", "AAAAA-AAAAA")
+    ghost = _reset(anon_client, "ghost", "AAAAA-AAAAA")
+    assert (ghost.status_code, ghost.json()) == (wrong.status_code, wrong.json())
+    assert ghost.json()["code"] == "invalid_reset_code"
+
+    weak = _reset(anon_client, "member", "AAAAA-AAAAA", "")
+    weak_ghost = _reset(anon_client, "ghost", "AAAAA-AAAAA", "")
+    assert (weak_ghost.status_code, weak_ghost.json()) == (
+        weak.status_code,
+        weak.json(),
+    )
+    assert weak_ghost.json()["code"] == "weak_password"
+
+
+def test_guesses_for_a_name_that_is_no_account_are_throttled_too(anon_client):
+    statuses = [
+        _reset(anon_client, "ghost", f"WRONG-{i:05d}").status_code for i in range(12)
+    ]
+    assert statuses[0] == 400
+    assert statuses[-1] == 429
+
+
 def test_refused_when_sign_in_is_disabled(app, anon_client):
     from app.services.auth.runtime import AuthConfig
 
@@ -157,6 +182,14 @@ def _clocked():
     return now, ResetCodes(clock=lambda: now[0])
 
 
+def test_codes_are_bound_to_the_account_and_its_password():
+    _, codes = _clocked()
+    code = codes.issue("jon", BOUND)
+    assert code is not None
+    assert not codes.redeem("jon", code, account_binding(1, "hash-b"))
+    assert not codes.redeem("jon", code, account_binding(2, "hash-a"))
+
+
 def test_a_code_works_exactly_once():
     _, codes = _clocked()
     code = codes.issue("jon", BOUND)
@@ -164,14 +197,6 @@ def test_a_code_works_exactly_once():
     # Two requests racing with the same code: only one gets in.
     assert codes.redeem("jon", code, BOUND)
     assert not codes.redeem("jon", code, BOUND)
-
-
-def test_codes_are_bound_to_the_account_and_its_password():
-    _, codes = _clocked()
-    code = codes.issue("jon", BOUND)
-    assert code is not None
-    assert not codes.redeem("jon", code, account_binding(1, "hash-b"))
-    assert not codes.redeem("jon", code, account_binding(2, "hash-a"))
 
 
 def test_asking_again_keeps_the_previous_codes_valid():

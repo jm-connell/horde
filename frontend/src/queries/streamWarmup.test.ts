@@ -81,6 +81,9 @@ describe("StreamWarmer", () => {
   });
 
   it("leaving before the dwell ends cancels it", async () => {
+    // A card the pointer only crosses is not warmed: its lookup would hold
+    // the server's one-at-a-time YouTube gate while the card actually
+    // clicked waits behind it.
     const h = harness();
     h.warmer.rest("A");
     await vi.advanceTimersByTimeAsync(100);
@@ -108,17 +111,6 @@ describe("StreamWarmer", () => {
     h.warmer.rest("B");
     await vi.advanceTimersByTimeAsync(WARM_DWELL_MS);
     expect(h.metaCalls()).toEqual(["B"]);
-  });
-
-  it("a card the pointer only crosses is not warmed", async () => {
-    // Its lookup would hold the server's one-at-a-time YouTube gate while
-    // the card actually clicked waits behind it.
-    const h = harness();
-    h.warmer.rest("A");
-    await vi.advanceTimersByTimeAsync(250);
-    h.warmer.leave();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(h.metaCalls()).toEqual([]);
   });
 
   it("a rest asks for a background lookup, a press for a full-priority one", async () => {

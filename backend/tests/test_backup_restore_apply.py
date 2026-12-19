@@ -510,26 +510,6 @@ def test_the_finished_dialog_is_answered_once(init_db, tmp_path, install_b):
     assert report is not None and report.answered is True
 
 
-def test_lifespan_applies_a_pending_restore_before_init_db(init_db, monkeypatch):
-    from app import main
-
-    calls: list[str] = []
-    real_init = main.init_db
-    monkeypatch.setattr(main, "apply_pending", lambda _paths: calls.append("apply"))
-    monkeypatch.setattr(
-        main, "init_db", lambda engine: (calls.append("init_db"), real_init(engine))
-    )
-    monkeypatch.setattr(
-        main, "finish_pending", lambda _engine, _paths: calls.append("finish")
-    )
-    monkeypatch.setattr("app.services.ytdlp_common.ensure_plugins_loaded", lambda: None)
-
-    with TestClient(main.app):
-        pass
-
-    assert calls == ["apply", "init_db", "finish"]
-
-
 def test_a_restored_database_that_will_not_open_is_undone(init_db, tmp_path, install_b):
     original_db = (install_b.paths.data / "horde.db").read_bytes()
     _stage(_backup_of_a(init_db, tmp_path), install_b)

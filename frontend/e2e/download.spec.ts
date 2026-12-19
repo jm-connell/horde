@@ -263,3 +263,113 @@ test("a download from a new channel offers to subscribe", async ({ page }) => {
   await expect(page.getByText("Subscribed to Kiln Prompt")).toBeVisible();
   await expect(tag).toBeHidden();
 });
+
+type Job = {
+  id: number;
+  url: string;
+  status: string;
+  title: string | null;
+  title_override: string | null;
+};
+
+test("a queued download can be renamed, cancelled and cleared; a failed one retried", async ({
+  page,
+  request,
+}) => {
+  const jobs = async () =>
+    (await (await request.get("/api/downloads")).json()) as Job[];
+  const card = (title: string) =>
+    page.locator(".ui-panel").filter({ hasText: title }).last();
+
+  await page.goto("/download");
+  await page
+    .getByPlaceholder("Video or playlist URL (YouTube, etc.)")
+    .fill("https://example.invalid/watch?v=e2eclip");
+  await expect(page.getByPlaceholder("Auto-detected").first()).toHaveValue(
+    "E2E preview clip"
+  );
+  await page.getByRole("button", { name: /^Download( \(|$)/ }).click();
+
+  // The new job is on the server and on the page, waiting its turn. The e2e
+  // server never runs yt-dlp, so its title stays unknown ("Working…").
+  await expect
+    .poll(async () => (await jobs()).filter((j) => j.url.includes("e2eclip")))
+    .toHaveLength(1);
+  const fresh = card("Working…");
+  await expect(fresh.getByText("Queued", { exact: true })).toBeVisible();
+
+  // Renaming a waiting job is saved on the job, not just on the card.
+  await fresh.getByRole("button", { name: "Edit title" }).click();
+  await page.getByPlaceholder("Title").fill("My renamed clip");
+  await page.getByPlaceholder("Title").press("Enter");
+  await expect
+    .poll(
+      async () =>
+        (await jobs()).find((j) => j.url.includes("e2eclip"))?.title_override
+    )
+    .toBe("My renamed clip");
+  await page.reload();
+  const renamed = card("My renamed clip");
+  await expect(renamed).toBeVisible();
+
+  // Cancelling asks first, then stops the job.
+  await renamed.getByRole("button", { name: "Cancel download" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel download" })
+    .click();
+  await expect
+    .poll(
+      async () => (await jobs()).find((j) => j.url.includes("e2eclip"))?.status
+    )
+    .toBe("cancelled");
+
+  // The seeded bot-check failure is put back in the queue and moves up to
+  // the active downloads.
+  const failed = card("Failed extract");
+  await failed.getByRole("button", { name: "Retry" }).click();
+  await expect
+    .poll(
+      async () =>
+        (await jobs()).find((j) => j.title === "Failed extract")?.status
+    )
+    .toBe("queued");
+  await expect(
+    page.getByRole("button", { name: "Active downloads 2" })
+  ).toBeVisible();
+  await expect(failed.getByRole("button", { name: "Retry" })).toHaveCount(0);
+
+  // Clear all drops what is finished or cancelled and keeps what still runs.
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(page.getByText("Finished kiln tour")).toBeHidden();
+  await expect(page.getByText("My renamed clip")).toBeHidden();
+  await expect(page.getByText("Queued night drive")).toBeVisible();
+  await expect(page.getByText("Failed extract")).toBeVisible();
+  expect((await jobs()).map((j) => j.status).sort()).toEqual([
+    "queued",
+    "queued",
+  ]);
+});
+
+test("saving a library video to the device downloads its file", async ({
+  page,
+}) => {
+  const { items } = await (await page.request.get("/api/videos")).json();
+  const kiln = items.find((v: { title: string }) => v.title === "Kiln fire");
+  await page.goto(`/watch/${kiln.id}`);
+  await expect(
+    page.getByRole("heading", { name: "Kiln fire", level: 1 })
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "More actions" }).click();
+  const saving = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Save file to device" }).click();
+  const download = await saving;
+  expect(new URL(download.url()).pathname).toBe(`/api/videos/${kiln.id}/file`);
+  expect(download.suggestedFilename()).toMatch(/\.mp4$/);
+
+  const file = await page.request.get(download.url());
+  expect(file.status()).toBe(200);
+  expect(file.headers()["content-disposition"]).toMatch(/^attachment/);
+  expect((await file.body()).length).toBeGreaterThan(100);
+});

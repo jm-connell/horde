@@ -23,7 +23,6 @@ from ...models import (
     utcnow,
 )
 from .. import activity, app_settings
-from ..channel_autodownload import after_catalog_update, is_active_live_status
 from ..feed_meta_cache import parse_upload_date, published_meta_from_entry
 from ..ytdlp_common import (
     ERROR_KIND_MEMBERS,
@@ -217,6 +216,9 @@ def sync_feed_head(
     Used to keep the feed snappy (serve catalog first) while catching new uploads
     and refreshing metadata in the background.
     """
+    # Imported here: channel_autodownload imports this module.
+    from ..channel_autodownload import is_active_live_status
+
     url = _normalize_channel_url(channel_url)
     data = _fetch_flat_page(url, offset=0, limit=limit)
     entries = [e for e in (data.get("entries") or []) if e.get("id") and e.get("url")]
@@ -539,6 +541,8 @@ def _note_catalog_warning(catalog_id: int, message: str) -> None:
 
 
 def index_catalog(catalog_id: int) -> None:
+    from ..channel_autodownload import after_catalog_update
+
     with Session(get_engine()) as session:
         catalog = session.get(ChannelCatalog, catalog_id)
         if catalog is None:

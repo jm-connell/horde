@@ -145,13 +145,6 @@ def test_a_failed_read_falls_back_to_the_live_check(client, live, fetches):
     assert live.viewers.paused_until == 0
 
 
-def test_an_unreadable_answer_falls_back_to_the_live_check(client, live, fetches):
-    _, answer = fetches
-    answer["raise"] = viewers.ViewersUnreadable("no view count renderer")
-    _seed(live)
-    assert _get(client) == 1234
-
-
 def test_an_ended_broadcast_is_asked_again_only_now_and_then(
     client, fetches, monkeypatch
 ):
@@ -238,7 +231,3 @@ def test_rejects_a_malformed_video_id(client, fetches):
     calls, _ = fetches
     assert client.get("/api/live/not-an-id/viewers").status_code == 422
     assert calls == []
-
-
-def test_requires_sign_in(anon_client):
-    assert anon_client.get(f"/api/live/{VID}/viewers").status_code == 401

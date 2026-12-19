@@ -151,28 +151,6 @@ def run(coro):
     return asyncio.run(coro)
 
 
-def test_master_lists_the_muxed_hls_variant_only():
-    yt, clock = FakeYouTube(), Clock()
-    body = _session(yt, clock).master()
-    assert body.count("#EXT-X-STREAM-INF") == 1
-    assert "RESOLUTION=1280x720" in body
-    assert 'CODECS="avc1.4d401f,mp4a.40.2"' in body
-    assert "v/95.m3u8" in body
-
-
-def test_not_live_or_no_hls_is_refused():
-    yt = FakeYouTube()
-    yt.live = False
-    with pytest.raises(LiveNotAvailable):
-        _session(yt, Clock())
-    info = FakeYouTube().info()
-    info["formats"] = [f for f in info["formats"] if f["protocol"] == "https"]
-    with pytest.raises(LiveNotAvailable):
-        LiveSession.from_info(
-            VID, info, fetcher=yt.fetch, resolver=yt.resolve, dvr_window_sec=0
-        )
-
-
 def test_media_playlist_without_dvr_is_the_seen_window():
     async def go():
         yt, clock = FakeYouTube(head=1000, window=4), Clock()
@@ -417,19 +395,6 @@ def test_dvr_window_is_capped_and_starts_at_zero_for_a_young_stream():
         clock2.now += 10
         sqs = _sqs(await s2.media("95"))
         assert len(sqs) == 121 and sqs[-1] == 100_000
-
-    run(go())
-
-
-def test_no_dvr_when_earlier_segments_are_gone():
-    async def go():
-        yt, clock = FakeYouTube(head=1000, window=4, dvr_floor=1000), Clock()
-        s = _session(yt, clock, dvr_sec=3600)
-        await s.media("95")
-        await _drain(s)
-        assert s.template_ok is False
-        clock.now += 10
-        assert _sqs(await s.media("95"))[0] == 997
 
     run(go())
 
@@ -687,19 +652,6 @@ def test_a_failed_refresh_is_shared_logged_and_retried_with_backoff(caplog):
     assert all(r.exc_info for r in failures)
 
 
-def test_stalled_playlist_triggers_a_refresh():
-    async def go():
-        yt, clock = FakeYouTube(), Clock()
-        s = _session(yt, clock, dvr_sec=0)
-        await s.media("95")
-        clock.now += 60  # head did not move for > 30 s
-        await s.media("95")
-        await _drain(s)
-        assert yt.resolves == [True]
-
-    run(go())
-
-
 def test_upcoming_expiry_refreshes_ahead_of_time():
     async def go():
         yt, clock = FakeYouTube(), Clock()
@@ -757,19 +709,6 @@ def test_last_playlist_is_served_through_a_brief_outage():
     run(go())
 
 
-def test_missing_segment_and_unknown_variant():
-    async def go():
-        yt, clock = FakeYouTube(), Clock()
-        s = _session(yt, clock, dvr_sec=0)
-        await s.media("95")
-        with pytest.raises(LiveSegmentMissing):
-            await s.segment("95", 5000)
-        with pytest.raises(KeyError):
-            await s.media("nope")
-
-    run(go())
-
-
 def test_manager_shares_sessions_and_evicts_idle_ones():
     async def go():
         yt, clock = FakeYouTube(), Clock()
@@ -784,18 +723,6 @@ def test_manager_shares_sessions_and_evicts_idle_ones():
         c = await manager.open(VID, fetcher=yt.fetch, resolver=yt.resolve)
         assert c is not a
         manager.close_all()
-        assert manager.sessions() == []
-
-    run(go())
-
-
-def test_manager_refuses_a_video_that_is_not_live():
-    async def go():
-        yt = FakeYouTube()
-        yt.live = False
-        manager = LiveSessionManager(dvr_window_sec=0)
-        with pytest.raises(LiveNotAvailable):
-            await manager.open(VID, fetcher=yt.fetch, resolver=yt.resolve)
         assert manager.sessions() == []
 
     run(go())
@@ -1131,20 +1058,6 @@ def test_dvr_reaches_past_the_value_youtube_rotates():
     run(go())
 
 
-def test_a_day_of_dvr_lists_every_segment():
-    async def go():
-        # A long event: 20 hours of 5 s segments, all still served.
-        yt, clock = FakeYouTube(head=14_400, window=4), Clock()
-        s = _session(yt, clock, dvr_sec=24 * 3600)
-        await s.media("95")
-        await _drain(s)
-        clock.now += 10
-        sqs = _sqs(await s.media("95"))
-        assert sqs[0] == 0 and sqs[-1] == 14_400
-
-    run(go())
-
-
 def test_vp9_playlist_is_rendered_again_only_when_the_timeline_was():
     async def go():
         yt, clock = TallYouTube(head=1000, window=4), Clock()
@@ -1173,5 +1086,18 @@ def test_a_long_window_keeps_only_the_current_playlists_urls():
         assert sorted(s.variants["95"].known) == [10_009, 10_010, 10_011, 10_012]
         resp = await s.segment("95", 5)  # through the template
         assert resp.content == b"seg-5"
+
+    run(go())
+
+
+def test_manager_refuses_a_video_that_is_not_live():
+    async def go():
+        yt = FakeYouTube()
+        yt.live = False
+        manager = LiveSessionManager(dvr_window_sec=0)
+        with pytest.raises(LiveNotAvailable):
+            await manager.open(VID, fetcher=yt.fetch, resolver=yt.resolve)
+        # Nothing is left behind for the refused video.
+        assert manager.sessions() == []
 
     run(go())

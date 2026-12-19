@@ -38,22 +38,6 @@ def test_settings_get_defaults_and_patch_roundtrip(client):
     assert again["ai"]["enabled"] is False
 
 
-def test_settings_direct_youtube_search_roundtrip(client):
-    patched = client.patch("/api/settings", json={"direct_youtube_search": False})
-    assert patched.status_code == 200
-    assert patched.json()["direct_youtube_search"] is False
-    again = client.get("/api/settings").json()
-    assert again["direct_youtube_search"] is False
-
-
-def test_settings_youtube_video_search_roundtrip(client):
-    patched = client.patch("/api/settings", json={"youtube_video_search": False})
-    assert patched.status_code == 200
-    assert patched.json()["youtube_video_search"] is False
-    again = client.get("/api/settings").json()
-    assert again["youtube_video_search"] is False
-
-
 def test_settings_masks_the_api_key(client):
     patched = client.patch(
         "/api/settings",

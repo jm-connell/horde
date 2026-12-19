@@ -349,13 +349,14 @@ def test_days_follow_the_viewers_time_zone(session, seeded, admin_user):
     assert stats.hours is not None and stats.hours[2][3] == 900  # Wednesday 03:00
 
 
-def test_a_new_user_gets_empty_stats(session, add_video, member_user):
-    stats = _stats(session, member_user, "30d")
-    assert stats.totals.watch_seconds == 0
-    assert stats.totals.current_streak_days == 0
-    assert stats.best_day is None
-    assert stats.hours is None
-    assert len(stats.days) == 30
+def test_a_new_user_gets_empty_stats(member_client, add_video):
+    add_video()
+    stats = member_client.get("/api/history/stats", params={"range": "30d"}).json()
+    assert stats["totals"]["watch_seconds"] == 0
+    assert stats["totals"]["current_streak_days"] == 0
+    assert stats["best_day"] is None
+    assert stats["hours"] is None
+    assert len(stats["days"]) == 30
 
 
 def test_the_endpoint_validates_range_and_time_zone(client):

@@ -14,11 +14,9 @@ from app.services.ytdlp_common import (
     MembersOnlyError,
     classify_ytdlp_error,
     describe_extract_target,
-    get_last_extract_failure,
     http_detail_for_error,
     is_members_only_entry,
     is_members_only_message,
-    record_extract_failure,
     youtube_extractor_args,
 )
 
@@ -76,30 +74,6 @@ def test_classify_cookies_explains_anonymous_and_names_target(monkeypatch):
     assert "On:" in msg
 
 
-def test_record_extract_failure_stores_target():
-    record_extract_failure(
-        ERROR_KIND_COOKIES,
-        "gated",
-        url="https://www.youtube.com/@LinusTechTips",
-    )
-    last = get_last_extract_failure()
-    assert last is not None
-    assert last["target"] == "@LinusTechTips"
-    assert last["kind"] == ERROR_KIND_COOKIES
-    assert last["url"] == "https://www.youtube.com/@LinusTechTips"
-
-    record_extract_failure(
-        ERROR_KIND_COOKIES,
-        "gated",
-        url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        title="Secret Video",
-        channel="Some Channel",
-    )
-    last = get_last_extract_failure()
-    assert last is not None
-    assert last["target"] == '"Secret Video" · Some Channel'
-
-
 def test_classify_bot_pot_cookies(monkeypatch):
     monkeypatch.setattr("app.services.ytdlp_common.cookie_configured", lambda: False)
     monkeypatch.setattr(
@@ -112,9 +86,6 @@ def test_classify_bot_pot_cookies(monkeypatch):
     kind, msg = classify_ytdlp_error("HTTP Error 403: Forbidden")
     assert kind == ERROR_KIND_POT
     assert "403" in msg
-    kind, msg = classify_ytdlp_error("Login required / age-restricted")
-    assert kind == ERROR_KIND_COOKIES
-    assert "anonymously" in msg
 
 
 def test_desktop_bot_check_messages_do_not_mention_docker(monkeypatch):
@@ -203,7 +174,7 @@ def test_is_age_restricted_entry():
 
 
 def test_catalog_skip_message_names_target():
-    from app.services.ytdlp_common import ERROR_KIND_COOKIES, catalog_skip_message
+    from app.services.ytdlp_common import catalog_skip_message
 
     msg = catalog_skip_message(
         ERROR_KIND_COOKIES,

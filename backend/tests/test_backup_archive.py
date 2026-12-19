@@ -17,7 +17,6 @@ from app.services.backup.archive import (
     Manifest,
     MediaEntry,
     archive_name,
-    estimate,
     remove_stale_snapshots,
     stream_archive,
     write_archive,
@@ -170,17 +169,6 @@ def test_a_library_path_that_escapes_the_downloads_folder_is_never_read(
     zf = _backup(init_db, "all")
 
     assert not _media_names(zf)
-
-
-def test_estimate_reports_each_mode(init_db, add_video):
-    _two_videos(add_video)
-
-    sizes = estimate(init_db["engine"], init_db["ctx"].paths)
-
-    assert sizes["none"].videos == 0
-    assert sizes["unrecoverable"].videos == 1
-    assert sizes["all"].videos == 2
-    assert sizes["all"].bytes > sizes["unrecoverable"].bytes > sizes["none"].bytes > 0
 
 
 def test_streaming_writes_a_valid_zip_to_an_unseekable_sink(init_db, add_video):

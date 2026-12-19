@@ -393,6 +393,7 @@ def test_device_download_stays_out_of_the_library(init_db, fake):
     assert _videos(init_db) == []
     snap = progress.progress_store[job_id]
     assert (snap["status"], snap["destination"]) == ("completed", "device")
+    assert "video_id" not in snap
 
 
 @pytest.fixture
@@ -633,6 +634,37 @@ def test_a_member_cannot_redownload_another_source_over_a_video(
     assert _job(init_db, job.id).status == JobStatus.completed
     assert old_media.read_bytes() == b"home movie"
     assert len(_videos(init_db)) == 2
+
+
+def test_a_finished_download_clears_other_import_queue_copies_of_the_video(
+    init_db, fake, add_video
+):
+    """Files waiting in the import queue under the same ``[id]`` are the video
+    that was just downloaded: their rows go, nothing else in the queue does."""
+    downloads = init_db["downloads"]
+
+    def waiting(file_path: str) -> int:
+        return add_video(file_path=file_path, needs_review=True, write_file=True).id
+
+    first = waiting(f"imports/Clip [{YT}].mp4")
+    copy = waiting(f"imports/old drive/Clip [{YT}].mp4")
+    other = waiting("imports/Other [zzzzzzzzzzz].mp4")
+    near = waiting(f"imports/Clip [{YT}2].mp4")
+    untagged = waiting("imports/holiday.mp4")
+    job_id = _add_job(init_db)
+    run_job_inline(job_id)
+
+    job = _job(init_db, job_id)
+    assert job.status == JobStatus.completed
+    rows = {row.id: row for row in _videos(init_db)}
+    still_waiting = {row.id for row in rows.values() if row.needs_review}
+    assert still_waiting == {other, near, untagged}
+    # The download is the one library video of this source: the oldest queue
+    # entry became it, the other copy's entry is gone.
+    assert set(rows) - still_waiting == {job.video_id} == {first}
+    assert copy not in rows
+    # Only the queue entry goes: the user's file is not deleted.
+    assert (downloads / f"imports/old drive/Clip [{YT}].mp4").is_file()
 
 
 def test_completed_snapshot_carries_quality_and_volume_warnings(

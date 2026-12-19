@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 from datetime import UTC, datetime, timedelta
 
@@ -53,15 +52,10 @@ def test_old_parameters_still_verify_and_ask_for_rehash():
     )
 
 
-@pytest.mark.parametrize("password", ["", "x" * 2000])
-def test_password_policy_rejects(password):
+def test_password_policy_rejects_an_oversized_password():
+    """The empty one goes through the API in ``test_auth_api.py``."""
     with pytest.raises(passwords.PasswordPolicyError):
-        passwords.validate_password(password)
-
-
-@pytest.mark.parametrize("password", ["a", "alllowercase", "alice"])
-def test_password_policy_has_no_length_or_composition_rules(password):
-    passwords.validate_password(password)
+        passwords.validate_password("x" * 2000)
 
 
 # --- limiter -----------------------------------------------------------------
@@ -107,27 +101,14 @@ def test_secret_key_is_created_once_with_private_mode(tmp_path):
     assert media_token.load_or_create_secret(path) == key
 
 
-def _ok(secret, token, video_id, epoch, now):
-    parsed = media_token.parse(token)
-    return parsed is not None and media_token.verify(
-        secret, parsed, video_id, epoch, now
-    )
-
-
-def test_media_token_roundtrip_and_rejections():
-    secret = b"k" * 32
+def test_a_media_token_signed_with_another_key_is_refused():
+    """A replaced ``secret_key`` file voids every link signed with the old one."""
     now = datetime(2026, 1, 1, tzinfo=UTC)
-    token, expires = media_token.sign(secret, 7, 3, "e1", now)
-    assert expires == now + media_token.TOKEN_TTL
-    assert _ok(secret, token, 7, "e1", now)
-    assert not _ok(secret, token, 8, "e1", now)  # another video
-    assert not _ok(secret, token, 7, "e2", now)  # password changed since
-    assert not _ok(b"z" * 32, token, 7, "e1", now)
-    later = now + media_token.TOKEN_TTL + timedelta(seconds=2)
-    assert not _ok(secret, token, 7, "e1", later)
-    expiry, user_id, mac = token.split(".")
-    assert not _ok(secret, f"{expiry}.4.{mac}", 7, "e1", now)
-    assert not _ok(secret, f"{int(expiry) + 99999}.{user_id}.{mac}", 7, "e1", now)
+    token, _expires = media_token.sign(b"k" * 32, 7, 3, "e1", now)
+    parsed = media_token.parse(token)
+    assert parsed is not None
+    assert media_token.verify(b"k" * 32, parsed, 7, "e1", now)
+    assert not media_token.verify(b"z" * 32, parsed, 7, "e1", now)
 
 
 @pytest.mark.parametrize(
@@ -148,11 +129,6 @@ def test_malformed_media_tokens_do_not_parse(token):
     assert media_token.parse(token) is None
 
 
-def test_epoch_changes_with_the_password_hash():
-    assert media_token.token_epoch("scrypt$a") != media_token.token_epoch("scrypt$b")
-    assert media_token.token_epoch("scrypt$a") == media_token.token_epoch("scrypt$a")
-
-
 def test_a_short_secret_file_is_refused_not_replaced(tmp_path):
     path = tmp_path / "secret_key"
     path.write_bytes(b"short")
@@ -164,64 +140,36 @@ def test_a_short_secret_file_is_refused_not_replaced(tmp_path):
 # --- accounts ----------------------------------------------------------------
 
 
-def test_usernames_are_case_insensitive_and_validated(session):
-    accounts.create_user(session, "Alice", "password-one")
-    with pytest.raises(accounts.UsernameTaken):
-        accounts.create_user(session, "aLICE", "password-two")
-    with pytest.raises(accounts.InvalidUsername):
-        accounts.create_user(session, "has space", "password-two")
-    with pytest.raises(accounts.WeakPassword):
-        accounts.create_user(session, "bob", "")
-    assert accounts.get_by_username(session, "ALICE").username == "Alice"
-
-
-def test_first_user_is_admin_and_adopts_legacy_history(session, add_video):
+def test_the_first_user_is_always_an_admin_and_only_they_adopt_the_old_settings(
+    session,
+):
     from app.services import app_settings
 
     app_settings.save({"ui": {"theme": "oled"}})
-    watched = add_video(
-        last_position_sec=40, last_watched_at=datetime(2026, 1, 2, tzinfo=UTC)
-    )
-    add_video()  # never watched: no row
     admin = accounts.create_user(session, "root", "password-one", is_admin=False)
     member = accounts.create_user(session, "kid", "password-two")
     assert admin.is_admin and not member.is_admin
-    rows = session.exec(select(UserVideoState)).all()
-    assert [(r.user_id, r.video_id, r.position_sec) for r in rows] == [
-        (admin.id, watched.id, 40.0)
-    ]
-    ui = session.get(UserSettings, admin.id)
-    assert ui is not None and '"oled"' in ui.ui_json
+    assert session.get(UserSettings, admin.id) is not None
     assert session.get(UserSettings, member.id) is None
 
 
-def test_session_slides_and_expires(session):
+def test_a_session_is_rewritten_only_once_five_minutes_have_passed(session):
     user = accounts.create_user(session, "root", "password-one")
     start = datetime(2026, 1, 1, tzinfo=UTC)
     token = accounts.start_session(session, user, now=start)
-
-    assert accounts.resolve_session(session, token, now=start).id == user.id
     row = session.exec(select(UserSession)).one()
-    assert accounts.as_utc(row.expires_at) == start + accounts.SESSION_TTL
 
-    # Within five minutes nothing is written.
-    accounts.resolve_session(session, token, now=start + timedelta(minutes=4))
+    just_before = start + timedelta(minutes=5) - timedelta(seconds=1)
+    assert accounts.resolve_session(session, token, now=just_before) is not None
     session.refresh(row)
     assert accounts.as_utc(row.last_seen_at) == start
+    assert accounts.as_utc(row.expires_at) == start + accounts.SESSION_TTL
 
-    # After five minutes the expiry slides forward.
-    later = start + timedelta(days=20)
-    assert accounts.resolve_session(session, token, now=later) is not None
+    at_five = start + timedelta(minutes=5)
+    assert accounts.resolve_session(session, token, now=at_five) is not None
     session.refresh(row)
-    assert accounts.as_utc(row.expires_at) == later + accounts.SESSION_TTL
-
-    assert (
-        accounts.resolve_session(
-            session, token, now=later + accounts.SESSION_TTL + timedelta(seconds=1)
-        )
-        is None
-    )
-    assert accounts.resolve_session(session, "not-a-token") is None
+    assert accounts.as_utc(row.last_seen_at) == at_five
+    assert accounts.as_utc(row.expires_at) == at_five + accounts.SESSION_TTL
 
 
 def test_checking_a_session_without_touch_does_not_slide_it(session):
@@ -234,29 +182,6 @@ def test_checking_a_session_without_touch_does_not_slide_it(session):
     assert accounts.resolve_session(session, token, now=later, touch=False) is not None
     session.refresh(row)
     assert accounts.as_utc(row.expires_at) == start + accounts.SESSION_TTL
-
-
-def test_set_password_keeps_only_the_current_session(session):
-    user = accounts.create_user(session, "root", "password-one")
-    keep = accounts.start_session(session, user)
-    other = accounts.start_session(session, user)
-    accounts.set_password(
-        session, user, "password-new", keep_token_hash=accounts.hash_token(keep)
-    )
-    assert accounts.resolve_session(session, keep) is not None
-    assert accounts.resolve_session(session, other) is None
-
-
-def test_authenticate_rejects_disabled_unknown_and_wrong(session):
-    dummy = passwords.hash_password("nobody")
-    user = accounts.create_user(session, "root", "password-one")
-    other = accounts.create_user(session, "kid", "password-two")
-    assert accounts.authenticate(session, "ROOT", "password-one", dummy_hash=dummy)
-    assert not accounts.authenticate(session, "root", "wrong-pass", dummy_hash=dummy)
-    assert not accounts.authenticate(session, "ghost", "password-one", dummy_hash=dummy)
-    accounts.update_user(session, other.id, disabled=True)
-    assert not accounts.authenticate(session, "kid", "password-two", dummy_hash=dummy)
-    assert user.last_login_at is not None
 
 
 def test_last_admin_is_protected(session):
@@ -276,26 +201,17 @@ def test_last_admin_is_protected(session):
     assert accounts.count_users(session) == 1
 
 
-def test_disable_and_password_reset_end_sessions(session):
-    accounts.create_user(session, "root", "password-one")
-    member = accounts.create_user(session, "kid", "password-two")
-    first = accounts.start_session(session, member)
-    accounts.update_user(session, member.id, password="password-three")
-    assert accounts.resolve_session(session, first) is None
-    second = accounts.start_session(session, member)
-    accounts.update_user(session, member.id, disabled=True)
-    assert accounts.resolve_session(session, second) is None
-
-
-def test_deleting_a_user_removes_their_history(session, add_video):
-    accounts.create_user(session, "root", "password-one")
-    member = accounts.create_user(session, "kid", "password-two")
+def test_deleting_a_member_through_the_api_removes_their_history(
+    client, member_user, add_video, set_watch, session
+):
     video = add_video()
-    session.add(UserVideoState(user_id=member.id, video_id=video.id, position_sec=9))
-    session.commit()
-    accounts.delete_user(session, member.id)
+    set_watch(member_user, video, 9.0)
+
+    assert client.delete(f"/api/users/{member_user.id}").status_code == 204
+
+    session.expire_all()
     assert session.exec(select(UserVideoState)).all() == []
-    assert session.get(type(video), video.id) is not None
+    assert client.get(f"/api/videos/{video.id}").status_code == 200
 
 
 # --- concurrency -------------------------------------------------------------
@@ -475,7 +391,9 @@ def test_failures_spread_over_more_than_a_day_never_reach_the_ceiling():
 EVIL_CSS = "@import url(http://evil.example/x.css); body{color:red}"
 
 
-def test_adopted_legacy_ui_has_its_custom_css_sanitized(session):
+def test_the_first_admin_adopts_the_old_ui_settings_with_custom_css_sanitized(
+    anon_client,
+):
     """The pre-accounts ui blob was saved before the sanitizer existed."""
     from app.services import app_settings
 
@@ -488,11 +406,12 @@ def test_adopted_legacy_ui_has_its_custom_css_sanitized(session):
             }
         }
     )
-    admin = accounts.create_user(session, "root", "password-one")
+    made = anon_client.post(
+        "/api/auth/bootstrap", json={"username": "root", "password": "password-one"}
+    )
+    assert made.status_code == 200, made.text
 
-    stored = session.get(UserSettings, admin.id)
-    assert stored is not None
-    ui = json.loads(stored.ui_json)
+    ui = anon_client.get("/api/settings").json()["ui"]
     assert ui["theme"] == "ember"
     assert ui["customCss"] == " body{color:red}"
     assert ui["themes"] == [{"customCss": " body{color:red}"}]

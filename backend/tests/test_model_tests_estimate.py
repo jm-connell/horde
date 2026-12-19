@@ -67,19 +67,6 @@ def test_judge_is_counted_once_for_assistant_runs() -> None:
     assert two.low_usd == pytest.approx(sum(line.low_usd or 0 for line in two.lines))
 
 
-def test_without_embeddings_the_assistant_costs_its_horde_questions_only() -> None:
-    # Ask and categories are skipped without an embedding model: the judge
-    # grades the answers about Horde alone.
-    full = estimate.estimate_run("assistant", ["a"], COUNTS, PRICED, judge="judge")
-    bare = estimate.estimate_run(
-        "assistant", ["a"], COUNTS, PRICED, judge="judge", embeddings=False
-    )
-    assert [line.role for line in bare.lines] == ["tested", "judge"]
-    assert 0 < (_line(bare, "a").low_usd or 0) < (_line(full, "a").low_usd or 0)
-    graded = _line(bare, "judge").low_usd or 0
-    assert 0 < graded < (_line(full, "judge").low_usd or 0)
-
-
 def test_the_judge_grades_every_answer_about_horde() -> None:
     # A test set with no Ask questions still has the built-in ones about Horde.
     none_asked = replace(COUNTS, ask=0)
@@ -248,6 +235,8 @@ def test_the_planned_counts_follow_the_writer() -> None:
     assert estimate.CHAPTER_MIN_SEC == writer.CHAPTER_MIN_SEC
     assert estimate.QUESTIONS_PER_VIDEO == writer.QUESTIONS
     assert estimate.WRITER_CAPTION_CHARS == writer.CAPTION_CAP_CHARS
+    # The writer is also shown the opening captions tagging reads.
+    assert estimate.TAG_CAPTION_CHARS == writer.TAGS_READ
     # One search of each kind the writer is asked for.
     kinds = writer.WRITER_SYSTEM.split('"searches": {')[1].split("}")[0].split(",")
     assert len(kinds) == estimate.SEARCHES_PER_VIDEO

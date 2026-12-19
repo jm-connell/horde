@@ -95,41 +95,6 @@ def test_video_read_carries_live_status(client, session, add_video):
     assert body["live_status"] == "was_live"
 
 
-def test_preview_meta_tells_past_streams_from_ones_still_processing(
-    monkeypatch, tmp_dirs
-):
-    from app.services import stream_preview
-
-    monkeypatch.setattr(
-        stream_preview,
-        "_extract_preview_info",
-        lambda url, **_kw: {"id": VID, "title": "x", "live_status": "post_live"},
-    )
-    meta = stream_preview.extract_stream_preview_meta(
-        f"https://www.youtube.com/watch?v={VID}"
-    )
-    # was_live stays true for both; live_status tells them apart.
-    assert meta["was_live"] is True
-    assert meta["live_status"] == "post_live"
-
-
-def test_preview_meta_api_passes_live_status(client, monkeypatch):
-    monkeypatch.setattr(
-        "app.services.stream_preview.extract_stream_preview_meta",
-        lambda url, **_kw: {
-            "id": VID,
-            "title": "x",
-            "was_live": True,
-            "live_status": "was_live",
-        },
-    )
-    resp = client.get(
-        "/api/preview/meta", params={"url": f"https://www.youtube.com/watch?v={VID}"}
-    )
-    assert resp.status_code == 200, resp.text
-    assert resp.json()["live_status"] == "was_live"
-
-
 def test_a_refresh_never_moves_a_file_off_post_live(monkeypatch, session, add_video):
     """A file downloaded while YouTube was still processing the stream is only
     its last hours: it stays post_live (no chat) whatever YouTube says later."""

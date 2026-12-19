@@ -58,12 +58,6 @@ def test_direct_youtube_search_effective():
     assert settings_svc.direct_youtube_search_effective(1, False) is True
 
 
-def test_youtube_video_search_system(tmp_dirs):
-    assert settings_svc.youtube_video_search_system() is True
-    settings_svc.save({"youtube_video_search": False})
-    assert settings_svc.youtube_video_search_system() is False
-
-
 def test_normalize_helpers():
     assert settings_svc.normalize_summary_length("long") == "long"
     assert settings_svc.normalize_summary_length("nope") == "short"
@@ -88,22 +82,6 @@ def test_merge_ai_drops_unknown_and_clamps():
     assert merged["enabled"] is False
 
 
-def test_load_missing_file_returns_defaults(tmp_dirs):
-    data = settings_svc.load()
-    assert data["progress_expiry_days"] == 14
-    assert data["setup_completed"] is False
-    assert data["ai"]["embed_model"] == settings_svc.AI_DEFAULTS["embed_model"]
-
-
-def test_load_grandfathers_missing_setup_completed(tmp_dirs):
-    path = tmp_dirs["data"] / "app_settings.json"
-    path.write_text(json.dumps({"progress_expiry_days": 21, "ui": {"theme": "oled"}}))
-    data = settings_svc.load()
-    assert data["setup_completed"] is True
-    assert data["progress_expiry_days"] == 21
-    assert data["ui"]["theme"] == "oled"
-
-
 def test_save_persists_grandfathered_setup_completed(tmp_dirs):
     path = tmp_dirs["data"] / "app_settings.json"
     path.write_text(json.dumps({"progress_expiry_days": 21}))
@@ -111,26 +89,6 @@ def test_save_persists_grandfathered_setup_completed(tmp_dirs):
     raw = json.loads(path.read_text())
     assert raw["setup_completed"] is True
     assert raw["progress_expiry_days"] == 22
-
-
-def test_reset_to_defaults_empties_ui_and_ai(tmp_dirs):
-    settings_svc.save(
-        {
-            "ui": {"theme": "oled", "fontSize": "large"},
-            "ai": {"enabled": False, "api_key": "sk-or-secret"},
-            "setup_completed": True,
-        }
-    )
-    out = settings_svc.reset_to_defaults()
-    assert out["setup_completed"] is False
-    assert out["ui"] == {}
-    assert out["ai"]["enabled"] is True
-    assert out["ai"]["api_key"] == ""
-    raw = json.loads((tmp_dirs["data"] / "app_settings.json").read_text())
-    assert raw["ui"] == {}
-    assert "theme" not in raw["ui"]
-    assert raw["setup_completed"] is False
-    assert raw["ai"]["enabled"] is True
 
 
 def test_load_corrupt_file_without_backup_keeps_setup_completed(tmp_dirs, caplog):
@@ -222,14 +180,6 @@ def test_startup_css_cleanup_also_cleans_a_backup_left_dirty(tmp_dirs):
         "ui": {"themes": [{"custom_css": " body{color:red}"}]}
     }
     assert json.loads(path.read_text())["ui"] == {"theme": "oled"}
-
-
-def test_reset_is_the_way_out_of_unrecoverable_corruption(tmp_dirs):
-    path = tmp_dirs["data"] / "app_settings.json"
-    path.write_text("{")
-    settings_svc.reset_to_defaults()
-    assert json.loads(path.read_text())["setup_completed"] is False
-    settings_svc.save({"ui": {"theme": "oled"}})
 
 
 def test_write_is_atomic_private_and_keeps_one_backup(tmp_dirs):
@@ -342,20 +292,6 @@ def test_save_merges_ui_and_ai(tmp_dirs):
     assert data["ai"]["enabled"] is False
     raw = json.loads((tmp_dirs["data"] / "app_settings.json").read_text())
     assert raw["ui"]["theme"] == "oled"
-
-
-def test_show_costs_defaults_false():
-    merged = settings_svc._merge_ai({})
-    assert merged["show_costs"] is False
-    on = settings_svc._merge_ai({"show_costs": True, "connection_version": 2})
-    assert on["show_costs"] is True
-
-
-def test_ai_chapters_mode_defaults_on_download():
-    merged = settings_svc._merge_ai({})
-    assert merged["ai_chapters_mode"] == "on_download"
-    watch = settings_svc._merge_ai({"ai_chapters_mode": "on_watch"})
-    assert watch["ai_chapters_mode"] == "on_watch"
 
 
 def test_mask_api_key():

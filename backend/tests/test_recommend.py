@@ -143,19 +143,14 @@ def test_video_scores_follow_embedding_changes(session, add_video):
     assert score() == pytest.approx(1.0, abs=1e-5)  # captions alone remain
 
 
-def test_profile_vectors_are_the_scored_vectors(session, add_video):
+def test_a_video_without_embeddings_has_no_profile_vector(session, add_video):
     video = add_video(title="A")
     bare = add_video(title="No embeddings")
     _embed(session, video, [0.0, 2.0, 0.0, 0.0])
-    _embed(session, video, X_AXIS, chunk=0)
 
     got = vector_index.profile_vectors(session, [video.id, bare.id])
 
     assert list(got) == [video.id]
-    want = _profile([0.0, 2.0, 0.0, 0.0], [X_AXIS])
-    assert got[video.id] == pytest.approx(want, abs=1e-5)
-    _ids, scores = vector_index.video_scores(session, [X_AXIS])
-    assert scores[0, 0] == pytest.approx(embeddings.cosine(got[video.id], X_AXIS))
 
 
 def test_video_scores_of_an_empty_index(session):
@@ -256,23 +251,26 @@ def test_related_pages_continue_the_embedding_order(
 
 
 def test_related_demotes_videos_the_user_has_watched(
-    session, add_video, admin_user, set_watch, embed_ready
+    session, add_video, client, member_client, admin_user, set_watch, embed_ready
 ):
     source = _embedded(session, add_video, X_AXIS, title="Source", channel="Src")
     watched = _embedded(session, add_video, _unit(0.90), title="Watched", channel="A")
     fresh = _embedded(session, add_video, _unit(0.88), title="Fresh", channel="B")
     set_watch(admin_user, watched, 100)
 
-    plain = library.related_videos(session, source.id, limit=2)
-    personal = library.related_videos(
-        session, source.id, limit=2, user_id=admin_user.id
-    )
+    def related(viewer) -> list[int]:
+        res = viewer.get(f"/api/videos/{source.id}/related", params={"limit": 2})
+        assert res.status_code == 200, res.text
+        return [v["id"] for v in res.json()]
 
-    assert [v.id for v in plain] == [watched.id, fresh.id]
-    assert [v.id for v in personal] == [fresh.id, watched.id]
+    # Someone who has not watched it gets the closer video first.
+    assert related(member_client) == [watched.id, fresh.id]
+    assert related(client) == [fresh.id, watched.id]
 
 
-def test_related_rare_shared_tags_count_for_more(session, add_video, embed_ready):
+def test_related_rare_shared_tags_count_for_more(
+    session, add_video, client, embed_ready
+):
     source = _embedded(
         session,
         add_video,
@@ -290,9 +288,9 @@ def test_related_rare_shared_tags_count_for_more(session, add_video, embed_ready
     for i in range(6):
         add_video(title=f"Filler {i}", channel=f"F{i}", tags=["common"])
 
-    picked = library.related_videos(session, source.id, limit=2)
+    res = client.get(f"/api/videos/{source.id}/related", params={"limit": 2})
 
-    assert [v.id for v in picked][:2] == [rare.id, common.id]
+    assert [v["id"] for v in res.json()] == [rare.id, common.id]
 
 
 # --- run_refresh_categories ---------------------------------------------------
@@ -576,7 +574,7 @@ def test_profiles_stay_exact_through_incremental_changes(session, add_video):
 
 
 def test_related_pages_are_one_ranking_when_scores_are_close(
-    session, add_video, embed_ready
+    session, add_video, client, embed_ready
 ):
     source = add_video(title="Source", channel="S", tags=["rare", "common"])
     _embed(session, source, [1.0, 0.0])
@@ -590,8 +588,12 @@ def test_related_pages_are_one_ranking_when_scores_are_close(
         _embed(session, video, [sim, math.sqrt(1 - sim * sim)])
 
     def page(offset, limit):
-        rows = library.related_videos(session, source.id, limit=limit, offset=offset)
-        return [v.id for v in rows]
+        res = client.get(
+            f"/api/videos/{source.id}/related",
+            params={"limit": limit, "offset": offset},
+        )
+        assert res.status_code == 200, res.text
+        return [v["id"] for v in res.json()]
 
     by_eight = [vid for offset in range(0, 48, 8) for vid in page(offset, 8)]
     assert by_eight == page(0, 24) + page(24, 24)

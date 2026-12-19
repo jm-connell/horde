@@ -49,12 +49,6 @@ def _user(*, admin: bool = False, perms: tuple[str, ...] = ()) -> AuthUser:
 # --- the catalog -----------------------------------------------------------
 
 
-def test_the_shipped_catalog_is_valid():
-    catalog = help_catalog.parse(_raw())
-    assert len(catalog.settings) > 50
-    assert any(s.chat == "link" for s in catalog.settings)
-
-
 def _frontend_text() -> str:
     return "\n".join(
         p.read_text(encoding="utf-8")
@@ -128,25 +122,6 @@ def test_duplicate_ids_are_refused():
         help_catalog.parse(raw)
 
 
-def test_members_only_see_what_they_can_open(app):
-    member = help_catalog.for_user(_user())
-    ids = {s.id for s in member.settings}
-    assert "theme" in ids
-    assert "ai-provider" not in ids and "trash" not in ids
-    assert "download" not in {p.id for p in member.pages}
-    downloader = help_catalog.for_user(_user(perms=("download", "delete_videos")))
-    assert "trash" in {s.id for s in downloader.settings}
-    assert "download" in {p.id for p in downloader.pages}
-
-
-def test_best_settings_match_what_the_user_asked(app):
-    catalog = help_catalog.load()
-    picked = help_catalog.best_settings(
-        catalog, {"background": 1.0, "animation": 1.0}, limit=3
-    )
-    assert picked[0].id == "background-effect"
-
-
 def test_setting_lines_say_what_may_change():
     catalog = help_catalog.parse(_raw())
     by_id = {s.id: s for s in catalog.settings}
@@ -156,12 +131,31 @@ def test_setting_lines_say_what_may_change():
     assert "|1.5|" in help_catalog.setting_line(by_id["playback-speed"])
 
 
-def test_catalog_route_is_filtered_per_user(client, member_client):
+def test_catalog_route_is_filtered_per_user(
+    client, member_client, member_user, session
+):
+    from app.services.auth import accounts
+
     admin = client.get("/api/ai/help/catalog").json()
-    member = member_client.get("/api/ai/help/catalog").json()
     assert "ai-models" in {s["id"] for s in admin["settings"]}
-    assert "ai-models" not in {s["id"] for s in member["settings"]}
     assert {"id", "label", "path", "about"} <= set(admin["pages"][0])
+
+    def member_sees() -> tuple[set[str], set[str]]:
+        body = member_client.get("/api/ai/help/catalog").json()
+        return {s["id"] for s in body["settings"]}, {p["id"] for p in body["pages"]}
+
+    # A member gets their own settings, and only the pages they can open.
+    accounts.update_user(session, member_user.id, granted=["use_ai"])
+    settings, pages = member_sees()
+    assert "theme" in settings
+    assert not {"ai-models", "ai-provider", "trash"} & settings
+    assert "download" not in pages
+    accounts.update_user(
+        session, member_user.id, granted=["use_ai", "download", "delete_videos"]
+    )
+    settings, pages = member_sees()
+    assert "trash" in settings and "download" in pages
+    assert "ai-provider" not in settings  # still the administrator's
 
 
 # --- the model -------------------------------------------------------------
@@ -271,7 +265,6 @@ def test_on_openrouters_preset_models_the_assistant_defaults_to_its_own(
     )
 
     assistant = OPENROUTER_ASSISTANT_MODEL
-    assert assistant == "z-ai/glm-5.3-flash"
     assert help_model.tier(assistant) == "large"
     monkeypatch.setattr(workload, "ensure_quality_chat_model", lambda: "chat-m")
     monkeypatch.setattr(
@@ -503,12 +496,6 @@ def test_a_lookup_that_finds_nothing_says_it_looked(session, member_user):
     assert text == "Looked up (suggest): nothing found."
 
 
-def test_how_to_questions_send_no_data(session, library_data):
-    assert (
-        help_data.gather(session, library_data["member"], "How do I add a theme?") == ""
-    )
-
-
 def test_recent_failures_only(session, library_data):
     old = DownloadJob(
         url="https://youtu.be/z",
@@ -542,3 +529,11 @@ def test_a_missing_assistant_model_is_downloaded(app, monkeypatch):
     message = provider.require_llm_chat_model(target, "help-only-model:14b")  # type: ignore[arg-type]  # a stand-in provider
     assert message is not None and "download started" in message
     assert pulled == ["help-only-model:14b"]
+
+
+def test_best_settings_match_what_the_user_asked(app):
+    catalog = help_catalog.load()
+    picked = help_catalog.best_settings(
+        catalog, {"background": 1.0, "animation": 1.0}, limit=3
+    )
+    assert picked[0].id == "background-effect"

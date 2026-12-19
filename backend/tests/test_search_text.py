@@ -3,7 +3,6 @@
 from app.services.search_text import (
     explain_match,
     keyword_rank_key,
-    query_token_groups,
     snippet_around,
     token_variants,
     tokenize_query,
@@ -60,12 +59,6 @@ def test_whole_word_not_substring():
     )
 
 
-def test_query_token_groups_include_stems():
-    groups = query_token_groups("painting house")
-    assert groups[0][0] == "paint" or "paint" in groups[0]
-    assert any("house" in g for g in groups)
-
-
 def test_short_queries_skip_semantic():
     from app.services.search_text import query_allows_semantic, query_looks_natural
 
@@ -87,32 +80,6 @@ def test_keyword_rank_prefers_phrase_in_title():
         "I painted his House to Fix his WiFi", None, "paint fix", 0
     )
     assert phrase < split
-
-
-def test_snippet_around_centers_on_token():
-    text = "We installed a wifi hotspot in the cab of the fire truck."
-    snippet = snippet_around(text, "wifi")
-    assert "wifi" in snippet.lower()
-    assert "hotspot" in snippet.lower()
-
-
-def test_explain_keyword_prefers_title_then_description():
-    title_hit = explain_match(
-        "paint",
-        title="I painted his House to Fix his WiFi",
-        description="unrelated",
-    )
-    assert title_hit is not None
-    assert title_hit["source"] == "title"
-
-    desc_hit = explain_match(
-        "wifi",
-        title="We built the ultimate gaming fire truck",
-        description="We put a wifi hotspot in the cab.",
-    )
-    assert desc_hit is not None
-    assert desc_hit["source"] == "description"
-    assert "wifi" in (desc_hit["snippet"] or "").lower()
 
 
 def test_explain_keyword_ignores_partial_token_overlap():

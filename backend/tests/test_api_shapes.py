@@ -9,7 +9,7 @@ from __future__ import annotations
 from app import main
 
 
-def test_health_full_and_public(client, anon_client):
+def test_health_full(client):
     full = client.get("/api/health")
     assert full.status_code == 200
     body = full.json()
@@ -39,10 +39,6 @@ def test_health_full_and_public(client, anon_client):
         "catalog_indexing",
     }
     assert set(body["youtube"]) == {"cookies_configured", "last_extract_failure"}
-
-    public = anon_client.get("/api/health")
-    assert public.status_code == 200
-    assert set(public.json()) == {"status", "setup_required", "auth_required"}
 
 
 def test_ping(client):
@@ -156,18 +152,6 @@ def test_apply_workload(client, monkeypatch):
         "chat_model",
         "gpu_source",
     }
-
-
-def test_backgrounds_and_fonts_lists(client):
-    assert client.get("/api/backgrounds").json() == {"items": []}
-    assert client.get("/api/fonts").json() == {"items": []}
-    assert client.delete("/api/backgrounds/nope").status_code in (200, 404)
-
-
-def test_rename_channel(client, add_video):
-    add_video(channel="Old")
-    resp = client.patch("/api/channels", json={"old_name": "Old", "new_name": "New"})
-    assert resp.json() == {"updated": 1, "retention_disabled": False}
 
 
 def test_sprite_generate_status(client, add_video, monkeypatch):

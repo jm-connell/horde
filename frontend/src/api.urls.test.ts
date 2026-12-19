@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  deviceDownloadFileUrl,
-  downloadFileUrl,
   previewManifestUrl,
   previewStreamUrl,
   previewSubtitleUrl,
-  streamUrl,
-  subtitleUrl,
   thumbnailUrl,
   listThumbnailUrl,
   playlistCoverUrl,
@@ -14,13 +10,6 @@ import {
 import type { Playlist, Video } from "./types";
 
 describe("media URL helpers", () => {
-  it("builds library and preview paths", () => {
-    expect(streamUrl(7)).toBe("/api/videos/7/stream");
-    expect(downloadFileUrl(7)).toBe("/api/videos/7/file");
-    expect(subtitleUrl(7, "en")).toBe("/api/videos/7/subtitles/en");
-    expect(deviceDownloadFileUrl(3)).toBe("/api/downloads/3/file");
-  });
-
   it("encodes preview URLs", () => {
     const src = "https://youtu.be/dQw4w9WgXcQ?t=12";
     expect(previewStreamUrl(src)).toBe(

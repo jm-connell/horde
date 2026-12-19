@@ -106,6 +106,11 @@ test("a channel filter drops the other channels and a search narrows to its matc
     page.getByRole("heading", { name: "Bulkland", level: 1 })
   ).toBeVisible();
   await expect(feedCard(page, "Bulk video 0000")).toBeVisible();
+  // All of the channel's videos, past the first page the server hands over.
+  await expect(
+    page.locator("[data-horde='feed-card']", { hasText: /Bulk video \d{4}/ })
+  ).toHaveCount(BULK);
+  await expect(feedCard(page, "Bulk video 0619")).toHaveCount(1);
   await expect(feedCard(page, "Kiln fire")).toHaveCount(0);
 
   await page.goto("/");

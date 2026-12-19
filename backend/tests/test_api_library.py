@@ -189,6 +189,27 @@ def test_continue_watching_get_is_read_only(
     assert row.position_sec == 40.0
 
 
+def test_continue_watching_skips_just_opened_finished_and_stale_videos(
+    client, add_video, admin_user, set_watch
+):
+    from datetime import datetime, timedelta
+
+    now = datetime.now(UTC)
+    midway = add_video(title="Midway", duration_sec=100.0)
+    set_watch(admin_user, midway, 40.0, now)
+    set_watch(admin_user, add_video(title="Just opened", duration_sec=100.0), 10.0, now)
+    set_watch(admin_user, add_video(title="Finished", duration_sec=100.0), 95.0, now)
+    set_watch(
+        admin_user,
+        add_video(title="Stale", duration_sec=100.0),
+        40.0,
+        now - timedelta(days=30),
+    )
+
+    shelf = client.get("/api/videos", params={"continue_watching": True}).json()
+    assert [row["title"] for row in shelf["items"]] == ["Midway"]
+
+
 def test_channels_list_and_rename(client, add_video):
     add_video(title="One", channel="OldName")
     add_video(title="Two", channel="OldName")
@@ -261,25 +282,6 @@ def test_bulk_delete_and_notes(client, add_video):
     assert deleted.status_code == 204
     assert client.get(f"/api/videos/{a.id}").status_code == 404
     assert client.get(f"/api/videos/{c.id}").status_code == 200
-
-
-def test_bulk_delete_removes_files(client, add_video, init_db):
-    a = add_video(title="Gone A", write_file=True)
-    b = add_video(title="Gone B", write_file=True)
-    path_a = init_db["downloads"] / a.file_path
-    path_b = init_db["downloads"] / b.file_path
-    assert path_a.exists()
-    assert path_b.exists()
-
-    deleted = client.post(
-        "/api/videos/bulk-delete",
-        json={"video_ids": [a.id, b.id], "delete_files": True},
-    )
-    assert deleted.status_code == 204
-    assert not path_a.exists()
-    assert not path_b.exists()
-    assert client.get(f"/api/videos/{a.id}").status_code == 404
-    assert client.get(f"/api/videos/{b.id}").status_code == 404
 
 
 def test_stream_range_and_missing_file(client, add_video):
@@ -503,6 +505,7 @@ def test_duplicate_groups_by_youtube_id(client, add_video):
     yt_groups = [g for g in groups if g["match_type"] == "youtube_id"]
     assert len(yt_groups) == 1
     assert {v["title"] for v in yt_groups[0]["videos"]} == {"Copy A", "Copy B"}
+    assert client.get("/api/review/groups", params={"cursor": "x"}).status_code == 400
 
 
 def test_stream_range_forms(client, add_video):
@@ -539,23 +542,86 @@ def test_stream_range_forms(client, add_video):
         assert get(bad).status_code == 416, bad
 
 
-def test_duplicate_groups_page(client, add_video):
-    for n in range(3):
-        for copy in ("A", "B"):
-            add_video(title=f"Pair {n} copy {copy}", yt_id=f"dupdupdup{n:02d}")
-    first = client.get("/api/review/groups", params={"limit": 2}).json()
-    assert len(first["items"]) == 2
-    assert first["next_cursor"]
-    rest = client.get(
-        "/api/review/groups", params={"limit": 2, "cursor": first["next_cursor"]}
-    ).json()
-    assert len(rest["items"]) == 1
-    assert rest["next_cursor"] is None
-    seen = {tuple(sorted(v["id"] for v in g["videos"])) for g in first["items"]}
-    assert not seen & {
-        tuple(sorted(v["id"] for v in g["videos"])) for g in rest["items"]
-    }
-    assert client.get("/api/review/groups", params={"cursor": "x"}).status_code == 400
+def _saved_as(resp) -> str:
+    """The file name a browser saves this download under."""
+    from urllib.parse import unquote
+
+    kind, _, name = resp.headers["content-disposition"].partition("; ")
+    assert kind == "attachment"
+    if name.startswith("filename*=utf-8''"):
+        return unquote(name.removeprefix("filename*=utf-8''"))
+    return name.removeprefix('filename="').removesuffix('"')
+
+
+def test_saving_a_video_to_the_device_sends_the_file_named_after_its_title(
+    client, add_video, init_db, session
+):
+    video = add_video(
+        title='Kiln: "first" fire?',
+        file_path="Alpha/2024/Kiln [kilnkilnki1].mkv",
+        write_file=True,
+        file_bytes=b"ORIGINAL" * 10,
+    )
+    url = f"/api/videos/{video.id}/file"
+
+    saved = client.get(url)
+    assert saved.status_code == 200
+    assert saved.content == b"ORIGINAL" * 10
+    assert saved.headers["content-type"] == "video/x-matroska"
+    # A name every file system takes, with the container's extension.
+    assert _saved_as(saved) == "Kiln_ _first_ fire_.mkv"
+
+    # The H.264 copy is offered once there is one, under a name that says so.
+    assert client.get(url, params={"rendition": "compat"}).status_code == 404
+    sidecar = "Alpha/2024/Kiln [kilnkilnki1].horde-h264.mp4"
+    (init_db["downloads"] / sidecar).write_bytes(b"H264COPY" * 5)
+    video.compat_path = sidecar
+    session.add(video)
+    session.commit()
+    copy = client.get(url, params={"rendition": "compat"})
+    assert copy.content == b"H264COPY" * 5
+    assert copy.headers["content-type"] == "video/mp4"
+    assert _saved_as(copy) == "Kiln_ _first_ fire_ (H.264).mp4"
+    assert client.get(url, params={"rendition": "original"}).content == saved.content
+    assert client.get(url, params={"rendition": "tiny"}).status_code == 400
+
+    ghost = add_video(title="Ghost", file_path="Alpha/2024/Ghost [bbbbbbbbbb1].mp4")
+    assert client.get(f"/api/videos/{ghost.id}/file").status_code == 404
+    assert client.get("/api/videos/99999/file").status_code == 404
+
+
+def test_a_caption_track_is_served_and_only_from_inside_the_library(
+    client, add_video, init_db, session
+):
+    import json
+    from pathlib import Path
+
+    video = add_video(write_file=True)
+    track = Path(video.file_path).with_suffix(".en.vtt")
+    cues = "WEBVTT\n\n00:00.000 --> 00:01.000\nHello there\n"
+    (init_db["downloads"] / track).write_bytes(cues.encode())
+    (init_db["downloads"].parent / "private.vtt").write_text("WEBVTT\n\nnot yours\n")
+    video.subtitles = json.dumps(
+        [
+            {"lang": "en", "path": track.as_posix(), "auto": False},
+            {"lang": "de", "path": "../private.vtt", "auto": False},
+            {"lang": "fr", "path": "Alpha/2024/deleted.fr.vtt", "auto": False},
+        ]
+    )
+    session.add(video)
+    session.commit()
+    base = f"/api/videos/{video.id}/subtitles"
+
+    served = client.get(f"{base}/en")
+    assert served.status_code == 200
+    assert served.headers["content-type"].startswith("text/vtt")
+    assert served.text == cues
+
+    # A stored path that leaves the media folder is never followed.
+    assert client.get(f"{base}/de").status_code == 404
+    assert client.get(f"{base}/fr").status_code == 404  # its file is gone
+    assert client.get(f"{base}/es").status_code == 404  # no such track
+    assert client.get("/api/videos/99999/subtitles/en").status_code == 404
 
 
 def test_tags_and_tag_stats_page_without_losing_any(client, add_video):

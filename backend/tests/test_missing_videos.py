@@ -61,30 +61,6 @@ def test_streaming_a_missing_video_is_404_video_file_missing(client, add_video):
     assert res.json()["code"] == "video_file_missing"
 
 
-def test_scanner_turns_a_missing_row_ready_when_its_file_appears(
-    init_db, add_video, session
-):
-    from app.services.scanner import ingest_media_file
-
-    gone = add_video(
-        file_path="A/2024/T [abcdefghijk].mp4",
-        status=VideoStatus.missing,
-        file_size=None,
-    )
-    media = init_db["downloads"] / gone.file_path
-    media.parent.mkdir(parents=True)
-    media.write_bytes(b"\x00" * 512)
-
-    ingest_media_file(session, media, require_stable=False)
-
-    session.expire_all()
-    row = session.get(Video, gone.id)
-    assert row is not None
-    assert row.status == VideoStatus.ready
-    assert row.file_size == 512
-    assert len(session.exec(select(Video)).all()) == 1
-
-
 def test_redownload_of_a_missing_video_queues_a_replace_job(client, add_video, session):
     gone = add_video(
         file_path="A/2024/T [abcdefghijk].mp4",
@@ -149,6 +125,7 @@ def test_a_polling_scan_finds_a_missing_video_s_file(init_db, add_video, session
     session.expire_all()
     row = session.get(Video, gone.id)
     assert row is not None and row.status == VideoStatus.ready
+    assert row.file_size == 512
     assert len(session.exec(select(Video)).all()) == 1
 
 

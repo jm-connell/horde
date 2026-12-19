@@ -126,20 +126,6 @@ def test_an_interest_that_left_is_forgotten_after_a_while(session, admin_user):
     ] == ["New"]
 
 
-def test_categories_of_another_vector_size_are_replaced(session, admin_user):
-    session.add(
-        RecCategory(
-            user_id=admin_user.id,
-            name="Stale",
-            centroid=embeddings.pack_vector([1.0, 0.0]),
-            dim=2,
-        )
-    )
-    session.commit()
-    rows = category_store.sync(session, admin_user.id, [_group(0.0, name="Now")], NOW)
-    assert [r.name for r in rows] == ["Now"]
-
-
 def test_a_category_of_another_vector_size_does_not_stop_naming(
     session, admin_user, monkeypatch
 ):
@@ -477,7 +463,6 @@ def test_the_chat_model_names_the_topic_from_across_the_group():
         weights=[1.0] * 6 + [0.3] * 6,
     )
     prompt = interests._query_prompt([group])
-    assert "not a person, team or single event within it" in prompt
     # Not only the strongest six, all of them his.
     assert "Jon Jones vs Stipe Miocic 5" in prompt
 

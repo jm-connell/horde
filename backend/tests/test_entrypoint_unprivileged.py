@@ -41,7 +41,13 @@ def _run(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
     data.mkdir(exist_ok=True)
     downloads.mkdir(exist_ok=True)
     return subprocess.run(
-        ["bash", str(ENTRYPOINT), "sh", "-c", 'echo "app uid=$(id -u)"'],
+        [
+            "bash",
+            str(ENTRYPOINT),
+            "sh",
+            "-c",
+            'echo "app uid=$(id -u) pythonpath=${PYTHONPATH:-unset}"',
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -96,3 +102,70 @@ def test_unwritable_media_folder_is_reported(tmp_path):
         downloads.chmod(0o755)
     assert result.returncode == 0, result.stderr + result.stdout
     assert "not writable" in result.stderr
+
+
+# --- YTDLP_AUTO_UPDATE=1: a newer yt-dlp in the data folder, never a reason to fail ---
+
+
+def _fake_pip(tmp_path: Path, version: str | None) -> None:
+    """A ``pip`` that "installs" yt-dlp VERSION into ``--target`` (None: offline)."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    install = "exit 1\n"
+    if version is not None:
+        install = (
+            'while [ "$1" != "--target" ]; do shift; done\n'
+            f'mkdir -p "$2/yt_dlp-{version}.dist-info"\n'
+            f'printf "Name: yt-dlp\\nVersion: {version}\\n" '
+            f'> "$2/yt_dlp-{version}.dist-info/METADATA"\n'
+        )
+    # The image's ``python``; the yt-dlp installed for the tests is the "baked" one.
+    stubs = {"pip": install, "python": f'exec "{sys.executable}" "$@"\n'}
+    for name, body in stubs.items():
+        (bin_dir / name).write_text("#!/bin/sh\n" + body)
+        (bin_dir / name).chmod(0o755)
+
+
+def _pylib(tmp_path: Path, version: str) -> Path:
+    """A yt-dlp copy an earlier start left in the data folder."""
+    info = tmp_path / "data" / "pylib" / f"yt_dlp-{version}.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(f"Name: yt-dlp\nVersion: {version}\n")
+    return info.parent
+
+
+def test_a_newer_yt_dlp_is_installed_in_the_data_folder_and_used_first(tmp_path):
+    _fake_pip(tmp_path, "9999.1.1")
+
+    result = _run(tmp_path, YTDLP_AUTO_UPDATE="1")
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    pylib = tmp_path / "data" / "pylib"
+    assert (pylib / "yt_dlp-9999.1.1.dist-info").is_dir()
+    assert not (tmp_path / "data" / "pylib.new").exists()
+    assert f"pythonpath={pylib}" in result.stdout
+
+
+def test_a_failed_yt_dlp_update_does_not_stop_the_start(tmp_path):
+    _fake_pip(tmp_path, None)
+
+    result = _run(tmp_path, YTDLP_AUTO_UPDATE="1")
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "yt-dlp update failed" in result.stderr
+    assert f"app uid={os.geteuid()} pythonpath=unset" in result.stdout
+
+
+def test_a_yt_dlp_older_than_the_image_is_never_used(tmp_path):
+    """Neither what PyPI answers nor a copy left from an older image may shadow
+    the newer yt-dlp baked into this image."""
+    stale = _pylib(tmp_path, "2000.1.1")
+    _fake_pip(tmp_path, "2000.1.2")
+
+    result = _run(tmp_path, YTDLP_AUTO_UPDATE="1")
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "ignoring yt-dlp 2000.1.2 from PyPI" in result.stdout
+    assert not stale.exists()
+    assert not (tmp_path / "data" / "pylib.new").exists()
+    assert "pythonpath=unset" in result.stdout

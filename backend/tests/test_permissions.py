@@ -15,6 +15,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from app.auth import require_recent_auth
 from app.services.auth import accounts, permissions
 
 ADMIN = "admin"
@@ -364,6 +365,66 @@ def test_every_mutating_route_is_classified(app):
     )
 
 
+#: Account management and the factory reset, by whether a stolen session cookie
+#: could use the route to stay in or to lock the owner out. Those that could need
+#: the password again within ten minutes (``require_recent_auth``; behaviour in
+#: ``test_auth_hardening.py``).
+STEP_UP_ALWAYS = {
+    ("POST", "/api/users"),
+    ("POST", "/api/users/invites"),
+    ("DELETE", "/api/users/{user_id}"),
+    ("DELETE", "/api/users/{user_id}/two-factor"),
+    ("POST", "/api/setup/reset"),
+    # Downloading a backup hands over every account's data.
+    ("POST", "/api/backup/download-token"),
+    # Replaces the whole library, and the settings hold the backup password.
+    ("POST", "/api/backup/restore/start"),
+    ("PUT", "/api/backup/settings"),
+}
+#: Asked for in the handler, because it depends on what changes or on whose it is.
+STEP_UP_IN_HANDLER = {
+    ("PATCH", "/api/users/{user_id}"),
+    ("DELETE", "/api/users/{user_id}/sessions"),
+    ("DELETE", "/api/users/{user_id}/sessions/{session_id}"),
+}
+#: Never asked for, on purpose: neither gives anyone more access to the server.
+NO_STEP_UP = {
+    ("PUT", "/api/users/{user_id}/allowed-channels"),
+    ("DELETE", "/api/users/invites/{invite_id}"),
+}
+
+
+def _needs_recent_auth(dependant) -> bool:
+    return any(
+        sub.call is require_recent_auth or _needs_recent_auth(sub)
+        for sub in dependant.dependencies
+    )
+
+
+def test_the_routes_that_ask_for_the_password_again_are_exactly_the_listed_ones(app):
+    actual = {
+        (method, path)
+        for method, route, path in _routes(app)
+        if _needs_recent_auth(route.dependant)
+    }
+    assert actual == STEP_UP_ALWAYS
+
+
+def test_every_account_management_mutation_is_classified_for_the_password_check(app):
+    classified = STEP_UP_ALWAYS | STEP_UP_IN_HANDLER | NO_STEP_UP
+    unclassified = sorted(
+        f"{method} {path}"
+        for method, _route, path in _routes(app)
+        if method not in SAFE
+        and path.startswith("/api/users")
+        and (method, path) not in classified
+    )
+    assert unclassified == [], (
+        "Decide whether a stolen session cookie could misuse the new route, then add "
+        "it to STEP_UP_ALWAYS (with require_recent_auth) or NO_STEP_UP"
+    )
+
+
 def test_every_permission_is_used_and_documented():
     used = {g for g in GATES.values() if g != ADMIN} | {
         p for ps in GATES_ALL_OF.values() for p in ps
@@ -447,12 +508,6 @@ def test_each_permission_gates_its_routes(member_with, client):
         for (method, path), gate in GATES.items():
             if gate == perm:
                 assert _call(client, method, path).status_code != 403
-
-
-def test_playlist_import_needs_download(member_with):
-    method, path = "POST", "/api/playlists/import"
-    assert _call(member_with("manage_playlists"), method, path).status_code == 403
-    assert _call(member_with("download"), method, path).status_code not in (401, 403)
 
 
 def test_new_members_get_the_default_grants(client):

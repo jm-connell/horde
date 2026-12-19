@@ -187,17 +187,42 @@ test.describe("player keyboard shortcuts", () => {
     await revealControls(page);
     const theater = page.getByRole("button", { name: "Theater", exact: true });
     const fit = page.getByRole("button", { name: "Fit window" });
+    const video = page.locator("video").first();
+    const viewport = page.viewportSize()!;
+    const videoBox = async () => {
+      const box = await video.boundingBox();
+      if (!box) throw new Error("video not laid out");
+      return box;
+    };
+    // The standard and theater players never grow past 85% of the window's
+    // height; the theater's full-width 16:9 picture would, so it is capped.
+    const cap = viewport.height * 0.85;
+    expect((await videoBox()).height).toBeLessThanOrEqual(cap + 1);
+
     await page.keyboard.press("t");
     // `hover:text-accent` is on every button; the active one has it bare.
     const active = /(^|\s)text-accent(\s|$)/;
     await expect(theater).toHaveClass(active);
+    await expect
+      .poll(async () => (await videoBox()).height)
+      .toBeCloseTo(cap, 0);
     await page.keyboard.press("t");
     await expect(theater).not.toHaveClass(active);
 
     await page.keyboard.press("f");
     await expect(fit).toHaveAttribute("aria-pressed", "true");
+    // Fit window: the picture's box fills the window.
+    await expect
+      .poll(async () => {
+        const box = await videoBox();
+        return [box.x, box.y, box.width, box.height].map(Math.round);
+      })
+      .toEqual([0, 0, viewport.width, viewport.height]);
     await page.keyboard.press("Escape");
     await expect(fit).toHaveAttribute("aria-pressed", "false");
+    await expect
+      .poll(async () => (await videoBox()).height)
+      .toBeLessThanOrEqual(cap + 1);
   });
 
   test("n jumps to the next chapter and c cycles the captions", async ({

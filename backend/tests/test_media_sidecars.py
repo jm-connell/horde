@@ -338,7 +338,7 @@ def test_editing_writes_nothing_while_the_setting_is_off(client, init_db, add_vi
     assert not list(init_db["downloads"].rglob("*.nfo"))
 
 
-def test_a_metadata_refresh_rewrites_them(init_db, add_video, monkeypatch):
+def test_a_metadata_refresh_rewrites_them(client, init_db, add_video, monkeypatch):
     from app.services import metadata_sync
 
     video = _published(add_video, source_url="https://www.youtube.com/watch?v=abc")
@@ -350,7 +350,12 @@ def test_a_metadata_refresh_rewrites_them(init_db, add_video, monkeypatch):
         lambda url: {"title": "Renamed upstream", "description": "from the source"},
     )
 
-    metadata_sync.refresh_video_metadata(video.id)
+    resp = client.post(
+        f"/api/videos/{video.id}/refresh-metadata",
+        params={"fields": "titles_descriptions"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["title"] == "Renamed upstream"
 
     root = _nfo(init_db, video.file_path)
     assert _text(root, "title") == "Renamed upstream"
@@ -516,10 +521,6 @@ def test_turning_it_off_leaves_the_files_in_place(client, init_db, add_video):
     _run_jobs(init_db)
 
     assert nfo_sidecar_path(media).is_file()
-
-
-def test_only_an_administrator_may_remove_them(member_client):
-    assert member_client.post("/api/settings/media-sidecars/remove").status_code == 403
 
 
 @pytest.mark.parametrize("kind", ["write", "remove"])

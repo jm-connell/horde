@@ -19,13 +19,7 @@ def _write_vtt(tmp_dirs, video, body: str, *, lang: str = "en"):
 
 
 def test_parse_chapters_matches_frontend_cases():
-    desc = "Intro\n0:00 Start\n1:00 Middle\n2:30 End\n"
-    parsed = chapters_svc.parse_chapters(desc)
-    assert len(parsed) == 3
-    assert parsed[0] == {"start_sec": 0.0, "title": "Start"}
-    assert parsed[1]["start_sec"] == 60.0
-    assert parsed[2]["title"] == "End"
-
+    """The plain case goes through the API in ``test_ai_chapters.py``."""
     assert chapters_svc.parse_chapters("only one\n0:00 Intro\n") == []
     assert chapters_svc.parse_chapters("0:00 A\n0:00 B\n1:00 C") == []
     hour = chapters_svc.parse_chapters("0:00 Open\n1:00:00 Close")
@@ -50,26 +44,9 @@ def test_normalize_ytdlp_chapters():
     )
 
 
-def test_apply_source_chapters(add_video, session):
-    video = add_video()
-    chapters_svc.apply_source_chapters(
-        video,
-        {
-            "chapters": [
-                {"start_time": 0.0, "title": "One"},
-                {"start_time": 30.0, "title": "Two"},
-            ]
-        },
-    )
-    session.add(video)
-    session.commit()
-    session.refresh(video)
-    stored = chapters_svc.source_chapters_for(video)
-    assert len(stored) == 2
-    assert stored[0]["title"] == "One"
-
-
-def test_resolve_priority_description_over_source_and_ai(add_video, session):
+def test_description_chapters_win_over_the_sources_and_those_over_the_ai_ones(
+    client, add_video, session
+):
     video = add_video(description="0:00 Alpha\n1:00 Beta")
     chapters_svc.apply_source_chapters(
         video,
@@ -89,23 +66,28 @@ def test_resolve_priority_description_over_source_and_ai(add_video, session):
     session.add(video)
     session.add(meta)
     session.commit()
-    resolved, source = chapters_svc.resolve_chapters(video, meta)
-    assert source == "description"
-    assert resolved[0]["title"] == "Alpha"
 
-    video.description = "no timestamps here"
-    session.add(video)
-    session.commit()
-    resolved, source = chapters_svc.resolve_chapters(video, meta)
-    assert source == "source"
-    assert resolved[0]["title"] == "Src A"
+    def shown() -> tuple[str | None, list[str]]:
+        body = client.get(f"/api/videos/{video.id}").json()
+        return body["chapters_source"], [c["title"] for c in body["chapters"]]
 
+    assert shown() == ("description", ["Alpha", "Beta"])
+
+    edited = client.patch(
+        f"/api/videos/{video.id}", json={"description": "no timestamps here"}
+    )
+    assert edited.status_code == 200
+    assert shown() == ("source", ["Src A", "Src B"])
+
+    session.refresh(video)
     video.source_chapters = "[]"
     session.add(video)
     session.commit()
-    resolved, source = chapters_svc.resolve_chapters(video, meta)
-    assert source == "ai"
-    assert resolved[0]["title"] == "AI A"
+    assert shown() == ("ai", ["AI A", "AI B"])
+
+    session.delete(session.get(VideoAiMeta, video.id))
+    session.commit()
+    assert shown() == (None, [])
 
 
 def _spoken_cues(count: int) -> list[tuple[float, str]]:
@@ -329,6 +311,32 @@ Let's hold here.
     assert ">>" not in text
     assert "All right, lets hold here." in text
     assert text.count("digging") == 1
+
+
+def test_caption_entities_are_decoded_and_repeated_sentences_dropped():
+    raw = """WEBVTT
+
+00:00:01.000 --> 00:00:03.000
+Tom &amp; Jerry&#39;s &quot;show&quot;
+
+00:00:03.000 --> 00:00:05.000
+&gt;&gt; It&nbsp;costs&#160;5&#x20AC; &amp;lt;b&amp;gt;now&amp;lt;/b&amp;gt;
+
+00:00:05.000 --> 00:00:07.000
+We start here. We start here. Then we go on. Then we go on to the end.
+
+00:00:07.000 --> 00:00:09.000
+A &bogus; mark&#1114112;here
+"""
+    assert chapters_svc.parse_vtt_cues(raw) == [
+        (1.0, 'Tom & Jerry\'s "show"'),
+        # A speaker mark and markup that arrive encoded (even twice) still go.
+        (3.0, "It costs 5\u20ac now"),
+        # Auto-captions repeat a sentence, or say it again with more words.
+        (5.0, "We start here. Then we go on to the end."),
+        # An entity nobody knows becomes a space, not a crash.
+        (7.0, "A mark here"),
+    ]
 
 
 def test_caption_marks_are_stripped_from_titles():

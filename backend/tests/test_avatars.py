@@ -52,6 +52,12 @@ def test_not_an_image_is_refused(client):
     assert me["avatar_version"] is None
 
 
+def test_an_empty_file_is_refused(client):
+    res = _upload(client, b"")
+    assert (res.status_code, res.json()["code"]) == (400, "empty_file")
+    assert client.get("/api/auth/state").json()["user"]["avatar_version"] is None
+
+
 def test_an_image_too_large_to_decode_is_refused(client, monkeypatch):
     from app.services import thumbnails
 

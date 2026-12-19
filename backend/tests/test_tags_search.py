@@ -6,47 +6,8 @@ import json
 
 from sqlalchemy import text
 
-from app.models import Video, VideoAiMeta
+from app.models import VideoAiMeta
 from app.services import library
-
-
-def test_tag_filter_is_case_insensitive_and_exact(session, add_video):
-    cat = add_video(title="One", tags=["Cats", "funny"])
-    add_video(title="Two", tags=["category"])
-    add_video(title="Three", tags=["cat"])
-    ids = {v.id for v in library.query_videos(session, tag="cats")}
-    assert ids == {cat.id}
-
-
-def test_tag_filter_treats_wildcards_literally(session, add_video):
-    plain = add_video(title="Plain", tags=["100pct"])
-    literal = add_video(title="Literal", tags=["100%", "snake_case"])
-    assert [v.id for v in library.query_videos(session, tag="100%")] == [literal.id]
-    assert [v.id for v in library.query_videos(session, tag="snake_case")] == [
-        literal.id
-    ]
-    assert library.query_videos(session, tag="%") == []
-    assert library.query_videos(session, tag="snake_cas_") == []
-    assert plain.id not in {v.id for v in library.query_videos(session, tag="1%")}
-
-
-def test_tag_stats_and_all_tags_come_from_the_index(session, add_video):
-    add_video(title="A", channel="X", tags=["Alpha", "beta"])
-    add_video(title="B", channel="X", tags=["beta"])
-    add_video(title="C", channel="Y", tags=["beta", "gamma"])
-    add_video(title="Review", channel="Y", tags=["hidden"], needs_review=True)
-    assert library.tag_stats(session) == [("beta", 3), ("Alpha", 1), ("gamma", 1)]
-    assert library.tag_stats(session, channel="X") == [("beta", 2), ("Alpha", 1)]
-    assert library.all_tags(session) == ["Alpha", "beta", "gamma", "hidden"]
-
-
-def test_editing_tags_updates_the_filter(session, add_video):
-    video = add_video(title="Edit me", tags=["old"])
-    video.tags = json.dumps(["new"])
-    session.add(video)
-    session.commit()
-    assert library.query_videos(session, tag="old") == []
-    assert [v.id for v in library.query_videos(session, tag="new")] == [video.id]
 
 
 def test_tag_provenance_is_recorded(session, add_video):
@@ -67,59 +28,6 @@ def test_tag_provenance_is_recorded(session, add_video):
         ("from-me", "user"),
         ("from-platform", "source"),
     ]
-
-
-def test_keyword_search_uses_fts_for_every_field(session, add_video):
-    video = add_video(
-        title="Quiet harbour",
-        channel="Northwind",
-        description="Dawn over the water",
-        notes="Remember the lighthouse",
-        tags=["seascape"],
-    )
-    add_video(title="Unrelated")
-    assert library.has_fts(session)
-    for word in ("harbour", "northwind", "dawn", "lighthouse", "seascape"):
-        assert [v.id for v in library.query_videos(session, q=word)] == [video.id]
-    # AND across tokens, and across fields.
-    assert [v.id for v in library.query_videos(session, q="harbour dawn")] == [video.id]
-    assert library.query_videos(session, q="harbour mountain") == []
-    # Inflections still match; substrings do not.
-    assert [v.id for v in library.query_videos(session, q="harbours")] == [video.id]
-    assert library.query_videos(session, q="harb") == []
-
-
-def test_keyword_search_follows_edits_and_deletes(session, add_video):
-    video = add_video(title="Before")
-    video.title = "After"
-    session.add(video)
-    session.commit()
-    assert library.query_videos(session, q="before") == []
-    assert [v.id for v in library.query_videos(session, q="after")] == [video.id]
-    session.delete(video)
-    session.commit()
-    assert library.query_videos(session, q="after") == []
-
-
-def test_search_input_is_never_parsed_as_fts_syntax(session, add_video):
-    video = add_video(title='He said "hello" and left', description="a:b NEAR c")
-    for hostile in ('"', '"hello', "hello*", "NOT hello", "title:hello", "(", "hello)"):
-        library.query_videos(session, q=hostile)  # must not raise
-    assert [v.id for v in library.query_videos(session, q='"hello"')] == [video.id]
-    assert [v.id for v in library.query_videos(session, q="NEAR")] == [video.id]
-
-
-def test_search_wildcards_are_literal(session, add_video):
-    percent = add_video(title="Sale 100% off")
-    add_video(title="Sale 1000 off")
-    assert [v.id for v in library.query_videos(session, q="100%")] == [percent.id]
-    underscore = add_video(title="my_file")
-    add_video(title="myxfile")
-    assert [v.id for v in library.query_videos(session, q="my_file")] == [underscore.id]
-    # No word characters at all: literal scan, % is not "match anything".
-    assert library.query_videos(session, q="%") == []
-    pct = add_video(title="100 % sure")
-    assert [v.id for v in library.query_videos(session, q="%")] == [pct.id]
 
 
 def test_search_falls_back_without_fts(session, add_video):
@@ -167,48 +75,6 @@ def test_youtube_id_is_derived_and_indexed(session, add_video):
     assert library.youtube_library_map(session)["zzzzzzzzzzz"][0] == by_url.id
 
 
-def test_related_videos_rank_by_shared_tags(session, add_video):
-    source = add_video(title="Source", channel="Solo", tags=["a", "b", "c"])
-    two = add_video(title="Two shared", channel="Else", tags=["A", "b"])
-    one = add_video(title="One shared", channel="Else", tags=["c"])
-    add_video(title="None shared", channel="Else", tags=["z"])
-    hidden = add_video(title="Hidden", channel="Else", tags=["a", "b", "c"])
-    hidden.needs_review = True
-    session.add(hidden)
-    session.commit()
-    picked = library.related_videos(session, source.id, limit=2)
-    assert [v.id for v in picked] == [two.id, one.id]
-
-
-def test_video_model_keeps_youtube_id_without_session_helpers():
-    video = Video(title="x", file_path="a/b [abcdefghijk].mp4")
-    assert video.youtube_id is None  # filled by the flush listener, not __init__
-
-
-def test_accented_and_non_latin_titles_are_searchable(session, add_video):
-    cafe = add_video(title="Café Müller tour")
-    naive = add_video(title="Naïve art")
-    strasse = add_video(title="Straße walk")
-    tokyo = add_video(title="東京 旅行 vlog")
-    russian = add_video(title="Привет мир")
-    add_video(title="Plain clip")
-
-    def ids(q):
-        return [v.id for v in library.query_videos(session, q=q)]
-
-    # Typed with or without the accents: FTS5 folds diacritics like unicode61.
-    for q in ("café", "cafe", "CAFÉ", "müller", "muller"):
-        assert ids(q) == [cafe.id], q
-    assert ids("naïve") == ids("naive") == [naive.id]
-    # unicode61 keeps ß as a letter (it does not fold it to ss); the literal works.
-    assert ids("straße") == [strasse.id]
-    assert ids("東京") == [tokyo.id]
-    assert ids("привет мир") == [russian.id]
-    # Whole words only: a prefix of an accented word is not a match.
-    assert ids("caf") == []
-    assert ids("stra") == []
-
-
 def test_ai_meta_updates_and_deletes_reclassify_the_tag_source(session, add_video):
     video = add_video(title="Provenance", tags=["alpha", "beta"])
     session.add(VideoAiMeta(video_id=video.id, ai_tags='["alpha"]', user_tags="[]"))
@@ -241,3 +107,133 @@ def test_malformed_tags_json_at_runtime_yields_no_rows_and_does_not_raise(
         )
         assert conn.execute(text("SELECT count(*) FROM video_tags")).scalar() == 0
     assert [v.id for v in library.query_videos(session, q="fragile")] == [video.id]
+
+
+def _ids(client, **params) -> list[int]:
+    resp = client.get("/api/videos", params=params)
+    assert resp.status_code == 200, resp.text
+    return [row["id"] for row in resp.json()["items"]]
+
+
+def test_tag_filter_matches_whole_tags_ignoring_case_and_follows_edits(
+    client, add_video
+):
+    cats = add_video(title="One", tags=["Cats", "funny"])
+    add_video(title="Two", tags=["category"])
+    add_video(title="Three", tags=["cat"])
+    add_video(title="Plain", tags=["100pct"])
+    literal = add_video(title="Literal", tags=["100%", "snake_case"])
+
+    assert _ids(client, tag="cats") == [cats.id]
+    # LIKE wildcards in a tag are plain characters.
+    assert _ids(client, tag="100%") == [literal.id]
+    assert _ids(client, tag="snake_case") == [literal.id]
+    for wildcard in ("%", "snake_cas_", "1%"):
+        assert _ids(client, tag=wildcard) == [], wildcard
+
+    edited = client.patch(f"/api/videos/{cats.id}", json={"tags": ["dogs"]})
+    assert edited.status_code == 200
+    assert _ids(client, tag="cats") == []
+    assert _ids(client, tag="dogs") == [cats.id]
+
+
+def test_tag_counts_come_from_the_library_and_filter_by_channel(client, add_video):
+    add_video(title="A", channel="X", tags=["Alpha", "beta"])
+    add_video(title="B", channel="X", tags=["beta"])
+    add_video(title="C", channel="Y", tags=["beta", "gamma"])
+    add_video(title="Review", channel="Y", tags=["hidden"], needs_review=True)
+
+    def stats(**params) -> list[tuple[str, int]]:
+        items = client.get("/api/tags/stats", params=params).json()["items"]
+        return [(row["tag"], row["count"]) for row in items]
+
+    assert stats() == [("beta", 3), ("Alpha", 1), ("gamma", 1)]
+    assert stats(channel="X") == [("beta", 2), ("Alpha", 1)]
+    assert client.get("/api/tags").json()["items"] == [
+        "Alpha",
+        "beta",
+        "gamma",
+        "hidden",
+    ]
+
+
+def test_keyword_search_reads_every_field_and_follows_edits_and_deletes(
+    client, session, add_video
+):
+    video = add_video(
+        title="Quiet harbour",
+        channel="Northwind",
+        description="Dawn over the water",
+        notes="Remember the lighthouse",
+        tags=["seascape"],
+    )
+    add_video(title="Unrelated")
+    # The full-text index, not the LIKE fallback (test_search_falls_back_without_fts).
+    assert library.has_fts(session)
+    for word in ("harbour", "northwind", "dawn", "lighthouse", "seascape"):
+        assert _ids(client, q=word) == [video.id], word
+    # AND across tokens, and across fields.
+    assert _ids(client, q="harbour dawn") == [video.id]
+    assert _ids(client, q="harbour mountain") == []
+    # Inflections still match; substrings do not.
+    assert _ids(client, q="harbours") == [video.id]
+    assert _ids(client, q="harb") == []
+
+    client.patch(f"/api/videos/{video.id}", json={"title": "Busy port"})
+    assert _ids(client, q="harbour") == []
+    assert _ids(client, q="port") == [video.id]
+    assert client.delete(f"/api/videos/{video.id}").status_code == 204
+    assert _ids(client, q="port") == []
+
+
+def test_search_text_is_never_query_syntax_or_a_wildcard(client, add_video):
+    quoted = add_video(title='He said "hello" and left', description="a:b NEAR c")
+    for hostile in ('"', '"hello', "hello*", "NOT hello", "title:hello", "(", "hello)"):
+        client.get("/api/videos", params={"q": hostile}).raise_for_status()
+    assert _ids(client, q='"hello"') == [quoted.id]
+    assert _ids(client, q="NEAR") == [quoted.id]
+
+    percent = add_video(title="Sale 100% off")
+    add_video(title="Sale 1000 off")
+    assert _ids(client, q="100%") == [percent.id]
+    underscore = add_video(title="my_file")
+    add_video(title="myxfile")
+    assert _ids(client, q="my_file") == [underscore.id]
+    # No word characters at all: literal scan, % is not "match anything".
+    assert _ids(client, q="%") == []
+    pct = add_video(title="100 % sure")
+    assert _ids(client, q="%") == [pct.id]
+
+
+def test_accented_and_non_latin_titles_are_searchable(client, add_video):
+    cafe = add_video(title="Café Müller tour")
+    naive = add_video(title="Naïve art")
+    strasse = add_video(title="Straße walk")
+    tokyo = add_video(title="東京 旅行 vlog")
+    russian = add_video(title="Привет мир")
+    add_video(title="Plain clip")
+
+    # Typed with or without the accents: FTS5 folds diacritics like unicode61.
+    for q in ("café", "cafe", "CAFÉ", "müller", "muller"):
+        assert _ids(client, q=q) == [cafe.id], q
+    assert _ids(client, q="naïve") == _ids(client, q="naive") == [naive.id]
+    # unicode61 keeps ß as a letter (it does not fold it to ss); the literal works.
+    assert _ids(client, q="straße") == [strasse.id]
+    assert _ids(client, q="東京") == [tokyo.id]
+    assert _ids(client, q="привет мир") == [russian.id]
+    # Whole words only: a prefix of an accented word is not a match.
+    assert _ids(client, q="caf") == []
+    assert _ids(client, q="stra") == []
+
+
+def test_related_videos_without_embeddings_rank_by_shared_tags(client, add_video):
+    source = add_video(title="Source", channel="Solo", tags=["a", "b", "c"])
+    two = add_video(title="Two shared", channel="Else", tags=["A", "b"])
+    one = add_video(title="One shared", channel="Else", tags=["c"])
+    add_video(title="None shared", channel="Else", tags=["z"])
+    add_video(title="Hidden", channel="Else", tags=["a", "b", "c"], needs_review=True)
+
+    resp = client.get(f"/api/videos/{source.id}/related", params={"limit": 2})
+
+    assert resp.status_code == 200
+    assert [row["id"] for row in resp.json()] == [two.id, one.id]

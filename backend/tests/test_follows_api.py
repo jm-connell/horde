@@ -102,20 +102,9 @@ def test_follow_records_the_live_state_from_the_page(client, monkeypatch, app):
 def test_non_youtube_or_unsafe_urls_are_rejected(client, fetched, value):
     resp = client.put("/api/follows", json={"channel_url": value})
     assert resp.status_code == 400
-    assert resp.json()["code"] in {"not_followable", "invalid_url"}
+    assert resp.json()["code"] == "not_followable"
     assert client.get("/api/follows").json()["items"] == []
     assert fetched == []  # no page of another site is ever requested
-
-
-def test_unsafe_url_is_never_fetched(client, fetched):
-    resp = client.put("/api/follows", json={"channel_url": "http://localhost/x"})
-    assert resp.status_code == 400
-    assert fetched == []
-
-
-def test_non_youtube_url_has_not_followable_code(client, fetched):
-    resp = client.put("/api/follows", json={"channel_url": "https://vimeo.com/@x"})
-    assert resp.json()["code"] == "not_followable"
 
 
 def test_unfollow_and_refollow(client, fetched, init_db):
@@ -320,15 +309,6 @@ def no_runs(monkeypatch):
 
     monkeypatch.setattr(jobs, "enqueue_download", lambda job_id: None)
     monkeypatch.setattr(job_metadata, "request_job_metadata", lambda job_id: None)
-
-
-def test_create_download_records_the_requester(client, admin_user, no_runs, init_db):
-    resp = client.post("/api/downloads", json={"url": "https://youtu.be/dQw4w9WgXcQ"})
-    assert resp.status_code == 200
-    job_id = resp.json()["id"]
-    with Session(init_db["engine"]) as s:
-        row = s.get(DownloadRequester, job_id)
-        assert row is not None and row.user_id == admin_user.id
 
 
 def test_create_download_by_member_records_the_member(

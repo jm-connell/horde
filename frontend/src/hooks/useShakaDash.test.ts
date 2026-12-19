@@ -5,7 +5,6 @@ import type {
 } from "shaka-player/dist/shaka-player.dash.js";
 import type { DecodeSupport } from "../utils/decodeCapability";
 import {
-  LIVE_MANIFEST_CONFIG,
   applyQualityPick,
   qualitiesInOtherCodecs,
   stateAfterDowngrade,
@@ -13,28 +12,29 @@ import {
   stateAfterPick,
   selectQualityTrack,
   loadedCodecCeiling,
-  LIVE_START_ABR_RESTRICTIONS,
   liveStartTrack,
   streamLoadLimits,
   videoCodecConfig,
   freshStreamState,
+  LIVE_MANIFEST_CONFIG,
+  LIVE_START_ABR_RESTRICTIONS,
   type CodecFamily,
   type StreamQualityState,
 } from "./useShakaDash";
 
 describe("live stream config", () => {
+  it("keeps every codec of a live ladder (1440p and 2160p are VP9 only)", () => {
+    // Preferring avc1 would make Shaka drop the VP9 variants.
+    expect(videoCodecConfig(true, ["avc1"])).toEqual({});
+    expect(videoCodecConfig(true, ["av01", "avc1"])).toEqual({});
+  });
+
   it("appends live segments back to back (HLS sequence mode)", () => {
     // In segments mode Shaka pins each audio segment to its playlist start
     // (5.000 s apart) although YouTube's AAC segments run 4.992 or 5.016 s.
     // The few-ms gaps that leaves make Chrome's audio clock drift ahead of
     // the picture, about 1 s every 10 minutes, until a seek.
     expect(LIVE_MANIFEST_CONFIG.hls.sequenceMode).toBe(true);
-  });
-
-  it("keeps every codec of a live ladder (1440p and 2160p are VP9 only)", () => {
-    // Preferring avc1 would make Shaka drop the VP9 variants.
-    expect(videoCodecConfig(true, ["avc1"])).toEqual({});
-    expect(videoCodecConfig(true, ["av01", "avc1"])).toEqual({});
   });
 
   it("prefers the given codecs in order for a video", () => {

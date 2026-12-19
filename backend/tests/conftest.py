@@ -380,7 +380,7 @@ def app(init_db, monkeypatch):
     monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
     download_queue.reset()
     monkeypatch.setattr(
-        "app.services.ai.worker.enqueue_for_video",
+        "app.services.ai.enqueue_for_video",
         lambda *a, **k: None,
     )
     monkeypatch.setattr(

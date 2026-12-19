@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import errno
+import io
 import os
 import shutil
 import threading
@@ -151,6 +153,40 @@ def test_stopping_part_way_resumes_without_recopying(
     assert b.read_bytes() == b"B" * 5000
     assert (second.total, second.done, second.failed) == (2, 2, 0)
     assert not _pending(install_b).exists()
+    assert set(_statuses(install_b).values()) == {VideoStatus.ready}
+
+
+def test_a_full_disk_stops_the_copy_and_keeps_the_rest_for_the_next_start(
+    init_db, add_video, tmp_path, install_b, monkeypatch
+):
+    _two_videos(add_video)
+    stage(backup_of_a(init_db, tmp_path, "all"), install_b)
+    restart(install_b)
+    real_open = media_restore._Source.open
+
+    class FullDisk(io.RawIOBase):
+        def readinto(self, _buffer) -> int:
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+    def open_member(self, rel: str):
+        return FullDisk() if rel == "imports/b.mp4" else real_open(self, rel)
+
+    monkeypatch.setattr(media_restore._Source, "open", open_member)
+
+    progress = _run(install_b)
+
+    assert progress.error is not None and "disk is full" in progress.error
+    assert (progress.done, progress.failed) == (1, 0)
+    b = install_b.paths.downloads / "imports/b.mp4"
+    assert not b.exists() and not b.with_name("b.mp4.restore-part").exists()
+    assert _statuses(install_b)["imports/b.mp4"] == VideoStatus.missing
+    assert _pending(install_b).is_file()
+    report = last_restore(install_b.paths)
+    assert report is not None and report.media_pending == 2
+    monkeypatch.setattr(media_restore._Source, "open", real_open)
+
+    assert _run(install_b).error is None
+    assert b.read_bytes() == b"B" * 5000
     assert set(_statuses(install_b).values()) == {VideoStatus.ready}
 
 

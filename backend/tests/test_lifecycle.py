@@ -15,7 +15,7 @@ from sqlmodel import Session
 
 from app import main
 from app.models import DownloadJob, JobStatus
-from app.security import HostPolicy
+from app.security import HostPolicy, host_policy_warning
 from app.services import ffmpeg_progress, scanner, sprites
 from app.services.auth import accounts
 from app.services.auth.runtime import AuthConfig, AuthRuntime
@@ -145,31 +145,31 @@ def test_initial_library_scan_does_not_delay_startup(lifespan_env, monkeypatch):
         release.set()
 
 
-@pytest.mark.parametrize(
-    ("trust_proxy", "hosts", "warns"),
-    [
-        (True, "", True),
-        (True, "horde.example.com", False),
-        (True, "*", False),
-        (False, "", False),
-    ],
-)
 def test_startup_warns_about_a_proxy_without_allowed_hosts(
-    lifespan_env, monkeypatch, caplog, trust_proxy, hosts, warns
+    lifespan_env, monkeypatch, caplog
 ):
     # Patch Starlette's backing dict: since pytest 9.2, monkeypatch.setattr on
     # a State undoes by deleting the attribute, which broke later tests.
     state = main.app.state._state
-    monkeypatch.setitem(state, "host_policy", HostPolicy.from_env(hosts))
-    monkeypatch.setitem(
-        state, "auth", AuthRuntime(config=AuthConfig(trust_proxy=trust_proxy))
-    )
+    monkeypatch.setitem(state, "host_policy", HostPolicy.from_env(""))
+    monkeypatch.setitem(state, "auth", AuthRuntime(config=AuthConfig(trust_proxy=True)))
 
     with caplog.at_level(logging.WARNING, logger="app.main"), TestClient(main.app):
         pass
 
-    mentioned = "HORDE_ALLOWED_HOSTS is empty" in caplog.text
-    assert mentioned is warns
+    assert "HORDE_ALLOWED_HOSTS is empty" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("trust_proxy", "hosts"),
+    [(True, "horde.example.com"), (True, "*"), (False, "")],
+)
+def test_no_proxy_warning_with_allowed_hosts_or_without_a_proxy(trust_proxy, hosts):
+    # The same check the lifespan logs (above), without booting it three more times.
+    warning = host_policy_warning(
+        HostPolicy.from_env(hosts), AuthConfig(trust_proxy=trust_proxy)
+    )
+    assert warning is None
 
 
 @pytest.mark.parametrize(("exists", "warns"), [(False, True), (True, False)])

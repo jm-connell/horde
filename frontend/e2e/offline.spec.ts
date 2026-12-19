@@ -220,3 +220,59 @@ test.describe("offline downloads (mobile)", () => {
     });
   });
 });
+
+test.describe("manual offline mode", () => {
+  // Pings must reach the page's routes, not a service worker's cache.
+  test.use({ serviceWorkers: "block" });
+
+  test("going offline on a slow connection sticks across reloads until you reconnect", async ({
+    page,
+  }) => {
+    const pings: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/ping")
+        pings.push(request.url());
+    });
+    const slowPing = async (route: import("@playwright/test").Route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      await route.continue().catch(() => {}); // the page may have moved on
+    };
+    await page.route(/\/api\/ping$/, slowPing);
+
+    await page.goto("/");
+    const tag = page.locator("[data-horde='connection-tag']");
+    await expect(tag).toHaveAttribute("data-status", "slow", {
+      timeout: 10_000,
+    });
+    await expect(tag).toContainText("Slow connection");
+    await tag.getByRole("button", { name: "Go offline" }).click();
+
+    const offlinePage = page.locator("[data-horde='offline-page']");
+    await expect(tag).toHaveAttribute("data-status", "offline");
+    await expect(offlinePage).toBeVisible();
+    const offlineFlag = () =>
+      page.evaluate(() => localStorage.getItem("horde:offlineMode"));
+    expect(await offlineFlag()).toBe("1");
+
+    // The connection is fine again, but the choice stands: no probing.
+    await page.unroute(/\/api\/ping$/, slowPing);
+    await page.clock.install();
+    await page.reload();
+    await expect(offlinePage).toBeVisible();
+    await expect(tag).toHaveAttribute("data-status", "offline");
+    const before = pings.length;
+    await page.clock.fastForward("05:00");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(tag).toHaveAttribute("data-status", "offline");
+    await expect(offlinePage).toBeVisible();
+    expect(pings.length, "pings after the offline reload").toBe(before);
+
+    await tag.click();
+    await expect(tag).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Home", level: 1 })
+    ).toBeVisible();
+    expect(await offlineFlag()).toBeNull();
+    expect(pings.length).toBeGreaterThan(before);
+  });
+});

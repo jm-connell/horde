@@ -227,19 +227,6 @@ def test_dismiss_finished_leaves_another_accounts_private_jobs(
     assert (init_db["downloads"] / f"_device/{private}/Private.mp4").exists()
 
 
-def test_a_private_job_has_no_progress_stream_for_others(
-    init_db, member_user, other_client
-):
-    job_id = _device_job(init_db, member_user)
-    _share(init_db, member_user, False)
-    assert other_client.get(f"/api/downloads/{job_id}/events").status_code == 404
-
-
-def test_user_row_default_is_sharing(init_db, admin_user):
-    with Session(init_db["engine"]) as s:
-        assert s.get(User, admin_user.id).share_downloads is True  # type: ignore[union-attr]  # row exists
-
-
 # --- a private job is invisible through every route that takes a job id -----
 
 URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"

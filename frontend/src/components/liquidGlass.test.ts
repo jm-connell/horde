@@ -1,22 +1,13 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { contrastRatio, type Rgb } from "../utils/contrast";
-import { canRefract, refractionMap, rimBend } from "./liquidGlass";
+import { canRefract, refractionMap } from "./liquidGlass";
 
 /** [R, G, A] of the map pixel at (x, y). */
 function at(map: Uint8ClampedArray, width: number, x: number, y: number) {
   const i = (y * width + x) * 4;
   return [map[i], map[i + 1], map[i + 3]];
 }
-
-describe("rimBend", () => {
-  it("bends most at the edge and not at all past the rim", () => {
-    expect(rimBend(0, 10)).toBe(1);
-    expect(rimBend(10, 10)).toBe(0);
-    expect(rimBend(25, 10)).toBe(0);
-    expect(rimBend(2, 10)).toBeGreaterThan(rimBend(6, 10));
-  });
-});
 
 describe("refractionMap", () => {
   // A 100 x 40 pill: corner radius 20, rim 10.

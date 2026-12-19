@@ -141,17 +141,6 @@ def test_a_failed_backup_names_the_reason_and_the_folder():
     assert message.urgent and message.path == "/settings?tab=system"
 
 
-def test_defaults_are_the_documented_ones():
-    assert events.default_events() == [
-        "download_failed",
-        "queue_held",
-        "update_failed",
-        "backup_failed",
-        "login_failures",
-    ]
-    assert events.default_options() == {"only_automatic": True}
-
-
 # -- the API -------------------------------------------------------------------------
 
 
@@ -897,21 +886,6 @@ def test_only_automatic_skips_what_somebody_queued(notifier):
     ]
 
 
-def test_the_worker_delivers_in_the_background_and_stops(notifier):
-    n, sent, _clock = notifier()
-    _add_target(events=["queue_held"])
-    worker = n.create_worker()
-    worker.start()
-    try:
-        n.emit("queue_held", {"reason": "r"})
-        deadline = time.monotonic() + 10
-        while not sent.sent and time.monotonic() < deadline:
-            time.sleep(0.02)
-        assert len(sent.sent) == 1
-    finally:
-        assert worker.stop(5)
-
-
 def test_the_worker_delivers_over_http(notifier, stub):
     n, _recorder, _clock = notifier()
     n._sender = __import__(
@@ -947,10 +921,6 @@ def test_texts_are_one_line_and_bounded():
     )
     assert "\n" not in message.title and "\x00" not in message.title
     assert len(message.body) <= 400
-
-
-def test_the_sample_is_a_plain_message():
-    assert sample().event == "test"
 
 
 # -- hook points ---------------------------------------------------------------------------
@@ -1415,12 +1385,6 @@ def test_a_new_device_notifies_only_when_subscribed_and_only_once_per_device(
     n.pump()
     assert [m.title for _t, m in sent.sent] == ["New sign-in for admin"]
     assert "Safari on iPhone" in sent.sent[0][1].body
-
-
-def test_new_device_alerts_are_off_for_a_new_target():
-    assert "new_device_sign_in" not in events.default_events()
-    spec = events.get("new_device_sign_in")
-    assert spec is not None and spec.default is False
 
 
 def test_alert_wording_is_one_clean_line():

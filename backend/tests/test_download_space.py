@@ -25,6 +25,7 @@ from app.services.ytdlp_common import (
 GB = 1024**3
 URL = "https://www.youtube.com/watch?v=space000001"
 Usage = namedtuple("Usage", "total used free")
+_REAL_DISPATCH = DownloadQueue._dispatch
 
 
 @pytest.fixture(autouse=True)
@@ -423,36 +424,64 @@ def test_a_member_cannot_set_the_limit_and_does_not_see_it(client, member_client
     assert client.get("/api/settings").json()["max_library_bytes"] == 55 * GB
 
 
-def test_changing_the_limit_wakes_the_queue(client, monkeypatch):
-    calls: list[bool] = []
-    monkeypatch.setattr(
-        DownloadQueue,
-        "library_changed",
-        lambda self, *, room_made=False: calls.append(room_made),
+def _queue_a_job_into_a_full_library(client, add_video, monkeypatch):
+    """A 10 GB library at a 10 GB limit and one queued job; nothing stubs the measured size."""
+    # The ``client`` fixture switches dispatching off; these tests are about it.
+    monkeypatch.setattr(DownloadQueue, "_dispatch", _REAL_DISPATCH)
+    big = add_video(file_size=10 * GB)
+    limit = client.patch("/api/settings", json={"max_library_bytes": 10 * GB})
+    assert limit.status_code == 200
+    created = client.post("/api/downloads", json={"url": URL})
+    assert created.status_code == 200
+    job_id = created.json()["id"]
+    status = client.get("/api/downloads/queue/status").json()
+    assert status["held_code"] == "library_full"
+    assert status["held_reason"] == "Paused: library is at its 10 GB limit"
+    assert client.get(f"/api/downloads/{job_id}").json()["held_reason"] == (
+        "Paused: library is at its 10 GB limit"
     )
+    return big, job_id
+
+
+def _wait_for_the_download(client, init_db, fake, job_id: int) -> None:
+    _wait(lambda: _job(init_db, job_id).status == JobStatus.completed, "the download")
+    _wait(lambda: not download_queue.is_running(job_id), "the job to stop")
+    assert len(fake.downloads) == 1
+    status = client.get("/api/downloads/queue/status").json()
+    assert (status["held_code"], status["held_reason"]) == (None, None)
+
+
+@pytest.mark.parametrize("how", ["delete", "bulk-delete"])
+def test_deleting_a_video_lets_a_held_job_start(
+    client, init_db, add_video, fake, monkeypatch, how
+):
+    big, job_id = _queue_a_job_into_a_full_library(client, add_video, monkeypatch)
+    assert fake.downloads == []
+
+    if how == "delete":
+        deleted = client.delete(f"/api/videos/{big.id}")
+    else:
+        deleted = client.post("/api/videos/bulk-delete", json={"video_ids": [big.id]})
+    assert deleted.status_code == 204
+
+    _wait_for_the_download(client, init_db, fake, job_id)
+
+
+def test_raising_the_limit_lets_a_held_job_start(
+    client, init_db, add_video, fake, monkeypatch
+):
+    _big, job_id = _queue_a_job_into_a_full_library(client, add_video, monkeypatch)
+    # A save that leaves the limit alone leaves the job waiting.
     client.patch("/api/settings", json={"progress_expiry_days": 30})
-    assert calls == []
-    client.patch("/api/settings", json={"max_library_bytes": 55 * GB})
-    assert calls == [True]
-
-
-def test_deleting_a_video_wakes_the_queue(client, add_video, monkeypatch):
-    calls: list[bool] = []
-    monkeypatch.setattr(
-        DownloadQueue,
-        "library_changed",
-        lambda self, *, room_made=False: calls.append(room_made),
+    assert client.get("/api/downloads/queue/status").json()["held_code"] == (
+        "library_full"
     )
-    video = add_video()
-    assert client.delete(f"/api/videos/{video.id}").status_code == 204
-    other = add_video()
-    assert (
-        client.post(
-            "/api/videos/bulk-delete", json={"video_ids": [other.id]}
-        ).status_code
-        == 204
-    )
-    assert calls == [True, True]
+    assert fake.downloads == []
+
+    raised = client.patch("/api/settings", json={"max_library_bytes": 20 * GB})
+    assert raised.status_code == 200
+
+    _wait_for_the_download(client, init_db, fake, job_id)
 
 
 def test_held_jobs_and_the_queue_say_why(client, init_db, library_size, free_space):

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.models import ChannelCatalog, ChannelCatalogVideo
-from app.services import stream_related
+from app.services import stream_preview
 
 
 def _catalog(session, name, titles):
@@ -98,16 +98,26 @@ def test_a_stream_off_the_index_has_no_next_part(client):
     assert res.json()["entry"] is None
 
 
-def test_the_next_part_leads_a_streams_related_videos(session):
+def test_the_next_part_leads_a_streams_related_videos(
+    member_client, session, monkeypatch
+):
     ids = _catalog(session, "Planner", CITIES)
-    items = stream_related.related_for_stream(
-        session,
-        ids[0],
-        {"channel_url": "https://www.youtube.com/@Planner"},
-        may_embed=False,
+    # The stream's channel comes from its metadata, which is all yt-dlp is asked for.
+    monkeypatch.setattr(
+        stream_preview,
+        "extract_stream_preview_meta",
+        lambda url: {"channel_url": "https://www.youtube.com/@Planner"},
     )
-    assert items[0].title == CITIES[3]
-    assert {i.title for i in items[1:]} >= {CITIES[1], CITIES[4]}
+
+    res = member_client.get(
+        "/api/preview/related",
+        params={"url": f"https://www.youtube.com/watch?v={ids[0]}"},
+    )
+
+    assert res.status_code == 200, res.text
+    titles = [item["title"] for item in res.json()["items"]]
+    assert titles[0] == CITIES[3]
+    assert set(titles[1:]) >= {CITIES[1], CITIES[4]}
 
 
 def test_a_downloaded_next_part_leads_a_videos_related_videos(client, add_video):

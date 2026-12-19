@@ -76,66 +76,54 @@ def test_enqueue_missing_tags_compares_naive_tags_enriched_at(
     assert any(vid == video.id for _, vid in captured)
 
 
-def test_maybe_enqueue_index_catchup_on_download(monkeypatch):
-    monkeypatch.setattr(worker.app_settings, "ai_settings", lambda: _ai())
-    captured: list[dict] = []
-    monkeypatch.setattr(
-        worker,
-        "enqueue_missing_embeds",
-        lambda **kwargs: (
-            captured.append(kwargs)
-            or {
-                "enqueued": 1,
-                "breakdown": {"embed": 1, "tags": 0, "categories": 0},
-                "detail": "1 embed",
-            }
-        ),
+def test_catch_up_queues_only_videos_worth_another_try(add_video, session):
+    """Under the default schedule, videos nothing embedded yet are queued by
+    the timer; ones that already failed, or have no text to embed, are not
+    tried again every minute. Other schedules and a paused queue add nothing."""
+    from app.services import app_settings
+
+    clean = add_video()
+    failed = add_video()
+    empty = add_video()
+    session.add(
+        AiJob(
+            kind=AiJobKind.embed_video,
+            video_id=failed.id,
+            status=AiJobStatus.error,
+            error="boom",
+        )
     )
+    session.add(
+        VideoAiMeta(
+            video_id=empty.id,
+            embed_status="error",
+            embed_error="empty_document",
+            content_hash=ai_text.content_hash(empty, use_subtitles=True),
+        )
+    )
+    session.commit()
+
+    def queued() -> list[int | None]:
+        session.expire_all()
+        rows = session.exec(
+            select(AiJob).where(
+                AiJob.kind == AiJobKind.embed_video,
+                AiJob.status == AiJobStatus.queued,
+            )
+        ).all()
+        return [job.video_id for job in rows]
+
+    endpoint = {"base_url": "http://ai.test/v1", "embed_model": "embed-model"}
+    app_settings.save({"ai": {**endpoint, "schedule": "on_request"}})
+    assert worker.maybe_enqueue_index_catchup()["enqueued"] == 0
+    app_settings.save({"ai": {"schedule": "on_download", "paused": True}})
+    assert worker.maybe_enqueue_index_catchup()["enqueued"] == 0
+    assert queued() == []
+
+    app_settings.save({"ai": {"paused": False}})
     result = worker.maybe_enqueue_index_catchup()
-    assert captured == [{"skip_failed": True, "skip_empty_document": True}]
-    assert result["enqueued"] == 1
-
-
-def test_maybe_enqueue_index_catchup_skips_on_request(monkeypatch):
-    monkeypatch.setattr(
-        worker.app_settings, "ai_settings", lambda: _ai(schedule="on_request")
-    )
-    captured: list[dict] = []
-    monkeypatch.setattr(
-        worker,
-        "enqueue_missing_embeds",
-        lambda **kwargs: (
-            captured.append(kwargs)
-            or {
-                "enqueued": 1,
-                "breakdown": {"embed": 1, "tags": 0, "categories": 0},
-                "detail": "1 embed",
-            }
-        ),
-    )
-    result = worker.maybe_enqueue_index_catchup()
-    assert captured == []
-    assert result["enqueued"] == 0
-
-
-def test_maybe_enqueue_index_catchup_respects_pause(monkeypatch):
-    monkeypatch.setattr(worker.app_settings, "ai_settings", lambda: _ai(paused=True))
-    captured: list[dict] = []
-    monkeypatch.setattr(
-        worker,
-        "enqueue_missing_embeds",
-        lambda **kwargs: (
-            captured.append(kwargs)
-            or {
-                "enqueued": 1,
-                "breakdown": {"embed": 1, "tags": 0, "categories": 0},
-                "detail": "1 embed",
-            }
-        ),
-    )
-    result = worker.maybe_enqueue_index_catchup()
-    assert captured == []
-    assert result["enqueued"] == 0
+    assert result["breakdown"]["embed"] == 1
+    assert queued() == [clean.id]
 
 
 def test_enqueue_missing_embeds_skip_failed(add_video, session, monkeypatch):
