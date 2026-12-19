@@ -132,6 +132,11 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **`update.sh` prints the whole health summary again.** Since accounts, the
+  summary after an update showed `?` for the version, yt-dlp and library
+  count. With `HORDE_MONITORING_TOKEN` set (in the shell or `.env`; Settings →
+  System → Monitoring makes one) it shows them all; without it, the summary
+  says so.
 - **Recommended's categories say what is in them.** A category could be a
   group of leftover watches with nothing in common, named by the chat model
   for the kind of video ("YouTube Shorts" over long videos about anything); a
