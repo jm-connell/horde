@@ -7,6 +7,14 @@ from app.services.ytdlp_extract import (
 )
 
 
+def test_youtube_asks_for_results_in_steps_of_80():
+    # A page inside the first 80 reuses that fetch; the next page asks for 160.
+    assert youtube_search_fetch_n(offset=0, limit=20) == 80
+    assert youtube_search_fetch_n(offset=60, limit=20) == 80
+    assert youtube_search_fetch_n(offset=80, limit=20) == 160
+    assert youtube_video_search_url("t480", fetch_n=160) == "ytsearch160:t480"
+
+
 def test_a_search_never_asks_youtube_for_more_than_200_results():
     assert youtube_search_fetch_n(offset=180, limit=20) == 200
     assert youtube_video_search_url("t480", fetch_n=999) == "ytsearch200:t480"

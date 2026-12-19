@@ -1088,3 +1088,16 @@ def test_a_long_window_keeps_only_the_current_playlists_urls():
         assert resp.content == b"seg-5"
 
     run(go())
+
+
+def test_manager_refuses_a_video_that_is_not_live():
+    async def go():
+        yt = FakeYouTube()
+        yt.live = False
+        manager = LiveSessionManager(dvr_window_sec=0)
+        with pytest.raises(LiveNotAvailable):
+            await manager.open(VID, fetcher=yt.fetch, resolver=yt.resolve)
+        # Nothing is left behind for the refused video.
+        assert manager.sessions() == []
+
+    run(go())

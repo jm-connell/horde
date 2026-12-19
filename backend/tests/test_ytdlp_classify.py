@@ -58,6 +58,22 @@ def test_describe_extract_target():
     )
 
 
+def test_classify_cookies_explains_anonymous_and_names_target(monkeypatch):
+    monkeypatch.setattr("app.services.ytdlp_common.cookie_configured", lambda: False)
+    kind, msg = classify_ytdlp_error(
+        "Login required / age-restricted",
+        url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        title="Secret Video",
+        channel="Some Channel",
+    )
+    assert kind == ERROR_KIND_COOKIES
+    assert "anonymously" in msg
+    assert "public" in msg.lower()
+    assert "Secret Video" in msg
+    assert "Some Channel" in msg
+    assert "On:" in msg
+
+
 def test_classify_bot_pot_cookies(monkeypatch):
     monkeypatch.setattr("app.services.ytdlp_common.cookie_configured", lambda: False)
     monkeypatch.setattr(

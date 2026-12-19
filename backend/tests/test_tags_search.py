@@ -158,7 +158,7 @@ def test_tag_counts_come_from_the_library_and_filter_by_channel(client, add_vide
 
 
 def test_keyword_search_reads_every_field_and_follows_edits_and_deletes(
-    client, add_video
+    client, session, add_video
 ):
     video = add_video(
         title="Quiet harbour",
@@ -168,6 +168,8 @@ def test_keyword_search_reads_every_field_and_follows_edits_and_deletes(
         tags=["seascape"],
     )
     add_video(title="Unrelated")
+    # The full-text index, not the LIKE fallback (test_search_falls_back_without_fts).
+    assert library.has_fts(session)
     for word in ("harbour", "northwind", "dawn", "lighthouse", "seascape"):
         assert _ids(client, q=word) == [video.id], word
     # AND across tokens, and across fields.

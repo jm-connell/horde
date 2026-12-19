@@ -192,3 +192,17 @@ def test_a_restricted_member_gets_only_allowed_channels(
     assert member_client.get("/api/live/otherviden1/chat").status_code == 403
     assert member_client.get("/api/live/kidsvideo01/chat").status_code == 200
     assert yt.opens == ["kidsvideo01"]
+
+
+def test_the_edge_lag_is_three_target_durations():
+    """Of the video renditions: an audio-only rendition's longer segments do not
+    move the edge the player sits at."""
+    from types import SimpleNamespace
+
+    from app.services.live.sessions import LiveSession
+
+    video = SimpleNamespace(upstream=SimpleNamespace(audio=False), target_duration=2.0)
+    audio = SimpleNamespace(upstream=SimpleNamespace(audio=True), target_duration=5.0)
+    holder = SimpleNamespace(variants={"v": video, "a": audio})
+    assert LiveSession.edge_lag_sec(holder) == 6.0  # type: ignore[arg-type]  # a stand-in with only the fields read
+    assert LiveSession.edge_lag_sec(SimpleNamespace(variants={})) is None  # type: ignore[arg-type]  # a stand-in with only the fields read

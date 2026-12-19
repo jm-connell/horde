@@ -1425,3 +1425,11 @@ def test_the_report_puts_the_chat_model_s_jobs_side_by_side(golden, tmp_path):
         assert heading in text
     # One job alone needs no overview.
     assert "side by side" not in report.render(results[:1])
+
+
+def test_the_evals_whose_answers_vary_are_the_ones_run_several_times():
+    repeated = {kind: task.runs for kind, task in tasks.TASKS.items() if task.runs}
+    assert repeated == {
+        "categories": metrics.categories_runs,
+        "ask": metrics.ask_runs,
+    }

@@ -529,3 +529,11 @@ def test_a_missing_assistant_model_is_downloaded(app, monkeypatch):
     message = provider.require_llm_chat_model(target, "help-only-model:14b")  # type: ignore[arg-type]  # a stand-in provider
     assert message is not None and "download started" in message
     assert pulled == ["help-only-model:14b"]
+
+
+def test_best_settings_match_what_the_user_asked(app):
+    catalog = help_catalog.load()
+    picked = help_catalog.best_settings(
+        catalog, {"background": 1.0, "animation": 1.0}, limit=3
+    )
+    assert picked[0].id == "background-effect"

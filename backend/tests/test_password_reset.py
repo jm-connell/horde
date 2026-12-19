@@ -190,6 +190,15 @@ def test_codes_are_bound_to_the_account_and_its_password():
     assert not codes.redeem("jon", code, account_binding(2, "hash-a"))
 
 
+def test_a_code_works_exactly_once():
+    _, codes = _clocked()
+    code = codes.issue("jon", BOUND)
+    assert code is not None
+    # Two requests racing with the same code: only one gets in.
+    assert codes.redeem("jon", code, BOUND)
+    assert not codes.redeem("jon", code, BOUND)
+
+
 def test_asking_again_keeps_the_previous_codes_valid():
     now, codes = _clocked()
     first = codes.issue("jon", BOUND)

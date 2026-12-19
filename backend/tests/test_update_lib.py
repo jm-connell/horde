@@ -147,6 +147,24 @@ def test_seed_env_with_force_volume_change_leaves_the_edit_alone(tmp_path):
     assert env.read_text(encoding="utf-8") == original + "PGID=568\n"
 
 
+def test_guard_blocks_volume_path_change():
+    result = _run(
+        """
+        if horde_guard_volume_paths \\
+            /mnt/live/media /mnt/live/data \\
+            /mnt/tank/media/youtube_archive /opt/dockge/horde/data; then
+          echo ALLOWED
+          exit 0
+        fi
+        echo BLOCKED
+        """
+    )
+    assert result.returncode == 0
+    assert "BLOCKED" in result.stdout
+    assert "DOWNLOADS_PATH would change" in result.stderr
+    assert "DATA_PATH would change" in result.stderr
+
+
 def test_guard_allows_same_paths_with_trailing_slash():
     result = _run(
         """

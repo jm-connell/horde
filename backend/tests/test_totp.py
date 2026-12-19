@@ -62,6 +62,14 @@ def test_things_that_are_not_six_digits_never_match(typed):
     assert totp.match_step(RFC_SECRET, typed, 59) is None
 
 
+def test_new_secrets_are_160_bits_of_base32_and_all_different():
+    secrets_ = {totp.new_secret() for _ in range(20)}
+    assert len(secrets_) == 20
+    for secret in secrets_:
+        assert len(secret) == 32 and "=" not in secret
+        assert len(base64.b32decode(secret)) == 20
+
+
 def test_a_broken_secret_matches_nothing_instead_of_raising():
     assert totp.match_step("not base32 !!", "123456", 59) is None
 
