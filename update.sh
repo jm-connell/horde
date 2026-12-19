@@ -188,7 +188,7 @@ if ai:
     print("  ai.reachable:      {}".format(ai.get("reachable", "?")))
 print("  library_videos:    {}".format(data.get("library_video_count", "?")))
 if "horde_version" not in data:
-    print("  note:             anonymous health; set HORDE_MONITORING_TOKEN for the rest")
+    print("  note:              anonymous health; set HORDE_MONITORING_TOKEN for the rest")
 ' <<<"$json"
   else
     echo "Health OK (install python3 on the host for a field summary)."
