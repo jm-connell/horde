@@ -16,6 +16,8 @@ import {
   streamLoadLimits,
   videoCodecConfig,
   freshStreamState,
+  LIVE_MANIFEST_CONFIG,
+  LIVE_START_ABR_RESTRICTIONS,
   type CodecFamily,
   type StreamQualityState,
 } from "./useShakaDash";
@@ -25,6 +27,14 @@ describe("live stream config", () => {
     // Preferring avc1 would make Shaka drop the VP9 variants.
     expect(videoCodecConfig(true, ["avc1"])).toEqual({});
     expect(videoCodecConfig(true, ["av01", "avc1"])).toEqual({});
+  });
+
+  it("appends live segments back to back (HLS sequence mode)", () => {
+    // In segments mode Shaka pins each audio segment to its playlist start
+    // (5.000 s apart) although YouTube's AAC segments run 4.992 or 5.016 s.
+    // The few-ms gaps that leaves make Chrome's audio clock drift ahead of
+    // the picture, about 1 s every 10 minutes, until a seek.
+    expect(LIVE_MANIFEST_CONFIG.hls.sequenceMode).toBe(true);
   });
 
   it("prefers the given codecs in order for a video", () => {
@@ -67,6 +77,14 @@ describe("how a live stream starts", () => {
     track(4, 1440, "vp09.00.50.08"),
     track(5, 2160, "vp09.00.51.08"),
   ];
+
+  it("keeps Auto's first pick on the H.264 ladder", () => {
+    // Shaka cannot read a WebM segment's timestamp, and in sequence mode it
+    // holds the audio back until it has the first video timestamp: a stream
+    // whose first video segment is VP9 never starts.
+    // By pixels, not height: a portrait 1080x1920 H.264 variant may start.
+    expect(LIVE_START_ABR_RESTRICTIONS).toEqual({ maxPixels: 1920 * 1080 });
+  });
 
   it("starts a VP9 quality on the best H.264 track", () => {
     expect(liveStartTrack(ladder, ladder[4])?.id).toBe(3);

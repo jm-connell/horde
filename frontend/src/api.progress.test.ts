@@ -34,6 +34,9 @@ describe("saveProgress", () => {
       { position_sec: 0, finished: true },
       { position_sec: 0 },
     ]);
+    // Sent, so not queued too: a replay after reconnecting could overwrite a
+    // newer position saved on another device.
+    expect(queued).not.toHaveBeenCalled();
   });
 
   it("queues a finish with its flag when the server cannot be reached", async () => {

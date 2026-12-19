@@ -177,6 +177,22 @@ describe("PendingProgressQueue", () => {
     ]);
   });
 
+  it("drops a save for a video the server no longer has and sends the rest", async () => {
+    const { store, rows } = memoryStore([rec(1, 10), rec(1, 11), rec(1, 12)]);
+    const queue = new PendingProgressQueue(store, () => NOW);
+    const gone = new Error("Video not found");
+    const send = vi.fn(async (videoId: number) => {
+      if (videoId === 10) throw gone;
+    });
+    await queue.flush({
+      whoAmI: async () => 1,
+      send,
+      classify: (err) => (err === gone ? ("drop" as const) : ("stop" as const)),
+    });
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(rows()).toEqual([]);
+  });
+
   it("keeps a record that fails with a server error and carries on with the next", async () => {
     const { store, rows } = memoryStore([rec(1, 10), rec(1, 11), rec(1, 12)]);
     const queue = new PendingProgressQueue(store, () => NOW);

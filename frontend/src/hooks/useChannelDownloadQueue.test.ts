@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ChannelFeedEntry, DownloadJob } from "../types";
 import {
   channelFeedItemDownloading,
   channelFeedItemInLibrary,
+  confirmPendingOnLeave,
 } from "./useChannelDownloadQueue";
 
 function feedEntry(
@@ -51,6 +52,25 @@ function job(patch: Partial<DownloadJob> & { url: string }): DownloadJob {
     ...patch,
   };
 }
+
+describe("confirmPendingOnLeave", () => {
+  it("skips items already submitting and does nothing when empty", () => {
+    // A countdown that fires as the user leaves must not submit twice.
+    const submit = vi.fn();
+    confirmPendingOnLeave(
+      [
+        { tempId: 1, submitting: true },
+        { tempId: 2, submitting: false },
+      ],
+      submit
+    );
+    expect(submit.mock.calls.map((c) => c[0])).toEqual([2]);
+
+    submit.mockClear();
+    confirmPendingOnLeave([], submit);
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
 
 describe("channel feed download button state", () => {
   const url = "https://youtube.com/watch?v=abcdefghijk";

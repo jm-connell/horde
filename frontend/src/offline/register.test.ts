@@ -15,13 +15,19 @@ function fakeWorker(state = "installed") {
 }
 
 describe("ServiceWorkerUpdates", () => {
-  it("clears when the worker becomes redundant", () => {
-    const updates = new ServiceWorkerUpdates(vi.fn());
-    const { worker, setState } = fakeWorker();
-    updates.adopt(worker);
-    setState("redundant");
-    expect(updates.ready).toBe(false);
-  });
+  it.each(["activated", "redundant"])(
+    "clears, and tells subscribers, when the worker becomes %s (another tab accepted, or it failed)",
+    (state) => {
+      const updates = new ServiceWorkerUpdates(vi.fn());
+      const { worker, setState } = fakeWorker();
+      updates.adopt(worker);
+      const seen: boolean[] = [];
+      updates.subscribe((ready) => seen.push(ready));
+      setState(state);
+      expect(updates.ready).toBe(false);
+      expect(seen).toEqual([true, false]);
+    }
+  );
 
   it("ignores a stale worker's state change after a newer one was adopted", () => {
     const updates = new ServiceWorkerUpdates(vi.fn());

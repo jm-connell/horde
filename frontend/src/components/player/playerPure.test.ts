@@ -66,6 +66,26 @@ describe("playerLayout", () => {
     subtitleSize: "medium" as const,
   };
 
+  it("sizes the standard video by device", () => {
+    expect(playerLayout(base).videoClass).toContain("max-h-[85vh]");
+    expect(playerLayout({ ...base, isMobile: true }).videoClass).toContain(
+      "max-h-[70vh]"
+    );
+    expect(playerLayout(base).subtitleClass).toBe("sub-medium");
+  });
+
+  it("fills the box in fit-window and native fullscreen", () => {
+    for (const o of [
+      { mode: "windowed" as const },
+      { isNativeFullscreen: true },
+    ]) {
+      const l = playerLayout({ ...base, ...o });
+      expect(l.wrapperClass).toContain("h-full");
+      expect(l.innerClass).toContain("h-full");
+      expect(l.videoClass).toContain("object-contain");
+    }
+  });
+
   it("gives the mini player the picture's aspect and a grab cursor when movable", () => {
     const mini = { ...base, isMini: true };
     expect(playerLayout(mini).miniStyle).toEqual({ aspectRatio: "16 / 9" });
