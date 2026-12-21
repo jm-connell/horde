@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { clipboardEventToText, clipboardTextToUrl } from "../clipboard";
+import { useListboxKeys } from "../hooks/useListboxKeys";
 import type { PlaylistDetail, Video } from "../types";
 import { formatPublishedAt, joinDotList } from "../utils";
 import Collapse from "./Collapse";
@@ -33,7 +34,6 @@ export default function PlaylistAddVideo({
   onAdded: (next: PlaylistDetail) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [library, setLibrary] = useState<Video[] | null>(null);
@@ -142,6 +142,12 @@ export default function PlaylistAddVideo({
 
   const highlightIndex =
     suggestions.length === 0 ? 0 : Math.min(highlight, suggestions.length - 1);
+  const { listId, optionId, onKeyDown } = useListboxKeys({
+    count: suggestions.length,
+    activeIndex: highlightIndex,
+    onActiveIndexChange: setHighlight,
+    editable: true,
+  });
 
   const close = () => {
     setOpen(false);
@@ -231,7 +237,7 @@ export default function PlaylistAddVideo({
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- options are driven from the combobox input (arrows, Enter); the row itself is not focusable
       <li
         key="download"
-        id={`${listId}-${index}`}
+        id={optionId(index)}
         role="option"
         aria-selected={activeRow}
         aria-disabled={busy || undefined}
@@ -306,7 +312,7 @@ export default function PlaylistAddVideo({
                 aria-controls={listId}
                 aria-activedescendant={
                   suggestions[highlightIndex]
-                    ? `${listId}-${highlightIndex}`
+                    ? optionId(highlightIndex)
                     : undefined
                 }
                 aria-label="Search library or paste a download link"
@@ -328,17 +334,8 @@ export default function PlaylistAddVideo({
                   setStatus(null);
                 }}
                 onKeyDown={(event) => {
-                  if (event.key === "ArrowDown") {
-                    if (suggestions.length === 0) return;
-                    event.preventDefault();
-                    setHighlight((index) =>
-                      Math.min(index + 1, suggestions.length - 1)
-                    );
-                  } else if (event.key === "ArrowUp") {
-                    if (suggestions.length === 0) return;
-                    event.preventDefault();
-                    setHighlight((index) => Math.max(index - 1, 0));
-                  } else if (event.key === "Enter") {
+                  if (onKeyDown(event)) return;
+                  if (event.key === "Enter") {
                     event.preventDefault();
                     void submitQuery();
                   } else if (event.key === "Escape") {
@@ -422,7 +419,7 @@ export default function PlaylistAddVideo({
                     // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- options are driven from the combobox input (arrows, Enter); the row itself is not focusable
                     <li
                       key={item.video.id}
-                      id={`${listId}-${index}`}
+                      id={optionId(index)}
                       role="option"
                       aria-selected={activeRow}
                       aria-disabled={busy || undefined}

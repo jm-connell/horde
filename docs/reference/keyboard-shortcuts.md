@@ -33,6 +33,8 @@ Player shortcuts are handled globally while the full player is active. They mirr
 
 Menus (video actions, stream quality, download quality, bulk playlist picker) open with ++enter++ or ++space++ on their button. ++arrow-down++ / ++arrow-up++, ++home++ and ++end++ move between items, ++escape++ closes the menu and returns focus to its button, and ++tab++ closes it. Dialogs keep ++tab++ inside them, close on ++escape++ and give focus back to where you were.
 
+Selects (Sort, quality, the choices in Settings) work like the browser's own: ++enter++, ++space++ or an arrow key opens one, the arrows move through the options and stop at the ends, ++home++ and ++end++ jump to the first and last, and typing jumps to the option that starts with what you typed (the same letter again steps to the next one). The choice applies as it moves; ++enter++ or ++escape++ closes the list. Search boxes with a list under them (a playlist's **Add video**, the channel box) move through it with the arrows and pick with ++enter++; ++home++ and ++end++ stay in the text. While a select has focus, letters and the arrow keys go to it rather than to the player's shortcuts, as with any text field.
+
 ## Tips
 
 - ++space++ calls `preventDefault` so the page does not scroll while toggling play
