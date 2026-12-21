@@ -50,7 +50,7 @@ from . import category_store, closeness, scoring
 from .candidates import Candidate
 from .other_interests import _crowding, weave
 from .picks import ChannelStat, Feed, FeedItem, Reason, name_key
-from .relevance import candidate_sims
+from .relevance import centre_fits
 from .runtime import DiscoveryRuntime
 from .tuning import Tuning
 
@@ -322,7 +322,7 @@ class Browse:
         ]
         if not fresh or self.mean is None:
             return 0
-        fits = _fits(
+        fits = centre_fits(
             session,
             runtime,
             fresh,
@@ -349,25 +349,6 @@ class Browse:
             )
             made.keys.add(c.key)
         return len(placed)
-
-
-def _fits(
-    session: Session,
-    runtime: DiscoveryRuntime,
-    cands: list[Candidate],
-    centres: np.ndarray,
-    lengths: np.ndarray,
-    mean: np.ndarray,
-) -> np.ndarray:
-    """(candidates, centres) closeness without the shared direction ``mean``;
-    NaN rows without a vector. ``centres`` are unit rows, ``lengths`` how long
-    each is (``closeness``)."""
-    if not float(np.linalg.norm(mean)) > 0:
-        # Vectors with nothing in common to take off: the plain cosine.
-        return candidate_sims(session, runtime, cands, centres)
-    seeds = np.vstack([centres, closeness.unit(mean)[None, :]]).astype(np.float32)
-    sims = candidate_sims(session, runtime, cands, seeds)
-    return closeness.centred_sims(sims[:, :-1], sims[:, -1], centres, lengths, mean)
 
 
 def _version(rows: list[RecCategory]) -> object:
@@ -425,7 +406,7 @@ def _measure(
     norms = np.linalg.norm(centres, axis=1, keepdims=True)
     centres = (centres / np.maximum(norms, 1e-12)).astype(np.float32)
     lengths = norms[:, 0]
-    fits = _fits(session, runtime, pool, centres, lengths, browse.mean)
+    fits = centre_fits(session, runtime, pool, centres, lengths, browse.mean)
     aged = np.full(fits.shape, np.nan, dtype=np.float32)
     for j, row in enumerate(rows):
         factor = np.asarray(

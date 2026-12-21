@@ -65,7 +65,13 @@ from .history import (
 from .household import cowatched, taste_history
 from .mix import FEED_MAX, mix, mix_stats
 from .picks import ChannelStat, Feed, FeedItem, Reason, name_key, short
-from .relevance import Vectors, channel_maps, similarity, taste_relevance
+from .relevance import (
+    Vectors,
+    channel_habits,
+    channel_maps,
+    similarity,
+    taste_relevance,
+)
 from .runtime import FEED_CACHE_TTL_SEC, DiscoveryRuntime
 from .tuning import DEFAULTS, Tuning
 from .tuning import for_user as load_tuning
@@ -299,14 +305,19 @@ def build_feed(
     taken = {c.yt_id for c in pool if c.yt_id}
     pool += catalog_candidates(session, taken, runtime.catalog)
     pool += discovered_candidates(session, taken, set(hits))
-    cands = [
-        c
-        for c in pool
-        if c.key not in own_keys
-        and not excluded.blocks(c.key, c.channel_url, c.channel)
-        and _allowed(c, t, now)
-        and not word_blocked(c)
-    ]
+    cands: list[Candidate] = []
+    rest: list[Candidate] = []
+    for c in pool:
+        if excluded.blocks(c.key, c.channel_url, c.channel):
+            continue
+        if c.key in own_keys or not _allowed(c, t, now):
+            if (
+                topics.word_block(topic_store.haystack(c.title, c.channel, c.tags))
+                is None
+            ):
+                rest.append(c)
+        elif not word_blocked(c):
+            cands.append(c)
     # Old favorites come back only through the rewatch bucket.
     favorite_of: dict[str, PastFavorite] = {}
     if shares["rewatch"] > 0:
@@ -341,9 +352,8 @@ def build_feed(
 
     # Channel strengths (and the reasons that name them) come from the user's
     # own watching, even when the household stands in for a short history.
-    recent_ch, all_ch, old_ch = channel_maps(
-        [w for w in log if shapes_taste(w)], now, window
-    )
+    own_watches = [w for w in log if shapes_taste(w)]
+    recent_ch, all_ch, old_ch = channel_maps(own_watches, now, window)
     vectors_of = Vectors(session, runtime, cands)
     sim = similarity(session, runtime, cands, vectors_of, history, now, window)
     base_floors: dict[str, float]
@@ -568,8 +578,10 @@ def build_feed(
         {tid: len(keys) for tid, keys in blocked.items()},
         # A rewatch is a video already seen; a category is for what is not.
         pool=[c for c in cands if c.key not in favorite_of and c.key not in left_out],
+        rest=rest,
         known_channels=set(all_ch) | followed_names,
         followed_urls=followed_urls,
+        habits=channel_habits(own_watches, now),
         admits=admits,
     )
 

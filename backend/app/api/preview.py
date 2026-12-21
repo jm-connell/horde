@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ..auth import current_user
-from ..context import current, get_engine, get_session
+from ..context import current, get_session
 from ..errors import CodedHTTPException, extraction_error
 from ..openapi_responses import (
     DASH_MANIFEST,
@@ -769,17 +769,14 @@ async def preview_related(
         else []
     )
     items = await run_in_threadpool(
-        _related,
+        stream_related.related_for_stream,
         youtube_id,
         meta,
-        limit,
-        user.can("use_ai"),
-        live_now,
         Viewer(user.id, current().discovery, user.allowed),
+        limit=limit,
+        may_embed=user.can("use_ai"),
+        live_now=live_now,
     )
-    if user.allowed is not None:
-        # This member sees only allowed channels' videos.
-        items = [e for e in items if parental.entry_allowed(user.allowed, e)]
     return StreamRelatedPage(items=items)
 
 
@@ -801,21 +798,6 @@ def preview_next_part(
     if found is None:
         return NextPartRead()
     return NextPartRead(entry=found.to_entry(), reason=found.reason)
-
-
-def _related(
-    youtube_id: str, meta: dict, limit: int, may_embed: bool, live_now, viewer: Viewer
-):
-    with Session(get_engine()) as session:
-        return stream_related.related_for_stream(
-            session,
-            youtube_id,
-            meta,
-            limit=limit,
-            may_embed=may_embed,
-            live_now=live_now,
-            viewer=viewer,
-        )
 
 
 @router.get(

@@ -48,7 +48,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0040](0040-streams-choose-a-codec-by-hardware-decoding.md) | A stream plays AV1, then VP9, then H.264 by what the device decodes in hardware | Accepted |
 | [0041](0041-related-lists-keep-other-interests.md) | A related list keeps one place in four for the viewer's other interests | Superseded by [0043](0043-related-lists-adapt-to-the-topic.md) |
 | [0042](0042-desktop-apps.md) | Desktop apps: an Electron shell around the same server, with a real bundled Python | Accepted |
-| [0043](0043-related-lists-adapt-to-the-topic.md) | A related list mixes in other interests by how crowded the topic is, as far as the viewer's algorithm says | Accepted |
+| [0043](0043-related-lists-adapt-to-the-topic.md) | A related list mixes in other interests by how crowded the topic is, as far as the viewer's algorithm says | Superseded by [0060](0060-related-lists-are-not-one-channel-deep.md) |
 | [0044](0044-personal-categories.md) | Recommended's categories are each user's own interests, listed from everything Horde knows and topped up in the background | Accepted |
 | [0045](0045-agpl-license.md) | Horde is licensed under the AGPL-3.0, from the next release | Accepted |
 | [0046](0046-live-streams-start-before-the-1440p-lookup.md) | A live stream starts from the HLS ladder and on H.264; 1440p and 2160p are added when found | Accepted |
@@ -65,6 +65,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0057](0057-backups-are-snapshots-restored-at-startup.md) | Backups are database snapshots in a zip; a restore is checked and staged, then swapped in at the next start | Accepted |
 | [0058](0058-live-chat-is-paced-in-the-browser.md) | Live chat is read ahead and shown one message at a time, as the picture reaches it | Accepted |
 | [0059](0059-interests-are-groups-that-share-a-subject.md) | An interest is a group of watches that share a subject (the rest are in none), a category once a chat model has named it, and closeness is measured without what all videos share | Accepted |
+| [0060](0060-related-lists-are-not-one-channel-deep.md) | A related list has three parts: the video's channel, by how much the viewer watches it, the same topic on other channels, and the viewer's other interests | Accepted |
 
 ## Writing a new record
 
