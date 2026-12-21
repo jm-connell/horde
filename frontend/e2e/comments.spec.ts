@@ -627,6 +627,62 @@ test("theater: related videos sit beside the comments, then across the width", a
   ).toBeLessThan(1);
 });
 
+test("theater: a long list of comments ends level with the cards beside it", async ({
+  page,
+}) => {
+  // Reported: the cards beside stopped short of a full comments box, a hole
+  // up to half a card tall. The comments scroll, so they take up the rest.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("horde-e2e-theater")) return;
+    sessionStorage.setItem("horde-e2e-theater", "1");
+    localStorage.setItem(
+      "horde.settings",
+      JSON.stringify({ playbackMode: "theater" })
+    );
+  });
+  const id = await videoId(page, "Cedar Notes");
+  await page.route(new RegExp(`/api/videos/${id}/comments$`), async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        items: Array.from({ length: 20 }, (_, i) =>
+          comment(`long-${i}`, `Comment number ${i} about the cedar`)
+        ),
+        next_limit: null,
+      },
+    });
+  });
+  await page.goto(`/watch/${id}`);
+  const panel = page.getByRole("region", { name: /Comments/ });
+  await expect(threadsOf(panel)).toHaveCount(20);
+  const box = panel.getByLabel("Comment threads");
+  const beside = page.locator("[data-horde='related-beside'] > *");
+  await expect(beside.first()).toBeVisible();
+  // The comments and the actions under them, beside the cards.
+  const column = panel.locator("xpath=..");
+  const gap = async () => {
+    const main = (await column.boundingBox())!;
+    const last = (await beside.last().boundingBox())!;
+    return Math.abs(last.y + last.height - (main.y + main.height));
+  };
+  await expect.poll(gap).toBeLessThan(2);
+  // Still a box that scrolls, not one padded past its comments.
+  expect(await box.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
+    true
+  );
+
+  // Folded and opened again, it lines up again.
+  const toggle = panel.getByRole("button", { name: /Comments/ });
+  await toggle.click();
+  await expect(beside).toHaveCount(0);
+  await toggle.click();
+  await expect(beside.first()).toBeVisible();
+  await expect.poll(gap).toBeLessThan(2);
+});
+
 test("related videos keep loading more after the page switches to theater", async ({
   page,
 }) => {

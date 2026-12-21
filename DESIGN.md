@@ -223,10 +223,12 @@ reduced motion); paused, the last light stays. Never on phones, on a light
 page (`--ink-950` that dark text reads better on), under reduced
 transparency, in picture-in-picture or in a hidden tab. Under it, "More like this"
 is one grid of four cards to a row: the comments take the first three columns,
-so the cards fill the fourth for as far down as the comments reach (the last
-may reach half its height past them), then all four under them, every card the
-same size. The description, chapters and comments boxes all scroll
-with the overlay accent thumb, never a native scrollbar. The mini player docks bottom
+so the cards fill the fourth for as far down as the comments reach, then all
+four under them, every card the same size. The comments' scrolling box grows or
+shrinks by up to half a card so the column ends level with the last card beside
+it (a short list that cannot grow is not padded: that card may reach past it).
+The description, chapters and comments boxes all scroll with the overlay accent
+thumb, never a native scrollbar. The mini player docks bottom
 right and the play queue docks beside it. A quiet footer (centred
 `text-muted` links: Docs, Report a bug or idea, Source on GitHub, then the
 version, "Horde v1.5.1", linked to its release notes) closes every
