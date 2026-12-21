@@ -222,8 +222,10 @@ def test_a_stream_leads_with_its_topic_and_leaves_it_further_down(
     lead = other_interests.LEAD
     assert channels[:lead] == ["CS"] * lead
     pattern = "".join("O" if c == "Cook" else "." for c in channels)
-    # All of cooking's uploads: nothing else is known, on the topic or off it.
-    assert pattern.count("O") == 10, pattern
+    # All ten of cooking's uploads, and still a good part of the list for the
+    # channel the viewer watches most.
+    assert pattern.count("O") >= 10 and pattern.count(".") >= 10, pattern
+    assert len({i["id"] for i in res.json()["items"]}) == 24
     assert pattern[12:].count("O") > pattern[:12].count("O"), pattern
     assert STREAM_ID not in [i["id"] for i in res.json()["items"]]
 
