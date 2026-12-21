@@ -165,13 +165,13 @@ class Tuning(BaseModel):
 
     @property
     def related_other_share(self) -> float:
-        """The most of a related list (0..1) given to the user's other interests
-        under a video on a crowded topic: the feed's share of new channels and
-        throwbacks, the part that leaves what the user watches now, mapped to
-        0.1..0.45 (Balanced about 0.29, Familiar 0.18, Explorer 0.41)."""
+        """How much of a related list (0..1) goes to the user's other
+        interests: the feed's share of new channels and throwbacks, the part
+        that leaves what the user watches now, mapped to 0.3..0.6 (Balanced
+        about 0.47, Familiar 0.37, Explorer 0.58)."""
         shares = self.shares.normalized()
         leaving = shares["new"] + shares["throwback"]
-        return min(0.45, max(0.1, 0.1 + 0.5 * leaving))
+        return min(0.6, max(0.3, 0.3 + 0.45 * leaving))
 
     @property
     def category_new_share(self) -> float:

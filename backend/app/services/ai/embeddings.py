@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import struct
 
+import numpy as np
 from sqlalchemy import case, func
 from sqlmodel import Session, col, select
 
@@ -250,6 +251,22 @@ def video_centroid(session: Session, video_id: int) -> list[float] | None:
     return [x / n for x in acc]
 
 
+def captions_vector(session: Session, video_id: int) -> list[float] | None:
+    """The mean of a video's embedded captions: what is said in it, without the
+    links in its description. None without any."""
+    rows = session.exec(
+        select(VideoEmbedding).where(
+            VideoEmbedding.video_id == video_id, col(VideoEmbedding.chunk_index) >= 0
+        )
+    ).all()
+    vectors = [np.asarray(unpack_vector(r.vector, r.dim)) for r in rows]
+    vectors = [v / np.linalg.norm(v) for v in vectors if np.linalg.norm(v) > 0]
+    if not vectors:
+        return None
+    mean: list[float] = np.mean(vectors, axis=0).tolist()
+    return mean
+
+
 def similar_video_hits(
     session: Session,
     query_vec: list[float],
@@ -266,30 +283,6 @@ def similar_video_hits(
         exclude_ids=exclude_ids or set(),
         min_score=min_score,
     )
-
-
-def similar_video_ids(
-    session: Session,
-    query_vec: list[float],
-    *,
-    limit: int = 24,
-    exclude_ids: set[int] | None = None,
-    min_score: float = 0.15,
-) -> list[tuple[int, float]]:
-    """Return (video_id, score) sorted by descending cosine similarity.
-
-    Scores videos by their best-matching chunk (max over chunks).
-    """
-    return [
-        (vid, score)
-        for vid, score, _chunk in similar_video_hits(
-            session,
-            query_vec,
-            limit=limit,
-            exclude_ids=exclude_ids,
-            min_score=min_score,
-        )
-    ]
 
 
 def retrieve_video_chunks(

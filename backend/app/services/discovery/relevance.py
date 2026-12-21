@@ -21,6 +21,7 @@ from ...models import VideoTag
 from .. import app_settings
 from ..ai import vector_index
 from ..ai.provider import get_embed_provider
+from . import closeness
 from .candidates import Candidate
 from .history import Watch
 from .interests import (
@@ -38,6 +39,11 @@ from .runtime import DiscoveryRuntime
 
 #: Seeds read from the recent history (by weight).
 MAX_SEEDS = 40
+#: Which channels a user knows fades this slowly (days until a watch counts half).
+KNOWN_HALF_LIFE_DAYS = 120.0
+#: Recent whole watches that make a channel one the user watches a lot, when
+#: they watch no other channel more.
+HABIT_WATCHES = 5.0
 
 
 def _scaled(weights: dict[str, float]) -> dict[str, float]:
@@ -66,13 +72,28 @@ def channel_maps(
         recent_w[name_key(w.channel)] += watch_weight(w, now, RECENT_HALF_LIFE_DAYS)
     all_w: dict[str, float] = defaultdict(float)
     for w in history:
-        all_w[name_key(w.channel)] += watch_weight(w, now, 120.0)
+        all_w[name_key(w.channel)] += watch_weight(w, now, KNOWN_HALF_LIFE_DAYS)
     old_w: dict[str, float] = defaultdict(float)
     for w in older:
         old_w[name_key(w.channel)] += w.engagement
     for maps in (recent_w, all_w, old_w):
         maps.pop("", None)
     return _scaled(recent_w), _scaled(all_w), _scaled(old_w)
+
+
+def channel_habits(history: list[Watch], now: datetime) -> dict[str, float]:
+    """How much the user watches each channel, by lowercased name, 0..1: next
+    to the channel they watch most, or to ``HABIT_WATCHES`` when that is more.
+
+    Unlike the strengths of ``channel_maps``, a channel seen once is no habit
+    however short the history is.
+    """
+    weights: dict[str, float] = defaultdict(float)
+    for w in history:
+        weights[name_key(w.channel)] += watch_weight(w, now, KNOWN_HALF_LIFE_DAYS)
+    weights.pop("", None)
+    most = max(HABIT_WATCHES, *weights.values()) if weights else HABIT_WATCHES
+    return {name: weight / most for name, weight in weights.items()}
 
 
 def _fit(sims: np.ndarray, w: np.ndarray, centre_sims: np.ndarray) -> np.ndarray:
@@ -202,6 +223,25 @@ def candidate_sims(
 ) -> np.ndarray:
     """(len(cands), len(seeds)) cosines; NaN rows for candidates without a vector."""
     return Vectors(session, runtime, cands).sims(seeds)
+
+
+def centre_fits(
+    session: Session,
+    runtime: DiscoveryRuntime,
+    cands: list[Candidate],
+    centres: np.ndarray,
+    lengths: np.ndarray,
+    mean: np.ndarray,
+) -> np.ndarray:
+    """(candidates, centres) closeness without the shared direction ``mean``;
+    NaN rows without a vector. ``centres`` are unit rows, ``lengths`` how long
+    each is (``closeness``)."""
+    if not float(np.linalg.norm(mean)) > 0:
+        # Vectors with nothing in common to take off: the plain cosine.
+        return candidate_sims(session, runtime, cands, centres)
+    seeds = np.vstack([centres, closeness.unit(mean)[None, :]]).astype(np.float32)
+    sims = candidate_sims(session, runtime, cands, seeds)
+    return closeness.centred_sims(sims[:, :-1], sims[:, -1], centres, lengths, mean)
 
 
 @dataclass

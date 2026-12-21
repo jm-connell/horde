@@ -3,12 +3,14 @@ import json
 import logging
 import math
 import random as py_random
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from itertools import chain
 from typing import TYPE_CHECKING, Any, Literal, overload
 
-from sqlalchemy import and_, func, nullsfirst, nullslast, or_, text
+import numpy as np
+from sqlalchemy import and_, false, func, not_, nullsfirst, nullslast, or_, text
 from sqlalchemy import select as sa_select
 from sqlalchemy.orm import Mapped
 from sqlmodel import Session, col, select
@@ -560,8 +562,10 @@ def tag_stats(
 
 
 _RELATED_MIN_SCORE = 0.2
-# Nearest neighbours re-ranked with the boosts below. Fixed, so every page
-# slices the same ranking (pages reach 48 videos; boosts move items at most 0.18).
+# Nearest neighbours re-ranked with the boosts below: this many of the video's
+# channel, and this many of the others (counted together, a big channel would
+# be all of them). Fixed, so every page slices the same ranking (pages reach 48
+# videos; boosts move items at most 0.18).
 _RELATED_CANDIDATES = 200
 _RELATED_SAME_CHANNEL_BOOST = 0.05
 # Per shared tag, scaled by its rarity in the library (0..1), and capped.
@@ -589,25 +593,57 @@ def _tag_rarity(session: Session, tags: set[str]) -> dict[str, float]:
     }
 
 
-def _embedding_related(
-    session: Session, source: Video, user_id: int | None
-) -> list[Video]:
-    """Embedding neighbours of ``source``, best first (empty without AI)."""
+def _of_channel(source: Video) -> Any:
+    """SQL: the videos of ``source``'s channel, by its name or (it may have been
+    renamed since) its URL. No video when it has neither: videos without a
+    channel are not one channel."""
+    same = []
+    if source.channel:
+        same.append(col(Video.channel) == source.channel)
+    if source.channel_url:
+        same.append(col(Video.channel_url) == source.channel_url)
+    return func.coalesce(or_(*same), false()) if same else false()
+
+
+def _profile(session: Session, video: Video) -> list[float] | None:
+    """The vector of the whole video; None without AI, or not embedded yet."""
     from .ai import vector_index
     from .ai.provider import get_embed_provider
+
+    if get_embed_provider() is None:
+        return None
+    video_id = require_id(video)
+    return vector_index.profile_vectors(session, [video_id]).get(video_id)
+
+
+def _embedding_related(
+    session: Session,
+    source: Video,
+    profile: list[float],
+    user_id: int | None,
+    allowed: AllowList | None,
+) -> list[tuple[float, Video]]:
+    """Embedding neighbours of ``source`` with their scores, best first."""
+    from .ai import vector_index
     from .user_state import get_states
 
     source_id = require_id(source)
-    if get_embed_provider() is None:
-        return []
-    profile = vector_index.profile_vectors(session, [source_id]).get(source_id)
-    if profile is None:
-        return []
     video_ids, sims = vector_index.video_scores(session, [profile])
+
+    def among(clause: Any) -> np.ndarray:
+        ids = session.exec(select(Video.id).where(clause)).all()
+        found: np.ndarray = np.isin(video_ids, np.asarray(ids, dtype=np.int64))
+        return found
+
+    own = among(_of_channel(source))
+    keep = (sims[:, 0] >= _RELATED_MIN_SCORE) & (video_ids != source_id)
+    if allowed is not None:
+        keep &= among(parental.video_clause(allowed))
+    order = sims[:, 0].argsort()[::-1]
     best = {
         int(video_ids[i]): float(sims[i, 0])
-        for i in sims[:, 0].argsort()[::-1][: _RELATED_CANDIDATES + 1]
-        if sims[i, 0] >= _RELATED_MIN_SCORE and int(video_ids[i]) != source_id
+        for side in (own, ~own)
+        for i in order[(side & keep)[order]][:_RELATED_CANDIDATES]
     }
     rows = session.exec(
         select(Video).where(
@@ -641,7 +677,44 @@ def _embedding_related(
             boost -= _RELATED_WATCHED_PENALTY
         scored.append((score + boost, video))
     scored.sort(key=lambda item: (-item[0], require_id(item[1])))
-    return [v for _, v in scored]
+    return scored
+
+
+def _same_channel(session: Session, source: Video) -> Iterator[Video]:
+    """The channel's videos, the last added first."""
+    if source.channel:
+        yield from query_videos(
+            session,
+            channel=source.channel,
+            sort="added_at",
+            order="desc",
+            needs_review=False,
+        )
+
+
+def _sharing_tags(session: Session, source: Video, *where: Any) -> Iterator[Video]:
+    """Videos with one of the video's tags (and matching ``where``), the most
+    shared first."""
+    tags = session.exec(
+        select(VideoTag.tag).where(VideoTag.video_id == source.id).distinct()
+    ).all()
+    if not tags:
+        return
+    overlap = func.count(func.distinct(VideoTag.tag))
+    yield from session.exec(
+        select(Video)
+        .join(VideoTag, col(VideoTag.video_id) == col(Video.id))
+        .where(col(VideoTag.tag).in_(tags))
+        .where(Video.needs_review == False, *where)  # noqa: E712 - SQL column comparison, not a Python truth test
+        .group_by(col(Video.id))
+        .order_by(overlap.desc(), col(Video.added_at).desc())
+        .limit(_RELATED_CANDIDATES)
+    ).all()
+
+
+def _any_video(session: Session, seed: int) -> Iterator[Video]:
+    """The library in a random order, the same for the same ``seed``."""
+    yield from query_videos(session, needs_review=False, sort="random", seed=seed)
 
 
 def related_videos(
@@ -659,9 +732,9 @@ def related_videos(
     Then ranked by embedding similarity of the whole videos when AI is ready,
     nudged up for the same channel and for shared tags (rare tags count more),
     and down for videos ``user_id`` has already watched. Same-channel, shared-tag
-    and random videos fill the rest. With ``viewer``, some places go to that
-    user's Recommended picks about something else, more when the topic is
-    crowded (``discovery/other_interests.py``).
+    and random videos fill the rest. With ``viewer``, the list is laid out in
+    three parts, so that it is not all one channel: the video's channel, others
+    on its topic, and that user's other interests (``discovery/related_mix.py``).
     Every page slices the same ranking.
     """
     source = session.get(Video, video_id)
@@ -671,27 +744,37 @@ def related_videos(
     offset = max(0, offset)
     limit = max(1, min(limit, 24))
     # Build a larger pool then slice for pagination.
-    pool_limit = min(50, offset + limit)
+    places = min(50, offset + limit)
+    allowed = viewer.allowed if viewer is not None else None
     picked: list[Video] = []
     seen: set[int] = {video_id}
 
-    def add_candidates(candidates: list[Video]) -> None:
-        for video in candidates:
-            if video.id is None or video.id in seen or video.needs_review:
-                continue
-            seen.add(video.id)
-            picked.append(video)
-            if len(picked) >= pool_limit:
-                return
+    def add(video: Video) -> bool:
+        """Whether ``video`` was taken: new to the list, and one to show."""
+        if (
+            len(picked) >= places
+            or video.id is None
+            or video.id in seen
+            or video.needs_review
+            or not video_allowed(allowed, video)
+        ):
+            return False
+        seen.add(video.id)
+        picked.append(video)
+        return True
 
     following = next_part.find_next_part(session, source)
     if following is not None and following.video_id is not None:
         following_video = session.get(Video, following.video_id)
         if following_video is not None:
-            add_candidates([following_video])
+            add(following_video)
 
+    profile: list[float] | None = None
+    ranked: list[tuple[float, Video]] = []
     try:
-        add_candidates(_embedding_related(session, source, user_id))
+        profile = _profile(session, source)
+        if profile is not None:
+            ranked = _embedding_related(session, source, profile, user_id, allowed)
     except Exception:
         logger.warning(
             "embedding-based related videos unavailable for video %s",
@@ -699,101 +782,97 @@ def related_videos(
             exc_info=True,
         )
 
-    if len(picked) < pool_limit and source.channel:
-        channel_rows = query_videos(
-            session,
-            channel=source.channel,
-            sort="added_at",
-            order="desc",
-            needs_review=False,
-        )
-        add_candidates(channel_rows)
-
-    if len(picked) < pool_limit:
-        source_tag_names = list(
-            session.exec(
-                select(VideoTag.tag).where(VideoTag.video_id == video_id).distinct()
-            ).all()
-        )
-        if source_tag_names:
-            overlap = func.count(func.distinct(VideoTag.tag))
-            tagged = session.exec(
-                select(Video)
-                .join(VideoTag, col(VideoTag.video_id) == col(Video.id))
-                .where(col(VideoTag.tag).in_(source_tag_names))
-                .where(Video.needs_review == False)  # noqa: E712 - SQL column comparison, not a Python truth test
-                .where(col(Video.id).not_in(seen))
-                .group_by(col(Video.id))
-                .order_by(overlap.desc(), col(Video.added_at).desc())
-                .limit(pool_limit)
-            ).all()
-            add_candidates(list(tagged))
-
-    if len(picked) < pool_limit:
-        pool = query_videos(
-            session,
-            needs_review=False,
-            sort="random",
-            seed=video_id,
-        )
-        add_candidates(pool)
-
     if viewer is not None:
         try:
-            picked = _with_other_interests(session, viewer, source, picked, pool_limit)
+            _lay_out(session, viewer, source, profile, ranked, add, places, len(picked))
         except Exception:
             logger.warning(
-                "other interests unavailable for the related videos of video %s",
+                "the related videos of video %s are only the nearest ones",
                 source.id,
                 exc_info=True,
             )
+
+    for video in chain(
+        (v for _score, v in ranked),
+        _same_channel(session, source),
+        _sharing_tags(session, source),
+        _any_video(session, seed=video_id),
+    ):
+        if len(picked) >= places:
+            break
+        add(video)
     return picked[offset : offset + limit]
 
 
-def _with_other_interests(
+def _lay_out(
     session: Session,
     viewer: Viewer,
     source: Video,
-    related: list[Video],
-    limit: int,
-) -> list[Video]:
-    """``related`` with some places for downloaded picks from other interests."""
-    from .ai import vector_index
-    from .ai.provider import get_embed_provider
-    from .discovery import other_interests
+    profile: list[float] | None,
+    ranked: list[tuple[float, Video]],
+    add: Callable[[Video], bool],
+    places: int,
+    placed: int,
+) -> None:
+    """Fill the related list of ``source`` from its three parts. Who is on the
+    topic comes from ``ranked``, or without AI from the shared tags."""
+    from .ai import embeddings
+    from .discovery import related_mix
+    from .discovery.candidates import Candidate
 
-    source_id = require_id(source)
-    vector = (
-        vector_index.profile_vectors(session, [source_id]).get(source_id)
-        if get_embed_provider() is not None
+    # What is said in it, beside its whole text, which has the channel's links.
+    captions = (
+        embeddings.captions_vector(session, require_id(source))
+        if profile is not None
         else None
     )
-    found = other_interests.other_interest_picks(
-        session, viewer, vector=vector, channel=source.channel, library_only=True
+    mix = related_mix.RelatedMix(
+        session,
+        viewer,
+        channel=source.channel,
+        channel_url=source.channel_url,
+        vectors=[v for v in (profile, captions) if v is not None],
     )
-    picks = found.picks
+    own_ids = set(session.exec(select(Video.id).where(_of_channel(source))).all())
+    own = [v for _score, v in ranked if v.id in own_ids]
+    topic: Iterable[Video]
+    loose: Iterable[Video] = ()
+    if mix.about is None:
+        where = [not_(_of_channel(source))]
+        if viewer.allowed is not None:
+            where.append(parental.video_clause(viewer.allowed))
+        topic = _sharing_tags(session, source, *where)
+    else:
+        rest = [(score, v) for score, v in ranked if v.id not in own_ids]
+        on_topic = mix.on_topic(
+            [
+                Candidate(
+                    key=str(v.id),
+                    pool="library",
+                    title=v.title,
+                    channel=v.channel or "",
+                    channel_url="",
+                    video_id=v.id,
+                )
+                for _score, v in rest
+            ]
+        )
+        sides: dict[bool, list[tuple[float, str, Video]]] = {True: [], False: []}
+        for (score, v), on in zip(rest, on_topic, strict=True):
+            sides[on].append((score, v.channel or "", v))
+        topic = related_mix.channel_turns(sides[True])
+        loose = related_mix.channel_turns(sides[False])
+    picks = [c.video_id for c in mix.others(library_only=True)]
     by_id = {
-        require_id(v): v
-        for v in session.exec(
-            select(Video).where(
-                col(Video.id).in_([c.video_id for c in picks]),
-                Video.needs_review == False,  # noqa: E712 - SQL column comparison, not a Python truth test
-            )
-        ).all()
+        v.id: v for v in session.exec(select(Video).where(col(Video.id).in_(picks)))
     }
-    others = [by_id[c.video_id] for c in picks if c.video_id in by_id]
-    mixed: list[Video] = []
-    seen = {source_id}
-
-    def add(video: Video) -> bool:
-        if len(mixed) >= limit or require_id(video) in seen:
-            return False
-        seen.add(require_id(video))
-        mixed.append(video)
-        return True
-
-    # A restricted member's endpoint drops other channels' videos: drop them
-    # before mixing, so the lead and the spacing of the picks hold.
-    allowed = [v for v in related if video_allowed(viewer.allowed, v)]
-    other_interests.weave(allowed, others, add, found.share)
-    return mixed
+    related_mix.arrange(
+        chain(own, _same_channel(session, source)),
+        topic,
+        (by_id[vid] for vid in picks if vid in by_id),
+        add,
+        mix.shares,
+        places=places,
+        placed=placed,
+        loose=loose,
+    )

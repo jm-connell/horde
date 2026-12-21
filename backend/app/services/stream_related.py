@@ -1,69 +1,48 @@
 """Related videos for a streamed (not downloaded) video.
 
 A library video's related list (``library.related_videos``) only holds library
-videos. A stream's mixes library videos with indexed-but-not-downloaded catalog
-videos, each marked with whether it is in the library:
-
-1. nearest neighbours of the stream's embedding (its catalog embedding when the
-   channel is indexed, else its title and description embedded on the fly),
-   over both library and catalog embeddings;
-2. then the same channel: library videos, then catalog videos.
+videos. A stream's mixes library videos with ones that are not downloaded
+(listed channels' uploads, videos found on YouTube), each marked with whether
+it is in the library. It has three parts (``discovery/related_mix.py``): the
+stream's channel, the same topic on other channels, and the viewer's other
+interests.
 
 A live stream first lists the channel's other broadcasts that are live now, so
 a tournament's A and B streams sit side by side (``live_now_on_channel``).
 Otherwise the channel's next part of the same series leads (``next_part``).
 
-Some places then go to the viewer's Recommended picks that are about something
-else, more when the topic is crowded (``discovery/other_interests.py``), so a
-list is mostly, not only, the stream's topic.
+What a stream is about is read from its title as well as from its whole text
+(``_vectors``): a description is mostly the channel's own links and thanks,
+which say more about the channel than about the video.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable, Iterator
+from itertools import chain
 from typing import Any
 
 from sqlmodel import Session, col, select
 
+from ..context import get_engine
 from ..models import ChannelCatalogVideo, Video, as_utc, require_id
 from ..schemas import ChannelFeedEntry
 from . import app_settings, library, next_part, parental, ytdlp_extract
-from .ai import embeddings as ai_embeddings
 from .ai.provider import get_embed_provider
 from .channel_catalog import query as catalog_query
-from .channel_catalog import skipped_yt_ids
-from .discovery import other_interests
+from .channel_catalog.skips import is_unplayable
+from .discovery import related_mix, topics
 from .discovery.candidates import Candidate, stream_entry
+from .discovery.other_interests import Viewer
 
 logger = logging.getLogger(__name__)
 
-_LIBRARY_MIN_SCORE = 0.2
-_CATALOG_MIN_SCORE = 0.35
-_QUERY_DESCRIPTION_CHARS = 1000
 # Live broadcasts sit at the top of a channel's streams tab; a few rows is enough.
 _LIVE_SCAN = 10
-
-
-def _query_vector(
-    session: Session, youtube_id: str, meta: dict[str, Any], *, may_embed: bool
-) -> list[float] | None:
-    if get_embed_provider() is None or app_settings.ai_settings().get("paused"):
-        return None
-    stored = catalog_query.catalog_vector_for(session, youtube_id)
-    if stored is not None:
-        return stored
-    if not may_embed:
-        return None
-    text = "\n".join(
-        part
-        for part in (
-            str(meta.get("title") or "").strip(),
-            str(meta.get("channel") or "").strip(),
-            str(meta.get("description") or "").strip()[:_QUERY_DESCRIPTION_CHARS],
-        )
-        if part
-    )
-    return ai_embeddings.embed_query(text) if text else None
+_DESCRIPTION_CHARS = 1000
+#: How long a list waits for the stream's texts to be embedded.
+_EMBED_WAIT_SEC = 3.0
 
 
 def _library_entry(video: Video) -> ChannelFeedEntry:
@@ -93,7 +72,9 @@ class _LibraryIds:
         if yt_id not in self._known:
             video = library.find_video_by_youtube_id(self._session, yt_id)
             self._known[yt_id] = (
-                (require_id(video), video.height_px) if video is not None else None
+                (require_id(video), video.height_px)
+                if video is not None and not video.needs_review
+                else None
             )
         return self._known[yt_id]
 
@@ -164,142 +145,157 @@ def live_now_on_channel(channel_url: str) -> list[ChannelFeedEntry]:
 
 
 def related_for_stream(
-    session: Session,
     youtube_id: str,
     meta: dict[str, Any],
+    viewer: Viewer,
     *,
     limit: int = 24,
     may_embed: bool = True,
     live_now: list[ChannelFeedEntry] | None = None,
-    viewer: other_interests.Viewer | None = None,
 ) -> list[ChannelFeedEntry]:
-    """Up to ``limit`` related videos for the stream ``youtube_id``.
+    """Up to ``limit`` related videos for the stream ``youtube_id``, for ``viewer``.
 
     ``meta`` is the stream's preview metadata (title, channel, channel_url,
-    description). ``may_embed`` allows one embedding call when the stream has no
-    stored embedding (the caller may use AI). ``live_now`` (the channel's live
-    broadcasts, for a live stream) goes first. ``viewer`` gives some places to
-    that user's other interests.
+    description). ``may_embed``: the viewer may use AI, so its texts may be
+    embedded. ``live_now`` (the channel's live broadcasts, for a live stream)
+    goes first.
     """
+    channel = str(meta.get("channel") or "").strip()
+    channel_url = str(meta.get("channel_url") or "").strip()
     out = _Collector(limit, youtube_id)
-    lib_map = _LibraryIds(session)
-    for entry in live_now or []:
-        out.add(entry)
-    following = next_part.find_stream_next_part(session, youtube_id)
-    if following is not None:
-        out.add(following.to_entry())
-    skipped_by_catalog: dict[int, set[str]] = {}
-
-    def visible(video: ChannelCatalogVideo) -> bool:
-        skipped = skipped_by_catalog.get(video.catalog_id)
-        if skipped is None:
-            skipped = skipped_yt_ids(session, video.catalog_id)
-            skipped_by_catalog[video.catalog_id] = skipped
-        return not catalog_query.is_hidden_catalog_video(video, skipped)
-
     try:
-        vec = _query_vector(session, youtube_id, meta, may_embed=may_embed)
+        vectors = _vectors(viewer, youtube_id, meta, may_embed=may_embed)
     except Exception:
-        logger.warning("stream related: no query vector", exc_info=True)
-        vec = None
-    if vec is not None:
-        scored: list[tuple[float, ChannelFeedEntry]] = []
+        logger.warning("stream related: nothing to tell its topic by", exc_info=True)
+        vectors = []
+    with Session(get_engine()) as session:
+        sources = _Sources(session, viewer.allowed)
+        for entry in live_now or []:
+            if parental.entry_allowed(viewer.allowed, entry):
+                out.add(entry)
+        following = next_part.find_stream_next_part(session, youtube_id)
+        if following is not None:
+            entry = following.to_entry()
+            if parental.entry_allowed(viewer.allowed, entry):
+                out.add(entry)
+        uploads = sources.uploads(channel, channel_url, youtube_id, limit)
         try:
-            hits = ai_embeddings.similar_video_ids(
-                session, vec, limit=limit * 2, min_score=_LIBRARY_MIN_SCORE
+            mix = related_mix.RelatedMix(
+                session,
+                viewer,
+                channel=channel,
+                channel_url=channel_url,
+                vectors=vectors,
             )
+            own, topic, others = mix.own(), mix.topic(), mix.others()
         except Exception:
-            logger.warning("stream related: library search failed", exc_info=True)
-            hits = []
-        videos = {
-            require_id(v): v
-            for v in session.exec(
-                select(Video).where(
-                    col(Video.id).in_([vid for vid, _ in hits]),
+            logger.warning("stream related: only the channel's videos", exc_info=True)
+            for entry in uploads:
+                out.add(entry)
+            return out.items
+        related_mix.arrange(
+            chain(sources.entries(own), uploads),
+            sources.entries(topic),
+            sources.entries(others),
+            out.add,
+            mix.shares,
+            places=limit,
+            placed=len(out.items),
+            loose=sources.entries(mix.loose()),
+        )
+    return out.items
+
+
+def _vectors(
+    viewer: Viewer, youtube_id: str, meta: dict[str, Any], *, may_embed: bool
+) -> list[related_mix.Vector]:
+    """What says what the stream is about: the vector of its whole text (stored
+    when it is in a channel's video list or was found on YouTube, else embedded
+    now) and its title's (embedded now)."""
+    if get_embed_provider() is None or app_settings.ai_settings().get("paused"):
+        return []
+    # Closed before the AI server is asked: that may take a while.
+    with Session(get_engine()) as session:
+        stored = viewer.runtime.vectors.vectors(session, [youtube_id]).get(youtube_id)
+    found: list[related_mix.Vector] = [stored] if stored is not None else []
+    title = str(meta.get("title") or "").strip()
+    if not may_embed or not title:
+        return found
+    texts = [title]
+    description = str(meta.get("description") or "").strip()
+    if stored is None and description:
+        channel = str(meta.get("channel") or "").strip()
+        texts.insert(0, f"{title}\n{channel}\n{description[:_DESCRIPTION_CHARS]}")
+    embedded = topics.vectors_within(viewer.runtime, texts, _EMBED_WAIT_SEC)
+    return found + [v for v in embedded if v is not None]
+
+
+class _Sources:
+    """Videos as list entries, read when they are reached, without the ones a
+    restricted member may not see.
+
+    A downloaded video is judged as the library judges it
+    (``parental.video_allowed``, which its entry, without a channel URL, cannot
+    be), any other by its channel's URL or name.
+    """
+
+    def __init__(self, session: Session, allowed: parental.AllowList | None) -> None:
+        self._session = session
+        self._allowed = allowed
+        self._library = _LibraryIds(session)
+
+    def _downloaded(self, video: Video | None) -> ChannelFeedEntry | None:
+        if (
+            video is None
+            or video.needs_review
+            or not parental.video_allowed(self._allowed, video)
+        ):
+            return None
+        return _library_entry(video)
+
+    def entries(self, cands: Iterable[Candidate]) -> Iterator[ChannelFeedEntry]:
+        """``cands``, as they are now: the ranking they come from is kept for a
+        while, and one may have been downloaded, deleted or found to be
+        unplayable since."""
+        for c in cands:
+            if c.video_id is not None:
+                found = self._downloaded(self._session.get(Video, c.video_id))
+                if found is not None:
+                    yield found
+                continue
+            entry = stream_entry(c)
+            if not parental.entry_allowed(self._allowed, entry) or (
+                c.yt_id and is_unplayable(self._session, c.yt_id)
+            ):
+                continue
+            lib = self._library.get(c.yt_id) if c.yt_id else None
+            if lib is not None:
+                entry.in_library = True
+                entry.video_id, entry.library_height_px = lib
+            yield entry
+
+    def uploads(
+        self, channel: str, channel_url: str, youtube_id: str, limit: int
+    ) -> Iterator[ChannelFeedEntry]:
+        """The channel's videos, newest first: downloaded, then its video list."""
+        if channel:
+            for video in self._session.exec(
+                select(Video)
+                .where(
+                    col(Video.channel) == channel,
                     Video.needs_review == False,  # noqa: E712 - SQL column comparison, not a Python truth test
                 )
-            ).all()
-        }
-        for vid, score in hits:
-            if vid in videos:
-                scored.append((score, _library_entry(videos[vid])))
-        try:
-            catalog_hits = catalog_query.catalog_hits_for_vector(
-                session,
-                vec,
-                limit=limit * 2,
-                exclude_yt_ids={youtube_id},
-                min_score=_CATALOG_MIN_SCORE,
+                .order_by(col(Video.published_at).desc(), col(Video.id).desc())
+                .limit(limit)
+            ).all():
+                found = self._downloaded(video)
+                if found is not None:
+                    yield found
+        if channel_url:
+            rows, name = catalog_query.visible_channel_videos(
+                self._session, channel_url, limit=limit, exclude_yt_ids={youtube_id}
             )
-        except Exception:
-            logger.warning("stream related: catalog search failed", exc_info=True)
-            catalog_hits = []
-        for score, video, channel_name in catalog_hits:
-            if visible(video):
-                scored.append((score, _catalog_entry(video, channel_name, lib_map)))
-        scored.sort(key=lambda pair: pair[0], reverse=True)
-        for _score, entry in scored:
-            out.add(entry)
-
-    channel = str(meta.get("channel") or "").strip()
-    if channel and not out.full:
-        for lib_video in session.exec(
-            select(Video)
-            .where(
-                col(Video.channel) == channel,
-                Video.needs_review == False,  # noqa: E712 - SQL column comparison, not a Python truth test
-            )
-            .order_by(col(Video.published_at).desc(), col(Video.id).desc())
-            .limit(limit)
-        ).all():
-            out.add(_library_entry(lib_video))
-    channel_url = str(meta.get("channel_url") or "").strip()
-    if channel_url and not out.full:
-        rows, channel_name = catalog_query.visible_channel_videos(
-            session, channel_url, limit=limit, exclude_yt_ids={youtube_id}
-        )
-        for row in rows:
-            out.add(_catalog_entry(row, channel_name or channel or None, lib_map))
-    if viewer is None:
-        return out.items
-    try:
-        others, share = _other_interests(session, viewer, vec, channel)
-    except Exception:
-        logger.warning("stream related: no other interests", exc_info=True)
-        return out.items
-    mixed = _Collector(limit, youtube_id)
-    # A restricted member's endpoint drops other channels' videos: drop them
-    # before mixing, so the lead and the spacing of the picks hold.
-    on_topic = [e for e in out.items if parental.entry_allowed(viewer.allowed, e)]
-    other_interests.weave(on_topic, others, mixed.add, share)
-    return mixed.items
-
-
-def _other_interests(
-    session: Session,
-    viewer: other_interests.Viewer,
-    vec: list[float] | None,
-    channel: str,
-) -> tuple[list[ChannelFeedEntry], float]:
-    """The viewer's Recommended picks about something else, as entries, and
-    the share of the list they get."""
-    found = other_interests.other_interest_picks(
-        session, viewer, vector=vec, channel=channel
-    )
-    picks: list[Candidate] = found.picks
-    videos = {
-        require_id(v): v
-        for v in session.exec(
-            select(Video).where(
-                col(Video.id).in_([c.video_id for c in picks if c.video_id]),
-                Video.needs_review == False,  # noqa: E712 - SQL column comparison, not a Python truth test
-            )
-        ).all()
-    }
-    entries: list[ChannelFeedEntry] = []
-    for c in picks:
-        if c.video_id is None:
-            entries.append(stream_entry(c))
-        elif c.video_id in videos:
-            entries.append(_library_entry(videos[c.video_id]))
-    return entries, found.share
+            for row in rows:
+                entry = _catalog_entry(row, name or channel or None, self._library)
+                if parental.entry_allowed(self._allowed, entry):
+                    yield entry

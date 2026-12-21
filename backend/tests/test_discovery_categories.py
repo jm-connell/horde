@@ -20,6 +20,7 @@ from app.services.discovery import (
     category_store,
     closeness,
     interests,
+    relevance,
 )
 from app.services.discovery.candidates import Candidate
 from app.services.discovery.history import Watch
@@ -200,7 +201,7 @@ def measure(monkeypatch, session, admin_user):
                 out[i] = np.asarray(vec, dtype=np.float32) @ seeds.T
         return out
 
-    monkeypatch.setattr(category_feed, "candidate_sims", sims)
+    monkeypatch.setattr(relevance, "candidate_sims", sims)
     monkeypatch.setattr(category_feed, "MIN_CATEGORY_PICKS", 1)
 
     def run(pool, categories, *, known=(), tuning=DEFAULTS, half_life=None):

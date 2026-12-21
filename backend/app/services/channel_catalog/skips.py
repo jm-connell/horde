@@ -37,6 +37,20 @@ from ..ytdlp_common import (
 DELETED = "deleted"
 
 
+def is_unplayable(session: Session, yt_id: str) -> bool:
+    """Whether some channel's video list has it as members-only or behind a
+    sign-in (the ``skipped_yt_ids`` of any)."""
+    return (
+        session.exec(
+            select(ChannelCatalogSkip.id).where(
+                ChannelCatalogSkip.yt_id == yt_id,
+                ChannelCatalogSkip.reason != DELETED,
+            )
+        ).first()
+        is not None
+    )
+
+
 def skipped_yt_ids(session: Session, catalog_id: int) -> set[str]:
     """Videos the catalog hides: unplayable ones, not the ones a user deleted."""
     rows = session.exec(

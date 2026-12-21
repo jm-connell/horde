@@ -173,6 +173,7 @@ nav:
       - 0057 Backups are snapshots restored at startup: adr/0057-backups-are-snapshots-restored-at-startup.md
       - 0058 Live chat is paced in the browser: adr/0058-live-chat-is-paced-in-the-browser.md
       - 0059 Interests are groups that share a subject: adr/0059-interests-are-groups-that-share-a-subject.md
+      - 0060 Related lists are not one channel deep: adr/0060-related-lists-are-not-one-channel-deep.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md

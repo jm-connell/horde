@@ -28,6 +28,7 @@ import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 from sqlalchemy import and_, or_
@@ -68,25 +69,26 @@ class AllowedChannel:
 class AllowList:
     channels: tuple[AllowedChannel, ...]
 
-    @property
+    # Kept: a list of videos asks for them once a video.
+    @cached_property
     def urls(self) -> frozenset[str]:
         return frozenset(
             u for c in self.channels if c.url and (u := normalize_channel_url(c.url))
         )
 
-    @property
+    @cached_property
     def raw_urls(self) -> frozenset[str]:
         """The URLs as stored and normalized, for SQL (which cannot normalize)."""
         return frozenset(c.url for c in self.channels if c.url) | self.urls
 
-    @property
+    @cached_property
     def names(self) -> frozenset[str]:
         """Every allowed channel's name (matched for videos without a URL)."""
         return frozenset(
             c.name.strip().lower() for c in self.channels if c.name and c.name.strip()
         )
 
-    @property
+    @cached_property
     def names_without_url(self) -> frozenset[str]:
         """Names of allowed channels known only by name (any video matches)."""
         return frozenset(

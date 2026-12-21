@@ -83,6 +83,18 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **"More like this" is no longer mostly the video's own channel.** Under a
+  video of a channel you rarely watch, nearly every related video was that
+  channel's. The list now has three parts: the video's channel, by how much
+  you watch it (4 or 5 of 24 videos when you hardly do, about 11 for the
+  channel you watch most), the same topic on other channels, and your other
+  interests, which get more places than before (about 10 of 24; your
+  recommendation algorithm sets how many). To tell a video's topic from the
+  links and thanks its channel puts under every upload, Horde also embeds
+  the title of a video that isn't downloaded the first time you open it (one
+  small AI request, for accounts that may use AI). Its list also loads faster
+  on a server with many listed channels. See
+  [ADR 0060](docs/adr/0060-related-lists-are-not-one-channel-deep.md).
 - **A category on Recommended needs a name from the chat model.** Tags and
   title words no longer name one: they cannot tell how broad a subject is
   ("Champs Scrims" where the subject is Apex Legends), and they named only the
@@ -132,6 +144,9 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **Parental controls: a member's related videos under a stream no longer
+  include a download of another channel with the same name** as one they may
+  watch. Such a video's own page was already closed to them.
 - **`update.sh` prints the whole health summary again.** Since accounts, the
   summary after an update showed `?` for the version, yt-dlp and library
   count. With `HORDE_MONITORING_TOKEN` set (in the shell or `.env`; Settings →
