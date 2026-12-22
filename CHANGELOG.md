@@ -187,6 +187,10 @@ All notable changes to Horde are documented here. The format follows
 - **Related videos beside the player line up.** Every row is the same
   height, and thumbnails keep their shape instead of stretching and
   losing their sides when a row had more lines of text.
+- **An open menu stays with its button.** With ⋯ or **+ Playlist** opened
+  while a video's page was still loading, the menu could end up below the
+  window's edge once the player took its full size. Menus now follow their
+  button, and open the other way when they no longer fit.
 
 ## [1.5.2] - 2026-12-09
 
