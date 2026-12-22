@@ -14,7 +14,9 @@ compete on closeness:
 - **topic**: other channels' videos on the same topic. What the topic is comes
   from two of the video's texts, such as its title and its whole text, and a
   video must fit both (``About``); a channel's videos take turns with the
-  others' (``channel_turns``).
+  others' (``channel_turns``). What was found for another interest of the
+  viewer's is not on the topic for a title that reads like it
+  (``RelatedMix._not_about``).
 - **others**: the viewer's Recommended picks about something else, as many as
   their algorithm asks for (``Tuning.related_other_share``). Picks close to the
   video without being on its topic (another shooter under Counter-Strike) come
@@ -33,6 +35,7 @@ Design: ``docs/adr/0060-related-lists-are-not-one-channel-deep.md``.
 from __future__ import annotations
 
 import heapq
+import math
 import zlib
 from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -48,8 +51,8 @@ from . import closeness
 from .candidates import Candidate
 from .feed import ranked_feed, today_seed
 from .other_interests import Viewer, _order, _rate
-from .picks import name_key
-from .relevance import centre_fits
+from .picks import Feed, FoundFor, name_key
+from .relevance import Vectors, centre_fits
 from .runtime import DiscoveryRuntime
 from .tuning import for_user as load_tuning
 
@@ -64,6 +67,12 @@ ON_TOPIC = 0.15
 #: text is close to any with similar links, and a title that only says "It's
 #: finally happening" to any other that does.
 AGREES = 0.05
+#: ... and this much as close as the closest are (the mean of ``CLOSEST``), up to
+#: ``SURELY``. The last places of a topic that few channels cover are not filled
+#: up with what is only a bit like it. On a real library, one place in ten was.
+OF_THE_CLOSEST = 0.6
+CLOSEST = 3
+SURELY = 0.35
 #: From here a video is nearby: close to the topic, but not on it.
 NEARBY = 0.08
 #: Where unrelated videos are (the bottom tenth) when Horde knows many subjects.
@@ -73,6 +82,16 @@ NEARBY = 0.08
 #: same recorded vectors, a library of two subjects keeps half of a video's
 #: subject this way, as one of seven does; a cut that stays keeps a seventh.)
 UNRELATED = -0.12
+#: The video is about what a set of picks was found for (an older interest of
+#: the viewer's) when it is at least this much as close to them, on average, as
+#: they are to each other. One pick says too little: to an embed model a clip of
+#: a game titled "CHECKMATE! One last move" is as close to chess as to the game.
+BELONGS = 0.7
+#: ... and even when it is not, one that is this many times as close to the video
+#: as to those others is on its topic (a broad interest that was typed in finds
+#: videos on the topic too). On the same recorded vectors, 94 in 100 videos on a
+#: video's topic stay by these two rules, and 6 in 10 that stray into it do not.
+CLEARLY = 3.0
 #: What each turn a channel has had takes off its next video's closeness.
 TURN_COST = 0.03
 #: Of the places about the video, the part its own channel gets: for a channel
@@ -211,12 +230,33 @@ class RelatedMix:
         return fits
 
     @cached_property
+    def _sides(self) -> tuple[list[Candidate], list[Candidate]]:
+        """Every video Horde knows of: the channel's, and the others'. First
+        those Recommended may show the viewer, then those it leaves out because
+        they are watched, or by their algorithm (``Feed.rest``)."""
+        own: list[Candidate] = []
+        others: list[Candidate] = []
+        for c in (*self._feed.pool, *self._feed.rest):
+            (own if self._is_own(c) else others).append(c)
+        return own, others
+
+    @cached_property
     def _elsewhere(self) -> tuple[list[Candidate], np.ndarray]:
-        """Every video Horde knows of from other channels, and its ``_fits``:
-        first those Recommended may show the viewer, then those it leaves out
-        because they are watched, or by their algorithm (``Feed.rest``)."""
-        cands = [c for c in (*self._feed.pool, *self._feed.rest) if not self._is_own(c)]
+        """The other channels' videos, and their ``_fits``."""
+        _own, cands = self._sides
         return cands, self._fits(cands)
+
+    @cached_property
+    def _shown(self) -> set[str]:
+        """The keys of the videos Recommended may show the viewer."""
+        return {c.key for c in self._feed.pool}
+
+    @cached_property
+    def _unranked(self) -> set[str]:
+        """The keys of the videos it leaves out. (It shows old favourites, which
+        are watched.)"""
+        ranked = {item.candidate.key for item in self._feed.items}
+        return {c.key for c in self._feed.rest} - ranked
 
     @cached_property
     def _shift(self) -> np.ndarray:
@@ -231,53 +271,129 @@ class RelatedMix:
         )
         return shift
 
-    def _on_topic(self, fits: np.ndarray) -> np.ndarray:
+    @cached_property
+    def _likeness(self) -> dict[str, float]:
+        """``likeness`` of the feed's candidates, by key."""
+        if self.about is None or self.about.mean is None:
+            return {}
+        if self._feed.likeness is None:
+            self._feed.likeness = likeness(
+                self._session, self._viewer.runtime, self._feed, self.about.mean
+            )
+        return self._feed.likeness
+
+    @cached_property
+    def _not_about(self) -> frozenset[FoundFor]:
+        """What picks were found for (``Feed.found_for``) that the video is not
+        about (``BELONGS``)."""
+        cands, fits = self._elsewhere
+        #: Of those found for one thing: (closeness to the video, to each other).
+        close: dict[FoundFor, list[tuple[float, float]]] = defaultdict(list)
+        for c, fit in zip(cands, fits[:, 0].tolist(), strict=True):
+            alike = self._likeness.get(c.key)
+            if alike is not None and math.isfinite(fit):
+                close[self._feed.found_for[c.key]].append((fit, alike))
+        return frozenset(
+            found
+            for found, each in close.items()
+            if sum(fit for fit, _ in each)
+            < BELONGS * max(sum(alike for _, alike in each), 0.0)
+        )
+
+    def _strays(self, c: Candidate, fit: float) -> bool:
+        """Whether a video that fits both of the playing one's texts (``fit``:
+        how close it is) is about something else all the same.
+
+        It is when it was found for something the video is not about, and is not
+        ``CLEARLY`` closer to the video than to what else was found for that.
+        """
+        if c.pool == "discovery" and c.key in self._unranked:
+            return True  # Found for an interest, and nothing says which.
+        found = self._feed.found_for.get(c.key)
+        alike = self._likeness.get(c.key, 1.0)
+        return found in self._not_about and fit < CLEARLY * alike
+
+    @cached_property
+    def _bar(self) -> float:
+        """How close to the video its topic starts (``OF_THE_CLOSEST``), by the
+        videos a list may show, and not only for want of others."""
+        cands, fits = self._elsewhere
+        closest = heapq.nlargest(
+            CLOSEST,
+            (
+                float(fits[i, 0])
+                for i in np.flatnonzero(self._fitting(cands, fits)).tolist()
+                if cands[i].key in self._shown and self._may_see(cands[i])
+            ),
+        )
+        if not closest:
+            return -math.inf
+        sure = SURELY + float(self._shift[0])
+        return min(sure, OF_THE_CLOSEST * sum(closest) / len(closest))
+
+    def _on_topic(self, cands: list[Candidate], fits: np.ndarray) -> np.ndarray:
         if self.about is None or self.about.mean is None:
             # Nothing tells one subject from another: the closest come first.
             return np.isfinite(fits[:, 0])
+        on: np.ndarray = self._fitting(cands, fits) & (fits[:, 0] >= self._bar)
+        return on
+
+    def _fitting(self, cands: list[Candidate], fits: np.ndarray) -> np.ndarray:
+        """Which of these fit the video's texts and are not ``_strays``."""
         cuts = np.full(fits.shape[1], AGREES)
         cuts[0] = ON_TOPIC
         on: np.ndarray = (fits >= cuts + self._shift).all(axis=1)
-        return on  # NaN (no vector) is not.
+        # NaN (no vector) is not.
+        for i in np.flatnonzero(on).tolist():
+            on[i] = not self._strays(cands[i], float(fits[i, 0]))
+        return on
 
     def on_topic(self, cands: list[Candidate]) -> list[bool]:
         """Which of these are on the video's topic."""
-        return [bool(on) for on in self._on_topic(self._fits(cands))]
+        return [bool(on) for on in self._on_topic(cands, self._fits(cands))]
 
     def _closest(
-        self, cands: list[Candidate], close: np.ndarray, keep: np.ndarray
+        self,
+        cands: list[Candidate],
+        close: np.ndarray,
+        keep: np.ndarray,
+        least: float = -math.inf,
     ) -> Iterator[Candidate]:
         """The kept ones the viewer may see, closest first with the channels
-        taking turns; all that Recommended may show before any it left out."""
-        shown = {c.key for c in self._feed.pool}
+        taking turns (``least``: see ``channel_turns``); all that Recommended
+        may show before any it left out."""
         tiers: tuple[list[int], list[int]] = ([], [])
         for i in np.flatnonzero(keep).tolist():
             if self._may_see(cands[i]):
-                tiers[cands[i].key not in shown].append(i)
+                tiers[cands[i].key not in self._shown].append(i)
         for tier in tiers:
             yield from channel_turns(
-                (float(close[i]), name_key(cands[i].channel), cands[i]) for i in tier
+                ((float(close[i]), name_key(cands[i].channel), cands[i]) for i in tier),
+                least,
             )
 
     def own(self) -> list[Candidate]:
         """The channel's other videos, closest first. Empty without vectors."""
-        cands = [c for c in (*self._feed.pool, *self._feed.rest) if self._is_own(c)]
+        cands, _others = self._sides
         close = self._fits(cands)[:, 0]
         return list(islice(self._closest(cands, close, np.isfinite(close)), MAX_PICKS))
 
     def topic(self) -> list[Candidate]:
-        """Other channels' videos on the topic, closest first."""
+        """Other channels' videos on the topic, closest first. The only channel
+        that covers it does not have all of its places."""
         cands, fits = self._elsewhere
-        found = self._closest(cands, fits[:, 0], self._on_topic(fits))
-        return list(islice(found, MAX_PICKS))
+        on = self._on_topic(cands, fits)
+        return list(islice(self._closest(cands, fits[:, 0], on, self._bar), MAX_PICKS))
 
     def loose(self) -> Iterator[Candidate]:
-        """Other channels' videos that are not on the topic, nearest first."""
+        """Other channels' videos, nearest first, for when the topic and the
+        viewer's interests have run out: what is left on the topic, then what is
+        not on it."""
         cands, fits = self._elsewhere
         close = fits[:, 0]
-        yield from self._closest(
-            cands, close, np.isfinite(close) & ~self._on_topic(fits)
-        )
+        on = self._on_topic(cands, fits)
+        yield from self._closest(cands, close, on)
+        yield from self._closest(cands, close, np.isfinite(close) & ~on)
 
     def others(self, *, library_only: bool = False) -> list[Candidate]:
         """The viewer's Recommended picks that are about something else, never
@@ -296,21 +412,62 @@ class RelatedMix:
             and self._may_see(item.candidate)
         ]
         nearby = [False] * len(items)
+        found_for = self._feed.found_for
         if self.about is not None:
-            fits = self._fits([item.candidate for item in items])
+            cands = [item.candidate for item in items]
+            fits = self._fits(cands)
             close = fits[:, 0]
-            elsewhere = np.flatnonzero(np.isfinite(close) & ~self._on_topic(fits))
+            near = close >= NEARBY + self._shift[0]
+            elsewhere = np.flatnonzero(
+                np.isfinite(close) & ~self._on_topic(cands, fits)
+            ).tolist()
             items = [items[i] for i in elsewhere]
-            nearby = [bool(close[i] >= NEARBY + self._shift[0]) for i in elsewhere]
+            nearby = [
+                bool(near[i]) and found_for.get(cands[i].key) not in self._not_about
+                for i in elsewhere
+            ]
         seed = zlib.crc32(self._key.encode())
-        return _order(items, nearby, seed, self._feed.found_for)[:MAX_PICKS]
+        return _order(items, nearby, seed, found_for)[:MAX_PICKS]
 
 
-def channel_turns[T](scored: Iterable[tuple[float, str, T]]) -> Iterator[T]:
+def likeness(
+    session: Session, runtime: DiscoveryRuntime, feed: Feed, mean: np.ndarray
+) -> dict[str, float]:
+    """How close each candidate in ``feed.found_for`` is, on average, to the
+    others found for the same thing, by key. Those of its own channel do not
+    count: their links alone would make them alike. One without a vector, or
+    without others to compare it with, is left out."""
+    cands = [c for c in feed.pool if c.key in feed.found_for]
+    rows = closeness.centred(Vectors(session, runtime, cands).rows(len(mean)), mean)
+    found: dict[FoundFor, list[int]] = defaultdict(list)
+    for i in np.flatnonzero(np.isfinite(rows).all(axis=1)).tolist():
+        found[feed.found_for[cands[i].key]].append(i)
+    out: dict[str, float] = {}
+    for at in found.values():
+        _names, owner, count = np.unique(
+            [name_key(cands[i].channel) for i in at],
+            return_inverse=True,
+            return_counts=True,
+        )
+        if len(count) < 2:
+            continue
+        # Compared with the sum of the others, not with each: a set can be large.
+        order = np.argsort(owner, kind="stable")
+        sums = np.add.reduceat(rows[at][order], np.cumsum(count) - count, axis=0)
+        others = sums.sum(axis=0) - sums
+        close = (rows[at] * others[owner]).sum(axis=1) / (len(at) - count[owner])
+        out.update(zip((cands[i].key for i in at), close.tolist(), strict=True))
+    return out
+
+
+def channel_turns[T](
+    scored: Iterable[tuple[float, str, T]], least: float = -math.inf
+) -> Iterator[T]:
     """``(closeness, channel, item)`` as items, closest first, but every turn a
     channel has had costs its next video ``TURN_COST``: a channel with many
     close videos leads the topic without being all of it. Videos without a
-    channel name are not one channel."""
+    channel name are not one channel. It ends where none is ``least`` close
+    after that."""
     queues: dict[str | int, deque[tuple[float, T]]] = defaultdict(deque)
     ranked = sorted(scored, key=lambda entry: -entry[0])
     for n, (score, channel, item) in enumerate(ranked):
@@ -320,7 +477,9 @@ def channel_turns[T](scored: Iterable[tuple[float, str, T]]) -> Iterator[T]:
     heapq.heapify(heap)
     turns: Counter[str | int] = Counter()
     while heap:
-        _cost, n, name = heapq.heappop(heap)
+        cost, n, name = heapq.heappop(heap)
+        if -cost < least:
+            return
         yield queues[name].popleft()[1]
         turns[name] += 1
         if queues[name]:

@@ -819,6 +819,7 @@ def _lay_out(
     from .ai import embeddings
     from .discovery import related_mix
     from .discovery.candidates import Candidate
+    from .discovery.history import library_key
 
     # What is said in it, beside its whole text, which has the channel's links.
     captions = (
@@ -848,7 +849,7 @@ def _lay_out(
         on_topic = mix.on_topic(
             [
                 Candidate(
-                    key=str(v.id),
+                    key=library_key(v.id, v.youtube_id),
                     pool="library",
                     title=v.title,
                     channel=v.channel or "",

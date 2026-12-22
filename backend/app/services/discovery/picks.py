@@ -86,6 +86,9 @@ class Feed:
     #: a recent interest: an older one, a typed one, or a single watch. Often
     #: covered by many channels, none of which the user knows.
     found_for: dict[str, FoundFor] = field(default_factory=dict)
+    #: How close each of those is to the others found for the same thing
+    #: (``related_mix.likeness``), measured for the first related list that asks.
+    likeness: dict[str, float] | None = None
     #: Channels (``name_key``) the user has watched or follows, and the URLs of
     #: those they follow: a video of theirs is familiar, not new.
     known_channels: set[str] = field(default_factory=set)
