@@ -1170,6 +1170,38 @@ def test_what_is_off_the_subject_does_not_say_how_close_the_nearest_are(measure)
     assert _keys(browse, ids["Chess"], loose=True) == ["touches"]
 
 
+def test_a_word_of_the_searches_is_not_the_subject(measure):
+    """A category's searches can say "greatest of all time", and so does
+    everyone about their own sport. Its watches are hardly like those."""
+    says_so = closeness.unit(np.asarray([0, 0.35, 0, 0.95, 0, 0], np.float32))
+    assert float(says_so @ CHESS) > category_store.ON_SUBJECT
+    assert 0.1 < float(says_so @ STREAMER) < category_feed.LOOSE
+    pool = [*_streamers_pool(), _cand("greatest", "Fights", says_so, pool="catalog")]
+    browse, ids = measure(
+        pool, [("Chess", STREAMER.tolist())], subjects={"Chess": CHESS}
+    )
+    assert "greatest" not in _keys(browse, ids["Chess"])
+    assert "other0" in _keys(browse, ids["Chess"])
+    late = [_cand("later", "Fights", says_so)]
+    assert browse.append(None, None, ids["Chess"], late) == 0
+
+
+def test_a_weak_match_does_not_jump_ahead_for_variety(measure):
+    """Channels are spaced with videos that are about as good. The only other
+    channel the user knows had the second place with its one weak match."""
+
+    def places(angle):
+        pool = [
+            _cand(f"known{n}", "Streamer", _vec(0.01 * n), pool="catalog")
+            for n in range(12)
+        ] + [_cand("rare", "Fights", _vec(angle), pool="catalog")]
+        browse, ids = measure(pool, [("Code", _vec(0.0))])
+        return _keys(browse, ids["Code"]).index("rare")
+
+    assert places(0.4) == 1
+    assert places(0.78) == 12
+
+
 def test_one_channel_does_not_say_how_close_the_nearest_are(measure):
     """The searches of a category may name one tournament. That channel's
     videos are then very close, and the subject on every other channel was
