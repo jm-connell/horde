@@ -98,8 +98,9 @@ TURN_COST = 0.03
 #: the viewer hardly watches, and for the one they watch most.
 OWN_LEAST = 0.25
 OWN_MOST = 0.75
-#: Videos of each part handed to a list: more than the longest one has places.
-MAX_PICKS = 48
+#: Where a list ends, however far someone scrolls: each page is laid out from
+#: the first place on.
+MOST_PLACES = 480
 
 type Vector = Sequence[float] | np.ndarray
 
@@ -376,14 +377,18 @@ class RelatedMix:
         """The channel's other videos, closest first. Empty without vectors."""
         cands, _others = self._sides
         close = self._fits(cands)[:, 0]
-        return list(islice(self._closest(cands, close, np.isfinite(close)), MAX_PICKS))
+        return list(
+            islice(self._closest(cands, close, np.isfinite(close)), MOST_PLACES)
+        )
 
     def topic(self) -> list[Candidate]:
         """Other channels' videos on the topic, closest first. The only channel
         that covers it does not have all of its places."""
         cands, fits = self._elsewhere
         on = self._on_topic(cands, fits)
-        return list(islice(self._closest(cands, fits[:, 0], on, self._bar), MAX_PICKS))
+        return list(
+            islice(self._closest(cands, fits[:, 0], on, self._bar), MOST_PLACES)
+        )
 
     def loose(self) -> Iterator[Candidate]:
         """Other channels' videos, nearest first, for when the topic and the
@@ -427,7 +432,7 @@ class RelatedMix:
                 for i in elsewhere
             ]
         seed = zlib.crc32(self._key.encode())
-        return _order(items, nearby, seed, found_for)[:MAX_PICKS]
+        return _order(items, nearby, seed, found_for)[:MOST_PLACES]
 
 
 def likeness(

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Iterator
-from itertools import chain
+from itertools import batched, chain
 from typing import Any
 
 from sqlmodel import Session, col, select
@@ -31,7 +31,7 @@ from ..schemas import ChannelFeedEntry
 from . import app_settings, library, next_part, parental, ytdlp_extract
 from .ai.provider import get_embed_provider
 from .channel_catalog import query as catalog_query
-from .channel_catalog.skips import is_unplayable
+from .channel_catalog.skips import unplayable
 from .discovery import related_mix, topics
 from .discovery.candidates import Candidate, stream_entry
 from .discovery.other_interests import Viewer
@@ -41,6 +41,8 @@ logger = logging.getLogger(__name__)
 # Live broadcasts sit at the top of a channel's streams tab; a few rows is enough.
 _LIVE_SCAN = 10
 _DESCRIPTION_CHARS = 1000
+#: Videos of a part read at a time.
+_READ_AT_ONCE = 24
 #: How long a list waits for the stream's texts to be embedded.
 _EMBED_WAIT_SEC = 3.0
 
@@ -62,20 +64,30 @@ def _library_entry(video: Video) -> ChannelFeedEntry:
 
 
 class _LibraryIds:
-    """``yt_id -> (video id, height)`` for library videos, one lookup per id."""
+    """``yt_id -> (video id, height)`` for library videos, each looked up once."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
         self._known: dict[str, tuple[int, int | None] | None] = {}
 
-    def get(self, yt_id: str) -> tuple[int, int | None] | None:
-        if yt_id not in self._known:
-            video = library.find_video_by_youtube_id(self._session, yt_id)
-            self._known[yt_id] = (
-                (require_id(video), video.height_px)
-                if video is not None and not video.needs_review
-                else None
+    def read(self, yt_ids: Iterable[str]) -> None:
+        """Look these up together."""
+        new = [yt_id for yt_id in yt_ids if yt_id not in self._known]
+        if not new:
+            return
+        self._known |= dict.fromkeys(new)
+        # The oldest copy of a video last: it is the one that counts.
+        for video in self._session.exec(
+            select(Video)
+            .where(col(Video.youtube_id).in_(new))
+            .order_by(col(Video.id).desc())
+        ):
+            self._known[str(video.youtube_id)] = (
+                None if video.needs_review else (require_id(video), video.height_px)
             )
+
+    def get(self, yt_id: str) -> tuple[int, int | None] | None:
+        self.read([yt_id])
         return self._known[yt_id]
 
 
@@ -150,10 +162,13 @@ def related_for_stream(
     viewer: Viewer,
     *,
     limit: int = 24,
+    offset: int = 0,
     may_embed: bool = True,
     live_now: list[ChannelFeedEntry] | None = None,
 ) -> list[ChannelFeedEntry]:
-    """Up to ``limit`` related videos for the stream ``youtube_id``, for ``viewer``.
+    """Up to ``limit`` related videos for the stream ``youtube_id``, for ``viewer``,
+    after the first ``offset`` (none past ``related_mix.MOST_PLACES``). Every
+    page is a slice of one sequence, laid out from its start each time.
 
     ``meta`` is the stream's preview metadata (title, channel, channel_url,
     description). ``may_embed``: the viewer may use AI, so its texts may be
@@ -162,7 +177,8 @@ def related_for_stream(
     """
     channel = str(meta.get("channel") or "").strip()
     channel_url = str(meta.get("channel_url") or "").strip()
-    out = _Collector(limit, youtube_id)
+    places = min(offset + limit, related_mix.MOST_PLACES)
+    out = _Collector(places, youtube_id)
     try:
         vectors = _vectors(viewer, youtube_id, meta, may_embed=may_embed)
     except Exception:
@@ -178,7 +194,7 @@ def related_for_stream(
             entry = following.to_entry()
             if parental.entry_allowed(viewer.allowed, entry):
                 out.add(entry)
-        uploads = sources.uploads(channel, channel_url, youtube_id, limit)
+        uploads = sources.uploads(channel, channel_url, youtube_id, places)
         try:
             mix = related_mix.RelatedMix(
                 session,
@@ -193,18 +209,33 @@ def related_for_stream(
             logger.warning("stream related: only the channel's videos", exc_info=True)
             for entry in uploads:
                 out.add(entry)
-            return out.items
+            return out.items[offset:]
         related_mix.arrange(
             chain(sources.entries(own), uploads),
             sources.entries(topic),
             sources.entries(others),
             out.add,
             mix.shares,
-            places=limit,
+            places=places,
             placed=len(out.items),
             loose=sources.entries(mix.loose()),
         )
-    return out.items
+    return out.items[offset:]
+
+
+def downloaded_meta(youtube_id: str) -> dict[str, Any] | None:
+    """What ``related_for_stream`` asks of a video, when it is downloaded:
+    known here, with no need to ask YouTube."""
+    with Session(get_engine()) as session:
+        video = library.find_video_by_youtube_id(session, youtube_id)
+        if video is None or video.needs_review:
+            return None
+        return {
+            "title": video.title,
+            "channel": video.channel,
+            "channel_url": video.channel_url,
+            "description": video.description,
+        }
 
 
 def _vectors(
@@ -257,23 +288,30 @@ class _Sources:
     def entries(self, cands: Iterable[Candidate]) -> Iterator[ChannelFeedEntry]:
         """``cands``, as they are now: the ranking they come from is kept for a
         while, and one may have been downloaded, deleted or found to be
-        unplayable since."""
-        for c in cands:
-            if c.video_id is not None:
-                found = self._downloaded(self._session.get(Video, c.video_id))
-                if found is not None:
-                    yield found
-                continue
-            entry = stream_entry(c)
-            if not parental.entry_allowed(self._allowed, entry) or (
-                c.yt_id and is_unplayable(self._session, c.yt_id)
-            ):
-                continue
-            lib = self._library.get(c.yt_id) if c.yt_id else None
-            if lib is not None:
-                entry.in_library = True
-                entry.video_id, entry.library_height_px = lib
-            yield entry
+        unplayable since. Read a few at a time, not one by one."""
+        for some in batched(cands, _READ_AT_ONCE, strict=False):
+            ids = [c.video_id for c in some if c.video_id is not None]
+            videos = {
+                v.id: v
+                for v in self._session.exec(select(Video).where(col(Video.id).in_(ids)))
+            }
+            found = [c.yt_id for c in some if c.video_id is None and c.yt_id]
+            self._library.read(found)
+            gone = unplayable(self._session, found)
+            for c in some:
+                if c.video_id is not None:
+                    downloaded = self._downloaded(videos.get(c.video_id))
+                    if downloaded is not None:
+                        yield downloaded
+                    continue
+                entry = stream_entry(c)
+                if c.yt_id in gone or not parental.entry_allowed(self._allowed, entry):
+                    continue
+                lib = self._library.get(c.yt_id) if c.yt_id else None
+                if lib is not None:
+                    entry.in_library = True
+                    entry.video_id, entry.library_height_px = lib
+                yield entry
 
     def uploads(
         self, channel: str, channel_url: str, youtube_id: str, limit: int

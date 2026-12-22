@@ -562,10 +562,7 @@ class NextPartRead(BaseModel):
 
 
 class StreamRelatedPage(BaseModel):
-    """Related videos for a stream: library and not-downloaded ones, marked.
-
-    One page; ``next_cursor`` is always None (kept for the list envelope).
-    """
+    """Related videos for a stream: library and not-downloaded ones, marked."""
 
     items: list[ChannelFeedEntry]
     next_cursor: str | None = None
