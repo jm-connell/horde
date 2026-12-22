@@ -25,9 +25,9 @@ Ways that were weighed:
 
 - **A video is listed only when it is about the subject** (`category_feed._fits`): 0.2 or more from the category's name and searches (`category_store.ON_SUBJECT`), or half as close as the category's own watches are when that is less (`OF_THE_WATCHES`; a few words may be further from every video on another embed model), and not quite unlike the watches (0.05). What else the watches' channel makes is not listed further down either.
 - **How well it fits is its closeness to the subject, counted twice, and to the watches, once.** From 0.25 and 0.6 of the way to the ten best it is a close match, on this scale. The rest on the subject are "Further afield". Age, the best category and the order within the list work as before.
-- **Watches that are not about the name do not count** (`category_store._about_its_name`): the category's centre, weight, age and seeds come from the watches that are, when at least three are. The group itself keeps them all, for For you and for what is looked up on YouTube.
+- **Watches that are not about the name do not count** (`category_store._about_its_name`): the category's centre, weight, age and seeds come from the watches that are (at the same 0.2, or half as close as the three that are most about it), when at least three are. The group itself keeps them all, for For you and for what is looked up on YouTube.
 - **One channel counts for at most six videos in how much of a category is familiar** (`PER_CHANNEL`), so a category the user knows from one or two channels shows more new ones: up to every other card.
-- **Without the text's vector, or when the watches are not about the name (under 0.1), a category goes by its watches** as before, with 0059's cut-offs. The text is embedded once and kept in memory; a page waits three seconds for it at most and the lists are made again when it comes later.
+- **Without the text's vector, or when the watches are not about the name (under 0.1), a category goes by its watches** as before, with 0059's cut-offs. The text is embedded once and kept in memory. A page waits three seconds for it at most; when it comes later the lists are made again on the next first page, never under someone who is scrolling. Nothing is embedded while AI is paused.
 
 ## Consequences
 

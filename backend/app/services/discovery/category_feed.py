@@ -57,7 +57,7 @@ import numpy as np
 from sqlmodel import Session
 
 from ...models import RecCategory, as_utc, require_id
-from . import category_store, closeness, scoring, topics
+from . import category_store, closeness, scoring
 from .candidates import Candidate
 from .other_interests import _crowding, weave
 from .picks import ChannelStat, Feed, FeedItem, Reason, name_key
@@ -87,11 +87,6 @@ NEAR_ON_SUBJECT = 0.6
 #: Measured on a real library: at 1, one place in six of a category still went
 #: to what else its watches' streamer does, at 2 one in twelve or fewer.
 SUBJECT_COUNTS = 2.0
-#: A video is about the subject at this share of how close the category's
-#: watches are to it (their centre: 0.4 to 0.7 on a real library), and always
-#: at ``category_store.ON_SUBJECT``: on some embed models a few words may be
-#: further from every video.
-OF_THE_WATCHES = 0.5
 #: Watches less close to their category's name than this are not what it says,
 #: and it is not gone by.
 SAYS_LITTLE = 0.1
@@ -100,8 +95,6 @@ SAYS_LITTLE = 0.1
 LIKE_THE_WATCHES = 0.05
 #: The fit of a video that is not about the subject.
 _OFF_SUBJECT = -1.0
-#: How long a page waits for the subjects' vectors (they are kept in memory).
-_EMBED_WAIT_SEC = 3.0
 #: Age never takes more than this off a video's fit (as a factor).
 AGE_FLOOR = 0.25
 #: A channel shows once in any run of this many places.
@@ -424,11 +417,10 @@ def _subjects(
     runtime: DiscoveryRuntime, rows: list[RecCategory]
 ) -> dict[int, np.ndarray]:
     """The unit vector of what each category is called, by row id, for those
-    that have one (``topics.vectors_within``: nobody waits long for it)."""
-    texts = [
-        category_store.subject_text(r.name, category_store.queries(r)) for r in rows
-    ]
-    vectors = topics.vectors_within(runtime, texts, _EMBED_WAIT_SEC)
+    that have one."""
+    vectors = category_store.subject_vectors(
+        runtime, [(r.name, category_store.queries(r)) for r in rows]
+    )
     return {
         require_id(r): vector
         for r, vector in zip(rows, vectors, strict=True)
@@ -440,11 +432,14 @@ def _subject_of(
     vector: np.ndarray, centre: np.ndarray, mean: np.ndarray
 ) -> _Subject | None:
     """The subject of a category whose text has ``vector``; None when its
-    watches (``centre``) are not about what it says."""
+    watches (their ``centre``: at 0.4 to 0.7 on a real library) are not about
+    what it says."""
     told = float(closeness.centred(centre, mean) @ closeness.centred(vector, mean))
     if told < SAYS_LITTLE:
         return None
-    return _Subject(vector, min(category_store.ON_SUBJECT, OF_THE_WATCHES * told))
+    return _Subject(
+        vector, min(category_store.ON_SUBJECT, category_store.OF_THE_WATCHES * told)
+    )
 
 
 def _fits(
@@ -479,11 +474,18 @@ def prepare(
     seed: int,
     tuning: Tuning,
     now: datetime,
+    *,
+    paging: bool = False,
 ) -> Browse:
     """The user's categories measured against ``feed``; kept on the feed until
-    the categories change."""
+    the categories change, or until the vector of what one is called has come,
+    which waits for a first page: with ``paging``, someone's place in a list is
+    a place in the one that is kept."""
     rows = category_store.rows(session, user_id)
     version = _version(rows)
+    kept = feed.browse
+    if paging and isinstance(kept, Browse) and kept.version == version:
+        return kept
     subjects = _subjects(runtime, rows)
     # One at a time: the first page and the channel suggestions ask together.
     with feed.lock:
