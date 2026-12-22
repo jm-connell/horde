@@ -38,6 +38,7 @@ from app.services.discovery.history import Watch
 from app.services.discovery.other_interests import LEAD, Viewer
 from app.services.discovery.related_mix import Shares, arrange, channel_turns
 from app.services.discovery.relevance import channel_habits
+from app.services.video_delete import delete_video_cascade
 from tests.test_discovery import _catalog, _discovered, _embed, _watched, _yt
 
 pytestmark = pytest.mark.usefixtures("plain_vectors")
@@ -1284,13 +1285,12 @@ def test_a_streams_list_goes_on_for_as_long_as_there_are_videos(
     client, session, stream, two_interests, ai_on, embedded_titles
 ):
     _known_channels(session)
-    ids: list[str] = []
-    page = _page(client)
-    while page["next_cursor"]:
-        assert len(page["items"]) == 24
-        ids += [i["id"] for i in page["items"]]
-        page = _page(client, page["next_cursor"])
-    ids += [i["id"] for i in page["items"]]
+    pages = [_page(client)]
+    while pages[-1]["next_cursor"] and len(pages) < 10:
+        assert len(pages[-1]["items"]) == 24
+        pages.append(_page(client, pages[-1]["next_cursor"]))
+    assert pages[-1]["next_cursor"] is None
+    ids = [i["id"] for page in pages for i in page["items"]]
     assert len(set(ids)) == len(ids)
     # Everything there is: the stream's channel, the game's, the viewer's
     # interests, the look-alike, and at last what they have watched.
@@ -1397,6 +1397,35 @@ def test_a_ranking_kept_for_a_while_lists_what_is_there_now(
     assert after[waiting]["in_library"] is False
     assert unplayable not in after
     assert len(after) == 24
+
+
+def test_a_download_deleted_since_the_ranking_is_left_out(
+    client, session, add_video, stream, two_interests, ai_on, embedded_titles
+):
+    _known_channels(session)
+    kept = add_video(title="Kept", channel="Blast", yt_id="kept0000001")
+    gone = add_video(title="Gone", channel="Coop", yt_id="gone0000001")
+    for n, video in enumerate((kept, gone)):
+        _embed(session, video, _doc("cs", video.channel, n))
+    ranked = related_mix.ranked_feed
+
+    def items():
+        return {i["title"] for i in _page(client)["items"]}
+
+    feeds: list = []
+
+    def same(*args, **kwargs):
+        """The ranking kept from before."""
+        if not feeds:
+            feeds.append(ranked(*args, **kwargs))
+        return feeds[0]
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(related_mix, "ranked_feed", same)
+        assert {"Kept", "Gone"} <= items()
+        delete_video_cascade(session, gone, delete_files=False)
+        after = items()
+    assert "Kept" in after and "Gone" not in after
 
 
 def test_the_channels_uploads_are_listed_when_nothing_can_be_ranked(

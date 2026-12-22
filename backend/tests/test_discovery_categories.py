@@ -1074,7 +1074,8 @@ def _streamers_pool():
             _cand(f"chess{n}", "Streamer", _style(0.8, 0.5), pool="catalog")
             for n in range(8)
         ]
-        + [_cand(f"other{n}", f"Club{n}", _style(0.1, 0.9)) for n in range(8)]
+        # On the subject, and little like the streamer (0.27).
+        + [_cand(f"other{n}", f"Club{n}", _style(-0.2, 0.9)) for n in range(8)]
     )
 
 
@@ -1142,12 +1143,26 @@ def test_the_watches_say_how_close_the_subject_gets(measure):
 
 
 def test_a_name_that_is_not_about_the_watches_is_not_gone_by(measure):
+    says = np.asarray([0, 0, 0, 0, 1, 0], np.float32)
+    named = _cand("named", "Stage", closeness.unit(0.12 * STREAMER + says))
     browse, ids = measure(
-        _streamers_pool(),
+        [*_streamers_pool(), named],
         [("Chess", STREAMER.tolist())],
-        subjects={"Chess": np.asarray([0, 0, 0, 0, 1, 0], np.float32)},
+        subjects={"Chess": says},
     )
     assert "cooking0" in _keys(browse, ids["Chess"], loose=False)
+    assert "named" not in _keys(browse, ids["Chess"])
+
+
+def test_what_is_off_the_subject_does_not_say_how_close_the_nearest_are(measure):
+    """A category with a handful of videos: one that only touches on the
+    subject is not a close match because the rest of the pool is off it."""
+    pool = [c for c in _streamers_pool() if c.key.startswith(("cooking", "other"))][:25]
+    pool.append(_cand("touches", "Club", _style(0.1, 0.25, 0.9)))
+    browse, ids = measure(
+        pool, [("Chess", STREAMER.tolist())], subjects={"Chess": CHESS}
+    )
+    assert _keys(browse, ids["Chess"], loose=True) == ["touches"]
 
 
 def test_a_later_find_joins_by_its_subject(measure):
