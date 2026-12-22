@@ -31,20 +31,22 @@ export function useRelatedFeed(
     video?.id,
     url ? FIRST_DOWNLOADS : MOST_DOWNLOADS
   );
-  const { videos } = downloads;
+  const { videos, complete } = downloads;
   // After the downloads, once you get there; at once when there are none.
   const found = useStreamRelated(
     url,
-    !!video && !(downloads.complete && videos.length === 0)
+    !!video && !(complete && videos.length === 0)
   );
   const entries = useMemo(() => {
+    // Kept from when this video was a stream: not before the downloads.
+    if (video && !complete) return [];
     const listed = new Set<number | null | undefined>(videos.map((v) => v.id));
     return found.items.filter(
       (e) => e.video_id == null || !listed.has(e.video_id)
     );
-  }, [videos, found.items]);
+  }, [video, complete, videos, found.items]);
 
-  const part = !video || downloads.complete ? found : downloads;
+  const part = !video || complete ? found : downloads;
   const hasMore = part === found ? found.hasMore : true;
   const { loadMore, loadingMore } = part;
   // A page that failed is not asked for again by itself: the end of the list

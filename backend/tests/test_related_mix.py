@@ -1343,6 +1343,45 @@ def test_the_list_of_a_downloaded_video_asks_youtube_nothing(
     assert parts["own"] <= 5 and parts["topic"] >= 7, parts
 
 
+def test_the_next_pages_of_a_live_streams_list_ask_youtube_nothing(
+    client, session, stream, two_interests, ai_on, embedded_titles, monkeypatch
+):
+    """A live stream is looked up anew each time it is opened. yt-dlp adds
+    the time to its title, which is another title a minute later."""
+    asked: list[str] = []
+
+    def meta(url):
+        asked.append(url)
+        return {
+            "id": STREAM_ID,
+            "title": f"{STREAM_TITLE} 2026-12-22 14:0{len(asked)}",
+            "channel": "Flo",
+            "channel_url": "https://www.youtube.com/@flo",
+            "description": "",
+            "is_live": True,
+        }
+
+    monkeypatch.setattr(stream_preview, "extract_stream_preview_meta", meta)
+    monkeypatch.setattr(stream_related, "live_now_on_channel", lambda url: [])
+    _known_channels(session)
+    first = _page(client)
+    _page(client, first["next_cursor"])
+    assert len(asked) == 1
+    assert len(embedded_titles) == 1
+    # Opened again, it is looked up again.
+    _page(client)
+    assert len(asked) == 2
+
+
+def test_a_download_without_a_channel_is_looked_up(client, session, add_video, stream):
+    """Its channel's videos could not be told from the others' otherwise."""
+    video = add_video(title=STREAM_TITLE, channel="Flo", yt_id=STREAM_ID)
+    video.channel = None
+    session.add(video)
+    session.commit()
+    assert stream_related.downloaded_meta(STREAM_ID) is None
+
+
 def test_a_page_reads_its_videos_together(
     client, session, stream, two_interests, ai_on, embedded_titles
 ):

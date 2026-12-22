@@ -1,7 +1,8 @@
-"""Related videos for a streamed (not downloaded) video.
+"""Related videos for a streamed (not downloaded) video, downloaded or not.
 
 A library video's related list (``library.related_videos``) only holds library
-videos. A stream's mixes library videos with ones that are not downloaded
+videos; its page goes on with this one after them. A stream's mixes library
+videos with ones that are not downloaded
 (listed channels' uploads, videos found on YouTube), each marked with whether
 it is in the library. It has three parts (``discovery/related_mix.py``): the
 stream's channel, the same topic on other channels, and the viewer's other
@@ -225,10 +226,11 @@ def related_for_stream(
 
 def downloaded_meta(youtube_id: str) -> dict[str, Any] | None:
     """What ``related_for_stream`` asks of a video, when it is downloaded:
-    known here, with no need to ask YouTube."""
+    known here, with no need to ask YouTube. None as well when its channel is
+    not (its details have yet to be read)."""
     with Session(get_engine()) as session:
         video = library.find_video_by_youtube_id(session, youtube_id)
-        if video is None or video.needs_review:
+        if video is None or video.needs_review or not video.channel:
             return None
         return {
             "title": video.title,
