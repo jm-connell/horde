@@ -89,11 +89,12 @@ All notable changes to Horde are documented here. The format follows
   you watch it (4 or 5 of 24 videos when you hardly do, about 11 for the
   channel you watch most), the same topic on other channels, and your other
   interests, which get more places than before (about 10 of 24; your
-  recommendation algorithm sets how many). To tell a video's topic from the
-  links and thanks its channel puts under every upload, Horde also embeds
-  the title of a video that isn't downloaded the first time you open it (one
-  small AI request, for accounts that may use AI). Its list also loads faster
-  on a server with many listed channels. See
+  recommendation algorithm sets how many) and change from video to video. To
+  tell a video's topic from the links and thanks its channel puts under every
+  upload, Horde also embeds the title of a video that isn't downloaded the
+  first time you open it (one small AI request, for accounts that may use
+  AI). The lists also load much faster on a server with many listed channels.
+  See
   [ADR 0060](docs/adr/0060-related-lists-are-not-one-channel-deep.md).
 - **A category on Recommended needs a name from the chat model.** Tags and
   title words no longer name one: they cannot tell how broad a subject is
@@ -144,6 +145,12 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **Videos found through YouTube's "up next" lists have their channel
+  again.** YouTube changed those lists in December 2026. Recommended then
+  showed such videos without a channel name, and hiding or blocking their
+  channel did nothing about them. The ones already found stay that way on
+  Recommended until they are found again or forgotten, after three weeks at
+  most; related lists leave them out.
 - **Parental controls: a member's related videos under a stream no longer
   include a download of another channel with the same name** as one they may
   watch. Such a video's own page was already closed to them.

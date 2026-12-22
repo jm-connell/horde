@@ -177,8 +177,27 @@ def test_interests_take_turns_and_nearby_ones_lead():
         _item("Loner", None),
     ]
     nearby = [False, False, False, True, False, False]
-    order = [c.channel for c in other_interests._order(items, nearby)]
-    assert order == ["Shooter A", "Cook A", "Loner", "Cook B", "Shooter B", "Cook C"]
+    order = [c.channel for c in other_interests._order(items, nearby, seed=1)]
+    turns = [channel.split()[0] for channel in order]
+    assert turns == ["Shooter", "Cook", "Loner", "Cook", "Shooter", "Cook"]
+    assert order[0] == "Shooter A"
+    assert sorted(order) == sorted(i.candidate.channel for i in items)
+
+
+def test_an_interests_best_picks_change_places_from_video_to_video():
+    items = [_item(f"Cook {n:02d}", 1) for n in range(20)]
+    # The 13th pick is the only one near the playing video.
+    nearby = [n == 12 for n in range(20)]
+
+    def order(seed: int) -> list[str]:
+        return [c.channel for c in other_interests._order(items, nearby, seed)]
+
+    lists = [order(seed) for seed in range(60)]
+    assert {channels[0] for channels in lists} == {"Cook 12"}
+    # Each of the best six is first under some video, and nothing worse is.
+    assert {channels[1] for channels in lists} == {f"Cook {n:02d}" for n in range(6)}
+    assert all(sorted(channels) == sorted(lists[0]) for channels in lists)
+    assert order(7) == lists[7]
 
 
 def test_a_stream_leads_with_its_topic_and_leaves_it_further_down(
@@ -270,6 +289,7 @@ def _picks(session, user, *, vector, channel, library_only=False) -> list[str]:
     mix = RelatedMix(
         session,
         other_interests.Viewer(user.id, current().discovery),
+        key="playing0001",
         channel=channel,
         channel_url=None,
         vectors=[vector] if vector is not None else [],

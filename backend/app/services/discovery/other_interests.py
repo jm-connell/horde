@@ -9,7 +9,7 @@ turn. A related list lays out three parts instead of two
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
@@ -27,6 +27,9 @@ LEAD = 3
 RAMP_PLACES = 16
 RAMP_FROM = 0.6
 RAMP_TO = 1.4
+#: An interest's best picks change places from video to video, this many at a
+#: time: else the same few would be under every video.
+VARIED = 6
 #: Videos known on a topic at which it is thin, and at which it is crowded.
 THIN_TOPIC = 6
 CROWDED_TOPIC = 48
@@ -96,20 +99,27 @@ def _interest(item: FeedItem) -> tuple[str, object]:
     return ("channel", name_key(item.candidate.channel))
 
 
-def _order(items: list[FeedItem], nearby: list[bool]) -> list[Candidate]:
+def _order(items: list[FeedItem], nearby: list[bool], seed: int) -> list[Candidate]:
     """``items`` (feed order) taking turns by interest: each round gives every
     interest one place, nearby picks first (within an interest and across them),
-    then the feed's order."""
-    queues: dict[tuple[str, object], list[tuple[bool, int]]] = defaultdict(list)
+    then the feed's order, in which an interest's picks change places by
+    ``seed`` (the playing video), ``VARIED`` at a time."""
+    chance = np.random.default_rng(seed).random(len(items)).tolist()
+    #: By interest: (not nearby, which ``VARIED`` picks it is among, chance, rank).
+    queues: dict[tuple[str, object], list[tuple[bool, int, float, int]]]
+    queues = defaultdict(list)
+    count: Counter[tuple[tuple[str, object], bool]] = Counter()
     for rank, (item, near) in enumerate(zip(items, nearby, strict=True)):
-        queues[_interest(item)].append((not near, rank))
+        key = _interest(item)
+        queues[key].append((not near, count[key, near] // VARIED, chance[rank], rank))
+        count[key, near] += 1
     for queue in queues.values():
         queue.sort()
     ordered: list[Candidate] = []
     while queues:
-        heads = sorted(queues, key=lambda key: queues[key][0])
+        heads = sorted(queues, key=lambda key: (queues[key][0][0], queues[key][0][3]))
         for key in heads:
-            _far, rank = queues[key].pop(0)
+            *_order_by, rank = queues[key].pop(0)
             ordered.append(items[rank].candidate)
             if not queues[key]:
                 del queues[key]

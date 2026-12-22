@@ -829,6 +829,7 @@ def _lay_out(
     mix = related_mix.RelatedMix(
         session,
         viewer,
+        key=source.youtube_id or str(source.id),
         channel=source.channel,
         channel_url=source.channel_url,
         vectors=[v for v in (profile, captions) if v is not None],

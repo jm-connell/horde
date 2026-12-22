@@ -183,6 +183,7 @@ def related_for_stream(
             mix = related_mix.RelatedMix(
                 session,
                 viewer,
+                key=youtube_id,
                 channel=channel,
                 channel_url=channel_url,
                 vectors=vectors,
