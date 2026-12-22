@@ -1170,6 +1170,22 @@ def test_what_is_off_the_subject_does_not_say_how_close_the_nearest_are(measure)
     assert _keys(browse, ids["Chess"], loose=True) == ["touches"]
 
 
+def test_one_channel_does_not_say_how_close_the_nearest_are(measure):
+    """The searches of a category may name one tournament. That channel's
+    videos are then very close, and the subject on every other channel was
+    "further afield" for not being that tournament."""
+    elsewhere = closeness.unit(np.asarray([0, 0.45, 0, 0.9, 0, 0], np.float32))
+    pool = [_cand(f"open{n}", "Tournament", _style(0.55, 0.84)) for n in range(12)] + [
+        _cand(f"club{n}", f"Club{n}", elsewhere) for n in range(12)
+    ]
+    browse, ids = measure(
+        pool, [("Chess", STREAMER.tolist())], subjects={"Chess": CHESS}
+    )
+    fits = {i.candidate.key: i.parts[0][1] for i in browse.listing(ids["Chess"]).items}
+    assert fits["club0"] < category_feed.NEAR_ON_SUBJECT * fits["open0"]
+    assert _keys(browse, ids["Chess"], loose=True) == []
+
+
 def test_a_later_find_joins_by_its_subject(measure):
     browse, ids = measure(
         _streamers_pool(), [("Chess", STREAMER.tolist())], subjects={"Chess": CHESS}

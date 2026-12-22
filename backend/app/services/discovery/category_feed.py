@@ -16,11 +16,11 @@ category is called and the centre of its watches:
   watches are all there is to go by.
 - **Fit.** Closeness is measured without what every video shares
   (``closeness``): 0 is an unrelated video on any embed model, so the cuts are
-  plain numbers. A *close* match clears ``CLOSE``
-  (where a video is about the category's subject, not just near it), is
-  ``NEAR`` of the way to the category's nearest videos (a category of one
-  league's broadcasts has very near videos, and another league's are not
-  among its close ones) and has this category as its best, or nearly
+  plain numbers. A *close* match clears ``CLOSE`` (where a video is about the
+  category's subject, not just near it), is ``NEAR`` of the way to the
+  category's nearest videos, one a channel (a category of one league's
+  broadcasts has very near videos, and another league's are not among its
+  close ones; ``_nearest``) and has this category as its best, or nearly
   (``COMPETE``): a hardware video near "Programming" but nearer "PC hardware"
   is only in the latter. Anything else on the subject (without one, above
   ``LOOSE``) is a *loose* match,
@@ -70,7 +70,8 @@ from .tuning import Tuning
 #: 0 and seldom reach 0.2, videos on the subject are 0.35 and up).
 CLOSE = 0.35
 #: ... and at least this share of how close the category's nearest videos are
-#: (the mean of its ``_NEAREST``, after age as below), which is more than
+#: (the mean of the best of its ``_NEAREST`` nearest channels, after age as
+#: below), which is more than
 #: ``CLOSE`` in a category about one narrow thing.
 NEAR = 0.7
 _NEAREST = 10
@@ -406,6 +407,19 @@ class Browse:
         return len(placed)
 
 
+def _nearest(aged: np.ndarray, channels: np.ndarray) -> float:
+    """How close the category's nearest videos are, each channel's best only:
+    a category's searches are written anew every few hours, and when they name
+    one tournament, its channel's videos are the nearest ten and nobody else's
+    are close to them. ``channels``: a number for each video's channel."""
+    on = aged > _OFF_SUBJECT
+    if not on.any():
+        return 0.0
+    best = np.full(int(channels.max()) + 1, -np.inf)
+    np.maximum.at(best, channels[on], aged[on])
+    return float(np.sort(best[np.isfinite(best)])[-_NEAREST:].mean())
+
+
 def _version(rows: list[RecCategory]) -> object:
     """What a visit sees of the categories: which there are, their names and
     how age counts. Not their centres, which move a little with every watch:
@@ -544,13 +558,15 @@ def _measure(
             [_age_factor(c, row.half_life_days, now) for c in pool], dtype=np.float32
         )
         aged[:, j] = np.where(fits[:, j] > 0, fits[:, j] * factor, fits[:, j])
+    _names, channels = np.unique(
+        [name_key(c.channel) for c in pool], return_inverse=True
+    )
     has = np.isfinite(aged).all(axis=1)
     best = np.where(has, np.nan_to_num(aged, nan=-np.inf).max(axis=1), np.inf)
     for j, stored in enumerate(rows):
         chip = Chip(require_id(stored), stored.name, stored.half_life_days)
         col = np.nan_to_num(aged[:, j], nan=-np.inf)
-        known = np.sort(aged[aged[:, j] > _OFF_SUBJECT, j])
-        nearest = float(known[-_NEAREST:].mean()) if known.size else 0.0
+        nearest = _nearest(aged[:, j], channels)
         subject = named.get(j)
         cut = (
             max(CLOSE, NEAR * nearest)

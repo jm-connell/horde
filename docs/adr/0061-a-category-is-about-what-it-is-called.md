@@ -19,21 +19,22 @@ Ways that were weighed:
 - **Group watches by subject instead of by channel** (by their titles alone, or with the channel's own direction taken off). A title says little about many videos, and taking off the channel's direction takes the subject off a channel that has one. It would also change For you, and every stored category.
 - **Ask the chat model which watches fit the name.** One more list for it to get wrong, and it says nothing about the candidates.
 - **The name alone, without the searches.** It is less sure of what it means: a game's name is also its sequel's. 20 of the first 48 were about something else, 4 to 6 with the searches.
+- **The name counted as much as the searches,** so that narrow searches sway a category less. It does, and the first 48 of the category above had 31 titles that name the subject instead of 38.
 - **The subject alone, without the watches.** The categories that were good changed most: new channels with the plainest titles took the top from the ones the user watches.
 
 ## Decision
 
 - **A video is listed only when it is about the subject** (`category_feed._fits`): 0.2 or more from the category's name and searches (`category_store.ON_SUBJECT`), or half as close as the category's own watches are when that is less (`OF_THE_WATCHES`; a few words may be further from every video on another embed model), and not quite unlike the watches (0.05). What else the watches' channel makes is not listed further down either.
-- **How well it fits is its closeness to the subject, counted twice, and to the watches, once.** From 0.25 and 0.6 of the way to the ten best it is a close match, on this scale. The rest on the subject are "Further afield". Age, the best category and the order within the list work as before.
+- **How well it fits is its closeness to the subject, counted twice, and to the watches, once.** On this scale it is a close match from 0.25, and from 0.6 of the way to the nearest videos: the best one of each of the ten nearest channels (`category_feed._nearest`). The ten nearest videos can all be one channel's. The searches are written anew every few hours, and when they named one tournament, a category of matches had 10 channels in its first 48 where it had 25 the hour before. The rest on the subject are "Further afield". Age, the best category and the order within the list work as before.
 - **Watches that are not about the name do not count** (`category_store._about_its_name`): the category's centre, weight, age and seeds come from the watches that are (at the same 0.2, or half as close as the three that are most about it), when at least three are. The group itself keeps them all, for For you and for what is looked up on YouTube.
 - **One channel counts for at most six videos in how much of a category is familiar** (`PER_CHANNEL`), so a category the user knows from one or two channels shows more new ones: up to every other card.
 - **Without the text's vector, or when the watches are not about the name (under 0.1), a category goes by its watches** as before, with 0059's cut-offs. The text is embedded once and kept in memory. A page waits three seconds for it at most; when it comes later the lists are made again on the next first page, never under someone who is scrolling. Nothing is embedded while AI is paused.
 
 ## Consequences
 
-- On the same library the first 48 of that category came from 25 channels, 22 of the 48 from channels new to the user, and 41 said the subject's name. The category of one channel has 26 channels now. The three others kept their channels (30, 13 and 44, where they had 18, 12 and 44).
+- On the same library the first 48 of that category came from 25 channels, 22 of the 48 from channels new to the user, and 41 said the subject's name. The category of one channel has 26 channels now, and the three others 29, 23 and 44, where they had 18, 12 and 44.
 - A subject that is a part of what a channel does can be a category at last. The other subjects of that channel are in no category until enough watches form a group of their own.
-- A category is as good as its name and searches. When the chat model words them narrowly, the matches lean that way: with searches about one kind of event, those come first.
+- A category is as good as its name and searches, and moves a little each time they are written. Under four wordings each, narrow and broad, the first 48 of the five categories came from 23 to 26, 28 to 29, 25 to 26, 21 to 23 and 44 channels. A loose wording ("funny moments") let in more of what else the streamer does: 26 of the 48 named the subject, where the others gave 39 to 46.
 - A category can have fewer matches than before, and is not offered with fewer than twelve close ones. Opening it puts its searches first on the gatherer's next run, as before.
 - Right after the upgrade the centres still have all of the watches, until the next naming pass a few minutes later; what is listed is about the subject from the start.
 - One small embedding request a category when Horde starts, and when its searches change.
