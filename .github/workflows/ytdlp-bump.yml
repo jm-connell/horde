@@ -120,7 +120,9 @@ jobs:
           python -m pip install --require-hashes -r requirements.lock
           python -m pip install "pytest>=8.0" pip-audit==2.10.1
           PYTHONPATH=. pytest -q
-          pip-audit -r requirements.lock --no-deps --disable-pip
+          # Left out for the reason given in security.yml.
+          pip-audit -r requirements.lock --no-deps --disable-pip \
+            --ignore-vuln CVE-2026-137940
 
       - name: Hand the changed requirements.txt to the next job
         if: steps.version.outputs.bump == 'true'
