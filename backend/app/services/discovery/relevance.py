@@ -153,6 +153,8 @@ class Similarity:
     recent_seed: list[str | None]
     dormant: np.ndarray
     dormant_seed: list[str | None]
+    #: The older interest each candidate with a vector fits best.
+    dormant_topic: list[int | None]
     #: The recent interest (``interests``) each candidate fits best, and each
     #: interest's share of the recent history.
     topic: list[int | None]
@@ -342,6 +344,7 @@ def similarity(
     old = _interest_matrix(dormant_groups, vectors, lambda x: x.engagement)
     dormant = np.zeros(len(cands), dtype=np.float32)
     dormant_seed: list[str | None] = [None] * len(cands)
+    dormant_topic: list[int | None] = [None] * len(cands)
     if len(old.seeds) and old.seeds.shape[1] == mine.seeds.shape[1]:
         old_sims = vectors_of.sims(old.seeds)
         old_centres = vectors_of.sims(old.centres)
@@ -356,12 +359,19 @@ def similarity(
             None if np.all(np.isnan(old_sims[i])) else old.watches[int(idx[i])].title
             for i in range(len(cands))
         ]
+        if len(old.centres):
+            best = np.argmax(np.nan_to_num(old_centres, nan=-np.inf), axis=1)
+            dormant_topic = [
+                None if np.all(np.isnan(old_centres[i])) else int(best[i])
+                for i in range(len(cands))
+            ]
     return Similarity(
         recent=_calibrated(raw, mine.seeds, mine.weights, mine.centres),
         recent_raw=raw,
         recent_seed=recent_seed,
         dormant=dormant,
         dormant_seed=dormant_seed,
+        dormant_topic=dormant_topic,
         topic=topic,
         topic_shares=dict(enumerate(mine.shares)),
     )

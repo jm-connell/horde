@@ -64,7 +64,7 @@ from .history import (
 )
 from .household import cowatched, taste_history
 from .mix import FEED_MAX, mix, mix_stats
-from .picks import ChannelStat, Feed, FeedItem, Reason, name_key, short
+from .picks import ChannelStat, Feed, FeedItem, FoundFor, Reason, name_key, short
 from .relevance import (
     Vectors,
     channel_habits,
@@ -363,6 +363,7 @@ def build_feed(
         recent_seed: list[str | None] = [None] * len(cands)
         dormant = np.zeros(len(cands), dtype=np.float32)
         dormant_seed: list[str | None] = [None] * len(cands)
+        dormant_topic: list[int | None] = [None] * len(cands)
         topic: list[int | None] = [None] * len(cands)
         topic_shares: dict[int, float] = {}
         base_floors = scoring.TASTE_FLOORS
@@ -373,6 +374,7 @@ def build_feed(
             sim.dormant,
             sim.dormant_seed,
         )
+        dormant_topic = sim.dormant_topic
         topic, topic_shares = sim.topic, sim.topic_shares
         base_floors = scoring.FLOORS
     floors = {k: v * t.floor_multiplier(k) for k, v in base_floors.items()}
@@ -389,6 +391,7 @@ def build_feed(
     leftovers: list[FeedItem] = []
     worn: list[FeedItem] = []
     new_channels: dict[str, ChannelStat] = {}
+    found_for: dict[str, FoundFor] = {}
     sub_window = timedelta(days=t.subscription_window_days)
     scorer = scoring.Scorer(t, now)
 
@@ -417,6 +420,7 @@ def build_feed(
             blocked[block.id].add(c.key)
             continue
         interest = interest_of[i]
+        fits_older = back >= floor["throwback"] and back > rel + scoring.THROWBACK_LEAD
         lift = cowatch.get(c.video_id, 0.0) if c.video_id else 0.0
         signals = {
             "taste": rel,
@@ -461,7 +465,7 @@ def build_feed(
             bucket, recipe = "throwback", "throwback_channel"
             reason = Reason("throwback", f"You used to watch {c.channel}")
             eligible = True
-        elif (back >= floor["throwback"] and back > rel + scoring.THROWBACK_LEAD) or (
+        elif fits_older or (
             hit is not None
             and hit.era == "throwback"
             and (not has_vector[i] or rel < floor["similar"])
@@ -504,6 +508,26 @@ def build_feed(
                     "similar", f"More from {c.channel}" if c.channel else "For you"
                 )
             eligible = rel >= floor["similar"] or lift >= scoring.COWATCH_QUALIFIES
+        if interest is not None:
+            found_for[c.key] = ("typed", interest.id)
+        elif fits_older or recipe == "throwback_interest":
+            # Which one: the group of old watches it fits, when it fits them at
+            # all, else what the search or the up next list was asked for.
+            if back > rel:
+                group = dormant_topic[i]
+                found_for[c.key] = (
+                    "older",
+                    group if group is not None else dormant_seed[i],
+                )
+            elif hit is not None:
+                found_for[c.key] = ("older", hit.seed_title or hit.seed)
+        elif (
+            bucket in ("new", "similar")
+            and eligible
+            and seed_title
+            and topic[i] is None
+        ):
+            found_for[c.key] = ("watch", seed_title)
         parts = scorer.parts(
             recipe, signals, published, scoring.quality(c.view_count), labels
         )
@@ -579,6 +603,7 @@ def build_feed(
         # A rewatch is a video already seen; a category is for what is not.
         pool=[c for c in cands if c.key not in favorite_of and c.key not in left_out],
         rest=rest,
+        found_for=found_for,
         known_channels=set(all_ch) | followed_names,
         followed_urls=followed_urls,
         habits=channel_habits(own_watches, now),

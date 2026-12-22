@@ -302,7 +302,8 @@ class RelatedMix:
             elsewhere = np.flatnonzero(np.isfinite(close) & ~self._on_topic(fits))
             items = [items[i] for i in elsewhere]
             nearby = [bool(close[i] >= NEARBY + self._shift[0]) for i in elsewhere]
-        return _order(items, nearby, zlib.crc32(self._key.encode()))[:MAX_PICKS]
+        seed = zlib.crc32(self._key.encode())
+        return _order(items, nearby, seed, self._feed.found_for)[:MAX_PICKS]
 
 
 def channel_turns[T](scored: Iterable[tuple[float, str, T]]) -> Iterator[T]:

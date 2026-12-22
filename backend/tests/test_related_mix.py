@@ -25,6 +25,7 @@ from app.models import (
     ChannelCatalog,
     ChannelCatalogSkip,
     ChannelCatalogVideo,
+    DiscoveryHit,
     VideoEmbedding,
 )
 from app.services import app_settings, parental, stream_preview, stream_related
@@ -42,7 +43,7 @@ STREAM_ID = "flostream01"
 STREAM_TITLE = "When streamers play new maps"
 
 #: What a video can be about, and each channel's own link block: one axis each.
-_AXES = ["cs", "cooking", "tech", "scams", "hype", "shared"]
+_AXES = ["cs", "cooking", "tech", "scams", "hype", "shared", "chess"]
 _AXES += [
     f"{channel} links"
     for channel in ("Flo", "Blast", "Coop", "Pgl", "Cook", "Tech", "Scam", "Hype")
@@ -690,6 +691,200 @@ def test_vectors_nothing_can_be_compared_with_are_as_good_as_none(
     _known_channels(session, listed=False)
     channels = _stream_list(client)
     assert channels and set(channels) <= {"Cook", "Tech"}
+
+
+# --- An interest that many channels cover ---------------------------------------
+
+
+def _chess(n: int = 0, **extra: float) -> list[float]:
+    """A video about chess, found on YouTube: not a word on its channel."""
+    vec = np.asarray(_vector(chess=1.0, **extra), dtype=np.float32)
+    vec[-1] = 0.02 * n
+    return (vec / np.linalg.norm(vec)).tolist()
+
+
+def _chess_channels(
+    session, user, title: str = "Game {n}", minutes: float = 10, **extra
+) -> None:
+    """Found videos about chess, each from a channel of its own ("Club")."""
+    for n in range(24):
+        _discovered(
+            session,
+            user,
+            f"clubvide{n:03d}",
+            title.format(n=n),
+            f"Club {n}",
+            _chess(n, **extra),
+            duration=60 * minutes,
+        )
+
+
+def _watched_chess(session, add_video, set_watch, user, count: int, days_ago: int):
+    for n in range(count):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            user,
+            _chess(n),
+            channel=f"Club of old {n}",
+            title=f"Chess {n}",
+            yt_id=f"chesswatc{n:02d}",
+            days_ago=days_ago + n,
+        )
+
+
+def _watched_once(session, add_video, set_watch, user, chess: float) -> None:
+    """A recent watch that belongs to no interest, and is a little like chess:
+    more than anything else watched lately."""
+    _watched(
+        session,
+        add_video,
+        set_watch,
+        user,
+        _vector(shared=1.0, chess=chess),
+        channel="Once",
+        title="One of a kind",
+        yt_id="oneofakind1",
+        days_ago=2,
+    )
+
+
+@pytest.fixture(
+    params=[0.0, 0.3], ids=["nothing-like-it-since", "one-a-little-like-it"]
+)
+def older_interest(request, session, add_video, set_watch, admin_user):
+    """The viewer watched chess half a year ago, and none since. The recent watch
+    that is most like it is any, or one that belongs to no interest."""
+    _watched_chess(session, add_video, set_watch, admin_user, 4, days_ago=200)
+    if request.param:
+        _watched_once(session, add_video, set_watch, admin_user, request.param)
+
+
+def _by_kind(channels: list[str]) -> Counter[str]:
+    """How many places each kind of channel has."""
+    kinds = {"Flo": "own"} | dict.fromkeys(_GAME_CHANNELS, "game")
+    return Counter(kinds.get(c, c.split()[0].lower()) for c in channels)
+
+
+def _take_turns(channels: list[str]) -> bool:
+    """Whether chess has as many places as each other interest."""
+    places = _by_kind(channels)
+    turns = [places[kind] for kind in ("club", "cook", "tech")]
+    return min(turns) >= 3 and max(turns) - min(turns) <= 1
+
+
+def test_an_older_interest_has_one_turn_not_one_for_each_channel(
+    client,
+    session,
+    admin_user,
+    stream,
+    two_interests,
+    older_interest,
+    ai_on,
+    embedded_titles,
+):
+    """Every channel that covers it is one the viewer does not know."""
+    _known_channels(session)
+    _chess_channels(session, admin_user)
+    channels = _stream_list(client)
+    assert _take_turns(channels), channels
+
+
+def test_picks_like_one_watch_have_one_turn_between_them(
+    client,
+    session,
+    add_video,
+    set_watch,
+    admin_user,
+    stream,
+    two_interests,
+    ai_on,
+    embedded_titles,
+):
+    """One watch is no interest yet, and Horde finds as much like it."""
+    _watched_chess(session, add_video, set_watch, admin_user, 1, days_ago=2)
+    open_to_new = tuning.Tuning.model_validate({"strictness": {"new": 20}})
+    tuning.save(
+        session, admin_user.id, tuning.Selection(active="custom", custom=open_to_new)
+    )
+    _known_channels(session)
+    _chess_channels(session, admin_user)
+    channels = _stream_list(client)
+    assert _take_turns(channels), channels
+
+
+def test_a_typed_interest_has_one_turn_too(
+    client,
+    session,
+    add_video,
+    set_watch,
+    admin_user,
+    stream,
+    two_interests,
+    ai_on,
+    monkeypatch,
+):
+    _watched_once(session, add_video, set_watch, admin_user, 0.3)
+    monkeypatch.setattr(
+        "app.services.discovery.topics.embed_query",
+        lambda text: _vector(chess=1.0) if "chess" in text else _vector(cs=1.0),
+    )
+    res = client.post(
+        "/api/discover/topics", json={"kind": "interest", "text": "chess openings"}
+    )
+    assert res.status_code == 200, res.text
+    _known_channels(session)
+    _chess_channels(session, admin_user, "Chess openings: game {n}")
+    channels = _stream_list(client)
+    assert _take_turns(channels), channels
+
+
+def test_without_ai_an_older_interest_has_one_turn_as_well(
+    client, session, admin_user, stream, two_interests, monkeypatch
+):
+    """Then it is known by the searches that were made for it."""
+    _known_channels(session)
+    _chess_channels(session, admin_user)
+    for hit in session.exec(select(DiscoveryHit)).all():
+        hit.era = "throwback"
+        session.add(hit)
+    session.commit()
+    channels = _stream_list(client)
+    assert _take_turns(channels), channels
+
+
+def _found(session, user, prefix: str, topic: str, count: int, seed: str = "q"):
+    """Found videos on ``topic``, each of a channel of its own (``prefix`` n),
+    by a search for an interest from a while back."""
+    for n in range(count):
+        vec = np.asarray(_vector(**{topic: 1.0}))
+        vec[-1] = 0.02 * n
+        row = _discovered(
+            session,
+            user,
+            f"{prefix.lower():x<8}{n:03d}",
+            f"{prefix} {n}",
+            f"{prefix} {n}",
+            (vec / np.linalg.norm(vec)).tolist(),
+            duration=600,
+        )
+        hit = session.exec(
+            select(DiscoveryHit).where(DiscoveryHit.discovery_video_id == row.id)
+        ).one()
+        hit.era, hit.seed = "throwback", seed
+        session.add(hit)
+    session.commit()
+
+
+def test_two_older_interests_have_a_turn_each_without_ai(
+    client, session, admin_user, stream, two_interests
+):
+    _known_channels(session)
+    _found(session, admin_user, "Club", "chess", 16, seed="chess openings")
+    _found(session, admin_user, "Knit", "hype", 16, seed="knitting")
+    places = _by_kind(_stream_list(client))
+    assert places["club"] >= 3 and places["knit"] >= 3, places
 
 
 # --- Entries as they are now, not as they were ranked --------------------------
