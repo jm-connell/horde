@@ -1,23 +1,15 @@
-import type { ReactNode, Ref } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { LiveNowLabel } from "../../components/ChannelFeedCard";
 import LoadingIndicator from "../../components/LoadingIndicator";
 import PlaybackQueue from "../../components/PlaybackQueue";
 import QueueButton from "../../components/QueueButton";
-import VideoCard from "../../components/VideoCard";
-import { formatDuration } from "../../utils";
 import { useStreamWarmup } from "../../hooks/useStreamWarmup";
+import { DownloadedBadge, RelatedThumb } from "./FoundCard";
+import { relatedCards } from "./relatedCards";
 import type { RelatedItem } from "./relatedItems";
 import type { RelatedFeed } from "./useRelatedFeed";
-import { PlayIcon } from "../../components/icons";
-
-function DownloadedBadge() {
-  return (
-    <span className="text-xs font-medium leading-none text-success">
-      Downloaded
-    </span>
-  );
-}
+import { button } from "../../components/buttons";
 
 const channelHref = (name: string) => `/?channel=${encodeURIComponent(name)}`;
 
@@ -27,14 +19,12 @@ const channelHref = (name: string) => `/?channel=${encodeURIComponent(name)}`;
  */
 export function WatchSidebar({
   items,
-  sentinelRef,
-  loadingMore = false,
+  feed,
   hasQueue,
   chat,
 }: {
   items: RelatedItem[];
-  sentinelRef?: Ref<HTMLDivElement>;
-  loadingMore?: boolean;
+  feed: RelatedFeed;
   hasQueue: boolean;
   /** Live chat (or the bar that brings it back), first in the column. */
   chat?: ReactNode;
@@ -54,8 +44,8 @@ export function WatchSidebar({
               {/* The title link stretches over the whole row; the channel name
                 and queue button sit above it as their own targets. Every row
                 is as tall as its 16:9 thumbnail: the text (two lines of title,
-                the channel, then duration and marks on one line) fits beside
-                it, so rows match and thumbnails are never stretched. */}
+                the channel, then posted, views and marks on one line) fits
+                beside it, so rows match and thumbnails are never stretched. */}
               {items.map((v) => (
                 <div
                   key={v.key}
@@ -64,21 +54,7 @@ export function WatchSidebar({
                   className="group relative flex items-start gap-2 rounded-lg p-1 transition-colors hover:bg-ink-800"
                 >
                   <div className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-ink-800">
-                    {v.thumb ? (
-                      <img
-                        decoding="async"
-                        width={160}
-                        height={90}
-                        src={v.thumb}
-                        alt=""
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-muted">
-                        <PlayIcon className="text-xl" />
-                      </div>
-                    )}
+                    <RelatedThumb item={v} />
                     {v.queueEntry && (
                       <QueueButton
                         entry={v.queueEntry}
@@ -101,10 +77,17 @@ export function WatchSidebar({
                         {v.channel}
                       </Link>
                     )}
-                    {(v.durationSec != null || v.live || v.downloaded) && (
+                    {(v.facts.length > 0 || v.live || v.downloaded) && (
                       <p className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-                        {v.durationSec != null && (
-                          <span>{formatDuration(v.durationSec)}</span>
+                        {v.facts.length > 0 && (
+                          <span className="min-w-0 truncate">
+                            {v.facts.map((fact, i) => (
+                              <Fragment key={fact.text}>
+                                {i > 0 && <span aria-hidden> · </span>}
+                                <span title={fact.title}>{fact.text}</span>
+                              </Fragment>
+                            ))}
+                          </span>
                         )}
                         {v.live && <LiveNowLabel />}
                         {v.downloaded && <DownloadedBadge />}
@@ -114,8 +97,7 @@ export function WatchSidebar({
                 </div>
               ))}
             </div>
-            {sentinelRef && <div ref={sentinelRef} className="h-2" />}
-            {loadingMore && <p className="text-xs text-muted">Loading more…</p>}
+            <RelatedMore feed={feed} />
           </div>
         </div>
       )}
@@ -123,81 +105,39 @@ export function WatchSidebar({
   );
 }
 
+/** The end of a list that goes on: watched for, and what became of the next page. */
+export function RelatedMore({ feed }: { feed: RelatedFeed }) {
+  return (
+    <>
+      <div ref={feed.sentinelRef} className="h-4" />
+      {feed.loadingMore && <LoadingIndicator label="Loading more" />}
+      {feed.failed && (
+        <p className="flex items-center gap-3 text-xs text-muted">
+          Could not load more videos.
+          <button
+            type="button"
+            onClick={feed.loadMore}
+            className={button("secondary", "xs")}
+          >
+            Try again
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+
 /** "More like this" as a card grid under the video, when there is no sidebar. */
-export function RelatedGrid({ related }: { related: RelatedFeed }) {
+export function RelatedGrid({ feed }: { feed: RelatedFeed }) {
   return (
     <div className="mt-6">
       <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
         More like this
       </h3>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-        {related.videos.map((v) => (
-          <VideoCard key={v.id} video={v} />
-        ))}
+        {relatedCards(feed)}
       </div>
-      <div ref={related.sentinelRef} className="h-4" />
-      {related.loadingMore && <LoadingIndicator />}
-    </div>
-  );
-}
-
-/** One "More like this" card for a stream, as the grids under the video show it. */
-export function StreamRelatedCard({ item: v }: { item: RelatedItem }) {
-  const warmup = useStreamWarmup();
-  return (
-    <Link
-      to={v.href}
-      {...warmup(v.href)}
-      data-horde="related-item"
-      className="group block min-w-0 rounded-lg transition-colors hover:bg-ink-800"
-    >
-      <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-ink-800">
-        {v.queueEntry && <QueueButton entry={v.queueEntry} />}
-        {v.thumb ? (
-          <img
-            decoding="async"
-            src={v.thumb}
-            alt=""
-            loading="lazy"
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-muted">
-            <PlayIcon className="text-xl" />
-          </div>
-        )}
-      </div>
-      <div className="min-w-0 px-0.5 py-1.5">
-        <p className="line-clamp-2 text-sm font-medium text-gray-200 group-hover:text-accent">
-          {v.title}
-        </p>
-        {v.channel && (
-          <p className="mt-0.5 truncate text-xs text-muted">{v.channel}</p>
-        )}
-        <p className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-          {v.durationSec != null && (
-            <span>{formatDuration(v.durationSec)}</span>
-          )}
-          {v.live && <LiveNowLabel />}
-          {v.downloaded && <DownloadedBadge />}
-        </p>
-      </div>
-    </Link>
-  );
-}
-
-/** "More like this" for a stream, as a grid under the video when there is no sidebar. */
-export function StreamRelatedGrid({ items }: { items: RelatedItem[] }) {
-  return (
-    <div className="mt-6">
-      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
-        More like this
-      </h3>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-        {items.map((v) => (
-          <StreamRelatedCard key={v.key} item={v} />
-        ))}
-      </div>
+      <RelatedMore feed={feed} />
     </div>
   );
 }

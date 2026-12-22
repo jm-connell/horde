@@ -193,10 +193,13 @@ export const aiApi = {
   getStreamRelated(
     url: string,
     limit = 24,
+    cursor: string | null = null,
     opts?: ReadOptions
   ): Promise<StreamRelatedPage> {
+    const qs = new URLSearchParams({ url, limit: String(limit) });
+    if (cursor) qs.set("cursor", cursor);
     return request<StreamRelatedPage>(
-      `/api/preview/related?url=${encodeURIComponent(url)}&limit=${limit}`,
+      `/api/preview/related?${qs.toString()}`,
       opts
     );
   },

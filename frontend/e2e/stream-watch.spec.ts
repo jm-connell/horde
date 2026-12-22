@@ -540,6 +540,8 @@ test("related videos beside the player are rows of one height with 16:9 thumbnai
     channel: "A channel with a fairly long name",
     in_library: false,
     video_id: null,
+    view_count: 1234567,
+    published_at: POSTED,
     ...extra,
   });
   const long =
@@ -577,10 +579,119 @@ test("related videos beside the player are rows of one height with 16:9 thumbnai
     expect(box.ratio).toBeCloseTo(16 / 9, 1);
     expect(box.textFits).toBe(true);
   }
-  // The live and downloaded marks still show, on the duration's line.
+  // The live and downloaded marks still show, on the line of its facts.
   const both = rows.nth(2);
   await expect(both.getByText("Live now")).toBeVisible();
   await expect(both.getByText("Downloaded", { exact: true })).toBeVisible();
+});
+
+/** Related videos `from` up to `to`, none of them downloaded. */
+const relatedRange = (from: number, to: number) =>
+  Array.from({ length: to - from }, (_, i) => ({
+    id: `rel${from + i}`,
+    url: `https://video.example.test/watch?v=rel${from + i}`,
+    title: `Related video ${from + i}`,
+    duration: 75,
+    thumbnail_url: null,
+    channel: "Other Channel",
+    in_library: false,
+    video_id: null,
+    view_count: 23000,
+    published_at: POSTED,
+  }));
+
+/** Three pages of related videos; the second is refused `failures` times. */
+async function mockRelatedPages(page: Page, failures = 0) {
+  const asked: (string | null)[] = [];
+  await page.route(/\/api\/preview\/related\?/, (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    asked.push(cursor);
+    if (cursor === "two" && failures > 0) {
+      failures -= 1;
+      return route.fulfill({
+        status: 502,
+        json: { detail: "no answer", code: "x" },
+      });
+    }
+    const [from, next] =
+      cursor === "three"
+        ? [48, null]
+        : cursor === "two"
+          ? [24, "three"]
+          : [0, "two"];
+    return route.fulfill({
+      json: { items: relatedRange(from, from + 24), next_cursor: next },
+    });
+  });
+  return asked;
+}
+
+test("a stream's related videos go on for as long as you scroll", async ({
+  page,
+}) => {
+  await mockStream(page);
+  const asked = await mockRelatedPages(page);
+  await page.goto(WATCH);
+  const items = page.locator("[data-horde='related-item']:visible");
+  await expect(items.first()).toBeVisible();
+  // Not all at once: the last page waits until you get there.
+  expect(asked).not.toContain("three");
+  await expect(async () => {
+    await items.last().scrollIntoViewIfNeeded();
+    await expect(items).toHaveCount(72, { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+  expect(asked).toEqual([null, "two", "three"]);
+});
+
+test("theater: a stream's related videos go on as well", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "phones have no theater");
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "horde.settings",
+      JSON.stringify({ playbackMode: "theater" })
+    )
+  );
+  await mockStream(page);
+  await mockRelatedPages(page);
+  await page.goto(WATCH);
+  await expect(page.locator("[data-horde='related-under']")).toBeVisible();
+  const items = page.locator("[data-horde='related-item']:visible");
+  await expect(async () => {
+    await items.last().scrollIntoViewIfNeeded();
+    await expect(items).toHaveCount(72, { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+});
+
+test("a page of related videos that does not load is asked for again on request", async ({
+  page,
+}) => {
+  await mockStream(page);
+  const asked = await mockRelatedPages(page, 1);
+  await page.goto(WATCH);
+  const items = page.locator("[data-horde='related-item']:visible");
+  await expect(items).toHaveCount(24);
+  await items.last().scrollIntoViewIfNeeded();
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect(again).toBeVisible();
+  // Not over and over by itself while the end of the list is in view.
+  await page.waitForTimeout(500);
+  expect(asked).toEqual([null, "two"]);
+  await again.click();
+  await expect(items.nth(47)).toBeAttached();
+});
+
+test("related videos say how many views they have and when they were posted", async ({
+  page,
+}) => {
+  await mockStream(page, relatedRange(0, 1));
+  await page.goto(WATCH);
+  const item = page.locator("[data-horde='related-item']:visible");
+  await expect(item.getByText("23K views")).toBeVisible();
+  await expect(item.getByText("3d ago")).toBeVisible();
+  await expect(item.getByText("1:15")).toBeVisible();
 });
 
 test("hovering a not-downloaded related video warms it", async ({

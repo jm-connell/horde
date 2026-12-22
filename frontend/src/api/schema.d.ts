@@ -3535,7 +3535,8 @@ export interface paths {
         };
         /**
          * Preview Related
-         * @description Library and indexed-channel videos related to a stream.
+         * @description Library and indexed-channel videos related to a stream, or to a
+         *     downloaded video (whose page goes on with these after its downloads).
          */
         get: operations["preview_related_api_preview_related_get"];
         put?: never;
@@ -10635,8 +10636,6 @@ export interface components {
         /**
          * StreamRelatedPage
          * @description Related videos for a stream: library and not-downloaded ones, marked.
-         *
-         *     One page; ``next_cursor`` is always None (kept for the list envelope).
          */
         StreamRelatedPage: {
             /** Items */
@@ -20280,6 +20279,7 @@ export interface operations {
             query: {
                 url: string;
                 limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

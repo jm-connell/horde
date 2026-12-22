@@ -96,6 +96,12 @@ All notable changes to Horde are documented here. The format follows
   it (one small AI request, for accounts that may use AI). The lists also
   load much faster on a server with many listed channels. See
   [ADR 0060](docs/adr/0060-related-lists-are-not-one-channel-deep.md).
+- **"More like this" goes on for as long as you scroll.** Under a video that
+  isn't downloaded it stopped at 24, and under a downloaded one it only had
+  other downloads. It now keeps loading, and after 24 downloads it goes on
+  with videos that aren't downloaded. Each video also shows when it was posted
+  and its views; its length moved onto its picture.
+  `GET /api/preview/related` returns `next_cursor` and takes `cursor`.
 - **A category on Recommended needs a name from the chat model.** Tags and
   title words no longer name one: they cannot tell how broad a subject is
   ("Champs Scrims" where the subject is Apex Legends), and they named only the
