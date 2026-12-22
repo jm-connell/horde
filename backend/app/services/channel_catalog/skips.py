@@ -37,17 +37,16 @@ from ..ytdlp_common import (
 DELETED = "deleted"
 
 
-def is_unplayable(session: Session, yt_id: str) -> bool:
-    """Whether some channel's video list has it as members-only or behind a
-    sign-in (the ``skipped_yt_ids`` of any)."""
-    return (
+def unplayable(session: Session, yt_ids: list[str]) -> set[str]:
+    """Those of ``yt_ids`` that some channel's video list has as members-only or
+    behind a sign-in (the ``skipped_yt_ids`` of any)."""
+    return set(
         session.exec(
-            select(ChannelCatalogSkip.id).where(
-                ChannelCatalogSkip.yt_id == yt_id,
+            select(ChannelCatalogSkip.yt_id).where(
+                col(ChannelCatalogSkip.yt_id).in_(yt_ids),
                 ChannelCatalogSkip.reason != DELETED,
             )
-        ).first()
-        is not None
+        ).all()
     )
 
 

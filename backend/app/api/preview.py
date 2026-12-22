@@ -40,6 +40,7 @@ from ..services.auth.accounts import AuthUser
 from ..services.discovery import history as stream_history
 from ..services.discovery.other_interests import Viewer
 from ..services.limits import ExtractionGate, extraction_gate, ytdlp_slot
+from ..services.pagination import InvalidCursor, offset_cursor, parse_cursor
 from ..services.url_clean import _youtube_video_id, clean_url, youtube_video_id
 from ..services.url_safety import (
     MAX_REDIRECTS,
@@ -747,21 +748,31 @@ async def preview_related(
     request: Request,
     url: str = Query(..., max_length=4000),
     limit: int = Query(24, ge=1, le=48),
+    cursor: str | None = None,
     user: AuthUser = Depends(current_user),
 ):
-    """Library and indexed-channel videos related to a stream."""
+    """Library and indexed-channel videos related to a stream, or to a
+    downloaded video (whose page goes on with these after its downloads)."""
     cleaned = await run_in_threadpool(_require_video_url, url)
+    try:
+        page = parse_cursor(
+            cursor, limit=limit, sort="related", order="desc", kind="offset"
+        )
+    except InvalidCursor as exc:
+        raise CodedHTTPException(400, str(exc), "invalid_cursor") from exc
     youtube_id = youtube_video_id(cleaned)
     if youtube_id is None:
         return StreamRelatedPage(items=[])
-    try:
-        meta = await _in_ytdlp_thread(
-            request, stream_preview.extract_stream_preview_meta, cleaned
-        )
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise preview_extraction_error(exc, cleaned) from exc
+    meta = await run_in_threadpool(stream_related.downloaded_meta, youtube_id)
+    if meta is None:
+        try:
+            meta = await _in_ytdlp_thread(
+                request, stream_preview.extract_stream_preview_meta, cleaned
+            )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise preview_extraction_error(exc, cleaned) from exc
     channel_url = str(meta.get("channel_url") or "")
     live_now = (
         await _in_ytdlp_thread(request, stream_related.live_now_on_channel, channel_url)
@@ -773,11 +784,20 @@ async def preview_related(
         youtube_id,
         meta,
         Viewer(user.id, current().discovery, user.allowed),
-        limit=limit,
+        limit=page.fetch,
+        offset=page.offset,
         may_embed=user.can("use_ai"),
         live_now=live_now,
     )
-    return StreamRelatedPage(items=items)
+    more = len(items) > limit
+    return StreamRelatedPage(
+        items=items[:limit],
+        next_cursor=offset_cursor(
+            sort="related", order="desc", offset=page.offset + limit
+        )
+        if more
+        else None,
+    )
 
 
 @router.get(

@@ -14905,7 +14905,7 @@
         "type": "object"
       },
       "StreamRelatedPage": {
-        "description": "Related videos for a stream: library and not-downloaded ones, marked.\n\nOne page; ``next_cursor`` is always None (kept for the list envelope).",
+        "description": "Related videos for a stream: library and not-downloaded ones, marked.",
         "properties": {
           "items": {
             "items": {
@@ -29404,7 +29404,7 @@
     },
     "/api/preview/related": {
       "get": {
-        "description": "Library and indexed-channel videos related to a stream.",
+        "description": "Library and indexed-channel videos related to a stream, or to a\ndownloaded video (whose page goes on with these after its downloads).",
         "operationId": "preview_related_api_preview_related_get",
         "parameters": [
           {
@@ -29427,6 +29427,22 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],

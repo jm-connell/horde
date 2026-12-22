@@ -18,9 +18,10 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import numpy as np
 import pytest
+from sqlalchemy import event
 from sqlmodel import col, select
 
-from app.context import current
+from app.context import current, get_engine
 from app.models import (
     ChannelCatalog,
     ChannelCatalogEmbedding,
@@ -1265,6 +1266,102 @@ def test_old_favourites_on_the_topic_are_not_something_else(
     assert channels[1].startswith("Fav "), channels
     others = [c for c in channels if c in _INTERESTS]
     assert len(others) >= 10, channels
+
+
+# --- Scrolling on ----------------------------------------------------------------
+
+
+def _page(client, cursor: str | None = None, limit: int = 24, url: str = "") -> dict:
+    params = {"url": url or _yt(STREAM_ID), "limit": limit}
+    if cursor:
+        params["cursor"] = cursor
+    res = client.get("/api/preview/related", params=params)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def test_a_streams_list_goes_on_for_as_long_as_there_are_videos(
+    client, session, stream, two_interests, ai_on, embedded_titles
+):
+    _known_channels(session)
+    ids: list[str] = []
+    page = _page(client)
+    while page["next_cursor"]:
+        assert len(page["items"]) == 24
+        ids += [i["id"] for i in page["items"]]
+        page = _page(client, page["next_cursor"])
+    ids += [i["id"] for i in page["items"]]
+    assert len(set(ids)) == len(ids)
+    # Everything there is: the stream's channel, the game's, the viewer's
+    # interests, the look-alike, and at last what they have watched.
+    assert len(ids) == 40 + 24 + 28 + 8 + 10
+    # Pages of any size are slices of the one list.
+    small = _page(client, limit=10)
+    assert [i["id"] for i in small["items"]] == ids[:10]
+    second = _page(client, small["next_cursor"], limit=10)
+    assert [i["id"] for i in second["items"]] == ids[10:20]
+
+
+def test_a_forged_place_in_a_list_is_refused(client, session, stream):
+    params = {"url": _yt(STREAM_ID), "cursor": "nonsense"}
+    res = client.get("/api/preview/related", params=params)
+    assert res.status_code == 400
+    assert res.json()["code"] == "invalid_cursor"
+
+
+def test_a_list_ends_somewhere(
+    client, session, stream, two_interests, ai_on, embedded_titles, monkeypatch
+):
+    """Each page is laid out from the first place on: not without end."""
+    monkeypatch.setattr(related_mix, "MOST_PLACES", 30)
+    _known_channels(session)
+    first = _page(client)
+    last = _page(client, first["next_cursor"])
+    assert len(last["items"]) == 6 and last["next_cursor"] is None
+
+
+def test_the_list_of_a_downloaded_video_asks_youtube_nothing(
+    client, session, add_video, two_interests, ai_on, embedded_titles, monkeypatch
+):
+    """A download's page goes on with videos that are not downloaded: what it
+    is about is known."""
+
+    def asked(_url):
+        raise AssertionError("YouTube was asked")
+
+    monkeypatch.setattr(stream_preview, "extract_stream_preview_meta", asked)
+    _known_channels(session)
+    add_video(
+        title=STREAM_TITLE,
+        channel="Flo",
+        channel_url="https://www.youtube.com/@flo",
+        yt_id=STREAM_ID,
+    )
+    items = _page(client)["items"]
+    assert len(items) == 24 and STREAM_ID not in {i["id"] for i in items}
+    parts = _parts([i["channel"] for i in items])
+    assert parts["own"] <= 5 and parts["topic"] >= 7, parts
+
+
+def test_a_page_reads_its_videos_together(
+    client, session, stream, two_interests, ai_on, embedded_titles
+):
+    """And not one query after another for each: a long list would take
+    seconds."""
+    _known_channels(session)
+    _page(client)
+    cursor = _page(client, limit=48)["next_cursor"]
+    asked: list[str] = []
+
+    def note(_conn, _cur, statement, *_args):
+        asked.append(statement)
+
+    event.listen(get_engine(), "before_cursor_execute", note)
+    try:
+        _page(client, cursor, limit=48)
+    finally:
+        event.remove(get_engine(), "before_cursor_execute", note)
+    assert len(asked) < 60, len(asked)
 
 
 # --- Entries as they are now, not as they were ranked --------------------------
