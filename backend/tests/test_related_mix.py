@@ -18,21 +18,23 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import numpy as np
 import pytest
-from sqlmodel import select
+from sqlmodel import col, select
 
 from app.context import current
 from app.models import (
     ChannelCatalog,
+    ChannelCatalogEmbedding,
     ChannelCatalogSkip,
     ChannelCatalogVideo,
     DiscoveryHit,
+    UserStreamState,
     VideoEmbedding,
 )
 from app.services import app_settings, parental, stream_preview, stream_related
 from app.services.ai import embeddings
 from app.services.discovery import closeness, history, related_mix, tuning
 from app.services.discovery.history import Watch
-from app.services.discovery.other_interests import LEAD
+from app.services.discovery.other_interests import LEAD, Viewer
 from app.services.discovery.related_mix import Shares, arrange, channel_turns
 from app.services.discovery.relevance import channel_habits
 from tests.test_discovery import _catalog, _discovered, _embed, _watched, _yt
@@ -277,6 +279,71 @@ def test_a_title_like_another_is_not_enough_to_be_on_the_topic(
     # Nothing fits both texts, so the places go to the viewer's interests.
     parts = _parts(channels)
     assert parts["own"] <= 9 and parts["others"] == 24 - parts["own"], channels
+
+
+def test_a_topic_few_cover_is_not_filled_up_with_what_is_only_a_bit_like_it(
+    client, session, admin_user, stream, two_interests, ai_on, embedded_titles
+):
+    """Next to the game's own videos, one that has a little of it is about
+    something else. With nothing closer to go by, it is on the topic."""
+
+    def loose() -> list[str]:
+        return [c for c in _stream_list(client) if c == "Loose"]
+
+    _known_channels(session, game_elsewhere=False)
+    vec = np.asarray(_vector(cs=0.27, scams=1.0))
+    rows = [
+        (f"loosevide{n:02d}", f"Loose {n}", n + 1, (vec / np.linalg.norm(vec)).tolist())
+        for n in range(8)
+    ]
+    _catalog(session, "Loose", rows)
+    assert len(loose()) >= 3
+    _catalog(session, "Blast", _uploads("Blast", "cs", 4))
+    current().discovery.forget_feeds(admin_user.id)
+    assert not loose()
+
+
+def test_videos_a_list_may_not_show_do_not_say_how_close_its_topic_is(
+    client, session, admin_user, stream, two_interests, ai_on, embedded_titles
+):
+    """The closest are found videos whose channel is not known yet."""
+    _known_channels(session, game_elsewhere=False)
+    vec = np.asarray(_vector(cs=0.4, scams=1.0))
+    rows = [
+        (f"loosevide{n:02d}", f"Loose {n}", n + 1, (vec / np.linalg.norm(vec)).tolist())
+        for n in range(8)
+    ]
+    _catalog(session, "Loose", rows)
+    for n in range(4):
+        found = _discovered(
+            session, admin_user, f"nonamevid{n:02d}", "Maps", "", _vector(cs=1.0)
+        )
+        found.channel = found.channel_url = None
+        session.add(found)
+    session.commit()
+    channels = _stream_list(client)
+    assert None not in channels
+    assert channels.count("Loose") >= 5, channels
+
+
+def test_the_only_other_channel_on_a_topic_does_not_get_all_its_places(
+    client, session, stream, two_interests, ai_on, embedded_titles
+):
+    _known_channels(session, game_elsewhere=False)
+    _catalog(session, "Blast", _uploads("Blast", "cs", 30))
+    channels = _stream_list(client)
+    parts = _parts(channels)
+    assert 5 <= parts["topic"] <= 7, channels
+    assert parts["own"] <= 6 and parts["others"] >= 11, channels
+
+
+def test_it_does_when_there_is_nothing_else_to_show(
+    client, session, stream, ai_on, embedded_titles
+):
+    _catalog(session, "Flo", _uploads("Flo", "cs", 5))
+    _catalog(session, "Blast", _uploads("Blast", "cs", 30))
+    channels = _stream_list(client)
+    assert channels.count("Blast") == 19 and len(channels) == 24, channels
 
 
 def test_only_the_title_is_embedded_and_only_for_those_who_may_use_ai(
@@ -854,6 +921,204 @@ def test_without_ai_an_older_interest_has_one_turn_as_well(
     assert _take_turns(channels), channels
 
 
+def _stream_text(session, vector: list[float]) -> None:
+    """What the stream's whole text says (``vector``)."""
+    row = session.exec(
+        select(ChannelCatalogEmbedding)
+        .join(
+            ChannelCatalogVideo,
+            col(ChannelCatalogEmbedding.catalog_video_id)
+            == col(ChannelCatalogVideo.id),
+        )
+        .where(ChannelCatalogVideo.yt_id == STREAM_ID)
+    ).one()
+    row.vector = embeddings.pack_vector(vector)
+    session.add(row)
+    session.commit()
+    current().discovery.vectors.changed()
+
+
+def test_a_title_that_reads_like_an_older_interest_is_not_about_it(
+    client,
+    session,
+    admin_user,
+    stream,
+    two_interests,
+    older_interest,
+    ai_on,
+    monkeypatch,
+):
+    """A clip of a game titled "CHECKMATE! One last move for the crown" is, to an
+    embed model, as close to chess as to other clips of the game."""
+    monkeypatch.setattr(
+        "app.services.discovery.topics.embed_query",
+        lambda _text: _vector(cs=0.3, hype=1.0),
+    )
+    _known_channels(session)
+    _stream_text(session, _doc("cs", "Flo", hype=0.8))
+    _chess_channels(session, admin_user, hype=0.5)
+    channels = _stream_list(client)
+    assert _take_turns(channels), channels
+    assert _by_kind(channels)["game"] >= 7, channels
+    assert set(channels[:LEAD]) <= {"Flo", *_GAME_CHANNELS}, channels
+    # Nor is it next to the topic, which would put it first under every video.
+    first = set()
+    for n in range(12):
+        mix = related_mix.RelatedMix(
+            session,
+            Viewer(admin_user.id, current().discovery),
+            key=f"video {n}",
+            channel="Flo",
+            channel_url=None,
+            vectors=[_doc("cs", "Flo", hype=0.8), _vector(cs=0.3, hype=1.0)],
+        )
+        first.add(mix.others()[0].channel.split()[0])
+    assert first >= {"Cook", "Tech"}, first
+
+
+def test_found_videos_the_viewer_filters_out_are_not_the_topic_either(
+    client, session, admin_user, stream, two_interests, ai_on, monkeypatch
+):
+    """Recommended does not rank them, so nothing says what they were found
+    for: only that it was something else the viewer watches."""
+    monkeypatch.setattr(
+        "app.services.discovery.topics.embed_query",
+        lambda _text: _vector(cs=0.3, hype=1.0),
+    )
+    no_shorts = tuning.Selection(active="custom", custom=tuning.Tuning(min_minutes=5))
+    tuning.save(session, admin_user.id, no_shorts)
+    _known_channels(session, game_elsewhere=False)
+    _stream_text(session, _doc("cs", "Flo", hype=0.8))
+    _chess_channels(session, admin_user, minutes=1, hype=0.5)
+    channels = _stream_list(client)
+    assert len(channels) == 24
+    assert _by_kind(channels)["club"] == 0, channels
+
+
+def test_a_video_about_an_older_interest_has_its_picks_as_the_topic(
+    client,
+    session,
+    admin_user,
+    stream,
+    two_interests,
+    older_interest,
+    ai_on,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        "app.services.discovery.topics.embed_query", lambda _text: _vector(chess=1.0)
+    )
+    _known_channels(session)
+    _stream_text(session, _doc("chess", "Flo"))
+    _chess_channels(session, admin_user)
+    channels = _stream_list(client)
+    assert _by_kind(channels)["club"] >= 7, channels
+    assert channels[1].startswith("Club"), channels
+
+
+def test_channels_with_links_of_their_own_can_cover_an_older_interest(
+    client,
+    session,
+    add_video,
+    set_watch,
+    admin_user,
+    stream,
+    two_interests,
+    ai_on,
+    monkeypatch,
+):
+    """Uploads of one channel are alike for their links. How much its picks
+    are alike is told by those of different channels, or no video of another
+    channel would seem to be about it."""
+    monkeypatch.setattr("app.services.discovery.topics.embed_query", lambda _text: None)
+    for n in range(4):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            _vector(cs=1.0),
+            channel=f"Old game {n}",
+            title=f"Old match {n}",
+            yt_id=f"oldmatchv{n:02d}",
+            days_ago=200 + n,
+        )
+    _catalog(
+        session,
+        "Flo",
+        [(STREAM_ID, STREAM_TITLE, 0, _doc("cs", "Flo"))] + _uploads("Flo", "cs", 40),
+    )
+    _catalog(session, "Cook", _uploads("Cook", "cooking", 14))
+    _catalog(session, "Tech", _uploads("Tech", "tech", 14))
+    for name in _GAME_CHANNELS:
+        # Close enough to the old watches to be what that interest is about.
+        links = {f"{name}_links": 1.4}
+        _catalog(session, name, _uploads(name, "cs", 8, **links))
+    channels = _stream_list(client)
+    assert _by_kind(channels)["game"] >= 7, channels
+
+
+def test_a_download_is_not_about_an_older_interest_for_its_title_either(
+    client, session, add_video, two_interests, older_interest, ai_on
+):
+    def download(channel: str, n: int, vector: list[float]):
+        video = add_video(
+            title=f"{channel} {n}",
+            channel=channel,
+            yt_id=f"{channel.lower().replace(' ', '')[:7]:x<8}{n:03d}",
+        )
+        _embed(session, video, vector)
+        return video
+
+    source = download("Flo", 0, _doc("cs", "Flo", hype=0.8))
+    for name in _GAME_CHANNELS:
+        for n in range(6):
+            download(name, n, _doc("cs", name, n))
+    for n in range(12):
+        download("Cook", n, _doc("cooking", "Cook", n))
+        download("Tech", n, _doc("tech", "Tech", n))
+    for n in range(24):
+        download(f"Club {n}", n, _chess(n, hype=0.9))
+    channels = [v["channel"] for v in _related(client, source)]
+    assert _take_turns(channels), channels
+    assert _by_kind(channels)["game"] >= 7, channels
+    assert set(channels[:LEAD]) <= set(_GAME_CHANNELS), channels
+
+
+def test_found_videos_embedded_by_another_model_do_not_break_a_list(
+    client, session, admin_user, two_interests, add_video, ai_on
+):
+    """The embed model was changed, and only the library has its vectors yet. A
+    typed interest finds videos by their words, whatever their vectors."""
+    res = client.post(
+        "/api/discover/topics", json={"kind": "interest", "text": "chess openings"}
+    )
+    assert res.status_code == 200, res.text
+    for n in range(24):
+        _discovered(
+            session,
+            admin_user,
+            f"oldmodel{n:03d}",
+            f"Chess openings: game {n}",
+            f"Club {n}",
+            [1.0, 0.0, 0.01 * n],
+        )
+    for n in range(12):
+        for channel, topic in (("Cook", "cooking"), ("Tech", "tech"), ("Blast", "cs")):
+            video = add_video(
+                title=f"{channel} {n}",
+                channel=channel,
+                yt_id=f"{channel.lower():x<6}new{n:02d}",
+            )
+            _embed(session, video, _doc(topic, channel, n))
+    source = add_video(title="Map", channel="Flo", yt_id="flosource01")
+    _embed(session, source, _doc("cs", "Flo"))
+    channels = [v["channel"] for v in _related(client, source)]
+    # Laid out in its parts, and not just the nearest first.
+    assert channels[:LEAD] == ["Blast"] * LEAD, channels
+    assert {"Cook", "Tech"} <= set(channels[:12]), channels
+
+
 def _found(session, user, prefix: str, topic: str, count: int, seed: str = "q"):
     """Found videos on ``topic``, each of a channel of its own (``prefix`` n),
     by a search for an interest from a while back."""
@@ -877,6 +1142,57 @@ def _found(session, user, prefix: str, topic: str, count: int, seed: str = "q"):
     session.commit()
 
 
+def test_going_back_to_an_older_interest_finds_it_as_the_topic(
+    client,
+    session,
+    add_video,
+    set_watch,
+    admin_user,
+    stream,
+    two_interests,
+    older_interest,
+    ai_on,
+    monkeypatch,
+):
+    """One watch of it lately, and it is no older interest any more. What was
+    found for it is not put down to another older one, which it does not fit."""
+    monkeypatch.setattr(
+        "app.services.discovery.topics.embed_query", lambda _text: _vector(chess=1.0)
+    )
+    for n in range(4):
+        _watched(
+            session,
+            add_video,
+            set_watch,
+            admin_user,
+            _vector(scams=1.0),
+            channel=f"Fraud of old {n}",
+            title=f"Fraud of old {n}",
+            yt_id=f"fraudofol{n:02d}",
+            days_ago=220 + n,
+        )
+    _watched(
+        session,
+        add_video,
+        set_watch,
+        admin_user,
+        (np.asarray(_vector(chess=1.0, hype=1.0)) / np.sqrt(2)).tolist(),
+        channel="Back",
+        title="Back to chess",
+        yt_id="backtochess",
+        days_ago=1,
+    )
+    _known_channels(session)
+    _stream_text(session, _doc("chess", "Flo"))
+    _found(session, admin_user, "Club", "chess", 16)
+    _found(session, admin_user, "Fraud", "scams", 48)
+    channels = _stream_list(client)
+    # The clubs' videos, not only the ones that were watched.
+    assert sum(c.startswith("Club ") and "old" not in c for c in channels) >= 7, (
+        channels
+    )
+
+
 def test_two_older_interests_have_a_turn_each_without_ai(
     client, session, admin_user, stream, two_interests
 ):
@@ -885,6 +1201,70 @@ def test_two_older_interests_have_a_turn_each_without_ai(
     _found(session, admin_user, "Knit", "hype", 16, seed="knitting")
     places = _by_kind(_stream_list(client))
     assert places["club"] >= 3 and places["knit"] >= 3, places
+
+
+def test_a_broad_typed_interest_does_not_take_the_videos_own_topic(
+    client, session, admin_user, stream, two_interests, ai_on, embedded_titles
+):
+    """It matches the videos of the game too. Most of what it matches is about
+    another one, so the video is not about it: they still are on its topic."""
+    res = client.post(
+        "/api/discover/topics", json={"kind": "interest", "text": "esports"}
+    )
+    assert res.status_code == 200, res.text
+    _known_channels(session, game_elsewhere=False)
+    for name in _GAME_CHANNELS:
+        rows = _uploads(name, "cs", 8)
+        _catalog(session, name, [(y, f"{t} esports", d, v) for y, t, d, v in rows])
+    for n in range(80):
+        _discovered(
+            session,
+            admin_user,
+            f"leaguevid{n:02d}",
+            f"League esports {n}",
+            f"League {n}",
+            _chess(n // 2),
+        )
+    channels = _stream_list(client)
+    places = _by_kind(channels)
+    assert places["game"] >= 9 and places["own"] <= 5, channels
+
+
+def test_old_favourites_on_the_topic_are_not_something_else(
+    client,
+    session,
+    add_video,
+    set_watch,
+    admin_user,
+    stream,
+    two_interests,
+    ai_on,
+    embedded_titles,
+):
+    _known_channels(session, game_elsewhere=False)
+    for n in range(6):
+        yt_id = f"favourite{n:02d}"
+        _discovered(session, admin_user, yt_id, f"Fav {n}", f"Fav {n}", _vector(cs=1.0))
+        history.record_stream_watch(
+            session,
+            admin_user.id,
+            url=_yt(yt_id),
+            title=f"Fav {n}",
+            channel=f"Fav {n}",
+            channel_url=f"https://www.youtube.com/@fav{n}",
+            position_sec=600,
+            duration_sec=600,
+            finished=True,
+        )
+    for row in session.exec(select(UserStreamState)).all():
+        row.last_watched_at = datetime.now(UTC) - timedelta(days=100)
+        session.add(row)
+    session.commit()
+    channels = _stream_list(client)
+    # On the topic: right after the channel's own, and not nearly half of the rest.
+    assert channels[1].startswith("Fav "), channels
+    others = [c for c in channels if c in _INTERESTS]
+    assert len(others) >= 10, channels
 
 
 # --- Entries as they are now, not as they were ranked --------------------------

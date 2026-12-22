@@ -201,6 +201,19 @@ class Vectors:
         self._stored_at = np.asarray([i for i, _row in stored], dtype=np.int64)
         self._stored_rows = np.asarray([row for _i, row in stored], dtype=np.int64)
 
+    def rows(self, dim: int) -> np.ndarray:
+        """(candidates, dim) unit vectors; NaN rows for candidates without one
+        of that size."""
+        out = np.full((self._count, dim), np.nan, dtype=np.float32)
+        if self._store.dim == dim and self._stored_at.size:
+            out[self._stored_at] = self._store.rows[self._stored_rows]
+        ids = [video_id for _i, video_id in self._library]
+        profiles = vector_index.profile_vectors(self._session, ids) if ids else {}
+        for i, video_id in self._library:
+            if len(profiles.get(video_id, ())) == dim:
+                out[i] = profiles[video_id]
+        return out
+
     def sims(self, seeds: np.ndarray) -> np.ndarray:
         """(candidates, len(seeds)) cosines; NaN rows for candidates without a vector."""
         out = np.full((self._count, len(seeds)), np.nan, dtype=np.float32)
