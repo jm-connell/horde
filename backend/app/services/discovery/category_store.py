@@ -9,6 +9,11 @@ that row, which keeps its id and its name (``_renames``), and takes the
 group's new centre, weight, searches and seeds. A chip therefore stays put
 while the history moves.
 
+A group can be one person's videos about many things: they are alike because
+of who made them. The name the chat model gives it is then about some of them,
+and only those make the category (``_about_its_name``): its centre, weight,
+age and seeds.
+
 A row is made when a chat model names a group, never before: every chip's
 name is a chat model's (``interests``). ``name`` is that pass, run in the
 background for the people who use Recommended (``gather.name_due``), whether
@@ -23,6 +28,7 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -38,11 +44,12 @@ from ...models import (
 )
 from ..ai import embeddings
 from ..ai.provider import llm_features_allowed
-from . import closeness, tuning
+from . import closeness, topics, tuning
 from .candidates import parse_published
 from .feedback import exclusions
 from .history import Watch, counts_as_taste, watches
 from .interests import (
+    MIN_GROUP_WATCHES,
     SAME_INTEREST,
     Interest,
     Naming,
@@ -51,6 +58,7 @@ from .interests import (
     keyword_queries,
     llm_queries,
     merge_same,
+    watch_vectors,
 )
 from .runtime import DiscoveryRuntime
 
@@ -65,6 +73,10 @@ MIN_HALF_LIFE_DAYS = 90.0
 MAX_HALF_LIFE_DAYS = 5 * 365.0
 #: Watches kept per category whose up next lists a top-up may read.
 MAX_SEEDS = 10
+#: A video this close to what a category is called is about it. A few words are
+#: further from any video than videos are from each other: ones on the subject
+#: are at 0.2 to 0.5, and 95 in 100 others under 0.13.
+ON_SUBJECT = 0.2
 
 
 def half_life(ages_days: list[float]) -> float | None:
@@ -130,6 +142,12 @@ def queries(row: RecCategory) -> list[str]:
     except ValueError:
         return []
     return [str(q) for q in data] if isinstance(data, list) else []
+
+
+def subject_text(name: str, searches: list[str]) -> str:
+    """What a category is about, in the chat model's words: a name alone can
+    be two things ("Chess" the game and the musical), its searches say which."""
+    return f"{name}: {', '.join(searches)}" if searches else name
 
 
 def seeds(row: RecCategory) -> list[tuple[str, str]]:
@@ -235,6 +253,42 @@ def _same_rows(
     return out
 
 
+def _about_its_name(
+    session: Session, runtime: DiscoveryRuntime, group: Interest, mean: np.ndarray
+) -> Interest:
+    """``group`` without the watches that are not about what it is called; as
+    it is when they all are, when too few are to be an interest (the name says
+    little about it), or when there is no telling."""
+    name = group.name or group.known_as
+    subject = (
+        topics.topic_vector(runtime, subject_text(name, group.queries))
+        if name
+        else None
+    )
+    if subject is None or len(subject) != len(mean):
+        return group
+    vectors = watch_vectors(session, runtime, group.watches)
+    flat = closeness.centred(subject, mean)
+    about = [
+        (watch, weight, vectors[watch.key])
+        for watch, weight in zip(group.watches, group.weights, strict=True)
+        if watch.key in vectors
+        and len(vectors[watch.key]) == len(mean)
+        and float(closeness.centred(vectors[watch.key], mean) @ flat) >= ON_SUBJECT
+    ]
+    if not MIN_GROUP_WATCHES <= len(about) < len(vectors):
+        return group
+    total = sum((v * weight for _w, weight, v in about), np.zeros_like(mean))
+    length = float(np.linalg.norm(total))
+    return replace(
+        group,
+        watches=[watch for watch, _weight, _v in about],
+        weights=[weight for _watch, weight, _v in about],
+        centroid=total / length,
+        length=length / sum(weight for _watch, weight, _v in about),
+    )
+
+
 def sync(
     session: Session,
     user_id: int,
@@ -257,6 +311,8 @@ def sync(
         # Nothing to measure against (the vectors went since the groups were
         # made): the rows stay as they are, and age.
         named = []
+    elif runtime is not None:
+        named = [_about_its_name(session, runtime, g, mean) for g in named]
     flats = [
         closeness.centred(g.centre, mean)
         for g in named

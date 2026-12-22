@@ -66,6 +66,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0058](0058-live-chat-is-paced-in-the-browser.md) | Live chat is read ahead and shown one message at a time, as the picture reaches it | Accepted |
 | [0059](0059-interests-are-groups-that-share-a-subject.md) | An interest is a group of watches that share a subject (the rest are in none), a category once a chat model has named it, and closeness is measured without what all videos share | Accepted |
 | [0060](0060-related-lists-are-not-one-channel-deep.md) | A related list has three parts: the video's channel, by how much the viewer watches it, the same topic on other channels, and the viewer's other interests | Accepted |
+| [0061](0061-a-category-is-about-what-it-is-called.md) | A category lists videos about its name and searches, from any channel, not whatever is like the watches it was made from | Accepted |
 
 ## Writing a new record
 
