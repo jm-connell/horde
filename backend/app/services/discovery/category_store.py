@@ -42,6 +42,7 @@ from ...models import (
     as_utc,
     utcnow,
 )
+from .. import app_settings
 from ..ai import embeddings
 from ..ai.provider import llm_features_allowed
 from . import closeness, topics, tuning
@@ -77,6 +78,13 @@ MAX_SEEDS = 10
 #: further from any video than videos are from each other: ones on the subject
 #: are at 0.2 to 0.5, and 95 in 100 others under 0.13.
 ON_SUBJECT = 0.2
+#: ... and so is one at this share of how close the category's own watches are
+#: to it: on some embed models a few words may be further from every video.
+OF_THE_WATCHES = 0.5
+#: How long a page waits for the vector of what a category is called (it is
+#: kept in memory), and how long the naming pass does, for which no one waits.
+EMBED_WAIT_SEC = 3.0
+_NAMING_WAIT_SEC = 60.0
 
 
 def half_life(ages_days: list[float]) -> float | None:
@@ -253,30 +261,50 @@ def _same_rows(
     return out
 
 
+def subject_vectors(
+    runtime: DiscoveryRuntime,
+    named: list[tuple[str, list[str]]],
+    wait_sec: float = EMBED_WAIT_SEC,
+) -> list[np.ndarray | None]:
+    """The unit vector of what each category (its name and searches) is about,
+    waited for ``wait_sec`` at most; only what is known while AI is paused."""
+    texts = [subject_text(name, searches) for name, searches in named]
+    if app_settings.ai_settings().get("paused"):
+        return [topics.topic_vector(runtime, t, may_embed=False) for t in texts]
+    return topics.vectors_within(runtime, texts, wait_sec)
+
+
 def _about_its_name(
-    session: Session, runtime: DiscoveryRuntime, group: Interest, mean: np.ndarray
+    session: Session,
+    runtime: DiscoveryRuntime,
+    group: Interest,
+    subject: np.ndarray | None,
+    mean: np.ndarray,
 ) -> Interest:
-    """``group`` without the watches that are not about what it is called; as
-    it is when they all are, when too few are to be an interest (the name says
-    little about it), or when there is no telling."""
-    name = group.name or group.known_as
-    subject = (
-        topics.topic_vector(runtime, subject_text(name, group.queries))
-        if name
-        else None
-    )
+    """``group`` without the watches that are not about what it is called
+    (``subject``); as it is when they all are, when too few are to be an
+    interest (the name says little about it), or when there is no telling."""
     if subject is None or len(subject) != len(mean):
         return group
-    vectors = watch_vectors(session, runtime, group.watches)
+    vectors = {
+        key: vector
+        for key, vector in watch_vectors(session, runtime, group.watches).items()
+        if len(vector) == len(mean)
+    }
     flat = closeness.centred(subject, mean)
+    told = {k: float(closeness.centred(v, mean) @ flat) for k, v in vectors.items()}
+    # The ones most about it say how close that is (their centre does not: the
+    # others are in it).
+    best = sorted(told.values())[-MIN_GROUP_WATCHES:]
+    if not best:
+        return group
+    cut = min(ON_SUBJECT, OF_THE_WATCHES * sum(best) / len(best))
     about = [
         (watch, weight, vectors[watch.key])
         for watch, weight in zip(group.watches, group.weights, strict=True)
-        if watch.key in vectors
-        and len(vectors[watch.key]) == len(mean)
-        and float(closeness.centred(vectors[watch.key], mean) @ flat) >= ON_SUBJECT
+        if watch.key in vectors and told[watch.key] >= cut
     ]
-    if not MIN_GROUP_WATCHES <= len(about) < len(vectors):
+    if cut <= 0 or not MIN_GROUP_WATCHES <= len(about) < len(vectors):
         return group
     total = sum((v * weight for _w, weight, v in about), np.zeros_like(mean))
     length = float(np.linalg.norm(total))
@@ -300,19 +328,28 @@ def sync(
     """Bring the user's rows in step with ``groups``; returns their rows."""
     named = [g for g in groups if g.centre is not None and not g.rest]
     dims = {int(g.centre.shape[0]) for g in named if g.centre is not None}
+    mean = _reference(session, runtime, named)
+    if mean is not None and runtime is not None:
+        # Before anything is written: this may ask the provider, and the
+        # database must not be locked for as long as that takes.
+        called = {
+            n: (name, g.queries)
+            for n, g in enumerate(named)
+            if (name := g.name or g.known_as)
+        }
+        subjects = subject_vectors(runtime, list(called.values()), _NAMING_WAIT_SEC)
+        for n, subject in zip(called, subjects, strict=True):
+            named[n] = _about_its_name(session, runtime, named[n], subject, mean)
     stored = rows(session, user_id)
     for row in stored:
         # Another embed model's vectors cannot be compared with these.
         if dims and row.dim not in dims:
             session.delete(row)
     stored = [r for r in stored if not dims or r.dim in dims]
-    mean = _reference(session, runtime, named)
     if mean is None:
         # Nothing to measure against (the vectors went since the groups were
         # made): the rows stay as they are, and age.
         named = []
-    elif runtime is not None:
-        named = [_about_its_name(session, runtime, g, mean) for g in named]
     flats = [
         closeness.centred(g.centre, mean)
         for g in named

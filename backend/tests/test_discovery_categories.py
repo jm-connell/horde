@@ -12,9 +12,12 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
-from sqlmodel import select
+from sqlalchemy import text
+from sqlmodel import Session, select
 
+from app.context import get_engine
 from app.models import RecCategory
+from app.services import app_settings
 from app.services.ai import embeddings
 from app.services.discovery import (
     category_feed,
@@ -1109,9 +1112,9 @@ def test_a_category_is_measured_again_once_its_name_is_embedded(
     browse, ids = measure(_streamers_pool(), [("Chess", STREAMER.tolist())])
     feed = browse.feed
 
-    def prepare():
+    def prepare(**paging):
         return category_feed.prepare(
-            session, None, feed, admin_user.id, 1, DEFAULTS, NOW
+            session, None, feed, admin_user.id, 1, DEFAULTS, NOW, **paging
         )
 
     assert prepare() is browse
@@ -1119,6 +1122,8 @@ def test_a_category_is_measured_again_once_its_name_is_embedded(
     monkeypatch.setattr(
         topics, "vectors_within", lambda _r, texts, _w: [late.get(t) for t in texts]
     )
+    # Not under someone who is scrolling: their place is one in that list.
+    assert prepare(paging=True) is browse
     again = prepare()
     assert again is not browse
     assert "cooking0" not in _keys(again, ids["Chess"])
@@ -1196,7 +1201,7 @@ def named_sync(session, admin_user, monkeypatch):
     """``named_sync(vectors, name)`` -> the category made of a group of one
     watch per vector (the newest first), named by the chat model."""
 
-    def run(vectors, name="Chess", **fields):
+    def run(vectors, name="Chess", subject=CHESS, while_embedding=None, **fields):
         watches = [
             replace(_watch(f"video {n}", channel="Streamer"), yt_id=f"video{n}")
             for n in range(len(vectors))
@@ -1210,7 +1215,13 @@ def named_sync(session, admin_user, monkeypatch):
             "watch_vectors",
             lambda _s, _r, some: {w.key: rows[w.key] for w in some},
         )
-        monkeypatch.setattr(topics, "topic_vector", lambda _r, text: CHESS)
+
+        def embed(_runtime, named, _wait):
+            if while_embedding is not None:
+                while_embedding()
+            return [subject for _ in named]
+
+        monkeypatch.setattr(category_store, "subject_vectors", embed)
         monkeypatch.setattr(
             closeness, "reference", lambda *_args: np.zeros(6, np.float32)
         )
@@ -1225,10 +1236,10 @@ def named_sync(session, admin_user, monkeypatch):
             name=name,
             **fields,
         )
-        [row] = category_store.sync(
+        rows = category_store.sync(
             session, admin_user.id, [group], NOW, runtime=DiscoveryRuntime()
         )
-        return row, group
+        return next(r for r in rows if r.name == name), group
 
     return run
 
@@ -1252,3 +1263,74 @@ def test_a_name_few_of_the_watches_are_about_leaves_the_category_whole(named_syn
     row, group = named_sync([cooking] * 5 + [chess] * 2)
     assert category_store.centre(row) == pytest.approx(group.centre, abs=1e-5)
     assert row.weight == 7.0
+
+
+def test_the_watches_most_about_the_name_say_which_others_are(named_sync, monkeypatch):
+    """On an embed model on which a few words are far from every video."""
+    chess, cooking = _style(0.8, 0.5), _style(0.8, 0.0, 0.5)
+    far = closeness.unit(np.asarray([0, 0.3, 0, 0, 0, 0.95], np.float32))
+    assert float(chess @ far) < category_store.ON_SUBJECT
+    row, _group = named_sync([cooking] * 4 + [chess] * 4, subject=far)
+    assert row.weight == 4.0
+
+
+def test_naming_holds_up_no_one_who_writes(named_sync, session, admin_user):
+    """Rows of another embed model are deleted in the same pass that asks the
+    provider, which can take seconds: not with the database locked."""
+    session.add(
+        RecCategory(
+            user_id=admin_user.id,
+            name="Old model",
+            dim=2,
+            centroid=embeddings.pack_vector([1.0, 0.0]),
+            weight=1.0,
+        )
+    )
+    session.commit()
+
+    def write():
+        with Session(get_engine()) as other:
+            other.exec(text("PRAGMA busy_timeout = 200"))
+            other.add(
+                RecCategory(
+                    user_id=admin_user.id,
+                    name="Written meanwhile",
+                    dim=6,
+                    centroid=embeddings.pack_vector([0.0] * 5 + [1.0]),
+                    weight=0.1,
+                )
+            )
+            other.commit()
+            other.exec(text("PRAGMA busy_timeout = 15000"))
+
+    chess, cooking = _style(0.8, 0.5), _style(0.8, 0.0, 0.5)
+    named_sync([cooking] * 4 + [chess] * 3, while_embedding=write)
+    names = {r.name for r in category_store.rows(session, admin_user.id)}
+    assert names == {"Chess", "Written meanwhile"}
+
+
+def test_nothing_is_embedded_for_categories_while_ai_is_paused(
+    session, admin_user, monkeypatch
+):
+    asked: list[str] = []
+    monkeypatch.setattr(topics, "get_embed_provider", lambda: object())
+    monkeypatch.setattr(topics, "resolve_embed_model", lambda _provider: "m")
+    monkeypatch.setattr(
+        topics, "embed_query", lambda text: asked.append(text) or [0.0, 1.0, 0, 0, 0, 0]
+    )
+    row = RecCategory(
+        id=1,
+        user_id=admin_user.id,
+        name="Chess",
+        dim=6,
+        centroid=embeddings.pack_vector(STREAMER.tolist()),
+        weight=1.0,
+    )
+    runtime = DiscoveryRuntime()
+    app_settings.save({"ai": {"paused": True}})
+    assert category_store.subject_vectors(runtime, [("Chess", [])]) == [None]
+    assert category_feed._subjects(runtime, [row]) == {}
+    assert asked == []
+    app_settings.save({"ai": {"paused": False}})
+    assert list(category_feed._subjects(runtime, [row])) == [1]
+    assert asked == ["Chess"]
