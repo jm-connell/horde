@@ -328,35 +328,40 @@ class VectorStore:
     """Catalog and discovered vectors by YouTube id, as one matrix of unit rows.
 
     Held on the ``DiscoveryRuntime``. ``matrix`` rebuilds when the rows behind
-    it change (a cheap aggregate query decides) and otherwise returns the last
-    build. The catalog vector wins when a video is in both.
+    it change and otherwise returns the last build. Every related list asks a
+    few times, so it looks at the rows' ids alone, which an index holds: a
+    column behind a row's vector is reached by reading the vector, 100 MB of
+    them on a large library. Ids do not tell of a vector that was replaced, or
+    of a new row that got a removed one's id, so whoever stores vectors says so
+    (``changed``). The catalog vector wins when a video is in both.
     """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._built: _Matrix | None = None
+        self._stored = 0
 
-    @staticmethod
-    def _fingerprint(session: Session) -> tuple[Any, ...]:
+    def changed(self) -> None:
+        """Vectors were stored and committed: the next ``matrix`` reads them."""
+        with self._lock:
+            self._stored += 1
+
+    def _fingerprint(self, session: Session) -> tuple[Any, ...]:
+        with self._lock:
+            stored = self._stored
         catalog = session.execute(
             sa_select(
                 func.count(col(ChannelCatalogEmbedding.id)),
                 func.max(col(ChannelCatalogEmbedding.id)),
-                func.max(col(ChannelCatalogEmbedding.updated_at)),
-                func.max(col(ChannelCatalogEmbedding.model)),
             )
         ).one()
         discovered = session.execute(
             sa_select(
                 func.count(col(DiscoveryVideo.id)),
                 func.max(col(DiscoveryVideo.id)),
-                func.count(func.distinct(col(DiscoveryVideo.embed_model))),
-                func.min(col(DiscoveryVideo.embed_model)),
-                func.max(col(DiscoveryVideo.embed_model)),
-                func.sum(col(DiscoveryVideo.embed_dim)),
             )
         ).one()
-        return (*catalog, *discovered)
+        return (stored, *catalog, *discovered)
 
     def matrix(self, session: Session) -> _Matrix:
         fingerprint = self._fingerprint(session)

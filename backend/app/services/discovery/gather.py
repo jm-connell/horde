@@ -431,6 +431,7 @@ def embed_pending(session: Session, *, limit: int = 400) -> int:
             row.vector = embeddings.pack_vector(vec)
             session.add(row)
         session.commit()
+        current().discovery.vectors.changed()
         done += len(batch)
     return done
 
