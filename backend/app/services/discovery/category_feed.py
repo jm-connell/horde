@@ -9,7 +9,8 @@ category is called and the centre of its watches:
 - **Subject.** Someone's watches can be alike because one person made them, and
   what is like them is then whatever else that person makes. So a video must
   first be about the category's subject, the chat model's name and searches
-  for it (``_subject_of``), or it is not listed at all. How well
+  for it (``_subject_of``), and loosely like the watches (``LOOSE``: any
+  video can share a word with the searches), or it is not listed at all. How well
   it fits is how close it is to the subject, which counts ``SUBJECT_COUNTS``
   times, and to the watches: another creator's video on the subject can be
   close though it is little like them. When the text cannot be embedded, the
@@ -33,7 +34,7 @@ category is called and the centre of its watches:
   an old video's fit is cut down (never below ``AGE_FLOOR`` of it), which moves
   it from close to loose; where they watch old ones it is not.
 - **Channels.** No channel twice within ``SPREAD`` places while others have
-  something to show (``spread``).
+  something about as good to show (``_spread``).
 - **Familiar and new.** Videos from the library, a listed channel, or a channel
   the user has watched or follows lead; channels new to them are woven in as
   related lists weave in other interests (``other_interests.weave``, ADR 0043):
@@ -91,15 +92,14 @@ SUBJECT_COUNTS = 2.0
 #: Watches less close to their category's name than this are not what it says,
 #: and it is not gone by.
 SAYS_LITTLE = 0.1
-#: A video less like the watches than this is about something else, though its
-#: words are the subject's.
-LIKE_THE_WATCHES = 0.05
 #: The fit of a video that is not about the subject.
 _OFF_SUBJECT = -1.0
 #: Age never takes more than this off a video's fit (as a factor).
 AGE_FLOOR = 0.25
-#: A channel shows once in any run of this many places.
+#: A channel shows once in any run of this many places ...
 SPREAD = 4
+#: ... unless what would take its place scores less than this share of it.
+ABOUT_AS_GOOD = 0.75
 #: Videos of one channel that count when telling how much of a category is
 #: familiar: plenty from one channel is still only that channel.
 PER_CHANNEL = 6
@@ -128,10 +128,13 @@ def _age_factor(c: Candidate, half_life_days: float | None, now: datetime) -> fl
     return max(AGE_FLOOR, float(0.5 ** (age / half_life_days)))
 
 
-def _spread(items: list[tuple[str, int]], window: int = SPREAD) -> list[int]:
-    """``items`` are (channel, index) in ranked order; returns the indexes with
-    no channel twice in any ``window`` places while another channel has one to
-    show. Nothing is dropped: a held-back video takes the next place it may.
+def _spread(
+    items: list[tuple[str, int]], score: np.ndarray, window: int = SPREAD
+) -> list[int]:
+    """``items`` are (channel, index into ``score``) in ranked order; returns the
+    indexes with no channel twice in any ``window`` places while another
+    channel has one ``ABOUT_AS_GOOD`` to show. Nothing is dropped: a held-back
+    video takes the next place it may.
     """
     queues: dict[str, deque[tuple[int, int]]] = defaultdict(deque)
     for rank, (name, index) in enumerate(items):
@@ -144,8 +147,16 @@ def _spread(items: list[tuple[str, int]], window: int = SPREAD) -> list[int]:
         held: list[tuple[int, str]] = []
         while heap and heap[0][1] in lately:
             held.append(heapq.heappop(heap))
-        # Only channels just shown are left: the best of them, all the same.
-        _rank, name = heapq.heappop(heap) if heap else held.pop(0)
+        # The best of the channels just shown all the same, when only those are
+        # left, or the rest have nothing near as good.
+        if not heap or (
+            held
+            and score[queues[heap[0][1]][0][1]]
+            < ABOUT_AS_GOOD * score[queues[held[0][1]][0][1]]
+        ):
+            _rank, name = held.pop(0)
+        else:
+            _rank, name = heapq.heappop(heap)
         for entry in held:
             heapq.heappush(heap, entry)
         _r, index = queues[name].popleft()
@@ -321,7 +332,7 @@ class Browse:
         for tier, loose in ((m.close, False), (m.loose, True)):
             ranked = sorted(np.flatnonzero(tier).tolist(), key=lambda i: -score[i])
             known = _spread(
-                [(name_key(pool[i].channel), i) for i in ranked if familiar[i]]
+                [(name_key(pool[i].channel), i) for i in ranked if familiar[i]], score
             )
             fresh = iter(
                 _turns(
@@ -474,7 +485,9 @@ def _fits(
     fits = sims[:, : len(centres)].copy()
     for n, j in enumerate(order):
         to_watches, to_subject = fits[:, j], sims[:, len(centres) + n]
-        off = (to_subject < subjects[j].cut) | (to_watches < LIKE_THE_WATCHES)
+        # On the subject, and not only by a word of its searches ("greatest of
+        # all time"): a video must be loosely like the watches too.
+        off = (to_subject < subjects[j].cut) | (to_watches < LOOSE)
         both = (to_watches + SUBJECT_COUNTS * to_subject) / (1 + SUBJECT_COUNTS)
         fits[:, j] = np.where(off, _OFF_SUBJECT, both)
     return fits
