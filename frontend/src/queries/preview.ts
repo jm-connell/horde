@@ -31,10 +31,17 @@ export function useStreamRelated(url: string | undefined, wait = false) {
     enabled: !!url && !wait,
     staleTime: 5 * 60_000,
   });
-  const items = useMemo<ChannelFeedEntry[]>(
-    () => query.data?.pages.flatMap((page) => page.items) ?? [],
-    [query.data]
-  );
+  // Once each: what was ranked again between two pages can come twice.
+  const items = useMemo(() => {
+    const byVideo = new Map<string, ChannelFeedEntry>();
+    for (const page of query.data?.pages ?? []) {
+      for (const entry of page.items) {
+        const key = entry.id ?? entry.url;
+        if (!byVideo.has(key)) byVideo.set(key, entry);
+      }
+    }
+    return [...byVideo.values()];
+  }, [query.data]);
   const { hasNextPage, isFetching, fetchNextPage } = query;
   const loadMore = useCallback(() => {
     if (!isFetching) void fetchNextPage();

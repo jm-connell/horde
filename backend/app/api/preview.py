@@ -7,6 +7,7 @@ import logging
 import re
 import time
 from collections.abc import AsyncIterator
+from typing import Any
 from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
@@ -27,7 +28,12 @@ from ..openapi_responses import (
     VIDEO_STREAM,
 )
 from ..parental_guard import NOT_ALLOWED, stream_guard
-from ..schemas import NextPartRead, StreamPreviewMeta, StreamRelatedPage
+from ..schemas import (
+    ChannelFeedEntry,
+    NextPartRead,
+    StreamPreviewMeta,
+    StreamRelatedPage,
+)
 from ..services import (
     desktop_status,
     library,
@@ -121,6 +127,58 @@ def _vtt_cache() -> dict[tuple[str, str], tuple[float, bytes]]:
         "preview_vtt", {}
     )
     return cache
+
+
+#: What the list under a live stream was made from is kept this long for its
+#: next pages, for so many streams.
+_LIVE_LIST_TTL_SEC = 30 * 60
+_LIVE_LISTS_MAX = 32
+
+
+def _live_lists() -> dict[str, tuple[float, dict[str, Any], list[ChannelFeedEntry]]]:
+    """By a live stream's URL: ``(when, its details, its channel's other live
+    streams)``. Only touched on the event loop, so it needs no lock."""
+    lists: dict[str, tuple[float, dict[str, Any], list[ChannelFeedEntry]]] = (
+        current().caches.setdefault("live_related", {})
+    )
+    return lists
+
+
+async def _listed_from(
+    request: Request, cleaned: str, youtube_id: str, *, next_page: bool
+) -> tuple[dict[str, Any], list[ChannelFeedEntry]]:
+    """What a video's related list is made from: its details, and for a live
+    stream its channel's other ones. YouTube is asked about a live stream each
+    time it is opened, but not for the next pages of its list."""
+    lists = _live_lists()
+    if next_page and (kept := lists.get(cleaned)) is not None:
+        at, meta, live_now = kept
+        if time.monotonic() - at < _LIVE_LIST_TTL_SEC:
+            return meta, live_now
+    known = await run_in_threadpool(stream_related.downloaded_meta, youtube_id)
+    if known is not None:
+        return known, []
+    try:
+        meta = await _in_ytdlp_thread(
+            request, stream_preview.extract_stream_preview_meta, cleaned
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise preview_extraction_error(exc, cleaned) from exc
+    if not meta.get("is_live"):
+        lists.pop(cleaned, None)
+        return meta, []
+    channel_url = str(meta.get("channel_url") or "")
+    live_now = (
+        await _in_ytdlp_thread(request, stream_related.live_now_on_channel, channel_url)
+        if channel_url
+        else []
+    )
+    if len(lists) >= _LIVE_LISTS_MAX:
+        del lists[min(lists, key=lambda key: lists[key][0])]
+    lists[cleaned] = (time.monotonic(), meta, live_now)
+    return meta, live_now
 
 
 def get_preview_client() -> httpx.AsyncClient:
@@ -763,21 +821,8 @@ async def preview_related(
     youtube_id = youtube_video_id(cleaned)
     if youtube_id is None:
         return StreamRelatedPage(items=[])
-    meta = await run_in_threadpool(stream_related.downloaded_meta, youtube_id)
-    if meta is None:
-        try:
-            meta = await _in_ytdlp_thread(
-                request, stream_preview.extract_stream_preview_meta, cleaned
-            )
-        except HTTPException:
-            raise
-        except Exception as exc:
-            raise preview_extraction_error(exc, cleaned) from exc
-    channel_url = str(meta.get("channel_url") or "")
-    live_now = (
-        await _in_ytdlp_thread(request, stream_related.live_now_on_channel, channel_url)
-        if meta.get("is_live") and channel_url
-        else []
+    meta, live_now = await _listed_from(
+        request, cleaned, youtube_id, next_page=bool(cursor)
     )
     items = await run_in_threadpool(
         stream_related.related_for_stream,

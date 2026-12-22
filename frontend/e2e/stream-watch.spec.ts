@@ -619,8 +619,13 @@ async function mockRelatedPages(page: Page, failures = 0) {
         : cursor === "two"
           ? [24, "three"]
           : [0, "two"];
+    // Ranked again since the first page: one of its videos comes back.
+    const again = cursor === "two" ? relatedRange(3, 4) : [];
     return route.fulfill({
-      json: { items: relatedRange(from, from + 24), next_cursor: next },
+      json: {
+        items: [...again, ...relatedRange(from, from + 24)],
+        next_cursor: next,
+      },
     });
   });
   return asked;
@@ -641,6 +646,62 @@ test("a stream's related videos go on for as long as you scroll", async ({
     await expect(items).toHaveCount(72, { timeout: 500 });
   }).toPass({ timeout: 10_000 });
   expect(asked).toEqual([null, "two", "three"]);
+});
+
+test("a stream's list does not come before the downloads of the same video", async ({
+  page,
+}) => {
+  // The page changes from the stream to its download once that is there.
+  const list = await page.request.get("/api/videos?limit=500");
+  const library = (await list.json()).items;
+  const named = (title: string) =>
+    library.find((v: { title: string }) => v.title === title);
+  const video = named("Harbor Lights");
+  const url = "https://www.youtube.com/watch?v=harbor00001";
+  await mockStream(page, [
+    {
+      ...relatedRange(0, 1)[0],
+      id: "harbor00001",
+      title: "Harbor Lights",
+      in_library: true,
+      video_id: video.id,
+    },
+    ...relatedRange(1, 5),
+  ]);
+  await page.route(new RegExp(`/api/videos/${video.id}$`), async (route) => {
+    const response = await route.fetch();
+    return route.fulfill({
+      response,
+      json: { ...(await response.json()), source_url: url },
+    });
+  });
+  await page.route(/\/api\/comments\/youtube\//, (route) =>
+    route.fulfill({ status: 404, json: { detail: "none", code: "x" } })
+  );
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  let asked = false;
+  await page.route(
+    new RegExp(`/api/videos/${video.id}/related`),
+    async (route) => {
+      asked = true;
+      await held;
+      return route.fulfill({ json: [named("Aurora Drift")] });
+    }
+  );
+  await page.goto(`/watch?url=${encodeURIComponent(url)}&channel=Test`);
+  const streamed = page.getByRole("link", { name: /Related video 2/ });
+  await expect(streamed).toBeVisible();
+  await page
+    .getByRole("link", { name: /Harbor Lights/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/watch/${video.id}$`));
+  await expect.poll(() => asked).toBe(true);
+  await expect(streamed).toHaveCount(0);
+  answer();
+  await expect(page.getByRole("link", { name: /Aurora Drift/ })).toBeVisible();
+  await expect(streamed).toBeVisible();
 });
 
 test("theater: a stream's related videos go on as well", async ({

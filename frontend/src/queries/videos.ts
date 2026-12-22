@@ -231,7 +231,7 @@ export function useRelatedVideos(videoId: number | undefined, most: number) {
   return {
     videos,
     /** Every download there is to list is in `videos`. */
-    complete: query.isSuccess && !hasNextPage,
+    complete: !!query.data && !hasNextPage,
     loadingMore: isFetchingNextPage,
     failed: query.isFetchNextPageError,
     loadMore,
