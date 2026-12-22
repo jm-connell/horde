@@ -246,19 +246,17 @@ test("a promotion or demotion reaches an open page without a reload", async ({
     "http://127.0.0.1:9/v1"
   );
 
-  // Demoted: the next refused request brings the member view back.
+  // Demoted: the next refused request brings the member view back. Opening
+  // System, which this page has not loaded yet, always asks the server, and
+  // its reads are refused at once (aiming for a Save on a tab already loaded
+  // raced those reads, and its button was gone before the click).
   await setMemberRole(request, false);
-  await tabs.getByRole("tab", { name: "Library" }).click();
-  await member.getByLabel("Progress expiry in days").fill("30");
-  await member
-    .getByRole("button", { name: "Save", exact: true })
-    .first()
-    .click();
+  await tabs.getByRole("tab", { name: "System" }).click();
   await expect(
     member.getByText("Administrator access required").first()
   ).toBeVisible();
   await expect(tabs.getByRole("tab")).toHaveCount(3);
-  await expect(member.getByLabel("Progress expiry in days")).toHaveCount(0);
+  await expect(tabs.getByRole("tab", { name: "System" })).toHaveCount(0);
   await ctx.close();
 });
 

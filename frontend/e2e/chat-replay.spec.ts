@@ -1047,6 +1047,12 @@ for (const status of ["was_live", "post_live"] as const) {
     await page.route(/\/api\/preview\/related\?/, (route) =>
       route.fulfill({ json: { items: [], next_cursor: null } })
     );
+    // Otherwise the server asks YouTube for the made-up video's comments.
+    await page.route(/\/api\/comments\/youtube\//, (route) =>
+      route.fulfill({
+        json: { status: "disabled", total_count: null, items: [] },
+      })
+    );
     const reads: string[] = [];
     await page.route(
       new RegExp(`/api/chat-replay/youtube/${yt}\\?`),
