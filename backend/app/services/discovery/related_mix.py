@@ -33,6 +33,7 @@ Design: ``docs/adr/0060-related-lists-are-not-one-channel-deep.md``.
 from __future__ import annotations
 
 import heapq
+import zlib
 from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
@@ -145,10 +146,13 @@ class RelatedMix:
         session: Session,
         viewer: Viewer,
         *,
+        key: str,
         channel: str | None,
         channel_url: str | None,
         vectors: Sequence[Vector],
     ) -> None:
+        """``key`` tells the playing video from others, the same on every page
+        (its YouTube id)."""
         tuning = load_tuning(session, viewer.user_id)
         self._session = session
         self._viewer = viewer
@@ -160,6 +164,7 @@ class RelatedMix:
             fresh=False,
             tuning=tuning,
         )
+        self._key = key
         self._name = name_key(channel or "")
         self._url = normalize_channel_url(channel_url or "")
         #: None without a vector (no AI): nothing tells what the video is about.
@@ -181,7 +186,11 @@ class RelatedMix:
         )
 
     def _may_see(self, c: Candidate) -> bool:
-        """Parental controls, as the related endpoints apply them."""
+        """Parental controls, as the related endpoints apply them. A found video
+        whose channel is not known is left out for everyone: it may be another
+        of the playing video's channel, or of one the viewer blocked."""
+        if c.pool == "discovery" and not c.channel:
+            return False
         allowed = self._viewer.allowed
         if allowed is None:
             return True
@@ -272,7 +281,8 @@ class RelatedMix:
 
     def others(self, *, library_only: bool = False) -> list[Candidate]:
         """The viewer's Recommended picks that are about something else, never
-        from the video's channel (``library_only``: the downloaded ones).
+        from the video's channel (``library_only``: the downloaded ones), in
+        another order for every video.
 
         A pick without a vector could be on the topic, and is left out. With
         nothing to tell the topic by, every other channel's pick counts.
@@ -292,7 +302,7 @@ class RelatedMix:
             elsewhere = np.flatnonzero(np.isfinite(close) & ~self._on_topic(fits))
             items = [items[i] for i in elsewhere]
             nearby = [bool(close[i] >= NEARBY + self._shift[0]) for i in elsewhere]
-        return _order(items, nearby)[:MAX_PICKS]
+        return _order(items, nearby, zlib.crc32(self._key.encode()))[:MAX_PICKS]
 
 
 def channel_turns[T](scored: Iterable[tuple[float, str, T]]) -> Iterator[T]:

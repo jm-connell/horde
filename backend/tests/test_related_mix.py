@@ -48,6 +48,8 @@ _AXES += [
     for channel in ("Flo", "Blast", "Coop", "Pgl", "Cook", "Tech", "Scam", "Hype")
 ]
 _GAME_CHANNELS = ("Blast", "Coop", "Pgl")
+#: What the viewer watches (``two_interests``).
+_INTERESTS = ("Cook", "Tech")
 
 
 def _vector(**parts: float) -> list[float]:
@@ -431,6 +433,83 @@ def test_videos_without_a_channel_name_are_not_one_channel(
     channels = _stream_list(client)
     assert None not in channels
     assert set(channels[:LEAD]) <= set(_GAME_CHANNELS)
+
+
+def test_a_found_video_of_an_unknown_channel_waits_until_it_is_known(
+    client, session, admin_user, stream, two_interests, ai_on, embedded_titles
+):
+    """It may be one more of the stream's channel, or of one the viewer blocked."""
+    _known_channels(session)
+    found = _discovered(
+        session, admin_user, "nonamevid01", "New maps", "", _doc("cs", "Blast")
+    )
+    found.channel = found.channel_url = None
+    session.add(found)
+    session.commit()
+    assert None not in _stream_list(client)
+
+    found.channel, found.channel_url = "Newcomer", "https://www.youtube.com/@newcomer"
+    session.add(found)
+    session.commit()
+    current().discovery.forget_feeds(admin_user.id)
+    assert "Newcomer" in _stream_list(client)
+
+
+def test_two_streams_do_not_have_the_same_other_picks(
+    client, session, two_interests, ai_on, embedded_titles, monkeypatch
+):
+    """The best picks of each interest are shared out: under every video of a
+    channel the same few would be passed over again and again."""
+    _known_channels(session)
+
+    def picks(yt_id: str) -> list[str]:
+        meta = {
+            "id": yt_id,
+            "title": STREAM_TITLE,
+            "channel": "Flo",
+            "channel_url": "https://www.youtube.com/@flo",
+        }
+        monkeypatch.setattr(
+            stream_preview, "extract_stream_preview_meta", lambda url: meta
+        )
+        res = client.get("/api/preview/related", params={"url": _yt(yt_id)})
+        return [i["id"] for i in res.json()["items"] if i["channel"] in _INTERESTS]
+
+    lists = [picks(f"floxxup{n:04d}") for n in range(4)]
+    assert all(len(ids) >= 6 for ids in lists)
+    assert len({frozenset(ids[:4]) for ids in lists}) == 4, lists
+    assert picks("floxxup0000") == lists[0]
+
+
+def test_two_downloads_do_not_have_the_same_other_picks(
+    client, session, add_video, two_interests, ai_on
+):
+    _known_channels(session)
+    for channel, topic in (("Cook", "cooking"), ("Tech", "tech")):
+        for n in range(12):
+            video = add_video(
+                title=f"{channel} kept {n}",
+                channel=channel,
+                yt_id=f"{channel.lower()}kept{n:03d}",
+            )
+            _embed(session, video, _doc(topic, channel, n))
+    # Alike in all but their ids, so nothing else can set their lists apart.
+    playing = [
+        add_video(title="Map", channel="Flo", yt_id=f"flodownl{n:03d}")
+        for n in range(4)
+    ]
+    for video in playing:
+        _embed(session, video, _doc("cs", "Flo"))
+    lists = [
+        [v["title"] for v in _related(client, video) if v["channel"] in _INTERESTS]
+        for video in playing
+    ]
+    assert all(len(titles) >= 6 for titles in lists)
+    assert len({frozenset(titles[:4]) for titles in lists}) == 4, lists
+    # Picks, in which the interests take turns, not videos at random to fill up.
+    assert all(
+        {t.split()[0] for t in titles[:2]} == {"Cook", "Tech"} for titles in lists
+    )
 
 
 def test_without_ai_the_channel_and_other_interests_share_the_list(
