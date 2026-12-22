@@ -196,11 +196,10 @@ export const videoDetailQuery = (id: number) => ({
   staleTime: Infinity,
 });
 
-export const RELATED_PAGE = 8;
-export const RELATED_MAX = 48;
+const RELATED_PAGE = 8;
 
-/** "More like this", eight at a time, up to RELATED_MAX. */
-export function useRelatedVideos(videoId: number | undefined) {
+/** The downloads of "More like this", eight at a time, up to `most`. */
+export function useRelatedVideos(videoId: number | undefined, most: number) {
   const query = useInfiniteQuery({
     queryKey: queryKeys.videos.related(videoId ?? 0),
     queryFn: ({ pageParam, signal }) =>
@@ -208,9 +207,7 @@ export function useRelatedVideos(videoId: number | undefined) {
     initialPageParam: 0,
     getNextPageParam: (last, all) => {
       const total = all.reduce((n, page) => n + page.length, 0);
-      return last.length >= RELATED_PAGE && total < RELATED_MAX
-        ? total
-        : undefined;
+      return last.length >= RELATED_PAGE && total < most ? total : undefined;
     },
     enabled: videoId != null,
   });
@@ -225,7 +222,7 @@ export function useRelatedVideos(videoId: number | undefined) {
         }
       }
     }
-    return out.slice(0, RELATED_MAX);
+    return out;
   }, [query.data]);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
   const loadMore = useCallback(() => {
@@ -233,8 +230,10 @@ export function useRelatedVideos(videoId: number | undefined) {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   return {
     videos,
-    hasMore: !!hasNextPage,
+    /** Every download there is to list is in `videos`. */
+    complete: query.isSuccess && !hasNextPage,
     loadingMore: isFetchingNextPage,
+    failed: query.isFetchNextPageError,
     loadMore,
   };
 }
