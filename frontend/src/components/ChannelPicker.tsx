@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChannelStat } from "../types";
 import { MenuFlyout, MenuScroll } from "./MenuFlyout";
+import { useListboxKeys } from "../hooks/useListboxKeys";
 import { focusOnMount } from "../utils";
 import ThemedSelect from "./ThemedSelect";
 import { UndoIcon } from "./icons";
@@ -15,6 +16,8 @@ interface Props {
 }
 
 const COMBOBOX_THRESHOLD = 30;
+/** Most channels the combobox lists at once; typing narrows the rest. */
+const COMBOBOX_SHOWN = 50;
 const CUSTOM = "__custom__";
 
 const inputClass =
@@ -149,7 +152,6 @@ function Combobox({
   const [highlight, setHighlight] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -162,6 +164,14 @@ function Combobox({
   }, [open]);
 
   const matches = useMemo(() => rankMatches(value, names), [value, names]);
+  const shown = useMemo(() => matches.slice(0, COMBOBOX_SHOWN), [matches]);
+  const listOpen = open && shown.length > 0;
+  const { listId, optionId, onKeyDown } = useListboxKeys({
+    count: shown.length,
+    activeIndex: highlight,
+    onActiveIndexChange: setHighlight,
+    editable: true,
+  });
 
   const tabSuggestion = useMemo(() => {
     const q = value.trim().toLowerCase();
@@ -197,16 +207,16 @@ function Combobox({
             accept(tabSuggestion);
             return;
           }
-          if (!open || matches.length === 0) return;
-          if (e.key === "ArrowDown") {
+          // The options are not tab stops, so Tab leaves the box: close the list.
+          if (e.key === "Tab") {
+            setOpen(false);
+            return;
+          }
+          if (!listOpen) return;
+          if (onKeyDown(e)) return;
+          if (e.key === "Enter" && shown[highlight]) {
             e.preventDefault();
-            setHighlight((h) => Math.min(h + 1, matches.length - 1));
-          } else if (e.key === "ArrowUp") {
-            e.preventDefault();
-            setHighlight((h) => Math.max(h - 1, 0));
-          } else if (e.key === "Enter" && matches[highlight]) {
-            e.preventDefault();
-            accept(matches[highlight]);
+            accept(shown[highlight]);
           } else if (e.key === "Escape") {
             setOpen(false);
           }
@@ -215,35 +225,37 @@ function Combobox({
         className={inputClass}
         autoComplete="off"
         role="combobox"
-        aria-expanded={open}
+        aria-expanded={listOpen}
         aria-controls={listId}
         aria-autocomplete="list"
+        aria-activedescendant={
+          listOpen && shown[highlight] ? optionId(highlight) : undefined
+        }
       />
       {tabSuggestion && open && (
         <p className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">
           Tab · {tabSuggestion}
         </p>
       )}
-      <MenuFlyout
-        open={open && matches.length > 0}
-        className="absolute z-20 mt-1 w-full"
-      >
+      <MenuFlyout open={listOpen} className="absolute z-20 mt-1 w-full">
         <MenuScroll className="max-h-60" revision={matches.length}>
-          <ul id={listId}>
-            {matches.slice(0, 50).map((name, i) => (
-              <li key={name}>
-                <button
-                  type="button"
-                  onMouseEnter={() => setHighlight(i)}
-                  onClick={() => accept(name)}
-                  className={`block w-full px-3 py-2 text-left text-sm ${
-                    i === highlight
-                      ? "bg-ink-700 text-accent"
-                      : "text-gray-200 hover:bg-ink-700"
-                  }`}
-                >
-                  {name}
-                </button>
+          <ul id={listId} role="listbox" aria-label="Channels">
+            {shown.map((name, i) => (
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- options are driven from the combobox input (arrows, Enter); the row itself is not focusable
+              <li
+                key={name}
+                id={optionId(i)}
+                role="option"
+                aria-selected={i === highlight}
+                onMouseEnter={() => setHighlight(i)}
+                onClick={() => accept(name)}
+                className={`block w-full cursor-pointer px-3 py-2 text-left text-sm ${
+                  i === highlight
+                    ? "bg-ink-700 text-accent"
+                    : "text-gray-200 hover:bg-ink-700"
+                }`}
+              >
+                {name}
               </li>
             ))}
           </ul>

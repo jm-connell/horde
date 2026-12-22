@@ -224,3 +224,194 @@ test("arrow keys in the recent searches move through them, not the player", asyn
   await expect(box).toHaveValue("");
   await expect(recent).toHaveCount(0);
 });
+
+test("a select moves with Home, End and typed letters, like a native one", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const sort = page.getByRole("button", { name: "Sort library" });
+  await expect(sort).toHaveAccessibleName("Sort library: Recently added");
+  await sort.focus();
+
+  // Typing on the closed select opens it at the next option starting with
+  // what was typed.
+  await page.keyboard.type("ti");
+  await expect(sort).toHaveAttribute("aria-expanded", "true");
+  await expect(sort).toHaveAccessibleName("Sort library: Title");
+  await page.keyboard.press("End");
+  await expect(sort).toHaveAccessibleName("Sort library: Random");
+  await page.keyboard.press("Home");
+  await expect(sort).toHaveAccessibleName("Sort library: Recently added");
+  // The same letter again steps on through the options that start with it.
+  await page.keyboard.type("r");
+  await expect(sort).toHaveAccessibleName("Sort library: Random");
+  await page.keyboard.type("r");
+  await expect(sort).toHaveAccessibleName("Sort library: Recently added");
+
+  // At the end already, the keys stay put: picking Random again would
+  // reshuffle the library and fetch it again.
+  const seed = () =>
+    page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) =>
+        k.endsWith("library-sort")
+      );
+      return key
+        ? (JSON.parse(localStorage.getItem(key)!).randomSeed ?? null)
+        : null;
+    });
+  await page.keyboard.press("End");
+  await expect(sort).toHaveAccessibleName("Sort library: Random");
+  await expect.poll(seed).not.toBeNull();
+  const shuffled = await seed();
+  await page.waitForTimeout(20); // a new shuffle would take a later time
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(200);
+  expect(await seed()).toBe(shuffled);
+
+  await page.keyboard.press("Enter");
+  await expect(sort).toHaveAttribute("aria-expanded", "false");
+  await expect(sort).toHaveAccessibleName("Sort library: Random");
+});
+
+test("a select shows its chosen option when it opens again", async ({
+  page,
+}) => {
+  await page.goto("/download");
+  const quality = page.getByRole("button", { name: /^Quality: / });
+  await quality.click();
+  const options = page.getByRole("listbox").getByRole("option");
+  // More options than the list shows at once.
+  expect(await options.count()).toBeGreaterThan(7);
+  await page.keyboard.press("End");
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+
+  await quality.click();
+  await expect(options.last()).toBeInViewport();
+});
+
+test("a letter typed into a select on the Watch page does not reach the player", async ({
+  page,
+}) => {
+  // Cedar Notes has a source link, so its menu offers Change resolution.
+  await page.goto("/");
+  await videoCard(page, "Cedar Notes").first().click();
+  await expect(
+    page.getByRole("heading", { name: "Cedar Notes", level: 1 })
+  ).toBeVisible();
+  const video = page.locator("video").first();
+  await video.evaluate(async (v: HTMLVideoElement) => {
+    v.muted = true;
+    if (v.readyState < 1) {
+      await new Promise((r) =>
+        v.addEventListener("loadedmetadata", r, { once: true })
+      );
+    }
+    v.pause();
+  });
+  await page.getByTitle("More actions").click();
+  const change = page.getByRole("menuitem", { name: "Change resolution" });
+  await change.scrollIntoViewIfNeeded();
+  await change.click();
+  const quality = page
+    .getByRole("dialog", { name: "Change resolution" })
+    .getByRole("button", { name: /^Quality/ });
+  await quality.focus();
+
+  // "k" is play/pause and the arrows set the volume; here they belong to the
+  // quality list.
+  const volume = await video.evaluate((v: HTMLVideoElement) => v.volume);
+  await page.keyboard.press("ArrowDown");
+  await expect(quality).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Enter");
+  await expect(quality).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("k");
+  await expect(quality).toHaveAttribute("aria-expanded", "true");
+  await page.waitForTimeout(300);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.volume)).toBe(volume);
+});
+
+// These answer API calls with page.route. Once the service worker takes over
+// the page, it would fetch them itself and bypass the route.
+test.describe("with API responses stubbed", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("the channel box highlights only the channels it lists, and keeps the highlight in view", async ({
+    page,
+  }) => {
+    const channels = Array.from({ length: 60 }, (_, i) => ({
+      channel: `Channel ${String(i + 1).padStart(2, "0")}`,
+      count: 1,
+    }));
+    await page.goto("/");
+    await page.route(
+      (url) =>
+        url.pathname === "/api/channels" &&
+        url.searchParams.get("sort") === "alphabetical",
+      (route) => route.fulfill({ json: channels })
+    );
+    await page
+      .locator("[data-horde='video-card']", { hasText: "Kiln fire" })
+      .click();
+    await page.getByTitle("More actions").click();
+    await page.getByRole("menuitem", { name: "Edit details" }).click();
+
+    const box = page.getByRole("combobox", { name: "Channel name" });
+    await box.fill("");
+    const list = page.getByRole("listbox", { name: "Channels" });
+    // At most 50 are listed; the arrows stop at the last one shown.
+    await expect(list.getByRole("option")).toHaveCount(50);
+    for (let i = 0; i < 60; i += 1) await box.press("ArrowDown");
+    const last = list.getByRole("option", { name: "Channel 50" });
+    await expect(last).toHaveAttribute("aria-selected", "true");
+    await expect(box).toHaveAttribute(
+      "aria-activedescendant",
+      (await last.getAttribute("id"))!
+    );
+    await expect(last).toBeInViewport();
+
+    await box.press("Enter");
+    await expect(box).toHaveValue("Channel 50");
+  });
+
+  test("the add-video search keeps the highlighted suggestion in view", async ({
+    page,
+  }) => {
+    // More matches than the seeded library has, so the list overflows its box.
+    const videos = Array.from({ length: 8 }, (_, i) => ({
+      id: 9001 + i,
+      title: `Episode ${i + 1}`,
+      channel: "Test channel",
+      published_at: null,
+      source_url: null,
+      file_path: `episode-${i + 1}.mp4`,
+      status: "ready",
+    }));
+    await page.goto("/playlists");
+    await page.getByRole("heading", { name: "Evening set", level: 3 }).click();
+    await page.route(
+      (url) => url.pathname === "/api/videos",
+      (route) => route.fulfill({ json: { items: videos, next_cursor: null } })
+    );
+    await page.getByRole("button", { name: "Add video", exact: true }).click();
+    const box = page
+      .getByRole("combobox", {
+        name: "Search library or paste a download link",
+      })
+      .locator("visible=true");
+    await box.fill("Episode");
+    const options = page.getByRole("listbox").getByRole("option");
+    await expect(options).toHaveCount(8);
+    // The list is taller than its box, so the last suggestion starts hidden.
+    await expect(options.first()).toBeInViewport();
+    const last = options.last();
+    await expect(last).not.toBeInViewport();
+
+    for (let i = 0; i < 10; i += 1) await box.press("ArrowDown");
+    await expect(last).toHaveAttribute("aria-selected", "true");
+    await expect(last).toBeInViewport();
+  });
+});
