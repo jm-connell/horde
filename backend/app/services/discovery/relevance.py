@@ -211,7 +211,14 @@ class Vectors:
             if row is not None:
                 out[i] = scores[row]
         if self._store.dim == seeds.shape[1] and self._stored_at.size:
-            out[self._stored_at] = self._store.rows[self._stored_rows] @ seeds.T
+            rows, wanted = self._store.rows, self._stored_rows
+            # Picking rows out copies them. When many are wanted (a ranking, a
+            # related list), comparing every row where it is takes less time.
+            out[self._stored_at] = (
+                (rows @ seeds.T)[wanted]
+                if 4 * len(wanted) > len(rows)
+                else rows[wanted] @ seeds.T
+            )
         return out
 
 

@@ -10,6 +10,7 @@ from typing import Any, NamedTuple
 from sqlalchemy import func
 from sqlmodel import Session, col, select
 
+from ...context import current
 from ...models import (
     AiCategory,
     AiJobKind,
@@ -213,6 +214,7 @@ def run_embed_catalog_video(
     existing.updated_at = utcnow()
     session.add(existing)
     session.commit()
+    current().discovery.vectors.changed()
     return None
 
 
