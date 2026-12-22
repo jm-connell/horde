@@ -485,7 +485,9 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
 - **Inputs and selects.** `ink-800` fill, `ink-700` ring, accent focus ring;
   `ThemedSelect` for custom option lists.
 - **Menus and dialogs.** `ui-menu` / `MenuFlyout` drop from their trigger in
-  150ms; dialogs centre. Both trap focus and close on Escape.
+  150ms; dialogs centre. Both trap focus and close on Escape. An open menu
+  follows its trigger when the page moves, and changes sides only once it no
+  longer fits on the one it is on.
 - **Ask in the top bar.** Left of the search box: a square outlined
   `ink-900` icon button the search box's height (34px) with a chat bubble,
   named and titled "Ask" (accent border and icon while the panel is open). The

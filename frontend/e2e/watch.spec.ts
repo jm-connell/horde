@@ -297,6 +297,42 @@ test("more actions stays inside the window", async ({ page }) => {
   expect(box!.x + box!.width).toBeLessThanOrEqual(width);
 });
 
+test("an open menu stays with its button when the page grows above it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await videoCard(page, "Harbor Lights").first().click();
+  const trigger = page.getByTitle("More actions");
+  await expect(trigger).toBeVisible();
+  // While the page loads the player is small and the menu opens downward.
+  const player = await page.addStyleTag({
+    content: "video { height: 60px !important }",
+  });
+  await trigger.click();
+  const menu = page.getByRole("menu", { name: "Video actions" });
+  await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+  const button = (await trigger.boundingBox())!;
+  expect((await menu.boundingBox())!.y).toBeGreaterThan(button.y);
+
+  // Then the player gets its size and pushes the button to 40px above the
+  // window's bottom edge, with nothing scrolled.
+  const below = page.viewportSize()!.height - (button.y + button.height);
+  await player.evaluate(
+    (style, height) => {
+      style.textContent = `video { height: ${height}px !important }`;
+    },
+    60 + below - 40
+  );
+
+  await expect(async () => {
+    const at = (await menu.boundingBox())!;
+    const above = (await trigger.boundingBox())!.y - (at.y + at.height);
+    expect(at.y).toBeGreaterThanOrEqual(0);
+    expect(above).toBeGreaterThanOrEqual(0);
+    expect(above).toBeLessThan(10);
+  }).toPass({ timeout: 5_000 });
+});
+
 test("a slow response for the previous video does not replace the current one", async ({
   page,
   request,
