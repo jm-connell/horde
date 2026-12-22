@@ -991,6 +991,72 @@ def test_up_next_is_read_with_yt_dlps_own_parsers():
     assert entries[0]["channel_url"] == "https://www.youtube.com/@rackguy"
 
 
+def _card(yt_id: str, first_row: str, avatar_link: dict | None) -> dict:
+    """An up next card as YouTube sends it since December 2026: the channel's
+    name is plain text, and only the avatar links to the channel."""
+    avatar = {"avatar": {"avatarViewModel": {"image": {"sources": []}}}}
+    if avatar_link is not None:
+        avatar["rendererContext"] = {
+            "commandContext": {
+                "onTap": {"innertubeCommand": {"browseEndpoint": avatar_link}}
+            }
+        }
+    rows = [[first_row], ["1.1K", "2w ago"]]
+    return {
+        "lockupViewModel": {
+            "contentId": yt_id,
+            "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+            "metadata": {
+                "lockupMetadataViewModel": {
+                    "title": {"content": f"Title of {yt_id}"},
+                    "image": {"decoratedAvatarViewModel": avatar},
+                    "metadata": {
+                        "contentMetadataViewModel": {
+                            "metadataRows": [
+                                {"metadataParts": [{"text": {"content": t}} for t in r]}
+                                for r in rows
+                            ]
+                        }
+                    },
+                }
+            },
+        }
+    }
+
+
+def test_up_next_reads_a_channel_that_only_its_avatar_links_to():
+    import yt_dlp
+    from yt_dlp.extractor.youtube import YoutubeTabIE
+
+    from app.services.ytdlp_extract import parse_up_next
+
+    channel_id = "UC" + "a" * 22
+    cards = [
+        _card(
+            "abcdefghijk",
+            "Rack Guy",
+            {"browseId": channel_id, "canonicalBaseUrl": "/@rackguy"},
+        ),
+        _card("bcdefghijkl", "No Handle", {"browseId": channel_id}),
+        # Nothing says that the first row is a channel's name here.
+        _card("cdefghijklm", "1.1K views", None),
+        # Nor when the avatar links to something else.
+        _card("defghijklmn", "Mix", {"canonicalBaseUrl": "/playlist?list=RD1"}),
+    ]
+    results = {"secondaryResults": {"results": cards}}
+    response = {
+        "contents": {"twoColumnWatchNextResults": {"secondaryResults": results}}
+    }
+    with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
+        entries = parse_up_next(ydl.get_info_extractor(YoutubeTabIE.ie_key()), response)
+    assert [(e["id"], e["channel"], e["channel_url"]) for e in entries] == [
+        ("abcdefghijk", "Rack Guy", "https://www.youtube.com/@rackguy"),
+        ("bcdefghijkl", "No Handle", f"https://www.youtube.com/channel/{channel_id}"),
+        ("cdefghijklm", None, None),
+        ("defghijklmn", None, None),
+    ]
+
+
 # --- library + every catalog -------------------------------------------------------
 
 
