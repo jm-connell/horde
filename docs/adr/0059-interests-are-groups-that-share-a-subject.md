@@ -1,6 +1,6 @@
 # 0059: An interest is a group of watches that share a subject, and a category once a chat model has named it
 
-Status: Accepted (amends [0044](0044-personal-categories.md) and [0019](0019-recommended-plus.md))
+Status: Accepted (amends [0044](0044-personal-categories.md) and [0019](0019-recommended-plus.md)); what a category lists is amended by [0061](0061-a-category-is-about-what-it-is-called.md)
 
 ## Context
 

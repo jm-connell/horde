@@ -102,6 +102,14 @@ All notable changes to Horde are documented here. The format follows
   with videos that aren't downloaded. Each video also shows when it was posted
   and its views; its length moved onto its picture.
   `GET /api/preview/related` returns `next_cursor` and takes `cursor`.
+- **A category on Recommended is about what it is called.** A category lists
+  videos about its name, from any channel. Before, it listed whatever was like
+  the videos it was made from: with a creator who does many things, a category
+  named for one of them was full of all the others, and nobody else's videos on
+  the subject came up. Watches that are not about a category's name no longer
+  count toward it, and a category you know from one or two channels shows more
+  channels that are new to you. See
+  [ADR 0061](docs/adr/0061-a-category-is-about-what-it-is-called.md).
 - **A category on Recommended needs a name from the chat model.** Tags and
   title words no longer name one: they cannot tell how broad a subject is
   ("Champs Scrims" where the subject is Apex Legends), and they named only the

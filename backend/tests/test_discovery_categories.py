@@ -7,6 +7,7 @@ the plane of two axes), so closeness is plain from the angles.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
@@ -21,6 +22,7 @@ from app.services.discovery import (
     closeness,
     interests,
     relevance,
+    topics,
 )
 from app.services.discovery.candidates import Candidate
 from app.services.discovery.history import Watch
@@ -191,7 +193,9 @@ def _cand(key, channel, vec, *, pool="discovery", days_old=30, views=10_000):
 
 @pytest.fixture
 def measure(monkeypatch, session, admin_user):
-    """``measure(pool, categories, ...)`` -> the Browse for that pool."""
+    """``measure(pool, categories, ...)`` -> the Browse for that pool.
+    ``subjects``: the vectors of what the categories are called (by name);
+    without one, its text could not be embedded."""
 
     def sims(_session, _runtime, cands, seeds):
         out = np.full((len(cands), len(seeds)), np.nan, dtype=np.float32)
@@ -204,7 +208,21 @@ def measure(monkeypatch, session, admin_user):
     monkeypatch.setattr(relevance, "candidate_sims", sims)
     monkeypatch.setattr(category_feed, "MIN_CATEGORY_PICKS", 1)
 
-    def run(pool, categories, *, known=(), tuning=DEFAULTS, half_life=None):
+    embedded: dict[str, np.ndarray] = {}
+    monkeypatch.setattr(
+        topics,
+        "vectors_within",
+        lambda _runtime, texts, _wait: [embedded.get(text) for text in texts],
+    )
+
+    def run(
+        pool, categories, *, known=(), tuning=DEFAULTS, half_life=None, subjects=None
+    ):
+        embedded.clear()
+        embedded.update(
+            (name, np.asarray(vec, dtype=np.float32))
+            for name, vec in (subjects or {}).items()
+        )
         for row in session.exec(select(RecCategory)).all():
             session.delete(row)
         session.commit()
@@ -1028,3 +1046,194 @@ def test_a_category_is_measured_without_what_every_video_shares(measure, monkeyp
     ]
     assert browse.append(None, None, ids["Code"], late) == 1
     assert _keys(browse, ids["Code"])[-1] == "latecode"
+
+
+# --- A category is about what it is called ---------------------------------------
+#
+# The watches of someone who follows one streamer are alike because of the
+# streamer: axis 0 is that streamer's style, axis 1 is chess, axis 2 the other
+# things they do.
+
+CHESS = np.asarray([0, 1, 0, 0, 0, 0], np.float32)
+#: Their watches: the streamer's, half of them chess.
+STREAMER = closeness.unit(np.asarray([0.8, 0.45, 0.4, 0, 0, 0], np.float32))
+
+
+def _style(streamer: float, chess: float, other: float = 0.0) -> np.ndarray:
+    return closeness.unit(np.asarray([streamer, chess, other, 0, 0, 0], np.float32))
+
+
+def _streamers_pool():
+    """The streamer's chess and everything else they do, and others' chess."""
+    return (
+        [
+            _cand(f"cooking{n}", "Streamer", _style(0.8, 0.0, 0.5), pool="catalog")
+            for n in range(20)
+        ]
+        + [
+            _cand(f"chess{n}", "Streamer", _style(0.8, 0.5), pool="catalog")
+            for n in range(8)
+        ]
+        + [_cand(f"other{n}", f"Club{n}", _style(0.1, 0.9)) for n in range(8)]
+    )
+
+
+def test_a_category_is_about_what_it_is_called(measure):
+    """Not about whatever is like its watches, which may all be alike for
+    being one streamer's."""
+    browse, ids = measure(
+        _streamers_pool(), [("Chess", STREAMER.tolist())], subjects={"Chess": CHESS}
+    )
+    close = _keys(browse, ids["Chess"], loose=False)
+    assert {k for k in close if k.startswith("chess")} == {
+        f"chess{n}" for n in range(8)
+    }
+    assert {k for k in close if k.startswith("other")} == {
+        f"other{n}" for n in range(8)
+    }
+    # What else the streamer does is not "further afield" either.
+    assert not [k for k in _keys(browse, ids["Chess"]) if k.startswith("cooking")]
+    [chip] = browse.listed
+    assert chip.name == "Chess"
+
+
+def test_a_name_that_cannot_be_embedded_leaves_the_watches_to_go_by(measure):
+    browse, ids = measure(_streamers_pool(), [("Chess", STREAMER.tolist())])
+    assert "cooking0" in _keys(browse, ids["Chess"], loose=False)
+
+
+def test_a_category_is_measured_again_once_its_name_is_embedded(
+    measure, session, admin_user, monkeypatch
+):
+    browse, ids = measure(_streamers_pool(), [("Chess", STREAMER.tolist())])
+    feed = browse.feed
+
+    def prepare():
+        return category_feed.prepare(
+            session, None, feed, admin_user.id, 1, DEFAULTS, NOW
+        )
+
+    assert prepare() is browse
+    late = {"Chess": CHESS}
+    monkeypatch.setattr(
+        topics, "vectors_within", lambda _r, texts, _w: [late.get(t) for t in texts]
+    )
+    again = prepare()
+    assert again is not browse
+    assert "cooking0" not in _keys(again, ids["Chess"])
+    # One that is gone again changes nothing under the visit.
+    late.clear()
+    assert prepare() is again
+
+
+def test_the_watches_say_how_close_the_subject_gets(measure):
+    """On an embed model on which a few words are far from every video, the
+    videos on the subject are still the ones listed."""
+    far = closeness.unit(np.asarray([0, 0.3, 0, 0, 0, 0.95], np.float32))
+    assert float(_style(0.8, 0.5) @ far) < category_store.ON_SUBJECT
+    browse, ids = measure(
+        _streamers_pool(), [("Chess", STREAMER.tolist())], subjects={"Chess": far}
+    )
+    listed = _keys(browse, ids["Chess"])
+    assert {k for k in listed if k.startswith("chess")} == {
+        f"chess{n}" for n in range(8)
+    }
+    assert not [k for k in listed if k.startswith("cooking")]
+
+
+def test_a_name_that_is_not_about_the_watches_is_not_gone_by(measure):
+    browse, ids = measure(
+        _streamers_pool(),
+        [("Chess", STREAMER.tolist())],
+        subjects={"Chess": np.asarray([0, 0, 0, 0, 1, 0], np.float32)},
+    )
+    assert "cooking0" in _keys(browse, ids["Chess"], loose=False)
+
+
+def test_a_later_find_joins_by_its_subject(measure):
+    browse, ids = measure(
+        _streamers_pool(), [("Chess", STREAMER.tolist())], subjects={"Chess": CHESS}
+    )
+    late = [
+        _cand("late-cooking", "Streamer", _style(0.8, 0.0, 0.5)),
+        _cand("late-chess", "Another club", _style(0.1, 0.9)),
+    ]
+    assert browse.append(None, None, ids["Chess"], late) == 1
+    assert _keys(browse, ids["Chess"])[-1] == "late-chess"
+
+
+def test_a_category_known_from_one_channel_shows_more_new_ones(measure):
+    """Plenty of videos from one channel is not plenty that is familiar."""
+
+    def new_in_first(channels):
+        pool = [
+            _cand(f"v{n}", f"K{n % channels}", _vec(0.001 * n), pool="catalog")
+            for n in range(60)
+        ] + [_cand(f"new{n}", f"N{n}", _vec(0.001 * n)) for n in range(60)]
+        browse, ids = measure(pool, [("Code", _vec(0.0))])
+        return _new_in_first(browse, ids["Code"])
+
+    assert new_in_first(1) >= new_in_first(12) + 4
+
+
+@pytest.fixture
+def named_sync(session, admin_user, monkeypatch):
+    """``named_sync(vectors, name)`` -> the category made of a group of one
+    watch per vector (the newest first), named by the chat model."""
+
+    def run(vectors, name="Chess", **fields):
+        watches = [
+            replace(_watch(f"video {n}", channel="Streamer"), yt_id=f"video{n}")
+            for n in range(len(vectors))
+        ]
+        rows = {
+            w.key: np.asarray(v, np.float32)
+            for w, v in zip(watches, vectors, strict=True)
+        }
+        monkeypatch.setattr(
+            category_store,
+            "watch_vectors",
+            lambda _s, _r, some: {w.key: rows[w.key] for w in some},
+        )
+        monkeypatch.setattr(topics, "topic_vector", lambda _r, text: CHESS)
+        monkeypatch.setattr(
+            closeness, "reference", lambda *_args: np.zeros(6, np.float32)
+        )
+        centre = np.mean([rows[w.key] for w in watches], axis=0)
+        length = float(np.linalg.norm(centre))
+        group = Interest(
+            era="recent",
+            watches=watches,
+            weights=[1.0] * len(watches),
+            centroid=centre / length,
+            length=length,
+            name=name,
+            **fields,
+        )
+        [row] = category_store.sync(
+            session, admin_user.id, [group], NOW, runtime=DiscoveryRuntime()
+        )
+        return row, group
+
+    return run
+
+
+def test_watches_that_are_not_about_a_categorys_name_do_not_count(named_sync):
+    chess, cooking = _style(0.8, 0.5), _style(0.8, 0.0, 0.5)
+    row, group = named_sync([cooking] * 4 + [chess] * 3)
+    assert category_store.centre(row) == pytest.approx(chess, abs=1e-5)
+    assert row.weight == 3.0
+    assert [title for _yt, title in category_store.seeds(row)] == [
+        "video 4",
+        "video 5",
+        "video 6",
+    ]
+    # The group itself is left alone: its other watches are taste as well.
+    assert len(group.watches) == 7
+
+
+def test_a_name_few_of_the_watches_are_about_leaves_the_category_whole(named_sync):
+    chess, cooking = _style(0.8, 0.5), _style(0.8, 0.0, 0.5)
+    row, group = named_sync([cooking] * 5 + [chess] * 2)
+    assert category_store.centre(row) == pytest.approx(group.centre, abs=1e-5)
+    assert row.weight == 7.0
