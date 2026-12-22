@@ -11,6 +11,9 @@ from typing import Any
 
 from .candidates import Candidate
 
+#: What picks were found for: its kind ("older", "typed" or "watch"), and which.
+type FoundFor = tuple[str, int | str | None]
+
 
 @dataclass
 class Reason:
@@ -79,6 +82,10 @@ class Feed:
     #: algorithm's sources, lengths and ages; never one they blocked. What a
     #: related list goes on with when ``pool`` has nothing more for it.
     rest: list[Candidate] = field(default_factory=list)
+    #: What a candidate in ``pool`` was found for, by its key, when that is not
+    #: a recent interest: an older one, a typed one, or a single watch. Often
+    #: covered by many channels, none of which the user knows.
+    found_for: dict[str, FoundFor] = field(default_factory=dict)
     #: Channels (``name_key``) the user has watched or follows, and the URLs of
     #: those they follow: a video of theirs is familiar, not new.
     known_channels: set[str] = field(default_factory=set)

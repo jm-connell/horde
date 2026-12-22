@@ -9,15 +9,15 @@ turn. A related list lays out three parts instead of two
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 import numpy as np
 
 from ..parental import AllowList
 from .candidates import Candidate
-from .picks import FeedItem, name_key
+from .picks import FeedItem, FoundFor, name_key
 from .runtime import DiscoveryRuntime
 
 #: Places at the top of a list that are always on the video's topic.
@@ -28,7 +28,8 @@ RAMP_PLACES = 16
 RAMP_FROM = 0.6
 RAMP_TO = 1.4
 #: An interest's best picks change places from video to video, this many at a
-#: time: else the same few would be under every video.
+#: time, so that each is under about one in as many: else the same few would be
+#: under every video.
 VARIED = 6
 #: Videos known on a topic at which it is thin, and at which it is crowded.
 THIN_TOPIC = 6
@@ -91,36 +92,56 @@ def _crowding(depth: int) -> float:
     return float(np.clip((depth - THIN_TOPIC) / (CROWDED_TOPIC - THIN_TOPIC), 0, 1))
 
 
-def _interest(item: FeedItem) -> tuple[str, object]:
-    """Which of the viewer's interests a pick belongs to: its recent interest
-    when the feed knows it, else its channel."""
+def _interest(item: FeedItem, found_for: Mapping[str, FoundFor]) -> FoundFor:
+    """Which of the viewer's interests a pick belongs to: what it was found for
+    (``Feed.found_for``), else its recent interest when the feed knows it, else
+    its channel.
+
+    What it was found for comes first: every pick has a recent interest it
+    fits best, however badly. And many channels can cover one older interest:
+    as many turns as channels made that most of a list.
+    """
+    found = found_for.get(item.candidate.key)
+    if found is not None:
+        return found
     if item.topic is not None:
         return ("topic", item.topic)
     return ("channel", name_key(item.candidate.channel))
 
 
-def _order(items: list[FeedItem], nearby: list[bool], seed: int) -> list[Candidate]:
+def _order(
+    items: list[FeedItem],
+    nearby: list[bool],
+    seed: int,
+    found_for: Mapping[str, FoundFor],
+) -> list[Candidate]:
     """``items`` (feed order) taking turns by interest: each round gives every
     interest one place, nearby picks first (within an interest and across them),
     then the feed's order, in which an interest's picks change places by
-    ``seed`` (the playing video), ``VARIED`` at a time."""
-    chance = np.random.default_rng(seed).random(len(items)).tolist()
-    #: By interest: (not nearby, which ``VARIED`` picks it is among, chance, rank).
-    queues: dict[tuple[str, object], list[tuple[bool, int, float, int]]]
-    queues = defaultdict(list)
-    count: Counter[tuple[tuple[str, object], bool]] = Counter()
+    ``seed`` (the playing video), ``VARIED`` at a time.
+
+    An interest with fewer picks than that sits out as many turns as it is
+    short of, or its few would be under every video: often it is a channel with
+    one new upload. A nearby pick does not wait.
+    """
+    rng = np.random.default_rng(seed)
+    #: By interest: the places in the feed of its nearby picks, and of the others.
+    picks: dict[FoundFor, tuple[list[int], list[int]]] = defaultdict(lambda: ([], []))
     for rank, (item, near) in enumerate(zip(items, nearby, strict=True)):
-        key = _interest(item)
-        queues[key].append((not near, count[key, near] // VARIED, chance[rank], rank))
-        count[key, near] += 1
-    for queue in queues.values():
-        queue.sort()
+        picks[_interest(item, found_for)][not near].append(rank)
+    queues: list[list[int | None]] = []
+    for close, rest in picks.values():
+        turns: list[int | None] = []
+        for ranks, short in ((close, 0), (rest, -len(rest) % VARIED)):
+            seats: list[int | None] = [*ranks, *[None] * short]
+            for start in range(0, len(seats), VARIED):
+                some = seats[start : start + VARIED]
+                turns += [some[i] for i in rng.permutation(len(some))]
+        queues.append(turns)
     ordered: list[Candidate] = []
     while queues:
-        heads = sorted(queues, key=lambda key: (queues[key][0][0], queues[key][0][3]))
-        for key in heads:
-            *_order_by, rank = queues[key].pop(0)
-            ordered.append(items[rank].candidate)
-            if not queues[key]:
-                del queues[key]
+        heads = [head for queue in queues if (head := queue.pop(0)) is not None]
+        heads.sort(key=lambda head: (not nearby[head], head))
+        ordered += [items[head].candidate for head in heads]
+        queues = [queue for queue in queues if queue]
     return ordered

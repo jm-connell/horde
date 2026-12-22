@@ -8,6 +8,7 @@ has the lists where they are not.
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -166,22 +167,45 @@ def _item(channel: str, topic: int | None) -> FeedItem:
 
 
 def test_interests_take_turns_and_nearby_ones_lead():
-    # Feed order: three cooking picks, then two of another shooter (nearby to
-    # the playing video), then a channel the feed has no interest for.
-    items = [
-        _item("Cook A", 1),
-        _item("Cook B", 1),
-        _item("Cook C", 1),
-        _item("Shooter A", 2),
-        _item("Shooter B", 2),
-        _item("Loner", None),
-    ]
-    nearby = [False, False, False, True, False, False]
-    order = [c.channel for c in other_interests._order(items, nearby, seed=1)]
+    # Feed order: cooking picks, then another shooter's, of which the second is
+    # near the playing video.
+    items = [_item(f"Cook {n}", 1) for n in range(8)]
+    items += [_item(f"Shooter {n}", 2) for n in range(8)]
+    nearby = [item.candidate.channel == "Shooter 1" for item in items]
+    order = [c.channel for c in other_interests._order(items, nearby, 1, {})]
     turns = [channel.split()[0] for channel in order]
-    assert turns == ["Shooter", "Cook", "Loner", "Cook", "Shooter", "Cook"]
-    assert order[0] == "Shooter A"
+    assert order[0] == "Shooter 1"
+    # One each a round, the one that is first in the feed first.
+    assert sorted(turns[:2]) == ["Cook", "Shooter"]
+    assert turns[2:12] == ["Cook", "Shooter"] * 5
     assert sorted(order) == sorted(i.candidate.channel for i in items)
+
+
+def test_an_interest_with_one_pick_has_no_turn_under_every_video():
+    """A channel with one new upload: it would be in every list, and a video of
+    an interest with many in hardly any."""
+    items = [_item(f"Loner {n}", None) for n in range(12)]
+    items += [_item(f"Cook {n}", 1) for n in range(30)]
+    nearby = [False] * len(items)
+    lists = [
+        [c.channel for c in other_interests._order(items, nearby, seed, {})]
+        for seed in range(300)
+    ]
+    first = Counter(channel for channels in lists for channel in channels[:6])
+    # Six places are two rounds: under about a third of the videos, and cooking
+    # under nearly all.
+    assert all(70 <= first[f"Loner {n}"] <= 140 for n in range(12)), first
+    cooking = [any(c.startswith("Cook") for c in channels[:6]) for channels in lists]
+    assert sum(cooking) >= 290
+    # It only waits: everything is in every list.
+    assert all(len(channels) == len(set(channels)) == 42 for channels in lists)
+
+
+def test_a_nearby_pick_does_not_wait():
+    items = [_item("Loner", None)] + [_item(f"Cook {n}", 1) for n in range(12)]
+    nearby = [n == 0 for n in range(13)]
+    for seed in range(20):
+        assert other_interests._order(items, nearby, seed, {})[0].channel == "Loner"
 
 
 def test_an_interests_best_picks_change_places_from_video_to_video():
@@ -190,7 +214,7 @@ def test_an_interests_best_picks_change_places_from_video_to_video():
     nearby = [n == 12 for n in range(20)]
 
     def order(seed: int) -> list[str]:
-        return [c.channel for c in other_interests._order(items, nearby, seed)]
+        return [c.channel for c in other_interests._order(items, nearby, seed, {})]
 
     lists = [order(seed) for seed in range(60)]
     assert {channels[0] for channels in lists} == {"Cook 12"}
