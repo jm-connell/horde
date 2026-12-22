@@ -1036,6 +1036,32 @@ def search_youtube_for_discovery(
     return out
 
 
+def _avatar_channel(lockup: dict[str, Any]) -> dict[str, str]:
+    """The channel of an up next card, where YouTube has it since December 2026:
+    its name is plain text under the title, and only the avatar links to it.
+    yt-dlp reads a name with a link, so it finds neither. Empty without the
+    link: then nothing says that the text is a channel's name."""
+    from yt_dlp.utils import traverse_obj
+
+    card = traverse_obj(lockup, ("metadata", "lockupMetadataViewModel", {dict}))
+    name = traverse_obj(
+        card,
+        ("metadata", "contentMetadataViewModel", "metadataRows", 0)
+        + ("metadataParts", 0, "text", "content", {str}),
+    )
+    link = traverse_obj(
+        card,
+        ("image", "decoratedAvatarViewModel", "rendererContext", "commandContext")
+        + ("onTap", "innertubeCommand", "browseEndpoint", {dict}),
+    )
+    if not name or not link:
+        return {}
+    path = str(link.get("canonicalBaseUrl") or f"/channel/{link.get('browseId')}")
+    if not path.startswith(("/@", "/channel/UC", "/c/", "/user/")):
+        return {}
+    return {"channel": name, "channel_url": f"https://www.youtube.com{path}"}
+
+
 def parse_up_next(ie: Any, response: dict[str, Any]) -> list[dict[str, Any]]:
     """The videos in a ``/youtubei/v1/next`` response's up next column.
 
@@ -1067,6 +1093,8 @@ def parse_up_next(ie: Any, response: dict[str, Any]) -> list[dict[str, Any]]:
         try:
             if isinstance(item.get("lockupViewModel"), dict):
                 raw = ie._extract_lockup_view_model(item["lockupViewModel"])
+                if raw and not raw.get("channel"):
+                    raw = {**raw, **_avatar_channel(item["lockupViewModel"])}
             elif isinstance(item.get("compactVideoRenderer"), dict):
                 raw = ie._extract_video(item["compactVideoRenderer"])
         except Exception:
