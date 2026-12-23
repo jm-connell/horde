@@ -3,10 +3,10 @@ import { H264_MEDIA } from "./stream-media";
 import type { Page } from "@playwright/test";
 
 /**
- * The quality a stream starts at. The first guess is Horde's own last
- * measurement, not the browser's, and a first segment that is all but in is
- * played even when the player changes its mind: throwing it away for another
- * made a start take twice as long.
+ * The quality a stream starts at. It goes by the higher of Horde's own last
+ * measurement and the browser's guess, and a first segment that is all but in
+ * is played even when the player changes its mind: throwing it away for
+ * another made a start take twice as long.
  *
  * Two qualities of the tiny clip, told apart by the folder their files are
  * asked from.
@@ -105,7 +105,7 @@ async function openStream(
 
 const ALL = ["seg-1.m4s", "seg-2.m4s", "seg-3.m4s"];
 
-test("a stream starts at what Horde last measured, not the browser's guess", async ({
+test("a browser that guesses low does not hold a stream's start down", async ({
   page,
 }) => {
   const segments = await openStream(page, { guess: 1.75, measured: 8_000_000 });
@@ -130,10 +130,16 @@ test("a first segment that is in is played, also when the quality changes", asyn
   expect(segments.map((s) => s.split("/")[1])).toEqual(ALL);
 });
 
-test("a line measured as slow starts low, whatever the browser says", async ({
+test("a low measurement does not hold a stream's start down either", async ({
   page,
 }) => {
   const segments = await openStream(page, { guess: 10, measured: 1_000_000 });
+  await expect.poll(() => segments.length).toBeGreaterThan(0);
+  expect(segments[0]).toBe("hi/seg-1.m4s");
+});
+
+test("a line that both say is slow starts low", async ({ page }) => {
+  const segments = await openStream(page, { guess: 1, measured: 1_000_000 });
   await expect.poll(() => segments.length).toBeGreaterThan(0);
   expect(segments[0]).toBe("lo/seg-1.m4s");
 });

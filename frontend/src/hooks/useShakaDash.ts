@@ -87,20 +87,35 @@ const DEFAULT_BANDWIDTH = 5_000_000;
  */
 const VOD_START_MAX_BANDWIDTH = 10_000_000;
 
+/** The browser's guess at the line, in bit/s; 0 where it has none (Firefox, Safari). */
+function browserBandwidthGuess(): number {
+  const { connection } = navigator as Navigator & {
+    connection?: { downlink?: number };
+  };
+  return (connection?.downlink ?? 0) * 1e6;
+}
+
 /**
- * Which speed a load counts on until it has measured its own. Shaka prefers
- * the browser's guess (`navigator.connection`) to the one it is given, and the
- * browser knows the line to the internet at best, not the one to Horde: with a
- * measurement of ours, a video goes by that.
+ * Which speed a load counts on until it has measured its own: for a video, the
+ * higher of what the last stream measured and what the browser guesses. Both
+ * read low. The browser knows the line to the internet at best, not the one to
+ * Horde, and Shaka would prefer its guess to any measurement. A measurement
+ * counts the wait for each small audio segment as slowness: 1 to 3 Mbit/s on a
+ * home network that carries hundreds. Counting on too much costs little, since
+ * a first segment is dropped only for a quicker one (`VOD_START_CONFIG`).
  */
-export function startBandwidthConfig(live: boolean, measured: number | null) {
+export function startBandwidthConfig(
+  live: boolean,
+  measured: number | null,
+  guess = browserBandwidthGuess()
+) {
   if (live) return { defaultBandwidthEstimate: measured ?? DEFAULT_BANDWIDTH };
   return {
     defaultBandwidthEstimate: Math.min(
       measured ?? DEFAULT_BANDWIDTH,
       VOD_START_MAX_BANDWIDTH
     ),
-    useNetworkInformation: measured === null,
+    useNetworkInformation: guess >= (measured ?? 0),
   };
 }
 

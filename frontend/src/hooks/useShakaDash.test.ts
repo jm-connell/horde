@@ -47,23 +47,30 @@ describe("live stream config", () => {
 });
 
 describe("the speed a load counts on", () => {
-  it("is what the last stream measured, up to 10 Mbit/s for a video", () => {
-    expect(startBandwidthConfig(false, 4_000_000)).toMatchObject({
+  it("is what the last stream measured when the browser guesses less", () => {
+    expect(startBandwidthConfig(false, 4_000_000, 1_750_000)).toEqual({
       defaultBandwidthEstimate: 4_000_000,
       useNetworkInformation: false,
     });
-    expect(startBandwidthConfig(false, 80_000_000)).toMatchObject({
+  });
+
+  it("is at most 10 Mbit/s for a video", () => {
+    expect(startBandwidthConfig(false, 80_000_000, 10_000_000)).toEqual({
       defaultBandwidthEstimate: 10_000_000,
       useNetworkInformation: false,
     });
   });
 
-  it("is the browser's guess until a stream has been measured", () => {
-    expect(startBandwidthConfig(false, null).useNetworkInformation).toBe(true);
+  it("is the browser's guess when that is higher, or all there is", () => {
+    for (const measured of [1_160_000, null]) {
+      expect(
+        startBandwidthConfig(false, measured, 10_000_000).useNetworkInformation
+      ).toBe(true);
+    }
   });
 
   it("leaves a live stream's start as it was", () => {
-    expect(startBandwidthConfig(true, 80_000_000)).toEqual({
+    expect(startBandwidthConfig(true, 80_000_000, 10_000_000)).toEqual({
       defaultBandwidthEstimate: 80_000_000,
     });
   });
