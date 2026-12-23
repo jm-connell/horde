@@ -19,6 +19,7 @@ from ..config import (
     YTDLP_JS_RUNTIME,
     YTDLP_POT_BASE_URL,
 )
+from .ytdlp_ranges import keep_listed_ranges
 
 logger = logging.getLogger(__name__)
 
@@ -1271,6 +1272,7 @@ def _ytdlp_extract(url: str, opts: dict[str, Any]) -> dict[str, Any]:
         watcher.start()
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
+            keep_listed_ranges(ydl)
             info = ydl.extract_info(url, download=False)
     finally:
         done.set()

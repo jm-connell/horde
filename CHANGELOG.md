@@ -152,6 +152,13 @@ All notable changes to Horde are documented here. The format follows
   without asking YouTube again. Its comments, related videos and download
   sizes load once it is playing. See
   [ADR 0050](docs/adr/0050-streams-start-from-a-light-lookup.md).
+- **They start about a second sooner again, and usually at a better quality.**
+  The player rarely drops its first piece of video now to fetch it again at
+  another quality, Horde no longer asks YouTube's servers for what YouTube had
+  already said, and it fetches the first seconds while the page is still
+  opening. On a line of about 5 Mbit/s or less, a video you pointed at first
+  starts a little later than before, and sharper. See
+  [ADR 0062](docs/adr/0062-streams-start-from-what-youtube-already-said.md).
 - **Posted dates read as relative time** (`3h ago`, `2d ago`, `2y ago`) on
   library and channel cards and under the player, as on YouTube; hover one
   for the date. A video that isn't downloaded now shows when it was posted

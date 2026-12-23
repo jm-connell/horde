@@ -1,0 +1,31 @@
+# 0062: A stream starts from what YouTube already said, and its first bytes are asked for early
+
+Status: Accepted. Amends [0050](0050-streams-start-from-a-light-lookup.md).
+
+## Context
+
+With [0050](0050-streams-start-from-a-light-lookup.md) in place a cold start still took 3 to 4 s on a development machine, from the click to a moving picture, and measuring it request by request showed three waits that bought nothing:
+
+- **The manifest's probes.** Every format was asked for its first bytes to find its init and index ranges. That took 0.8 to 1.1 s here, not the 0.3 s of 0050, and 0.6 to 0.8 s of it fell after the page had the video's details. YouTube's own answer lists both ranges for every format; yt-dlp drops them. On 59 formats of three videos the listed and the probed ranges were the same, no index started at another time than 0 (a finished broadcast's neither), and the durations agreed within 1 ms.
+- **A first segment thrown away.** On about half of the starts the player fetched a video segment, dropped it and fetched another at a different quality before it showed anything, 0.5 to 0.9 s. Three things met: Shaka prefers the browser's guess at the line (`navigator.connection`) to the measurement Horde gives it; it judges the line again as soon as 128 KB are in, usually from one audio segment; and its segment prefetcher drops whatever is under way on any change of quality, even a segment that is all but in. Its own check (go on, unless more is left than the other quality's segment weighs) covers only segments that are not prefetched, and needs their length, which Horde's proxy left out.
+- **Requests that wait for one another.** The player's code was loaded after the details arrived, and only then did the index, the init segment and the first segment follow, each a round trip to the CDN.
+
+## Decision
+
+- **Horde keeps the ranges YouTube lists** (`services/ytdlp_ranges.py`: a subclass of yt-dlp's YouTube extractor, put in its place for each lookup) and builds the manifest from them, with no request at all. A format is matched by itag, `xtags`, `lmt` and `clen` of its address, since every dub of a video has the same itag. The probes of 0050 remain for what they can still tell: a format without listed ranges, an address that does not work yet, another site's video, and every refresh of a session's addresses, where the CDN has just refused the last ones. If yt-dlp changes under it, streams are probed as before and a test fails (`tests/test_stream_listed_ranges.py` runs the real yt-dlp on a canned answer).
+- **A video starts at the speed Horde last measured** (`startBandwidthConfig`), up to 10 Mbit/s, the most a browser's guess ever says, so that no start counts on more than before. Until there is a measurement the browser's guess is used.
+- **A first segment is dropped only when that is quicker.** Shaka does not prefetch until the video has settled (`VOD_START_CONFIG`), and the media proxy passes on each segment's `Content-Length`, so Shaka's own check decides. Tried and rejected: holding the starting quality for the first 3 s, which made a line of 3 Mbit/s with an outdated measurement wait 3.1 s instead of 1.7 s for its first frame. Live streams start as they did.
+- **The player's code loads while the details are looked up.**
+- **The server asks for the first bytes before the player does** (`services/stream_first_bytes.py`). Once an opened video's lookup is in, it fetches the index and init segment, and the segment where playback begins, of the audio and of the video quality this kind of device (by User-Agent) last started on: H.264 at 1080p until it has started one. The media proxy passes those bytes on, also while they are still coming in. Anything missing, refused, silent for a second or not what the player wants goes to the CDN as before. A hover warm-up still fetches no media, only the two indexes.
+- **Refusals are found out once.** A manifest made without probes can promise a stream the CDN refuses. The first refused request refreshes the session with probes, as it always did; after a refresh that fails, or comes back without a format the session had, manifests are built by probing for 15 minutes. A session whose refreshes are used up is let go, so opening the video again starts over. A player whose first file is refused loads the stream again before it falls back to 360p.
+
+## Consequences
+
+- Measured on the same machine from the click to a moving picture, eight videos, each cold on both builds, in alternating order: 3.9 s before, 2.8 s after (every one sooner, by 0.4 to 1.7 s), and seven of the eight at 1080p, where two were before. A video whose lookup and manifest are there already: about 0.6 s before, 0.4 s after.
+- The early requests share the media proxy's 32 connections with the players. A request cancelled with `Task.cancel` while it was handing its connection back lost it for good, and some thirty starts later no stream played. They are cancelled through an anyio scope, which httpcore protects that step from, and a test runs them on a real connection pool.
+- A wrong guess at the quality costs one segment (at most 4 MB, usually under 1 MB) that nobody plays.
+- While the CDN refuses everything a lookup hands out, the first video opened takes several seconds longer to say so or fall back than it did. The ones after it are probed, and find out as quickly as before.
+- On a line of about 5 Mbit/s or less, a video whose lookup was already there (after a hover) starts 0.4 to 0.5 s later than before, one or two qualities higher: the measurements are better, so Shaka steps down less. From a cold start such a line is faster too (5.0 to 3.8 s at 5 Mbit/s, 4.2 to 3.8 s at 3 Mbit/s, three videos each).
+- What is left of a cold start is mostly the lookup (1.3 to 2 s of it here), and most of that is waiting for the end of YouTube's watch page. The part the player API request needs arrives in the first 64 KB, after about half a second. Starting from there would mean playing before the page's details are complete, which touches the library redirect, live detection and the resume position. It is left for a decision of its own.
+
+Detail: [Player architecture](../design/player-architecture.md#shaka-dash-for-stream-preview), [YouTube access](../ops/youtube-access.md#extract-gate-bot-check-hygiene).

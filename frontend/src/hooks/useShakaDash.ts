@@ -62,9 +62,59 @@ const VOD_STREAMING_CONFIG = {
  * than the usual goal's 4 s, and waiting for a second one added about half a
  * second to their start. The goal comes back once that much is buffered
  * ahead (or after `VOD_START_SETTLE_SEC` of playback), for every later stall.
+ *
+ * Nor does it prefetch segments until then. Shaka judges the line as soon as
+ * 128 KB are in, usually from the first audio segment, and often changes
+ * quality on that. A prefetched segment is thrown away on any change, however
+ * little of it is left, and the first frame then waits for another. Without
+ * prefetching Shaka goes on with the segment under way, unless more of it is
+ * left than the other quality's weighs.
  */
 const VOD_START_SETTLE_SEC = 10;
-const VOD_START_REBUFFERING_GOAL = 0;
+const VOD_START_CONFIG = { rebufferingGoal: 0, segmentPrefetchLimit: 0 };
+/** What the start leaves out, given back once the video runs (1 is Shaka's own default). */
+const VOD_SETTLED_CONFIG = {
+  rebufferingGoal: VOD_STREAMING_CONFIG.rebufferingGoal,
+  segmentPrefetchLimit: 1,
+};
+
+/** What a line is taken to carry until a stream has been measured on it. */
+const DEFAULT_BANDWIDTH = 5_000_000;
+/**
+ * The most a video's start counts on, however fast the last stream was: a
+ * first segment of a 1440p or 2160p video on a guess of 50 Mbit/s would hold
+ * the first frame back. It is also the most a browser's own guess says.
+ */
+const VOD_START_MAX_BANDWIDTH = 10_000_000;
+
+/**
+ * Which speed a load counts on until it has measured its own. Shaka prefers
+ * the browser's guess (`navigator.connection`) to the one it is given, and the
+ * browser knows the line to the internet at best, not the one to Horde: with a
+ * measurement of ours, a video goes by that.
+ */
+export function startBandwidthConfig(live: boolean, measured: number | null) {
+  if (live) return { defaultBandwidthEstimate: measured ?? DEFAULT_BANDWIDTH };
+  return {
+    defaultBandwidthEstimate: Math.min(
+      measured ?? DEFAULT_BANDWIDTH,
+      VOD_START_MAX_BANDWIDTH
+    ),
+    useNetworkInformation: measured === null,
+  };
+}
+
+const loadDashPlayer = () => import("shaka-player/dist/shaka-player.dash.js");
+
+/**
+ * Get the player's code and what this device decodes while a stream's details
+ * are still being looked up, so neither is left to do once they are in.
+ */
+export function preloadDashPlayer(): void {
+  // Best effort: loading the stream does both again and reports a failure.
+  void loadDashPlayer().catch(() => undefined);
+  void probeDecodeSupport().catch(() => undefined);
+}
 
 /**
  * Live: a smaller buffer (the edge is only a few segments ahead) and more
@@ -395,6 +445,14 @@ export function httpStatusOf(
   return typeof status === "number" ? status : null;
 }
 
+/** Whether a load failed because the server refused a media file, as opposed
+ * to the manifest (`data[4]` of a BAD_HTTP_STATUS error is the request type). */
+function mediaRefused(error: ShakaError): boolean {
+  return (
+    httpStatusOf(error) !== null && error.data?.[4] !== SHAKA_MANIFEST_REQUEST
+  );
+}
+
 export interface UseShakaDashArgs {
   src: string;
   effectiveStreamType: StreamType;
@@ -535,7 +593,7 @@ export function useShakaDashLoad({
 
         const mod = live
           ? await import("shaka-player/dist/shaka-player.hls.js")
-          : await import("shaka-player/dist/shaka-player.dash.js");
+          : await loadDashPlayer();
         const shaka = mod as unknown as ShakaNamespace;
         if (cancelled || !videoRef.current) return;
 
@@ -569,7 +627,6 @@ export function useShakaDashLoad({
         const stream = streamStateRef.current;
         const { codecs, maxHeight } = streamLoadLimits(caps, live, stream);
         capabilityMaxHeightRef.current = maxHeight;
-        const bwEstimate = persistedBw ?? 5_000_000;
         const initialChoice = qualityChoiceRef.current;
 
         shaka.polyfill.installAll();
@@ -583,14 +640,11 @@ export function useShakaDashLoad({
         p.configure({
           streaming: live
             ? LIVE_STREAMING_CONFIG
-            : {
-                ...VOD_STREAMING_CONFIG,
-                rebufferingGoal: VOD_START_REBUFFERING_GOAL,
-              },
+            : { ...VOD_STREAMING_CONFIG, ...VOD_START_CONFIG },
           ...(live ? { manifest: LIVE_MANIFEST_CONFIG } : {}),
           abr: {
             enabled: abrEnabled,
-            defaultBandwidthEstimate: bwEstimate,
+            ...startBandwidthConfig(live, persistedBw),
             switchInterval: 8,
             ...(live ? { restrictions: LIVE_START_ABR_RESTRICTIONS } : {}),
           },
@@ -784,11 +838,7 @@ export function useShakaDashLoad({
                 moveUp?.();
               } else {
                 // A stall from here on waits for the full goal again.
-                p.configure({
-                  streaming: {
-                    rebufferingGoal: VOD_STREAMING_CONFIG.rebufferingGoal,
-                  },
-                });
+                p.configure({ streaming: VOD_SETTLED_CONFIG });
               }
             } catch (err) {
               console.warn(
@@ -841,6 +891,16 @@ export function useShakaDashLoad({
               : "Could not start the live stream."
           );
           setBuffering(false);
+          return;
+        }
+        // The manifest is there but the CDN refused the file the player began
+        // with. The server has fresh addresses or leaves that file out by now:
+        // load again, as for a failure later on, before settling for 360p.
+        // Nothing has played, so the reload's idea of the playhead (0) must not
+        // replace where the video was to begin.
+        const startAt = startTimeRef.current;
+        if (mediaRefused(err as ShakaError) && reloadStreamRef.current()) {
+          startTimeRef.current = startAt;
           return;
         }
         const msg =
