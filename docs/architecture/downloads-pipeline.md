@@ -47,6 +47,8 @@ Download-related code is split for maintainability. The queue, the yt-dlp attemp
 | `compat_rendition.py` | H.264 sidecar + in-place convert jobs, ffmpeg command, retry ladder, startup probe backfill |
 | `media_info.py` | ffprobe summary stored on the video row (codec, codec string, bit depth, HDR); `needs_compat` |
 | `stream_preview.py` | In-app progressive + DASH preview caches/manifests |
+| `stream_first_bytes.py` | Asks the CDN for a stream's index, init segment and first segment before its player does |
+| `ytdlp_ranges.py` | Keeps the init and index byte ranges YouTube lists for each format, which yt-dlp drops |
 | `ytdlp_common.py` | Cookies, POT, extract gate, error classification |
 
 ## URL cleaning

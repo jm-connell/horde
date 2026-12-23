@@ -1,6 +1,6 @@
 # 0050: A stream starts from a light lookup, in its own lane, with probes that do not wait
 
-Status: Accepted
+Status: Accepted. Amended by [0062](0062-streams-start-from-what-youtube-already-said.md): most manifests need no probes, and the first bytes come from requests made ahead of the player.
 
 ## Context
 

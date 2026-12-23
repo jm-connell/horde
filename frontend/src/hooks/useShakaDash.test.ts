@@ -16,6 +16,7 @@ import {
   streamLoadLimits,
   videoCodecConfig,
   freshStreamState,
+  startBandwidthConfig,
   LIVE_MANIFEST_CONFIG,
   LIVE_START_ABR_RESTRICTIONS,
   type CodecFamily,
@@ -42,6 +43,29 @@ describe("live stream config", () => {
       videoCodecConfig(false, list).preferredVideo?.map((p) => p.codec);
     expect(codecs(["vp09", "avc1"])).toEqual(["vp09", "avc1"]);
     expect(codecs(["avc1"])).toEqual(["avc1"]);
+  });
+});
+
+describe("the speed a load counts on", () => {
+  it("is what the last stream measured, up to 10 Mbit/s for a video", () => {
+    expect(startBandwidthConfig(false, 4_000_000)).toMatchObject({
+      defaultBandwidthEstimate: 4_000_000,
+      useNetworkInformation: false,
+    });
+    expect(startBandwidthConfig(false, 80_000_000)).toMatchObject({
+      defaultBandwidthEstimate: 10_000_000,
+      useNetworkInformation: false,
+    });
+  });
+
+  it("is the browser's guess until a stream has been measured", () => {
+    expect(startBandwidthConfig(false, null).useNetworkInformation).toBe(true);
+  });
+
+  it("leaves a live stream's start as it was", () => {
+    expect(startBandwidthConfig(true, 80_000_000)).toEqual({
+      defaultBandwidthEstimate: 80_000_000,
+    });
   });
 });
 

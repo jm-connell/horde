@@ -9,6 +9,7 @@ probe of a format's first bytes and the CDN (``_send_validated``).
 from __future__ import annotations
 
 import threading
+import time
 import xml.etree.ElementTree as ET
 from typing import Any
 
@@ -17,6 +18,7 @@ import pytest
 
 from app.api import preview
 from app.services import stream_preview
+from app.services.ytdlp_ranges import LISTED_KEY
 
 VID = "manifestvid"
 URL = f"https://www.youtube.com/watch?v={VID}"
@@ -244,6 +246,8 @@ def test_a_failing_refresh_says_when_to_try_again_then_gives_up(client, yt):
 
 def test_an_unknown_session_or_format_is_a_404(client, yt):
     bases = _base_urls(_manifest(client))
+    # What the manifest itself asks for (its formats' indexes) is not theirs.
+    before = list(yt.requests)
     unknown = client.get("/api/preview/media", params={"token": "nope", "itag": "137"})
     assert unknown.status_code == 404
     token = bases["137"].split("token=")[1].split("&")[0]
@@ -257,8 +261,8 @@ def test_an_unknown_session_or_format_is_a_404(client, yt):
     )
     blank = client.get("/api/preview/media", params={"token": " ", "itag": "137"})
     assert blank.status_code == 400
-    # None of them reached the CDN (the manifest's own warm-up asks for one byte).
-    assert [r for r in yt.requests if r[2] != "bytes=0-0"] == []
+    # None of them reached the CDN.
+    assert yt.requests == before
 
 
 def test_a_cdn_that_ignores_the_range_is_not_passed_on(client, yt):
@@ -280,3 +284,102 @@ def test_a_cdn_error_is_a_502(client, yt, status):
     assert str(status) in resp.json()["detail"]
     assert _media(client, bases["137"], "head").status_code == 502
     assert yt.lookups == [False]  # not a refusal: nothing to look up again
+
+
+# --- a manifest built from what YouTube listed (nothing was asked of the CDN) ---
+
+
+@pytest.fixture
+def listed(yt, monkeypatch):
+    """YouTube lists the byte ranges, and the CDN refuses probes as it refuses
+    the player: by the generation of the address."""
+    looked_up = yt.info
+
+    def info(url: str, **kw: Any) -> dict[str, Any]:
+        found = looked_up(url, **kw)
+        for fmt in found["formats"]:
+            fmt[LISTED_KEY] = {"init": "0-739", "index": "740-999", "duration": 10.0}
+        return found
+
+    probed: list[str] = []
+    probe = stream_preview._probe_mp4_ranges
+
+    def refusing(direct, headers, *, duration=None):
+        probed.append(direct)
+        if int(direct.split("/g")[1].split("/")[0]) in yt.refused:
+            raise RuntimeError("Server answered 403")
+        return probe(direct, headers, duration=duration)
+
+    monkeypatch.setattr(stream_preview, "_extract_preview_info", info)
+    monkeypatch.setattr(stream_preview, "_probe_mp4_ranges", refusing)
+    monkeypatch.setattr(stream_preview, "_PREVIEW_REFRESH_DEBOUNCE_SEC", 0.0)
+    return probed
+
+
+def test_a_stream_refused_from_the_start_plays_once_the_cdn_takes_it(
+    client, yt, listed
+):
+    """Nobody asked the CDN before the player did. Its refusals must not be
+    remembered for as long as a good session is kept (hours)."""
+    yt.refused = set(range(1, 100))
+    bases = _base_urls(_manifest(client))
+    assert listed == []
+    answers = [_media(client, bases["137"]).status_code for _ in range(5)]
+    assert answers == [503, 503, 503, 503, 404]
+    # Opened again while it is still refused: found out at once, as before.
+    assert client.get("/api/preview/manifest", params={"url": URL}).status_code == 400
+
+    yt.refused = set()
+    bases = _base_urls(_manifest(client))
+    assert _media(client, bases["137"]).status_code == 206
+
+
+def test_after_a_refusal_other_videos_are_probed_for_a_while(client, yt, listed):
+    yt.refused = {1, 2}
+    bases = _base_urls(_manifest(client))
+    assert _media(client, bases["137"]).status_code == 503
+    listed.clear()
+    other = f"{URL}x"
+    assert client.get("/api/preview/manifest", params={"url": other}).status_code == 200
+    assert listed != []
+
+
+def test_a_playing_stream_survives_failed_refreshes_near_its_expiry(client, yt, listed):
+    """Its addresses are renewed ahead of time; while they still work, failing to
+    get new ones is no reason to stop it."""
+    bases = _base_urls(_manifest(client))
+    session = stream_preview._preview_manifest_by_url[URL]
+    session["expires_at"] = time.time() + 60
+    yt.lookup_error = RuntimeError("YouTube is not answering")
+    for _ in range(5):
+        assert _media(client, bases["137"]).status_code == 206
+
+
+def test_a_format_refused_on_one_video_is_not_promised_on_the_next(
+    client, yt, listed, monkeypatch
+):
+    """The refresh works, without the format the CDN refuses."""
+    refusing = stream_preview._probe_mp4_ranges
+
+    def no_video(direct, headers, *, duration=None):
+        if "video" in direct:
+            raise RuntimeError("Server answered 403")
+        return refusing(direct, headers, duration=duration)
+
+    lookup = stream_preview._extract_preview_info
+
+    def with_a_second_quality(url: str, **kw: Any) -> dict[str, Any]:
+        found = lookup(url, **kw)
+        lower = {**found["formats"][0], "format_id": "136", "height": 720}
+        lower["url"] = lower["url"].replace("video.mp4", "lower.mp4")
+        found["formats"].append(lower)
+        return found
+
+    monkeypatch.setattr(stream_preview, "_extract_preview_info", with_a_second_quality)
+    monkeypatch.setattr(stream_preview, "_probe_mp4_ranges", no_video)
+    yt.refused = {1}
+    bases = _base_urls(_manifest(client))
+    assert set(bases) == {"137", "136", "140"}
+    assert _media(client, bases["137"]).status_code == 502
+    other = client.get("/api/preview/manifest", params={"url": f"{URL}y"})
+    assert set(_base_urls(ET.fromstring(other.text))) == {"136", "140"}  # noqa: S314 - parsing our own generated manifest

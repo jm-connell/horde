@@ -6,11 +6,12 @@ import asyncio
 import logging
 import re
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from typing import Any
 from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
+from anyio import from_thread
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from sqlmodel import Session
@@ -47,6 +48,7 @@ from ..services.discovery import history as stream_history
 from ..services.discovery.other_interests import Viewer
 from ..services.limits import ExtractionGate, extraction_gate, ytdlp_slot
 from ..services.pagination import InvalidCursor, offset_cursor, parse_cursor
+from ..services.stream_first_bytes import FirstBytes
 from ..services.url_clean import _youtube_video_id, clean_url, youtube_video_id
 from ..services.url_safety import (
     MAX_REDIRECTS,
@@ -209,6 +211,7 @@ async def close_preview_client() -> None:
     global _preview_client
     client = _preview_client
     _preview_client = None
+    _first_bytes().close()
     if client is not None:
         await client.aclose()
 
@@ -490,8 +493,19 @@ async def _proxy_upstream(
         ),
         **_PROXY_SECURITY_HEADERS,
     }
-    # Intentionally omit Content-Length: a mid-stream upstream failure should
-    # produce a truncated connection rather than a length-violating response.
+    # Content-Length is left out of the progressive stream: a mid-stream upstream
+    # failure should produce a truncated connection rather than a
+    # length-violating response. An adaptive player needs it for each segment:
+    # changing quality, it goes on with the segment under way unless more of it
+    # is left than the other quality's weighs. A failure there ends the
+    # connection early either way, and the player asks again.
+    length = upstream.headers.get("content-length")
+    if (
+        allow_refresh is not None
+        and length
+        and "content-encoding" not in upstream.headers
+    ):
+        out_headers["Content-Length"] = length
     content_range = upstream.headers.get("content-range")
     if content_range:
         out_headers["Content-Range"] = content_range
@@ -518,32 +532,98 @@ async def _proxy_upstream(
 _BYTE_RANGE = re.compile(r"bytes=(\d+)-(\d+)")
 
 
-def _from_head(range_header: str | None, resolved: dict) -> Response | None:
-    """The answer to a Range request that lies wholly inside the bytes the
-    manifest probe kept (a file's init segment and index), else None.
+def _first_bytes() -> FirstBytes:
+    found: FirstBytes = current().caches.setdefault("stream_first_bytes", FirstBytes())
+    return found
 
-    Those are the first requests a player makes, and this way they cost no
+
+def _device(request: Request) -> str:
+    """What tells one kind of player from another: the qualities they start on
+    differ by what they decode."""
+    return request.headers.get("user-agent", "")[:300]
+
+
+async def _get_range(
+    url: str, headers: dict[str, str], start: int, end: int
+) -> AsyncGenerator[bytes]:
+    """Bytes ``start`` to ``end`` of a CDN file, as they come in; raises unless
+    the CDN sends exactly those."""
+    response = await _send_validated(
+        get_preview_client(),
+        "GET",
+        url,
+        {**headers, "Range": f"bytes={start}-{end}"},
+        stream=True,
+    )
+    left = end - start + 1
+    try:
+        sent = response.headers.get("content-range", "")
+        if response.status_code != 206 or not sent.startswith(f"bytes {start}-{end}/"):
+            raise ValueError(f"Upstream answered {response.status_code} {sent!r}")
+        async for chunk in response.aiter_bytes():
+            left -= len(chunk)
+            if left < 0:
+                break
+            yield chunk
+    finally:
+        await _close_upstream(response)
+    if left != 0:
+        raise ValueError("Upstream sent another part of the file")
+
+
+def _spawn_first_bytes(url: str, device: str, position: float) -> None:
+    first = _first_bytes()
+    first.spawn(_fetch_first_bytes(first, url, device, position))
+
+
+async def _fetch_first_bytes(
+    first: FirstBytes, url: str, device: str, position: float
+) -> None:
+    """Ask the CDN for what the player of ``url``, just opened, will ask for."""
+    try:
+        session = await run_in_threadpool(stream_preview.manifest_without_lookup, url)
+        if session is not None:
+            first.start(session, device, _get_range, position=position)
+    except Exception:
+        # The player's own requests report what is wrong.
+        logger.debug("could not fetch a stream's first bytes", exc_info=True)
+
+
+async def _held_media(
+    range_header: str | None, token: str, itag: str, resolved: dict
+) -> Response | None:
+    """The answer to a Range request for bytes the server already has or has
+    asked for (a file's init segment, index and first segment), else None.
+
+    Those are the first requests a player makes, and this way they cost it no
     round trip to the CDN. The file's full length is not known here, so the
     Content-Range says ``/*``.
     """
-    head = resolved.get("head")
     match = _BYTE_RANGE.fullmatch((range_header or "").strip())
-    if not isinstance(head, bytes) or match is None:
+    if match is None:
         return None
     start, end = int(match.group(1)), int(match.group(2))
-    if start > end or end >= len(head):
+    if start > end:
         return None
-    return Response(
-        content=head[start : end + 1],
-        status_code=206,
-        headers={
-            "Accept-Ranges": "bytes",
-            "Cache-Control": _CACHE_CONTROL,
-            "Content-Range": f"bytes {start}-{end}/*",
-            **_PROXY_SECURITY_HEADERS,
-        },
-        media_type=_media_content_type(None, resolved.get("content_type")),
-    )
+    head = resolved.get("head")
+    if isinstance(head, bytes) and end < len(head):
+        content: bytes | None = head[start : end + 1]
+    else:
+        content = await _first_bytes().head(token, itag, start, end)
+    out_headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": _CACHE_CONTROL,
+        "Content-Range": f"bytes {start}-{end}/*",
+        **_PROXY_SECURITY_HEADERS,
+    }
+    media_type = _media_content_type(None, resolved.get("content_type"))
+    if content is not None:
+        return Response(content, 206, out_headers, media_type)
+    segment = await _first_bytes().segment(token, itag, start, end)
+    if segment is None:
+        return None
+    out_headers["Content-Length"] = str(end - start + 1)
+    return StreamingResponse(segment, 206, out_headers, media_type)
 
 
 async def _head_upstream(
@@ -633,6 +713,7 @@ def preview_extraction_error(exc: Exception, cleaned: str) -> StarletteHTTPExcep
     "/meta", response_model=StreamPreviewMeta, dependencies=[Depends(ytdlp_slot)]
 )
 def preview_meta(
+    request: Request,
     url: str = Query(...),
     background: bool = False,
     session: Session = Depends(get_session),
@@ -677,6 +758,11 @@ def preview_meta(
             resume_sec = stream_history.stream_resume_position(
                 session, user.id, str(yt_id)
             )
+
+    if not (background or meta.get("is_live") or library_video_id is not None):
+        # Not a background task of this response: that would hold its yt-dlp slot
+        # and database connection until the CDN has answered.
+        from_thread.run_sync(_spawn_first_bytes, cleaned, _device(request), resume_sec)
 
     return StreamPreviewMeta(
         id=meta.get("id"),
@@ -925,49 +1011,10 @@ def preview_manifest(request: Request, url: str = Query(...)):
             headers=headers,
         )
 
-    return Response(
-        content=xml,
-        media_type="application/dash+xml",
-        headers=headers,
-        background=BackgroundTask(_preconnect, _first_media_targets(session)),
-    )
-
-
-def _first_media_targets(session: dict) -> list[tuple[str, dict[str, str]]]:
-    """One video and one audio address of a manifest session, with headers."""
-    targets: dict[str, tuple[str, dict[str, str]]] = {}
-    for rep in (session.get("formats") or {}).values():
-        kind = str(rep.get("kind"))
-        if kind not in targets and rep.get("direct_url"):
-            targets[kind] = (
-                str(rep["direct_url"]),
-                dict(rep.get("http_headers") or {}),
-            )
-    return list(targets.values())
-
-
-async def _preconnect(targets: list[tuple[str, dict[str, str]]]) -> None:
-    """Open the proxy's connections to the CDN while the player reads the manifest.
-
-    A player's first media requests (a video and an audio segment, at once)
-    would each start with a TCP and TLS handshake; one byte asked for from
-    here leaves a kept-alive connection for each. Best effort: a failure only
-    means the player's request connects for itself.
-    """
-
-    async def one(url: str, headers: dict[str, str]) -> None:
-        try:
-            await _send_validated(
-                get_preview_client(),
-                "GET",
-                url,
-                {**headers, "Range": "bytes=0-0"},
-                stream=False,
-            )
-        except Exception:
-            logger.debug("preview preconnect failed", exc_info=True)
-
-    await asyncio.gather(*(one(url, headers) for url, headers in targets))
+    # The player reads the manifest first: meanwhile, its files' indexes and a
+    # warm connection to the CDN for the segments that follow.
+    from_thread.run_sync(_first_bytes().start, session, _device(request), _get_range)
+    return Response(content=xml, media_type="application/dash+xml", headers=headers)
 
 
 @router.get(
@@ -1003,7 +1050,9 @@ async def preview_media(
             status_code=400, detail=f"Could not open preview media: {exc}"
         ) from exc
 
-    held = _from_head(request.headers.get("range"), resolved)
+    if resolved.get("started_on") is not None:
+        _first_bytes().started(_device(request), token, itag, resolved["started_on"])
+    held = await _held_media(request.headers.get("range"), token, itag, resolved)
     if held is not None:
         return held
     return await _proxy_upstream(request, resolved, allow_refresh=(token, itag))
