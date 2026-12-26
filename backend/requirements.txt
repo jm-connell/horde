@@ -3,7 +3,7 @@
 # editing this file (see docs/development/dependencies.md).
 fastapi==0.167.0
 uvicorn[standard]==0.56.0
-sqlmodel>=0.0.50,<0.1
+sqlmodel>=0.0.51,<0.1
 yt-dlp==2026.12.12
 # The challenge-solver scripts yt-dlp runs in YTDLP_JS_RUNTIME (live 1440p/2160p).
 # Keep at the version yt-dlp's "default" extra pins for the yt-dlp above.
