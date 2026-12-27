@@ -61,7 +61,7 @@ Clients typically use `EventSource` for downloads and fetch/stream readers for c
 
 ### Range streaming
 
-Library (and preview) media endpoints support HTTP **Range** requests so the browser player and cast receivers can seek efficiently. CORS exposes `Content-Range` / `Accept-Ranges` for cross-origin cast. See [Ports & networking](../ops/ports-networking.md).
+Library (and preview) media endpoints support HTTP **Range** requests so the browser player and cast receivers can seek efficiently. Safari, which asks for the whole rest of a file and then drops the answer, gets a library video in 2 MiB parts (a shorter `206` than was asked for); a request for 4 MiB or less is answered in full. CORS exposes `Content-Range` / `Accept-Ranges` for cross-origin cast. See [Ports & networking](../ops/ports-networking.md).
 
 `GET /api/videos/{id}/stream` and `/file` take an optional `?rendition=original|compat`. `compat` serves the H.264 sidecar (`404 compat_unavailable` when none exists; any other value is `400`). Without it the original is served.
 
