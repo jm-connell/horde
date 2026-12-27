@@ -18,6 +18,7 @@ from ...context import get_engine
 from ...logging_config import FailureLog, job_context
 from ...models import DownloadDestination, DownloadJob, JobStatus
 from .. import notifications
+from ..url_clean import is_playlist_only_url
 from ..url_safety import UnsafeUrlError, validate_public_url
 from ..workers import BackgroundWorker
 from ..ytdlp_common import ERROR_KIND_CANCELLED
@@ -614,6 +615,22 @@ class DownloadQueue:
                 logger.warning("Refusing download job %s: %s", job_id, exc)
                 dbwrite.update_job(job_id, status=JobStatus.error, error=str(exc))
                 progress_store[job_id] = {"status": "error", "error": str(exc)}
+                return
+            # A playlist/channel page must never reach the runner as one
+            # job (#277): metadata extraction enumerates the whole
+            # collection, then the attempt loop stalls on its first gated
+            # entry. Enqueue paths reject these; fail fast here for rows
+            # created before that check, or by any other path.
+            if is_playlist_only_url(job_url):
+                error = (
+                    "This is a playlist or channel, not a single video. "
+                    "Import it to queue its videos independently."
+                )
+                logger.warning(
+                    "Refusing collection download job %s: %s", job_id, job_url
+                )
+                dbwrite.update_job(job_id, status=JobStatus.error, error=error)
+                progress_store[job_id] = {"status": "error", "error": error}
                 return
             if self.runner is None:
                 raise RuntimeError("the download queue has no job runner bound")

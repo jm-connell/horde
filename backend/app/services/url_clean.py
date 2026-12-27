@@ -58,11 +58,30 @@ def youtube_thumbnail_url(yt_id: str) -> str:
     return f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg"
 
 
-def is_playlist_only_url(url: str) -> bool:
-    """True for a YouTube playlist page with no watch video id.
+def _is_channel_page(path: str) -> bool:
+    """True for a YouTube channel page (handle, channel id, or legacy slug).
 
-    ``watch?v=…&list=`` is a single video (list is stripped on enqueue). A
-    ``/playlist?list=`` URL in a bulk paste must not be exploded into entries.
+    Any sub-path (``/videos``, ``/shorts``, ``/streams``, ...) is still the
+    channel, not a video.
+    """
+    segments = [segment for segment in path.split("/") if segment]
+    if not segments:
+        return False
+    first = segments[0]
+    if first.startswith("@") and len(first) > 1:
+        return True
+    return first in {"channel", "c", "user"} and len(segments) > 1
+
+
+def is_playlist_only_url(url: str) -> bool:
+    """True for a YouTube collection page with no watch video id.
+
+    Playlist pages, channel pages, and any YouTube URL carrying only a
+    ``list`` parameter. ``watch?v=…&list=`` is a single video (list is
+    stripped on enqueue). A collection in a bulk paste or a single enqueue
+    must not become one queue job: the runner would enumerate the whole
+    collection and stall on its first gated entry (#277). Collections go
+    through the playlist import instead, which enqueues one job per entry.
     """
     try:
         parsed = urlparse(url.strip())
@@ -74,6 +93,8 @@ def is_playlist_only_url(url: str) -> bool:
         return False
     path = parsed.path.rstrip("/")
     if path == "/playlist" or path.startswith("/playlist/"):
+        return True
+    if _is_channel_page(path):
         return True
     return "list" in parse_qs(parsed.query)
 

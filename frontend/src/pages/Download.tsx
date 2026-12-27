@@ -460,6 +460,13 @@ export default function Download() {
         });
         toastBulkSkips(result.skips, showToast);
       } else {
+        // A playlist/channel link whose preview has not classified it
+        // yet (still loading or errored) must not become one single job;
+        // the preview drives the per-video import instead (#277).
+        if (isYoutubePlaylistOnlyUrl(urls[0]!)) {
+          setError("Paste a playlist or channel link by itself to import it");
+          return;
+        }
         const detectedTitle = (preview?.title ?? "").trim();
         const detectedChannel = (preview?.channel ?? "").trim();
         const t = title.trim();

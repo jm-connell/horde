@@ -457,7 +457,7 @@ def create_download(
     if is_playlist_only_url(payload.url) or is_playlist_only_url(url):
         raise HTTPException(
             status_code=400,
-            detail="Paste a playlist link by itself to import it",
+            detail="Paste a playlist or channel link by itself to import it",
         )
 
     quality_preset = (payload.quality_preset or "best").strip() or "best"
