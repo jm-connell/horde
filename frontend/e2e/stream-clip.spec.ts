@@ -54,7 +54,7 @@ async function openClipPanel(page: Page) {
   await expect(
     page.getByRole("heading", { name: "Late night speedruns" })
   ).toBeVisible();
-  await page.getByRole("button", { name: "More stream actions" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Save a clip…" }).click();
   return page.getByRole("region", { name: "Save a clip" });
 }

@@ -28,11 +28,11 @@ test("download form previews a link and switches destination", async ({
     "1080p"
   );
 
-  await page.getByRole("button", { name: "Save to this device" }).click();
+  await page.getByRole("button", { name: /^This computer/ }).click();
   await expect(
-    page.getByRole("button", { name: /^Download to this device/ })
+    page.getByRole("button", { name: /^Download to this computer/ })
   ).toBeVisible();
-  await page.getByRole("button", { name: "Save to library" }).click();
+  await page.getByRole("button", { name: /^Library On/ }).click();
   await expect(download).toBeVisible();
   await expect(page.getByRole("button", { name: "Paste" })).toBeVisible();
 });
@@ -363,7 +363,7 @@ test("saving a library video to the device downloads its file", async ({
 
   await page.getByRole("button", { name: "More actions" }).click();
   const saving = page.waitForEvent("download");
-  await page.getByRole("menuitem", { name: "Save file to device" }).click();
+  await page.getByRole("menuitem", { name: "Save as a video file" }).click();
   const download = await saving;
   expect(new URL(download.url()).pathname).toBe(`/api/videos/${kiln.id}/file`);
   expect(download.suggestedFilename()).toMatch(/\.mp4$/);

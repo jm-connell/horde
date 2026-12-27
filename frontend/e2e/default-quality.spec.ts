@@ -109,9 +109,11 @@ test("downloading a video you are watching starts at the default quality", async
   await expect(
     page.getByRole("heading", { name: "Default quality stream", level: 1 })
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Download 720p" })
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^720p/ })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
 });
 
 test("a playlist subscription starts at the default quality", async ({

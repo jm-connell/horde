@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { ACCOUNTS } from "./accounts";
-import { expect, signInWithForm, test } from "./fixtures";
+import { expect, saveToDevice, signInWithForm, test } from "./fixtures";
 
 const TITLE = "Harbor Lights";
 const ADMIN = ACCOUNTS.admin;
@@ -92,11 +92,10 @@ async function confirmUnlockSetup(page: Page, password: string) {
   await expect(dialog).toHaveCount(0);
 }
 
-/** Save the video for offline viewing from the watch page's ••• menu. */
+/** Save the video for offline viewing from the watch page. */
 async function saveForOffline(page: Page, id: number) {
   await page.goto(`/watch/${id}`);
-  await page.getByTitle("More actions").click();
-  await page.getByRole("menuitem", { name: "Download for offline" }).click();
+  await saveToDevice(page);
   await expect
     .poll(async () => (await savedVideos(page)).map((v) => v.status), {
       timeout: 45_000,
@@ -176,10 +175,9 @@ test.describe("sharing offline downloads between accounts", () => {
 
     await test.step("the video is not offered as already saved to the next account", async () => {
       await page.goto(`/watch/${id}`);
-      await page.getByTitle("More actions").click();
       await expect(
-        page.getByRole("menuitem", { name: "Download for offline" })
-      ).toBeVisible();
+        page.locator("[data-horde='download-button']")
+      ).toHaveAttribute("data-status", "none");
     });
 
     await test.step("offline, the owner's password unlocks it", async () => {

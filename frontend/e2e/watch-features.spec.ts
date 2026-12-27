@@ -370,7 +370,7 @@ test("deleting a video from the watch page removes it from the library", async (
   expect((await page.request.get(`/api/videos/${id}`)).status()).toBe(404);
 });
 
-test("changing resolution sends the chosen quality and reports the job", async ({
+test("replacing the file with another quality asks first, then sends it", async ({
   page,
 }) => {
   const id = await videoId(page, "Kiln fire");
@@ -384,17 +384,24 @@ test("changing resolution sends the chosen quality and reports the job", async (
     return route.fulfill({ json: detail });
   });
   await page.goto(`/watch/${id}`);
-  await page.getByTitle("More actions").click();
-  const change = page.getByRole("menuitem", { name: "Change resolution" });
-  await change.scrollIntoViewIfNeeded();
-  await change.click();
-  const dialog = page.getByRole("dialog", { name: "Change resolution" });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Quality" }).click();
-  await page.getByRole("option", { name: "720p" }).click();
-  await dialog.getByRole("button", { name: "Replace file" }).click();
-  await expect(page.getByText(/Download started/)).toBeVisible();
-  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Download" });
+  await panel.getByRole("button", { name: /^Library/ }).click();
+  await expect(
+    panel.getByRole("button", { name: "Already in your library" })
+  ).toBeDisabled();
+  await panel.getByRole("button", { name: /^720p/ }).click();
+  const replace = panel.getByRole("button", { name: /^Replace with 720p/ });
+  await replace.click();
+
+  // Turned down, nothing is sent and the panel is still there.
+  const ask = page.getByRole("dialog", { name: "Replace it with 720p?" });
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(body).toBeNull();
+  await replace.click();
+  await ask.getByRole("button", { name: "Replace" }).click();
+  await expect(page.getByText(/switches over when it is ready/)).toBeVisible();
+  await expect(panel).toHaveCount(0);
   expect(body).toMatchObject({ quality_preset: "720p" });
 });
 

@@ -4,6 +4,7 @@ import {
   finishedQualityLabel,
   maxPresetLabel,
   mergePinnedPreset,
+  presetForHeight,
   presetOptionLabel,
   resolveQualityPreset,
 } from "./presets";
@@ -22,6 +23,14 @@ describe("presets", () => {
       "audio-128",
     ]);
     expect(mergePinnedPreset(["720p"], "best")).toEqual(["720p"]);
+  });
+
+  it("names a height by its nearest tier", () => {
+    // A wide picture is lower than its tier: YouTube's 1080p of a 2:1 film.
+    expect(presetForHeight(960)).toBe("1080p");
+    expect(presetForHeight(1080)).toBe("1080p");
+    expect(presetForHeight(800)).toBe("720p");
+    expect(presetForHeight(360)).toBe("480p");
   });
 
   it("labels audio bitrates", () => {

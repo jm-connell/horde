@@ -72,7 +72,7 @@ A video the user deletes with its file is moved here (a rename on the same files
 downloads/_device/{job_id}/
 ```
 
-Temporary output for **Download to this device** jobs. Not indexed into the library; removed when the job card is dismissed (or by startup GC for orphaned dirs).
+Temporary output for downloads to **This phone / tablet / computer**. Not indexed into the library; removed when the job card is dismissed (or by startup GC for orphaned dirs).
 
 ### Sidecars and temps
 

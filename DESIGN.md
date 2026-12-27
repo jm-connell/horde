@@ -111,6 +111,7 @@ between users is the structure: which role each element uses, the type scale in
 motion.
 
 **Key Characteristics:**
+
 - Dark, layered "ink" surfaces with a single accent per theme.
 - Thumbnails and the player carry the color; chrome stays neutral.
 - Small, dense type (mostly 12–14px) with clear weight steps.
@@ -125,6 +126,7 @@ triples on `:root` / `[data-theme]` in `frontend/src/index.css`, and Tailwind
 reads them through `@theme inline` (`bg-ink-900`, `text-accent`, `text-muted`).
 
 ### Primary
+
 - **Screening Cyan** (#22d3ee, `accent`): the active nav item, selected
   states, primary buttons, progress fills, focus rings, live and "new"
   markers.
@@ -138,6 +140,7 @@ reads them through `@theme inline` (`bg-ink-900`, `text-accent`, `text-muted`).
 - **Deep Cyan** (#0891b2, `accent-deep`): pressed or low-emphasis accent.
 
 ### Neutral
+
 - **Projection Black** (#08090c, `ink-950`): page background and header. Also
   the phone status bar color.
 - **Seat Row** (#0d0f14, `ink-900`): panels, cards, menus.
@@ -160,6 +163,7 @@ reads them through `@theme inline` (`bg-ink-900`, `text-accent`, `text-muted`).
   for the clip being picked, so it never reads as the accent playback progress.
 
 ### Named Rules
+
 **The Theme Role Rule.** Use the role tokens (`ink-*`, `accent*`, `text-muted`,
 `danger`, `warning`, `success`),
 never raw hex or Tailwind palette colors for surfaces and accents. A color that
@@ -183,6 +187,7 @@ font size setting), so size in `rem` and let layouts tolerate wider glyphs.
 than by big type.
 
 ### Hierarchy
+
 - **Page title** (600, 1.25rem; 1.5rem bold on a few top-level pages):
   one per page, `text-gray-100`.
 - **Section label** (600, 0.75rem, uppercase, wide tracking, `text-gray-400`):
@@ -193,6 +198,7 @@ than by big type.
   duration badges (tabular numbers).
 
 ### Named Rules
+
 **The Small Type Rule.** Body copy is 14px and metadata 12px; anything smaller
 (10–11px) is reserved for badges over thumbnails. Text fields stay at 16px or
 more on touch screens so iOS does not zoom.
@@ -290,10 +296,13 @@ and the gesture marks. Content in the page flow is never glass. The glass is
 a layer behind the host's contents (`<LiquidGlass />` inside a `.ui-glass-host`,
 which gives up its own fill, ring and blur), so menus hanging out of a glass
 bar keep their own blur. It has an `ink-900/70` body under a faint white top
-sheen, a lit 1px rim (inset white highlights, brightest along the top) and a
+sheen (at most 40px of it, so a tall panel does not turn grey), a lit 1px rim (inset white highlights, brightest along the top) and a
 soft drop shadow, frosted with a 14px blur; the legible kind for text is
-`ink-900/85` with a 20px blur. Over a white or black page, gray-300 text keeps
-4.5:1 on the legible kind and icons 3:1 on the clear one, in every built-in
+`ink-900/85` with a 20px blur. A panel whose text all sits on `ink-800/50`
+cards or buttons (`cards`: the Download panel) is `ink-900/65` with a 16px
+blur, and the dim behind a phone sheet drops from 40% to 20% black: glass over
+a darkened page has nothing to show. Over a white or black page, gray-300 text keeps
+4.5:1 on the legible kind and on those cards, and icons 3:1 on the clear one, in every built-in
 theme but Nord (`liquidGlass.test.ts`). In Chromium the rim also bends what is behind
 it like the edge of a lens: an SVG displacement map drawn for the layer's
 size and corner radius (`liquidGlass.ts`) is its `backdrop-filter`, with a
@@ -308,6 +317,7 @@ menus fade their contents, glass and all (`.ui-glass-fade`), while a menu's
 collapse opens by its height alone (`.ui-glass-collapse`).
 
 ### Named Rules
+
 **The Flat-At-Rest Rule.** Surfaces in the page flow carry no shadow at rest.
 Shadow means "floating above the page" or "responding to you".
 
@@ -609,7 +619,25 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   the empty track while there is no percentage yet. Under reduced motion it is
   not shown. `DownloadBar` draws it on the Download and Offline pages.
 
+- **Download button and panel** (`components/download/`). One button on every
+  watch page, the same for a streamed and a library video; what each place can
+  do comes from `useStreamPlaces` / `useLibraryPlaces`. The panel (`DropSheet`)
+  is a sheet from the bottom on a phone, over a dim that starts below the
+  player, and a window that unfolds down from the button on wider screens:
+  neither ever covers the video. In it: two place cards (`PlaceChoice`, also
+  the Download page's destination), quality chips with sizes, one main button.
+  The button gives a small bump (scale 1.06, 200ms) as it opens the panel and
+  none as it closes. Closed with a download under way, the panel shrinks into
+  the button's icon, which is then a progress ring around the arrow, and at the
+  end a check; otherwise it leaves the way it came. It moves by transform and
+  height only, never opacity, so its blur or glass holds all the way.
+- **Places.** Name where a video is kept the same everywhere: **Library**
+  ("On your server") and **This phone**, **This tablet** or **This computer**
+  (`deviceName`; "Offline · In-app" over HTTPS, "Saves a video file" over plain
+  HTTP). "Save as a video file" is the plain file.
+
 ### Motion
+
 One curve, `ease-fluid` (`cubic-bezier(0.22, 1, 0.36, 1)`, a strong ease-out),
 for anything entering, expanding or moving. Durations: press 80ms, hover and
 small toggles 150–200ms, menus 150ms, panels and collapses 200–300ms, nothing in
@@ -663,6 +691,7 @@ roll.
 ## Do's and Don'ts
 
 **Do**
+
 - Use role tokens and check new UI on at least the default, light and OLED
   themes.
 - Keep the accent for state and the one primary action on a view.
@@ -673,6 +702,7 @@ roll.
   item), even when the result lands somewhere else.
 
 **Don't**
+
 - Hard-code hex colors, Tailwind palette grays for surfaces, or a second accent.
 - Add shadows to in-flow surfaces, gradient text, or decorative glow (the
   theater player's ambient light is the picture's own light, not decoration).

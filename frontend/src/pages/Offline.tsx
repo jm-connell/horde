@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { listThumbnailUrl } from "../api";
+import {
+  deviceDownloadFileUrl,
+  downloadFileUrl,
+  listThumbnailUrl,
+  triggerBrowserDownload,
+} from "../api";
 import DownloadBar from "../components/DownloadBar";
+import { SaveFileIcon } from "../components/downloadIcons";
 import {
   CloseIcon,
   PauseIcon,
@@ -11,6 +17,7 @@ import {
 import PrivateDownloadsNotice from "../components/PrivateDownloadsNotice";
 import { useAuth } from "../context/AuthContext";
 import { useConfirm } from "../context/ConfirmContext";
+import { useDownloads } from "../context/DownloadContext";
 import { deviceAccounts, type AccountRegistry } from "../offline/accounts";
 import { connectivity } from "../offline/connectivity";
 import type { OfflineItem } from "../offline/db";
@@ -197,12 +204,15 @@ function DownloadedCard({
   item,
   positionSec,
   savedByLabel,
+  fileUrl,
   onRemove,
 }: {
   item: OfflineItem;
   /** The signed-in account's place in it, on this device. */
   positionSec: number;
   savedByLabel: string | null;
+  /** Where the server has it as a plain file; null when it cannot be had. */
+  fileUrl: string | null;
   onRemove: (item: OfflineItem) => void;
 }) {
   const v = item.video;
@@ -232,7 +242,9 @@ function DownloadedCard({
           {v.title}
         </p>
         {/* The size sits beside the Remove button, to pick what to clear out. */}
-        <div className="flex items-end gap-2 pr-8 text-xs text-muted">
+        <div
+          className={`flex items-end gap-2 text-xs text-muted ${fileUrl ? "pr-15" : "pr-8"}`}
+        >
           <div className="min-w-0 flex-1">
             {v.channel ? <p className="truncate">{v.channel}</p> : null}
             {savedByLabel ? <p className="truncate">{savedByLabel}</p> : null}
@@ -242,6 +254,17 @@ function DownloadedCard({
           </span>
         </div>
       </Link>
+      {fileUrl && (
+        <button
+          type="button"
+          aria-label={`Save ${v.title} as a video file`}
+          title="Save as a video file"
+          onClick={() => triggerBrowserDownload(fileUrl)}
+          className="absolute right-7 -bottom-1.5 rounded-lg p-1.5 text-muted hover:text-accent"
+        >
+          <SaveFileIcon />
+        </button>
+      )}
       <button
         type="button"
         aria-label={`Remove ${v.title} from this device`}
@@ -277,6 +300,14 @@ export default function OfflinePage({
   const accounts = useDeviceAccounts();
   const viewer = useAuth().user?.id;
   const remove = useRemove();
+  const { jobs } = useDownloads();
+  /** The server's file of a saved video: the library's, or its download's. */
+  const fileUrl = (item: OfflineItem): string | null => {
+    if (conn.status === "offline") return null;
+    if (item.videoId > 0) return downloadFileUrl(item.videoId);
+    const job = jobs.find((j) => j.id === -item.videoId);
+    return job?.status === "completed" ? deviceDownloadFileUrl(job.id) : null;
+  };
   const [quota, setQuota] = useState<{ usage?: number; quota?: number } | null>(
     null
   );
@@ -426,6 +457,7 @@ export default function OfflinePage({
                 item={item}
                 positionSec={positions.get(item.videoId) ?? 0}
                 savedByLabel={savedBy(item, viewer, accounts)}
+                fileUrl={fileUrl(item)}
                 onRemove={remove}
               />
             ))}

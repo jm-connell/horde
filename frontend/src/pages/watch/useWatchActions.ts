@@ -15,6 +15,7 @@ import { useConfirm } from "../../context/ConfirmContext";
 import { useDownloads } from "../../context/DownloadContext";
 import { usePlaybackActions } from "../../context/PlaybackContext";
 import { useToast } from "../../context/ToastContext";
+import { presetForHeight } from "../../presets";
 import { useSettings } from "../../hooks/useSettings";
 import type { Video } from "../../types";
 import type { WatchSource } from "./useWatchVideo";
@@ -43,8 +44,6 @@ export function useWatchActions({
   const afterDelete = useAfterDelete();
   const [editing, setEditing] = useState(false);
   const [editFocus, setEditFocus] = useState<"notes" | undefined>(undefined);
-  const [redownloadOpen, setRedownloadOpen] = useState(false);
-  const [redownloadPreset, setRedownloadPreset] = useState("1080p");
   const redownloadPending = useRef(false);
 
   useEffect(() => {
@@ -97,7 +96,6 @@ export function useWatchActions({
       preset: string;
       normalize: boolean;
       message: string;
-      closeDialog: boolean;
     }) =>
       api.redownloadVideo(
         v.id,
@@ -108,10 +106,10 @@ export function useWatchActions({
     onMutate: () => {
       redownloadPending.current = true;
     },
-    onSuccess: (_video, v) => {
+    onSuccess: async (_video, v) => {
       showToast(v.message);
-      refreshJobs();
-      if (v.closeDialog) setRedownloadOpen(false);
+      // Still pending until the job is listed, so it cannot be queued twice.
+      await refreshJobs();
     },
     onError: (err) => {
       redownloadPending.current = false;
@@ -135,28 +133,23 @@ export function useWatchActions({
     onError: (err) => showError(deleteErrorMessage(err)),
   });
 
-  const onRedownload = () => {
+  /** Replace the file with one at another quality; settles once it is queued. */
+  const onRedownload = async (preset: string) => {
     if (!video) return;
-    redownloadMutation.mutate({
-      id: video.id,
-      preset: redownloadPreset,
-      normalize: settings.normalizeVolumeOnDownload,
-      message: "Download started — check the Download page for progress.",
-      closeDialog: true,
-    });
+    await redownloadMutation
+      .mutateAsync({
+        id: video.id,
+        preset,
+        normalize: settings.normalizeVolumeOnDownload,
+        message: "Downloading — the video switches over when it is ready",
+      })
+      .catch(() => undefined); // onError has said so
   };
 
-  /** The preset at or under the video's old height, from those offered. */
+  /** The preset of the video's height, from those offered. */
   const presetForCurrentHeight = (v: Video): string => {
     const h = v.height_px;
-    let preset = "best";
-    if (h && h > 0) {
-      if (h >= 2160) preset = "2160p";
-      else if (h >= 1440) preset = "1440p";
-      else if (h >= 1080) preset = "1080p";
-      else if (h >= 720) preset = "720p";
-      else if (h >= 480) preset = "480p";
-    }
+    let preset = h && h > 0 ? presetForHeight(h) : "best";
     if (!presets.includes(preset)) {
       preset = presets.includes("1080p") ? "1080p" : (presets[0] ?? "best");
     }
@@ -171,7 +164,6 @@ export function useWatchActions({
       preset: presetForCurrentHeight(video),
       normalize: settings.normalizeVolumeOnDownload,
       message: "Downloading it again — check the Download page for progress.",
-      closeDialog: false,
     });
   };
 
@@ -183,7 +175,6 @@ export function useWatchActions({
       normalize: true,
       message:
         "Normalizing via redownload — check the Download page for progress.",
-      closeDialog: false,
     });
   };
 
@@ -208,11 +199,8 @@ export function useWatchActions({
     setEditing,
     editFocus,
     setEditFocus,
-    redownloadOpen,
-    setRedownloadOpen,
-    redownloadPreset,
-    setRedownloadPreset,
     presets,
+    currentPreset: video ? presetForCurrentHeight(video) : "best",
     redownloading,
     onRedownload,
     onDownloadAgain,

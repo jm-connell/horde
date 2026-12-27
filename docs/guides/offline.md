@@ -54,10 +54,9 @@ the old service worker has no update prompt.
 
 | Where | How |
 |-------|-----|
-| Watch page (phone) | The **Download** button next to *Add to playlist* |
-| Watch page (desktop) | **•••** → **Download for offline** |
-| Library select mode | Select videos → **Download** |
-| Download page | Destination **Save to this device** — Horde fetches the URL with yt-dlp, then the app saves it offline (not added to the library) |
+| Watch page | **Download** → **This phone** (or **This tablet**, **This computer**), for a library video or a streamed one |
+| Library select mode | Select videos → **Save to this phone** |
+| Download page | Destination **This phone** — Horde fetches the URL with yt-dlp, then the app saves it offline (not added to the library) |
 
 Horde saves the file this device can actually play: the original when the device decodes it smoothly, otherwise the ≤1080p H.264 copy. If neither exists yet (an AV1 video on a device without AV1 decode), Horde starts creating the copy and asks you to save it again once it finishes. See [Playback compatibility](downloads.md#compatibility-codecs).
 
@@ -71,9 +70,11 @@ you have downloads; on phones also the download icon in the header): progress,
 pause / resume, retry, remove, and how much storage is used, in all and by
 each saved video.
 
-The old behaviour — saving the raw file to the device's Downloads folder — is
-still available as **•••** → **Save file to device**, **Save files** in
-library select mode, and **Save file** on device download job cards.
+To save the raw file to the device's Downloads folder instead, use **•••** →
+**Save as a video file** on a library video, the file icon beside a saved video
+on the **Offline** page, **Save as video files** in library select mode, or
+**Save file** on device download job cards. Over plain HTTP, where a browser
+has no storage for the app, **This phone** saves the file too.
 
 !!! note "Storage full"
     If the device runs out of space during a download, Horde removes the
@@ -268,5 +269,6 @@ internet, follow the [internet exposure checklist](../ops/internet-exposure.md).
 ### Check that it worked
 
 Open Horde at the https address. The amber "offline videos & the
-installable app are off" notice on Home should be gone, and a video's
-**Download** button should start a download instead of explaining HTTPS.
+installable app are off" notice on Home should be gone, and under a video's
+**Download** button this device should read *Offline · In-app*, not *Saves a
+video file*.

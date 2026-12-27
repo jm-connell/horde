@@ -76,7 +76,8 @@ interface DownloadContextValue {
   dismissFinishedJobs: () => Promise<void>;
   pauseQueue: () => Promise<void>;
   resumeQueue: () => Promise<void>;
-  refreshJobs: () => void;
+  /** Settles once the list is read. */
+  refreshJobs: () => Promise<void>;
   onJobCompleted: (
     cb: (videoId: number | null, event?: ProgressEvent) => void
   ) => () => void;
@@ -253,12 +254,14 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
   );
 
   /** Read the job list again unless a read is already in flight. */
-  const refreshJobs = useCallback(() => {
-    void queryClient.refetchQueries(
-      { queryKey: queryKeys.downloads.jobs, exact: true },
-      { cancelRefetch: false }
-    );
-  }, [queryClient]);
+  const refreshJobs = useCallback(
+    () =>
+      queryClient.refetchQueries(
+        { queryKey: queryKeys.downloads.jobs, exact: true },
+        { cancelRefetch: false }
+      ),
+    [queryClient]
+  );
 
   const syncQueue = useCallback(() => {
     void queryClient.invalidateQueries({
