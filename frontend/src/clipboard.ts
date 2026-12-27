@@ -63,7 +63,7 @@ export function isYoutubeShortsUrl(url: string): boolean {
   return /\/shorts\//i.test(url);
 }
 
-/** Playlist page with no watch video id — skip these inside a bulk list. */
+/** Playlist or channel page with no watch video id — skip these inside a bulk list. */
 export function isYoutubePlaylistOnlyUrl(url: string): boolean {
   try {
     const parsed = new URL(url.trim());
@@ -80,6 +80,18 @@ export function isYoutubePlaylistOnlyUrl(url: string): boolean {
     }
     const normalized = path.replace(/\/+$/, "") || "/";
     if (normalized === "/playlist" || normalized.startsWith("/playlist/")) {
+      return true;
+    }
+    // Channel pages (@handle, /channel/UC…, /c/…, /user/…) are collections
+    // too: they must go through the playlist import, one job per video (#277).
+    const segments = path.split("/").filter(Boolean);
+    const first = segments[0];
+    if (first && first.startsWith("@") && first.length > 1) return true;
+    if (
+      first &&
+      ["channel", "c", "user"].includes(first) &&
+      segments.length > 1
+    ) {
       return true;
     }
     return parsed.searchParams.has("list");

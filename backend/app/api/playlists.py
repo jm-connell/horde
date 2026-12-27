@@ -629,7 +629,7 @@ def _add_streamed(
     """Add a video that is not in the library, to be streamed."""
     if is_playlist_only_url(raw_url):
         raise CodedHTTPException(
-            400, "Add a single video, not a playlist", "not_a_video"
+            400, "Add a single video, not a playlist or channel", "not_a_video"
         )
     url = clean_url(raw_url, keep_playlist=False) or raw_url
     validate_public_url(url)

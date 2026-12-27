@@ -10,7 +10,7 @@ from app.services.downloads.queue import DownloadQueue
 
 def _add_job(session: Session, **fields) -> DownloadJob:
     job = DownloadJob(
-        url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        url=fields.pop("url", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
         quality_preset="best",
         **{"status": JobStatus.queued, **fields},
     )
@@ -99,3 +99,26 @@ def test_next_job_id_skips_paused_fifo(init_db, monkeypatch):
         newer_id = newer.id
 
     assert q._next_job_id() == newer_id
+
+
+def test_run_job_refuses_channel_url_without_invoking_runner(init_db, monkeypatch):
+    # #277 backstop: a collection URL that reached the queue (pre-fix row,
+    # another enqueue path) must fail fast instead of the runner
+    # enumerating the channel and stalling on the first gated entry.
+    import threading
+
+    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
+    calls: list[int] = []
+    q = DownloadQueue()
+    q.runner = lambda job_id, cancel, queue: calls.append(job_id)
+    with Session(init_db["engine"]) as session:
+        job = _add_job(session, url="https://www.youtube.com/@SomeChannel/videos")
+        job_id = job.id
+
+    q._run_job(job_id, threading.Event())
+
+    assert calls == []
+    with Session(init_db["engine"]) as session:
+        job = session.get(DownloadJob, job_id)
+        assert job.status == JobStatus.error
+        assert "channel" in (job.error or "").lower()

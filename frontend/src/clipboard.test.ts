@@ -64,6 +64,13 @@ describe("isYoutubePlaylistOnlyUrl", () => {
     "https://music.youtube.com/playlist?list=PLtest",
     "https://www.youtube.com/playlist/",
     "https://www.youtube.com/@SomeChannel?list=PLtest",
+    "https://www.youtube.com/@SomeChannel",
+    "https://www.youtube.com/@SomeChannel/videos",
+    "https://www.youtube.com/@SomeChannel/shorts",
+    "https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ",
+    "https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ/videos",
+    "https://www.youtube.com/c/SomeChannel",
+    "https://www.youtube.com/user/SomeChannel",
   ])("takes %s for a playlist", (url) => {
     expect(isYoutubePlaylistOnlyUrl(url)).toBe(true);
   });
@@ -72,9 +79,8 @@ describe("isYoutubePlaylistOnlyUrl", () => {
     expect(isYoutubePlaylistOnlyUrl("https://vimeo.com/playlist?list=1")).toBe(
       false
     );
-    expect(
-      isYoutubePlaylistOnlyUrl("https://www.youtube.com/@SomeChannel")
-    ).toBe(false);
+    expect(isYoutubePlaylistOnlyUrl("https://www.youtube.com/@")).toBe(false);
+    expect(isYoutubePlaylistOnlyUrl("https://www.youtube.com/")).toBe(false);
     expect(isYoutubePlaylistOnlyUrl("playlist?list=PLtest")).toBe(false);
   });
 });

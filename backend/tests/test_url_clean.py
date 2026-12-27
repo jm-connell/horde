@@ -54,6 +54,36 @@ def test_playlist_only_url():
     assert is_playlist_only_url("https://youtu.be/dQw4w9WgXcQ") is False
 
 
+def test_channel_pages_are_collection_only_not_a_video():
+    # #277: a channel URL must never become one queue job (the runner would
+    # enumerate the whole channel, then stall on the first gated entry).
+    # It has to go through the playlist import, which splits per entry.
+    for url in (
+        "https://www.youtube.com/@SomeChannel",
+        "https://www.youtube.com/@SomeChannel/videos",
+        "https://www.youtube.com/@SomeChannel/shorts",
+        "https://www.youtube.com/@SomeChannel/streams",
+        "https://www.youtube.com/@SomeChannel/videos/",
+        "https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ",
+        "https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ/videos",
+        "https://www.youtube.com/c/SomeChannel",
+        "https://www.youtube.com/user/SomeChannel",
+        "https://music.youtube.com/@SomeChannel/videos",
+    ):
+        assert is_playlist_only_url(url) is True, url
+
+
+def test_channel_lookalikes_with_a_video_id_stay_single_videos():
+    assert (
+        is_playlist_only_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLtest")
+        is False
+    )
+    assert is_playlist_only_url("https://www.youtube.com/shorts/dQw4w9WgXcQ") is False
+    assert is_playlist_only_url("https://www.youtube.com/embed/dQw4w9WgXcQ") is False
+    assert is_playlist_only_url("https://example.com/@SomeChannel/videos") is False
+    assert is_playlist_only_url("https://www.youtube.com/@") is False
+
+
 def test_youtube_video_id():
     assert youtube_video_id("https://youtu.be/dQw4w9WgXcQ") == "dQw4w9WgXcQ"
     assert youtube_video_id("https://vimeo.com/123") is None
