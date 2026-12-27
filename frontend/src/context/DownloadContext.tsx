@@ -469,28 +469,31 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     }) => {
       const total: DownloadBulkResult = { jobs: [], skipped: 0, skips: [] };
       for (let i = 0; i < v.urls.length; i += BULK_LIMIT) {
-        const part = await api.bulkCreateDownloads(
-          v.urls.slice(i, i + BULK_LIMIT),
-          v.preset,
-          {
+        const part = await api
+          .bulkCreateDownloads(v.urls.slice(i, i + BULK_LIMIT), v.preset, {
             destination: v.destination ?? "library",
             normalize_volume: settings.normalizeVolumeOnDownload,
             video_codec: settings.downloadVideoCodec,
-          }
-        );
+          })
+          .catch((err: unknown) => {
+            const queued = total.jobs.length;
+            if (queued === 0) throw err;
+            throw new Error(
+              `Queued ${queued} video${queued === 1 ? "" : "s"}, then stopped: ${describeError(err)}`
+            );
+          });
+        // Shown batch by batch: a later one may fail.
+        setJobs((prev) => {
+          const ids = new Set(part.jobs.map((j) => j.id));
+          return [...part.jobs, ...prev.filter((j) => !ids.has(j.id))];
+        });
         total.jobs.push(...part.jobs);
         total.skipped += part.skipped;
         total.skips.push(...part.skips);
       }
       return total;
     },
-    onSuccess: (result) => {
-      setJobs((prev) => {
-        const ids = new Set(result.jobs.map((j) => j.id));
-        return [...result.jobs, ...prev.filter((j) => !ids.has(j.id))];
-      });
-      syncQueue();
-    },
+    onSettled: () => syncQueue(),
   });
 
   const { mutateAsync: retryAsync } = useMutation({

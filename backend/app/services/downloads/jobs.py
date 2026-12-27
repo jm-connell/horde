@@ -61,11 +61,14 @@ def find_active_job_for_identity(
     """
     yt_id = youtube_video_id(url)
     cleaned = clean_url(url, keep_playlist=False) or url
-    jobs = session.exec(
-        select(DownloadJob)
-        .where(col(DownloadJob.status).in_(list(ACTIVE_JOB_STATUSES)))
-        .order_by(col(DownloadJob.id).asc())
-    ).all()
+    query = select(DownloadJob).where(
+        col(DownloadJob.status).in_(list(ACTIVE_JOB_STATUSES))
+    )
+    if yt_id:
+        # Only rows that can match: a channel import checks thousands of links
+        # against the thousands of jobs it has just queued.
+        query = query.where(col(DownloadJob.url).contains(yt_id, autoescape=True))
+    jobs = session.exec(query.order_by(col(DownloadJob.id).asc())).all()
     hidden = device_access.hidden_job_ids(session, user, jobs) if user else set()
     for job in jobs:
         if job.id in hidden or (destination and job.destination != destination):
