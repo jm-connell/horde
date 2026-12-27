@@ -236,6 +236,13 @@ def test_a_member_cancels_only_their_own_waiting_downloads(
             _add_job(session, origin="channel_autodownload").id,
             _add_job(session).id,
         }
+        # Queued by somebody else, then also wanted by an import of the member's.
+        adopted = [
+            _add_job(session, playlist_id=mine.id).id,
+            _add_job(session, playlist_id=mine.id, origin="channel_autodownload").id,
+        ]
+        others.update(adopted)
+        session.add(DownloadRequester(job_id=adopted[0], user_id=admin_user.id))
         session.add(DownloadRequester(job_id=asked, user_id=member_user.id))
         session.commit()
     answer = member_client.post("/api/downloads/cancel-waiting")

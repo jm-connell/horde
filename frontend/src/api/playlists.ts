@@ -170,12 +170,12 @@ export const playlistsApi = {
     url: string,
     stale: () => boolean = () => false
   ): Promise<PlaylistPreviewData> {
-    for (;;) {
-      const data = await request<PlaylistPreviewData>(
-        `/api/playlists/preview?url=${encodeURIComponent(url)}`
-      );
-      if (!data.reading || stale()) return data;
+    const path = `/api/playlists/preview?url=${encodeURIComponent(url)}`;
+    let data = await request<PlaylistPreviewData>(`${path}&refresh=true`);
+    while (data.reading && !stale()) {
+      data = await request<PlaylistPreviewData>(path);
     }
+    return data;
   },
 
   estimatePlaylistSizes(

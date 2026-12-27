@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 
 import pytest
@@ -298,8 +299,6 @@ def test_replace_target_deleted_during_download_imports_as_new(
 def test_concurrent_completions_get_distinct_ordered_positions(
     init_db, playlist, add_video, queued_only
 ):
-    import threading
-
     run_playlist_entries(playlist, [_url(i) for i in range(1, 7)], "best")
     with Session(init_db["engine"]) as s:
         job_ids = [
@@ -527,14 +526,12 @@ def test_a_subscription_sync_queues_videos_with_their_titles(
 
 
 def test_a_long_list_is_read_once_in_the_background(client, app, monkeypatch):
-    import threading
-
     from app.services import ytdlp_extract
 
     reads: list[str] = []
     ready = threading.Event()
 
-    def slow(url):
+    def slow(url, **_kw):
         reads.append(url)
         assert ready.wait(30)
         return {"title": "Chan", "entries": [{"url": _url(1), "title": "One"}]}
@@ -556,23 +553,154 @@ def test_a_long_list_is_read_once_in_the_background(client, app, monkeypatch):
     assert reads == [CHANNEL]
 
 
-def test_a_list_that_cannot_be_read_says_so_and_is_tried_again(client, monkeypatch):
+@pytest.fixture
+def listings(monkeypatch):
+    """PlaylistListings over answers a test hands out, with its clock."""
+    from app.services import playlist_listings, ytdlp_extract
+
+    class Clock:
+        now = 1000.0
+        answers: list = []
+
+        def read(self, url, **kw):
+            answer = self.answers.pop(0)
+            if callable(answer):
+                answer = answer(**kw)
+            if isinstance(answer, Exception):
+                raise answer
+            return {"title": answer, "entries": []}
+
+    clock = Clock()
+    clock.answers = []
+    monkeypatch.setattr(ytdlp_extract, "extract_playlist_entries", clock.read)
+    monkeypatch.setattr(playlist_listings.time, "monotonic", lambda: clock.now)
+    return playlist_listings.PlaylistListings(), clock
+
+
+def _join_listings() -> None:
+    for thread in threading.enumerate():
+        if thread.name == "playlist-listing":
+            thread.join(30)
+
+
+def test_a_link_pasted_again_later_is_read_again(listings):
+    lists, clock = listings
+    clock.answers = ["old", "new"]
+    assert lists.read(CHANNEL, 5, refresh=True)["title"] == "old"
+    clock.now += 30  # a moment later the list is as good as new
+    assert lists.read(CHANNEL, 5, refresh=True)["title"] == "old"
+    clock.now += 60
+    assert lists.read(CHANNEL, 5)["title"] == "old"  # the import: what was shown
+    assert lists.read(CHANNEL, 5, refresh=True)["title"] == "new"
+
+
+def test_an_error_nobody_saw_is_not_shown_for_the_next_paste(listings):
+    lists, clock = listings
+    gone = threading.Event()
+
+    def fail_later(**_kw):
+        gone.wait(30)
+        return RuntimeError("no such channel")
+
+    clock.answers = [fail_later, "fine", RuntimeError("again")]
+    assert lists.read(CHANNEL, 0) is None
+    gone.set()  # the page was closed before the answer
+    _join_listings()
+    assert lists.read(CHANNEL, 5, refresh=True)["title"] == "fine"
+    with pytest.raises(RuntimeError, match="again"):
+        lists.read(f"{CHANNEL}2", 5)
+
+
+def test_a_read_nobody_waits_for_any_more_ends(listings):
+    lists, clock = listings
+    seen: list[bool] = []
+    asked = threading.Event()
+
+    def long_read(wanted):
+        asked.wait(30)
+        seen.append(wanted())
+        clock.now += 300  # the page was closed
+        seen.append(wanted())
+        return "never used"
+
+    clock.answers = [long_read]
+    assert lists.read(CHANNEL, 0) is None
+    asked.set()
+    _join_listings()
+    assert seen == [True, False]
+
+
+def test_the_listing_of_a_channel_can_be_ended_between_pages(monkeypatch):
+    import yt_dlp
+    from yt_dlp.utils import DownloadCancelled
+
     from app.services import ytdlp_extract
 
-    answers = [RuntimeError("no such channel"), {"title": "Chan", "entries": []}]
+    pages: list[int] = []
 
-    def flaky(_url):
-        answer = answers.pop(0)
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
+    class Pager:
+        def __init__(self, opts):
+            self.logger = opts["logger"]
 
-    monkeypatch.setattr(ytdlp_extract, "extract_playlist_entries", flaky)
-    failed = client.get("/api/playlists/preview", params={"url": CHANNEL})
-    assert failed.status_code == 400
-    assert "no such channel" in failed.json()["detail"]
-    again = client.get("/api/playlists/preview", params={"url": CHANNEL})
-    assert again.status_code == 200
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc):
+            return None
+
+        def extract_info(self, _url, download):
+            for page in range(5):
+                self.logger.debug(f"page {page}: Downloading API JSON")
+                pages.append(page)
+            return {"entries": []}
+
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", Pager)
+    with pytest.raises(DownloadCancelled):
+        ytdlp_extract.extract_playlist_entries(CHANNEL, wanted=lambda: len(pages) < 2)
+    assert pages == [0, 1]
+
+
+def test_cancelling_during_a_subscriptions_listing_keeps_it_out(
+    client, init_db, playlist, queued_only, monkeypatch
+):
+    from app.services import playlist_sync
+
+    def listed(_source):
+        assert client.post("/api/downloads/cancel-waiting").status_code == 200
+        return {"entries": [{"url": _url(n), "title": "x"} for n in (1, 2)]}
+
+    monkeypatch.setattr(playlist_sync, "extract_playlist_entries", listed)
+    with Session(init_db["engine"]) as s:
+        pl = s.get(Playlist, playlist)
+        pl.subscribed, pl.source_url = True, CHANNEL
+        s.add(pl)
+        s.commit()
+    playlist_sync.sync_subscribed_playlist(playlist)
+    assert _titles(init_db) == {}
+
+
+def test_cancelling_ends_a_bulk_request_that_is_filling_the_queue(
+    client, init_db, queued_only, monkeypatch
+):
+    real = jobs.library_video_for_url
+
+    def cancel_at_the_third(session, url):
+        if url == _url(3):
+            jobs.job_mutate_lock.release()
+            try:
+                client.post("/api/downloads/cancel-waiting")
+            finally:
+                jobs.job_mutate_lock.acquire()
+        return real(session, url)
+
+    monkeypatch.setattr(jobs, "library_video_for_url", cancel_at_the_third)
+    answer = client.post(
+        "/api/downloads/bulk", json={"urls": [_url(n) for n in range(1, 6)]}
+    )
+    assert answer.status_code == 200
+    assert answer.json()["cancelled"] is True
+    assert [j["url"] for j in answer.json()["jobs"]] == [_url(3)]
+    assert list(_titles(init_db)) == [_url(3)]
 
 
 def test_cancelling_the_queue_stops_an_import_that_is_filling_it(

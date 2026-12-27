@@ -11,6 +11,7 @@ from ...models import (
     DownloadDestination,
     DownloadJob,
     DownloadRequester,
+    JobOrigin,
     JobStatus,
     Playlist,
     Video,
@@ -181,27 +182,31 @@ def cancel_waiting(session: Session, user: AuthUser) -> int:
         waiting = session.exec(
             select(DownloadJob).where(DownloadJob.status == JobStatus.queued)
         ).all()
-        if user.is_admin:
-            download_queue.stop_imports(None)
-        else:
+        download_queue.stop_filling(None if user.is_admin else user.id)
+        if not user.is_admin:
             playlists = set(
                 session.exec(
                     select(Playlist.id).where(Playlist.owner_user_id == user.id)
                 ).all()
             )
-            asked = set(
+            requested_by = dict(
                 session.exec(
-                    select(DownloadRequester.job_id).where(
-                        DownloadRequester.user_id == user.id
-                    )
+                    select(DownloadRequester.job_id, DownloadRequester.user_id)
                 ).all()
             )
-            download_queue.stop_imports({p for p in playlists if p is not None})
+            # An import also takes over jobs that were waiting already: those of
+            # somebody else, and automatic ones, are not the member's to remove.
             waiting = [
                 job
                 for job in waiting
-                if job.id in asked
-                or (job.playlist_id is not None and job.playlist_id in playlists)
+                if requested_by.get(require_id(job), user.id) == user.id
+                and (
+                    job.id in requested_by
+                    or (
+                        job.playlist_id in playlists
+                        and job.origin != JobOrigin.channel_autodownload.value
+                    )
+                )
             ]
         device_files = {
             require_id(job): job.device_file_path

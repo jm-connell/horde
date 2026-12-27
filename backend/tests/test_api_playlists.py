@@ -72,7 +72,7 @@ def test_import_subscribe_and_duplicate(client, monkeypatch):
     monkeypatch.setattr(
         ytdlp_extract,
         "extract_playlist_entries",
-        lambda url: {
+        lambda url, **_kw: {
             "title": "Build Log",
             "entries": [{"url": "https://www.youtube.com/watch?v=aaaaaaaaaa1"}],
         },

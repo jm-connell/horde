@@ -22,6 +22,7 @@ _sync_lock = threading.Lock()
 def sync_subscribed_playlist(playlist_id: int) -> None:
     """Rescan one subscribed playlist: attach existing ids, download missing ones."""
     from .downloads.playlist_import import run_playlist_entries
+    from .downloads.queue import download_queue
 
     with Session(get_engine()) as session:
         playlist = session.get(Playlist, playlist_id)
@@ -29,21 +30,25 @@ def sync_subscribed_playlist(playlist_id: int) -> None:
             return
         url = playlist.source_url
         quality = playlist.quality_preset or "best"
+        owner_id = playlist.owner_user_id
 
     try:
-        preview = extract_playlist_entries(url)
-        entries = [
-            str(e["url"])
-            for e in (preview.get("entries") or [])
-            if isinstance(e, dict) and e.get("url")
-        ]
-        run_playlist_entries(
-            playlist_id,
-            entries,
-            quality,
-            {e["url"]: e.get("title") for e in preview.get("entries") or []},
-            origin=JobOrigin.playlist_sync.value,
-        )
+        # From before the list is read, which can take minutes for a channel.
+        with download_queue.filling(owner_id) as stop:
+            preview = extract_playlist_entries(url)
+            listed = [
+                e
+                for e in (preview.get("entries") or [])
+                if isinstance(e, dict) and e.get("url")
+            ]
+            run_playlist_entries(
+                playlist_id,
+                [str(e["url"]) for e in listed],
+                quality,
+                {str(e["url"]): e.get("title") for e in listed},
+                origin=JobOrigin.playlist_sync.value,
+                stop=stop,
+            )
         with Session(get_engine()) as session:
             playlist = session.get(Playlist, playlist_id)
             if playlist is None:

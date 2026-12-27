@@ -268,6 +268,14 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     );
   }, [queryClient]);
 
+  /** Like refreshJobs, but a read already under way is too old to count. */
+  const rereadJobs = useCallback(() => {
+    void queryClient.refetchQueries({
+      queryKey: queryKeys.downloads.jobs,
+      exact: true,
+    });
+  }, [queryClient]);
+
   const syncQueue = useCallback(() => {
     void queryClient.invalidateQueries({
       queryKey: queryKeys.downloads.queue,
@@ -325,7 +333,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       if (jobId == null) return;
 
       if (event.reason === "queue_cancelled") {
-        refreshJobs();
+        rereadJobs();
         syncQueue();
         return;
       }
@@ -410,6 +418,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       queryClient,
       refreshJob,
       refreshJobs,
+      rereadJobs,
       syncQueue,
       showToast,
       maybeSaveDeviceFile,
@@ -480,7 +489,12 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       preset: string;
       destination?: DownloadDestination;
     }) => {
-      const total: DownloadBulkResult = { jobs: [], skipped: 0, skips: [] };
+      const total: DownloadBulkResult = {
+        jobs: [],
+        skipped: 0,
+        skips: [],
+        cancelled: false,
+      };
       for (let i = 0; i < v.urls.length; i += BULK_LIMIT) {
         const part = await api
           .bulkCreateDownloads(v.urls.slice(i, i + BULK_LIMIT), v.preset, {
@@ -503,6 +517,8 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
         total.jobs.push(...part.jobs);
         total.skipped += part.skipped;
         total.skips.push(...part.skips);
+        total.cancelled = part.cancelled;
+        if (part.cancelled) break;
       }
       return total;
     },
@@ -663,7 +679,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     onError: (err) =>
       showError(`Could not cancel the downloads: ${describeError(err)}`),
     onSettled: () => {
-      refreshJobs();
+      rereadJobs();
       syncQueue();
     },
   });
@@ -685,7 +701,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       // Moves by other people are not pushed: read the order once this was the
       // last one waiting.
       if (queryClient.isMutating({ mutationKey: MOVE_JOB_KEY }) === 1) {
-        refreshJobs();
+        rereadJobs();
       }
     },
   });

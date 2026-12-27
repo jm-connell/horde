@@ -126,6 +126,7 @@ def run_playlist_entries(
     *,
     activity_handle: Any = None,
     origin: str = JobOrigin.manual.value,
+    stop: threading.Event | None = None,
 ) -> None:
     """Enqueue a playlist's entries; never blocks on a download.
 
@@ -136,17 +137,20 @@ def run_playlist_entries(
     ``attach_slot`` for how playlist order is kept. Items on the playlist that
     are not on the remote list stay after the remote entries. ``titles`` (by entry
     URL) name the jobs before their metadata is looked up. Cancelling all waiting
-    downloads ends the run.
+    downloads ends the run; ``stop`` is the caller's event for that, when it began
+    before the list was read.
     """
     total = len(entries)
     with Session(get_engine()) as session:
-        if session.get(Playlist, playlist_id) is None:
+        playlist = session.get(Playlist, playlist_id)
+        if playlist is None:
             logger.info("playlist %s no longer exists; import skipped", playlist_id)
             return
+        owner_id = playlist.owner_user_id
     placed: set[int] = set()
     job_ids: list[int] = []
-    stop = download_queue.begin_import(playlist_id)
-    try:
+    with download_queue.filling(owner_id) as own_stop:
+        stop = stop or own_stop
         for index, entry_url in enumerate(entries):
             kind, ref = enqueue_playlist_entry(
                 playlist_id,
@@ -170,8 +174,6 @@ def run_playlist_entries(
                     done=index + 1,
                     detail=f"{index + 1}/{total} queued",
                 )
-    finally:
-        download_queue.end_import(playlist_id, stop)
     if job_ids:
         # Jobs that already finished attached themselves in playlist order.
         with Session(get_engine()) as session:
