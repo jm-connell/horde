@@ -86,32 +86,19 @@ test("a small channel is downloaded without asking", async ({ page }) => {
   expect(imports).toEqual([]);
 });
 
-/** What a pasted link offers, by the first word or two of each option. */
-const option = (page: Page, name: RegExp) =>
-  page.getByRole("group", { name: /action$/ }).getByRole("button", { name });
-
-test("a playlist and a channel are not talked about in the same words", async ({
-  page,
-}) => {
+test("a playlist offers actions, a channel its videos", async ({ page }) => {
   await stubChannel(page, 3);
+  await recordSubscribe(page);
   await page.goto("/download");
   const field = page.getByPlaceholder(FIELD);
   await field.fill(PLAYLIST);
-  const playlist = page.getByRole("group", { name: "Playlist action" });
-  await expect(playlist).toContainText("Sync with the YouTube playlist");
-  await expect(option(page, /^Download as playlist/)).toHaveAttribute(
-    "aria-pressed",
-    "true"
-  );
+  await expect(page.getByText("Playlist action")).toBeVisible();
+  await expect(page.getByLabel("Playlist name")).toHaveValue("Northwind");
 
   await field.fill(CHANNEL);
-  const channel = page.getByRole("group", { name: "Channel action" });
-  await expect(channel).toContainText("download its new uploads");
-  await expect(channel).not.toContainText("YouTube playlist");
-  await expect(option(page, /^Download videos/)).toHaveAttribute(
-    "aria-pressed",
-    "true"
-  );
+  await expect(page.getByText("Videos from Northwind")).toBeVisible();
+  await expect(page.getByText("3 of 3 selected")).toBeVisible();
+  await expect(page.getByText("Playlist action")).toHaveCount(0);
   await expect(page.getByLabel("Playlist name")).toHaveCount(0);
 });
 
@@ -144,7 +131,10 @@ async function recordSubscribe(page: Page, autodownload = false) {
   return sent;
 }
 
-test("subscribing to a channel follows it and leaves old videos alone", async ({
+const KEEP_UP = "Subscribe and download new uploads";
+const BATCH_QUALITY = "Max resolution for all videos";
+
+test("a channel can be subscribed to without its old videos", async ({
   page,
 }) => {
   // Its videos need not be read for that.
@@ -154,14 +144,10 @@ test("subscribing to a channel follows it and leaves old videos alone", async ({
   const sent = await recordSubscribe(page);
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  await option(page, /^Subscribe/).click();
-  await expect(page.getByText(/few minutes/)).toHaveCount(0);
-  await expect(
-    page.getByRole("switch", { name: "Download new uploads" })
-  ).toBeChecked();
-  await page.getByRole("button", { name: "Quality" }).click();
+  await page.getByRole("switch", { name: KEEP_UP }).click();
+  await page.getByRole("button", { name: BATCH_QUALITY }).click();
   await page.getByRole("option", { name: /720p/ }).click();
-  await page.getByRole("button", { name: "Subscribe to Northwind" }).click();
+  await page.getByRole("button", { name: "Subscribe", exact: true }).click();
 
   await expect(
     page.getByText(
@@ -179,39 +165,74 @@ test("subscribing to a channel follows it and leaves old videos alone", async ({
   expect([...imports, ...bulk]).toEqual([]);
 });
 
-test("subscribing keeps the automatic downloads a channel already has", async ({
+test("a channel's videos and its new uploads go in one step", async ({
   page,
 }) => {
   await stubChannel(page, 3);
-  const sent = await recordSubscribe(page, true);
+  const { bulk } = await recordImports(page);
+  const sent = await recordSubscribe(page);
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  await option(page, /^Subscribe/).click();
-  await page.getByRole("button", { name: "Subscribe to Northwind" }).click();
-  await expect(page.getByText(/^Subscribed to Northwind/)).toBeVisible();
+  await page.getByRole("switch", { name: KEEP_UP }).click();
+  await page
+    .getByRole("button", { name: "Download 3 videos and subscribe" })
+    .click();
+  await expect(page.getByText("No new downloads — 1 skipped.")).toBeVisible();
   expect(sent.follow).toHaveLength(1);
-  // Somebody set those up, for everyone: not replaced by this page's choice.
-  expect(sent.downloads).toEqual([]);
+  expect(bulk.map((urls) => urls.length)).toEqual([3]);
 });
 
-test("the Playlists page sends a channel link to Subscriptions", async ({
+test("a channel whose new uploads are downloaded already says so", async ({
   page,
 }) => {
+  await stubChannel(page, 3);
+  await recordSubscribe(page, true);
+  await page.goto("/download");
+  await page.getByPlaceholder(FIELD).fill(CHANNEL);
+  await expect(
+    page.getByText("New uploads of this channel are downloaded already.")
+  ).toBeVisible();
+  await expect(page.getByRole("switch", { name: KEEP_UP })).toHaveCount(0);
+});
+
+test("the box on Playlists takes a name or a link", async ({ page }) => {
+  await stubChannel(page, 3);
   await page.goto("/playlists");
-  await page.getByPlaceholder("YouTube playlist URL").fill(CHANNEL);
-  await expect(page.getByText(/That is a channel/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Subscribe" })).toBeDisabled();
-  await page.getByPlaceholder("YouTube playlist URL").fill(PLAYLIST);
-  await expect(page.getByText(/That is a channel/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Subscribe" })).toBeEnabled();
+  const field = page.getByPlaceholder("Playlist name or YouTube playlist link");
+  const create = page.getByRole("button", { name: "Create" });
+  const subscribe = page.getByRole("button", { name: "Subscribe" });
+  const quality = page.getByRole("button", { name: "Max resolution" });
+  await field.fill("Weekend mix");
+  await expect(create).toBeEnabled();
+  await expect(quality).not.toBeInViewport(); // folded away
+
+  await field.fill(PLAYLIST);
+  await expect(subscribe).toBeEnabled();
+  await expect(create).toHaveCount(0);
+  await expect(quality).toBeInViewport();
+
+  // What belongs on the Download page is offered to go there.
+  await field.fill(CHANNEL);
+  const popup = page.getByRole("status").filter({ hasText: "Download" });
+  await expect(popup).toContainText("Download Northwind?");
+  await expect(create).toBeDisabled();
+  await popup.getByRole("button", { name: "Dismiss" }).click();
+  await expect(popup).toHaveCount(0);
+  await field.fill("https://youtu.be/dQw4w9WgXcQ");
+  await expect(popup).toContainText("Download this video?");
+  // Over the playlists under it, not behind them.
+  await popup.getByRole("link", { name: "Downloads" }).click({ trial: true });
+  await field.fill(CHANNEL);
+  await popup.getByRole("link", { name: "Downloads" }).click();
+  await expect(page.getByPlaceholder(FIELD)).toHaveValue(CHANNEL);
+  await expect(page.getByText("Videos from Northwind")).toBeVisible();
 });
 
 test("a large channel asks before it queues every video", async ({ page }) => {
   await stubChannel(page, 1201);
   const { imports, bulk } = await recordImports(page);
   await page.goto("/download");
-  await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  await option(page, /^Download as playlist/).click();
+  await page.getByPlaceholder(FIELD).fill(PLAYLIST);
   const download = page.getByRole("button", { name: "Download 1201 videos" });
   await download.click();
 
@@ -243,7 +264,7 @@ test("subscribing to a large playlist on Playlists asks first", async ({
   await stubChannel(page, 1201);
   const { imports } = await recordImports(page);
   await page.goto("/playlists");
-  await page.getByPlaceholder("YouTube playlist URL").fill(PLAYLIST);
+  await page.getByPlaceholder("YouTube playlist link").fill(PLAYLIST);
   const subscribe = page.getByRole("button", { name: "Subscribe" });
   await subscribe.click();
   const dialog = page.getByRole("dialog", { name: "Download 1,201 videos?" });
@@ -353,7 +374,6 @@ test("a batch that fails part way says what was queued", async ({ page }) => {
   });
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  await page.getByRole("button", { name: /^Download videos/ }).click();
   await page
     .getByRole("button", { name: "Download 1500 videos", exact: true })
     .click();
@@ -373,8 +393,7 @@ test("a batch that fails part way says what was queued", async ({ page }) => {
 async function stubQueue(
   page: Page,
   waiting: number,
-  unready = new Set<number>(),
-  { nameless = false } = {}
+  unready = new Set<number>()
 ) {
   const ids = Array.from({ length: waiting + 1 }, (_, i) => 5000 + i);
   const seeded = await page.request.get("/api/downloads");
@@ -387,12 +406,11 @@ async function stubQueue(
       queue_rank: 5000 + i,
       status: id === 5000 ? "downloading" : "queued",
       looked_up: !unready.has(id),
-      title:
-        id === 5000
-          ? "Running now"
-          : nameless && unready.has(id)
-            ? null
-            : `Waiting ${id - 5000}`,
+      quality_preset: unready.has(id) ? "best" : "1080p",
+      available_presets: [],
+      view_count: 12_000,
+      duration_sec: 600,
+      title: id === 5000 ? "Running now" : `Waiting ${id - 5000}`,
     }));
     return route.fulfill({ json: list });
   });
@@ -699,7 +717,6 @@ test("the batches after a Cancel all are not sent", async ({ page }) => {
   });
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  await page.getByRole("button", { name: /^Download videos/ }).click();
   await page
     .getByRole("button", { name: "Download 2500 videos", exact: true })
     .click();
@@ -711,7 +728,7 @@ test("the batches after a Cancel all are not sent", async ({ page }) => {
   expect(batches).toBe(2);
 });
 
-test("every waiting video has its title; the details come in slowly", async ({
+test("details of a waiting video are a moving line until they are known", async ({
   page,
 }) => {
   // The first 25 of 209 have been looked up.
@@ -721,46 +738,63 @@ test("every waiting video has its title; the details come in slowly", async ({
   await streamQueueEvents(page, () => frames);
   await page.goto("/download");
   await page.getByRole("button", { name: /^Up next/ }).click();
-  const rows = page
-    .getByRole("list", { name: "Up next" })
-    .getByRole("listitem");
+  const list = page.getByRole("list", { name: "Up next" });
+  const rows = list.getByRole("listitem");
+  const pending = (row: number) =>
+    rows.nth(row).locator("[data-horde='pending-detail']");
   await expect(rows).toHaveCount(209);
   await expect(rows.last()).toContainText("Waiting 209");
   await expect(rows.nth(24)).toContainText("1080p");
-  await expect(rows.nth(25)).not.toContainText("1080p");
-  await expect(
-    page.getByText("Loading details for 184 more videos…")
-  ).toBeVisible();
+  await expect(pending(24)).toHaveCount(0);
+  await expect(pending(25)).toHaveCount(1);
+  // One channel: named once, above rows that say what differs.
+  await expect(list.getByText("Northwind", { exact: true })).toHaveCount(1);
+  await expect(list.getByText("209 videos")).toBeVisible();
+  await expect(rows.nth(25)).toContainText("12K views");
+  await expect(rows.nth(25)).toContainText("10:00");
 
+  unready.delete(5026);
   frames = [{ job_id: 5026, quality_preset: "1080p", looked_up: true }];
   await expect(rows.nth(25)).toContainText("1080p");
-  await expect(
-    page.getByText("Loading details for 183 more videos…")
-  ).toBeVisible();
+  await expect(pending(25)).toHaveCount(0);
 });
 
-test("videos without a title pop in as they load, or all at once", async ({
+test("the resolution of waiting downloads changes for all or for one", async ({
   page,
 }) => {
-  const unready = new Set(Array.from({ length: 184 }, (_, i) => 5026 + i));
-  await stubQueue(page, 209, unready, { nameless: true });
-  let frames: object[] = [];
-  await streamQueueEvents(page, () => frames);
+  await stubQueue(page, 11);
+  const sent: unknown[] = [];
+  await page.route(/\/api\/downloads\/waiting-quality$/, (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: { changed: 11 } });
+  });
+  await page.route(/\/api\/downloads\/\d+\/quality$/, (route) => {
+    sent.push([
+      route
+        .request()
+        .url()
+        .match(/(\d+)\/quality$/)![1],
+    ]);
+    return route.fulfill({ status: 409, json: { detail: "no", code: "x" } });
+  });
   await page.goto("/download");
   await page.getByRole("button", { name: /^Up next/ }).click();
-  const rows = page
-    .getByRole("list", { name: "Up next" })
-    .getByRole("listitem");
-  await expect(rows).toHaveCount(25);
-  await expect(page.getByText("184 more videos loading…")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Max resolution of all waiting" })
+    .click();
+  await page.getByRole("option", { name: "720p" }).click();
+  await expect(
+    page.getByText("Changed the resolution of 11 downloads")
+  ).toBeVisible();
+  await expect(page.getByRole("option")).toHaveCount(0);
 
-  frames = [{ job_id: 5026, title: "Waiting 26", looked_up: true }];
-  await expect(rows).toHaveCount(26);
-  await expect(rows.last()).toContainText("Waiting 26");
-  await expect(page.getByText("183 more videos loading…")).toBeVisible();
-
-  await page.getByRole("button", { name: "Show all" }).click();
-  await expect(rows).toHaveCount(209);
+  await page
+    .getByRole("button", { name: "Max resolution of Waiting 3: 1080p" })
+    .click();
+  // The menu is open at once, and the row has not opened under it.
+  await page.getByRole("option", { name: "480p" }).click();
+  await expect.poll(() => sent).toEqual([{ quality_preset: "720p" }, ["5003"]]);
+  await expect(page.getByRole("group", { name: "Waiting 3" })).toHaveCount(0);
 });
 
 test("sizes are only looked up for a short list", async ({ page }) => {

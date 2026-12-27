@@ -12,11 +12,14 @@ All notable changes to Horde are documented here. The format follows
 - **A long download queue folds up.** Running downloads stay as cards; more
   than 10 waiting ones become one "Up next" line that opens into a scrolling
   list. Waiting downloads can be dragged into another order or sent to the top
-  (Download next), or all cancelled at once. Queueing more than 100 videos at
+  (Download next), given another resolution one by one or all together, or all
+  cancelled at once. Queueing more than 100 videos at
   once asks first.
-- **A pasted channel is treated as a channel.** Subscribe follows it and
-  downloads its new uploads, instead of syncing it like a playlist, and its
-  videos are downloaded without making a playlist unless you want one.
+- **A pasted channel is treated as a channel.** The Download page lists its
+  videos to pick from, and one switch subscribes to it and downloads its new
+  uploads, instead of syncing it like a playlist.
+- **One box on Playlists** takes a name for a new playlist or the link of a
+  YouTube playlist to subscribe to. A channel or video link leads to Downloads.
 - **Liquid glass.** Settings → Appearance → Panels → Liquid glass turns the
   top bar, the phone tab bar, menus, toasts, selection bars, dialogs, the Ask
   panel, tooltips and the phone's gesture marks into glass with a lit rim. In

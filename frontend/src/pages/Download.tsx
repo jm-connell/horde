@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
 import {
@@ -53,12 +54,12 @@ import {
 
 import { getItem, setItem } from "../storage";
 import PlaylistEntryList from "./download/PlaylistEntryList";
-import ChannelSubscribeOptions from "./download/ChannelSubscribeOptions";
 import PlaylistModePicker, {
   type PlaylistMode,
 } from "./download/PlaylistModePicker";
-import { describeError } from "../apiErrors";
 import { useFollows, useSubscribe } from "../queries/follows";
+import { queryKeys } from "../queries/keys";
+import { Toggle } from "./settings/ui";
 import { followOf, normalizeChannelUrl } from "../utils/followUrl";
 import { toastBulkSkips } from "./download/skips";
 import UpNext, { UP_NEXT_FOLD, UP_NEXT_TOGGLE_ID } from "./download/UpNext";
@@ -145,11 +146,10 @@ export default function Download() {
   >({});
   const [loadingPlaylist, setLoadingPlaylist] = useState(false);
   const [playlistError, setPlaylistError] = useState<string | null>(null);
-  // Null until one is picked: a channel's videos need no playlist of their own.
-  const [pickedMode, setPickedMode] = useState<PlaylistMode | null>(null);
-  const [downloadNew, setDownloadNew] = useState(true);
-  const [indexAsk, setIndexAsk] = useState(true);
-  const { subscribeAndDownload, mayIndex } = useSubscribe();
+  const [pickedMode, setPickedMode] = useState<PlaylistMode>("import");
+  /** Of a pasted channel: subscribe, and have its new uploads downloaded. */
+  const [keepUp, setKeepUp] = useState(false);
+  const { subscribeAndDownload } = useSubscribe();
 
   /** Waiting downloads opened from the Up next list into full cards. */
   const [openedJobs, setOpenedJobs] = useState<Set<number>>(new Set());
@@ -204,7 +204,8 @@ export default function Download() {
   }, []);
 
   useEffect(() => {
-    setPickedMode(null);
+    setPickedMode("import");
+    setKeepUp(false);
     const urls = parseDownloadUrlList(url);
     if (urls.length > 1) {
       setPreview(null);
@@ -344,15 +345,19 @@ export default function Download() {
 
   const isPlaylist = !isBulkList && (preview?.is_playlist ?? false);
   const isChannel = isPlaylist && isYoutubeChannelLink(urlList[0] ?? "");
-  const playlistMode = pickedMode ?? (isChannel ? "videos" : "import");
-  // Following a channel is not about the videos it already has.
-  const followsChannel = isChannel && playlistMode === "subscribe";
+  // A channel's videos are in the library under the channel already.
+  const playlistMode = isChannel ? "videos" : pickedMode;
   const channelUrl = preview?.channel_url ?? urlList[0] ?? "";
   const channelName = preview?.channel ?? preview?.title ?? "this channel";
   const { follows } = useFollows(isChannel);
   const alreadyFollowed =
     isChannel &&
     !!followOf(follows, normalizeChannelUrl(channelUrl) ?? "", channelName);
+  const autodownload = useQuery({
+    queryKey: queryKeys.channels.autodownload(channelUrl),
+    queryFn: () => api.getChannelAutodownload({ url: channelUrl }),
+    enabled: isChannel,
+  }).data;
   // Never one download (#277): its videos are listed for import once it is read.
   const awaitingPlaylist =
     !isPlaylist && !isBulkList && isYoutubePlaylistOnlyUrl(urlList[0] ?? "");
@@ -397,8 +402,8 @@ export default function Download() {
 
   const importButtonLabel = useMemo(() => {
     if (submitting) return "Starting…";
-    if (followsChannel) {
-      return alreadyFollowed ? "Subscribed" : `Subscribe to ${channelName}`;
+    if (keepUp && selectedUrls.size === 0) {
+      return alreadyFollowed ? "Download new uploads" : "Subscribe";
     }
     if (playlistMode === "subscribe") {
       const count = playlistEntries.length;
@@ -413,13 +418,14 @@ export default function Download() {
     const base =
       count === 0
         ? "Download videos"
-        : `Download ${count} video${count === 1 ? "" : "s"}`;
+        : `Download ${count} video${count === 1 ? "" : "s"}${
+            keepUp && !alreadyFollowed ? " and subscribe" : ""
+          }`;
     return approx ? `${base} (${approx})` : base;
   }, [
     submitting,
-    followsChannel,
+    keepUp,
     alreadyFollowed,
-    channelName,
     playlistMode,
     playlistEntries.length,
     selectedUrls.size,
@@ -566,30 +572,12 @@ export default function Download() {
     }
   };
 
-  const followChannel = async () => {
-    setSubmitting(true);
-    setError(null);
-    setImportMessage(null);
-    setImportedPlaylist(null);
-    try {
-      await subscribeAndDownload(channelUrl, channelName, {
-        indexAsk,
-        preset: downloadNew ? preset : null,
-      });
-      setUrl("");
-      setPreview(null);
-      setPreviewError(null);
-    } catch (err) {
-      setError(`Could not subscribe: ${describeError(err)}`);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const importAll = async () => {
     const selected = [...selectedUrls];
     if (!url.trim()) return;
-    if (playlistMode !== "subscribe" && selected.length === 0) return;
+    if (playlistMode !== "subscribe" && selected.length === 0 && !keepUp) {
+      return;
+    }
     const count =
       playlistMode === "subscribe" ? playlistEntries.length : selected.length;
     if (count > LARGE_IMPORT && !(await confirm(largeImportConfirm(count)))) {
@@ -600,6 +588,18 @@ export default function Download() {
     setImportMessage(null);
     setImportedPlaylist(null);
     try {
+      if (keepUp) {
+        await subscribeAndDownload(channelUrl, channelName, {
+          indexAsk: true,
+          preset,
+        });
+        setKeepUp(false); // Done, should the downloads fail and be tried again.
+        if (selected.length === 0) {
+          setUrl("");
+          setPreview(null);
+          return;
+        }
+      }
       if (playlistMode === "videos") {
         const result = await submitBulkDownloads(selected, preset);
         refreshJobs();
@@ -621,7 +621,7 @@ export default function Download() {
         setPlaylistEntries([]);
         setSelectedUrls(new Set());
         setPlaylistName("");
-        setPickedMode(null);
+        setPickedMode("import");
         return;
       }
       const created = await api.importPlaylist(url.trim(), preset, {
@@ -641,7 +641,7 @@ export default function Download() {
       setPlaylistEntries([]);
       setSelectedUrls(new Set());
       setPlaylistName("");
-      setPickedMode(null);
+      setPickedMode("import");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Download failed");
     } finally {
@@ -788,14 +788,38 @@ export default function Download() {
           className={preview && isPlaylist ? undefined : "mb-0!"}
         >
           <div className="space-y-4 rounded-lg border border-ink-700 bg-ink-950/50 p-4">
-            <PlaylistModePicker
-              playlistMode={playlistMode}
-              onChange={setPickedMode}
-              isChannel={isChannel}
-              canSubscribe={!isChannel || can("manage_subscriptions")}
-            />
+            {isChannel ? (
+              <>
+                <p className="text-sm font-medium text-gray-300">
+                  Videos from {channelName}
+                </p>
+                {autodownload?.enabled ? (
+                  <p className="text-xs text-muted">
+                    New uploads of this channel are downloaded already.
+                  </p>
+                ) : (
+                  autodownload &&
+                  can("manage_subscriptions") && (
+                    <label className="flex items-center gap-2.5 text-sm text-gray-200">
+                      <Toggle
+                        checked={keepUp}
+                        onChange={() => setKeepUp((v) => !v)}
+                      />
+                      {alreadyFollowed
+                        ? "Also download new uploads"
+                        : "Subscribe and download new uploads"}
+                    </label>
+                  )
+                )}
+              </>
+            ) : (
+              <PlaylistModePicker
+                playlistMode={playlistMode}
+                onChange={setPickedMode}
+              />
+            )}
 
-            {playlistMode !== "videos" && !followsChannel && (
+            {playlistMode !== "videos" && (
               <div>
                 <label
                   htmlFor="download-playlist-name"
@@ -813,16 +837,7 @@ export default function Download() {
               </div>
             )}
 
-            {followsChannel ? (
-              <ChannelSubscribeOptions
-                already={alreadyFollowed}
-                downloadNew={downloadNew}
-                onDownloadNew={setDownloadNew}
-                mayIndex={mayIndex}
-                indexAsk={indexAsk}
-                onIndexAsk={setIndexAsk}
-              />
-            ) : loadingPlaylist ? (
+            {loadingPlaylist ? (
               <div className="py-4">
                 <LoadingIndicator
                   label={isChannel ? "Loading channel" : "Loading playlist"}
@@ -859,6 +874,7 @@ export default function Download() {
                   playlistMode={playlistMode}
                   selectedUrls={selectedUrls}
                   onToggle={togglePlaylistEntry}
+                  hideChannel={isChannel}
                 />
               </>
             ) : (
@@ -871,12 +887,14 @@ export default function Download() {
           </div>
         </Collapse>
 
-        <div hidden={followsChannel && (alreadyFollowed || !downloadNew)}>
+        <div>
           <span className="mb-1 block text-sm font-medium text-gray-300">
-            Quality
+            {isPlaylist ? "Max resolution for all videos" : "Quality"}
           </span>
           <ThemedSelect
-            aria-label="Quality"
+            aria-label={
+              isPlaylist ? "Max resolution for all videos" : "Quality"
+            }
             value={preset}
             options={qualityOptions.map((p) => ({
               value: p,
@@ -939,16 +957,13 @@ export default function Download() {
         {isPlaylist ? (
           <button
             type="button"
-            onClick={() =>
-              void (followsChannel ? followChannel() : importAll())
-            }
+            onClick={() => void importAll()}
             disabled={
               submitting ||
               !url.trim() ||
-              (followsChannel
-                ? alreadyFollowed
-                : playlistEntries.length === 0 ||
-                  (playlistMode !== "subscribe" && selectedUrls.size === 0))
+              (!keepUp &&
+                (playlistEntries.length === 0 ||
+                  (playlistMode !== "subscribe" && selectedUrls.size === 0)))
             }
             className={`${button("primary")} w-full`}
           >

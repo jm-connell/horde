@@ -49,6 +49,7 @@ from ..schemas import (
     DownloadQualityUpdate,
     DownloadQueueStatus,
     DownloadsCancelled,
+    DownloadsChanged,
     SubscribePrompt,
 )
 from ..services import follows, parental, playlists, ytdlp_extract, ytdlp_formats
@@ -62,6 +63,7 @@ from ..services.downloads import staging as download_staging
 from ..services.downloads.queue import download_queue, queue_rank
 from ..services.limits import ExtractionGate, extraction_gate, ytdlp_slot
 from ..services.paths import safe_filename
+from ..services.playlist_listings import job_fields
 from ..services.url_clean import (
     clean_url,
     is_playlist_only_url,
@@ -609,7 +611,7 @@ def create_downloads_bulk(
     skips: list[DownloadBulkSkip] = []
     seen_urls: set[str] = set()
     seen_ids: set[str] = set()
-    titles = ctx.listings.titles()
+    listed = ctx.listings.videos()
 
     from ..services.job_metadata import request_job_metadata
 
@@ -656,7 +658,7 @@ def create_downloads_bulk(
                     url=url,
                     quality_preset=quality,
                     status=JobStatus.queued,
-                    title=titles.get(raw.strip()),
+                    **job_fields(listed.get(raw.strip())),
                     thumbnail_url=youtube_thumbnail_url(yt_id) if yt_id else None,
                     normalize_volume=payload.normalize_volume,
                     video_codec=codec,
@@ -830,6 +832,26 @@ def cancel_waiting_jobs(
 ):
     """Empty the queue (an administrator), or take one's own downloads off it."""
     return DownloadsCancelled(cancelled=download_jobs.cancel_waiting(session, user))
+
+
+@router.post(
+    "/waiting-quality",
+    response_model=DownloadsChanged,
+    dependencies=[Depends(require_permission("download"))],
+)
+def change_waiting_quality(
+    payload: DownloadQualityUpdate,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
+):
+    """One quality for all waiting downloads (a member: their own)."""
+    try:
+        changed = download_jobs.change_waiting_quality(
+            session, payload.quality_preset, user
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return DownloadsChanged(changed=changed)
 
 
 @router.post(

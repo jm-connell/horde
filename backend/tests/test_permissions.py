@@ -154,6 +154,7 @@ GATES: dict[tuple[str, str], str] = {
             ("POST", "/api/downloads/{job_id}/cancel"),
             ("POST", "/api/downloads/{job_id}/move"),
             ("POST", "/api/downloads/cancel-waiting"),
+            ("POST", "/api/downloads/waiting-quality"),
             ("POST", "/api/downloads/dismiss-finished"),
             ("DELETE", "/api/downloads/{job_id}"),
             ("POST", "/api/videos/{video_id}/redownload"),

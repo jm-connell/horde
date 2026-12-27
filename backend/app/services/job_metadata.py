@@ -15,6 +15,7 @@ from sqlmodel import Session, col, select
 
 from ..context import current, get_engine
 from ..models import DownloadJob, JobOrigin, JobStatus
+from .playlist_listings import job_fields
 from .url_clean import youtube_thumbnail_url, youtube_video_id
 from .workers import BackgroundWorker
 from .ytdlp_common import (
@@ -28,8 +29,7 @@ from .ytdlp_formats import quality_from_preview
 
 logger = logging.getLogger(__name__)
 
-#: Downloads at the front of the queue that are looked up without waiting. The
-#: page shows as many before they are (UP_NEXT_FRONT in UpNext.tsx).
+#: Downloads at the front of the queue that are looked up without waiting.
 AHEAD = 20
 #: Between two lookups further back: 120 an hour, which leaves YouTube's patience
 #: for the downloads themselves.
@@ -206,6 +206,9 @@ def _fill_job(job_id: int) -> bool:
             job.thumbnail_url = thumb
         if presets_json:
             job.available_presets_json = presets_json
+        for field, value in job_fields(preview).items():
+            if getattr(job, field) is None and value is not None:
+                setattr(job, field, value)
         if (job.quality_preset or "best") == "best" and resolved != "best":
             job.quality_preset = resolved
         session.add(job)
@@ -215,6 +218,11 @@ def _fill_job(job_id: int) -> bool:
         snap_channel = job.channel_override or job.channel
         snap_thumb = job.thumbnail_url
         snap_preset = job.quality_preset
+        facts = {
+            "view_count": job.view_count,
+            "duration_sec": job.duration_sec,
+            "posted_at": job.posted_at.isoformat() if job.posted_at else None,
+        }
 
     progress_store.merge(
         job_id,
@@ -224,6 +232,7 @@ def _fill_job(job_id: int) -> bool:
             "thumbnail_url": snap_thumb,
             "quality_preset": snap_preset,
             "available_presets": preview.get("available_presets") or [],
+            **facts,
         },
     )
     return False

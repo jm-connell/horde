@@ -953,6 +953,6 @@ def import_playlist(
     session.refresh(playlist)
 
     playlist_import.start_playlist_import(
-        require_id(playlist), entries, quality, ctx.listings.titles()
+        require_id(playlist), entries, quality, ctx.listings.videos()
     )
     return _to_playlist_read(session, playlist, user)

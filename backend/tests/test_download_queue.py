@@ -274,3 +274,51 @@ def test_a_member_cancels_only_their_own_waiting_downloads(
         left = set(session.exec(select(DownloadJob.id)).all())
     assert left == others
     assert not left & {asked, imported}
+
+
+def test_all_waiting_downloads_get_one_quality(client, init_db, monkeypatch):
+    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
+    with Session(init_db["engine"]) as session:
+        running = _add_job(session, status=JobStatus.downloading).id
+        plain = _add_job(session).id
+        known = _add_job(session, available_presets_json='["720p", "480p"]').id
+        same = _add_job(session).id
+
+    def change(preset: str):
+        body = {"quality_preset": preset}
+        return client.post("/api/downloads/waiting-quality", json=body)
+
+    def presets() -> dict[int, str]:
+        jobs = client.get("/api/downloads").json()
+        return {j["id"]: j["quality_preset"] for j in jobs}
+
+    assert change("1080p").json() == {"changed": 3}
+    assert presets() == {
+        running: "best",
+        plain: "1080p",
+        known: "1080p",
+        same: "1080p",
+    }
+    assert change("1080p").json() == {"changed": 0}
+    # Best is the best there is, where that is known.
+    assert change("best").json() == {"changed": 3}
+    assert presets()[known] == "720p"
+    assert change("8000p").status_code == 400
+
+
+def test_a_member_changes_only_their_own_waiting_downloads(
+    member_client, member_user, init_db, monkeypatch
+):
+    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
+    with Session(init_db["engine"]) as session:
+        other = _add_job(session).id
+        mine = _add_job(session).id
+        session.add(DownloadRequester(job_id=mine, user_id=member_user.id))
+        session.commit()
+    answer = member_client.post(
+        "/api/downloads/waiting-quality", json={"quality_preset": "480p"}
+    )
+    assert answer.json() == {"changed": 1}
+    with Session(init_db["engine"]) as session:
+        assert session.get(DownloadJob, other).quality_preset == "best"
+        assert session.get(DownloadJob, mine).quality_preset == "480p"

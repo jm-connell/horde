@@ -360,6 +360,8 @@ def _flat(n: int, title: str = "Video") -> dict:
         "url": _url(n),
         "title": f"{title} {n}",
         "duration": 600,
+        "view_count": 1000 + n,
+        "timestamp": 1_700_000_000,
     }
 
 
@@ -369,6 +371,7 @@ def _channel(*tabs: tuple[str, list[dict]]) -> dict:
         "_type": "playlist",
         "id": "@Chan",
         "title": "Chan",
+        "uploader": "Chan",
         "webpage_url": "https://www.youtube.com/@Chan",
         "entries": [
             {
@@ -508,6 +511,12 @@ def test_queued_videos_have_the_titles_of_the_list(
     client.post("/api/playlists/import", json={"url": CHANNEL, "entries": urls[1:2]})
     client.post("/api/playlists/import", json={"url": CHANNEL, "subscribe": True})
     assert _titles(init_db) == {_url(n): f"Video {n}" for n in (1, 2, 3)}
+    # What else the list says needs no lookup either.
+    for job in client.get("/api/downloads").json():
+        assert job["channel"] == "Chan"
+        assert job["view_count"] in (1001, 1002, 1003)
+        assert job["duration_sec"] == 600
+        assert job["posted_at"].startswith("2023-11")
 
 
 def test_a_subscription_sync_queues_videos_with_their_titles(

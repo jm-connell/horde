@@ -170,44 +170,78 @@ def move_in_queue(session: Session, job_id: int, after_id: int | None) -> bool:
     return True
 
 
-def cancel_waiting(session: Session, user: AuthUser) -> int:
-    """Take every waiting job off the queue; how many there were.
+def _waiting_of(session: Session, user: AuthUser) -> list[DownloadJob]:
+    """The waiting jobs this user may act on all at once.
 
-    An administrator empties the queue. Anybody else, who may not stop other
-    people's downloads all at once, removes the ones they asked for and those of
-    their own playlists. Jobs are deleted, not marked cancelled: they never ran,
-    and hundreds of them would push the recent downloads out of the list.
+    For an administrator, every one. Anybody else may not decide about other
+    people's downloads: the ones they asked for and those of their own playlists.
     """
-    with job_mutate_lock:
-        waiting = session.exec(
+    waiting = list(
+        session.exec(
             select(DownloadJob).where(DownloadJob.status == JobStatus.queued)
         ).all()
+    )
+    if user.is_admin:
+        return waiting
+    playlists = set(
+        session.exec(select(Playlist.id).where(Playlist.owner_user_id == user.id)).all()
+    )
+    requested_by = dict(
+        session.exec(select(DownloadRequester.job_id, DownloadRequester.user_id)).all()
+    )
+    # An import also takes over jobs that were waiting already: those of somebody
+    # else, and automatic ones, are not the member's.
+    return [
+        job
+        for job in waiting
+        if requested_by.get(require_id(job), user.id) == user.id
+        and (
+            job.id in requested_by
+            or (
+                job.playlist_id in playlists
+                and job.origin != JobOrigin.channel_autodownload.value
+            )
+        )
+    ]
+
+
+def change_waiting_quality(
+    session: Session, requested_preset: str, user: AuthUser
+) -> int:
+    """Set the quality of every waiting job (``_waiting_of``); how many changed."""
+    preset = (requested_preset or "").strip()
+    if preset not in QUALITY_FORMATS:
+        raise ValueError("Unknown quality preset")
+    with job_mutate_lock:
+        changed = []
+        for job in _waiting_of(session, user):
+            available = decode_available_presets(job.available_presets_json)
+            resolved = resolve_quality_preset(preset, available)
+            if resolved != job.quality_preset and not download_queue.is_running(
+                require_id(job)
+            ):
+                changed.append({"job": require_id(job), "preset": resolved})
+        if changed:
+            # Only this column: a job may be starting at this very moment.
+            session.connection().execute(
+                update(DownloadJob)
+                .where(col(DownloadJob.id) == bindparam("job"))
+                .values(quality_preset=bindparam("preset")),
+                changed,
+            )
+            session.commit()
+    return len(changed)
+
+
+def cancel_waiting(session: Session, user: AuthUser) -> int:
+    """Take the waiting jobs (``_waiting_of``) off the queue; how many there were.
+
+    They are deleted, not marked cancelled: they never ran, and hundreds of them
+    would push the recent downloads out of the list.
+    """
+    with job_mutate_lock:
         download_queue.stop_filling(None if user.is_admin else user.id)
-        if not user.is_admin:
-            playlists = set(
-                session.exec(
-                    select(Playlist.id).where(Playlist.owner_user_id == user.id)
-                ).all()
-            )
-            requested_by = dict(
-                session.exec(
-                    select(DownloadRequester.job_id, DownloadRequester.user_id)
-                ).all()
-            )
-            # An import also takes over jobs that were waiting already: those of
-            # somebody else, and automatic ones, are not the member's to remove.
-            waiting = [
-                job
-                for job in waiting
-                if requested_by.get(require_id(job), user.id) == user.id
-                and (
-                    job.id in requested_by
-                    or (
-                        job.playlist_id in playlists
-                        and job.origin != JobOrigin.channel_autodownload.value
-                    )
-                )
-            ]
+        waiting = _waiting_of(session, user)
         device_files = {
             require_id(job): job.device_file_path
             for job in waiting

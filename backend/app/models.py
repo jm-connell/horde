@@ -235,6 +235,11 @@ class DownloadJob(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
     # Place in the queue after a move; None means the id (queue.queue_rank).
     queue_rank: int | None = None
+    # What the queue says about a video before it is downloaded.
+    view_count: int | None = None
+    duration_sec: int | None = None
+    # From YouTube's "3 years ago" when it comes from a list: not an exact day.
+    posted_at: datetime | None = None
     # A clip: only this part of the video, in seconds from the start of the
     # broadcast. Saved as its own library video (services/downloads/clips.py).
     clip_start_sec: float | None = None
