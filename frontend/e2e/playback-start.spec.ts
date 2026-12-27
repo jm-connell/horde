@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import { devices, type Page } from "@playwright/test";
 import { CSRF_HEADERS, expect, openNav, test, videoCard } from "./fixtures";
 import { appDownloads } from "./runtime";
 
@@ -40,6 +40,49 @@ async function sendUnsavedPosition(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   await page.waitForTimeout(200);
 }
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    userAgent: devices["Pixel 7"].userAgent,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  // Safari lets a page start a video with sound only shortly after a tap, so
+  // one that takes a few seconds to load is refused. It then loads the first
+  // frame and nothing more: no `canplay`, which is what ended the spinner.
+  test("a video the browser will not start by itself offers Play", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        if (this.muted || window.event?.type === "click")
+          return play.call(this);
+        return Promise.reject(new DOMException("No tap", "NotAllowedError"));
+      };
+      for (const type of ["canplay", "canplaythrough"])
+        window.addEventListener(
+          type,
+          (e) => {
+            if ((e.target as HTMLMediaElement).paused)
+              e.stopImmediatePropagation();
+          },
+          true
+        );
+    });
+    await page.goto(`/watch/${await idOf(page, "Aurora Drift")}`);
+    const video = page.locator("video").first();
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState))
+      .toBeGreaterThanOrEqual(2);
+    await page.getByRole("button", { name: "Play video" }).tap();
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeGreaterThan(0.2);
+  });
+});
 
 test("a video that cannot play keeps its place and is not a watch", async ({
   page,
