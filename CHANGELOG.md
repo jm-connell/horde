@@ -9,7 +9,9 @@ All notable changes to Horde are documented here. The format follows
 
 ### Added
 
-- **Importing or subscribing to more than 100 videos asks first.**
+- **A long download queue folds up.** Running downloads stay as cards; more
+  than 10 waiting ones become one "Up next" line that opens into a scrolling
+  list. Importing or subscribing to more than 100 videos asks first.
 - **Liquid glass.** Settings → Appearance → Panels → Liquid glass turns the
   top bar, the phone tab bar, menus, toasts, selection bars, dialogs, the Ask
   panel, tooltips and the phone's gesture marks into glass with a lit rim. In

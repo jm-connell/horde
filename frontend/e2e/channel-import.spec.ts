@@ -151,3 +151,68 @@ test("subscribing to a large channel on Playlists asks first", async ({
   expect(sent).toHaveLength(3);
   expect(sent[2]!.confirm_above).toBeUndefined();
 });
+
+/** The queue as one running download and `waiting` queued ones behind it. */
+async function stubQueue(page: Page, waiting: number) {
+  await page.route(/\/api\/downloads$/, async (route) => {
+    const response = await route.fetch();
+    const jobs = (await response.json()) as Record<string, unknown>[];
+    const seed = jobs.find((job) => job.status === "queued")!;
+    const queue = Array.from({ length: waiting + 1 }, (_, i) => ({
+      ...seed,
+      id: 5000 + i,
+      status: i === 0 ? "downloading" : "queued",
+      title: i === 0 ? "Running now" : `Waiting ${i}`,
+      created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString(),
+    }));
+    return route.fulfill({ response, json: queue });
+  });
+}
+
+test("a short queue shows every download as a card", async ({ page }) => {
+  await stubQueue(page, 10);
+  await page.goto("/download");
+  await expect(page.getByText("Waiting 10", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Up next/ })).toHaveCount(0);
+});
+
+test("a long queue folds the waiting downloads into a list", async ({
+  page,
+}) => {
+  await stubQueue(page, 1200);
+  const cancelled: string[] = [];
+  await page.route(/\/api\/downloads\/\d+\/cancel$/, (route) => {
+    cancelled.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 400, json: { detail: "no", code: "x" } });
+  });
+  await page.goto("/download");
+  await expect(page.getByText("Running now")).toBeVisible();
+  await expect(page.getByText("Waiting 1", { exact: true })).toHaveCount(0);
+
+  const toggle = page.getByRole("button", { name: /^Up next/ });
+  await expect(toggle).toContainText("1,200");
+  await toggle.click();
+  const list = page.getByRole("list", { name: "Up next" });
+  await expect(list.getByText("Waiting 1", { exact: true })).toBeVisible();
+
+  // It scrolls inside its own box, all the way to the last one.
+  const last = list.getByText("Waiting 1200", { exact: true });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  expect((await list.boundingBox())!.height).toBeLessThan(500);
+
+  // A row opens into the full card, and can be cancelled without opening it.
+  await list.getByRole("button", { name: "Edit Waiting 1199" }).click();
+  await expect(
+    list.getByRole("button", { name: "Download resolution" })
+  ).toBeVisible();
+  await list.getByRole("button", { name: "Cancel Waiting 1200" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel download" })
+    .click();
+  await expect.poll(() => cancelled).toEqual(["/api/downloads/6200/cancel"]);
+
+  await toggle.click();
+  await expect(list).toHaveCount(0);
+});

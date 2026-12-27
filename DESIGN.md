@@ -473,6 +473,11 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   the column under the player, above the AI panel and description.
 - **Rows and lists.** 4–8px padding, `hover:bg-ink-800`, drag handle on the left
   when reorderable, quiet remove button on the right.
+- **Up next.** More than 10 waiting downloads fold into one `ui-panel` line
+  (chevron, "Up next", the muted count) under the running cards. Open, it is a
+  `max-h-96` scrolling list of 52px rows: muted `tabular-nums` place, a 72px
+  thumbnail, title over channel, a quiet × at the right. A pressed row becomes
+  the full download card.
 - **Server log.** A full-width page (`max-w-6xl`): level chips (Everything,
   Info, Warnings, Errors), a filter box and a removable "Request …" chip,
   then one `ui-panel` list of `font-mono` `text-xs` rows divided by `ink-800`

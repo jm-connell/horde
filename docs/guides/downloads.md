@@ -143,6 +143,8 @@ Set concurrency in the container environment ([Environment variables](../ops/env
 
 The URL field accepts **comma-separated links**. One link still loads preview and playlist import. Two or more skip preview of the blob, apply the same quality to every URL, and enqueue immediately. Playlist and channel links in a list are skipped (`Skipped playlist or channel link — paste it alone to import.`). Paste one **alone** for [import or subscribe](#playlist-import). Duplicate videos (already queued, downloading, or in the library) toast and are not added; deleting a library row and pasting again is allowed.
 
+Running downloads always show as cards. When more than 10 others are waiting, those fold into one **Up next** line with their count. Open it to scroll through the whole queue in order, press a row to open its full card (title, channel, quality, note), or cancel it with its ×.
+
 Cancel shows **Cancelled**, not a failed download. Quality-restart cancels stay silent.
 
 ### Pause / resume

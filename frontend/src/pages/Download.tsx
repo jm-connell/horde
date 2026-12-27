@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
-import { useDownloads, isActiveJob } from "../context/DownloadContext";
+import {
+  useDownloads,
+  isActiveJob,
+  jobStatus,
+} from "../context/DownloadContext";
 import { useConfirm } from "../context/ConfirmContext";
 import { LARGE_IMPORT, largeImportConfirm } from "../largeImport";
 import ChannelPicker from "../components/ChannelPicker";
@@ -49,6 +53,7 @@ import { getItem, setItem } from "../storage";
 import PlaylistEntryList from "./download/PlaylistEntryList";
 import PlaylistModePicker from "./download/PlaylistModePicker";
 import { toastBulkSkips } from "./download/skips";
+import UpNext, { UP_NEXT_FOLD } from "./download/UpNext";
 import { ChevronIcon } from "../components/icons";
 import { button } from "../components/buttons";
 import RollingNumber from "../components/RollingNumber";
@@ -437,6 +442,15 @@ export default function Download() {
     });
     return { activeJobs: active, recentJobs: recent };
   }, [jobs, progress]);
+
+  // A long queue keeps cards for what is running and folds the rest away.
+  const waitingJobs = activeJobs.filter(
+    (job) => jobStatus(job, progress[job.id]) === "queued"
+  );
+  const foldWaiting = waitingJobs.length > UP_NEXT_FOLD;
+  const cardJobs = foldWaiting
+    ? activeJobs.filter((job) => jobStatus(job, progress[job.id]) !== "queued")
+    : activeJobs;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -942,7 +956,7 @@ export default function Download() {
           )}
           <Collapse open={!activeCollapsed}>
             <div className="space-y-4">
-              {activeJobs.map((job) => (
+              {cardJobs.map((job) => (
                 <div
                   key={job.id}
                   className="transition-[opacity,translate] duration-200 ease-fluid starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0"
@@ -955,6 +969,13 @@ export default function Download() {
                   />
                 </div>
               ))}
+              {foldWaiting && (
+                <UpNext
+                  jobs={waitingJobs}
+                  progress={progress}
+                  channels={channels}
+                />
+              )}
             </div>
           </Collapse>
         </section>
