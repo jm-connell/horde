@@ -37,6 +37,7 @@ from ..schemas import (
     DownloadCreate,
     DownloadJobRead,
     DownloadJobUpdate,
+    DownloadMove,
     DownloadPreview,
     DownloadQualityUpdate,
     DownloadQueueStatus,
@@ -50,7 +51,7 @@ from ..services.downloads import clips, device_access
 from ..services.downloads import jobs as download_jobs
 from ..services.downloads import progress as download_progress
 from ..services.downloads import staging as download_staging
-from ..services.downloads.queue import download_queue
+from ..services.downloads.queue import download_queue, queue_rank
 from ..services.limits import ExtractionGate, extraction_gate, ytdlp_slot
 from ..services.paths import safe_filename
 from ..services.url_clean import (
@@ -457,7 +458,7 @@ def create_download(
     if is_playlist_only_url(payload.url) or is_playlist_only_url(url):
         raise HTTPException(
             status_code=400,
-            detail="Paste a playlist or channel link by itself to import it",
+            detail="Paste a playlist or channel link by itself to download its videos",
         )
 
     quality_preset = (payload.quality_preset or "best").strip() or "best"
@@ -810,6 +811,27 @@ def cancel_job(
 
 
 @router.post(
+    "/{job_id}/move",
+    response_model=DownloadJobRead,
+    dependencies=[Depends(require_permission("download"))],
+)
+def move_job(
+    job_id: int,
+    payload: DownloadMove,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
+):
+    """Change when a waiting download gets its turn."""
+    job = _visible_job(session, user, job_id)
+    if not download_jobs.move_in_queue(session, job_id, payload.after_id):
+        raise CodedHTTPException(
+            409, "The queue has changed, so nothing was moved", "queue_changed"
+        )
+    session.refresh(job)
+    return _enrich_jobs(session, user, [job])[0]
+
+
+@router.post(
     "/dismiss-finished",
     status_code=204,
     dependencies=[Depends(require_permission("download"))],
@@ -873,7 +895,7 @@ def list_jobs(
             .where(
                 col(DownloadJob.status).in_([JobStatus.queued, JobStatus.downloading])
             )
-            .order_by(col(DownloadJob.created_at).asc())
+            .order_by(queue_rank())
         ).all()
     )
     recent = list(

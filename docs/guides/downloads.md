@@ -132,7 +132,7 @@ On a library watch page, **••• → Change resolution** re-queues the sourc
 
 ## Queue behavior
 
-Downloads run in a **FIFO** worker queue.
+Downloads run in the order they were queued (**FIFO**), unless you move them.
 
 | Knob | Default | Notes |
 |------|---------|--------|
@@ -141,9 +141,11 @@ Downloads run in a **FIFO** worker queue.
 
 Set concurrency in the container environment ([Environment variables](../ops/environment.md)). Lower values (1–2) reduce YouTube IP flagging risk; see [YouTube access](../ops/youtube-access.md). After yt-dlp finishes, the next queued download can start while the last file is still remuxing or transcoding.
 
-The URL field accepts **comma-separated links**. One link still loads preview and playlist import. Two or more skip preview of the blob, apply the same quality to every URL, and enqueue immediately. Playlist and channel links in a list are skipped (`Skipped playlist or channel link — paste it alone to import.`). Paste one **alone** for [import or subscribe](#playlist-import). Duplicate videos (already queued, downloading, or in the library) toast and are not added; deleting a library row and pasting again is allowed.
+The URL field accepts **comma-separated links**. One link still loads preview and playlist import. Two or more skip preview of the blob, apply the same quality to every URL, and enqueue immediately. Playlist and channel links in a list are skipped (`Skipped playlist or channel link — paste it alone.`). Paste one **alone** for [import or subscribe](#playlist-import). Duplicate videos (already queued, downloading, or in the library) toast and are not added; deleting a library row and pasting again is allowed.
 
 Running downloads always show as cards. When more than 10 others are waiting, those fold into one **Up next** line with their count. Open it to scroll through the whole queue in order, press a row to open its full card above the list (title, channel, quality, note), or cancel it with its ×.
+
+To change what comes next, press **Download next** (the arrow to the top) on a waiting row or card, or drag a row of **Up next** by its handle. Dragging needs a mouse; on a phone use the button. The order is one queue for everybody and survives a restart. New downloads join at the end.
 
 Cancel shows **Cancelled**, not a failed download. Quality-restart cancels stay silent.
 
@@ -189,7 +191,7 @@ Playlist URLs are library-only (device destination is hidden). When Horde detect
 
 | Action | What it does |
 |--------|----------------|
-| **Import playlist** (default) | One-time download of the videos, saved as a playlist in Horde |
+| **Download as playlist** (default) | One-time download, with the videos kept together as a playlist in Horde |
 | **Subscribe** | Sync with the YouTube playlist and download new videos as they appear |
 | **Download videos** | Download like regular videos, without organizing into a playlist |
 
@@ -210,8 +212,8 @@ With an [imported YouTube history](youtube-history.md), a folded **Watched often
 Paste a **playlist** or **channel** URL on the Download page:
 
 1. Horde loads playlist entries.
-2. Choose **Import playlist**, **Subscribe**, or **Download videos**.
-3. For import / download-videos, select which items (all or a subset). Subscribe uses the full remote list.
+2. Choose **Download as playlist**, **Subscribe**, or **Download videos**.
+3. For the two downloads, select which items (all or a subset). Subscribe uses the full remote list.
 4. Optionally set a **playlist name** (import and subscribe).
 5. Choose a quality preset and run the action.
 

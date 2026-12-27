@@ -102,6 +102,24 @@ export function GripIcon({ className = "" }: { className?: string }) {
   );
 }
 
+/** ⤒: move to the top. */
+export function ToTopIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={cx(className)}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M3.5 3h9M8 13.5V6.5M4.75 9.5L8 6.25l3.25 3.25" />
+    </svg>
+  );
+}
+
 /** ▶ / ►: play. */
 export function PlayIcon({ className = "" }: { className?: string }) {
   return (

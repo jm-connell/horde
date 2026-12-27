@@ -69,7 +69,7 @@ test("a channel link waits for its videos instead of downloading as one", async 
 
   release();
   await expect(
-    page.getByRole("button", { name: "Import 3 videos" })
+    page.getByRole("button", { name: "Download 3 videos" })
   ).toBeEnabled();
 });
 
@@ -78,8 +78,8 @@ test("a small channel is imported without asking", async ({ page }) => {
   const { imports } = await recordImports(page);
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  await page.getByRole("button", { name: "Import 100 videos" }).click();
-  await expect(page.getByText('Importing "Northwind"')).toBeVisible();
+  await page.getByRole("button", { name: "Download 100 videos" }).click();
+  await expect(page.getByText('Downloading "Northwind"')).toBeVisible();
   expect(imports).toHaveLength(1);
 });
 
@@ -88,24 +88,24 @@ test("a large channel asks before it queues every video", async ({ page }) => {
   const { imports, bulk } = await recordImports(page);
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  const importAll = page.getByRole("button", { name: "Import 1201 videos" });
-  await importAll.click();
+  const download = page.getByRole("button", { name: "Download 1201 videos" });
+  await download.click();
 
   const dialog = page.getByRole("dialog", { name: "Download 1,201 videos?" });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   expect(imports).toEqual([]);
-  await expect(importAll).toBeEnabled();
+  await expect(download).toBeEnabled();
 
-  await importAll.click();
+  await download.click();
   await dialog.getByRole("button", { name: "Download 1,201 videos" }).click();
-  await expect(page.getByText('Importing "Northwind"')).toBeVisible();
+  await expect(page.getByText('Downloading "Northwind"')).toBeVisible();
   expect(imports).toHaveLength(1);
   expect(imports[0]!.entries).toHaveLength(1201);
 
   // As plain videos: the server takes 1000 links per request.
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  await page.getByRole("button", { name: /Download videos/ }).click();
+  await page.getByRole("button", { name: /^Download videos/ }).click();
   await page
     .getByRole("button", { name: "Download 1201 videos", exact: true })
     .click();
@@ -203,7 +203,7 @@ test("a batch that fails part way says what was queued", async ({ page }) => {
   });
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  await page.getByRole("button", { name: /Download videos/ }).click();
+  await page.getByRole("button", { name: /^Download videos/ }).click();
   await page
     .getByRole("button", { name: "Download 1500 videos", exact: true })
     .click();
@@ -316,4 +316,86 @@ test("a waiting download opened from Up next keeps its edits", async ({
   frames = [{ job_id: 5001, status: "downloading", progress: 5 }];
   await expect(toggle).toHaveCount(0);
   await expect(note).toHaveValue("Half-written");
+});
+
+test("waiting downloads are reordered by dragging or sent to the top", async ({
+  page,
+}) => {
+  await stubQueue(page, 11);
+  const moves: unknown[] = [];
+  let refuse = false;
+  await page.route(/\/api\/downloads\/\d+\/move$/, (route) => {
+    const id = Number(
+      route
+        .request()
+        .url()
+        .match(/(\d+)\/move$/)![1]
+    );
+    moves.push([id, route.request().postDataJSON().after_id]);
+    return refuse
+      ? route.fulfill({
+          status: 409,
+          json: { detail: "The queue has changed", code: "queue_changed" },
+        })
+      : route.fulfill({ json: { id } });
+  });
+  await page.goto("/download");
+  await page.getByRole("button", { name: /^Up next/ }).click();
+  const list = page.getByRole("list", { name: "Up next" });
+  const rows = list.getByRole("button", { name: /^Edit/ });
+  const names = async () =>
+    (await rows.evaluateAll((els) => els.map((el) => el.ariaLabel)))
+      .slice(0, 4)
+      .map((name) => Number(name!.replace("Edit Waiting ", "")));
+  expect(await names()).toEqual([1, 2, 3, 4]);
+
+  await list
+    .getByRole("button", { name: "Download Waiting 9 next", exact: true })
+    .click();
+  await expect.poll(names).toEqual([9, 1, 2, 3]);
+  // The first one is next already.
+  await expect(
+    list.getByRole("button", { name: "Download Waiting 9 next", exact: true })
+  ).toBeHidden();
+
+  // Synthetic drag events, as in playlist-management.spec.ts.
+  const drag = async (from: number, to: number) => {
+    const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+    const items = list.getByRole("listitem");
+    const handle = items.nth(from).getByTitle("Drag to reorder downloads");
+    await handle.dispatchEvent("dragstart", { dataTransfer });
+    await items.nth(to).dispatchEvent("dragover", { dataTransfer });
+    await items.nth(to).dispatchEvent("drop", { dataTransfer });
+    await handle.dispatchEvent("dragend", { dataTransfer });
+  };
+  await drag(0, 2);
+  await expect.poll(names).toEqual([1, 2, 9, 3]);
+  await drag(3, 1);
+  await expect.poll(names).toEqual([1, 3, 2, 9]);
+  expect(moves).toEqual([
+    [5009, null],
+    [5009, 5002],
+    [5003, 5001],
+  ]);
+
+  // Refused (it started meanwhile, say): back to the server's order.
+  refuse = true;
+  await drag(1, 0);
+  await expect(page.getByText(/The queue has changed/)).toBeVisible();
+  await expect.poll(names).toEqual([1, 2, 3, 4]);
+});
+
+test("a card of a short queue can be sent to the top", async ({ page }) => {
+  await stubQueue(page, 3);
+  await page.route(/\/api\/downloads\/\d+\/move$/, (route) =>
+    route.fulfill({ json: {} })
+  );
+  await page.goto("/download");
+  const next = page.getByRole("button", { name: "Download next" });
+  // Not on the running one, nor on the one that is next already.
+  await expect(next).toHaveCount(2);
+  await next.last().click();
+  await expect(
+    page.getByRole("group", { name: /^(Running|Waiting)/ }).nth(1)
+  ).toHaveAccessibleName("Waiting 3");
 });
