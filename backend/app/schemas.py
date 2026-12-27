@@ -946,6 +946,9 @@ class PlaylistImport(BaseModel):
     name: str | None = None
     entries: list[str] = Field(default=[], max_length=MAX_PLAYLIST_ITEMS)
     subscribe: bool = False
+    #: Refuse with 409 ``large_import`` (``extra.count``) when there are more
+    #: videos than this, so the client can ask first. Omitted: never ask.
+    confirm_above: int | None = Field(default=None, ge=0)
     #: Omitted: public for holders of manage_playlists, private for everyone else.
     visibility: PlaylistVisibility | None = None
 

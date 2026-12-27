@@ -17,7 +17,12 @@ from ...models import (
 )
 from .. import activity
 from ..channel_catalog import skips as catalog_skips
-from ..url_clean import clean_url, youtube_thumbnail_url, youtube_video_id
+from ..url_clean import (
+    clean_url,
+    is_playlist_only_url,
+    youtube_thumbnail_url,
+    youtube_video_id,
+)
 from ..ytdlp_extract import is_youtube_short_url
 from ..ytdlp_formats import default_download_video_codec
 from . import jobs
@@ -42,8 +47,11 @@ def enqueue_playlist_entry(
     Returns ``("library", video_id)`` when the video is already in the library,
     ``("job", job_id)`` when a download job carries ``playlist_id`` (a new one, or
     an active one for the same video) so it attaches itself on completion, and
-    ``("skip", None)`` for Shorts and unparseable URLs.
+    ``("skip", None)`` for Shorts, unparseable URLs and links to a whole playlist
+    or channel.
     """
+    if is_playlist_only_url(entry_url):
+        return "skip", None
     cleaned = clean_url(entry_url, keep_playlist=False)
     if not cleaned or is_youtube_short_url(cleaned) or is_youtube_short_url(entry_url):
         return "skip", None

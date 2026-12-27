@@ -89,6 +89,8 @@ const NO_PROGRESS: Record<number, ProgressEvent> = {};
 /** Only while the SSE stream is down. */
 const JOBS_FALLBACK_POLL_MS = 10_000;
 const QUEUE_POLL_MS = 30_000;
+/** Links the server takes per bulk request (MAX_BULK_ITEMS in schemas.py). */
+const BULK_LIMIT = 1000;
 const noop = () => undefined;
 
 const TERMINAL = new Set(["completed", "error", "cancelled"]);
@@ -460,16 +462,28 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
   });
 
   const { mutateAsync: bulkAsync } = useMutation({
-    mutationFn: (v: {
+    mutationFn: async (v: {
       urls: string[];
       preset: string;
       destination?: DownloadDestination;
-    }) =>
-      api.bulkCreateDownloads(v.urls, v.preset, {
-        destination: v.destination ?? "library",
-        normalize_volume: settings.normalizeVolumeOnDownload,
-        video_codec: settings.downloadVideoCodec,
-      }),
+    }) => {
+      const total: DownloadBulkResult = { jobs: [], skipped: 0, skips: [] };
+      for (let i = 0; i < v.urls.length; i += BULK_LIMIT) {
+        const part = await api.bulkCreateDownloads(
+          v.urls.slice(i, i + BULK_LIMIT),
+          v.preset,
+          {
+            destination: v.destination ?? "library",
+            normalize_volume: settings.normalizeVolumeOnDownload,
+            video_codec: settings.downloadVideoCodec,
+          }
+        );
+        total.jobs.push(...part.jobs);
+        total.skipped += part.skipped;
+        total.skips.push(...part.skips);
+      }
+      return total;
+    },
     onSuccess: (result) => {
       setJobs((prev) => {
         const ids = new Set(result.jobs.map((j) => j.id));

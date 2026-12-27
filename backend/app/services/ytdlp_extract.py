@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
+from .url_clean import is_playlist_only_url
 from .ytdlp_common import (
     ERROR_KIND_BOT,
     ERROR_KIND_POT,
@@ -252,6 +253,26 @@ def estimate_download_bytes(info: dict[str, Any], preset: str) -> int | None:
         return None
 
 
+def _playlist_videos(info: dict[str, Any]) -> list[dict[str, Any]]:
+    """The videos of a flat playlist listing, without Shorts.
+
+    A bare channel link lists one nested playlist per tab (Videos, Live, Shorts),
+    so those are opened up. An entry that is itself a playlist or channel link
+    (a channel's Playlists tab) is left out: it is not one video (#277).
+    """
+    videos: list[dict[str, Any]] = []
+    for entry in info.get("entries") or []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("entries") is not None:
+            videos.extend(_playlist_videos(entry))
+        elif not is_youtube_short_entry(entry) and not is_playlist_only_url(
+            str(entry.get("url") or entry.get("webpage_url") or "")
+        ):
+            videos.append(entry)
+    return videos
+
+
 def extract_preview(
     url: str, *, priority: int = EXTRACT_PRIORITY_INTERACTIVE
 ) -> dict[str, Any]:
@@ -286,14 +307,13 @@ def extract_preview(
         raise MembersOnlyError("Members-only video — skipped")
 
     if info.get("_type") == "playlist" or info.get("entries") is not None:
-        entries = [e for e in (info.get("entries") or []) if e]
         return {
             "is_playlist": True,
             "title": info.get("title"),
             "channel": info.get("uploader") or info.get("channel"),
             "channel_url": info.get("uploader_url") or info.get("channel_url"),
             "thumbnail_url": _best_thumbnail_url(info),
-            "entry_count": len(entries),
+            "entry_count": len(_playlist_videos(info)),
             "available_presets": [],
             "preset_sizes": {},
         }
@@ -342,11 +362,7 @@ def extract_playlist_entries(url: str) -> dict[str, Any]:
         info = _as_info(ydl.extract_info(url, download=False))
 
     entries: list[dict[str, Any]] = []
-    for entry in info.get("entries") or []:
-        if not isinstance(entry, dict):
-            continue
-        if is_youtube_short_entry(entry):
-            continue
+    for entry in _playlist_videos(info):
         if is_members_only_entry(entry) and not cookie_configured():
             continue
         entry_url = entry.get("url") or entry.get("webpage_url")
@@ -826,16 +842,10 @@ def extract_playlist(url: str) -> tuple[str, list[str]]:
 
     title = info.get("title") or "Imported playlist"
     entries = []
-    for entry in info.get("entries") or []:
-        if not isinstance(entry, dict):
-            continue
+    for entry in _playlist_videos(info):
         entry_url = entry.get("url") or entry.get("webpage_url")
         vid = entry.get("id")
-        if is_youtube_short_entry(entry):
-            continue
         if entry_url and entry_url.startswith("http"):
-            if is_youtube_short_url(str(entry_url)):
-                continue
             entries.append(entry_url)
         elif vid:
             entries.append(f"https://www.youtube.com/watch?v={vid}")

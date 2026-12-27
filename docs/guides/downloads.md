@@ -141,7 +141,7 @@ Downloads run in a **FIFO** worker queue.
 
 Set concurrency in the container environment ([Environment variables](../ops/environment.md)). Lower values (1–2) reduce YouTube IP flagging risk; see [YouTube access](../ops/youtube-access.md). After yt-dlp finishes, the next queued download can start while the last file is still remuxing or transcoding.
 
-The URL field accepts **comma-separated links**. One link still loads preview and playlist import. Two or more skip preview of the blob, apply the same quality to every URL, and enqueue immediately. Playlist-only URLs in a list are skipped (`Skipped playlist link — paste it alone to import.`). Paste a playlist URL **alone** for import/subscribe. Duplicate videos (already queued, downloading, or in the library) toast and are not added; deleting a library row and pasting again is allowed.
+The URL field accepts **comma-separated links**. One link still loads preview and playlist import. Two or more skip preview of the blob, apply the same quality to every URL, and enqueue immediately. Playlist and channel links in a list are skipped (`Skipped playlist or channel link — paste it alone to import.`). Paste one **alone** for [import or subscribe](#playlist-import). Duplicate videos (already queued, downloading, or in the library) toast and are not added; deleting a library row and pasting again is allowed.
 
 Cancel shows **Cancelled**, not a failed download. Quality-restart cancels stay silent.
 
@@ -203,15 +203,19 @@ Instead of copying a link and pasting it on the Download page, send it from wher
 
 With an [imported YouTube history](youtube-history.md), a folded **Watched often on YouTube** list sits under the download form: videos you watched at least twice on YouTube that are not in the library, most-watched first, each with a **Download** button (1080p). It is hidden when there are none.
 
-## Playlist import
+## Playlist and channel import { #playlist-import }
 
-Paste a **playlist** URL on the Download page:
+Paste a **playlist** or **channel** URL on the Download page:
 
 1. Horde loads playlist entries.
 2. Choose **Import playlist**, **Subscribe**, or **Download videos**.
 3. For import / download-videos, select which items (all or a subset). Subscribe uses the full remote list.
 4. Optionally set a **playlist name** (import and subscribe).
 5. Choose a quality preset and run the action.
+
+Every video becomes its own download, so one that fails (age-restricted, say) or is cancelled does not stop the others. Above 100 videos Horde asks before it queues them.
+
+A channel link (`youtube.com/@name`) lists the videos of its Videos and Live tabs; a link to one tab (`/@name/videos`) lists that tab only. Shorts are left out. `/@name/live` is not the channel but the video it is broadcasting now, and downloads as one video. Reading a link stops after 60 seconds, which a channel with several thousand videos can exceed.
 
 Import and subscribe skip YouTube ids already in the library (attach only). Manage lists later under [Playlists](playlists.md). You can also subscribe from `/playlists` with a URL field.
 

@@ -5,7 +5,8 @@ sites) so the stored ``source_url`` is canonical and we don't pass referral or
 session identifiers along with the download request.
 """
 
-from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+import re
+from urllib.parse import parse_qs, unquote, urlencode, urlparse, urlunparse
 
 # Query params that are pure tracking / referral noise on any platform.
 _TRACKING_PARAMS = {
@@ -58,19 +59,38 @@ def youtube_thumbnail_url(yt_id: str) -> str:
     return f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg"
 
 
-def _is_channel_page(path: str) -> bool:
-    """True for a YouTube channel page (handle, channel id, or legacy slug).
+# First path segments that are YouTube's own pages, not an old custom channel
+# name (``youtube.com/SomeChannel``). Mirrored in frontend/src/clipboard.ts.
+_YOUTUBE_PAGE_RE = re.compile(
+    r"about|account|attribution_link|browse|c|channel|clip|e|embed|explore|feeds?|"
+    r"gaming|hashtag|index|live|logout|movies|oembed|oops|playlist|post|premium|"
+    r"redirect|results|search|shared|shorts|signin|source|storefront|t|trending|"
+    r"upload|user|v|w|watch|watch_popup",
+    re.I,
+)
+_CHANNEL_TAB_RE = re.compile(
+    r"about|community|courses|featured|playlists|podcasts|posts|releases|search|"
+    r"shorts|store|streams|videos"
+)
 
-    Any sub-path (``/videos``, ``/shorts``, ``/streams``, ...) is still the
-    channel, not a video.
+
+def _is_channel_page(host: str, path: str) -> bool:
+    """True for a YouTube channel page: handle, channel id, or legacy name.
+
+    A tab (``/videos``, ``/shorts``, ...) is still the channel. ``/live`` is not:
+    it opens the one video being broadcast.
     """
-    segments = [segment for segment in path.split("/") if segment]
+    segments = [segment for segment in unquote(path).split("/") if segment]
     if not segments:
         return False
-    first = segments[0]
-    if first.startswith("@") and len(first) > 1:
-        return True
-    return first in {"channel", "c", "user"} and len(segments) > 1
+    first, rest = segments[0], segments[1:]
+    if first.startswith("@"):
+        return len(first) > 1 and rest[:1] != ["live"]
+    if first in {"channel", "c", "user"}:
+        return bool(rest) and rest[1:2] != ["live"]
+    if host == "music.youtube.com" or _YOUTUBE_PAGE_RE.fullmatch(first):
+        return False
+    return not rest or _CHANNEL_TAB_RE.fullmatch(rest[0]) is not None
 
 
 def is_playlist_only_url(url: str) -> bool:
@@ -94,7 +114,7 @@ def is_playlist_only_url(url: str) -> bool:
     path = parsed.path.rstrip("/")
     if path == "/playlist" or path.startswith("/playlist/"):
         return True
-    if _is_channel_page(path):
+    if _is_channel_page(parsed.netloc.lower(), path):
         return True
     return "list" in parse_qs(parsed.query)
 

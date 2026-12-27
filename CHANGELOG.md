@@ -9,6 +9,7 @@ All notable changes to Horde are documented here. The format follows
 
 ### Added
 
+- **Importing or subscribing to more than 100 videos asks first.**
 - **Liquid glass.** Settings → Appearance → Panels → Liquid glass turns the
   top bar, the phone tab bar, menus, toasts, selection bars, dialogs, the Ask
   panel, tooltips and the phone's gesture marks into glass with a lit rim. In
@@ -166,6 +167,10 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **Downloading a whole channel queues each video on its own.** A channel link
+  became one endless download that stopped at the first video it could not get.
+  It is now listed and imported like a playlist, from any of its link forms, so
+  a failed or cancelled video leaves the rest alone (#277).
 - **Long videos saved for offline play on an iPhone.** A saved video of a few
   hundred megabytes or more loaded forever in Safari and the installed app,
   because the whole file was read into memory before any of it played. It is

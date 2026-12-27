@@ -145,6 +145,8 @@ export const playlistsApi = {
       entries?: string[];
       subscribe?: boolean;
       visibility?: PlaylistVisibility;
+      /** Fail with 409 `large_import` when it would queue more videos than this. */
+      confirmAbove?: number;
     } = {}
   ): Promise<Playlist> {
     return request<Playlist>("/api/playlists/import", {
@@ -157,6 +159,7 @@ export const playlistsApi = {
         entries: opts.entries,
         subscribe: opts.subscribe ?? false,
         visibility: opts.visibility,
+        confirm_above: opts.confirmAbove,
       }),
     });
   },

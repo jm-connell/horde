@@ -11346,6 +11346,18 @@
       },
       "PlaylistImport": {
         "properties": {
+          "confirm_above": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Above"
+          },
           "entries": {
             "default": [],
             "items": {

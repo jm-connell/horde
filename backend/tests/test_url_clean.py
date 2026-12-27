@@ -1,5 +1,10 @@
 """Tests for URL normalization."""
 
+import json
+from pathlib import Path
+
+import pytest
+
 from app.services.url_clean import (
     clean_url,
     is_playlist_only_url,
@@ -54,34 +59,28 @@ def test_playlist_only_url():
     assert is_playlist_only_url("https://youtu.be/dQw4w9WgXcQ") is False
 
 
-def test_channel_pages_are_collection_only_not_a_video():
-    # #277: a channel URL must never become one queue job (the runner would
-    # enumerate the whole channel, then stall on the first gated entry).
-    # It has to go through the playlist import, which splits per entry.
-    for url in (
-        "https://www.youtube.com/@SomeChannel",
-        "https://www.youtube.com/@SomeChannel/videos",
-        "https://www.youtube.com/@SomeChannel/shorts",
-        "https://www.youtube.com/@SomeChannel/streams",
-        "https://www.youtube.com/@SomeChannel/videos/",
-        "https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ",
-        "https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ/videos",
-        "https://www.youtube.com/c/SomeChannel",
-        "https://www.youtube.com/user/SomeChannel",
-        "https://music.youtube.com/@SomeChannel/videos",
-    ):
-        assert is_playlist_only_url(url) is True, url
+# One list for both implementations; frontend/src/clipboard.test.ts runs it too.
+URL_CASES = json.loads(
+    (
+        Path(__file__).resolve().parents[2]
+        / "frontend"
+        / "src"
+        / "youtubeCollectionUrls.cases.json"
+    ).read_text(encoding="utf-8")
+)
 
 
-def test_channel_lookalikes_with_a_video_id_stay_single_videos():
-    assert (
-        is_playlist_only_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLtest")
-        is False
-    )
-    assert is_playlist_only_url("https://www.youtube.com/shorts/dQw4w9WgXcQ") is False
-    assert is_playlist_only_url("https://www.youtube.com/embed/dQw4w9WgXcQ") is False
-    assert is_playlist_only_url("https://example.com/@SomeChannel/videos") is False
-    assert is_playlist_only_url("https://www.youtube.com/@") is False
+@pytest.mark.parametrize("url", URL_CASES["collections"])
+def test_playlist_and_channel_pages_are_collections(url):
+    # #277: a channel must never become one queue job (the runner would walk the
+    # whole channel). It goes through the playlist import, one job per video.
+    assert is_playlist_only_url(url) is True
+
+
+@pytest.mark.parametrize("url", URL_CASES["others"])
+def test_single_videos_and_other_pages_are_not_collections(url):
+    # A channel's /live page is the one video being broadcast.
+    assert is_playlist_only_url(url) is False
 
 
 def test_youtube_video_id():

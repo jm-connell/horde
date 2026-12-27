@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { useDownloads, isActiveJob } from "../context/DownloadContext";
+import { useConfirm } from "../context/ConfirmContext";
+import { LARGE_IMPORT, largeImportConfirm } from "../largeImport";
 import ChannelPicker from "../components/ChannelPicker";
 import Collapse from "../components/Collapse";
 import HelpTip from "../components/HelpTip";
@@ -55,6 +57,7 @@ const ACTIVE_COLLAPSE_KEY = "horde.downloads.active-collapsed";
 
 export default function Download() {
   const { showToast } = useToast();
+  const confirm = useConfirm();
   // Pausing the queue stops everyone's downloads: an administrator's call.
   const { isAdmin } = useAuth();
   const {
@@ -295,6 +298,9 @@ export default function Download() {
   }, [metadataLoaded, preview, preset, allPresets]);
 
   const isPlaylist = !isBulkList && (preview?.is_playlist ?? false);
+  // Never one download (#277): its videos are listed for import once it is read.
+  const awaitingPlaylist =
+    !isPlaylist && !isBulkList && isYoutubePlaylistOnlyUrl(urlList[0] ?? "");
   const toDevice = !isPlaylist && destination === "device";
   const presetSizes = preview?.preset_sizes;
   const selectedPresetSize = presetSizes?.[preset];
@@ -460,13 +466,6 @@ export default function Download() {
         });
         toastBulkSkips(result.skips, showToast);
       } else {
-        // A playlist/channel link whose preview has not classified it
-        // yet (still loading or errored) must not become one single job;
-        // the preview drives the per-video import instead (#277).
-        if (isYoutubePlaylistOnlyUrl(urls[0]!)) {
-          setError("Paste a playlist or channel link by itself to import it");
-          return;
-        }
         const detectedTitle = (preview?.title ?? "").trim();
         const detectedChannel = (preview?.channel ?? "").trim();
         const t = title.trim();
@@ -498,6 +497,13 @@ export default function Download() {
     const selected = [...selectedUrls];
     if (!url.trim()) return;
     if (playlistMode !== "subscribe" && selected.length === 0) return;
+    const count =
+      playlistMode === "subscribe"
+        ? playlistEntries.length || (preview?.entry_count ?? 0)
+        : selected.length;
+    if (count > LARGE_IMPORT && !(await confirm(largeImportConfirm(count)))) {
+      return;
+    }
     setSubmitting(true);
     setError(null);
     setImportMessage(null);
@@ -833,7 +839,7 @@ export default function Download() {
         ) : (
           <button
             type="submit"
-            disabled={submitting || !url.trim()}
+            disabled={submitting || !url.trim() || awaitingPlaylist}
             className={`${button("primary")} w-full`}
           >
             {submitting ? "Starting…" : downloadButtonLabel}
