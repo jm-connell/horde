@@ -78,15 +78,13 @@ export default function UpNext({
 
   const cancelAll = async () => {
     const count = jobs.length.toLocaleString("en-US");
-    const again =
-      "Subscribed playlists and automatic downloads queue theirs again at their next check.";
     const ok = await confirm({
       title: isAdmin
         ? `Cancel ${count} waiting downloads?`
         : "Cancel your waiting downloads?",
       body: isAdmin
-        ? `This empties the queue, other people’s downloads too. What is downloading now carries on. ${again}`
-        : `The ones you queued, and those of your playlists. Other people’s stay. ${again}`,
+        ? "This empties the queue, other people’s downloads too. What is downloading now carries on. Subscribed playlists queue theirs again at the next check, but new uploads waiting to be downloaded automatically do not come back by themselves."
+        : "The ones you queued, and those of your playlists. Other people’s stay. Your subscribed playlists queue theirs again at the next check.",
       confirmLabel: "Cancel all",
       cancelLabel: "Keep them",
       danger: true,

@@ -768,7 +768,7 @@ export default function Download() {
 
             {loadingPlaylist ? (
               <div className="py-4">
-                <LoadingIndicator label="Loading playlist" />
+                <LoadingIndicator label="Loading playlist" className="py-2" />
                 <p className="mt-2 text-center text-xs text-muted">
                   Reading the list of videos. For a channel with thousands of
                   them this can take a few minutes.
