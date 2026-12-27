@@ -922,6 +922,13 @@ def import_playlist(
 
     if not entries:
         raise HTTPException(status_code=400, detail="No videos found in playlist")
+    if payload.confirm_above is not None and len(entries) > payload.confirm_above:
+        raise CodedHTTPException(
+            409,
+            f"This would queue {len(entries)} videos",
+            "large_import",
+            extra={"count": len(entries)},
+        )
 
     quality = (payload.quality_preset or "best").strip() or "best"
     _shift_playlists_down(session)

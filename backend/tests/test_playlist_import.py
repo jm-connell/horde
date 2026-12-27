@@ -352,3 +352,146 @@ def test_attach_failure_never_changes_job_status(
     playlist_attach.attach_download_to_playlist(job_id, video.id)  # must not raise
     with Session(init_db["engine"]) as s:
         assert s.get(DownloadJob, job_id).status == JobStatus.completed
+
+
+def _flat(n: int, title: str = "Video") -> dict:
+    return {
+        "_type": "url",
+        "id": f"pppppppp{n:03d}",
+        "url": _url(n),
+        "title": f"{title} {n}",
+        "duration": 600,
+    }
+
+
+def _channel(*tabs: tuple[str, list[dict]]) -> dict:
+    """A bare channel link as yt-dlp lists it: one nested playlist per tab."""
+    return {
+        "_type": "playlist",
+        "id": "@Chan",
+        "title": "Chan",
+        "webpage_url": "https://www.youtube.com/@Chan",
+        "entries": [
+            {
+                "_type": "playlist",
+                "id": "UCchan",
+                "title": f"Chan - {tab}",
+                "webpage_url": f"https://www.youtube.com/@Chan/{tab}",
+                "entries": entries,
+            }
+            for tab, entries in tabs
+        ],
+    }
+
+
+CHANNEL = "https://www.youtube.com/@Chan"
+
+
+@pytest.fixture
+def channel(monkeypatch):
+    fake = FakeYtdlp()
+    fake.install(monkeypatch)
+    stub_media_probes(monkeypatch)
+    short = {**_flat(9), "url": "https://www.youtube.com/shorts/pppppppp009"}
+    fake.add(
+        CHANNEL,
+        _channel(
+            ("videos", [_flat(1), _flat(2)]),
+            ("streams", [_flat(3)]),
+            ("shorts", [short]),
+        ),
+    )
+    return fake
+
+
+def test_a_channel_link_lists_the_videos_of_every_tab(channel, monkeypatch):
+    # #277: the tabs themselves were listed as if they were videos.
+    from app.services import ytdlp_extract
+
+    videos = [_url(1), _url(2), _url(3)]
+    listed = ytdlp_extract.extract_playlist_entries(CHANNEL)
+    assert [e["url"] for e in listed["entries"]] == videos
+    assert ytdlp_extract.extract_playlist(CHANNEL) == ("Chan", videos)
+
+    monkeypatch.setattr(ytdlp_extract, "extract_info_gated", channel.fetch)
+    assert ytdlp_extract.extract_preview(CHANNEL)["entry_count"] == 3
+
+
+def test_a_list_of_playlists_has_no_videos_to_import(client, channel):
+    # /@Chan/playlists: each entry is a playlist, which cannot be one job either.
+    url = f"{CHANNEL}/playlists"
+    entry = {
+        "_type": "url",
+        "id": "PLone",
+        "url": "https://www.youtube.com/playlist?list=PLone",
+        "title": "One",
+    }
+    channel.add(url, {"_type": "playlist", "title": "Lists", "entries": [entry]})
+    resp = client.post("/api/playlists/import", json={"url": url})
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "No videos found in playlist"
+
+
+def test_a_selected_channel_tab_is_skipped(init_db, playlist, queued_only):
+    run_playlist_entries(playlist, [f"{CHANNEL}/videos", _url(1)], "best")
+    with Session(init_db["engine"]) as s:
+        assert [j.url for j in s.exec(select(DownloadJob)).all()] == [_url(1)]
+
+
+@pytest.fixture
+def import_inline(monkeypatch):
+    """The import thread's work runs before the request returns."""
+    from app.services.downloads import playlist_import
+
+    monkeypatch.setattr(
+        playlist_import, "start_playlist_import", playlist_import.run_playlist_import
+    )
+
+
+def test_importing_a_channel_gives_every_video_its_own_job(
+    client, init_db, channel, queued_only, import_inline
+):
+    """The report in #277: one gated video stopped the channel, and so did a cancel."""
+    created = client.post("/api/playlists/import", json={"url": CHANNEL})
+    assert created.status_code == 200
+    with Session(init_db["engine"]) as s:
+        rows = s.exec(select(DownloadJob).order_by(DownloadJob.id)).all()
+        assert [j.url for j in rows] == [_url(1), _url(2), _url(3)]
+        gated, cancelled, fine = (j.id for j in rows)
+
+    channel.fetch_error = RuntimeError("Sign in to confirm your age")
+    run_job_inline(gated)
+    channel.fetch_error = None
+    assert client.post(f"/api/downloads/{cancelled}/cancel").status_code == 200
+    channel.add(_url(3), make_info("pppppppp003", "Three"))
+    run_job_inline(fine)
+
+    with Session(init_db["engine"]) as s:
+        assert [s.get(DownloadJob, j).status for j in (gated, cancelled, fine)] == [
+            JobStatus.error,
+            JobStatus.cancelled,
+            JobStatus.completed,
+        ]
+        video_id = s.get(DownloadJob, fine).video_id
+    assert _order(init_db, created.json()["id"]) == [video_id]
+
+
+def test_a_large_import_can_ask_first(
+    client, init_db, channel, queued_only, import_inline
+):
+    body = {"url": CHANNEL, "subscribe": True, "confirm_above": 2}
+    asked = client.post("/api/playlists/import", json=body)
+    assert asked.status_code == 409
+    assert asked.json()["code"] == "large_import"
+    assert asked.json()["extra"] == {"count": 3}
+    assert client.get("/api/playlists").json() == []
+
+    # At the limit, or without one, nothing is asked.
+    assert (
+        client.post(
+            "/api/playlists/import", json={**body, "confirm_above": 3}
+        ).status_code
+        == 200
+    )
+    with Session(init_db["engine"]) as s:
+        assert len(s.exec(select(DownloadJob)).all()) == 3

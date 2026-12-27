@@ -63,6 +63,25 @@ export function isYoutubeShortsUrl(url: string): boolean {
   return /\/shorts\//i.test(url);
 }
 
+// Mirror of the server's check (backend/app/services/url_clean.py): YouTube's
+// own pages, which are not an old custom channel name (youtube.com/SomeChannel).
+const YOUTUBE_PAGE =
+  /^(about|account|attribution_link|browse|c|channel|clip|e|embed|explore|feeds?|gaming|hashtag|index|live|logout|movies|oembed|oops|playlist|post|premium|redirect|results|search|shared|shorts|signin|source|storefront|t|trending|upload|user|v|w|watch|watch_popup)$/i;
+const CHANNEL_TAB =
+  /^(about|community|courses|featured|playlists|podcasts|posts|releases|search|shorts|store|streams|videos)$/;
+
+/** A channel or one of its tabs. `/live` is not: it opens the current broadcast. */
+function isChannelPage(host: string, path: string): boolean {
+  const [first, ...rest] = decodeURIComponent(path).split("/").filter(Boolean);
+  if (!first) return false;
+  if (first.startsWith("@")) return first.length > 1 && rest[0] !== "live";
+  if (["channel", "c", "user"].includes(first)) {
+    return rest.length > 0 && rest[1] !== "live";
+  }
+  if (host === "music.youtube.com" || YOUTUBE_PAGE.test(first)) return false;
+  return !rest[0] || CHANNEL_TAB.test(rest[0]);
+}
+
 /** Playlist or channel page with no watch video id — skip these inside a bulk list. */
 export function isYoutubePlaylistOnlyUrl(url: string): boolean {
   try {
@@ -82,18 +101,8 @@ export function isYoutubePlaylistOnlyUrl(url: string): boolean {
     if (normalized === "/playlist" || normalized.startsWith("/playlist/")) {
       return true;
     }
-    // Channel pages (@handle, /channel/UC…, /c/…, /user/…) are collections
-    // too: they must go through the playlist import, one job per video (#277).
-    const segments = path.split("/").filter(Boolean);
-    const first = segments[0];
-    if (first && first.startsWith("@") && first.length > 1) return true;
-    if (
-      first &&
-      ["channel", "c", "user"].includes(first) &&
-      segments.length > 1
-    ) {
-      return true;
-    }
+    // Channels go through the playlist import too, one job per video (#277).
+    if (isChannelPage(parsed.hostname.toLowerCase(), path)) return true;
     return parsed.searchParams.has("list");
   } catch {
     return false;

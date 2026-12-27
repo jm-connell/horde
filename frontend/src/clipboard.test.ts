@@ -12,6 +12,7 @@ import {
   readClipboardText,
   shouldCapturePagePaste,
 } from "./clipboard";
+import urlCases from "./youtubeCollectionUrls.cases.json";
 
 describe("parseDownloadUrlList", () => {
   it("keeps comma-separated links", () => {
@@ -60,28 +61,19 @@ describe("isYoutubePlaylistOnlyUrl", () => {
     expect(isYoutubePlaylistOnlyUrl(url)).toBe(false);
   });
 
+  // The same links run against the server's check in
+  // backend/tests/test_url_clean.py.
   it.each([
+    ...urlCases.collections,
     "https://music.youtube.com/playlist?list=PLtest",
     "https://www.youtube.com/playlist/",
     "https://www.youtube.com/@SomeChannel?list=PLtest",
-    "https://www.youtube.com/@SomeChannel",
-    "https://www.youtube.com/@SomeChannel/videos",
-    "https://www.youtube.com/@SomeChannel/shorts",
-    "https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ",
-    "https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ/videos",
-    "https://www.youtube.com/c/SomeChannel",
-    "https://www.youtube.com/user/SomeChannel",
-  ])("takes %s for a playlist", (url) => {
+  ])("takes %s for a playlist or channel", (url) => {
     expect(isYoutubePlaylistOnlyUrl(url)).toBe(true);
   });
 
-  it("leaves other sites and text that is not a link alone", () => {
-    expect(isYoutubePlaylistOnlyUrl("https://vimeo.com/playlist?list=1")).toBe(
-      false
-    );
-    expect(isYoutubePlaylistOnlyUrl("https://www.youtube.com/@")).toBe(false);
-    expect(isYoutubePlaylistOnlyUrl("https://www.youtube.com/")).toBe(false);
-    expect(isYoutubePlaylistOnlyUrl("playlist?list=PLtest")).toBe(false);
+  it.each(urlCases.others)("leaves %s alone", (url) => {
+    expect(isYoutubePlaylistOnlyUrl(url)).toBe(false);
   });
 });
 

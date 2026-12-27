@@ -9333,6 +9333,8 @@ export interface components {
         };
         /** PlaylistImport */
         PlaylistImport: {
+            /** Confirm Above */
+            confirm_above?: number | null;
             /**
              * Entries
              * @default []
