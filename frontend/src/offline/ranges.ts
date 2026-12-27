@@ -6,35 +6,43 @@ export interface ByteRange {
   end: number;
 }
 
-/** Cap for open-ended `bytes=N-` requests so we never assemble a whole file. */
-export const OPEN_RANGE_MAX = 8 * 1024 * 1024;
+/**
+ * The most bytes one answer holds, so the worker never loads a whole video into
+ * memory (on an iPhone a long one then never plays). A shorter 206 than was asked
+ * for is valid: the player reads `Content-Range` and asks for the rest.
+ */
+export const RANGE_MAX = 8 * 1024 * 1024;
 
 /**
- * Parse a single-range `Range` header against a known size.
+ * Parse a single-range `Range` header against a known size, keeping at most
+ * `rangeMax` bytes of it: Chrome leaves the end open (`bytes=0-`), Safari names
+ * the last byte of the file.
  * Returns null when absent/unsupported (serve 200), "invalid" for 416.
  */
 export function parseRange(
   header: string | null,
   size: number,
-  openRangeMax = OPEN_RANGE_MAX
+  rangeMax = RANGE_MAX
 ): ByteRange | null | "invalid" {
   if (!header) return null;
   const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
   if (!m) return null;
   const [, a, b] = m;
   if (a === "" && b === "") return "invalid";
+  let start: number;
+  let end = size - 1;
   if (a === "") {
     // Suffix range: last N bytes.
     const n = Number(b);
     if (n === 0) return "invalid";
-    return { start: Math.max(0, size - n), end: size - 1 };
+    start = Math.max(0, size - n);
+  } else {
+    start = Number(a);
+    if (start >= size) return "invalid";
+    if (b !== "") end = Math.min(end, Number(b));
+    if (end < start) return "invalid";
   }
-  const start = Number(a);
-  if (start >= size) return "invalid";
-  let end = b === "" ? start + openRangeMax - 1 : Number(b);
-  if (end < start) return "invalid";
-  end = Math.min(end, size - 1);
-  return { start, end };
+  return { start, end: Math.min(end, start + rangeMax - 1) };
 }
 
 export interface ChunkSlice {

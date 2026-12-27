@@ -166,6 +166,11 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **Long videos saved for offline play on an iPhone.** A saved video of a few
+  hundred megabytes or more loaded forever in Safari and the installed app,
+  because the whole file was read into memory before any of it played. It is
+  now read a piece at a time. Videos already saved work without downloading
+  them again.
 - **Videos found through YouTube's "up next" lists have their channel
   again.** YouTube changed those lists in December 2026. Recommended then
   showed such videos without a channel name, and hiding or blocking their

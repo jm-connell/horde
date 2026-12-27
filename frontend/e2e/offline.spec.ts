@@ -91,6 +91,95 @@ test("a new service worker waits for consent and activates from the update toast
   ).toBeVisible();
 });
 
+// Safari asks for a whole file by its size (`bytes=0-<last>`) where Chrome
+// leaves the end open. Building that answer in one go loaded every chunk of a
+// long video into the worker, which never answered on an iPhone.
+test("a large saved copy is served in parts, however much is asked for", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
+    .toBe(true);
+
+  const MB = 1024 * 1024;
+  const result = await page.evaluate(async (mb) => {
+    const videoId = 987_654;
+    const chunkSize = 4 * mb;
+    const totalBytes = 5 * chunkSize + 123;
+    const media = await caches.open("horde-offline-media-v1");
+    for (let i = 0; i * chunkSize < totalBytes; i++) {
+      const size = Math.min(chunkSize, totalBytes - i * chunkSize);
+      // Every byte of a chunk is its number, to check the parts line up.
+      await media.put(
+        `/__offline__/chunk/${videoId}/${i}`,
+        new Response(new Uint8Array(size).fill(i))
+      );
+    }
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("horde-offline");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("items", "readwrite");
+      tx.objectStore("items").put({
+        videoId,
+        status: "complete",
+        totalBytes,
+        chunkSize,
+        contentType: "video/mp4",
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+
+    const parts: { status: number; range: string | null; bytes: number }[] = [];
+    let at = 0;
+    let misplaced = 0;
+    while (at < totalBytes && parts.length < 20) {
+      const resp = await fetch(`/api/videos/${videoId}/stream`, {
+        headers: { Range: `bytes=${at}-${totalBytes - 1}` },
+      });
+      const body = new Uint8Array(await resp.arrayBuffer());
+      parts.push({
+        status: resp.status,
+        range: resp.headers.get("Content-Range"),
+        bytes: body.length,
+      });
+      for (const [i, value] of body.entries())
+        if (value !== Math.floor((at + i) / chunkSize)) misplaced += 1;
+      if (body.length === 0) break;
+      at += body.length;
+    }
+    return { totalBytes, at, misplaced, parts };
+  }, MB);
+
+  const { totalBytes } = result;
+  expect(result.parts).toEqual([
+    {
+      status: 206,
+      range: `bytes 0-${8 * MB - 1}/${totalBytes}`,
+      bytes: 8 * MB,
+    },
+    {
+      status: 206,
+      range: `bytes ${8 * MB}-${16 * MB - 1}/${totalBytes}`,
+      bytes: 8 * MB,
+    },
+    {
+      status: 206,
+      range: `bytes ${16 * MB}-${totalBytes - 1}/${totalBytes}`,
+      bytes: totalBytes - 16 * MB,
+    },
+  ]);
+  expect(result.at).toBe(totalBytes);
+  expect(result.misplaced).toBe(0);
+});
+
 test.describe("offline downloads (mobile)", () => {
   test.use({
     viewport: { width: 390, height: 844 },
