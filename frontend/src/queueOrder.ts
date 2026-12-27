@@ -15,7 +15,7 @@ export function moveInQueue(
   afterId: number | null
 ): DownloadJob[] {
   const waiting = jobs
-    .filter((job) => job.status === "queued")
+    .filter((job) => job.status === "queued" || job.id === jobId)
     .sort((a, b) => queueRank(a) - queueRank(b));
   const order = waiting.map((job) => job.id).filter((id) => id !== jobId);
   order.splice(afterId === null ? 0 : order.indexOf(afterId) + 1, 0, jobId);

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlmodel import Session, select
 
-from app.models import DownloadJob, JobStatus
+from app.models import DownloadJob, DownloadRequester, JobStatus, User
 from app.services.downloads.queue import DownloadQueue
 
 
@@ -159,3 +159,41 @@ def test_waiting_downloads_can_be_put_in_another_order(client, init_db, monkeypa
     assert move(9999, None) == 404
     assert move(a, a) == 200
     assert order() == [running, b, a, c, d, new]
+
+
+def test_a_move_does_not_reveal_somebody_elses_private_download(
+    member_client, admin_user, init_db, monkeypatch
+):
+    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
+    with Session(init_db["engine"]) as session:
+        mine = _add_job(session).id
+        private = _add_job(session, destination="device").id
+        session.add(DownloadRequester(job_id=private, user_id=admin_user.id))
+        owner = session.get(User, admin_user.id)
+        owner.share_downloads = False
+        session.add(owner)
+        session.commit()
+    assert member_client.get(f"/api/downloads/{private}").status_code == 404
+    answers = [
+        member_client.post(f"/api/downloads/{mine}/move", json={"after_id": other})
+        for other in (private, 9999)
+    ]
+    assert [a.status_code for a in answers] == [409, 409]
+    assert answers[0].json()["code"] == answers[1].json()["code"] == "queue_changed"
+
+
+def test_ask_tells_the_queue_in_the_order_it_runs(client, admin_user, init_db):
+    from app.services.ai import help_data
+    from app.services.auth.accounts import AuthUser
+
+    with Session(init_db["engine"]) as session:
+        ids = [_add_job(session, title=f"Clip {n}").id for n in range(3)]
+    assert (
+        client.post(
+            f"/api/downloads/{ids[2]}/move", json={"after_id": None}
+        ).status_code
+        == 200
+    )
+    with Session(init_db["engine"]) as session:
+        text = help_data._downloads(session, AuthUser.of(admin_user)) or ""
+    assert text.index("Clip 2") < text.index("Clip 0") < text.index("Clip 1")

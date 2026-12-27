@@ -493,6 +493,23 @@ function DownloadJobCard({
         )}
         <div className="mb-3 flex items-start justify-between gap-3 text-sm">
           <span className="flex min-w-0 flex-1 items-center gap-2 font-medium text-gray-200">
+            {canGoNext && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  // This button goes away: keep the focus on the card.
+                  e.currentTarget
+                    .closest<HTMLElement>("[role=group]")
+                    ?.focus({ preventScroll: true });
+                  void moveJob(job.id, null);
+                }}
+                title="Download next"
+                aria-label="Download next"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-300 hover:border-accent/60 hover:text-accent"
+              >
+                <ToTopIcon />
+              </button>
+            )}
             {completed && !videoGone && <CheckIcon className="text-accent" />}
             {failed && <CloseIcon className="text-danger" />}
             {editingTitle ? (
@@ -580,17 +597,6 @@ function DownloadJobCard({
               <span className={`${failed ? "text-danger" : "text-gray-400"}`}>
                 {statusLabel}
               </span>
-            )}
-            {canGoNext && (
-              <button
-                type="button"
-                onClick={() => void moveJob(job.id, null)}
-                title="Download next"
-                aria-label="Download next"
-                className="flex h-7 w-7 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-300 hover:border-accent/60 hover:text-accent"
-              >
-                <ToTopIcon />
-              </button>
             )}
             <button
               type="button"

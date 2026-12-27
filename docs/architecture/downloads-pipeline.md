@@ -27,7 +27,7 @@ Download-related code is split for maintainability. The queue, the yt-dlp attemp
 
 | Module | Role |
 |--------|------|
-| `downloads/queue.py` | `DownloadQueue`: FIFO dispatch, global pause, cancel, quality restart, stuck-job reaper. It is handed the job runner instead of importing it |
+| `downloads/queue.py` | `DownloadQueue`: dispatch in queue order (FIFO unless a job was moved), global pause, cancel, quality restart, stuck-job reaper. It is handed the job runner instead of importing it |
 | `downloads/runner.py` | `run_download`: the yt-dlp attempt loop (format selectors, one cookie retry, recovery of a finished file), then the hand-off to the postprocess queue |
 | `downloads/ffmpeg_queue.py` | `FfmpegQueue`: bounded postprocess stage so a slow encode does not hold a download slot |
 | `downloads/postprocess.py` | `PostprocessTask` and the ffmpeg steps: Safari remux, H.264 transcode, loudness normalisation, quality check |

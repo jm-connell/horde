@@ -823,7 +823,10 @@ def move_job(
 ):
     """Change when a waiting download gets its turn."""
     job = _visible_job(session, user, job_id)
-    if not download_jobs.move_in_queue(session, job_id, payload.after_id):
+    after = session.get(DownloadJob, payload.after_id) if payload.after_id else None
+    # Another account's private download answers like one that is gone.
+    hidden = after is not None and not device_access.can_access(session, user, after)
+    if hidden or not download_jobs.move_in_queue(session, job_id, payload.after_id):
         raise CodedHTTPException(
             409, "The queue has changed, so nothing was moved", "queue_changed"
         )

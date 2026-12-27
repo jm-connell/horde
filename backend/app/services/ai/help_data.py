@@ -205,7 +205,7 @@ def _videos_block(
 
 
 def _downloads(session: Session, user: AuthUser) -> str | None:
-    from ..downloads.queue import download_queue
+    from ..downloads.queue import download_queue, queue_rank
 
     active = list(
         session.exec(
@@ -213,7 +213,7 @@ def _downloads(session: Session, user: AuthUser) -> str | None:
             .where(
                 col(DownloadJob.status).in_([JobStatus.queued, JobStatus.downloading])
             )
-            .order_by(col(DownloadJob.created_at).asc())
+            .order_by(queue_rank())
             .limit(_MAX_JOBS * 4)
         ).all()
     )

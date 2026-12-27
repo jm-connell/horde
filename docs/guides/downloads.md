@@ -154,7 +154,7 @@ Cancel shows **Cancelled**, not a failed download. Quality-restart cancels stay 
 On the Download page:
 
 - **Pause** — stops active work and prevents new jobs from starting until you resume
-- **Resume** — continues the FIFO queue
+- **Resume** — continues the queue
 
 Pause-all stops claiming new yt-dlp downloads; an encode that already started keeps running. Nothing new starts until you resume. The pause flag is stored as `download_queue_paused` in app settings, so it **survives a container restart**.
 
