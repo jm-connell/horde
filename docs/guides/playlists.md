@@ -65,7 +65,7 @@ To bring in a remote playlist **once** (no ongoing sync):
 
 1. Go to [Downloads](downloads.md) (`/download`).
 2. Paste the **playlist** URL.
-3. Choose **Import playlist**.
+3. Choose **Download as playlist**.
 4. Select all or a subset, optionally set a name, pick a quality preset, and import.
 
 Horde:
