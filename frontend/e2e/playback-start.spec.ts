@@ -84,6 +84,95 @@ test.describe("on a phone", () => {
   });
 });
 
+// An iPhone went on downloading the preview for seconds after the video was
+// opened, ahead of the video itself.
+test("opening a video stops its card's preview from loading", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const card = videoCard(page, "Aurora Drift").first();
+  await card.hover();
+  const preview = card.locator("[data-horde='card-preview']");
+  await expect
+    .poll(() => preview.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeGreaterThan(0);
+  const element = (await preview.elementHandle())!;
+  await card.click();
+  await expect(page).toHaveURL(/\/watch\/\d+$/);
+  await expect
+    .poll(() =>
+      element.evaluate((v) => ({
+        attached: v.isConnected,
+        empty:
+          (v as HTMLVideoElement).networkState ===
+          HTMLMediaElement.NETWORK_EMPTY,
+      }))
+    )
+    .toEqual({ attached: false, empty: true });
+});
+
+test.describe("on an iPhone", () => {
+  // Detected from the user agent: the player asks the server about the file first.
+  test.use({ userAgent: devices["iPhone 15"].userAgent });
+
+  test("the previous video stops while the next one is being prepared", async ({
+    page,
+  }) => {
+    const harbor = await idOf(page, "Harbor Lights");
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let asked = 0;
+    await page.route(/\/api\/videos\/\d+\/compat\/safari$/, async (route) => {
+      if (route.request().url().includes(`/videos/${harbor}/`)) {
+        asked += 1;
+        await gate;
+      }
+      await route.fulfill({
+        json: {
+          kind: "safari",
+          status: "ready",
+          stage: null,
+          progress: 100,
+          error: null,
+        },
+      });
+    });
+    const video = await playInMiniPlayer(page, "Aurora Drift");
+    // Every file the player is given from here on.
+    await video.evaluate((v: HTMLVideoElement) => {
+      const loads: string[] = [];
+      (window as unknown as { loads: string[] }).loads = loads;
+      v.addEventListener("loadstart", () => loads.push(v.currentSrc));
+    });
+    const saved = savedPositions(page, harbor);
+
+    await videoCard(page, "Harbor Lights").first().click();
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    // The player is empty meanwhile: neither the old video under the new
+    // one's title, nor a first try at the new one that is thrown away.
+    await sendUnsavedPosition(page);
+    expect
+      .soft(
+        await video.evaluate((v: HTMLVideoElement) => v.readyState),
+        "media still loaded"
+      )
+      .toBe(0);
+    expect(saved, "places saved in the next video").toEqual([]);
+
+    release();
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeGreaterThan(0.2);
+    const loads = await page.evaluate(
+      () => (window as unknown as { loads: string[] }).loads
+    );
+    expect(loads).toHaveLength(1);
+    expect(loads[0]).toContain(`/api/videos/${harbor}/stream`);
+    expect(asked, "times the server was asked").toBe(1);
+  });
+});
+
 test("a video that cannot play keeps its place and is not a watch", async ({
   page,
 }) => {

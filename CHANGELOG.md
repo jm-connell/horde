@@ -174,6 +174,8 @@ All notable changes to Horde are documented here. The format follows
 - **A video Safari will not start by itself shows Play.** When one took a few
   seconds to load, the player stayed on a spinner over the first frame, with
   no way to start it.
+- **Opening a video no longer loads it twice**, or goes on loading the
+  preview from its card, which held up the start on phones.
 - **A video that fails to play keeps your place in it.** Opening one while
   another was playing could set its position back to the beginning and list it
   in History as watched.
