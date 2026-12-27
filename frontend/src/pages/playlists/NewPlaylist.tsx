@@ -157,7 +157,6 @@ export default function NewPlaylist({
         </Collapse>
       </div>
       <PlaylistVisibilityPicker
-        legend="Who can see it"
         value={visibility}
         onChange={setVisibility}
         canShare={canShare}
