@@ -742,7 +742,7 @@ export default function Download() {
           open={!!(preview && isPlaylist)}
           className={preview && isPlaylist ? undefined : "mb-0!"}
         >
-          <div className="space-y-4 rounded-lg border border-accent/30 bg-accent/5 p-4">
+          <div className="space-y-4 rounded-lg border border-ink-700 bg-ink-950/50 p-4">
             <PlaylistModePicker
               playlistMode={playlistMode}
               onChange={setPlaylistMode}
