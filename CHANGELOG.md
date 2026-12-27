@@ -99,6 +99,23 @@ All notable changes to Horde are documented here. The format follows
 - **A YouTube Short downloads when you ask for it.** The Download page no
   longer refuses one. Shorts still stay out of channel feeds, Recommended,
   auto-download and playlists, and so do the ones you downloaded.
+- **One Download button on every watch page.** Streamed and library videos
+  have the same button, which opens a panel: the library or this phone, tablet
+  or computer, the quality with its size, and one button to start. It becomes
+  a progress ring while the download runs. Over HTTPS the device keeps the
+  video inside Horde to watch offline; over plain HTTP it saves a video file,
+  and says so. It replaces **Change resolution** (choose **Library** and
+  another quality), **Download for offline** and the streamed page's own
+  download control.
+- **A streamed video's page is laid out like a library video's**, with the
+  same buttons and a **•••** menu (**Add to queue**, **Copy link**, **Open on
+  YouTube**, **Save a clip…**).
+- **The title has the full width of the watch page**; the buttons share the
+  next row with the channel, date and other details.
+- **Save file to device** is now **Save as a video file**, and is on the
+  Offline page too.
+- **Liquid glass keeps its light to a streak along the top**, so tall panels
+  no longer turn grey, and the Download panel lets more of the page through.
 - **"More like this" is no longer mostly the video's own channel.** Under a
   video of a channel you rarely watch, nearly every related video was that
   channel's. The list now has three parts: the video's channel, by how much

@@ -3,7 +3,6 @@ import type { Video } from "../../types";
 import AmbientLight from "./AmbientLight";
 import SourceChangeBanners from "./SourceChangeBanners";
 import WatchHeader from "./WatchHeader";
-import type { StreamDownload } from "./useStreamDownload";
 import type { WatchSource } from "./useWatchVideo";
 
 /**
@@ -16,7 +15,7 @@ export default function WatchPlayerSection({
   isWide,
   ambientLight,
   channelParam,
-  streamDownload,
+  buttons,
   onVideoUpdated,
   dockRef,
   belowPlayer,
@@ -30,7 +29,8 @@ export default function WatchPlayerSection({
   /** Light the page around the player from the picture (theater). */
   ambientLight: boolean;
   channelParam: string;
-  streamDownload: StreamDownload;
+  /** The page's buttons, where they go beside the details (not on a phone). */
+  buttons?: ReactNode;
   onVideoUpdated: (video: Video) => void;
   /** The element the player is reparented into; registered by the page. */
   dockRef: RefObject<HTMLDivElement | null>;
@@ -112,7 +112,7 @@ export default function WatchPlayerSection({
         <WatchHeader
           source={source}
           channelParam={channelParam}
-          streamDownload={streamDownload}
+          buttons={buttons}
         />
         {children}
       </div>

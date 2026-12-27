@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { api, downloadFileUrl } from "../api";
+import { api, downloadFileUrl, triggerBrowserDownload } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../hooks/useSettings";
 import { useToast } from "../context/ToastContext";
 import { FlipMenuPanel, useFlipMenu } from "../hooks/useFlipMenu";
 import { extractYouTubeId } from "../hooks/useSponsorBlock";
 import { MenuScroll } from "./MenuFlyout";
-import { useOfflineDownloadAction } from "./OfflineDownloadButton";
 import type { Video } from "../types";
 import { effectiveSourceUrl, safeHref } from "../utils";
 import { CheckIcon, ExternalIcon, MoreIcon } from "./icons";
@@ -32,7 +31,6 @@ interface Props {
   video: Video;
   onEdit: () => void;
   onAddNote: () => void;
-  onChangeResolution: () => void;
   onNormalizeVolume?: () => void;
   onDelete: () => void;
   onVideoUpdated?: (video: Video) => void;
@@ -44,7 +42,6 @@ export default function VideoActionsMenu({
   video,
   onEdit,
   onAddNote,
-  onChangeResolution,
   onNormalizeVolume,
   onDelete,
   onVideoUpdated,
@@ -56,22 +53,8 @@ export default function VideoActionsMenu({
   const { showToast, showError } = useToast();
   const { flip, anchorRef } = useFlipMenu(open, 360);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const canChangeResolution =
-    can("download") && Boolean(effectiveSourceUrl(video));
   const canNormalize =
     can("download") && Boolean(effectiveSourceUrl(video) && onNormalizeVolume);
-  const offline = useOfflineDownloadAction(video);
-  const offlineLabel =
-    offline.status === "complete"
-      ? "Remove download"
-      : offline.status === "paused"
-        ? `Resume download (${offline.label.replace("Paused ", "")})`
-        : offline.item && offline.status !== "error"
-          ? `Cancel download (${Math.round(offline.progress * 100)}%)`
-          : offline.status === "error"
-            ? "Retry offline download"
-            : "Download for offline";
-
   useEffect(() => {
     if (!open) return;
     const onClick = (e: MouseEvent) => {
@@ -85,12 +68,7 @@ export default function VideoActionsMenu({
   }, [open, anchorRef]);
 
   const downloadFile = () => {
-    const a = document.createElement("a");
-    a.href = downloadFileUrl(video.id);
-    a.download = "";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    triggerBrowserDownload(downloadFileUrl(video.id));
     setOpen(false);
   };
 
@@ -177,18 +155,6 @@ export default function VideoActionsMenu({
               Refresh tags (AI)
             </button>
           )}
-          {canChangeResolution && (
-            <button
-              onClick={() => {
-                onChangeResolution();
-                setOpen(false);
-              }}
-              role="menuitem"
-              className={itemClass}
-            >
-              Change resolution
-            </button>
-          )}
           {onSaveClip && (
             <button
               onClick={() => {
@@ -215,23 +181,11 @@ export default function VideoActionsMenu({
           )}
           {can("offline_download") && (
             <button
-              onClick={() => {
-                setOpen(false);
-                void offline.onClick();
-              }}
-              role="menuitem"
-              className={itemClass}
-            >
-              {offlineLabel}
-            </button>
-          )}
-          {can("offline_download") && (
-            <button
               onClick={downloadFile}
               role="menuitem"
               className={itemClass}
             >
-              Save file to device
+              Save as a video file
             </button>
           )}
           {safeHref(video.source_url) && (

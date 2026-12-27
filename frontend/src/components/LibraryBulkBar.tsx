@@ -8,6 +8,8 @@ import { MenuFlyout, MenuScroll } from "./MenuFlyout";
 import type { Playlist } from "../types";
 import { focusOnMount } from "../utils";
 import { button } from "./buttons";
+import { deviceName } from "../deviceName";
+import { useOfflineDownloads } from "../offline/hooks";
 
 export default function LibraryBulkBar({
   selectedCount,
@@ -47,6 +49,8 @@ export default function LibraryBulkBar({
   onCancel: () => void;
 }) {
   const { can, isAdmin } = useAuth();
+  // Over plain http a browser keeps nothing in the app: only files.
+  const inApp = !useOfflineDownloads().unsupported;
   const playlistTriggerRef = useRef<HTMLButtonElement>(null);
   const noteTriggerRef = useRef<HTMLButtonElement>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -182,9 +186,9 @@ export default function LibraryBulkBar({
             </button>
           )}
 
-          {can("offline_download") && (
+          {can("offline_download") && inApp && (
             <button onClick={onDownload} className={button("secondary", "sm")}>
-              Download
+              Save to {deviceName().toLowerCase()}
             </button>
           )}
 
@@ -194,7 +198,7 @@ export default function LibraryBulkBar({
               title="Save the video files to your device’s downloads folder"
               className="ui-panel ui-interactive rounded-lg border border-ink-700 bg-ink-900 px-3 py-1.5 text-sm text-gray-400 hover:border-accent hover:text-gray-200"
             >
-              Save files
+              Save as video files
             </button>
           )}
 

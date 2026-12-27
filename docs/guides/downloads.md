@@ -120,15 +120,26 @@ Setup: [GPU](../ops/environment.md#gpu) (passthrough and when you need one). Enc
 
 Safari (including other browsers on iOS) also needs **AAC** in MP4 and `faststart`. That remux always runs for every original; it is separate from the modes above. Desktop Chrome's device emulation is not a substitute for a real phone.
 
+## From a watch page { #watch-page }
+
+Every watch page has the same **Download** button, for a streamed video and one in your library. It opens a panel (a sheet from the bottom on a phone, a window under the button on a computer):
+
+- **Library**: on your server, for everyone. A streamed video is downloaded there; one that is there already can be [replaced with another quality](#change-resolution-library).
+- **This phone / tablet / computer**: over HTTPS (*Offline · In-app*) the video is kept inside Horde, to [watch without a connection](offline.md). Over plain HTTP a browser cannot do that, so it is saved as a video file (*Saves a video file*).
+
+Pick a quality (each with its size, when known) and press **Download**. While it runs the button is its progress ring; press it to see how far it is, or to cancel. Horde takes one download of a video at a time.
+
+To get a plain video file over HTTPS too, use **••• → Save as a video file** on a library video, or the file icon beside a saved video on the **Offline** page. Where the file goes is up to the browser: a web page cannot choose or open a folder.
+
 ## Change resolution (in-progress)
 
-On an **active** queue card (or the stream-watch download indicator), pick a different resolution from the quality menu. Horde **discards partial files** and restarts that job at the new preset — no extra confirmation. Queued jobs just switch preset and keep their place.
+On an **active** queue card on the Download page, pick a different resolution from the quality menu. Horde **discards partial files** and restarts that job at the new preset — no extra confirmation. Queued jobs just switch preset and keep their place.
 
 ## Change resolution (library)
 
 Use this to upgrade a video you already have, for example a 1080p download that YouTube now offers in 4K (2160p): there is no need to delete it and download it again.
 
-On a library watch page, **••• → Change resolution** re-queues the source URL and **replaces the file in place** at the chosen preset (optional loudnorm via **Normalize volume**). Custom title/description/notes and locked tags are kept. The modal shows the current file height and notes that the source may not offer the selected tier.
+On a library watch page, press **Download**, choose **Library** and another quality, then **Replace with …** (it shows the size, and asks once more). Horde queues the source URL again and **replaces the file in place** at the chosen preset (optional loudnorm via **Normalize volume**). Custom title/description/notes and locked tags are kept. The panel lists the qualities the source offers, with the one you have picked out.
 
 ## Queue behavior
 
@@ -185,9 +196,9 @@ If the disk runs out **while** a download writes (`No space left on device`), th
 2. One URL: wait for preview metadata if you want title/channel edits. Several URLs skip preview and use the quality selector for every link.
 3. Choose a preset (and optional volume normalize).
 4. Choose a **destination**:
-   - **Save to library** (default) — archives on the server under Channel/Year and appears in Library.
-   - **Save to this device** — Horde still fetches/merges on the server into a temporary folder, then sends the file to this device, which saves it into [offline storage](offline.md) and plays it from the **Offline** page. It is **not** kept in the library; dismissing the job card deletes the server's temp file (the offline copy stays). Without HTTPS the browser saves the file instead.
-5. Press **Download** (it shows the approximate size, or reads **Download to this device**) — cards appear immediately (`Working…` until metadata fills). Already queued, downloading, or library videos toast instead of adding a second job.
+   - **Library** (default) — archives on the server under Channel/Year and appears in Library.
+   - **This phone**, **This tablet** or **This computer** — Horde still fetches/merges on the server into a temporary folder, then sends the file to this device, which saves it into [offline storage](offline.md) and plays it from the **Offline** page. It is **not** kept in the library; dismissing the job card deletes the server's temp file (the offline copy stays). Without HTTPS the browser saves a video file instead, and the choice says so.
+5. Press **Download** (it shows the approximate size, or reads **Download to this phone**) — cards appear immediately (`Working…` until metadata fills). Already queued, downloading, or library videos toast instead of adding a second job.
 
 Completed library downloads land in the [Library](library.md), organized by channel/year on disk ([storage layout](../ops/storage-layout.md)). Device jobs show **Watch** once saved offline, and a **Save file** action to also save the raw file to the device.
 

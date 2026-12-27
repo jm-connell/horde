@@ -5,6 +5,7 @@ import {
   contextAs,
   CSRF_HEADERS,
   expect,
+  saveToDevice,
   signInWithForm,
   test,
   videoCard,
@@ -418,10 +419,7 @@ test.describe("offline copies", () => {
 
     // The admin saves the video on this device and watches to 12 s.
     await videoCard(device, "Kiln fire").first().click();
-    await device.getByTitle("More actions").click();
-    await device
-      .getByRole("menuitem", { name: "Download for offline" })
-      .click();
+    await saveToDevice(device);
     await expect
       .poll(() => offlineStatus(device, kiln), { timeout: 45_000 })
       .toBe("complete");

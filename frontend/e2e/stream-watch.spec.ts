@@ -260,7 +260,7 @@ test("AI chapters generated for a stream replace the empty chapter list", async 
   expect(gap).toBeLessThan(40);
 });
 
-test("on a phone the control bar stays on one line and a stream's channel name gets its own", async ({
+test("on a phone the control bar stays on one line, and so do a stream's details", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 430, height: 932 });
@@ -283,8 +283,7 @@ test("on a phone the control bar stays on one line and a stream's channel name g
   expect(Math.abs((await centerY(play)) - (await centerY(speed)))).toBeLessThan(
     6
   );
-  // The channel name has a line to itself (with the posted date), shown
-  // whole, over the views and the link to the original page.
+  // The details share one line, as a library video's do.
   const channel = page.getByRole("link", { name: "Test Channel" });
   expect(await channel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true
@@ -297,22 +296,13 @@ test("on a phone the control bar stays on one line and a stream's channel name g
   expect((await posted.boundingBox())!.x).toBeGreaterThan(
     channelBox.x + channelBox.width
   );
-  const views = page.getByText("1.2K views");
   const original = page.getByRole("link", { name: /^Source$/ });
-  expect(await centerY(views)).toBeGreaterThan(
-    channelBox.y + channelBox.height
-  );
-  expect(
-    Math.abs((await centerY(views)) - (await centerY(original)))
-  ).toBeLessThan(6);
-  // The download button sits at their right, beside the two lines.
-  const download = page.getByRole("button", { name: /^Download / });
-  const downloadBox = (await download.boundingBox())!;
-  expect(downloadBox.x).toBeGreaterThan(channelBox.x + channelBox.width);
-  const postedBox = (await posted.boundingBox())!;
-  expect(downloadBox.x).toBeGreaterThan(postedBox.x + postedBox.width);
-  expect(await centerY(download)).toBeGreaterThan(channelBox.y);
-  expect(await centerY(download)).toBeLessThan((await centerY(original)) + 6);
+  for (const detail of [page.getByText("1.2K views"), original])
+    expect(
+      Math.abs((await centerY(detail)) - (await centerY(channel)))
+    ).toBeLessThan(6);
+  const originalBox = (await original.boundingBox())!;
+  expect(originalBox.x + originalBox.width).toBeLessThanOrEqual(430);
 });
 
 test("a streamed video links to its original page", async ({ page }) => {

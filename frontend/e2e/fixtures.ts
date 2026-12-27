@@ -151,6 +151,14 @@ export async function queuedJobId(page: Page): Promise<number> {
   return job!.id;
 }
 
+/** Save the video of the watch page to this device, from the Download panel. */
+export async function saveToDevice(page: Page) {
+  await page.locator("[data-horde='download-button']").click();
+  const panel = page.getByRole("dialog", { name: "Download" });
+  await panel.locator("[data-place='device']").click();
+  await panel.getByRole("button", { name: /^Download/ }).click();
+}
+
 export function videoCard(page: Page, title: string) {
   return page.locator("[data-horde='video-card']", { hasText: title });
 }
