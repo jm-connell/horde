@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from app.auth import require_recent_auth
+from app.models import DownloadJob, DownloadRequester, require_id
 from app.services.auth import accounts, permissions
 
 ADMIN = "admin"
@@ -151,7 +152,6 @@ GATES: dict[tuple[str, str], str] = {
             ("PATCH", "/api/downloads/{job_id}"),
             ("POST", "/api/downloads/{job_id}/retry"),
             ("POST", "/api/downloads/{job_id}/quality"),
-            ("POST", "/api/downloads/{job_id}/cancel"),
             ("POST", "/api/downloads/dismiss-finished"),
             ("DELETE", "/api/downloads/{job_id}"),
             ("POST", "/api/videos/{video_id}/redownload"),
@@ -236,6 +236,8 @@ GATES_ALL_OF: dict[tuple[str, str], set[str]] = {}
 CONDITIONAL = {
     ("POST", "/api/downloads"),  # download, or offline_download for destination=device
     ("POST", "/api/downloads/bulk"),
+    # download, or offline_download for one's own download to a device
+    ("POST", "/api/downloads/{job_id}/cancel"),
     ("PATCH", "/api/settings"),  # ui: anyone; anything else: admin
     ("GET", "/api/updates"),  # ?refresh=true: admin
     # Playlists belong to a user: the owner may always change theirs, and anyone with
@@ -560,6 +562,32 @@ def test_download_destination_decides_the_permission(member_with):
         401,
         403,
     )
+
+
+def test_a_device_download_can_be_cancelled_by_who_started_it(
+    init_db, client, member_with
+):
+    """Without ``download``, only their own: not another account's, nor the library's."""
+    device_only = member_with("offline_download")
+    device_only_id = device_only.get("/api/auth/state").json()["user"]["id"]
+    admin_id = client.get("/api/auth/state").json()["user"]["id"]
+
+    def queued(destination: str, user_id: int) -> int:
+        with Session(init_db["engine"]) as s:
+            job = DownloadJob(url="https://example.com/v", destination=destination)
+            s.add(job)
+            s.flush()
+            job_id = require_id(job)
+            s.add(DownloadRequester(job_id=job_id, user_id=user_id))
+            s.commit()
+            return job_id
+
+    def cancel(job_id: int) -> int:
+        return device_only.post(f"/api/downloads/{job_id}/cancel").status_code
+
+    assert cancel(queued("device", device_only_id)) == 200
+    assert cancel(queued("device", admin_id)) == 403
+    assert cancel(queued("library", device_only_id)) == 403
 
 
 def test_forcing_an_update_check_is_admin_only(init_db, member_user):
