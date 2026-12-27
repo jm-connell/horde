@@ -607,7 +607,7 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   `horde-search-sheen` keyframe (transform only, 1.8s), so the bar reads as
   live even when its fill stands still: white over the fill, or accent along
   the empty track while there is no percentage yet. Under reduced motion it is
-  not shown.
+  not shown. `DownloadBar` draws it on the Download and Offline pages.
 
 ### Motion
 One curve, `ease-fluid` (`cubic-bezier(0.22, 1, 0.36, 1)`, a strong ease-out),

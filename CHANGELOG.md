@@ -179,6 +179,11 @@ All notable changes to Horde are documented here. The format follows
 - **A video that fails to play keeps your place in it.** Opening one while
   another was playing could set its position back to the beginning and list it
   in History as watched.
+- **A download on the Offline page fits a phone's screen.** One with a long
+  title was wider than the screen. Its bar now runs under the picture with
+  Pause and Remove beside the title, and has the moving light of other
+  downloads. Saved videos show their size next to Remove, and a sharp
+  picture.
 - **Videos found through YouTube's "up next" lists have their channel
   again.** YouTube changed those lists in December 2026. Recommended then
   showed such videos without a channel name, and hiding or blocking their
