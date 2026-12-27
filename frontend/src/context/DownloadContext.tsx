@@ -94,6 +94,7 @@ const JOBS_FALLBACK_POLL_MS = 10_000;
 const QUEUE_POLL_MS = 30_000;
 /** Links the server takes per bulk request (MAX_BULK_ITEMS in schemas.py). */
 const BULK_LIMIT = 1000;
+const MOVE_JOB_KEY = ["downloads", "move"];
 const noop = () => undefined;
 
 const TERMINAL = new Set(["completed", "error", "cancelled"]);
@@ -645,11 +646,22 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
   const { mutateAsync: moveAsync } = useMutation({
     mutationFn: (v: { jobId: number; afterId: number | null }) =>
       api.moveJob(v.jobId, v.afterId),
-    onMutate: ({ jobId, afterId }) =>
-      setJobs((prev) => moveInQueue(prev, jobId, afterId)),
-    onError: (err) => {
-      showError(`Could not move the download: ${describeError(err)}`);
-      refreshJobs();
+    // One at a time: each move is relative to the ones before it.
+    mutationKey: MOVE_JOB_KEY,
+    scope: { id: "move-download" },
+    onMutate: async ({ jobId, afterId }) => {
+      // A list read before the move would put the old order back.
+      await queryClient.cancelQueries({ queryKey: queryKeys.downloads.jobs });
+      setJobs((prev) => moveInQueue(prev, jobId, afterId));
+    },
+    onError: (err) =>
+      showError(`Could not move the download: ${describeError(err)}`),
+    onSettled: () => {
+      // Moves by other people are not pushed: read the order once this was the
+      // last one waiting.
+      if (queryClient.isMutating({ mutationKey: MOVE_JOB_KEY }) === 1) {
+        refreshJobs();
+      }
     },
   });
 

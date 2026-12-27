@@ -24,4 +24,8 @@ describe("moveInQueue", () => {
     expect(order([...moved, job(6)])).toEqual([1, 5, 4, 2, 3, 6]);
     expect(moved[0]).toBe(queue[0]);
   });
+
+  it("moves a job whose row still says it is downloading", () => {
+    expect(order(moveInQueue(queue, 1, 3))).toEqual([2, 3, 1, 4, 5]);
+  });
 });

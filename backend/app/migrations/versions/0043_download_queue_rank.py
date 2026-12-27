@@ -24,5 +24,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("download_jobs") as batch_op:
-        batch_op.drop_column("queue_rank")
+    # The column stays: dropping it would rebuild the table without its
+    # AUTOINCREMENT, and the previous revision never reads it.
+    pass

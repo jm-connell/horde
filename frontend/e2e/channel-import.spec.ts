@@ -216,21 +216,57 @@ test("a batch that fails part way says what was queued", async ({ page }) => {
   ).toBeVisible();
 });
 
-/** The queue as one running download and `waiting` queued ones behind it. */
+/**
+ * The queue as one running download (id 5000) and `waiting` queued ones behind
+ * it, in the order of `ids`, which a test can change like another user would.
+ */
 async function stubQueue(page: Page, waiting: number) {
-  await page.route(/\/api\/downloads$/, async (route) => {
-    const response = await route.fetch();
-    const jobs = (await response.json()) as Record<string, unknown>[];
-    const seed = jobs.find((job) => job.status === "queued")!;
-    const queue = Array.from({ length: waiting + 1 }, (_, i) => ({
+  const ids = Array.from({ length: waiting + 1 }, (_, i) => 5000 + i);
+  const seeded = await page.request.get("/api/downloads");
+  const jobs = (await seeded.json()) as Record<string, unknown>[];
+  const seed = jobs.find((job) => job.status === "queued")!;
+  await page.route(/\/api\/downloads$/, (route) => {
+    const list = ids.map((id, i) => ({
       ...seed,
-      id: 5000 + i,
-      status: i === 0 ? "downloading" : "queued",
-      title: i === 0 ? "Running now" : `Waiting ${i}`,
-      created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString(),
+      id,
+      queue_rank: 5000 + i,
+      status: id === 5000 ? "downloading" : "queued",
+      title: id === 5000 ? "Running now" : `Waiting ${id - 5000}`,
     }));
-    return route.fulfill({ response, json: queue });
+    return route.fulfill({ json: list });
   });
+  return ids;
+}
+
+/** Apply moves to `ids` as the server does; returns what was asked. */
+async function stubMoves(page: Page, ids: number[], wait = async () => {}) {
+  const moves: [number, number | null][] = [];
+  await page.route(/\/api\/downloads\/\d+\/move$/, async (route) => {
+    const id = Number(
+      route
+        .request()
+        .url()
+        .match(/(\d+)\/move$/)![1]
+    );
+    const after = route.request().postDataJSON().after_id as number | null;
+    moves.push([id, after]);
+    await wait();
+    ids.splice(ids.indexOf(id), 1);
+    ids.splice(ids.indexOf(after ?? 5000) + 1, 0, id);
+    return route.fulfill({ json: { id } });
+  });
+  return moves;
+}
+
+/** Numbers of the first waiting downloads, as Up next lists them. */
+async function upNext(page: Page) {
+  const labels = await page
+    .getByRole("list", { name: "Up next" })
+    .getByRole("button", { name: /^Edit/ })
+    .evaluateAll((els) => els.map((el) => el.ariaLabel));
+  return labels
+    .slice(0, 4)
+    .map((name) => Number(name!.replace("Edit Waiting ", "")));
 }
 
 test("a short queue shows every download as a card", async ({ page }) => {
@@ -321,42 +357,20 @@ test("a waiting download opened from Up next keeps its edits", async ({
 test("waiting downloads are reordered by dragging or sent to the top", async ({
   page,
 }) => {
-  await stubQueue(page, 11);
-  const moves: unknown[] = [];
-  let refuse = false;
-  await page.route(/\/api\/downloads\/\d+\/move$/, (route) => {
-    const id = Number(
-      route
-        .request()
-        .url()
-        .match(/(\d+)\/move$/)![1]
-    );
-    moves.push([id, route.request().postDataJSON().after_id]);
-    return refuse
-      ? route.fulfill({
-          status: 409,
-          json: { detail: "The queue has changed", code: "queue_changed" },
-        })
-      : route.fulfill({ json: { id } });
-  });
+  const ids = await stubQueue(page, 11);
+  const moves = await stubMoves(page, ids);
   await page.goto("/download");
   await page.getByRole("button", { name: /^Up next/ }).click();
   const list = page.getByRole("list", { name: "Up next" });
-  const rows = list.getByRole("button", { name: /^Edit/ });
-  const names = async () =>
-    (await rows.evaluateAll((els) => els.map((el) => el.ariaLabel)))
-      .slice(0, 4)
-      .map((name) => Number(name!.replace("Edit Waiting ", "")));
-  expect(await names()).toEqual([1, 2, 3, 4]);
+  const next = (n: number) =>
+    list.getByRole("button", { name: `Download Waiting ${n} next` });
+  await expect.poll(() => upNext(page)).toEqual([1, 2, 3, 4]);
 
-  await list
-    .getByRole("button", { name: "Download Waiting 9 next", exact: true })
-    .click();
-  await expect.poll(names).toEqual([9, 1, 2, 3]);
-  // The first one is next already.
-  await expect(
-    list.getByRole("button", { name: "Download Waiting 9 next", exact: true })
-  ).toBeHidden();
+  await next(9).click();
+  await expect.poll(() => upNext(page)).toEqual([9, 1, 2, 3]);
+  // The first one is next already; the keyboard goes on where it was.
+  await expect(next(9)).toBeHidden();
+  await expect(next(10)).toBeFocused();
 
   // Synthetic drag events, as in playlist-management.spec.ts.
   const drag = async (from: number, to: number) => {
@@ -369,9 +383,9 @@ test("waiting downloads are reordered by dragging or sent to the top", async ({
     await handle.dispatchEvent("dragend", { dataTransfer });
   };
   await drag(0, 2);
-  await expect.poll(names).toEqual([1, 2, 9, 3]);
+  await expect.poll(() => upNext(page)).toEqual([1, 2, 9, 3]);
   await drag(3, 1);
-  await expect.poll(names).toEqual([1, 3, 2, 9]);
+  await expect.poll(() => upNext(page)).toEqual([1, 3, 2, 9]);
   expect(moves).toEqual([
     [5009, null],
     [5009, 5002],
@@ -379,23 +393,52 @@ test("waiting downloads are reordered by dragging or sent to the top", async ({
   ]);
 
   // Refused (it started meanwhile, say): back to the server's order.
-  refuse = true;
+  await page.route(/\/api\/downloads\/\d+\/move$/, (route) =>
+    route.fulfill({
+      status: 409,
+      json: { detail: "The queue has changed", code: "queue_changed" },
+    })
+  );
   await drag(1, 0);
   await expect(page.getByText(/The queue has changed/)).toBeVisible();
-  await expect.poll(names).toEqual([1, 2, 3, 4]);
+  await expect.poll(() => upNext(page)).toEqual([1, 3, 2, 9]);
+});
+
+test("quick moves are applied in order, on top of other people's", async ({
+  page,
+}) => {
+  const ids = await stubQueue(page, 11);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const moves = await stubMoves(page, ids, () => held);
+  await page.goto("/download");
+  await page.getByRole("button", { name: /^Up next/ }).click();
+  const next = (n: number) =>
+    page.getByRole("button", { name: `Download Waiting ${n} next` });
+  await next(3).click();
+  await next(4).click();
+  await expect.poll(() => upNext(page)).toEqual([4, 3, 1, 2]);
+  // The second waits for the first, so the server gets them in this order.
+  expect(moves).toEqual([[5003, null]]);
+
+  // Somebody else puts 8 first meanwhile.
+  ids.splice(1, 0, ids.splice(ids.indexOf(5008), 1)[0]!);
+  release();
+  await expect.poll(() => upNext(page)).toEqual([4, 3, 8, 1]);
+  expect(moves).toEqual([
+    [5003, null],
+    [5004, null],
+  ]);
 });
 
 test("a card of a short queue can be sent to the top", async ({ page }) => {
-  await stubQueue(page, 3);
-  await page.route(/\/api\/downloads\/\d+\/move$/, (route) =>
-    route.fulfill({ json: {} })
-  );
+  await stubMoves(page, await stubQueue(page, 3));
   await page.goto("/download");
   const next = page.getByRole("button", { name: "Download next" });
   // Not on the running one, nor on the one that is next already.
   await expect(next).toHaveCount(2);
   await next.last().click();
-  await expect(
-    page.getByRole("group", { name: /^(Running|Waiting)/ }).nth(1)
-  ).toHaveAccessibleName("Waiting 3");
+  const cards = page.getByRole("group", { name: /^(Running|Waiting)/ });
+  await expect(cards.nth(1)).toHaveAccessibleName("Waiting 3");
+  await expect(cards.nth(1)).toBeFocused();
 });

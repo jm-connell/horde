@@ -475,10 +475,12 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   when reorderable, quiet remove button on the right.
 - **Up next.** More than 10 waiting downloads fold into one `ui-panel` line
   (chevron, "Up next", the muted count) under the running cards. Open, it is a
-  `max-h-96` scrolling list of 52px rows: muted `tabular-nums` place, a 72px
-  thumbnail, title over channel, a quiet arrow-to-top (Download next) and × at
-  the right, and a drag handle at the left (not on touch screens). A pressed row moves
-  up beside the running cards as a full card, with "Back to Up next" under it.
+  `max-h-96` scrolling list of 52px rows. What moves a row is at its left: a
+  drag handle (not on touch screens) and a quiet arrow-to-top (Download next).
+  Then its muted `tabular-nums` place, a 72px thumbnail and title over channel,
+  and, alone at the right so it is not hit by mistake, a quiet × (cancel). A
+  pressed row moves up beside the running cards as a full card, with "Back to
+  Up next" under it. A waiting card has the arrow left of its title.
 - **Server log.** A full-width page (`max-w-6xl`): level chips (Everything,
   Info, Warnings, Errors), a filter box and a removable "Request …" chip,
   then one `ui-panel` list of `font-mono` `text-xs` rows divided by `ink-800`

@@ -187,11 +187,30 @@ const UpNextRow = memo(function UpNextRow({
       </span>
       <button
         type="button"
+        onClick={(event) => {
+          // The row leaves for the top: the focus goes to the one after it.
+          const row = event.currentTarget.closest("li");
+          (row?.nextElementSibling ?? row?.previousElementSibling)
+            ?.querySelector<HTMLElement>("[data-next]")
+            ?.focus({ preventScroll: true });
+          void onMove(job.id, null);
+        }}
+        data-next
+        aria-label={`Download ${name} next`}
+        title="Download next"
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-ink-800 hover:text-accent ${
+          position === 1 ? "invisible" : ""
+        }`}
+      >
+        <ToTopIcon />
+      </button>
+      <button
+        type="button"
         onClick={() => onOpen(job.id)}
         aria-label={`Edit ${name}`}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1.5 text-left hover:bg-ink-800"
       >
-        <span className="w-8 shrink-0 text-right text-xs text-muted tabular-nums">
+        <span className="w-7 shrink-0 text-right text-xs text-muted tabular-nums">
           {position}
         </span>
         <span className="h-10 w-18 shrink-0 overflow-hidden rounded-sm bg-ink-800">
@@ -214,17 +233,6 @@ const UpNextRow = memo(function UpNextRow({
             <span className="block truncate text-xs text-muted">{channel}</span>
           )}
         </span>
-      </button>
-      <button
-        type="button"
-        onClick={() => void onMove(job.id, null)}
-        aria-label={`Download ${name} next`}
-        title="Download next"
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-ink-800 hover:text-accent ${
-          position === 1 ? "invisible" : ""
-        }`}
-      >
-        <ToTopIcon />
       </button>
       <button
         type="button"
