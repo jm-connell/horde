@@ -2088,6 +2088,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/cancel-waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Waiting Jobs
+         * @description Empty the queue (an administrator), or take one's own downloads off it.
+         */
+        post: operations["cancel_waiting_jobs_api_downloads_cancel_waiting_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/clips": {
         parameters: {
             query?: never;
@@ -3184,7 +3204,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Preview Playlist */
+        /**
+         * Preview Playlist
+         * @description The videos of a playlist or channel; ``reading`` while that takes longer.
+         */
         get: operations["preview_playlist_api_playlists_preview_get"];
         put?: never;
         post?: never;
@@ -7797,6 +7820,11 @@ export interface components {
             /** Passphrase */
             passphrase?: string | null;
         };
+        /** DownloadsCancelled */
+        DownloadsCancelled: {
+            /** Cancelled */
+            cancelled: number;
+        };
         /** DuplicateGroupPage */
         DuplicateGroupPage: {
             /** Items */
@@ -9360,8 +9388,6 @@ export interface components {
         };
         /** PlaylistImport */
         PlaylistImport: {
-            /** Confirm Above */
-            confirm_above?: number | null;
             /**
              * Entries
              * @default []
@@ -9416,6 +9442,11 @@ export interface components {
              * @default []
              */
             entries: components["schemas"]["PlaylistPreviewEntry"][];
+            /**
+             * Reading
+             * @default false
+             */
+            reading: boolean;
             /** Title */
             title?: string | null;
         };
@@ -16786,6 +16817,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadBulkResult"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_waiting_jobs_api_downloads_cancel_waiting_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadsCancelled"];
                 };
             };
             /** @description Validation error */

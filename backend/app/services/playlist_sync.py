@@ -38,7 +38,11 @@ def sync_subscribed_playlist(playlist_id: int) -> None:
             if isinstance(e, dict) and e.get("url")
         ]
         run_playlist_entries(
-            playlist_id, entries, quality, origin=JobOrigin.playlist_sync.value
+            playlist_id,
+            entries,
+            quality,
+            {e["url"]: e.get("title") for e in preview.get("entries") or []},
+            origin=JobOrigin.playlist_sync.value,
         )
         with Session(get_engine()) as session:
             playlist = session.get(Playlist, playlist_id)

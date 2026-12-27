@@ -6,6 +6,10 @@ import {
 } from "../../utils";
 import type { PlaylistMode } from "./PlaylistModePicker";
 
+/** Rows out of view are not laid out: a channel can have thousands. */
+const UNSEEN_ROW =
+  "[contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]";
+
 /** The videos of a previewed playlist: tick the ones to import, or just list them. */
 export default function PlaylistEntryList({
   entries,
@@ -24,8 +28,8 @@ export default function PlaylistEntryList({
         const thumbSrc = youtubeListThumbnailUrl(entry.id, entry.thumbnail_url);
         const rowClass =
           playlistMode === "subscribe"
-            ? "flex items-start gap-3 rounded-lg p-2"
-            : "flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-ink-900";
+            ? `flex items-start gap-3 rounded-lg p-2 ${UNSEEN_ROW}`
+            : `flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-ink-900 ${UNSEEN_ROW}`;
         const body = (
           <>
             {playlistMode !== "subscribe" && (

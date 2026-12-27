@@ -10,7 +10,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from sqlalchemy import ColumnElement, func
+from sqlalchemy import ColumnElement, delete, func
 from sqlmodel import Session, col, select
 
 from ...config import MAX_DOWNLOAD_CONCURRENCY
@@ -94,6 +94,8 @@ class DownloadQueue:
         self._held: set[int] = set()
         self._restart_ids: set[int] = set()
         self._orphan_seen: dict[int, float] = {}
+        # Playlist imports that are still adding jobs, to stop them.
+        self._imports: list[tuple[int, threading.Event]] = []
         # Shutdown: stop dispatching, cancel in-flight work and requeue it (see
         # ``lifecycle.mark_job_cancelled``) so the next boot resumes it.
         self._shutting_down = False
@@ -290,6 +292,48 @@ class DownloadQueue:
                 return True
             # downloading — hook will mark cancelled when thread exits
             return True
+
+    def begin_import(self, playlist_id: int) -> threading.Event:
+        """Register an import that adds jobs; it stops once the event is set."""
+        stop = threading.Event()
+        with self._lock:
+            self._imports.append((playlist_id, stop))
+        return stop
+
+    def end_import(self, playlist_id: int, stop: threading.Event) -> None:
+        with self._lock:
+            self._imports.remove((playlist_id, stop))
+
+    def stop_imports(self, playlist_ids: set[int] | None) -> None:
+        """Stop the imports into these playlists (None: every one)."""
+        with self._lock:
+            for playlist_id, stop in self._imports:
+                if playlist_ids is None or playlist_id in playlist_ids:
+                    stop.set()
+
+    def remove_waiting(self, session: Session, job_ids: list[int]) -> list[int]:
+        """Delete those of the jobs that are queued and not about to run."""
+        # The lock keeps the dispatcher from picking one of them meanwhile.
+        with self._lock:
+            busy = self._running | self._ffmpeg_running | self._held
+            ids = [job_id for job_id in job_ids if job_id not in busy]
+            for start in range(0, len(ids), 500):
+                session.connection().execute(
+                    delete(DownloadJob).where(
+                        col(DownloadJob.id).in_(ids[start : start + 500]),
+                        col(DownloadJob.status) == JobStatus.queued,
+                    )
+                )
+            session.commit()
+            for job_id in ids:
+                self._space_holds.pop(job_id, None)
+                self._size_hints.pop(job_id, None)
+        for job_id in ids:
+            progress_store.pop(job_id, None)
+        if ids:
+            # One event for all: an open page then reads the whole list again.
+            progress_store[ids[0]] = {"status": "skipped", "reason": "queue_cancelled"}
+        return ids
 
     def is_running(self, job_id: int) -> bool:
         with self._lock:

@@ -7,7 +7,15 @@ from typing import Any
 from sqlalchemy import bindparam, update
 from sqlmodel import Session, col, select
 
-from ...models import DownloadDestination, DownloadJob, JobStatus, Video, require_id
+from ...models import (
+    DownloadDestination,
+    DownloadJob,
+    DownloadRequester,
+    JobStatus,
+    Playlist,
+    Video,
+    require_id,
+)
 from .. import library
 from ..auth.accounts import AuthUser
 from ..url_clean import clean_url, youtube_video_id
@@ -159,6 +167,53 @@ def move_in_queue(session: Session, job_id: int, after_id: int | None) -> bool:
             )
             session.commit()
     return True
+
+
+def cancel_waiting(session: Session, user: AuthUser) -> int:
+    """Take every waiting job off the queue; how many there were.
+
+    An administrator empties the queue. Anybody else, who may not stop other
+    people's downloads all at once, removes the ones they asked for and those of
+    their own playlists. Jobs are deleted, not marked cancelled: they never ran,
+    and hundreds of them would push the recent downloads out of the list.
+    """
+    with job_mutate_lock:
+        waiting = session.exec(
+            select(DownloadJob).where(DownloadJob.status == JobStatus.queued)
+        ).all()
+        if user.is_admin:
+            download_queue.stop_imports(None)
+        else:
+            playlists = set(
+                session.exec(
+                    select(Playlist.id).where(Playlist.owner_user_id == user.id)
+                ).all()
+            )
+            asked = set(
+                session.exec(
+                    select(DownloadRequester.job_id).where(
+                        DownloadRequester.user_id == user.id
+                    )
+                ).all()
+            )
+            download_queue.stop_imports({p for p in playlists if p is not None})
+            waiting = [
+                job
+                for job in waiting
+                if job.id in asked
+                or (job.playlist_id is not None and job.playlist_id in playlists)
+            ]
+        device_files = {
+            require_id(job): job.device_file_path
+            for job in waiting
+            if job.destination == DownloadDestination.device.value
+        }
+        removed = download_queue.remove_waiting(
+            session, [require_id(job) for job in waiting]
+        )
+    for job_id in device_files.keys() & set(removed):
+        cleanup_device_job_files(job_id, device_files[job_id])
+    return len(removed)
 
 
 def prepare_job_retry(job: DownloadJob) -> None:

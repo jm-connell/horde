@@ -474,7 +474,8 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
 - **Rows and lists.** 4–8px padding, `hover:bg-ink-800`, drag handle on the left
   when reorderable, quiet remove button on the right.
 - **Up next.** More than 10 waiting downloads fold into one `ui-panel` line
-  (chevron, "Up next", the muted count) under the running cards. Open, it is a
+  (chevron, "Up next", the muted count, a small **Cancel all** at the right)
+  under the running cards. Open, it is a
   `max-h-96` scrolling list of 52px rows. What moves a row is at its left: a
   drag handle (not on touch screens) and a quiet arrow-to-top (Download next).
   Then its muted `tabular-nums` place, a 72px thumbnail and title over channel,

@@ -136,6 +136,7 @@ export default function Download() {
     Record<string, Record<string, number>>
   >({});
   const [loadingPlaylist, setLoadingPlaylist] = useState(false);
+  const [playlistError, setPlaylistError] = useState<string | null>(null);
   const [playlistMode, setPlaylistMode] = useState<
     "subscribe" | "import" | "videos"
   >("import");
@@ -249,6 +250,7 @@ export default function Download() {
 
   useEffect(() => {
     const trimmed = url.trim();
+    setPlaylistError(null);
     if (!trimmed || !preview?.is_playlist) {
       setPlaylistEntries([]);
       setPlaylistName("");
@@ -259,15 +261,18 @@ export default function Download() {
     let stale = false;
     setLoadingPlaylist(true);
     api
-      .previewPlaylist(trimmed)
+      .previewPlaylist(trimmed, () => stale)
       .then((data) => {
         if (stale) return;
         setPlaylistEntries(data.entries);
         setPlaylistName(data.title ?? "");
         setSelectedUrls(new Set(data.entries.map((e) => e.url)));
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (stale) return;
+        setPlaylistError(
+          err instanceof Error ? err.message : "Could not read this list"
+        );
         setPlaylistEntries([]);
         setSelectedUrls(new Set());
       })
@@ -541,9 +546,7 @@ export default function Download() {
     if (!url.trim()) return;
     if (playlistMode !== "subscribe" && selected.length === 0) return;
     const count =
-      playlistMode === "subscribe"
-        ? playlistEntries.length || (preview?.entry_count ?? 0)
-        : selected.length;
+      playlistMode === "subscribe" ? playlistEntries.length : selected.length;
     if (count > LARGE_IMPORT && !(await confirm(largeImportConfirm(count)))) {
       return;
     }
@@ -764,7 +767,13 @@ export default function Download() {
             )}
 
             {loadingPlaylist ? (
-              <LoadingIndicator label="Loading playlist" className="py-4" />
+              <div className="py-4">
+                <LoadingIndicator label="Loading playlist" />
+                <p className="mt-2 text-center text-xs text-muted">
+                  Reading the list of videos. For a channel with thousands of
+                  them this can take a few minutes.
+                </p>
+              </div>
             ) : playlistEntries.length > 0 ? (
               <>
                 <div className="flex items-center justify-between gap-3">
@@ -793,9 +802,10 @@ export default function Download() {
                 />
               </>
             ) : (
-              <p className="text-xs text-gray-400">
-                {preview?.entry_count ?? 0} video
-                {(preview?.entry_count ?? 0) === 1 ? "" : "s"} detected.
+              <p
+                className={`text-xs ${playlistError ? "text-danger" : "text-gray-400"}`}
+              >
+                {playlistError ?? "No videos found."}
               </p>
             )}
           </div>
@@ -873,6 +883,7 @@ export default function Download() {
             disabled={
               submitting ||
               !url.trim() ||
+              playlistEntries.length === 0 ||
               (playlistMode !== "subscribe" && selectedUrls.size === 0)
             }
             className={`${button("primary")} w-full`}

@@ -41,6 +41,7 @@ from ..schemas import (
     DownloadPreview,
     DownloadQualityUpdate,
     DownloadQueueStatus,
+    DownloadsCancelled,
     SubscribePrompt,
 )
 from ..services import follows, parental, playlists, ytdlp_extract, ytdlp_formats
@@ -592,6 +593,7 @@ def create_downloads_bulk(
     payload: DownloadBulkCreate,
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
+    ctx: AppContext = Depends(get_ctx),
 ):
     _require_destination_permission(user, payload.destination.value)
     """Enqueue URLs as individual jobs without blocking on metadata extract."""
@@ -602,6 +604,7 @@ def create_downloads_bulk(
     skips: list[DownloadBulkSkip] = []
     seen_urls: set[str] = set()
     seen_ids: set[str] = set()
+    titles = ctx.listings.titles()
 
     from ..services.job_metadata import request_job_metadata
 
@@ -651,6 +654,7 @@ def create_downloads_bulk(
                 url=url,
                 quality_preset=quality,
                 status=JobStatus.queued,
+                title=titles.get(raw.strip()),
                 thumbnail_url=youtube_thumbnail_url(yt_id) if yt_id else None,
                 normalize_volume=payload.normalize_volume,
                 video_codec=codec,
@@ -808,6 +812,18 @@ def cancel_job(
                 break
     session.refresh(job)
     return _enrich_jobs(session, user, [job])[0]
+
+
+@router.post(
+    "/cancel-waiting",
+    response_model=DownloadsCancelled,
+    dependencies=[Depends(require_permission("download"))],
+)
+def cancel_waiting_jobs(
+    session: Session = Depends(get_session), user: AuthUser = Depends(current_user)
+):
+    """Empty the queue (an administrator), or take one's own downloads off it."""
+    return DownloadsCancelled(cancelled=download_jobs.cancel_waiting(session, user))
 
 
 @router.post(

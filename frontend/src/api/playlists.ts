@@ -145,8 +145,6 @@ export const playlistsApi = {
       entries?: string[];
       subscribe?: boolean;
       visibility?: PlaylistVisibility;
-      /** Fail with 409 `large_import` when it would queue more videos than this. */
-      confirmAbove?: number;
     } = {}
   ): Promise<Playlist> {
     return request<Playlist>("/api/playlists/import", {
@@ -159,15 +157,25 @@ export const playlistsApi = {
         entries: opts.entries,
         subscribe: opts.subscribe ?? false,
         visibility: opts.visibility,
-        confirm_above: opts.confirmAbove,
       }),
     });
   },
 
-  previewPlaylist(url: string): Promise<PlaylistPreviewData> {
-    return request<PlaylistPreviewData>(
-      `/api/playlists/preview?url=${encodeURIComponent(url)}`
-    );
+  /**
+   * The videos of a playlist or channel. A long list takes the server minutes,
+   * so it answers `reading` now and then and is asked again, until `stale` says
+   * that nobody waits for it any more.
+   */
+  async previewPlaylist(
+    url: string,
+    stale: () => boolean = () => false
+  ): Promise<PlaylistPreviewData> {
+    for (;;) {
+      const data = await request<PlaylistPreviewData>(
+        `/api/playlists/preview?url=${encodeURIComponent(url)}`
+      );
+      if (!data.reading || stale()) return data;
+    }
   },
 
   estimatePlaylistSizes(

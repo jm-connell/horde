@@ -12,7 +12,9 @@ import {
   GripIcon,
   ToTopIcon,
 } from "../../components/icons";
+import { button } from "../../components/buttons";
 import { beginReorderDrag } from "../../components/playlistChrome";
+import { useAuth } from "../../context/AuthContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useDownloads } from "../../context/DownloadContext";
 import type { DownloadJob, ProgressEvent } from "../../types";
@@ -36,7 +38,9 @@ export default function UpNext({
   onOpen: (id: number) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { cancelJob, moveJob } = useDownloads();
+  const { cancelJob, cancelWaiting, moveJob } = useDownloads();
+  const { isAdmin } = useAuth();
+  const confirm = useConfirm();
   const listId = useId();
 
   const jobsRef = useRef(jobs);
@@ -72,26 +76,53 @@ export default function UpNext({
     [endDrag, moveJob]
   );
 
+  const cancelAll = async () => {
+    const count = jobs.length.toLocaleString("en-US");
+    const again =
+      "Subscribed playlists and automatic downloads queue theirs again at their next check.";
+    const ok = await confirm({
+      title: isAdmin
+        ? `Cancel ${count} waiting downloads?`
+        : "Cancel your waiting downloads?",
+      body: isAdmin
+        ? `This empties the queue, other people’s downloads too. What is downloading now carries on. ${again}`
+        : `The ones you queued, and those of your playlists. Other people’s stay. ${again}`,
+      confirmLabel: "Cancel all",
+      cancelLabel: "Keep them",
+      danger: true,
+    });
+    if (ok) await cancelWaiting();
+  };
+
   return (
     <div className="ui-panel rounded-xl bg-ink-900 ring-1 ring-ink-700">
-      <button
-        id={UP_NEXT_TOGGLE_ID}
-        type="button"
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        onClick={() => setOpen((v) => !v)}
-        className="ui-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-4 py-2 text-left text-sm"
-      >
-        <ChevronIcon
-          className={`text-gray-400 transition-transform duration-200 ease-fluid ${
-            open ? "" : "-rotate-90"
-          }`}
-        />
-        <span className="font-medium text-gray-200">Up next</span>
-        <span className="text-muted">
-          {jobs.length.toLocaleString("en-US")} waiting
-        </span>
-      </button>
+      <div className="flex items-center gap-2 pr-3">
+        <button
+          id={UP_NEXT_TOGGLE_ID}
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          onClick={() => setOpen((v) => !v)}
+          className="ui-interactive flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-4 py-2 text-left text-sm"
+        >
+          <ChevronIcon
+            className={`text-gray-400 transition-transform duration-200 ease-fluid ${
+              open ? "" : "-rotate-90"
+            }`}
+          />
+          <span className="font-medium text-gray-200">Up next</span>
+          <span className="text-muted">
+            {jobs.length.toLocaleString("en-US")} waiting
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void cancelAll()}
+          className={`${button("secondary", "xs")} shrink-0`}
+        >
+          Cancel all
+        </button>
+      </div>
       {open && (
         // Rendered only while open: a whole channel can be thousands of rows.
         <ul

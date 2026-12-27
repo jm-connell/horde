@@ -276,7 +276,7 @@ def _playlist_videos(info: dict[str, Any]) -> list[dict[str, Any]]:
 def extract_preview(
     url: str, *, priority: int = EXTRACT_PRIORITY_INTERACTIVE
 ) -> dict[str, Any]:
-    opts = {
+    opts: dict[str, Any] = {
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
@@ -284,6 +284,10 @@ def extract_preview(
         "logger": QuietYtdlpLogger(),
         "extractor_args": youtube_extractor_args(),
     }
+    collection = is_playlist_only_url(url)
+    if collection:
+        # Only its name for now: the videos can take minutes (PlaylistListings).
+        opts["playlist_items"] = "0"
     try:
         info = _as_info(
             extract_info_gated(
@@ -313,7 +317,7 @@ def extract_preview(
             "channel": info.get("uploader") or info.get("channel"),
             "channel_url": info.get("uploader_url") or info.get("channel_url"),
             "thumbnail_url": _best_thumbnail_url(info),
-            "entry_count": len(_playlist_videos(info)),
+            "entry_count": None if collection else len(_playlist_videos(info)),
             "available_presets": [],
             "preset_sizes": {},
         }
@@ -825,31 +829,6 @@ def estimate_playlist_sizes(
             logger.debug("preset size estimate failed for %s", url, exc_info=True)
             continue
     return sizes
-
-
-def extract_playlist(url: str) -> tuple[str, list[str]]:
-    import yt_dlp
-
-    opts = {
-        "quiet": True,
-        "no_warnings": True,
-        "extract_flat": "in_playlist",
-        "skip_download": True,
-        "extractor_args": youtube_extractor_args(),
-    }
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = _as_info(ydl.extract_info(url, download=False))
-
-    title = info.get("title") or "Imported playlist"
-    entries = []
-    for entry in _playlist_videos(info):
-        entry_url = entry.get("url") or entry.get("webpage_url")
-        vid = entry.get("id")
-        if entry_url and entry_url.startswith("http"):
-            entries.append(entry_url)
-        elif vid:
-            entries.append(f"https://www.youtube.com/watch?v={vid}")
-    return title, entries
 
 
 def search_youtube_channel_videos(

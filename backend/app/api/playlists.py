@@ -8,7 +8,7 @@ from sqlalchemy import update as sa_update
 from sqlmodel import Session, col, select
 
 from ..auth import current_user, ensure_permission, require_permission
-from ..context import get_session
+from ..context import AppContext, get_ctx, get_session
 from ..errors import CodedHTTPException
 from ..models import (
     Playlist,
@@ -66,6 +66,10 @@ from .preview import preview_extraction_error
 from .video_serialize import to_read_many as _to_read_many
 
 logger = logging.getLogger(__name__)
+
+#: How long a request waits for a playlist's list before the page asks again:
+#: well below what browsers and reverse proxies give one answer.
+LISTING_WAIT_SEC = 20.0
 
 router = APIRouter(prefix="/api/playlists", tags=["playlists"])
 
@@ -308,20 +312,19 @@ def _playlist_detail(
     response_model=PlaylistPreview,
     dependencies=[Depends(require_permission("download")), Depends(ytdlp_slot)],
 )
-def preview_playlist(url: str, gate: ExtractionGate = Depends(extraction_gate)):
+def preview_playlist(url: str, ctx: AppContext = Depends(get_ctx)):
+    """The videos of a playlist or channel; ``reading`` while that takes longer."""
     if not url.strip():
         raise HTTPException(status_code=400, detail="URL is required")
     validate_public_url(url)
     try:
-        data = gate.run(
-            ytdlp_extract.extract_playlist_entries, clean_url(url, keep_playlist=True)
-        )
-    except HTTPException:
-        raise  # 429 / 504 from the gate
+        data = ctx.listings.read(clean_url(url, keep_playlist=True), LISTING_WAIT_SEC)
     except Exception as exc:
         raise HTTPException(
             status_code=400, detail=f"Could not read playlist: {exc}"
         ) from exc
+    if data is None:
+        return PlaylistPreview(reading=True)
     return PlaylistPreview(**data)
 
 
@@ -882,6 +885,7 @@ def import_playlist(
     payload: PlaylistImport,
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
+    ctx: AppContext = Depends(get_ctx),
 ):
     visibility = access.new_visibility(user, payload.visibility)
     url = clean_url(payload.url, keep_playlist=True)
@@ -899,36 +903,25 @@ def import_playlist(
 
     selected_entries = [e.strip() for e in payload.entries if e.strip()]
     for entry in selected_entries:
-        validate_public_url(entry)
-    if selected_entries:
-        title = (payload.name or "").strip()
-        if not title:
-            try:
-                preview = ytdlp_extract.extract_playlist_entries(url)
-                title = preview.get("title") or "Imported playlist"
-            except Exception:
-                logger.debug("could not read the playlist title", exc_info=True)
-                title = "Imported playlist"
-        entries = selected_entries
-    else:
+        # A YouTube video is queued by its id, never by the URL that was sent.
+        if not youtube_video_id(entry):
+            validate_public_url(entry)
+    title = (payload.name or "").strip()
+    if not selected_entries or not title:
         try:
-            title, entries = ytdlp_extract.extract_playlist(url)
+            listing = ctx.listings.read(url) or {}
         except Exception as exc:
-            raise HTTPException(
-                status_code=400, detail=f"Could not read playlist: {exc}"
-            ) from exc
-        if payload.name and payload.name.strip():
-            title = payload.name.strip()
+            if not selected_entries:
+                raise HTTPException(
+                    status_code=400, detail=f"Could not read playlist: {exc}"
+                ) from exc
+            logger.debug("could not read the playlist title", exc_info=True)
+            listing = {}
+        title = title or listing.get("title") or "Imported playlist"
+    entries = selected_entries or [e["url"] for e in listing["entries"]]
 
     if not entries:
         raise HTTPException(status_code=400, detail="No videos found in playlist")
-    if payload.confirm_above is not None and len(entries) > payload.confirm_above:
-        raise CodedHTTPException(
-            409,
-            f"This would queue {len(entries)} videos",
-            "large_import",
-            extra={"count": len(entries)},
-        )
 
     quality = (payload.quality_preset or "best").strip() or "best"
     _shift_playlists_down(session)
@@ -946,5 +939,7 @@ def import_playlist(
     session.commit()
     session.refresh(playlist)
 
-    playlist_import.start_playlist_import(require_id(playlist), entries, quality)
+    playlist_import.start_playlist_import(
+        require_id(playlist), entries, quality, ctx.listings.titles()
+    )
     return _to_playlist_read(session, playlist, user)
