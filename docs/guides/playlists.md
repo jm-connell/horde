@@ -28,7 +28,7 @@ The **+ Playlist** menus (on the watch page, the Download page and the library's
 
 Use this for series that grow over time (for example “2026 PC Build Log” with later parts).
 
-1. On **Playlists**, paste a YouTube playlist or channel URL under **Subscribe to YouTube** and pick a max resolution (same presets as [Download](downloads.md)). Horde asks first when it has more than 100 videos.
+1. On **Playlists**, paste a YouTube playlist URL under **Subscribe to YouTube** and pick a max resolution (same presets as [Download](downloads.md)). Horde asks first when it has more than 100 videos. A channel is followed in [Subscriptions](channels.md#subscriptions) instead.
 2. Horde creates a local playlist, downloads videos that are not already in your library, and attaches ones that are.
 3. On a schedule (the metadata-sync worker tick, about hourly), Horde rescans the YouTube playlist, appends new entries, and keeps YouTube order.
 

@@ -106,9 +106,9 @@ export default function AddChannel({
   onTextChange: (text: string) => void;
 }) {
   const { can } = useAuth();
-  const { showError, showToast } = useToast();
+  const { showError } = useToast();
   const queryClient = useQueryClient();
-  const { subscribe, mayIndex } = useSubscribe();
+  const { subscribeAndDownload, mayIndex } = useSubscribe();
   const inputId = useId();
   const resultsId = useId();
   const [value, setValue] = useState("");
@@ -188,25 +188,10 @@ export default function AddChannel({
     }
     setBusy(true);
     try {
-      const followed = await subscribe(found.channelUrl, found.name, {
+      await subscribeAndDownload(found.channelUrl, found.name, {
         indexAsk,
+        preset: autodownload ? "1080p" : null,
       });
-      const name = followed.channel_name ?? found.name;
-      if (autodownload) {
-        await api.updateChannelAutodownload({
-          url: followed.channel_url,
-          channel: followed.channel_name ?? found.name,
-          enabled: true,
-          previous_mode: "none",
-          quality_preset: "1080p",
-          include_completed_streams: false,
-        });
-      }
-      showToast(
-        autodownload
-          ? `Subscribed to ${name}; new uploads will download by themselves`
-          : `Subscribed to ${name}`
-      );
       setValue("");
       setPicked(null);
     } catch (err) {

@@ -267,5 +267,46 @@ export function useSubscribe() {
     return followed;
   };
 
-  return { subscribe, pending: follow.isPending, mayIndex };
+  /**
+   * Subscribe and, with a preset, have the channel's new uploads downloaded.
+   * That is one setting for everyone: where it is on already, it stays as it is.
+   */
+  const subscribeAndDownload = async (
+    url: string,
+    name: string,
+    { indexAsk, preset }: { indexAsk: boolean; preset: string | null }
+  ) => {
+    const followed = await subscribe(url, name, { indexAsk });
+    const channel = followed.channel_name ?? name;
+    if (preset) {
+      const current = await api.getChannelAutodownload({
+        url: followed.channel_url,
+      });
+      if (!current.enabled) {
+        await api.updateChannelAutodownload({
+          url: followed.channel_url,
+          channel,
+          enabled: true,
+          previous_mode: "none",
+          quality_preset: preset,
+          include_completed_streams: false,
+        });
+      }
+    }
+    showToast(
+      preset
+        ? `Subscribed to ${channel}; new uploads will download by themselves`
+        : `Subscribed to ${channel}`
+    );
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.follows.subscriptions,
+    });
+  };
+
+  return {
+    subscribe,
+    subscribeAndDownload,
+    pending: follow.isPending,
+    mayIndex,
+  };
 }

@@ -41,7 +41,7 @@ test("queueing a link that is already queued says so instead of failing silently
 }) => {
   await page.goto("/download");
   await page
-    .getByPlaceholder("Video or playlist URL (YouTube, etc.)")
+    .getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
     .fill("https://example.invalid/queued-night-drive");
   const download = page.getByRole("button", { name: /^Download( \(|$)/ });
   await expect(download).toBeEnabled();
