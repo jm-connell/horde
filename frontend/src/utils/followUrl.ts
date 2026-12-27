@@ -42,6 +42,36 @@ export function normalizeChannelUrl(raw: string): string | null {
   return `https://${host}${path ? `/${path}` : ""}`;
 }
 
+/** Which of a channel's two YouTube addresses a normalized URL is. */
+function addressKind(url: string): "handle" | "id" | null {
+  const path = new URL(url).pathname;
+  if (path.startsWith("/@")) return "handle";
+  return path.startsWith("/channel/") ? "id" : null;
+}
+
+/**
+ * The follow of the channel at `url` (normalized): the one saved under that URL,
+ * else the only one with the channel's name, when one of the two URLs is its
+ * `/@handle` and the other its `/channel/UC…`. Mirrors the server's
+ * `follows.channel_keys`.
+ */
+export function followOf<
+  T extends { channel_url: string; channel_name?: string | null },
+>(follows: T[], url: string, name: string | null): T | undefined {
+  const exact = follows.find((f) => f.channel_url === url);
+  if (exact) return exact;
+  const wanted = name?.trim().toLowerCase();
+  if (!wanted) return undefined;
+  const named = follows.filter(
+    (f) => f.channel_name?.trim().toLowerCase() === wanted
+  );
+  if (named.length !== 1) return undefined;
+  const kinds = [addressKind(url), addressKind(named[0].channel_url)];
+  return kinds.includes("handle") && kinds.includes("id")
+    ? named[0]
+    : undefined;
+}
+
 export function isYoutubeChannelUrl(raw: string | null | undefined): boolean {
   if (!raw) return false;
   const norm = normalizeChannelUrl(raw);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  followOf,
   formatViewers,
   isYoutubeChannelUrl,
   normalizeChannelUrl,
@@ -25,6 +26,36 @@ describe("formatViewers", () => {
     expect(formatViewers(950)).toBe("950 watching");
     expect(formatViewers(1234)).toBe("1.2K watching");
     expect(formatViewers(2_500_000)).toBe("2.5M watching");
+  });
+});
+
+describe("followOf", () => {
+  const follow = (path: string, name: string | null = "Same") => ({
+    channel_url: `https://youtube.com/${path}`,
+    channel_name: name,
+  });
+  it.each([
+    ["its own URL, whatever the name", [follow("@a", "Other")], "@a", "@a"],
+    ["the handle, from the id page", [follow("@a")], "channel/UC1", "@a"],
+    [
+      "the id, from the handle page",
+      [follow("channel/UC1")],
+      "@a",
+      "channel/UC1",
+    ],
+    ["nothing for another name", [follow("@a", "Other")], "channel/UC1", null],
+    ["nothing for another handle", [follow("@a")], "@b", null],
+    [
+      "nothing when two follows have the name",
+      [follow("@a"), follow("channel/UC1")],
+      "channel/UC2",
+      null,
+    ],
+  ])("finds %s", (_what, follows, page, expected) => {
+    const found = followOf(follows, `https://youtube.com/${page}`, "Same");
+    expect(found?.channel_url ?? null).toBe(
+      expected && `https://youtube.com/${expected}`
+    );
   });
 });
 

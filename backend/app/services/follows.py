@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
@@ -25,7 +26,7 @@ from ..context import get_engine
 from ..models import ChannelFollow, DownloadRequester, User, Video, require_id, utcnow
 from . import app_settings, library
 from .auth.accounts import effective_permissions
-from .channel_catalog.runtime import is_youtube_channel_url
+from .channel_catalog.runtime import _channel_identity_keys, is_youtube_channel_url
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,36 @@ def normalize_channel_url(channel_url: str) -> str:
     return f"https://{host}" + (f"/{path}" if path else "")
 
 
+def channel_keys(channels: Iterable[tuple[str, str | None]]) -> dict[str, str]:
+    """A key for each channel ``(url, name)``: URLs with equal keys are one channel.
+
+    YouTube gives a channel two addresses, ``/@handle`` and ``/channel/UC…``, and
+    nothing stored says which belong together. They count as one channel when they
+    are the only handle and the only id that go by a name; when a second handle or
+    id has that name too, it could be either's, so all of them stay separate. The
+    match is a guess all the same: never delete a row because of it. Another
+    site's channel is only ever its own URL.
+    """
+    identities: dict[str, str] = {}
+    by_name: dict[str, set[str]] = {}
+    for url, name in channels:
+        identities[url] = url
+        if not is_youtube_channel_url(url):
+            continue
+        identity = identities[url] = next(
+            (k for k in _channel_identity_keys(url) if not k.startswith("url:")), url
+        )
+        if name and name.strip():
+            by_name.setdefault(name.strip().casefold(), set()).add(identity)
+    same: dict[str, str] = {}
+    for found in by_name.values():
+        handles = [k for k in found if k.startswith("handle:")]
+        ids = [k for k in found if k.startswith("id:")]
+        if len(handles) == len(ids) == 1:
+            same[handles[0]] = ids[0]
+    return {url: same.get(identity, identity) for url, identity in identities.items()}
+
+
 @dataclass(frozen=True)
 class FollowedChannel:
     channel_url: str
@@ -90,55 +121,87 @@ def _row(session: Session, user_id: int, channel_url: str) -> ChannelFollow | No
     ).first()
 
 
+def _user_rows(session: Session, user_id: int) -> list[ChannelFollow]:
+    return list(
+        session.exec(
+            select(ChannelFollow)
+            .where(ChannelFollow.user_id == user_id)
+            .order_by(col(ChannelFollow.id))
+        ).all()
+    )
+
+
+def _channel_rows(
+    session: Session, user_id: int, channel_url: str, channel_name: str | None
+) -> list[ChannelFollow]:
+    """The user's rows for one channel, by either of its URLs."""
+    rows = _user_rows(session, user_id)
+    keys = channel_keys(
+        [(r.channel_url, r.channel_name) for r in rows] + [(channel_url, channel_name)]
+    )
+    return [r for r in rows if keys[r.channel_url] == keys[channel_url]]
+
+
+def _followed_channels(session: Session, user_id: int) -> list[list[ChannelFollow]]:
+    """The user's followed rows, one list per channel."""
+    rows = _user_rows(session, user_id)
+    keys = channel_keys((r.channel_url, r.channel_name) for r in rows)
+    channels: dict[str, list[ChannelFollow]] = {}
+    for row in rows:
+        if row.followed:
+            channels.setdefault(keys[row.channel_url], []).append(row)
+    return list(channels.values())
+
+
+def _read(rows: list[ChannelFollow]) -> FollowedChannel:
+    """One channel's rows as one follow, under its ``/channel/UC…`` URL when it has
+    one, as the library and YouTube search name channels."""
+    shown = next((r for r in rows if "/channel/" in r.channel_url), rows[0])
+    return FollowedChannel(
+        channel_url=shown.channel_url,
+        channel_name=shown.channel_name,
+        source=shown.source,
+        created_at=min(r.created_at for r in rows),
+        hide_live=any(r.hide_live for r in rows),
+    )
+
+
 def list_follows(session: Session, user_id: int) -> list[FollowedChannel]:
-    rows = session.exec(
-        select(ChannelFollow).where(
-            ChannelFollow.user_id == user_id,
-            ChannelFollow.followed == True,  # noqa: E712 - SQL column comparison, not a Python truth test
-        )
-    ).all()
-    out = [
-        FollowedChannel(
-            channel_url=r.channel_url,
-            channel_name=r.channel_name,
-            source=r.source,
-            created_at=r.created_at,
-            hide_live=r.hide_live,
-        )
-        for r in rows
-    ]
+    out = [_read(rows) for rows in _followed_channels(session, user_id)]
     out.sort(key=lambda f: (f.channel_name or f.channel_url).casefold())
     return out
 
 
 def followed_urls(session: Session, user_id: int) -> set[str]:
-    return {f.channel_url for f in list_follows(session, user_id)}
+    """Every URL the user follows, both of a channel followed by both."""
+    return {r.channel_url for r in _user_rows(session, user_id) if r.followed}
 
 
 def live_urls(session: Session, user_id: int) -> set[str]:
     """Followed channels whose live streams the user wants to see."""
-    return {f.channel_url for f in list_follows(session, user_id) if not f.hide_live}
+    return {
+        r.channel_url
+        for rows in _followed_channels(session, user_id)
+        if not any(r.hide_live for r in rows)
+        for r in rows
+    }
 
 
 def set_hide_live(
     session: Session, user_id: int, channel_url: str, hide: bool
 ) -> FollowedChannel | None:
     """Show or hide a followed channel's live streams (None: not followed)."""
-    row = _row(session, user_id, normalize_channel_url(channel_url))
-    if row is None or not row.followed:
+    url = normalize_channel_url(channel_url)
+    name = channel_name_hint(session, url)
+    rows = [r for r in _channel_rows(session, user_id, url, name) if r.followed]
+    if not rows:
         return None
-    row.hide_live = hide
-    row.updated_at = utcnow()
-    session.add(row)
+    for row in rows:
+        row.hide_live = hide
+        row.updated_at = utcnow()
+        session.add(row)
     session.commit()
-    session.refresh(row)
-    return FollowedChannel(
-        channel_url=row.channel_url,
-        channel_name=row.channel_name,
-        source=row.source,
-        created_at=row.created_at,
-        hide_live=row.hide_live,
-    )
+    return _read(rows)
 
 
 def all_followed_urls(session: Session) -> dict[str, str | None]:
@@ -200,18 +263,15 @@ def follow(
 
 
 def unfollow(session: Session, user_id: int, channel_url: str) -> bool:
-    """Unfollow; True when the channel was followed. Leaves a tombstone row."""
+    """Unfollow, by either of the channel's URLs; True when it was followed.
+    Leaves a tombstone row for each URL it was followed by."""
     url = normalize_channel_url(channel_url)
-    row = _row(session, user_id, url)
-    if row is None:
-        row = ChannelFollow(user_id=user_id, channel_url=url, followed=False)
+    rows = _channel_rows(session, user_id, url, channel_name_hint(session, url))
+    was = any(r.followed for r in rows)
+    for row in rows or [ChannelFollow(user_id=user_id, channel_url=url)]:
+        row.followed = False
+        row.updated_at = utcnow()
         session.add(row)
-        session.commit()
-        return False
-    was = row.followed
-    row.followed = False
-    row.updated_at = utcnow()
-    session.add(row)
     session.commit()
     return was
 
@@ -227,7 +287,7 @@ def _auto_follow(
     url = normalize_channel_url(channel_url)
     if not url or not is_youtube_channel_url(url):
         return False
-    if _row(session, user_id, url) is not None:
+    if is_known(session, user_id, url, channel_name):
         return False
     now = utcnow()
     session.add(
@@ -334,6 +394,13 @@ def known_urls(session: Session, user_id: int) -> set[str]:
             select(ChannelFollow.channel_url).where(ChannelFollow.user_id == user_id)
         ).all()
     )
+
+
+def is_known(
+    session: Session, user_id: int, channel_url: str, channel_name: str | None
+) -> bool:
+    """Whether the user follows or has unfollowed the channel, by either URL."""
+    return bool(_channel_rows(session, user_id, channel_url, channel_name))
 
 
 def follow_from_download(job_id: int, video_id: int | None) -> None:

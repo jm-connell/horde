@@ -144,7 +144,12 @@ def _subscribe_prompts(
             continue
         video = video_by_id[job.video_id]
         url = follows.normalize_channel_url(video.channel_url or "")
-        if url and url not in known and is_youtube_channel_url(url):
+        if (
+            url
+            and url not in known
+            and is_youtube_channel_url(url)
+            and not follows.is_known(session, user.id, url, video.channel)
+        ):
             out[job_id] = SubscribePrompt(channel_url=url, channel_name=video.channel)
     return out
 
