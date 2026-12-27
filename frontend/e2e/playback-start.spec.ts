@@ -82,33 +82,35 @@ test.describe("on a phone", () => {
       .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
       .toBeGreaterThan(0.2);
   });
-});
 
-// An iPhone went on downloading the preview for seconds after the video was
-// opened, ahead of the video itself.
-test("opening a video stops its card's preview from loading", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const card = videoCard(page, "Aurora Drift").first();
-  await card.hover();
-  const preview = card.locator("[data-horde='card-preview']");
-  await expect
-    .poll(() => preview.evaluate((v: HTMLVideoElement) => v.currentTime))
-    .toBeGreaterThan(0);
-  const element = (await preview.elementHandle())!;
-  await card.click();
-  await expect(page).toHaveURL(/\/watch\/\d+$/);
-  await expect
-    .poll(() =>
-      element.evaluate((v) => ({
-        attached: v.isConnected,
-        empty:
-          (v as HTMLVideoElement).networkState ===
-          HTMLMediaElement.NETWORK_EMPTY,
-      }))
-    )
-    .toEqual({ attached: false, empty: true });
+  // An iPhone went on downloading the preview for seconds after the video was
+  // opened, ahead of the video itself.
+  test("opening a video stops its card's preview from loading", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    // The one in the list, not the small one under Continue watching.
+    const card = videoCard(page, "Harbor Lights").last();
+    // Without a mouse to hover with, the card mid-screen plays its preview.
+    await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const preview = card.locator("[data-horde='card-preview']");
+    await expect
+      .poll(() => preview.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeGreaterThan(0);
+    const element = (await preview.elementHandle())!;
+    await card.tap();
+    await expect(page).toHaveURL(/\/watch\/\d+$/);
+    await expect
+      .poll(() =>
+        element.evaluate((v) => ({
+          attached: v.isConnected,
+          empty:
+            (v as HTMLVideoElement).networkState ===
+            HTMLMediaElement.NETWORK_EMPTY,
+        }))
+      )
+      .toEqual({ attached: false, empty: true });
+  });
 });
 
 test.describe("on an iPhone", () => {
