@@ -218,7 +218,7 @@ def index_subscribed_channel(
             403, "Turning Ask on for channels is not allowed here", "forbidden"
         )
     url = follows.normalize_channel_url(payload.channel_url)
-    if url not in follows.followed_urls(session, user.id):
+    if not follows.is_followed(session, user.id, url):
         raise CodedHTTPException(409, "Subscribe to the channel first", "not_followed")
     if not kb_search.fts_available(session):
         raise CodedHTTPException(
