@@ -495,3 +495,19 @@ def test_a_large_import_can_ask_first(
     )
     with Session(init_db["engine"]) as s:
         assert len(s.exec(select(DownloadJob)).all()) == 3
+
+
+def test_queueing_a_link_does_not_read_every_waiting_job(init_db, monkeypatch):
+    """Each link of a large batch is checked against the queue the batch fills."""
+    with Session(init_db["engine"]) as s:
+        s.add_all(DownloadJob(url=_url(n), status=JobStatus.queued) for n in range(200))
+        s.commit()
+        parsed: list[str] = []
+        real = jobs.youtube_video_id
+        monkeypatch.setattr(
+            jobs, "youtube_video_id", lambda url: parsed.append(url) or real(url)
+        )
+        found = jobs.find_active_job_for_identity(s, "https://youtu.be/pppppppp150")
+        assert found is not None and found.url == _url(150)
+        assert len(parsed) < 5
+        assert jobs.find_active_job_for_identity(s, _url(900)) is None

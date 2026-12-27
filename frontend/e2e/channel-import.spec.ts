@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, streamQueueEvents, test } from "./fixtures";
 
 const CHANNEL = "https://www.youtube.com/@Northwind";
 const FIELD = "Video or playlist URL (YouTube, etc.)";
@@ -152,6 +152,70 @@ test("subscribing to a large channel on Playlists asks first", async ({
   expect(sent[2]!.confirm_above).toBeUndefined();
 });
 
+test("a slow channel read does not replace the link pasted after it", async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await stubChannel(page, 3, () => held);
+  await page.route(/\/api\/downloads\/preview\?.*e2eclip/, (route) =>
+    route.continue()
+  );
+  await page.goto("/download");
+  const field = page.getByPlaceholder(FIELD);
+  const asked = page.waitForRequest(/\/api\/downloads\/preview\?/);
+  await field.fill(CHANNEL);
+  await asked;
+  await field.fill("https://example.invalid/watch?v=e2eclip");
+  const title = page.getByPlaceholder("Auto-detected").first();
+  await expect(title).toHaveValue("E2E preview clip");
+
+  const answered = page.waitForResponse(/preview\?.*Northwind/);
+  release();
+  await (await answered).finished();
+  // Give a stale answer the time to be (wrongly) shown.
+  await page.waitForTimeout(300);
+  await expect(title).toHaveValue("E2E preview clip");
+  await expect(
+    page.getByRole("button", { name: /^Download( \(|$)/ })
+  ).toBeEnabled();
+});
+
+test("a batch that fails part way says what was queued", async ({ page }) => {
+  await stubChannel(page, 1500);
+  const seeds = await (await page.request.get("/api/downloads")).json();
+  let calls = 0;
+  await page.route(/\/api\/downloads\/bulk$/, (route) => {
+    calls += 1;
+    if (calls > 1) {
+      return route.fulfill({
+        status: 503,
+        json: { detail: "Busy", code: "service_unavailable" },
+      });
+    }
+    const jobs = [1, 2].map((n) => ({
+      ...seeds[0],
+      id: 7000 + n,
+      status: "queued",
+      title: `Queued part ${n}`,
+    }));
+    return route.fulfill({ json: { jobs, skipped: 998, skips: [] } });
+  });
+  await page.goto("/download");
+  await page.getByPlaceholder(FIELD).fill(CHANNEL);
+  await page.getByRole("button", { name: /Download videos/ }).click();
+  await page
+    .getByRole("button", { name: "Download 1500 videos", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Download 1,500 videos" })
+    .click();
+  await expect(
+    page.getByText("Queued 2 videos, then stopped: Busy")
+  ).toBeVisible();
+});
+
 /** The queue as one running download and `waiting` queued ones behind it. */
 async function stubQueue(page: Page, waiting: number) {
   await page.route(/\/api\/downloads$/, async (route) => {
@@ -201,11 +265,7 @@ test("a long queue folds the waiting downloads into a list", async ({
   await expect(last).toBeInViewport();
   expect((await list.boundingBox())!.height).toBeLessThan(500);
 
-  // A row opens into the full card, and can be cancelled without opening it.
-  await list.getByRole("button", { name: "Edit Waiting 1199" }).click();
-  await expect(
-    list.getByRole("button", { name: "Download resolution" })
-  ).toBeVisible();
+  // A row can be cancelled without opening it.
   await list.getByRole("button", { name: "Cancel Waiting 1200" }).click();
   await page
     .getByRole("dialog")
@@ -215,4 +275,45 @@ test("a long queue folds the waiting downloads into a list", async ({
 
   await toggle.click();
   await expect(list).toHaveCount(0);
+});
+
+test("a waiting download opened from Up next keeps its edits", async ({
+  page,
+}) => {
+  await stubQueue(page, 11);
+  let frames: object[] = [];
+  await streamQueueEvents(page, () => frames);
+  await page.goto("/download");
+  const toggle = page.getByRole("button", { name: /^Up next/ });
+  await toggle.click();
+  const list = page.getByRole("list", { name: "Up next" });
+  await list
+    .getByRole("button", { name: "Edit Waiting 1", exact: true })
+    .click();
+
+  // It is a full card above the list now, with the keyboard focus on it.
+  const card = page.getByRole("group", { name: "Waiting 1", exact: true });
+  await expect(card).toBeFocused();
+  await expect(
+    card.getByRole("button", { name: "Download resolution" })
+  ).toBeVisible();
+  await expect(list.getByText("Waiting 1", { exact: true })).toHaveCount(0);
+  await card.getByRole("button", { name: "Add note" }).click();
+  const note = page.getByRole("textbox", { name: "Note" });
+  await note.fill("Half-written");
+
+  // Another row opens beside it, and goes back to the list.
+  await list
+    .getByRole("button", { name: "Edit Waiting 2", exact: true })
+    .click();
+  const second = page.getByRole("group", { name: "Waiting 2", exact: true });
+  await second.getByRole("button", { name: "Back to Up next" }).click();
+  await expect(second).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await expect(list.getByText("Waiting 2", { exact: true })).toBeVisible();
+
+  // The download starts, which also leaves too few waiting to fold.
+  frames = [{ job_id: 5001, status: "downloading", progress: 5 }];
+  await expect(toggle).toHaveCount(0);
+  await expect(note).toHaveValue("Half-written");
 });

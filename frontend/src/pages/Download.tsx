@@ -32,6 +32,7 @@ import type {
   ChannelStat,
   DownloadBulkSkip,
   DownloadDestination,
+  DownloadJob,
   DownloadPreview,
   PlaylistPreviewEntry,
 } from "../types";
@@ -53,7 +54,7 @@ import { getItem, setItem } from "../storage";
 import PlaylistEntryList from "./download/PlaylistEntryList";
 import PlaylistModePicker from "./download/PlaylistModePicker";
 import { toastBulkSkips } from "./download/skips";
-import UpNext, { UP_NEXT_FOLD } from "./download/UpNext";
+import UpNext, { UP_NEXT_FOLD, UP_NEXT_TOGGLE_ID } from "./download/UpNext";
 import { ChevronIcon } from "../components/icons";
 import { button } from "../components/buttons";
 import RollingNumber from "../components/RollingNumber";
@@ -138,6 +139,10 @@ export default function Download() {
     "subscribe" | "import" | "videos"
   >("import");
 
+  /** Waiting downloads opened from the Up next list into full cards. */
+  const [openedJobs, setOpenedJobs] = useState<Set<number>>(new Set());
+  const [focusJob, setFocusJob] = useState<number | null>(null);
+
   const [activeCollapsed, setActiveCollapsed] = useState(
     () => getItem(ACTIVE_COLLAPSE_KEY) === "true"
   );
@@ -203,17 +208,21 @@ export default function Download() {
       setPlaylistMode("import");
       return;
     }
+    // A channel can take a minute to read: ignore it once the link has changed.
+    let stale = false;
     setPreviewing(true);
     const id = setTimeout(() => {
       api
         .previewDownload(trimmed)
         .then((p) => {
+          if (stale) return;
           setPreview(p);
           setPreviewError(null);
           setTitle(p.title ?? "");
           // Leave channel empty so the picker stays on "Auto-detected".
         })
         .catch((err: unknown) => {
+          if (stale) return;
           setPreview(null);
           if (err instanceof ApiError) {
             setPreviewError({
@@ -226,9 +235,12 @@ export default function Download() {
             setPreviewError({ message: "Could not read link" });
           }
         })
-        .finally(() => setPreviewing(false));
+        .finally(() => {
+          if (!stale) setPreviewing(false);
+        });
     }, 600);
     return () => {
+      stale = true;
       clearTimeout(id);
       setPreviewing(false);
     };
@@ -243,19 +255,28 @@ export default function Download() {
       setPlaylistSizes({});
       return;
     }
+    let stale = false;
     setLoadingPlaylist(true);
     api
       .previewPlaylist(trimmed)
       .then((data) => {
+        if (stale) return;
         setPlaylistEntries(data.entries);
         setPlaylistName(data.title ?? "");
         setSelectedUrls(new Set(data.entries.map((e) => e.url)));
       })
       .catch(() => {
+        if (stale) return;
         setPlaylistEntries([]);
         setSelectedUrls(new Set());
       })
-      .finally(() => setLoadingPlaylist(false));
+      .finally(() => {
+        if (!stale) setLoadingPlaylist(false);
+      });
+    return () => {
+      stale = true;
+      setLoadingPlaylist(false);
+    };
   }, [url, preview?.is_playlist]);
 
   useEffect(() => {
@@ -443,14 +464,30 @@ export default function Download() {
     return { activeJobs: active, recentJobs: recent };
   }, [jobs, progress]);
 
-  // A long queue keeps cards for what is running and folds the rest away.
-  const waitingJobs = activeJobs.filter(
-    (job) => jobStatus(job, progress[job.id]) === "queued"
-  );
+  // A long queue keeps cards for what is running and for the waiting ones
+  // opened from the list; the rest fold away. An opened card stays in this one
+  // list when its download starts, so what is being typed in it is not lost.
+  const isWaiting = (job: DownloadJob) =>
+    jobStatus(job, progress[job.id]) === "queued";
+  const waitingJobs = activeJobs.filter(isWaiting);
   const foldWaiting = waitingJobs.length > UP_NEXT_FOLD;
   const cardJobs = foldWaiting
-    ? activeJobs.filter((job) => jobStatus(job, progress[job.id]) !== "queued")
+    ? activeJobs.filter((job) => openedJobs.has(job.id) || !isWaiting(job))
     : activeJobs;
+
+  const openJob = useCallback((id: number) => {
+    setOpenedJobs((prev) => new Set(prev).add(id));
+    setFocusJob(id);
+  }, []);
+  const closeJob = (id: number) => {
+    document.getElementById(UP_NEXT_TOGGLE_ID)?.focus();
+    setOpenedJobs((prev) => new Set([...prev].filter((other) => other !== id)));
+  };
+  useEffect(() => {
+    if (focusJob === null) return;
+    document.getElementById(`download-${focusJob}`)?.focus();
+    setFocusJob(null);
+  }, [focusJob]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -959,7 +996,11 @@ export default function Download() {
               {cardJobs.map((job) => (
                 <div
                   key={job.id}
-                  className="transition-[opacity,translate] duration-200 ease-fluid starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0"
+                  id={`download-${job.id}`}
+                  role="group"
+                  aria-label={job.title_override ?? job.title ?? job.url}
+                  tabIndex={-1}
+                  className="rounded-xl outline-hidden transition-[opacity,translate] duration-200 ease-fluid focus-visible:ring-2 focus-visible:ring-accent starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0"
                 >
                   <DownloadJobCard
                     job={job}
@@ -967,13 +1008,23 @@ export default function Download() {
                     channels={channels}
                     active
                   />
+                  {foldWaiting && isWaiting(job) && (
+                    <button
+                      type="button"
+                      onClick={() => closeJob(job.id)}
+                      className="mt-1 text-xs text-accent hover:underline"
+                    >
+                      Back to Up next
+                    </button>
+                  )}
                 </div>
               ))}
               {foldWaiting && (
                 <UpNext
                   jobs={waitingJobs}
                   progress={progress}
-                  channels={channels}
+                  opened={openedJobs}
+                  onOpen={openJob}
                 />
               )}
             </div>
