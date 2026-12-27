@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from sqlmodel import Session, select
 
+from app.main import _seed_follows
 from app.models import ChannelFollow, DownloadRequester, JobStatus
 from app.services import follows
 from app.services.url_safety import UrlFetchError
@@ -457,3 +458,68 @@ def test_preview_refuses_other_sites_without_fetching(client, monkeypatch):
     resp = client.get("/api/follows/preview", params={"channel": "https://vimeo.com/x"})
     assert resp.status_code == 400
     assert resp.json()["code"] == "not_followable"
+
+
+# --- one channel, two URL forms (@handle and /channel/UC…), issue #280 -------
+
+ID_URL = "https://www.youtube.com/channel/UCTomJerry0000000000000"
+
+
+def _listed(client) -> list[str]:
+    return [i["channel_url"] for i in client.get("/api/follows").json()["items"]]
+
+
+def test_a_channel_followed_by_handle_and_by_id_is_one_subscription(client, fetched):
+    client.put("/api/follows", json={"channel_url": "@tomjerry"})
+    client.put(
+        "/api/follows", json={"channel_url": ID_URL, "channel_name": "Tom & Jerry"}
+    )
+    assert len(_listed(client)) == 1
+
+    # Unsubscribing takes both away, whichever URL it names.
+    client.delete("/api/follows", params={"channel_url": "youtube.com/@tomjerry"})
+    assert _listed(client) == []
+
+
+def test_unfollow_by_channel_id_removes_the_handle_follow(client, fetched, add_video):
+    # The library knows the channel by its id, as a channel page would.
+    add_video(channel="Tom & Jerry", channel_url=ID_URL)
+    client.put("/api/follows", json={"channel_url": "@tomjerry"})
+    client.delete("/api/follows", params={"channel_url": ID_URL})
+    assert _listed(client) == []
+
+
+def test_a_download_does_not_follow_a_channel_again_by_its_other_url(
+    session, admin_user, add_video, init_db
+):
+    follows.follow(session, admin_user.id, "https://www.youtube.com/@dlchan", "Dl Chan")
+    video = add_video(
+        channel="Dl Chan", channel_url="https://www.youtube.com/channel/UCdlchan"
+    )
+    job = _job(session)
+    assert job.id is not None
+    follows.record_requester(session, job.id, admin_user.id)
+    session.commit()
+    follows.follow_from_download(job.id, video.id)
+    [row] = _rows(init_db["engine"], user_id=admin_user.id)
+    assert row.channel_url == "https://youtube.com/@dlchan"
+
+
+def test_channels_that_only_share_a_name_stay_separate(client, fetched, init_db):
+    """A name alone never removes a subscription or stands in for another one."""
+    urls = [
+        "https://youtube.com/@same",
+        "https://youtube.com/channel/UCone",
+        "https://youtube.com/channel/UCtwo",
+    ]
+    for url in urls:
+        saved = client.put(
+            "/api/follows", json={"channel_url": url, "channel_name": "Same"}
+        )
+        assert saved.json()["channel_url"] == url
+    _seed_follows()  # What a restart runs.
+    assert sorted(_listed(client)) == urls
+
+    client.delete("/api/follows", params={"channel_url": urls[2]})
+    assert sorted(_listed(client)) == urls[:2]
+    assert len(_rows(init_db["engine"])) == 3

@@ -184,6 +184,14 @@ All notable changes to Horde are documented here. The format follows
   Pause and Remove beside the title, and has the moving light of other
   downloads. Saved videos show their size next to Remove, and a sharp
   picture.
+- **A channel no longer shows twice in Subscriptions.** YouTube gives a
+  channel two addresses (its `@handle` and its id), and a subscription made
+  by one was not recognised by the other: the list showed both, unsubscribing
+  left one behind, and Channel settings said you were not subscribed. They
+  now count as one channel when nothing else you follow has that name; two
+  different channels with the same name stay apart when Horde can tell.
+- **Back from a video of a subscribed channel you have no downloads from
+  opens that channel** again, not "Channel feed unavailable".
 - **Videos found through YouTube's "up next" lists have their channel
   again.** YouTube changed those lists in December 2026. Recommended then
   showed such videos without a channel name, and hiding or blocking their

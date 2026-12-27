@@ -280,3 +280,49 @@ test("typing a channel you already have narrows the list to it", async ({
   await expect(card(page, "Pottery Wheel")).toBeVisible();
   await expect(card(page, "Trail Notes")).toBeVisible();
 });
+
+test("a subscribed channel with no downloads opens its YouTube feed", async ({
+  page,
+}) => {
+  // No video of this channel is in the library: the follow row is the only
+  // place its YouTube URL is known, which is where a video's Back link lands.
+  const saved = await page.request.put("/api/follows", {
+    headers: { "X-Horde-Request": "1" },
+    data: {
+      channel_url: "https://www.youtube.com/@e2efollowed",
+      channel_name: "E2E Followed",
+    },
+  });
+  expect(saved.ok()).toBeTruthy();
+  const feedUrls: (string | null)[] = [];
+  await page.route(/\/api\/channels\/feed\?/, (route) => {
+    const url = new URL(route.request().url()).searchParams.get("url");
+    feedUrls.push(url);
+    return route.fulfill({
+      json: {
+        channel: "E2E Followed",
+        channel_url: url,
+        entries: [],
+        has_more: false,
+      },
+    });
+  });
+  await page.route(/\/api\/live\/channel\?/, (route) =>
+    route.fulfill({ json: { live: null } })
+  );
+  try {
+    await page.goto("/?channel=E2E%20Followed");
+    await expect(
+      page.getByRole("heading", { name: "E2E Followed", level: 1 })
+    ).toBeVisible();
+    await expect(page.getByText("Channel feed unavailable")).toHaveCount(0);
+    await expect
+      .poll(() => feedUrls.includes("https://youtube.com/@e2efollowed"))
+      .toBe(true);
+  } finally {
+    await page.request.delete(
+      "/api/follows?channel_url=https%3A%2F%2Fyoutube.com%2F%40e2efollowed",
+      { headers: { "X-Horde-Request": "1" } }
+    );
+  }
+});
