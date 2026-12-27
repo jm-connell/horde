@@ -77,7 +77,9 @@ export function useVideoEvents({
       const prev = prevTimeRef.current;
       prevTimeRef.current = t;
       setCurrent(t);
-      onProgress?.(t);
+      // Emptied for another file, the element reports 0: not a place anyone
+      // watched to.
+      if (e.currentTarget.readyState > 0) onProgress?.(t);
       if (t > prev + 0.02 && !e.currentTarget.paused) {
         hideBuffering();
       }
