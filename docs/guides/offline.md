@@ -68,7 +68,8 @@ segments are saved with the video. Scrub-preview sprites are not.
 
 Manage everything on the **Offline** page (`/offline`, shown in the nav once
 you have downloads; on phones also the download icon in the header): progress,
-pause / resume, retry, remove, and how much storage is used.
+pause / resume, retry, remove, and how much storage is used, in all and by
+each saved video.
 
 The old behaviour — saving the raw file to the device's Downloads folder — is
 still available as **•••** → **Save file to device**, **Save files** in

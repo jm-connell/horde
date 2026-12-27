@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { listThumbnailUrl } from "../api";
+import DownloadBar from "../components/DownloadBar";
+import {
+  CloseIcon,
+  PauseIcon,
+  PlayIcon,
+  RefreshIcon,
+} from "../components/icons";
 import PrivateDownloadsNotice from "../components/PrivateDownloadsNotice";
 import { useAuth } from "../context/AuthContext";
 import { useConfirm } from "../context/ConfirmContext";
@@ -18,20 +26,30 @@ import HttpsHelp from "../components/HttpsHelp";
 import { formatDuration, formatSize } from "../utils";
 import { button } from "../components/buttons";
 
-function thumbUrl(item: OfflineItem): string {
-  return item.videoId < 0
-    ? `/api/thumbnails/${item.videoId}`
-    : `/api/thumbnails/${item.videoId}?size=sm`;
+/** Both sizes are saved with a library video; a device download has only one. */
+function thumbUrl(item: OfflineItem, small: boolean): string {
+  return small && item.videoId > 0
+    ? listThumbnailUrl(item.videoId)
+    : `/api/thumbnails/${item.videoId}`;
 }
 
-function Thumb({ item, className }: { item: OfflineItem; className: string }) {
+function Thumb({
+  item,
+  className,
+  small = false,
+}: {
+  item: OfflineItem;
+  className: string;
+  /** The ~320px picture, for a list row; stretched over a card it is blurry. */
+  small?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   return (
     <div className={`relative overflow-hidden bg-ink-800 ${className}`}>
       {failed ? null : (
         <img
           decoding="async"
-          src={thumbUrl(item)}
+          src={thumbUrl(item, small)}
           alt=""
           loading="lazy"
           className="h-full w-full object-cover"
@@ -66,6 +84,8 @@ function useRemove() {
 }
 
 const btn = button("secondary", "sm");
+const iconBtn = "flex h-9 w-9 items-center justify-center rounded-lg border";
+const quietIconBtn = `${iconBtn} border-ink-600 bg-ink-800 text-gray-300 hover:bg-ink-700 hover:text-gray-100`;
 
 function DownloadingRow({
   item,
@@ -78,6 +98,7 @@ function DownloadingRow({
   savedByLabel: string | null;
   onRemove: (item: OfflineItem) => void;
 }) {
+  const { title } = item.video;
   const { progress, bytes } = itemProgress(item, liveBytes);
   const pct = Math.round(Math.min(1, progress) * 100);
   const status =
@@ -89,65 +110,85 @@ function DownloadingRow({
           ? `Error: ${item.error || "download failed"}`
           : "Downloading";
   return (
-    <li className="ui-panel flex gap-3 rounded-lg border border-ink-700 bg-ink-900 p-3">
-      <Thumb
-        item={item}
-        className="h-14 w-24 shrink-0 rounded-lg sm:h-16 sm:w-28"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-gray-100">
-          {item.video.title}
-        </p>
-        {item.video.channel ? (
-          <p className="truncate text-xs text-muted">{item.video.channel}</p>
-        ) : null}
-        {savedByLabel ? (
-          <p className="truncate text-xs text-muted">{savedByLabel}</p>
-        ) : null}
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-700">
-          <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
+    <li
+      data-horde="offline-downloading"
+      className="ui-panel rounded-lg border border-ink-700 bg-ink-900 p-3"
+    >
+      <div className="flex items-start gap-3">
+        <Thumb
+          item={item}
+          small
+          className="h-14 w-24 shrink-0 rounded-lg sm:h-16 sm:w-28"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-sm font-medium text-gray-100">
+            {title}
+          </p>
+          {item.video.channel ? (
+            <p className="truncate text-xs text-muted">{item.video.channel}</p>
+          ) : null}
+          {savedByLabel ? (
+            <p className="truncate text-xs text-muted">{savedByLabel}</p>
+          ) : null}
         </div>
-        <p
-          className={`mt-1 text-xs ${item.status === "error" ? "text-danger" : "text-gray-400"}`}
-        >
-          {status}
-          {item.totalBytes
-            ? ` · ${formatSize(bytes) || "0 B"} / ${formatSize(item.totalBytes)}`
-            : ""}
-        </p>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="flex shrink-0 gap-2">
           {item.status === "downloading" || item.status === "queued" ? (
             <button
-              className={btn}
+              type="button"
+              aria-label={`Pause ${title}`}
+              title="Pause"
+              className={quietIconBtn}
               onClick={() => offlineManager.pause(item.videoId)}
             >
-              Pause
+              <PauseIcon />
             </button>
           ) : null}
           {item.status === "paused" ? (
             <button
-              className={btn}
+              type="button"
+              aria-label={`Resume ${title}`}
+              title="Resume"
+              className={quietIconBtn}
               onClick={() => offlineManager.resume(item.videoId)}
             >
-              Resume
+              <PlayIcon />
             </button>
           ) : null}
           {item.status === "error" ? (
             <button
-              className={btn}
+              type="button"
+              aria-label={`Retry ${title}`}
+              title="Retry"
+              className={quietIconBtn}
               onClick={() => void offlineManager.download(item.video)}
             >
-              Retry
+              <RefreshIcon />
             </button>
           ) : null}
           <button
-            className={button("danger", "sm")}
+            type="button"
+            aria-label={`Remove ${title} from this device`}
+            title="Remove download"
+            className={`${iconBtn} border-danger/40 text-danger hover:border-danger hover:bg-danger/10`}
             onClick={() => onRemove(item)}
           >
-            Remove
+            <CloseIcon />
           </button>
         </div>
       </div>
+      <DownloadBar
+        percent={pct}
+        working={item.status === "downloading"}
+        className="mt-3"
+      />
+      <p
+        className={`mt-1.5 text-xs tabular-nums ${item.status === "error" ? "text-danger" : "text-gray-400"}`}
+      >
+        {status}
+        {item.totalBytes
+          ? ` · ${formatSize(bytes) || "0 B"} / ${formatSize(item.totalBytes)}`
+          : ""}
+      </p>
     </li>
   );
 }
@@ -190,19 +231,23 @@ function DownloadedCard({
         <p className="mt-2 line-clamp-2 pr-7 text-sm font-medium text-gray-100">
           {v.title}
         </p>
-        {v.channel ? (
-          <p className="truncate text-xs text-muted">{v.channel}</p>
-        ) : null}
-        {savedByLabel ? (
-          <p className="truncate text-xs text-muted">{savedByLabel}</p>
-        ) : null}
+        {/* The size sits beside the Remove button, to pick what to clear out. */}
+        <div className="flex items-end gap-2 pr-8 text-xs text-muted">
+          <div className="min-w-0 flex-1">
+            {v.channel ? <p className="truncate">{v.channel}</p> : null}
+            {savedByLabel ? <p className="truncate">{savedByLabel}</p> : null}
+          </div>
+          <span className="shrink-0 tabular-nums">
+            {formatSize(item.totalBytes)}
+          </span>
+        </div>
       </Link>
       <button
         type="button"
         aria-label={`Remove ${v.title} from this device`}
         title="Remove download"
         onClick={() => onRemove(item)}
-        className="absolute bottom-0 right-0 rounded-lg p-1.5 text-muted hover:bg-danger/10 hover:text-danger"
+        className="absolute -bottom-1.5 right-0 rounded-lg p-1.5 text-muted hover:bg-danger/10 hover:text-danger"
       >
         <svg
           viewBox="0 0 24 24"
@@ -355,7 +400,7 @@ export default function OfflinePage({
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-400">
             Downloading
           </h2>
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {active.map((item) => (
               <DownloadingRow
                 key={item.videoId}
