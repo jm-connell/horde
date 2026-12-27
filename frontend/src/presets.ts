@@ -26,6 +26,30 @@ export const PRESET_LABELS: Record<string, string> = {
   "audio-64": "Audio · 64 kbps",
 };
 
+/** A quality in as few letters as fit a small button. */
+export function qualityLabel(preset: string): string {
+  if (preset === "best") return "Best";
+  if (preset === "audio") return "Audio";
+  if (isAudioPreset(preset)) return `Audio ${preset.slice("audio-".length)}k`;
+  return PRESET_LABELS[preset] ?? preset;
+}
+
+/** What a video offers, best first, without "Best available": that is the top one. */
+export function orderedPresets(presets: string[]): string[] {
+  const offered = new Set(presets);
+  return PRESET_ORDER.filter((p) => p !== "best" && offered.has(p));
+}
+
+/**
+ * The quality a video of this height is, by the nearest tier, as the server
+ * sorts them (`height_to_tier`): a wide 1920×960 picture is YouTube's 1080p.
+ */
+export function presetForHeight(height: number): string {
+  const tiers = [2160, 1440, 1080, 720, 480];
+  const off = (tier: number) => Math.abs(height - tier);
+  return `${tiers.reduce((best, tier) => (off(tier) < off(best) ? tier : best))}p`;
+}
+
 /** Choices for the default download quality (Settings → Library, setup). */
 export const DEFAULT_PRESET_OPTIONS = PRESET_ORDER.map((value) => ({
   value,

@@ -1,5 +1,5 @@
 import { devices } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, saveToDevice, test } from "./fixtures";
 
 const TITLE = "Harbor Lights";
 
@@ -215,10 +215,10 @@ test.describe("offline downloads (mobile)", () => {
       await expect(
         page.getByRole("heading", { name: TITLE, level: 1 })
       ).toBeVisible();
-      const btn = page.locator("[data-horde='offline-download']");
+      const btn = page.locator("[data-horde='download-button']");
       await expect(btn).toHaveAttribute("data-status", "none");
-      await btn.click();
-      await expect(btn).toHaveAttribute("data-status", "complete", {
+      await saveToDevice(page);
+      await expect(btn).toHaveAttribute("data-status", "saved", {
         timeout: 45_000,
       });
     });
@@ -426,14 +426,18 @@ test.describe("the Offline page on a phone", () => {
     await expect(light).toHaveCount(0);
     await expect(row.getByRole("button", { name: /^Resume / })).toBeVisible();
 
-    // The saved video: its size by the Remove button, and the full picture,
+    // The saved video: its size by its two buttons, and the full picture,
     // not the list-sized one stretched over the card.
     const savedCard = page.locator("li", { hasText: "Aurora Drift" });
     const size = await box(savedCard.getByText("345 MB", { exact: true }));
     const trash = await box(
       savedCard.getByRole("button", { name: /^Remove / })
     );
-    expect(trash.x - (size.x + size.width)).toBeLessThan(16);
+    const save = await box(
+      savedCard.getByRole("button", { name: /^Save .* as a video file$/ })
+    );
+    expect(save.x - (size.x + size.width)).toBeLessThan(16);
+    expect(save.x + save.width).toBeLessThanOrEqual(trash.x + 1);
     expect(
       Math.abs(trash.y + trash.height / 2 - (size.y + size.height / 2))
     ).toBeLessThan(3);

@@ -65,6 +65,12 @@ import { toastBulkSkips } from "./download/skips";
 import UpNext, { UP_NEXT_FOLD, UP_NEXT_TOGGLE_ID } from "./download/UpNext";
 import { ChevronIcon } from "../components/icons";
 import { button } from "../components/buttons";
+import { deviceDetail } from "../components/download/devicePlace";
+import PlaceChoice from "../components/download/PlaceChoice";
+import { useLibraryDetail } from "../components/download/useLibraryDetail";
+import { DevicePlaceIcon, LibraryPlaceIcon } from "../components/downloadIcons";
+import { deviceName } from "../deviceName";
+import { useOfflineDownloads } from "../offline/hooks";
 import RollingNumber from "../components/RollingNumber";
 
 /** A size takes one lookup per video: only a short list is worth that. */
@@ -74,6 +80,9 @@ const ACTIVE_COLLAPSE_KEY = "horde.downloads.active-collapsed";
 export default function Download() {
   const { showToast } = useToast();
   const confirm = useConfirm();
+  const libraryDetail = useLibraryDetail();
+  const offlineUnsupported = useOfflineDownloads().unsupported;
+  const device = deviceName();
   // Pausing the queue stops everyone's downloads: an administrator's call.
   const { can, isAdmin } = useAuth();
   const {
@@ -380,11 +389,18 @@ export default function Download() {
     const approx = formatApproxSize(selectedPresetSize);
     if (toDevice) {
       return approx
-        ? `Download to this device (${approx})`
-        : "Download to this device";
+        ? `Download to ${device.toLowerCase()} (${approx})`
+        : `Download to ${device.toLowerCase()}`;
     }
     return approx ? `Download (${approx})` : "Download";
-  }, [submitting, selectedPresetSize, toDevice, isBulkList, urlList.length]);
+  }, [
+    submitting,
+    selectedPresetSize,
+    toDevice,
+    device,
+    isBulkList,
+    urlList.length,
+  ]);
 
   const playlistTotalSize = useMemo(() => {
     if (!isPlaylist || selectedUrls.size === 0) return undefined;
@@ -911,40 +927,30 @@ export default function Download() {
 
         <Collapse open={!isPlaylist}>
           <div>
-            <span
-              id="download-destination-label"
-              className="mb-1 block text-sm font-medium text-gray-300"
-            >
+            <span className="mb-1 block text-sm font-medium text-gray-300">
               Destination
             </span>
-            <div
-              role="group"
-              aria-labelledby="download-destination-label"
-              className="grid grid-cols-2 gap-2"
-            >
-              <button
-                type="button"
-                onClick={() => setDestination("library")}
-                className={`rounded-lg border px-3 py-2.5 text-sm transition-colors ${
-                  destination === "library"
-                    ? "border-accent bg-accent/15 text-accent"
-                    : "border-ink-700 bg-ink-950 text-gray-300 hover:border-ink-600"
-                }`}
-              >
-                Save to library
-              </button>
-              <button
-                type="button"
-                onClick={() => setDestination("device")}
-                className={`rounded-lg border px-3 py-2.5 text-sm transition-colors ${
-                  destination === "device"
-                    ? "border-accent bg-accent/15 text-accent"
-                    : "border-ink-700 bg-ink-950 text-gray-300 hover:border-ink-600"
-                }`}
-              >
-                Save to this device
-              </button>
-            </div>
+            <PlaceChoice
+              label="Destination"
+              value={destination}
+              onChange={setDestination}
+              options={[
+                {
+                  id: "library",
+                  name: "Library",
+                  detail: libraryDetail,
+                  icon: <LibraryPlaceIcon />,
+                },
+                {
+                  id: "device",
+                  name: device,
+                  detail: deviceDetail(!offlineUnsupported),
+                  icon: (
+                    <DevicePlaceIcon computer={device === "This computer"} />
+                  ),
+                },
+              ]}
+            />
             {toDevice && (
               <p className="mt-2 text-xs text-muted">
                 The server fetches the file and sends it straight to this

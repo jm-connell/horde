@@ -25,7 +25,7 @@ import { queryKeys } from "../queries/keys";
 import { useReviewCount } from "../queries/status";
 import Collapse from "./Collapse";
 import ConnectionTag from "./ConnectionTag";
-import { DownloadIcon, ProgressRing } from "./OfflineDownloadButton";
+import { DownloadIcon, ProgressRing } from "./downloadIcons";
 import {
   itemProgress,
   useConnectivity,

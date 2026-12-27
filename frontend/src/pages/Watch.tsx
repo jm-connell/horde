@@ -33,9 +33,11 @@ import { useChatReplay } from "./watch/chatReplay/useChatReplay";
 import { useLiveChat } from "./watch/chatReplay/useLiveChat";
 import { useHeldOn, useLeaving } from "./watch/chatReplay/usePresence";
 import MissingFilePanel from "./watch/MissingFilePanel";
-import RedownloadDialog from "./watch/RedownloadDialog";
-import StreamActions from "./watch/StreamActions";
-import WatchActions from "./watch/WatchActions";
+import {
+  EditDetails,
+  LibraryButtons,
+  StreamButtons,
+} from "./watch/WatchActions";
 import WatchInfoPanels from "./watch/WatchInfoPanels";
 import WatchPlayerSection from "./watch/WatchPlayerSection";
 import TheaterRelated from "./watch/TheaterRelated";
@@ -358,17 +360,24 @@ export default function Watch() {
     setChatStill(fromKeyboard(e));
     updateSettings({ showChatReplay: false });
   };
-  const actionsNode = video ? (
-    <WatchActions
-      video={video}
-      actions={actions}
-      isMobile={isMobile}
-      onVideoUpdated={setVideo}
-      onSaveClip={openClip}
-    />
-  ) : openClip ? (
-    <StreamActions onSaveClip={openClip} />
-  ) : null;
+  const buttons =
+    source.kind === "library" ? (
+      <LibraryButtons
+        key={source.video.id}
+        video={source.video}
+        actions={actions}
+        onVideoUpdated={setVideo}
+        onSaveClip={openClip}
+      />
+    ) : (
+      <StreamButtons
+        key={source.url}
+        source={source}
+        channelParam={channelParam}
+        download={streamDownload}
+        onSaveClip={openClip}
+      />
+    );
   const sideways = chatPlace === "sideways" && (chatShown || chatHidden);
   // On the page: open where it belongs, folding away where it was. (Beside
   // the picture the chat lives in the player: the portal below.)
@@ -435,7 +444,8 @@ export default function Watch() {
           isWide={isWide}
           ambientLight={isWide && settings.ambientLight}
           channelParam={channelParam}
-          streamDownload={streamDownload}
+          // A phone has them under the comments, in reach of a thumb.
+          buttons={isMobile ? undefined : buttons}
           onVideoUpdated={setVideo}
           dockRef={dockRef}
           unavailable={
@@ -476,6 +486,13 @@ export default function Watch() {
             ) : null
           }
         >
+          {video && (
+            <EditDetails
+              video={video}
+              actions={actions}
+              onVideoUpdated={setVideo}
+            />
+          )}
           <WatchInfoPanels
             source={source}
             ai={ai}
@@ -487,15 +504,13 @@ export default function Watch() {
             chatInline={pageChat("inline") ?? undefined}
             chatToggle={chatPlace === "sidebar" ? null : showChatButton}
             commentsRow={(comments) =>
-              !comments && !relatedBeside && !actionsNode ? null : (
+              !comments && !relatedBeside && !isMobile ? null : (
                 <TheaterRelated
                   columns={relatedBeside}
                   main={
                     <>
                       {comments}
-                      {/* Here in every layout: moved, an open edit would
-                          start over. */}
-                      {actionsNode}
+                      {isMobile && <div className="mt-5">{buttons}</div>}
                     </>
                   }
                   cards={relatedBeside ? relatedCards(related) : []}
@@ -533,7 +548,6 @@ export default function Watch() {
           />,
           playerAside
         )}
-      {video && <RedownloadDialog video={video} actions={actions} />}
     </div>
   );
 }

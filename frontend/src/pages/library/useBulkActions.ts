@@ -100,12 +100,6 @@ export function useBulkActions(input: {
   };
 
   const bulkDownload = () => {
-    // Plain-http access has no offline storage: save the files instead.
-    if (offlineManager.getSnapshot().unsupported) {
-      showToast("Saving files instead — offline downloads need HTTPS");
-      bulkSaveFiles();
-      return;
-    }
     const selected = videos.filter((v) => selectedIds.has(v.id));
     selected.forEach((v) => void offlineManager.download(v));
     showToast(
