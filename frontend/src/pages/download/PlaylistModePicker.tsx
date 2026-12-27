@@ -16,8 +16,8 @@ export default function PlaylistModePicker({
           [
             [
               "import",
-              "Import playlist",
-              "One-time download of the videos, saved as a playlist in Horde.",
+              "Download as playlist",
+              "One-time download, with the videos kept together as a playlist in Horde.",
             ],
             [
               "subscribe",

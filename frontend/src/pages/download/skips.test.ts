@@ -27,7 +27,7 @@ describe("toastBulkSkips", () => {
 
   it("does not count playlist links: its wording already covers them", () => {
     expect(toastsFor(["playlist", "playlist"])).toEqual([
-      "Skipped playlist or channel link — paste it alone to import.",
+      "Skipped playlist or channel link — paste it alone.",
     ]);
   });
 
