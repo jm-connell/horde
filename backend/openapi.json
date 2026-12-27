@@ -6320,6 +6320,11 @@
       },
       "DownloadBulkResult": {
         "properties": {
+          "cancelled": {
+            "default": false,
+            "title": "Cancelled",
+            "type": "boolean"
+          },
           "jobs": {
             "items": {
               "$ref": "#/components/schemas/DownloadJobRead"
@@ -28274,7 +28279,7 @@
     },
     "/api/playlists/preview": {
       "get": {
-        "description": "The videos of a playlist or channel; ``reading`` while that takes longer.",
+        "description": "The videos of a playlist or channel; ``reading`` while that takes longer.\n\n``refresh`` with the first request for a link asks for a new list.",
         "operationId": "preview_playlist_api_playlists_preview_get",
         "parameters": [
           {
@@ -28284,6 +28289,16 @@
             "schema": {
               "title": "Url",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Refresh",
+              "type": "boolean"
             }
           }
         ],

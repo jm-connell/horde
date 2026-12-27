@@ -18,6 +18,10 @@ from . import ytdlp_extract
 logger = logging.getLogger(__name__)
 
 KEEP_SEC = 900.0
+#: A link pasted again within this time gets the same list.
+FRESH_SEC = 60.0
+#: A read ends when no page has asked for it for this long.
+ABANDONED_SEC = 90.0
 MAX_KEPT = 8
 MAX_CONCURRENT = 3
 
@@ -26,6 +30,8 @@ class _Read:
     def __init__(self) -> None:
         self.done = threading.Event()
         self.finished_at = 0.0
+        self.asked_at = time.monotonic()
+        self.waiting = 0
         self.listing: dict[str, Any] = {}
         self.error: Exception | None = None
 
@@ -36,15 +42,22 @@ class PlaylistListings:
         self._reads: dict[str, _Read] = {}
         self._slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 
-    def read(self, url: str, wait: float | None = None) -> dict[str, Any] | None:
+    def read(
+        self, url: str, wait: float | None = None, *, refresh: bool = False
+    ) -> dict[str, Any] | None:
         """What ``extract_playlist_entries`` says about ``url``, or raise its error.
 
         None when that takes longer than ``wait`` seconds: it goes on, and a later
-        call gets it.
+        call gets it. ``refresh`` is for a link that was just pasted: it does not
+        want an old list, nor an error from before.
         """
         with self._lock:
             self._forget_old()
             read = self._reads.get(url)
+            if refresh and read is not None and read.done.is_set():
+                age = time.monotonic() - read.finished_at
+                if read.error is not None or age > FRESH_SEC:
+                    read = None
             if read is None:
                 read = self._reads[url] = _Read()
                 threading.Thread(
@@ -53,7 +66,14 @@ class PlaylistListings:
                     daemon=True,
                     name="playlist-listing",
                 ).start()
-        if not read.done.wait(wait):
+            read.waiting += 1
+        try:
+            finished = read.done.wait(wait)
+        finally:
+            with self._lock:
+                read.waiting -= 1
+                read.asked_at = time.monotonic()
+        if not finished:
             return None
         if read.error is not None:
             with self._lock:
@@ -76,13 +96,20 @@ class PlaylistListings:
     def _run(self, url: str, read: _Read) -> None:
         try:
             with self._slots:
-                read.listing = ytdlp_extract.extract_playlist_entries(url)
+                read.listing = ytdlp_extract.extract_playlist_entries(
+                    url, wanted=lambda: self._wanted(read)
+                )
         except Exception as exc:
             logger.debug("could not list %s", url, exc_info=True)
             read.error = exc
         finally:
             read.finished_at = time.monotonic()
             read.done.set()
+
+    def _wanted(self, read: _Read) -> bool:
+        with self._lock:
+            idle = time.monotonic() - read.asked_at
+            return read.waiting > 0 or idle < ABANDONED_SEC
 
     def _forget_old(self) -> None:
         finished = sorted(

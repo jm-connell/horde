@@ -9,7 +9,7 @@ import logging
 import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
@@ -351,7 +351,24 @@ def extract_preview(
     }
 
 
-def extract_playlist_entries(url: str) -> dict[str, Any]:
+class _EndableLogger(QuietYtdlpLogger):
+    """Ends a listing between two pages (yt-dlp reports each one) if not wanted."""
+
+    def __init__(self, wanted: Callable[[], bool]) -> None:
+        super().__init__()
+        self._wanted = wanted
+
+    def debug(self, msg: str) -> None:
+        from yt_dlp.utils import DownloadCancelled
+
+        if not self._wanted():
+            raise DownloadCancelled("Nobody waits for this list any more")
+        super().debug(msg)
+
+
+def extract_playlist_entries(
+    url: str, *, wanted: Callable[[], bool] = lambda: True
+) -> dict[str, Any]:
     """Fast flat extraction of playlist metadata and entry list."""
     import yt_dlp
 
@@ -360,6 +377,7 @@ def extract_playlist_entries(url: str) -> dict[str, Any]:
         "no_warnings": True,
         "extract_flat": "in_playlist",
         "skip_download": True,
+        "logger": _EndableLogger(wanted),
         "extractor_args": youtube_extractor_args(),
     }
     with yt_dlp.YoutubeDL(opts) as ydl:

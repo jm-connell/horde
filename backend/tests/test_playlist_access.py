@@ -369,7 +369,7 @@ def test_importing_a_playlist_honours_visibility_and_hides_private_subscriptions
     monkeypatch.setattr(
         ytdlp_extract,
         "extract_playlist_entries",
-        lambda url: {
+        lambda url, **_kw: {
             "title": "Build Log",
             "entries": [{"url": "https://www.youtube.com/watch?v=aaaaaaaaaa1"}],
         },

@@ -454,6 +454,8 @@ class DownloadBulkResult(BaseModel):
     jobs: list[DownloadJobRead]
     skipped: int = 0
     skips: list[DownloadBulkSkip] = []
+    #: All waiting downloads were cancelled meanwhile: the rest was not queued.
+    cancelled: bool = False
 
 
 class DownloadJobUpdate(BaseModel):

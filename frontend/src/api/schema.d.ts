@@ -3207,6 +3207,8 @@ export interface paths {
         /**
          * Preview Playlist
          * @description The videos of a playlist or channel; ``reading`` while that takes longer.
+         *
+         *     ``refresh`` with the first request for a link asks for a new list.
          */
         get: operations["preview_playlist_api_playlists_preview_get"];
         put?: never;
@@ -7610,6 +7612,11 @@ export interface components {
         };
         /** DownloadBulkResult */
         DownloadBulkResult: {
+            /**
+             * Cancelled
+             * @default false
+             */
+            cancelled: boolean;
             /** Jobs */
             jobs: components["schemas"]["DownloadJobRead"][];
             /**
@@ -19475,6 +19482,7 @@ export interface operations {
         parameters: {
             query: {
                 url: string;
+                refresh?: boolean;
             };
             header?: never;
             path?: never;

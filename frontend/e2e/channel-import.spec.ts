@@ -511,3 +511,68 @@ test("another page's Cancel all empties the list here too", async ({
   await expect(toggle).toHaveCount(0);
   await expect(page.getByText("Running now")).toBeVisible();
 });
+
+test("a list read that began before Cancel all does not bring it back", async ({
+  page,
+}) => {
+  const ids = await stubQueue(page, 1200);
+  await stubMoves(page, ids);
+  await page.goto("/download");
+  const toggle = page.getByRole("button", { name: /^Up next/ });
+  await toggle.click();
+  await expect(toggle).toContainText("1,200");
+
+  // A move reads the list again. That read is slow, and knows the old queue.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const seeded = await page.request.get("/api/downloads");
+  const seed = (await seeded.json())[0];
+  let reads = 0;
+  await page.route(/\/api\/downloads$/, async (route) => {
+    reads += 1;
+    if (reads > 1) return route.fallback();
+    const old = ids.map((id) => ({ ...seed, id, status: "queued" }));
+    await held;
+    return route.fulfill({ json: old }).catch(() => {});
+  });
+  await page
+    .getByRole("button", { name: "Download Waiting 5 next", exact: true })
+    .click();
+  await expect.poll(() => reads).toBe(1);
+
+  await page.route(/\/api\/downloads\/cancel-waiting$/, (route) => {
+    ids.splice(1);
+    return route.fulfill({ json: { cancelled: 1200 } });
+  });
+  await page.getByRole("button", { name: "Cancel all" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel all" })
+    .click();
+  await expect(page.getByText("Cancelled 1,200 downloads")).toBeVisible();
+  release();
+  await expect(toggle).toHaveCount(0);
+});
+
+test("the batches after a Cancel all are not sent", async ({ page }) => {
+  await stubChannel(page, 2500);
+  let batches = 0;
+  await page.route(/\/api\/downloads\/bulk$/, (route) => {
+    batches += 1;
+    return route.fulfill({
+      json: { jobs: [], skipped: 0, skips: [], cancelled: batches === 2 },
+    });
+  });
+  await page.goto("/download");
+  await page.getByPlaceholder(FIELD).fill(CHANNEL);
+  await page.getByRole("button", { name: /^Download videos/ }).click();
+  await page
+    .getByRole("button", { name: "Download 2500 videos", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Download 2,500 videos" })
+    .click();
+  await expect(page.getByText("No new downloads.")).toBeVisible();
+  expect(batches).toBe(2);
+});

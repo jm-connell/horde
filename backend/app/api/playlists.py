@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -70,6 +71,8 @@ logger = logging.getLogger(__name__)
 #: How long a request waits for a playlist's list before the page asks again:
 #: well below what browsers and reverse proxies give one answer.
 LISTING_WAIT_SEC = 20.0
+#: The same for an import whose list was not read before (the page always does).
+IMPORT_LISTING_WAIT_SEC = 300.0
 
 router = APIRouter(prefix="/api/playlists", tags=["playlists"])
 
@@ -312,13 +315,20 @@ def _playlist_detail(
     response_model=PlaylistPreview,
     dependencies=[Depends(require_permission("download")), Depends(ytdlp_slot)],
 )
-def preview_playlist(url: str, ctx: AppContext = Depends(get_ctx)):
-    """The videos of a playlist or channel; ``reading`` while that takes longer."""
+def preview_playlist(
+    url: str, refresh: bool = False, ctx: AppContext = Depends(get_ctx)
+):
+    """The videos of a playlist or channel; ``reading`` while that takes longer.
+
+    ``refresh`` with the first request for a link asks for a new list.
+    """
     if not url.strip():
         raise HTTPException(status_code=400, detail="URL is required")
     validate_public_url(url)
     try:
-        data = ctx.listings.read(clean_url(url, keep_playlist=True), LISTING_WAIT_SEC)
+        data = ctx.listings.read(
+            clean_url(url, keep_playlist=True), LISTING_WAIT_SEC, refresh=refresh
+        )
     except Exception as exc:
         raise HTTPException(
             status_code=400, detail=f"Could not read playlist: {exc}"
@@ -907,16 +917,19 @@ def import_playlist(
         if not youtube_video_id(entry):
             validate_public_url(entry)
     title = (payload.name or "").strip()
+    listing: dict[str, Any] = {}
     if not selected_entries or not title:
         try:
-            listing = ctx.listings.read(url) or {}
+            listed = ctx.listings.read(url, IMPORT_LISTING_WAIT_SEC)
+            if listed is None:
+                raise TimeoutError("reading its list takes too long, try again")
+            listing = listed
         except Exception as exc:
             if not selected_entries:
                 raise HTTPException(
                     status_code=400, detail=f"Could not read playlist: {exc}"
                 ) from exc
             logger.debug("could not read the playlist title", exc_info=True)
-            listing = {}
         title = title or listing.get("title") or "Imported playlist"
     entries = selected_entries or [e["url"] for e in listing["entries"]]
 

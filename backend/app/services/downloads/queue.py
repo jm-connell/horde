@@ -8,9 +8,10 @@ yt-dlp attempt loop) is handed in as ``runner`` so this module sits below it;
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
-from sqlalchemy import ColumnElement, delete, func
+from sqlalchemy import ColumnElement, delete, func, update
 from sqlmodel import Session, col, select
 
 from ...config import MAX_DOWNLOAD_CONCURRENCY
@@ -94,8 +95,8 @@ class DownloadQueue:
         self._held: set[int] = set()
         self._restart_ids: set[int] = set()
         self._orphan_seen: dict[int, float] = {}
-        # Playlist imports that are still adding jobs, to stop them.
-        self._imports: list[tuple[int, threading.Event]] = []
+        # Work that is adding many jobs (imports, bulk requests), and for whom.
+        self._fillers: list[tuple[int | None, threading.Event]] = []
         # Shutdown: stop dispatching, cancel in-flight work and requeue it (see
         # ``lifecycle.mark_job_cancelled``) so the next boot resumes it.
         self._shutting_down = False
@@ -216,21 +217,23 @@ class DownloadQueue:
         settings_svc.save({"download_queue_paused": True})
         for event in events:
             event.set()
+        # Plain updates: a waiting job may be cancelled at this very moment.
         with Session(get_engine()) as session:
-            for job in session.exec(
-                select(DownloadJob).where(
-                    col(DownloadJob.status).in_(
-                        [JobStatus.queued, JobStatus.downloading]
+            for status, values in (
+                (JobStatus.queued, {"paused": True}),
+                (
+                    JobStatus.downloading,
+                    {"paused": True, "status": JobStatus.queued, "progress": 0.0},
+                ),
+            ):
+                session.connection().execute(
+                    update(DownloadJob)
+                    .where(
+                        col(DownloadJob.status) == status,
+                        col(DownloadJob.id).notin_(ffmpeg_ids),
                     )
+                    .values(**values)
                 )
-            ).all():
-                if job.id in ffmpeg_ids:
-                    continue
-                job.paused = True
-                if job.status == JobStatus.downloading:
-                    job.status = JobStatus.queued
-                    job.progress = 0.0
-                session.add(job)
             session.commit()
 
     def resume_all(self) -> None:
@@ -293,22 +296,23 @@ class DownloadQueue:
             # downloading — hook will mark cancelled when thread exits
             return True
 
-    def begin_import(self, playlist_id: int) -> threading.Event:
-        """Register an import that adds jobs; it stops once the event is set."""
-        stop = threading.Event()
+    @contextmanager
+    def filling(self, user_id: int | None) -> Iterator[threading.Event]:
+        """While many jobs are added for a user: the event says to stop."""
+        entry = (user_id, threading.Event())
         with self._lock:
-            self._imports.append((playlist_id, stop))
-        return stop
+            self._fillers.append(entry)
+        try:
+            yield entry[1]
+        finally:
+            with self._lock:
+                self._fillers.remove(entry)
 
-    def end_import(self, playlist_id: int, stop: threading.Event) -> None:
+    def stop_filling(self, user_id: int | None) -> None:
+        """Stop what is adding jobs for this user (None: for anybody)."""
         with self._lock:
-            self._imports.remove((playlist_id, stop))
-
-    def stop_imports(self, playlist_ids: set[int] | None) -> None:
-        """Stop the imports into these playlists (None: every one)."""
-        with self._lock:
-            for playlist_id, stop in self._imports:
-                if playlist_ids is None or playlist_id in playlist_ids:
+            for owner, stop in self._fillers:
+                if user_id is None or owner == user_id:
                     stop.set()
 
     def remove_waiting(self, session: Session, job_ids: list[int]) -> list[int]:
