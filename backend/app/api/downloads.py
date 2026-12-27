@@ -791,17 +791,19 @@ def change_job_quality(
     return _enrich_jobs(session, user, [job])[0]
 
 
-@router.post(
-    "/{job_id}/cancel",
-    response_model=DownloadJobRead,
-    dependencies=[Depends(require_permission("download"))],
-)
+@router.post("/{job_id}/cancel", response_model=DownloadJobRead)
 def cancel_job(
     job_id: int,
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
     job = _visible_job(session, user, job_id)
+    # Who may save to their device may also stop their own download to it.
+    if not (
+        user.can("offline_download")
+        and device_access.is_own_device_job(session, user, job)
+    ):
+        ensure_permission(user, "download")
     if job.status in (JobStatus.completed, JobStatus.cancelled):
         raise HTTPException(status_code=409, detail="Job already finished")
     was_downloading = job.status == JobStatus.downloading

@@ -56,5 +56,11 @@ def hidden_job_ids(
     }
 
 
+def is_own_device_job(session: Session, user: AuthUser, job: DownloadJob) -> bool:
+    """Whether ``user`` asked for this download to their device."""
+    requester = session.get(DownloadRequester, job.id)
+    return _is_device(job) and requester is not None and requester.user_id == user.id
+
+
 def can_access(session: Session, user: AuthUser, job: DownloadJob) -> bool:
     return job.id not in hidden_job_ids(session, user, [job])
