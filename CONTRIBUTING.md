@@ -42,7 +42,7 @@ Auto-fix helpers: `ruff check --fix . && ruff format .` (in `backend/`) and `npm
 
 ## Tests
 
-- Prefer end-to-end coverage: Playwright specs in `frontend/e2e/` and FastAPI `TestClient` tests in `backend/tests/` exercise real behaviour. Add narrow unit tests for bug regressions and pure logic.
+- Prefer end-to-end coverage: Playwright specs in `frontend/e2e/` and FastAPI `TestClient` tests in `backend/tests/` exercise real behaviour. Add narrow unit tests for bug regressions and pure logic. Every bug fix updates or adds a test that fails without it.
 - Tests must pass in any order. Do not skip or weaken tests; fix the isolation problem instead.
 - The suite must stay offline: no calls to YouTube, OpenRouter or Ollama.
 
