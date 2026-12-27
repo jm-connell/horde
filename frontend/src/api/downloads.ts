@@ -102,6 +102,15 @@ export const downloadsApi = {
     return request<DownloadJob>(`/api/downloads/${jobId}`);
   },
 
+  /** Put a waiting download right after another one (null: first). */
+  moveJob(jobId: number, afterId: number | null): Promise<DownloadJob> {
+    return request<DownloadJob>(`/api/downloads/${jobId}/move`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ after_id: afterId }),
+    });
+  },
+
   updateJob(jobId: number, overrides: DownloadOverrides): Promise<DownloadJob> {
     return request<DownloadJob>(`/api/downloads/${jobId}`, {
       method: "PATCH",

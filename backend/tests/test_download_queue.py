@@ -122,3 +122,40 @@ def test_run_job_refuses_channel_url_without_invoking_runner(init_db, monkeypatc
         job = session.get(DownloadJob, job_id)
         assert job.status == JobStatus.error
         assert "channel" in (job.error or "").lower()
+
+
+def test_waiting_downloads_can_be_put_in_another_order(client, init_db, monkeypatch):
+    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
+    with Session(init_db["engine"]) as session:
+        running = _add_job(session, status=JobStatus.downloading).id
+        a, b, c, d = (_add_job(session).id for _ in range(4))
+
+    def order() -> list[int]:
+        return [j["id"] for j in client.get("/api/downloads").json()]
+
+    def move(job_id: int, after_id: int | None) -> int:
+        body = {"after_id": after_id}
+        return client.post(f"/api/downloads/{job_id}/move", json=body).status_code
+
+    assert order() == [running, a, b, c, d]
+    assert move(d, None) == 200  # to the top
+    assert order() == [running, d, a, b, c]
+    assert move(d, b) == 200  # down
+    assert order() == [running, a, b, d, c]
+    assert move(c, a) == 200  # up
+    assert order() == [running, a, c, b, d]
+
+    # The queue itself follows it, and a new download still joins at the end.
+    assert DownloadQueue()._next_job_id() == a
+    assert move(b, None) == 200
+    assert DownloadQueue()._next_job_id() == b
+    with Session(init_db["engine"]) as session:
+        new = _add_job(session).id
+    assert order() == [running, b, a, c, d, new]
+
+    # A running download has no place in the queue, nor can one follow it.
+    for job_id, after_id in ((running, None), (a, running), (a, 9999)):
+        assert move(job_id, after_id) == 409
+    assert move(9999, None) == 404
+    assert move(a, a) == 200
+    assert order() == [running, b, a, c, d, new]

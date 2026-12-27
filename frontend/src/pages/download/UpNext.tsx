@@ -1,5 +1,18 @@
-import { memo, useId, useState } from "react";
-import { ChevronIcon, CloseIcon } from "../../components/icons";
+import {
+  memo,
+  useCallback,
+  useId,
+  useRef,
+  useState,
+  type DragEvent,
+} from "react";
+import {
+  ChevronIcon,
+  CloseIcon,
+  GripIcon,
+  ToTopIcon,
+} from "../../components/icons";
+import { beginReorderDrag } from "../../components/playlistChrome";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useDownloads } from "../../context/DownloadContext";
 import type { DownloadJob, ProgressEvent } from "../../types";
@@ -23,8 +36,41 @@ export default function UpNext({
   onOpen: (id: number) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { cancelJob } = useDownloads();
+  const { cancelJob, moveJob } = useDownloads();
   const listId = useId();
+
+  const jobsRef = useRef(jobs);
+  jobsRef.current = jobs;
+  const dragged = useRef<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+
+  const startDrag = useCallback((event: DragEvent, id: number) => {
+    beginReorderDrag(event, String(id), event.currentTarget.closest("li"));
+    dragged.current = id;
+  }, []);
+  const dragOverRow = useCallback((event: DragEvent, id: number) => {
+    if (dragged.current === null) return;
+    event.preventDefault();
+    setDragOver(id);
+  }, []);
+  const endDrag = useCallback(() => {
+    dragged.current = null;
+    setDragOver(null);
+  }, []);
+  // The dragged row takes the place of the one it is dropped on.
+  const dropOn = useCallback(
+    (event: DragEvent, id: number) => {
+      const from = dragged.current;
+      if (from === null) return;
+      event.preventDefault();
+      endDrag();
+      const ids = jobsRef.current.map((job) => job.id);
+      const to = ids.indexOf(id);
+      if (from === id || !ids.includes(from)) return;
+      void moveJob(from, ids.indexOf(from) < to ? id : (ids[to - 1] ?? null));
+    },
+    [endDrag, moveJob]
+  );
 
   return (
     <div className="ui-panel rounded-xl bg-ink-900 ring-1 ring-ink-700">
@@ -60,8 +106,14 @@ export default function UpNext({
                 job={job}
                 live={progress[job.id]}
                 position={index + 1}
+                dropTarget={dragOver === job.id}
                 onOpen={onOpen}
                 onCancel={cancelJob}
+                onMove={moveJob}
+                onDragStart={startDrag}
+                onDragOver={dragOverRow}
+                onDrop={dropOn}
+                onDragEnd={endDrag}
               />
             )
           )}
@@ -77,14 +129,26 @@ const UpNextRow = memo(function UpNextRow({
   job,
   live,
   position,
+  dropTarget,
   onOpen,
   onCancel,
+  onMove,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
 }: {
   job: DownloadJob;
   live?: ProgressEvent;
   position: number;
+  dropTarget: boolean;
   onOpen: (id: number) => void;
   onCancel: (id: number) => Promise<void>;
+  onMove: (id: number, afterId: number | null) => Promise<void>;
+  onDragStart: (event: DragEvent, id: number) => void;
+  onDragOver: (event: DragEvent, id: number) => void;
+  onDrop: (event: DragEvent, id: number) => void;
+  onDragEnd: () => void;
 }) {
   const confirm = useConfirm();
   const title = job.title_override ?? live?.title ?? job.title;
@@ -104,14 +168,30 @@ const UpNextRow = memo(function UpNextRow({
 
   return (
     // Rows out of view are not laid out, so thousands stay quick to scroll.
-    <li className="flex items-center gap-1 [contain-intrinsic-size:auto_3.25rem] [content-visibility:auto]">
+    <li
+      onDragOver={(event) => onDragOver(event, job.id)}
+      onDrop={(event) => onDrop(event, job.id)}
+      className={`flex items-center rounded-lg [contain-intrinsic-size:auto_3.25rem] [content-visibility:auto] ${
+        dropTarget ? "bg-accent/15" : ""
+      }`}
+    >
+      {/* Touch screens have no drag and drop: "Download next" is the way there. */}
+      <span
+        draggable
+        title="Drag to reorder downloads"
+        onDragStart={(event) => onDragStart(event, job.id)}
+        onDragEnd={onDragEnd}
+        className="flex shrink-0 cursor-grab items-center self-stretch px-1 text-muted hover:text-gray-300 active:cursor-grabbing pointer-coarse:hidden"
+      >
+        <GripIcon />
+      </span>
       <button
         type="button"
         onClick={() => onOpen(job.id)}
         aria-label={`Edit ${name}`}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1.5 text-left hover:bg-ink-800"
       >
-        <span className="w-9 shrink-0 text-right text-xs text-muted tabular-nums">
+        <span className="w-8 shrink-0 text-right text-xs text-muted tabular-nums">
           {position}
         </span>
         <span className="h-10 w-18 shrink-0 overflow-hidden rounded-sm bg-ink-800">
@@ -121,6 +201,7 @@ const UpNextRow = memo(function UpNextRow({
               alt=""
               width={72}
               height={40}
+              draggable={false}
               loading="lazy"
               decoding="async"
               className="h-full w-full object-cover"
@@ -133,6 +214,17 @@ const UpNextRow = memo(function UpNextRow({
             <span className="block truncate text-xs text-muted">{channel}</span>
           )}
         </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => void onMove(job.id, null)}
+        aria-label={`Download ${name} next`}
+        title="Download next"
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-ink-800 hover:text-accent ${
+          position === 1 ? "invisible" : ""
+        }`}
+      >
+        <ToTopIcon />
       </button>
       <button
         type="button"

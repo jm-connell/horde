@@ -416,6 +416,8 @@ class DownloadJobRead(BaseModel):
     height_px: int | None = None
     video_codec: str = "av1"
     created_at: datetime
+    #: Place in the queue, lowest first. None: the job's id.
+    queue_rank: int | None = None
     video_missing: bool = False
     superseded: bool = False
     playlist_id: int | None = None
@@ -460,6 +462,11 @@ class DownloadJobUpdate(BaseModel):
 
 class DownloadQualityUpdate(BaseModel):
     quality_preset: str
+
+
+class DownloadMove(BaseModel):
+    #: The waiting job to follow; None puts it first.
+    after_id: int | None
 
 
 class DownloadQueueStatus(BaseModel):

@@ -4,6 +4,7 @@ import threading
 import time
 from typing import Any
 
+from sqlalchemy import bindparam, update
 from sqlmodel import Session, col, select
 
 from ...models import DownloadDestination, DownloadJob, JobStatus, Video, require_id
@@ -17,7 +18,7 @@ from ..ytdlp_formats import (
 )
 from . import device_access
 from .progress import progress_store
-from .queue import download_queue
+from .queue import download_queue, queue_rank
 from .staging import cleanup_device_job_files
 
 DUPLICATE_QUEUED = "already_queued"
@@ -122,6 +123,42 @@ def find_active_job(
 ) -> DownloadJob | None:
     """Return an already-queued/downloading job for the same video."""
     return find_active_job_for_identity(session, url, user)
+
+
+def move_in_queue(session: Session, job_id: int, after_id: int | None) -> bool:
+    """Put a waiting job right after another one, or first with None.
+
+    The jobs trade the ranks they already have, so later ones still join at the
+    end. False when either job is not waiting (any more).
+    """
+    with job_mutate_lock:
+        rows = session.exec(
+            select(DownloadJob.id, queue_rank())
+            .where(DownloadJob.status == JobStatus.queued)
+            .order_by(queue_rank())
+        ).all()
+        before = [job for job, _rank in rows]
+        if job_id not in before or (after_id is not None and after_id not in before):
+            return False
+        if after_id == job_id:
+            return True
+        order = [job for job in before if job != job_id]
+        order.insert(0 if after_id is None else order.index(after_id) + 1, job_id)
+        moved = [
+            {"job": job, "rank": rank}
+            for job, (was, rank) in zip(order, rows, strict=True)
+            if job != was
+        ]
+        if moved:
+            # Only the rank: a job may be starting at this very moment.
+            session.connection().execute(
+                update(DownloadJob)
+                .where(col(DownloadJob.id) == bindparam("job"))
+                .values(queue_rank=bindparam("rank")),
+                moved,
+            )
+            session.commit()
+    return True
 
 
 def prepare_job_retry(job: DownloadJob) -> None:

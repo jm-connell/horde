@@ -1,4 +1,4 @@
-"""The download scheduler: FIFO dispatch, pause/resume, cancel, restart and the reaper.
+"""The download scheduler: dispatch in queue order, pause/resume, cancel, restart and the reaper.
 
 The queue does not know how a job is run. The code that runs one job (the
 yt-dlp attempt loop) is handed in as ``runner`` so this module sits below it;
@@ -10,7 +10,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from sqlalchemy import func
+from sqlalchemy import ColumnElement, func
 from sqlmodel import Session, col, select
 
 from ...config import MAX_DOWNLOAD_CONCURRENCY
@@ -28,6 +28,12 @@ from .progress import progress_store
 from .space import Hold, SpaceGate
 
 logger = logging.getLogger(__name__)
+
+
+def queue_rank() -> ColumnElement[int]:
+    """What the queue is ordered by: when a job was queued, unless it was moved."""
+    return func.coalesce(col(DownloadJob.queue_rank), col(DownloadJob.id))
+
 
 #: Runs one job to the end of its download stage: ``runner(job_id, cancel_event, queue)``.
 JobRunner = Callable[[int, threading.Event, "DownloadQueue"], None]
@@ -425,9 +431,7 @@ class DownloadQueue:
             candidates = [
                 (job_id, destination)
                 for job_id, destination in session.exec(
-                    query.order_by(
-                        col(DownloadJob.created_at).asc(), col(DownloadJob.id).asc()
-                    )
+                    query.order_by(queue_rank())
                 ).all()
                 if job_id is not None
             ]
@@ -624,7 +628,7 @@ class DownloadQueue:
             if is_playlist_only_url(job_url):
                 error = (
                     "This is a playlist or channel, not a single video. "
-                    "Import it to queue its videos independently."
+                    "Paste it on the Download page to download its videos one by one."
                 )
                 logger.warning(
                     "Refusing collection download job %s: %s", job_id, job_url

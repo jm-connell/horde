@@ -2321,6 +2321,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/{job_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Job
+         * @description Change when a waiting download gets its turn.
+         */
+        post: operations["move_job_api_downloads__job_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/{job_id}/quality": {
         parameters: {
             query?: never;
@@ -7665,6 +7685,8 @@ export interface components {
             progress: number;
             /** Quality Preset */
             quality_preset: string;
+            /** Queue Rank */
+            queue_rank?: number | null;
             /** Replace Video Id */
             replace_video_id?: number | null;
             status: components["schemas"]["JobStatus"];
@@ -7703,6 +7725,11 @@ export interface components {
             notes_pending?: string | null;
             /** Title Override */
             title_override?: string | null;
+        };
+        /** DownloadMove */
+        DownloadMove: {
+            /** After Id */
+            after_id: number | null;
         };
         /** DownloadPreview */
         DownloadPreview: {
@@ -17311,6 +17338,50 @@ export interface operations {
                 content: {
                     "audio/*": string;
                     "video/*": string;
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    move_job_api_downloads__job_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadJobRead"];
                 };
             };
             /** @description Validation error */

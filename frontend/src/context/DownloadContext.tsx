@@ -13,6 +13,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { moveInQueue } from "../queueOrder";
 import { describeError } from "../apiErrors";
 import {
   ApiError,
@@ -72,6 +73,8 @@ interface DownloadContextValue {
     overrides: SubmitOverrides & { notes?: string }
   ) => Promise<void>;
   cancelJob: (jobId: number) => Promise<void>;
+  /** Put a waiting download right after another one (null: first). */
+  moveJob: (jobId: number, afterId: number | null) => Promise<void>;
   dismissJob: (jobId: number) => Promise<void>;
   dismissFinishedJobs: () => Promise<void>;
   pauseQueue: () => Promise<void>;
@@ -639,6 +642,17 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       showError(`Could not clear finished downloads: ${describeError(err)}`),
   });
 
+  const { mutateAsync: moveAsync } = useMutation({
+    mutationFn: (v: { jobId: number; afterId: number | null }) =>
+      api.moveJob(v.jobId, v.afterId),
+    onMutate: ({ jobId, afterId }) =>
+      setJobs((prev) => moveInQueue(prev, jobId, afterId)),
+    onError: (err) => {
+      showError(`Could not move the download: ${describeError(err)}`);
+      refreshJobs();
+    },
+  });
+
   const { mutateAsync: queueAsync } = useMutation({
     mutationFn: (action: "pause" | "resume") =>
       action === "pause" ? api.pauseQueue() : api.resumeQueue(),
@@ -689,6 +703,11 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
   const cancelJob = useCallback(
     (jobId: number) => cancelAsync(jobId).then(noop, noop),
     [cancelAsync]
+  );
+  const moveJob = useCallback(
+    (jobId: number, afterId: number | null) =>
+      moveAsync({ jobId, afterId }).then(noop, noop),
+    [moveAsync]
   );
   const dismissJob = useCallback(
     (jobId: number) => dismissAsync(jobId).then(noop, noop),
@@ -744,6 +763,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       changeJobQuality,
       updateJobOverrides,
       cancelJob,
+      moveJob,
       dismissJob,
       dismissFinishedJobs,
       pauseQueue,
@@ -764,6 +784,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       changeJobQuality,
       updateJobOverrides,
       cancelJob,
+      moveJob,
       dismissJob,
       dismissFinishedJobs,
       pauseQueue,

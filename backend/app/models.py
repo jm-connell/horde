@@ -233,6 +233,8 @@ class DownloadJob(SQLModel, table=True):
     file_size: int | None = None
     height_px: int | None = None
     created_at: datetime = Field(default_factory=utcnow)
+    # Place in the queue after a move; None means the id (jobs.queue_order).
+    queue_rank: int | None = None
     # A clip: only this part of the video, in seconds from the start of the
     # broadcast. Saved as its own library video (services/downloads/clips.py).
     clip_start_sec: float | None = None

@@ -19,6 +19,7 @@ import ThemedSelect from "../components/ThemedSelect";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../hooks/useSettings";
 import { useToast } from "../context/ToastContext";
+import { queueRank } from "../queueOrder";
 import { sharedUrlFromParams } from "../shareTarget";
 import { downloadErrorHint, downloadErrorLabel } from "../downloadErrors";
 import {
@@ -378,17 +379,10 @@ export default function Download() {
     }
     const count = selectedUrls.size;
     const approx = formatApproxSize(playlistTotalSize);
-    if (playlistMode === "videos") {
-      const base =
-        count === 0
-          ? "Download videos"
-          : `Download ${count} video${count === 1 ? "" : "s"}`;
-      return approx ? `${base} (${approx})` : base;
-    }
     const base =
       count === 0
-        ? "Import playlist"
-        : `Import ${count} video${count === 1 ? "" : "s"}`;
+        ? "Download videos"
+        : `Download ${count} video${count === 1 ? "" : "s"}`;
     return approx ? `${base} (${approx})` : base;
   }, [
     submitting,
@@ -455,12 +449,10 @@ export default function Download() {
         recent.push(job);
       }
     }
-    // Oldest active first so the first download stays on top.
-    active.sort((a, b) => {
-      const ta = a.created_at ? Date.parse(a.created_at) : 0;
-      const tb = b.created_at ? Date.parse(b.created_at) : 0;
-      return ta - tb;
-    });
+    // What is running first, then in the order the queue takes them.
+    const waits = (job: DownloadJob) =>
+      Number(jobStatus(job, progress[job.id]) === "queued");
+    active.sort((a, b) => waits(a) - waits(b) || queueRank(a) - queueRank(b));
     return { activeJobs: active, recentJobs: recent };
   }, [jobs, progress]);
 
@@ -593,7 +585,7 @@ export default function Download() {
       setImportMessage(
         playlistMode === "subscribe"
           ? `Subscribed to "${created.name}" — new videos will download automatically.`
-          : `Importing "${created.name}" — videos will appear in your library as they finish.`
+          : `Downloading "${created.name}" — videos will appear in your library as they finish.`
       );
       setUrl("");
       setPreview(null);
@@ -603,7 +595,7 @@ export default function Download() {
       setPlaylistName("");
       setPlaylistMode("import");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Import failed");
+      setError(err instanceof Error ? err.message : "Download failed");
     } finally {
       setSubmitting(false);
     }
@@ -1007,6 +999,7 @@ export default function Download() {
                     live={progress[job.id]}
                     channels={channels}
                     active
+                    canGoNext={isWaiting(job) && job !== waitingJobs[0]}
                   />
                   {foldWaiting && isWaiting(job) && (
                     <button

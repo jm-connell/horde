@@ -6622,6 +6622,17 @@
             "title": "Quality Preset",
             "type": "string"
           },
+          "queue_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Rank"
+          },
           "replace_video_id": {
             "anyOf": [
               {
@@ -6768,6 +6779,26 @@
           }
         },
         "title": "DownloadJobUpdate",
+        "type": "object"
+      },
+      "DownloadMove": {
+        "properties": {
+          "after_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Id"
+          }
+        },
+        "required": [
+          "after_id"
+        ],
+        "title": "DownloadMove",
         "type": "object"
       },
       "DownloadPreview": {
@@ -25429,6 +25460,69 @@
           }
         },
         "summary": "Download Device File",
+        "tags": [
+          "downloads"
+        ]
+      }
+    },
+    "/api/downloads/{job_id}/move": {
+      "post": {
+        "description": "Change when a waiting download gets its turn.",
+        "operationId": "move_job_api_downloads__job_id__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadJobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Move Job",
         "tags": [
           "downloads"
         ]
