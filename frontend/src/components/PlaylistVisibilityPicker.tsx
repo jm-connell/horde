@@ -24,8 +24,13 @@ export default function PlaylistVisibilityPicker({
 }) {
   const name = useId();
   return (
-    <fieldset className="min-w-0">
-      <legend className="mb-1.5 text-sm text-gray-400">Visibility</legend>
+    // Browsers do not lay a legend out in a row, so a span shows its text: beside
+    // the options on a phone where there is room, above them otherwise.
+    <fieldset className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 sm:block">
+      <legend className="sr-only">Visibility</legend>
+      <span aria-hidden className="text-sm text-gray-400 sm:mb-1.5 sm:block">
+        Visibility
+      </span>
       <div className="inline-flex rounded-lg border border-ink-700 bg-ink-950 p-0.5">
         {OPTIONS.map((option) => {
           const blocked = option.value === "public" && !canShare;
