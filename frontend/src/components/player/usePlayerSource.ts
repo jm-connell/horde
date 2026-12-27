@@ -66,6 +66,23 @@ export function usePlayerSource({
     setBuffering(false);
   }, []);
 
+  /**
+   * Play without a tap. The browser may refuse: Safari does when the last tap is
+   * a few seconds ago, and then loads no further than the first frame. The video
+   * waits for the viewer, so show them Play, not a spinner (which stays while
+   * there is nothing to play yet).
+   */
+  const autoplay = useCallback(
+    (el: HTMLVideoElement) => {
+      el.play().catch((err: unknown) => {
+        const refused =
+          err instanceof DOMException && err.name === "NotAllowedError";
+        if (refused && el.readyState > 0) hideBuffering();
+      });
+    },
+    [hideBuffering]
+  );
+
   const scheduleBuffering = useCallback(() => {
     const el = videoRef.current;
     if (!el || el.paused || el.ended || isSeekingRef.current) return;
@@ -122,9 +139,7 @@ export function usePlayerSource({
         el.currentTime = initialPosition;
       }
       pendingSeekRef.current = 0;
-      if (!casting) {
-        el.play().catch(() => undefined);
-      }
+      if (!casting) autoplay(el);
     }
   }, [
     initialPosition,
@@ -133,6 +148,7 @@ export function usePlayerSource({
     effectiveStreamType,
     mediaSuspended,
     videoRef,
+    autoplay,
   ]);
 
   const enterCompatMode = useCallback(() => {
@@ -204,6 +220,7 @@ export function usePlayerSource({
     setBuffering,
     hideBuffering,
     scheduleBuffering,
+    autoplay,
     mediaError,
     setMediaError,
     qualityNotice,

@@ -24,6 +24,7 @@ interface Options {
   setMediaError: (message: string | null) => void;
   setCaptionMode: () => void;
   hideBuffering: () => void;
+  autoplay: (el: HTMLVideoElement) => void;
   scheduleBuffering: () => void;
   enterCompatMode: () => boolean;
   onProgress?: (sec: number) => void;
@@ -58,6 +59,7 @@ export function useVideoEvents({
   setMediaError,
   setCaptionMode,
   hideBuffering,
+  autoplay,
   scheduleBuffering,
   enterCompatMode,
   onProgress,
@@ -112,9 +114,7 @@ export function useVideoEvents({
         el.currentTime = seekTarget;
       }
       pendingSeekRef.current = 0;
-      if (!chromecastCasting && !mediaSuspended) {
-        el.play().catch(() => undefined);
-      }
+      if (!chromecastCasting && !mediaSuspended) autoplay(el);
     },
     onEnded,
     onError: (e: VideoEvent) => {

@@ -205,6 +205,7 @@ export default function VideoPlayer({
     setBuffering,
     hideBuffering,
     scheduleBuffering,
+    autoplay,
     mediaError,
     setMediaError,
     qualityNotice,
@@ -399,9 +400,10 @@ export default function VideoPlayer({
   }, [rate, src]);
 
   useEffect(() => {
-    if (chromecastCasting || mediaSuspended) return;
-    videoRef.current?.play().catch(() => undefined);
-  }, [src, chromecastCasting, mediaSuspended]);
+    const el = videoRef.current;
+    if (!el || chromecastCasting || mediaSuspended) return;
+    autoplay(el);
+  }, [src, chromecastCasting, mediaSuspended, autoplay]);
 
   const togglePlay = useCallback(() => {
     if (suppressClick.current) return;
@@ -507,6 +509,7 @@ export default function VideoPlayer({
     setMediaError,
     setCaptionMode,
     hideBuffering,
+    autoplay,
     scheduleBuffering,
     enterCompatMode,
     onProgress,
