@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../hooks/useSettings";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { isYoutubeChannelLink } from "../clipboard";
 import { api } from "../api";
 import { useConfirm } from "../context/ConfirmContext";
 import { LARGE_IMPORT, largeImportConfirm } from "../largeImport";
@@ -110,8 +111,9 @@ export default function Playlists() {
       showError(`Could not subscribe to playlist: ${describeError(err)}`),
   });
   const subscribing = subscribeMutation.isPending;
+  const isChannel = isYoutubeChannelLink(subscribeUrl);
   const subscribe = () => {
-    if (subscribeUrl.trim()) {
+    if (subscribeUrl.trim() && !isChannel) {
       subscribeMutation.mutate({
         url: subscribeUrl.trim(),
         preset: subscribePreset,
@@ -208,12 +210,31 @@ export default function Playlists() {
                 />
                 <button
                   onClick={subscribe}
-                  disabled={subscribing || !subscribeUrl.trim()}
+                  disabled={subscribing || !subscribeUrl.trim() || isChannel}
                   className={`${button("primary")} shrink-0`}
                 >
                   {subscribing ? "Subscribing…" : "Subscribe"}
                 </button>
               </div>
+              {isChannel && (
+                <p className="mt-2 text-sm text-gray-300">
+                  That is a channel. Follow it in{" "}
+                  <Link
+                    to="/subscriptions"
+                    className="text-accent hover:underline"
+                  >
+                    Subscriptions
+                  </Link>
+                  , or pick from its videos on the{" "}
+                  <Link
+                    to={`/download?url=${encodeURIComponent(subscribeUrl.trim())}`}
+                    className="text-accent hover:underline"
+                  >
+                    Download
+                  </Link>{" "}
+                  page.
+                </p>
+              )}
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span className="shrink-0 text-sm text-gray-400">
                   Max resolution

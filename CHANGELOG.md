@@ -14,6 +14,9 @@ All notable changes to Horde are documented here. The format follows
   list. Waiting downloads can be dragged into another order or sent to the top
   (Download next), or all cancelled at once. Queueing more than 100 videos at
   once asks first.
+- **A pasted channel is treated as a channel.** Subscribe follows it and
+  downloads its new uploads, instead of syncing it like a playlist, and its
+  videos are downloaded without making a playlist unless you want one.
 - **Liquid glass.** Settings → Appearance → Panels → Liquid glass turns the
   top bar, the phone tab bar, menus, toasts, selection bars, dialogs, the Ask
   panel, tooltips and the phone's gesture marks into glass with a lit rim. In
@@ -190,7 +193,8 @@ All notable changes to Horde are documented here. The format follows
   It is now listed and imported like a playlist, from any of its link forms, so
   a failed or cancelled video leaves the rest alone (#277). Channels with
   thousands of videos no longer run into a time limit, and queued videos have
-  their titles from the start.
+  their titles from the start. Their qualities are looked up a few at a time,
+  so that YouTube does not take the server for a robot.
 - **Clips of a minute or less from X and other sites download again.** Horde
   took them for YouTube Shorts and dropped them, with "Don't watch shorts",
   "Cancelled" or a database error depending on timing.

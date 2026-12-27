@@ -56,7 +56,9 @@ test("the Download page maps the default quality onto each link", async ({
   });
   await page.goto("/download");
   const quality = page.getByRole("button", { name: "Quality" });
-  const field = page.getByPlaceholder("Video or playlist URL (YouTube, etc.)");
+  const field = page.getByPlaceholder(
+    "Video, playlist or channel URL (YouTube, etc.)"
+  );
   // Before a link is read, the default itself is selected.
   await expect(quality).toContainText("1440p");
 

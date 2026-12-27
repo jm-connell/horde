@@ -78,6 +78,13 @@ function isChannelPage(host: string, path: string): boolean {
   return !rest[0] || CHANNEL_TAB.test(rest[0]);
 }
 
+/** A YouTube channel, by any of its addresses (not its current broadcast). */
+export function isYoutubeChannelLink(url: string): boolean {
+  if (!isYoutubePlaylistOnlyUrl(url)) return false;
+  const parsed = new URL(url.trim());
+  return isChannelPage(parsed.hostname.toLowerCase(), parsed.pathname);
+}
+
 /** Playlist or channel page with no watch video id — skip these inside a bulk list. */
 export function isYoutubePlaylistOnlyUrl(url: string): boolean {
   try {

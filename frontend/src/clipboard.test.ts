@@ -5,6 +5,7 @@ import {
   clipboardTextToUrl,
   execPasteInto,
   insecureClipboardHint,
+  isYoutubeChannelLink,
   isYoutubePlaylistOnlyUrl,
   parseDownloadUrlList,
   pasteTextFromButtonClick,
@@ -73,6 +74,14 @@ describe("isYoutubePlaylistOnlyUrl", () => {
 
   it.each(urlCases.others)("leaves %s alone", (url) => {
     expect(isYoutubePlaylistOnlyUrl(url)).toBe(false);
+  });
+});
+
+describe("isYoutubeChannelLink", () => {
+  it.each([...urlCases.collections, ...urlCases.others])("%s", (url) => {
+    expect(isYoutubeChannelLink(url)).toBe(
+      urlCases.collections.includes(url) && !url.includes("/playlist?")
+    );
   });
 });
 
