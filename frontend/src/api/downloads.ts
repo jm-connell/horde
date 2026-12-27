@@ -102,6 +102,11 @@ export const downloadsApi = {
     return request<DownloadJob>(`/api/downloads/${jobId}`);
   },
 
+  /** Take all waiting downloads off the queue (a member: their own). */
+  cancelWaiting(): Promise<{ cancelled: number }> {
+    return request("/api/downloads/cancel-waiting", { method: "POST" });
+  },
+
   /** Put a waiting download right after another one (null: first). */
   moveJob(jobId: number, afterId: number | null): Promise<DownloadJob> {
     return request<DownloadJob>(`/api/downloads/${jobId}/move`, {

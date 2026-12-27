@@ -4,8 +4,9 @@ from datetime import UTC, datetime, timedelta
 
 from sqlmodel import Session, select
 
-from app.models import DownloadJob, DownloadRequester, JobStatus, User
-from app.services.downloads.queue import DownloadQueue
+from app.models import DownloadJob, DownloadRequester, JobStatus, Playlist, User
+from app.services.downloads.progress import progress_store
+from app.services.downloads.queue import DownloadQueue, download_queue
 
 
 def _add_job(session: Session, **fields) -> DownloadJob:
@@ -197,3 +198,49 @@ def test_ask_tells_the_queue_in_the_order_it_runs(client, admin_user, init_db):
     with Session(init_db["engine"]) as session:
         text = help_data._downloads(session, AuthUser.of(admin_user)) or ""
     assert text.index("Clip 2") < text.index("Clip 0") < text.index("Clip 1")
+
+
+def test_cancelling_all_waiting_downloads(client, init_db, monkeypatch):
+    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
+    with Session(init_db["engine"]) as session:
+        running = _add_job(session, status=JobStatus.downloading).id
+        done = _add_job(session, status=JobStatus.completed).id
+        waiting = [_add_job(session).id for _ in range(3)]
+        starting = _add_job(session).id
+    monkeypatch.setattr(download_queue, "_running", {running, starting})
+
+    answer = client.post("/api/downloads/cancel-waiting")
+    assert (answer.status_code, answer.json()) == (200, {"cancelled": 3})
+    # Gone, not "cancelled": hundreds of those would push out the recent ones.
+    left = {j["id"] for j in client.get("/api/downloads").json()}
+    assert left == {running, done, starting}
+    # Other open pages are told once, not once per download.
+    told = [i for i, snap in progress_store.items() if snap["status"] == "skipped"]
+    assert told == waiting[:1]
+    assert client.post("/api/downloads/cancel-waiting").json() == {"cancelled": 0}
+
+
+def test_a_member_cancels_only_their_own_waiting_downloads(
+    member_client, member_user, admin_user, init_db, monkeypatch
+):
+    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
+    with Session(init_db["engine"]) as session:
+        mine = Playlist(name="Mine", owner_user_id=member_user.id)
+        theirs = Playlist(name="Theirs", owner_user_id=admin_user.id)
+        session.add_all([mine, theirs])
+        session.commit()
+        asked = _add_job(session).id
+        imported = _add_job(session, playlist_id=mine.id).id
+        others = {
+            _add_job(session, playlist_id=theirs.id).id,
+            _add_job(session, origin="channel_autodownload").id,
+            _add_job(session).id,
+        }
+        session.add(DownloadRequester(job_id=asked, user_id=member_user.id))
+        session.commit()
+    answer = member_client.post("/api/downloads/cancel-waiting")
+    assert answer.json() == {"cancelled": 2}
+    with Session(init_db["engine"]) as session:
+        left = set(session.exec(select(DownloadJob.id)).all())
+    assert left == others
+    assert not left & {asked, imported}

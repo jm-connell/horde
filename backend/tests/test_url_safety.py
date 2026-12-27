@@ -390,7 +390,6 @@ def test_ytdlp_entry_points_refuse_internal_urls(client, monkeypatch, url):
         raise AssertionError("yt-dlp was started for an unsafe URL")
 
     monkeypatch.setattr(ytdlp_extract, "extract_preview", must_not_run)
-    monkeypatch.setattr(ytdlp_extract, "extract_playlist", must_not_run)
     monkeypatch.setattr(ytdlp_extract, "extract_playlist_entries", must_not_run)
 
     assert client.get("/api/downloads/preview", params={"url": url}).status_code == 400

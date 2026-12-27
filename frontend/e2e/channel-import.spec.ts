@@ -15,7 +15,7 @@ async function stubChannel(page: Page, count: number, ready = async () => {}) {
         channel: "Northwind",
         channel_url: CHANNEL,
         thumbnail_url: null,
-        entry_count: count,
+        entry_count: null,
         available_presets: [],
         preset_sizes: {},
       },
@@ -117,22 +117,8 @@ test("a large channel asks before it queues every video", async ({ page }) => {
 test("subscribing to a large channel on Playlists asks first", async ({
   page,
 }) => {
-  const sent: Record<string, unknown>[] = [];
-  await page.route(/\/api\/playlists\/import$/, (route) => {
-    const body = route.request().postDataJSON();
-    sent.push(body);
-    if (body.confirm_above != null) {
-      return route.fulfill({
-        status: 409,
-        json: {
-          detail: "This would queue 1201 videos",
-          code: "large_import",
-          extra: { count: 1201 },
-        },
-      });
-    }
-    return route.fulfill({ status: 400, json: { detail: "Sent", code: "x" } });
-  });
+  await stubChannel(page, 1201);
+  const { imports } = await recordImports(page);
   await page.goto("/playlists");
   await page.getByPlaceholder("YouTube playlist URL").fill(CHANNEL);
   const subscribe = page.getByRole("button", { name: "Subscribe" });
@@ -140,16 +126,57 @@ test("subscribing to a large channel on Playlists asks first", async ({
   const dialog = page.getByRole("dialog", { name: "Download 1,201 videos?" });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(subscribe).toBeEnabled();
-  expect(sent).toHaveLength(1);
-  expect(sent[0]!.confirm_above).toBe(100);
+  expect(imports).toEqual([]);
 
   await subscribe.click();
   await dialog.getByRole("button", { name: "Download 1,201 videos" }).click();
+  await expect.poll(() => imports.length).toBe(1);
+  expect(imports[0]).toMatchObject({ url: CHANNEL, subscribe: true });
+});
+
+test("a list that takes long is asked for again until it is there", async ({
+  page,
+}) => {
+  await stubChannel(page, 3);
+  let asked = 0;
+  await page.route(/\/api\/playlists\/preview\?/, async (route) => {
+    asked += 1;
+    if (asked === 4) return route.fallback();
+    // The server answers after a while that it is still reading.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return route.fulfill({ json: { entries: [], reading: true } });
+  });
+  await page.goto("/download");
+  await page.getByPlaceholder(FIELD).fill(CHANNEL);
+  await expect(page.getByText(/can take a few minutes/)).toBeVisible();
+  // Not before it is known what would be queued.
   await expect(
-    page.getByText("Could not subscribe to playlist: Sent")
-  ).toBeVisible();
-  expect(sent).toHaveLength(3);
-  expect(sent[2]!.confirm_above).toBeUndefined();
+    page.getByRole("button", { name: "Download videos", exact: true })
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Download 3 videos" })
+  ).toBeEnabled();
+  expect(asked).toBe(4);
+});
+
+test("a list that cannot be read says why", async ({ page }) => {
+  await stubChannel(page, 3);
+  await page.route(/\/api\/playlists\/preview\?/, (route) =>
+    route.fulfill({
+      status: 400,
+      json: { detail: "Could not read playlist: gone", code: "bad_request" },
+    })
+  );
+  await page.goto("/download");
+  await page.getByPlaceholder(FIELD).fill(CHANNEL);
+  await expect(page.getByText("Could not read playlist: gone")).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Subscribe/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Subscribe", exact: true })
+  ).toBeDisabled();
 });
 
 test("a slow channel read does not replace the link pasted after it", async ({
@@ -441,4 +468,46 @@ test("a card of a short queue can be sent to the top", async ({ page }) => {
   const cards = page.getByRole("group", { name: /^(Running|Waiting)/ });
   await expect(cards.nth(1)).toHaveAccessibleName("Waiting 3");
   await expect(cards.nth(1)).toBeFocused();
+});
+
+test("all waiting downloads are cancelled at once, after asking", async ({
+  page,
+}) => {
+  const ids = await stubQueue(page, 1200);
+  let cancelled = 0;
+  await page.route(/\/api\/downloads\/cancel-waiting$/, (route) => {
+    cancelled = ids.length - 1;
+    ids.splice(1);
+    return route.fulfill({ json: { cancelled } });
+  });
+  await page.goto("/download");
+  const cancelAll = page.getByRole("button", { name: "Cancel all" });
+  await cancelAll.click();
+  const dialog = page.getByRole("dialog", {
+    name: "Cancel 1,200 waiting downloads?",
+  });
+  await dialog.getByRole("button", { name: "Keep them" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(cancelled).toBe(0);
+
+  await cancelAll.click();
+  await dialog.getByRole("button", { name: "Cancel all" }).click();
+  await expect(page.getByText("Cancelled 1,200 downloads")).toBeVisible();
+  await expect(cancelAll).toHaveCount(0);
+  await expect(page.getByText("Running now")).toBeVisible();
+});
+
+test("another page's Cancel all empties the list here too", async ({
+  page,
+}) => {
+  const ids = await stubQueue(page, 1200);
+  let frames: object[] = [];
+  await streamQueueEvents(page, () => frames);
+  await page.goto("/download");
+  const toggle = page.getByRole("button", { name: /^Up next/ });
+  await expect(toggle).toContainText("1,200");
+  ids.splice(1);
+  frames = [{ job_id: 5001, status: "skipped", reason: "queue_cancelled" }];
+  await expect(toggle).toHaveCount(0);
+  await expect(page.getByText("Running now")).toBeVisible();
 });

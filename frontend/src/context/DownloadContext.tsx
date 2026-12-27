@@ -73,6 +73,8 @@ interface DownloadContextValue {
     overrides: SubmitOverrides & { notes?: string }
   ) => Promise<void>;
   cancelJob: (jobId: number) => Promise<void>;
+  /** Take all waiting downloads off the queue (a member: their own). */
+  cancelWaiting: () => Promise<void>;
   /** Put a waiting download right after another one (null: first). */
   moveJob: (jobId: number, afterId: number | null) => Promise<void>;
   dismissJob: (jobId: number) => Promise<void>;
@@ -322,6 +324,12 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       const jobId = event.job_id;
       if (jobId == null) return;
 
+      if (event.reason === "queue_cancelled") {
+        refreshJobs();
+        syncQueue();
+        return;
+      }
+
       if (event.status === "skipped" && event.reason === "shorts") {
         if (!toastedSkipped.current.has(jobId)) {
           toastedSkipped.current.add(jobId);
@@ -402,6 +410,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       queryClient,
       refreshJob,
       refreshJobs,
+      syncQueue,
       showToast,
       maybeSaveDeviceFile,
       setJobs,
@@ -643,6 +652,22 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       showError(`Could not clear finished downloads: ${describeError(err)}`),
   });
 
+  const { mutateAsync: cancelWaitingAsync } = useMutation({
+    mutationFn: () => api.cancelWaiting(),
+    onSuccess: ({ cancelled }) =>
+      showToast(
+        cancelled === 0
+          ? "None of the waiting downloads are yours"
+          : `Cancelled ${cancelled.toLocaleString("en-US")} download${cancelled === 1 ? "" : "s"}`
+      ),
+    onError: (err) =>
+      showError(`Could not cancel the downloads: ${describeError(err)}`),
+    onSettled: () => {
+      refreshJobs();
+      syncQueue();
+    },
+  });
+
   const { mutateAsync: moveAsync } = useMutation({
     mutationFn: (v: { jobId: number; afterId: number | null }) =>
       api.moveJob(v.jobId, v.afterId),
@@ -716,6 +741,10 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     (jobId: number) => cancelAsync(jobId).then(noop, noop),
     [cancelAsync]
   );
+  const cancelWaiting = useCallback(
+    () => cancelWaitingAsync().then(noop, noop),
+    [cancelWaitingAsync]
+  );
   const moveJob = useCallback(
     (jobId: number, afterId: number | null) =>
       moveAsync({ jobId, afterId }).then(noop, noop),
@@ -776,6 +805,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       updateJobOverrides,
       cancelJob,
       moveJob,
+      cancelWaiting,
       dismissJob,
       dismissFinishedJobs,
       pauseQueue,
@@ -797,6 +827,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       updateJobOverrides,
       cancelJob,
       moveJob,
+      cancelWaiting,
       dismissJob,
       dismissFinishedJobs,
       pauseQueue,

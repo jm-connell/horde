@@ -410,11 +410,27 @@ def test_a_channel_link_lists_the_videos_of_every_tab(channel, monkeypatch):
 
     videos = [_url(1), _url(2), _url(3)]
     listed = ytdlp_extract.extract_playlist_entries(CHANNEL)
+    assert listed["title"] == "Chan"
     assert [e["url"] for e in listed["entries"]] == videos
-    assert ytdlp_extract.extract_playlist(CHANNEL) == ("Chan", videos)
 
-    monkeypatch.setattr(ytdlp_extract, "extract_info_gated", channel.fetch)
-    assert ytdlp_extract.extract_preview(CHANNEL)["entry_count"] == 3
+
+def test_the_first_look_at_a_channel_does_not_read_its_videos(monkeypatch):
+    from app.services import ytdlp_extract
+
+    asked: list[dict] = []
+
+    def extract(_url, opts, **_kw):
+        asked.append(opts)
+        return {"_type": "playlist", "title": "Chan", "entries": []}
+
+    monkeypatch.setattr(ytdlp_extract, "extract_info_gated", extract)
+    preview = ytdlp_extract.extract_preview(CHANNEL)
+    assert preview["is_playlist"] is True
+    assert preview["entry_count"] is None  # not known yet, rather than 0
+    assert asked[0]["playlist_items"] == "0"
+    # Other sites' links say what they are only once they are read.
+    ytdlp_extract.extract_preview("https://vimeo.com/123")
+    assert "playlist_items" not in asked[1]
 
 
 def test_a_list_of_playlists_has_no_videos_to_import(client, channel):
@@ -476,25 +492,113 @@ def test_importing_a_channel_gives_every_video_its_own_job(
     assert _order(init_db, created.json()["id"]) == [video_id]
 
 
-def test_a_large_import_can_ask_first(
+def _titles(init_db) -> dict[str, str | None]:
+    with Session(init_db["engine"]) as s:
+        return {j.url: j.title for j in s.exec(select(DownloadJob)).all()}
+
+
+def test_queued_videos_have_the_titles_of_the_list(
     client, init_db, channel, queued_only, import_inline
 ):
-    body = {"url": CHANNEL, "subscribe": True, "confirm_above": 2}
-    asked = client.post("/api/playlists/import", json=body)
-    assert asked.status_code == 409
-    assert asked.json()["code"] == "large_import"
-    assert asked.json()["extra"] == {"count": 3}
-    assert client.get("/api/playlists").json() == []
+    # Looked up one by one, thousands of rows stay nameless for an hour.
+    listed = client.get("/api/playlists/preview", params={"url": CHANNEL}).json()
+    assert listed["reading"] is False
+    urls = [e["url"] for e in listed["entries"]]
 
-    # At the limit, or without one, nothing is asked.
-    assert (
-        client.post(
-            "/api/playlists/import", json={**body, "confirm_above": 3}
-        ).status_code
-        == 200
-    )
+    client.post("/api/downloads/bulk", json={"urls": urls[:1]})
+    client.post("/api/playlists/import", json={"url": CHANNEL, "entries": urls[1:2]})
+    client.post("/api/playlists/import", json={"url": CHANNEL, "subscribe": True})
+    assert _titles(init_db) == {_url(n): f"Video {n}" for n in (1, 2, 3)}
+
+
+def test_a_subscription_sync_queues_videos_with_their_titles(
+    init_db, playlist, channel, queued_only
+):
+    from app.services import playlist_sync
+
     with Session(init_db["engine"]) as s:
-        assert len(s.exec(select(DownloadJob)).all()) == 3
+        pl = s.get(Playlist, playlist)
+        pl.subscribed = True
+        pl.source_url = CHANNEL
+        s.add(pl)
+        s.commit()
+    playlist_sync.sync_subscribed_playlist(playlist)
+    assert _titles(init_db)[_url(3)] == "Video 3"
+
+
+def test_a_long_list_is_read_once_in_the_background(client, app, monkeypatch):
+    import threading
+
+    from app.services import ytdlp_extract
+
+    reads: list[str] = []
+    ready = threading.Event()
+
+    def slow(url):
+        reads.append(url)
+        assert ready.wait(30)
+        return {"title": "Chan", "entries": [{"url": _url(1), "title": "One"}]}
+
+    monkeypatch.setattr(ytdlp_extract, "extract_playlist_entries", slow)
+    monkeypatch.setattr("app.api.playlists.LISTING_WAIT_SEC", 0.05)
+
+    def preview():
+        return client.get("/api/playlists/preview", params={"url": CHANNEL})
+
+    for _ in range(2):  # asked again while it is being read
+        waiting = preview()
+        assert waiting.status_code == 200
+        assert waiting.json()["reading"] is True
+    ready.set()
+    monkeypatch.setattr("app.api.playlists.LISTING_WAIT_SEC", 30)
+    assert [e["title"] for e in preview().json()["entries"]] == ["One"]
+    assert preview().json()["reading"] is False
+    assert reads == [CHANNEL]
+
+
+def test_a_list_that_cannot_be_read_says_so_and_is_tried_again(client, monkeypatch):
+    from app.services import ytdlp_extract
+
+    answers = [RuntimeError("no such channel"), {"title": "Chan", "entries": []}]
+
+    def flaky(_url):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(ytdlp_extract, "extract_playlist_entries", flaky)
+    failed = client.get("/api/playlists/preview", params={"url": CHANNEL})
+    assert failed.status_code == 400
+    assert "no such channel" in failed.json()["detail"]
+    again = client.get("/api/playlists/preview", params={"url": CHANNEL})
+    assert again.status_code == 200
+
+
+def test_cancelling_the_queue_stops_an_import_that_is_filling_it(
+    client, init_db, playlist, queued_only, monkeypatch
+):
+    real = jobs.library_video_for_url
+
+    def cancel_at_the_third(session, url):
+        if url == _url(3):
+            jobs.job_mutate_lock.release()
+            try:
+                assert client.post("/api/downloads/cancel-waiting").json() == {
+                    "cancelled": 2
+                }
+            finally:
+                jobs.job_mutate_lock.acquire()
+        return real(session, url)
+
+    monkeypatch.setattr(jobs, "library_video_for_url", cancel_at_the_third)
+    run_playlist_entries(playlist, [_url(n) for n in range(1, 6)], "best")
+    # The third was past the check when the queue was cancelled; no more follow.
+    assert list(_titles(init_db)) == [_url(3)]
+    # The next import is a new one.
+    monkeypatch.setattr(jobs, "library_video_for_url", real)
+    run_playlist_entries(playlist, [_url(8)], "best")
+    assert _url(8) in _titles(init_db)
 
 
 def test_queueing_a_link_does_not_read_every_waiting_job(init_db, monkeypatch):

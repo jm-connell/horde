@@ -147,6 +147,8 @@ Running downloads always show as cards. When more than 10 others are waiting, th
 
 To change what comes next, press **Download next** (the arrow to the top) on a waiting row or card, or drag a row of **Up next** by its handle. Dragging needs a mouse; on a phone use the button. The order is one queue for everybody and survives a restart. New downloads join at the end.
 
+**Cancel all**, on the **Up next** line, takes every waiting download off the queue after asking, and stops an import that is still adding some. What is downloading carries on. An administrator empties the whole queue; anybody else removes the ones they queued and those of their own playlists. A subscribed playlist or an automatic download queues its missing videos again at the next check, so turn that off first if you do not want them.
+
 Cancel shows **Cancelled**, not a failed download. Quality-restart cancels stay silent.
 
 ### Pause / resume
@@ -219,7 +221,7 @@ Paste a **playlist** or **channel** URL on the Download page:
 
 Every video becomes its own download, so one that fails (age-restricted, say) or is cancelled does not stop the others. Above 100 videos Horde asks before it queues them.
 
-A channel link (`youtube.com/@name`) lists the videos of its Videos and Live tabs; a link to one tab (`/@name/videos`) lists that tab only. Shorts are left out. `/@name/live` is not the channel but the video it is broadcasting now, and downloads as one video. Reading a link stops after 60 seconds, which a channel with several thousand videos can exceed.
+A channel link (`youtube.com/@name`) lists the videos of its Videos and Live tabs; a link to one tab (`/@name/videos`) lists that tab only. Shorts are left out. `/@name/live` is not the channel but the video it is broadcasting now, and downloads as one video. Listing a channel with thousands of videos can take a few minutes; the page waits for it, and the queued videos have their titles from that list.
 
 Import and subscribe skip YouTube ids already in the library (attach only). Manage lists later under [Playlists](playlists.md). You can also subscribe from `/playlists` with a URL field.
 

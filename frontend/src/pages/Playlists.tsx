@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../hooks/useSettings";
 import { useSearchParams } from "react-router-dom";
-import { ApiError, api } from "../api";
+import { api } from "../api";
 import { useConfirm } from "../context/ConfirmContext";
 import { LARGE_IMPORT, largeImportConfirm } from "../largeImport";
 import { describeError } from "../apiErrors";
@@ -92,19 +92,14 @@ export default function Playlists() {
 
   const subscribeMutation = useMutation({
     mutationFn: async (v: { url: string; preset: string }) => {
-      const options = { subscribe: true, visibility };
-      try {
-        return await api.importPlaylist(v.url, v.preset, {
-          ...options,
-          confirmAbove: LARGE_IMPORT,
-        });
-      } catch (err) {
-        if (!(err instanceof ApiError) || err.code !== "large_import")
-          throw err;
-        const count = Number(err.extra?.count);
-        if (!(await confirm(largeImportConfirm(count)))) return null;
-        return api.importPlaylist(v.url, v.preset, options);
+      const count = (await api.previewPlaylist(v.url)).entries.length;
+      if (count > LARGE_IMPORT && !(await confirm(largeImportConfirm(count)))) {
+        return null;
       }
+      return api.importPlaylist(v.url, v.preset, {
+        subscribe: true,
+        visibility,
+      });
     },
     onSuccess: (created) => {
       if (!created) return; // Decided against a large one: keep the link.

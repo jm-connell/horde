@@ -7024,6 +7024,19 @@
         "title": "DownloadTokenRequest",
         "type": "object"
       },
+      "DownloadsCancelled": {
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cancelled"
+        ],
+        "title": "DownloadsCancelled",
+        "type": "object"
+      },
       "DuplicateGroupPage": {
         "properties": {
           "items": {
@@ -11377,24 +11390,12 @@
       },
       "PlaylistImport": {
         "properties": {
-          "confirm_above": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confirm Above"
-          },
           "entries": {
             "default": [],
             "items": {
               "type": "string"
             },
-            "maxItems": 5000,
+            "maxItems": 20000,
             "title": "Entries",
             "type": "array"
           },
@@ -11528,6 +11529,11 @@
             },
             "title": "Entries",
             "type": "array"
+          },
+          "reading": {
+            "default": false,
+            "title": "Reading",
+            "type": "boolean"
           },
           "title": {
             "anyOf": [
@@ -24783,6 +24789,48 @@
         ]
       }
     },
+    "/api/downloads/cancel-waiting": {
+      "post": {
+        "description": "Empty the queue (an administrator), or take one's own downloads off it.",
+        "operationId": "cancel_waiting_jobs_api_downloads_cancel_waiting_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadsCancelled"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Cancel Waiting Jobs",
+        "tags": [
+          "downloads"
+        ]
+      }
+    },
     "/api/downloads/clips": {
       "post": {
         "description": "Queue a clip: part of a YouTube video saved as its own library video.",
@@ -28226,6 +28274,7 @@
     },
     "/api/playlists/preview": {
       "get": {
+        "description": "The videos of a playlist or channel; ``reading`` while that takes longer.",
         "operationId": "preview_playlist_api_playlists_preview_get",
         "parameters": [
           {

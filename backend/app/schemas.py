@@ -21,6 +21,8 @@ from .services.discovery.tuning import Tuning
 MAX_BULK_ITEMS = 1000
 #: Playlist-sized lists (entries, ordering) can legitimately be much longer.
 MAX_PLAYLIST_ITEMS = 5000
+#: Videos of one YouTube playlist or channel; YouTube lists no more than this.
+MAX_IMPORT_ITEMS = 20_000
 
 
 def _http_url(value: str | None) -> str | None:
@@ -462,6 +464,10 @@ class DownloadJobUpdate(BaseModel):
 
 class DownloadQualityUpdate(BaseModel):
     quality_preset: str
+
+
+class DownloadsCancelled(BaseModel):
+    cancelled: int
 
 
 class DownloadMove(BaseModel):
@@ -951,11 +957,8 @@ class PlaylistImport(BaseModel):
     url: str
     quality_preset: str = "best"
     name: str | None = None
-    entries: list[str] = Field(default=[], max_length=MAX_PLAYLIST_ITEMS)
+    entries: list[str] = Field(default=[], max_length=MAX_IMPORT_ITEMS)
     subscribe: bool = False
-    #: Refuse with 409 ``large_import`` (``extra.count``) when there are more
-    #: videos than this, so the client can ask first. Omitted: never ask.
-    confirm_above: int | None = Field(default=None, ge=0)
     #: Omitted: public for holders of manage_playlists, private for everyone else.
     visibility: PlaylistVisibility | None = None
 
@@ -974,6 +977,8 @@ class PlaylistPreview(BaseModel):
     title: str | None = None
     channel: str | None = None
     entries: list[PlaylistPreviewEntry] = []
+    #: The list is still being read: ask again for the same URL.
+    reading: bool = False
 
 
 class PlaylistSizeEstimateRequest(BaseModel):

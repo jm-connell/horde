@@ -2,6 +2,7 @@
 
 import logging
 import threading
+from collections.abc import Mapping
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
@@ -41,14 +42,16 @@ def enqueue_playlist_entry(
     entry_url: str,
     quality_preset: str,
     origin: str = JobOrigin.manual.value,
+    title: str | None = None,
+    stop: threading.Event | None = None,
 ) -> tuple[str, int | None]:
     """Resolve one playlist entry without waiting for any download.
 
     Returns ``("library", video_id)`` when the video is already in the library,
     ``("job", job_id)`` when a download job carries ``playlist_id`` (a new one, or
     an active one for the same video) so it attaches itself on completion, and
-    ``("skip", None)`` for Shorts, unparseable URLs and links to a whole playlist
-    or channel.
+    ``("skip", None)`` for Shorts, unparseable URLs, links to a whole playlist or
+    channel, and everything once ``stop`` is set.
     """
     if is_playlist_only_url(entry_url):
         return "skip", None
@@ -60,6 +63,8 @@ def enqueue_playlist_entry(
     thumb = youtube_thumbnail_url(yt_id) if yt_id else None
     created_job_id: int | None = None
     with jobs.job_mutate_lock, Session(get_engine()) as session:
+        if stop is not None and stop.is_set():
+            return "skip", None
         existing = jobs.library_video_for_url(session, cleaned)
         if existing is not None and existing.id is not None:
             return "library", existing.id
@@ -85,6 +90,7 @@ def enqueue_playlist_entry(
             url=cleaned,
             quality_preset=quality_preset or "best",
             status=JobStatus.queued,
+            title=title,
             thumbnail_url=thumb,
             video_codec=default_download_video_codec(),
             destination=DownloadDestination.library.value,
@@ -116,6 +122,7 @@ def run_playlist_entries(
     playlist_id: int,
     entries: list[str],
     quality_preset: str,
+    titles: Mapping[str, str | None] | None = None,
     *,
     activity_handle: Any = None,
     origin: str = JobOrigin.manual.value,
@@ -127,7 +134,9 @@ def run_playlist_entries(
     (so it honours concurrency and pause, and survives a restart) and is
     attached by ``attach_download_to_playlist`` when it completes; see
     ``attach_slot`` for how playlist order is kept. Items on the playlist that
-    are not on the remote list stay after the remote entries.
+    are not on the remote list stay after the remote entries. ``titles`` (by entry
+    URL) name the jobs before their metadata is looked up. Cancelling all waiting
+    downloads ends the run.
     """
     total = len(entries)
     with Session(get_engine()) as session:
@@ -136,21 +145,33 @@ def run_playlist_entries(
             return
     placed: set[int] = set()
     job_ids: list[int] = []
-    for index, entry_url in enumerate(entries):
-        kind, ref = enqueue_playlist_entry(
-            playlist_id, entry_url, quality_preset, origin
-        )
-        if kind == "job" and ref is not None:
-            job_ids.append(ref)
-        if kind == "library" and ref is not None and ref not in placed:
-            placed.add(ref)
-            with playlist_attach_lock, Session(get_engine()) as session:
-                upsert_playlist_item(session, playlist_id, ref, index)
-        if activity_handle is not None:
-            activity_handle.update(
-                done=index + 1,
-                detail=f"{index + 1}/{total} queued",
+    stop = download_queue.begin_import(playlist_id)
+    try:
+        for index, entry_url in enumerate(entries):
+            kind, ref = enqueue_playlist_entry(
+                playlist_id,
+                entry_url,
+                quality_preset,
+                origin,
+                title=(titles or {}).get(entry_url),
+                stop=stop,
             )
+            if stop.is_set():
+                logger.info("import into playlist %s was cancelled", playlist_id)
+                break
+            if kind == "job" and ref is not None:
+                job_ids.append(ref)
+            if kind == "library" and ref is not None and ref not in placed:
+                placed.add(ref)
+                with playlist_attach_lock, Session(get_engine()) as session:
+                    upsert_playlist_item(session, playlist_id, ref, index)
+            if activity_handle is not None:
+                activity_handle.update(
+                    done=index + 1,
+                    detail=f"{index + 1}/{total} queued",
+                )
+    finally:
+        download_queue.end_import(playlist_id, stop)
     if job_ids:
         # Jobs that already finished attached themselves in playlist order.
         with Session(get_engine()) as session:
@@ -168,7 +189,10 @@ def run_playlist_entries(
 
 
 def run_playlist_import(
-    playlist_id: int, entries: list[str], quality_preset: str
+    playlist_id: int,
+    entries: list[str],
+    quality_preset: str,
+    titles: Mapping[str, str | None] | None = None,
 ) -> None:
     total = len(entries)
     with activity.track(
@@ -181,16 +205,19 @@ def run_playlist_import(
         done=0,
     ) as handle:
         run_playlist_entries(
-            playlist_id, entries, quality_preset, activity_handle=handle
+            playlist_id, entries, quality_preset, titles, activity_handle=handle
         )
 
 
 def start_playlist_import(
-    playlist_id: int, entries: list[str], quality_preset: str
+    playlist_id: int,
+    entries: list[str],
+    quality_preset: str,
+    titles: Mapping[str, str | None] | None = None,
 ) -> None:
     thread = threading.Thread(
         target=run_playlist_import,
-        args=(playlist_id, entries, quality_preset),
+        args=(playlist_id, entries, quality_preset, titles),
         daemon=True,
     )
     thread.start()

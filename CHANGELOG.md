@@ -12,7 +12,8 @@ All notable changes to Horde are documented here. The format follows
 - **A long download queue folds up.** Running downloads stay as cards; more
   than 10 waiting ones become one "Up next" line that opens into a scrolling
   list. Waiting downloads can be dragged into another order or sent to the top
-  (Download next). Queueing more than 100 videos at once asks first.
+  (Download next), or all cancelled at once. Queueing more than 100 videos at
+  once asks first.
 - **Liquid glass.** Settings → Appearance → Panels → Liquid glass turns the
   top bar, the phone tab bar, menus, toasts, selection bars, dialogs, the Ask
   panel, tooltips and the phone's gesture marks into glass with a lit rim. In
@@ -173,7 +174,9 @@ All notable changes to Horde are documented here. The format follows
 - **Downloading a whole channel queues each video on its own.** A channel link
   became one endless download that stopped at the first video it could not get.
   It is now listed and imported like a playlist, from any of its link forms, so
-  a failed or cancelled video leaves the rest alone (#277).
+  a failed or cancelled video leaves the rest alone (#277). Channels with
+  thousands of videos no longer run into a time limit, and queued videos have
+  their titles from the start.
 - **Long videos saved for offline play on an iPhone.** A saved video of a few
   hundred megabytes or more loaded forever in Safari and the installed app,
   because the whole file was read into memory before any of it played. It is
