@@ -284,19 +284,8 @@ def _boot_e2e(app_: FastAPI, ctx: AppContext) -> None:
 
 
 def _seed_follows() -> None:
-    from sqlmodel import Session
-
-    from .context import get_engine
     from .services import follows
 
-    try:
-        with Session(get_engine()) as session:
-            merged = follows.reconcile_duplicate_follows(session)
-    except Exception:
-        logger.warning("could not merge duplicate followed channels", exc_info=True)
-        merged = 0
-    if merged:
-        logger.info("merged %s duplicate followed channel rows", merged)
     try:
         added = follows.seed_administrators()
     except Exception:

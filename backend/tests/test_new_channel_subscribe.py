@@ -107,30 +107,6 @@ def test_ask_prompts_the_requester_until_they_answer(
     assert _prompt(client, job_id) is None
 
 
-def test_ask_does_not_prompt_for_a_channel_followed_in_the_other_url_form(
-    client, session, admin_user, add_video
-):
-    _setting("ask")
-    # Already followed by its /channel/UC… URL; the download names the @handle.
-    follows.follow(
-        session, admin_user.id, "https://www.youtube.com/channel/UCdlchan000", "Dl Chan"
-    )
-    video = add_video(channel="Dl Chan", channel_url=CHANNEL)
-    job = DownloadJob(
-        url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        status=JobStatus.completed,
-        video_id=video.id,
-    )
-    session.add(job)
-    session.commit()
-    session.refresh(job)
-    assert job.id is not None
-    follows.record_requester(session, job.id, admin_user.id)
-    session.commit()
-
-    assert _prompt(client, job.id) is None
-
-
 def test_never_neither_subscribes_nor_prompts(
     client, session, admin_user, add_video, init_db
 ):

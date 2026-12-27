@@ -7,9 +7,9 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { appSettingsQuery } from "./app";
 import {
+  followOf,
   isYoutubeChannelUrl,
   normalizeChannelUrl,
-  sameChannelUrl,
 } from "../utils/followUrl";
 import type {
   ChannelFeedEntry,
@@ -98,10 +98,7 @@ export function useChannelFollow(
   const hideLive = useHideLiveMutation();
   const normalized = channelUrl ? normalizeChannelUrl(channelUrl) : null;
   const row = normalized
-    ? (follows.find((f) => f.channel_url === normalized) ??
-      follows.find((f) =>
-        sameChannelUrl(f.channel_url, f.channel_name, normalized, channelName)
-      ))
+    ? followOf(follows, normalized, channelName)
     : undefined;
   const rowUrl = row?.channel_url ?? normalized;
   const followed = !!row;

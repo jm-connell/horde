@@ -309,11 +309,9 @@ def list_subscriptions(
 ) -> SubscriptionList:
     """Followed channels and every channel with automatic downloads or a cleanup
     rule, in one list (one page; ``next_cursor`` is always null)."""
-    items = subscriptions.list_for(session, user.id)
-    if user.allowed is not None:
-        allowed = user.allowed
-        items = [i for i in items if allowed.allows(i.channel_url, i.channel_name)]
-    return SubscriptionList(items=items)
+    return SubscriptionList(
+        items=subscriptions.list_for(session, user.id, user.allowed)
+    )
 
 
 @router.get("/channels/autodownload", response_model=ChannelAutodownloadRead)

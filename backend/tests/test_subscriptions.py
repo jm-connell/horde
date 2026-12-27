@@ -2,17 +2,11 @@
 
 from datetime import UTC, datetime
 
+import pytest
 from sqlmodel import Session
 
-from app.models import (
-    ChannelAutodownload,
-    ChannelCatalog,
-    ChannelFollow,
-    ChannelRetention,
-)
+from app.models import ChannelAutodownload, ChannelCatalog, ChannelRetention
 from app.services import follows
-
-CHANNEL_ID = "https://www.youtube.com/channel/UCVeritasium0000000000"
 
 
 def test_lists_follows_autodownloads_and_rules_by_channel(
@@ -98,97 +92,67 @@ def test_autodownload_shows_up_for_someone_who_does_not_follow(member_client, in
     ]
 
 
+# One channel by its two URL forms (issue #280).
+HANDLE_URL = "https://youtube.com/@veritasium"
+ID_URL = "https://youtube.com/channel/UCVeritasium0000000000"
+
+
+def _follow_and_download(engine, user_id: int, *policy_urls: str) -> None:
+    with Session(engine) as s:
+        follows.follow(s, user_id, HANDLE_URL, "Veritasium")
+        for url in policy_urls:
+            s.add(
+                ChannelAutodownload(
+                    channel_url=url,
+                    channel_name="Veritasium",
+                    enabled=True,
+                    quality_preset="720p",
+                )
+            )
+        s.commit()
+
+
 def test_handle_and_channel_id_forms_are_one_subscription(
     client, init_db, admin_user, add_video
 ):
-    add_video(channel="Veritasium", channel_url=CHANNEL_ID, title="One")
+    # Another site's channel with the same handle has nothing to do with it.
+    add_video(channel="Not Tube", channel_url="https://www.tiktok.com/@veritasium")
+    add_video(channel="Veritasium", channel_url=ID_URL)
+    _follow_and_download(init_db["engine"], admin_user.id, ID_URL)
     with Session(init_db["engine"]) as s:
-        follows.follow(
-            s, admin_user.id, "https://www.youtube.com/@veritasium", "Veritasium"
-        )
-        s.add(
-            ChannelAutodownload(
-                channel_url=CHANNEL_ID,
-                channel_name="Veritasium",
-                enabled=True,
-                quality_preset="720p",
-            )
-        )
         s.add(ChannelRetention(channel="Veritasium", enabled=True, keep_latest=5))
         s.add(
             ChannelCatalog(
-                channel_url=CHANNEL_ID,
+                channel_url=ID_URL,
                 channel_name="Veritasium",
                 finished_at=datetime(2026, 1, 3, tzinfo=UTC),
             )
         )
-        # A second catalog in the other URL form, checked later: the newest wins.
-        s.add(
-            ChannelCatalog(
-                channel_url="https://www.youtube.com/@veritasium",
-                channel_name="Veritasium",
-                finished_at=datetime(2026, 1, 4, tzinfo=UTC),
-            )
-        )
         s.commit()
 
-    items = client.get("/api/channels/subscriptions").json()["items"]
-
-    assert len(items) == 1
-    item = items[0]
-    assert item["channel_url"] == "https://youtube.com/@veritasium"
-    assert item["channel_name"] == "Veritasium"
-    assert item["following"] is True
-    assert item["autodownload"] is True
-    assert item["quality_preset"] == "720p"
+    [item] = client.get("/api/channels/subscriptions").json()["items"]
+    assert (item["channel_name"], item["following"]) == ("Veritasium", True)
+    assert (item["autodownload"], item["quality_preset"]) == (True, "720p")
     assert item["retention"]["keep_latest"] == 5
-    assert item["checked_at"].startswith("2026-01-04")
+    assert item["checked_at"].startswith("2026-01-03")
     assert item["video_count"] == 1
 
 
-def test_ambiguous_library_name_does_not_lend_its_counts(
-    client, init_db, admin_user, add_video
+@pytest.mark.parametrize("policy_urls", [(ID_URL,), (ID_URL, HANDLE_URL)])
+def test_automatic_downloads_can_be_turned_off_from_their_card(
+    client, init_db, admin_user, policy_urls
 ):
-    # Two library channels whose names differ only in case.
-    add_video(
-        channel="Alpha", channel_url="https://www.youtube.com/@alpha", title="One"
-    )
-    add_video(
-        channel="alpha", channel_url="https://www.youtube.com/@alpha_lower", title="Two"
-    )
-    with Session(init_db["engine"]) as s:
-        follows.follow(s, admin_user.id, "https://www.youtube.com/@unrelated", "ALPHA")
-        s.commit()
+    """A card's settings read and save the entry its "Auto" chip stands for."""
+    _follow_and_download(init_db["engine"], admin_user.id, *policy_urls)
 
-    items = client.get("/api/channels/subscriptions").json()["items"]
+    def cards():
+        return client.get("/api/channels/subscriptions").json()["items"]
 
-    assert len(items) == 1
-    assert items[0]["channel_name"] == "ALPHA"
-    assert items[0]["video_count"] == 0
+    for card in [c for c in cards() if c["autodownload"]]:
+        channel = {"url": card["channel_url"], "channel": card["channel_name"]}
+        shown = client.get("/api/channels/autodownload", params=channel).json()
+        assert shown["enabled"] is True
+        client.put("/api/channels/autodownload", json={**channel, "enabled": False})
 
-
-def test_duplicate_alias_follow_rows_show_as_one_subscription(
-    client, init_db, admin_user
-):
-    with Session(init_db["engine"]) as s:
-        s.add(
-            ChannelFollow(
-                user_id=admin_user.id,
-                channel_url="https://youtube.com/@omni",
-                channel_name="Omni",
-            )
-        )
-        s.add(
-            ChannelFollow(
-                user_id=admin_user.id,
-                channel_url="https://youtube.com/channel/UComni",
-                channel_name="Omni",
-            )
-        )
-        s.commit()
-
-    items = client.get("/api/channels/subscriptions").json()["items"]
-    assert len(items) == 1
-    assert items[0]["following"] is True
-    follows_list = client.get("/api/follows").json()["items"]
-    assert len(follows_list) == 1
+    [card] = cards()
+    assert (card["following"], card["autodownload"]) == (True, False)

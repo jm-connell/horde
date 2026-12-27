@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from sqlmodel import Session, select
 
+from app.main import _seed_follows
 from app.models import ChannelFollow, DownloadRequester, JobStatus
 from app.services import follows
 from app.services.url_safety import UrlFetchError
@@ -459,62 +460,36 @@ def test_preview_refuses_other_sites_without_fetching(client, monkeypatch):
     assert resp.json()["code"] == "not_followable"
 
 
-# --- one channel, two URL forms (@handle and /channel/UC…) -------------------
+# --- one channel, two URL forms (@handle and /channel/UC…), issue #280 -------
 
-CHANNEL_ID_URL = "https://www.youtube.com/channel/UCTomJerry0000000000000"
-
-
-def test_follow_by_handle_then_channel_id_keeps_one_row(client, fetched, init_db):
-    first = client.put("/api/follows", json={"channel_url": "@tomjerry"})
-    handle_url = first.json()["channel_url"]
-    assert handle_url == "https://youtube.com/@tomjerry"
-
-    second = client.put(
-        "/api/follows",
-        json={"channel_url": CHANNEL_ID_URL, "channel_name": "Tom & Jerry"},
-    )
-    assert second.status_code == 200
-    assert second.json()["channel_url"] == handle_url
-    assert [i["channel_url"] for i in client.get("/api/follows").json()["items"]] == [
-        handle_url
-    ]
-    assert len(_rows(init_db["engine"])) == 1
+ID_URL = "https://www.youtube.com/channel/UCTomJerry0000000000000"
 
 
-def test_follow_reuses_a_tombstone_in_the_other_url_form(client, fetched, init_db):
+def _listed(client) -> list[str]:
+    return [i["channel_url"] for i in client.get("/api/follows").json()["items"]]
+
+
+def test_a_channel_followed_by_handle_and_by_id_is_one_subscription(client, fetched):
     client.put("/api/follows", json={"channel_url": "@tomjerry"})
-    client.delete(
-        "/api/follows", params={"channel_url": "https://youtube.com/@tomjerry"}
+    client.put(
+        "/api/follows", json={"channel_url": ID_URL, "channel_name": "Tom & Jerry"}
     )
-    resp = client.put(
-        "/api/follows",
-        json={"channel_url": CHANNEL_ID_URL, "channel_name": "Tom & Jerry"},
-    )
-    assert resp.status_code == 200
-    assert resp.json()["channel_url"] == "https://youtube.com/@tomjerry"
-    assert resp.json()["source"] == "manual"
-    assert [i["channel_url"] for i in client.get("/api/follows").json()["items"]] == [
-        "https://youtube.com/@tomjerry"
-    ]
-    assert len(_rows(init_db["engine"])) == 1
+    assert len(_listed(client)) == 1
+
+    # Unsubscribing takes both away, whichever URL it names.
+    client.delete("/api/follows", params={"channel_url": "youtube.com/@tomjerry"})
+    assert _listed(client) == []
 
 
-def test_unfollow_by_channel_id_removes_the_handle_follow(
-    client, fetched, add_video, init_db
-):
-    # The channel-id URL is known to the library, as a channel page's would be.
-    add_video(channel="Tom & Jerry", channel_url=CHANNEL_ID_URL)
+def test_unfollow_by_channel_id_removes_the_handle_follow(client, fetched, add_video):
+    # The library knows the channel by its id, as a channel page would.
+    add_video(channel="Tom & Jerry", channel_url=ID_URL)
     client.put("/api/follows", json={"channel_url": "@tomjerry"})
-    resp = client.delete("/api/follows", params={"channel_url": CHANNEL_ID_URL})
-    assert resp.status_code == 200
-    assert resp.json()["following"] is False
-    assert client.get("/api/follows").json()["items"] == []
-    [row] = _rows(init_db["engine"])
-    assert row.channel_url == "https://youtube.com/@tomjerry"
-    assert row.followed is False
+    client.delete("/api/follows", params={"channel_url": ID_URL})
+    assert _listed(client) == []
 
 
-def test_follow_from_download_does_not_duplicate_an_alias_follow(
+def test_a_download_does_not_follow_a_channel_again_by_its_other_url(
     session, admin_user, add_video, init_db
 ):
     follows.follow(session, admin_user.id, "https://www.youtube.com/@dlchan", "Dl Chan")
@@ -522,164 +497,29 @@ def test_follow_from_download_does_not_duplicate_an_alias_follow(
         channel="Dl Chan", channel_url="https://www.youtube.com/channel/UCdlchan"
     )
     job = _job(session)
-    assert job.id is not None and video.id is not None
+    assert job.id is not None
     follows.record_requester(session, job.id, admin_user.id)
     session.commit()
     follows.follow_from_download(job.id, video.id)
     [row] = _rows(init_db["engine"], user_id=admin_user.id)
     assert row.channel_url == "https://youtube.com/@dlchan"
-    assert row.followed is True
 
 
-def _insert_follow(
-    engine,
-    user_id: int,
-    url: str,
-    name: str | None,
-    *,
-    followed: bool = True,
-    hide_live: bool = False,
-) -> None:
-    with Session(engine) as s:
-        s.add(
-            ChannelFollow(
-                user_id=user_id,
-                channel_url=url,
-                channel_name=name,
-                followed=followed,
-                hide_live=hide_live,
-            )
-        )
-        s.commit()
-
-
-def test_reconcile_duplicate_follows_merges_alias_rows(
-    session, admin_user, member_user, init_db
-):
-    engine = init_db["engine"]
-    _insert_follow(
-        engine, admin_user.id, "https://youtube.com/@omni", "Omni", hide_live=True
-    )
-    _insert_follow(
-        engine,
-        admin_user.id,
-        "https://youtube.com/channel/UComni",
-        "Omni",
-        followed=False,
-    )
-    # Another handle with the same name is a different channel.
-    _insert_follow(engine, admin_user.id, "https://youtube.com/@other", "Omni")
-    # Another user's row is theirs alone.
-    _insert_follow(engine, member_user.id, "https://youtube.com/channel/UComni", "Omni")
-
-    assert follows.reconcile_duplicate_follows(session) == 1
-
-    remaining = _rows(engine, user_id=admin_user.id)
-    assert sorted(r.channel_url for r in remaining) == [
-        "https://youtube.com/@omni",
-        "https://youtube.com/@other",
+def test_channels_that_only_share_a_name_stay_separate(client, fetched, init_db):
+    """A name alone never removes a subscription or stands in for another one."""
+    urls = [
+        "https://youtube.com/@same",
+        "https://youtube.com/channel/UCone",
+        "https://youtube.com/channel/UCtwo",
     ]
-    keeper = next(r for r in remaining if r.channel_url == "https://youtube.com/@omni")
-    assert keeper.followed is True
-    assert keeper.hide_live is True
-    assert keeper.channel_name == "Omni"
-    assert len(_rows(engine, user_id=member_user.id)) == 1
-    assert follows.reconcile_duplicate_follows(session) == 0
+    for url in urls:
+        saved = client.put(
+            "/api/follows", json={"channel_url": url, "channel_name": "Same"}
+        )
+        assert saved.json()["channel_url"] == url
+    _seed_follows()  # What a restart runs.
+    assert sorted(_listed(client)) == urls
 
-
-def test_reconcile_keeps_different_channel_ids_with_the_same_name(
-    session, admin_user, init_db
-):
-    engine = init_db["engine"]
-    _insert_follow(engine, admin_user.id, "https://youtube.com/channel/UCone", "Twin")
-    _insert_follow(engine, admin_user.id, "https://youtube.com/channel/UCtwo", "Twin")
-
-    assert follows.reconcile_duplicate_follows(session) == 0
-    assert len(_rows(engine, user_id=admin_user.id)) == 2
-
-
-def test_follow_collapses_alias_rows_into_one(session, admin_user, init_db):
-    engine = init_db["engine"]
-    _insert_follow(engine, admin_user.id, "https://youtube.com/@omni", "Omni")
-    _insert_follow(
-        engine,
-        admin_user.id,
-        "https://youtube.com/channel/UComni",
-        "Omni",
-        followed=False,
-    )
-    follows.follow(
-        session, admin_user.id, "https://www.youtube.com/channel/UComni", "Omni"
-    )
-    [row] = _rows(engine, user_id=admin_user.id)
-    assert row.channel_url == "https://youtube.com/@omni"
-    assert row.followed is True
-
-
-def test_unfollow_collapses_alias_rows_into_one_tombstone(session, admin_user, init_db):
-    engine = init_db["engine"]
-    _insert_follow(engine, admin_user.id, "https://youtube.com/@omni", "Omni")
-    _insert_follow(engine, admin_user.id, "https://youtube.com/channel/UComni", "Omni")
-    assert follows.unfollow(session, admin_user.id, "https://youtube.com/@omni") is True
-    [row] = _rows(engine, user_id=admin_user.id)
-    assert row.channel_url == "https://youtube.com/@omni"
-    assert row.followed is False
-    assert follows.list_follows(session, admin_user.id) == []
-
-
-def test_set_hide_live_updates_and_collapses_alias_rows(
-    session, admin_user, add_video, init_db
-):
-    engine = init_db["engine"]
-    add_video(channel="Omni", channel_url="https://www.youtube.com/channel/UComni")
-    _insert_follow(engine, admin_user.id, "https://youtube.com/@omni", "Omni")
-    _insert_follow(engine, admin_user.id, "https://youtube.com/channel/UComni", "Omni")
-    item = follows.set_hide_live(
-        session, admin_user.id, "https://www.youtube.com/channel/UComni", True
-    )
-    assert item is not None and item.hide_live is True
-    [row] = _rows(engine, user_id=admin_user.id)
-    assert row.hide_live is True
-
-
-def test_live_urls_keeps_every_url_form_of_a_followed_channel(
-    session, admin_user, init_db
-):
-    engine = init_db["engine"]
-    _insert_follow(engine, admin_user.id, "https://youtube.com/@omni", "Omni")
-    _insert_follow(
-        engine,
-        admin_user.id,
-        "https://youtube.com/channel/UComni",
-        "Omni",
-        hide_live=True,
-    )
-    # Hidden through either form hides the channel.
-    assert follows.live_urls(session, admin_user.id) == set()
-
-    with Session(engine) as s:
-        for row in _rows(engine, user_id=admin_user.id):
-            row.hide_live = False
-            s.add(row)
-        s.commit()
-    assert follows.live_urls(session, admin_user.id) == {
-        "https://youtube.com/@omni",
-        "https://youtube.com/channel/UComni",
-    }
-
-
-def test_is_followed_and_is_known_match_the_other_url_form(
-    session, admin_user, add_video, init_db
-):
-    add_video(channel="Omni", channel_url="https://www.youtube.com/channel/UComni")
-    follows.follow(session, admin_user.id, "https://www.youtube.com/@omni", "Omni")
-    id_url = "https://youtube.com/channel/UComni"
-    assert follows.is_followed(session, admin_user.id, id_url) is True
-    assert follows.is_known(session, admin_user.id, id_url) is True
-
-    follows.unfollow(session, admin_user.id, id_url)
-    assert (
-        follows.is_followed(session, admin_user.id, "https://youtube.com/@omni")
-        is False
-    )
-    assert follows.is_known(session, admin_user.id, "https://youtube.com/@omni") is True
+    client.delete("/api/follows", params={"channel_url": urls[2]})
+    assert sorted(_listed(client)) == urls[:2]
+    assert len(_rows(init_db["engine"])) == 3

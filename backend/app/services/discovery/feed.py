@@ -293,10 +293,9 @@ def build_feed(
         | takeout_history.cached_profile(session, user_id).watched
     )
     visits = earlier_visits(session, user_id)
-    followed_urls: set[str] = set()
+    followed_urls = follows.followed_urls(session, user_id)
     followed_names: set[str] = set()
     for f in follows.list_follows(session, user_id):
-        followed_urls.add(f.channel_url)
         if f.channel_name:
             followed_names.add(name_key(f.channel_name))
 
