@@ -268,6 +268,9 @@ export interface ProgressEvent {
   available_presets?: string[];
   /** Its details were read from YouTube (or could not be). */
   looked_up?: boolean;
+  view_count?: number | null;
+  duration_sec?: number | null;
+  posted_at?: string | null;
   video_id?: number;
   destination?: DownloadDestination;
   error?: string;

@@ -145,7 +145,7 @@ The URL field accepts **comma-separated links**. One link still loads preview an
 
 Running downloads always show as cards. When more than 10 others are waiting, those fold into one **Up next** line with their count. Open it to scroll through the whole queue in order, press a row to open its full card above the list (title, channel, quality, note), or cancel it with its ×.
 
-A playlist or channel comes with the titles of its videos, so they are all listed at once. Their qualities take a lookup each: the first 20 are looked up right away and the others one every 30 seconds, so that YouTube does not take the server for a robot. The line under the list says how many are left. Downloading does not wait for this.
+A playlist or channel comes with the titles of its videos, so they are all listed at once. Their qualities take a lookup each: the first 20 are looked up right away and the others one every 30 seconds, so that YouTube does not take the server for a robot. Until then a moving line stands in for the quality. Several videos in a row from one channel stand under its name, each with its age, views and length. Downloading does not wait for this.
 
 To change what comes next, press **Download next** (the arrow to the top) on a waiting row or card, or drag a row of **Up next** by its handle. Dragging needs a mouse; on a phone use the button. The order is one queue for everybody and survives a restart. New downloads join at the end.
 
@@ -199,13 +199,9 @@ Playlist and channel URLs are library-only (device destination is hidden). For a
 | **Subscribe** | Sync with the YouTube playlist and download new videos as they appear |
 | **Download videos** | Download like regular videos, without organizing into a playlist |
 
-For a **channel** they are:
+A **channel** is a list of its videos to pick from; they download like any other video. **Subscribe and download new uploads** also [subscribes](channels.md#subscriptions) you to it and downloads what it uploads from now on, at the chosen resolution (it needs the **Manage subscriptions** permission). To have only the new ones, deselect all, or press **Subscribe** while the list is still being read.
 
-| Action | What it does |
-|--------|----------------|
-| **Download videos** (default) | One-time download of the videos you pick |
-| **Subscribe** | [Subscribe](channels.md#subscriptions) to the channel and, with **Download new uploads** on, download what it uploads from now on at the chosen quality. The videos it already has are left alone. If the channel has automatic downloads already, they stay as they are. Needs the **Manage subscriptions** permission |
-| **Download as playlist** | Like **Download videos**, and keeps them together as a playlist in Horde |
+**Max resolution for all videos** applies to the whole playlist or channel. In the queue, **Up next** changes it for everything that waits (a member: for their own downloads), and each row for one video.
 
 ## Sending links to Horde { #sending-links }
 

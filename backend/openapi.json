@@ -6534,6 +6534,17 @@
             ],
             "title": "Device File Path"
           },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          },
           "error": {
             "anyOf": [
               {
@@ -6623,6 +6634,18 @@
               }
             ],
             "title": "Playlist Id"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
           },
           "progress": {
             "title": "Progress",
@@ -6729,6 +6752,17 @@
             "default": false,
             "title": "Video Missing",
             "type": "boolean"
+          },
+          "view_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Count"
           }
         },
         "required": [
@@ -7045,6 +7079,19 @@
           "cancelled"
         ],
         "title": "DownloadsCancelled",
+        "type": "object"
+      },
+      "DownloadsChanged": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "DownloadsChanged",
         "type": "object"
       },
       "DuplicateGroupPage": {
@@ -11594,6 +11641,17 @@
               }
             ],
             "title": "Id"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
           },
           "thumbnail_url": {
             "anyOf": [
@@ -25207,6 +25265,58 @@
           }
         },
         "summary": "Queue Status",
+        "tags": [
+          "downloads"
+        ]
+      }
+    },
+    "/api/downloads/waiting-quality": {
+      "post": {
+        "description": "One quality for all waiting downloads (a member: their own).",
+        "operationId": "change_waiting_quality_api_downloads_waiting_quality_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadQualityUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadsChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change Waiting Quality",
         "tags": [
           "downloads"
         ]

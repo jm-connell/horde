@@ -1,6 +1,7 @@
 import type { PlaylistPreviewEntry } from "../../types";
 import {
   formatDuration,
+  formatRelative,
   formatViewCount,
   youtubeListThumbnailUrl,
 } from "../../utils";
@@ -16,11 +17,14 @@ export default function PlaylistEntryList({
   playlistMode,
   selectedUrls,
   onToggle,
+  hideChannel = false,
 }: {
   entries: PlaylistPreviewEntry[];
   playlistMode: PlaylistMode;
   selectedUrls: Set<string>;
   onToggle: (url: string) => void;
+  /** They are all of one channel, which is named above the list. */
+  hideChannel?: boolean;
 }) {
   return (
     <div className="max-h-80 space-y-2 overflow-y-auto rounded-lg border border-ink-700 bg-ink-950/50 p-2">
@@ -62,7 +66,10 @@ export default function PlaylistEntryList({
                 {entry.title ?? "Untitled"}
               </p>
               <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">
-                {entry.channel && <span>{entry.channel}</span>}
+                {!hideChannel && entry.channel && <span>{entry.channel}</span>}
+                {entry.published_at && (
+                  <span>{formatRelative(entry.published_at)}</span>
+                )}
                 {entry.view_count != null && (
                   <span>{formatViewCount(entry.view_count)}</span>
                 )}

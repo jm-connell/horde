@@ -107,6 +107,15 @@ export const downloadsApi = {
     return request("/api/downloads/cancel-waiting", { method: "POST" });
   },
 
+  /** One quality for all waiting downloads (a member: their own). */
+  changeWaitingQuality(quality_preset: string): Promise<{ changed: number }> {
+    return request("/api/downloads/waiting-quality", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quality_preset }),
+    });
+  },
+
   /** Put a waiting download right after another one (null: first). */
   moveJob(jobId: number, afterId: number | null): Promise<DownloadJob> {
     return request<DownloadJob>(`/api/downloads/${jobId}/move`, {

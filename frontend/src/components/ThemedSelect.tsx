@@ -39,6 +39,9 @@ interface Props<T extends string> {
   /** Typeable combobox: focus/type opens the filtered list. */
   searchable?: boolean;
   searchPlaceholder?: string;
+  /** Shown when `value` is none of the options (a menu that acts, not a choice). */
+  placeholder?: string;
+  defaultOpen?: boolean;
 }
 
 export default function ThemedSelect<T extends string>({
@@ -54,13 +57,17 @@ export default function ThemedSelect<T extends string>({
   align = "left",
   searchable = false,
   searchPlaceholder = "Search…",
+  placeholder,
+  defaultOpen = false,
 }: Props<T>) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const selected = options.find((o) => o.value === value) ?? options[0];
+  const selected =
+    options.find((o) => o.value === value) ??
+    (placeholder ? undefined : options[0]);
   const compact = size === "compact";
   const { flip, anchorRef } = useFlipMenu(open, compact ? 200 : 320);
   const visible = useMemo(
@@ -292,7 +299,9 @@ export default function ThemedSelect<T extends string>({
               : "gap-2 rounded-lg px-3 py-2 text-sm text-gray-100"
           } ${buttonClassName}`}
         >
-          <span className="min-w-0 truncate">{selected?.label ?? value}</span>
+          <span className="min-w-0 truncate">
+            {selected?.label ?? placeholder ?? value}
+          </span>
           {selected?.hint ? (
             <span
               className="shrink-0 text-xs tabular-nums text-muted"

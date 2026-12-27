@@ -45,7 +45,7 @@ def sync_subscribed_playlist(playlist_id: int) -> None:
                 playlist_id,
                 [str(e["url"]) for e in listed],
                 quality,
-                {str(e["url"]): e.get("title") for e in listed},
+                {str(e["url"]): e for e in listed},
                 origin=JobOrigin.playlist_sync.value,
                 stop=stop,
             )
