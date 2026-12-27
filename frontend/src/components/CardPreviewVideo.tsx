@@ -355,6 +355,18 @@ export default function CardPreviewVideo({
     if (!settings.previewMuted) void el.play().catch(() => undefined);
   }, [settings.previewMuted]);
 
+  // A video taken off the page goes on downloading until it is collected, ahead
+  // of the one just opened. Giving up its source stops it at once.
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !mounted) return;
+    el.src = src;
+    return () => {
+      el.removeAttribute("src");
+      el.load();
+    };
+  }, [mounted, src]);
+
   useEffect(() => {
     const el = videoRef.current;
     if (!el || !mounted) return;
@@ -445,7 +457,6 @@ export default function CardPreviewVideo({
       {/* eslint-disable-next-line jsx-a11y/media-has-caption -- silent, aria-hidden hover preview; no audio or speech to caption */}
       <video
         ref={videoRef}
-        src={src}
         playsInline
         preload="auto"
         disablePictureInPicture

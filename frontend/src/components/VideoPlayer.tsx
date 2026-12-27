@@ -402,7 +402,14 @@ export default function VideoPlayer({
   useEffect(() => {
     const el = videoRef.current;
     if (!el || chromecastCasting || mediaSuspended) return;
-    autoplay(el);
+    if (src) {
+      autoplay(el);
+      return;
+    }
+    // Nothing to play yet. Without its `src` an element keeps what it has
+    // loaded: let go of it, or it plays on under the next video's title.
+    el.removeAttribute("src");
+    el.load();
   }, [src, chromecastCasting, mediaSuspended, autoplay]);
 
   const togglePlay = useCallback(() => {
