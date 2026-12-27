@@ -16,7 +16,14 @@ from ..auth import (
     require_admin,
     require_permission,
 )
-from ..context import AppContext, get_ctx, get_engine, get_paths, get_session
+from ..context import (
+    AppContext,
+    current,
+    get_ctx,
+    get_engine,
+    get_paths,
+    get_session,
+)
 from ..errors import CodedHTTPException, extraction_error
 from ..models import (
     DownloadDestination,
@@ -213,6 +220,7 @@ def _enrich_jobs(
             if prev is None or job_id > prev:
                 latest_by_url[url_key] = job_id
 
+    lookups = current().lookups
     out: list[DownloadJobRead] = []
     for j in jobs:
         # Deleting a video nulls job.video_id (ON DELETE SET NULL); a finished
@@ -236,6 +244,9 @@ def _enrich_jobs(
                     if j.playlist_id in seen_playlists
                     else None,
                     "video_missing": video_missing,
+                    "looked_up": j.status != JobStatus.queued
+                    or bool(j.available_presets_json)
+                    or lookups.is_done(require_id(j)),
                     "superseded": superseded,
                     "subscribe_prompt": prompts.get(require_id(j)),
                     "held_reason": download_queue.held_reason(j.id)

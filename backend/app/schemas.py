@@ -422,6 +422,9 @@ class DownloadJobRead(BaseModel):
     created_at: datetime
     #: Place in the queue, lowest first. None: the job's id.
     queue_rank: int | None = None
+    #: Its details were read from YouTube, or could not be. A long queue is looked
+    #: up slowly.
+    looked_up: bool = False
     video_missing: bool = False
     superseded: bool = False
     playlist_id: int | None = None

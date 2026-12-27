@@ -6593,6 +6593,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "looked_up": {
+            "default": false,
+            "title": "Looked Up",
+            "type": "boolean"
+          },
           "notes_pending": {
             "anyOf": [
               {
