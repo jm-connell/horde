@@ -88,7 +88,7 @@ export default function NewPlaylist({
     >
       <div className="min-w-0 flex-1 basis-80">
         <label htmlFor={inputId} className="mb-1.5 block text-sm text-gray-400">
-          {subscribes ? "Subscribe to a playlist" : "New playlist"}
+          {canDownload ? "Create or Import playlist" : "Create playlist"}
         </label>
         <div className="relative flex gap-2">
           <input
@@ -100,8 +100,8 @@ export default function NewPlaylist({
             }}
             placeholder={
               canDownload
-                ? "Playlist name or YouTube playlist link"
-                : "Playlist name"
+                ? "New playlist name or YouTube link"
+                : "New playlist name"
             }
             autoComplete="off"
             className="min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-950 px-3 py-2 text-sm text-gray-100 outline-hidden focus:border-accent"

@@ -198,7 +198,7 @@ test("a channel whose new uploads are downloaded already says so", async ({
 test("the box on Playlists takes a name or a link", async ({ page }) => {
   await stubChannel(page, 3);
   await page.goto("/playlists");
-  const field = page.getByPlaceholder("Playlist name or YouTube playlist link");
+  const field = page.getByPlaceholder("New playlist name or YouTube link");
   const create = page.getByRole("button", { name: "Create" });
   const subscribe = page.getByRole("button", { name: "Subscribe" });
   const quality = page.getByRole("button", { name: "Max resolution" });
@@ -264,7 +264,9 @@ test("subscribing to a large playlist on Playlists asks first", async ({
   await stubChannel(page, 1201);
   const { imports } = await recordImports(page);
   await page.goto("/playlists");
-  await page.getByPlaceholder("YouTube playlist link").fill(PLAYLIST);
+  await page
+    .getByPlaceholder("New playlist name or YouTube link")
+    .fill(PLAYLIST);
   const subscribe = page.getByRole("button", { name: "Subscribe" });
   await subscribe.click();
   const dialog = page.getByRole("dialog", { name: "Download 1,201 videos?" });

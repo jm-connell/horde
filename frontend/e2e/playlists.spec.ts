@@ -4,7 +4,7 @@ test("playlists expand, create, and keep the subscribe form closed", async ({
   page,
 }) => {
   await page.goto("/playlists");
-  await expect(page.getByLabel("New playlist")).toBeVisible();
+  await expect(page.getByLabel("Create or Import playlist")).toBeVisible();
   await expect(page.getByRole("button", { name: "Subscribe" })).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Max resolution" })
@@ -24,7 +24,7 @@ test("playlists expand, create, and keep the subscribe form closed", async ({
   await expect(page.getByText("No videos yet.")).toBeVisible();
 
   await page
-    .getByPlaceholder("YouTube playlist link")
+    .getByPlaceholder("New playlist name or YouTube link")
     .fill("https://example.invalid/playlist?list=e2e");
   await expect(page.getByRole("button", { name: "Subscribe" })).toBeEnabled();
 });
