@@ -255,7 +255,6 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     registry.start(channel_retention.create_worker())
     registry.start(ctx.notifier.create_worker())
     registry.start(ctx.sidecars.create_worker())
-    job_metadata.rehydrate_pending()
     registry.start(compat_rendition.create_probe_backfill_worker())
     registry.start(backup_schedule.create_worker(ctx))
     media_restore_worker = media_restore.create_worker(ctx)

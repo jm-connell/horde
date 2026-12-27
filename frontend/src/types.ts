@@ -266,6 +266,8 @@ export interface ProgressEvent {
   thumbnail_url?: string;
   quality_preset?: string;
   available_presets?: string[];
+  /** Its details were read from YouTube (or could not be). */
+  looked_up?: boolean;
   video_id?: number;
   destination?: DownloadDestination;
   error?: string;

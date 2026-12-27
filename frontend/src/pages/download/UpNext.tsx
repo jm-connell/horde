@@ -18,11 +18,18 @@ import { useAuth } from "../../context/AuthContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useDownloads } from "../../context/DownloadContext";
 import type { DownloadJob, ProgressEvent } from "../../types";
+import { PRESET_LABELS, resolveQualityPreset } from "../../presets";
 import { youtubeListThumbnailUrl } from "../../utils";
 
 /** With more waiting downloads than this, they fold into the Up next list. */
 export const UP_NEXT_FOLD = 10;
 export const UP_NEXT_TOGGLE_ID = "up-next-toggle";
+/** Listed even without a title: these are looked up at once (AHEAD in job_metadata.py). */
+const UP_NEXT_FRONT = 20;
+
+function videos(count: number): string {
+  return `${count.toLocaleString("en-US")} more video${count === 1 ? "" : "s"}`;
+}
 
 /** The waiting downloads of a long queue: one folded line, a scrolling list when open. */
 export default function UpNext({
@@ -38,6 +45,7 @@ export default function UpNext({
   onOpen: (id: number) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const { cancelJob, cancelWaiting, moveJob } = useDownloads();
   const { isAdmin } = useAuth();
   const confirm = useConfirm();
@@ -75,6 +83,19 @@ export default function UpNext({
     },
     [endDrag, moveJob]
   );
+
+  // A list of videos comes with their titles, so nearly every row has one. The
+  // details take a lookup each, which the server spreads out.
+  const isListed = (job: DownloadJob, index: number) =>
+    showAll ||
+    index < UP_NEXT_FRONT ||
+    job.looked_up ||
+    !!(job.title_override ?? job.title);
+  const rows = jobs.filter((job) => !opened.has(job.id));
+  const nameless = jobs.filter(
+    (job, index) => !opened.has(job.id) && !isListed(job, index)
+  ).length;
+  const undetailed = rows.filter((job) => !job.looked_up).length;
 
   const cancelAll = async () => {
     const count = jobs.length.toLocaleString("en-US");
@@ -129,7 +150,7 @@ export default function UpNext({
           className="max-h-96 overflow-y-auto border-t border-ink-700 p-2"
         >
           {jobs.map((job, index) =>
-            opened.has(job.id) ? null : (
+            opened.has(job.id) || !isListed(job, index) ? null : (
               <UpNextRow
                 key={job.id}
                 job={job}
@@ -147,6 +168,33 @@ export default function UpNext({
             )
           )}
         </ul>
+      )}
+      {open && undetailed > 0 && (
+        <div className="flex items-center gap-3 border-t border-ink-700 px-4 py-2.5 text-xs text-muted">
+          <span aria-hidden className="flex gap-1">
+            {[0, 200, 400].map((delay) => (
+              <span
+                key={delay}
+                style={{ animationDelay: `${delay}ms` }}
+                className="h-1.5 w-1.5 rounded-full bg-gray-400 motion-safe:animate-pulse"
+              />
+            ))}
+          </span>
+          <span className="min-w-0 flex-1">
+            {nameless > 0
+              ? `${videos(nameless)} loading…`
+              : `Loading details for ${videos(undetailed)}…`}
+          </span>
+          {nameless > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className="shrink-0 text-accent hover:underline"
+            >
+              Show all
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -184,6 +232,10 @@ const UpNextRow = memo(function UpNextRow({
   const channel = job.channel_override ?? live?.channel ?? job.channel;
   const thumbnail = youtubeListThumbnailUrl(job.url, job.thumbnail_url);
   const name = title || job.url;
+  const quality = resolveQualityPreset(
+    job.quality_preset || "best",
+    job.available_presets ?? []
+  );
 
   const cancel = async () => {
     const ok = await confirm({
@@ -200,7 +252,7 @@ const UpNextRow = memo(function UpNextRow({
     <li
       onDragOver={(event) => onDragOver(event, job.id)}
       onDrop={(event) => onDrop(event, job.id)}
-      className={`flex items-center rounded-lg [contain-intrinsic-size:auto_3.25rem] [content-visibility:auto] ${
+      className={`flex items-center rounded-lg transition-[opacity,translate] duration-300 ease-fluid starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0 [contain-intrinsic-size:auto_3.25rem] [content-visibility:auto] ${
         dropTarget ? "bg-accent/15" : ""
       }`}
     >
@@ -260,6 +312,18 @@ const UpNextRow = memo(function UpNextRow({
           <span className="block truncate text-sm text-gray-200">{name}</span>
           {channel && (
             <span className="block truncate text-xs text-muted">{channel}</span>
+          )}
+        </span>
+        <span className="hidden w-14 shrink-0 justify-end text-xs text-muted sm:flex">
+          {job.looked_up ? (
+            <span className="transition-opacity duration-500 starting:opacity-0">
+              {PRESET_LABELS[quality] ?? quality}
+            </span>
+          ) : (
+            <span
+              title="Its qualities are looked up shortly"
+              className="h-2 w-9 rounded-full bg-ink-800"
+            />
           )}
         </span>
       </button>

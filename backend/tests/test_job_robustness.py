@@ -262,21 +262,6 @@ def test_progress_store_prunes_finished_jobs_after_ttl():
     assert store.prune(future) == 0
 
 
-# -- job metadata rehydration -----------------------------------------------------
-
-
-def test_rehydrate_requeues_jobs_missing_metadata(init_db, monkeypatch):
-    requested: list[int] = []
-    monkeypatch.setattr(job_metadata, "request_job_metadata", requested.append)
-    bare = _job(init_db)
-    complete = _job(init_db, title="T", available_presets_json='["1080p"]')
-    no_presets = _job(init_db, title="T")
-    done = _job(init_db, status=JobStatus.completed)
-    assert job_metadata.rehydrate_pending() == 2
-    assert sorted(requested) == sorted([bare, no_presets])
-    assert complete not in requested and done not in requested
-
-
 def test_subscribing_after_a_download_runs_off_the_ffmpeg_slot(monkeypatch):
     # Following the channel can read YouTube for a while (Ask indexing); the
     # next postprocess must not wait for it.

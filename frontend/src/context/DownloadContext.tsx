@@ -157,6 +157,7 @@ function patchJobFromEvent(
     thumbnail_url: event.thumbnail_url ?? job.thumbnail_url,
     quality_preset: event.quality_preset ?? job.quality_preset,
     available_presets: event.available_presets ?? job.available_presets,
+    looked_up: event.looked_up ?? job.looked_up,
   };
 }
 
@@ -371,7 +372,8 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
         event.channel ||
         event.thumbnail_url ||
         event.quality_preset ||
-        event.available_presets
+        event.available_presets ||
+        event.looked_up
       ) {
         setJobs((prev) =>
           prev.map((j) => (j.id === jobId ? patchJobFromEvent(j, event) : j))

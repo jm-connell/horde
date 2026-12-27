@@ -7705,6 +7705,11 @@ export interface components {
             held_reason?: string | null;
             /** Id */
             id: number;
+            /**
+             * Looked Up
+             * @default false
+             */
+            looked_up: boolean;
             /** Notes Pending */
             notes_pending: string | null;
             /** Paused */
