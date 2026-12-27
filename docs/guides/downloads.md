@@ -147,7 +147,7 @@ Running downloads always show as cards. When more than 10 others are waiting, th
 
 To change what comes next, press **Download next** (the arrow to the top) on a waiting row or card, or drag a row of **Up next** by its handle. Dragging needs a mouse; on a phone use the button. The order is one queue for everybody and survives a restart. New downloads join at the end.
 
-**Cancel all**, on the **Up next** line, takes every waiting download off the queue after asking, and stops an import that is still adding some. What is downloading carries on. An administrator empties the whole queue; anybody else removes the ones they queued and those of their own playlists. A subscribed playlist or an automatic download queues its missing videos again at the next check, so turn that off first if you do not want them.
+**Cancel all**, on the **Up next** line, takes every waiting download off the queue after asking, and stops an import that is still adding some. What is downloading carries on. An administrator empties the whole queue; anybody else removes the ones they queued and those of their own playlists. A subscribed playlist queues its missing videos again at the next check, as does a channel's [auto-download](channels.md#autodownload) for the older videos it was asked for, so turn that off first if you do not want them. A new upload that was waiting to be downloaded automatically does not come back by itself.
 
 Cancel shows **Cancelled**, not a failed download. Quality-restart cancels stay silent.
 
