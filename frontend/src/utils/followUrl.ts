@@ -42,6 +42,72 @@ export function normalizeChannelUrl(raw: string): string | null {
   return `https://${host}${path ? `/${path}` : ""}`;
 }
 
+/**
+ * Identity keys for a channel URL, mirroring the backend alias rule: the
+ * normalised URL itself, plus the `@handle`, `/channel/<id>`, or legacy
+ * `/c/` / `/user/` slug it carries, when present. Empty when the URL does
+ * not parse.
+ */
+export function channelIdentityKeys(url: string): Set<string> {
+  const norm = normalizeChannelUrl(url);
+  if (!norm) return new Set();
+  const keys = new Set<string>([`url:${norm}`]);
+  const parts = new URL(norm).pathname.split("/").filter(Boolean);
+  if (parts.length === 0) return keys;
+  if (parts[0].startsWith("@")) {
+    keys.add(`handle:${parts[0].toLowerCase()}`);
+  } else if (parts[0].toLowerCase() === "channel" && parts.length >= 2) {
+    keys.add(`id:${parts[1]}`);
+  } else if (
+    (parts[0].toLowerCase() === "c" || parts[0].toLowerCase() === "user") &&
+    parts.length >= 2
+  ) {
+    keys.add(`${parts[0].toLowerCase()}:${parts[1].toLowerCase()}`);
+  }
+  return keys;
+}
+
+/**
+ * Whether two channel URLs address the same channel, mirroring the backend
+ * alias rule: identical identity keys match outright; otherwise a handle URL
+ * and a `/channel/<id>` URL match only when neither side contradicts the
+ * other on handle or id and the channel names agree (case-insensitively).
+ */
+export function sameChannelUrl(
+  aUrl: string | null | undefined,
+  aName: string | null | undefined,
+  bUrl: string | null | undefined,
+  bName: string | null | undefined
+): boolean {
+  const aKeys = aUrl?.trim() ? channelIdentityKeys(aUrl) : new Set<string>();
+  const bKeys = bUrl?.trim() ? channelIdentityKeys(bUrl) : new Set<string>();
+  if (aKeys.size === 0 || bKeys.size === 0) return false;
+  for (const key of aKeys) {
+    if (bKeys.has(key)) return true;
+  }
+  const aHandles = [...aKeys].filter((key) => key.startsWith("handle:"));
+  const bHandles = [...bKeys].filter((key) => key.startsWith("handle:"));
+  const aIds = [...aKeys].filter((key) => key.startsWith("id:"));
+  const bIds = [...bKeys].filter((key) => key.startsWith("id:"));
+  const setsDiffer = (xs: string[], ys: string[]) =>
+    xs.length !== ys.length || xs.some((x) => !ys.includes(x));
+  if (
+    aHandles.length > 0 &&
+    bHandles.length > 0 &&
+    setsDiffer(aHandles, bHandles)
+  )
+    return false;
+  if (aIds.length > 0 && bIds.length > 0 && setsDiffer(aIds, bIds))
+    return false;
+  const aNameNorm = aName?.trim().toLowerCase() ?? "";
+  const bNameNorm = bName?.trim().toLowerCase() ?? "";
+  if (!aNameNorm || !bNameNorm || aNameNorm !== bNameNorm) return false;
+  return (
+    (aHandles.length > 0 && bIds.length > 0) ||
+    (aIds.length > 0 && bHandles.length > 0)
+  );
+}
+
 export function isYoutubeChannelUrl(raw: string | null | undefined): boolean {
   if (!raw) return false;
   const norm = normalizeChannelUrl(raw);

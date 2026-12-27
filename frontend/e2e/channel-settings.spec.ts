@@ -6,15 +6,19 @@ import { contextAs, CSRF_HEADERS, expect, test } from "./fixtures";
  * suite is offline, so the YouTube-only parts get a channel URL in the browser.
  */
 const CHANNEL_URL = "https://www.youtube.com/@kiln";
+const CHANNEL_ID_URL = "https://www.youtube.com/channel/UCkiln0000000000000000";
 
-async function giveKilnAYoutubeUrl(page: Page) {
+async function giveKilnAYoutubeUrl(
+  page: Page,
+  channelUrl: string = CHANNEL_URL
+) {
   await page.route(/\/api\/channels(\?.*)?$/, async (route) => {
     const response = await route.fetch();
     const rows = (await response.json()) as { channel: string }[];
     await route.fulfill({
       response,
       json: rows.map((row) =>
-        row.channel === "Kiln" ? { ...row, channel_url: CHANNEL_URL } : row
+        row.channel === "Kiln" ? { ...row, channel_url: channelUrl } : row
       ),
     });
   });
@@ -22,7 +26,7 @@ async function giveKilnAYoutubeUrl(page: Page) {
     route.fulfill({
       json: {
         channel: "Kiln",
-        channel_url: CHANNEL_URL,
+        channel_url: channelUrl,
         entries: [],
         has_more: false,
       },
@@ -98,6 +102,55 @@ test("saving an auto-download change shows its chip", async ({ page }) => {
   await expect(
     sheet.getByRole("heading", { name: "Automatic downloads" })
   ).toBeFocused();
+});
+
+test("a subscription saved by its handle is seen on the channel-id page", async ({
+  page,
+}) => {
+  // The follow rows and the library's channel URL can name one channel by
+  // different URL forms: here the follow has the @handle, the page the id.
+  const saved = await page.request.put("/api/follows", {
+    headers: CSRF_HEADERS,
+    data: {
+      channel_url: "https://www.youtube.com/@kiln",
+      channel_name: "Kiln",
+    },
+  });
+  expect(saved.ok()).toBeTruthy();
+  try {
+    await giveKilnAYoutubeUrl(page, CHANNEL_ID_URL);
+    await page.goto("/?channel=Kiln");
+    await expect(
+      page.getByRole("button", { name: "Subscribed", exact: true })
+    ).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("button", { name: "Channel settings" }).click();
+    const sheet = page.getByRole("dialog", { name: "Channel settings" });
+    const toggle = sheet.getByRole("switch", {
+      name: "Subscribe to this channel",
+    });
+    await expect(toggle).toBeChecked();
+
+    // Unsubscribing acts on the stored row's URL, not the page's id URL.
+    const [request] = await Promise.all([
+      page.waitForRequest(
+        (r) => r.method() === "DELETE" && r.url().includes("/api/follows")
+      ),
+      toggle.click(),
+    ]);
+    expect(new URL(request.url()).searchParams.get("channel_url")).toBe(
+      "https://youtube.com/@kiln"
+    );
+    await expect(toggle).not.toBeChecked();
+    await expect(
+      page.getByRole("button", { name: "Subscribe", exact: true })
+    ).toBeVisible();
+  } finally {
+    await page.request.delete(
+      "/api/follows?channel_url=https%3A%2F%2Fyoutube.com%2F%40kiln",
+      { headers: CSRF_HEADERS }
+    );
+  }
 });
 
 test("a retention rule previews, saves and shows in the header", async ({
