@@ -49,3 +49,13 @@ def describe(user_agent: str | None) -> str:
     if browser and system:
         return f"{browser} on {system}"
     return browser or system or UNKNOWN_DEVICE
+
+
+def is_webkit(user_agent: str | None) -> bool:
+    """Whether Apple's player asks: Safari, or any browser on an iPhone or iPad."""
+    ua = user_agent or ""
+    return (
+        "AppleCoreMedia/" in ua
+        or _first(ua, _BROWSERS) == "Safari"
+        or _first(ua, _SYSTEMS) in ("iPhone", "iPad")
+    )
