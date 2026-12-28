@@ -192,6 +192,10 @@ All notable changes to Horde are documented here. The format follows
   megabytes in (HTTP 403). Horde looks the video up again, up to three times,
   and goes on from where it stopped, clips included. When a download does fail,
   its card says why.
+- **A stream no longer stands still for half a minute when YouTube refuses it.**
+  Horde looks such a video up again, but now and then the new addresses were
+  refused as well, and it went on using them for ten seconds each time. It now
+  replaces them at once, and asks in a way YouTube does not refuse.
 - **A dropped connection no longer ends a download.** It is picked up again
   where it stopped, up to ten times.
 - **Downloaded videos with English subtitles play on iOS 27.** iOS 27 refuses
