@@ -11,7 +11,6 @@ import { useConfirm } from "../context/ConfirmContext";
 import { LARGE_IMPORT, largeImportConfirm } from "../largeImport";
 import ChannelPicker from "../components/ChannelPicker";
 import Collapse from "../components/Collapse";
-import HelpTip from "../components/HelpTip";
 import DownloadJobCard from "../components/DownloadJobCard";
 import LoadingIndicator from "../components/LoadingIndicator";
 import SendLinksHelp from "../components/SendLinksHelp";
@@ -667,27 +666,21 @@ export default function Download() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-1 text-2xl font-bold text-gray-100">Download</h1>
-      <p className="mb-6 text-sm text-gray-400">
-        Paste a YouTube or other supported link. Adjust video data before or
-        during download if needed. Downloads continue in the background and
-        appear below.
-      </p>
+      <h1 className="mb-6 text-2xl font-bold text-gray-100">Download</h1>
 
       <form
         onSubmit={submit}
         className="ui-panel space-y-4 rounded-xl bg-ink-900 p-6 ring-1 ring-ink-700"
       >
         <div>
-          <div className="mb-1 flex items-center gap-1.5">
+          <SendLinksHelp>
             <label
               htmlFor="download-url"
               className="text-sm font-medium text-gray-300"
             >
               Video URL
             </label>
-            <HelpTip text="Works with YouTube, Vimeo, Twitch, TikTok, Twitter/X, Dailymotion, SoundCloud and 1000+ other sites supported by yt-dlp." />
-          </div>
+          </SendLinksHelp>
           <div className="flex gap-2">
             <input
               id="download-url"
@@ -697,7 +690,7 @@ export default function Download() {
                 setPasteHint("");
                 setUrl(e.target.value);
               }}
-              placeholder="Video, playlist or channel URL (YouTube, etc.)"
+              placeholder="YouTube link, playlist, channel, etc. (accepts comma-separated links)"
               className="min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-950 px-4 py-2.5 text-sm text-gray-100 placeholder-muted outline-hidden focus:border-accent"
             />
             {canReadClipboard && (
@@ -737,7 +730,6 @@ export default function Download() {
             )}
           </div>
           <p className="mt-1 text-xs text-muted">
-            Accepts comma-separated links.{" "}
             <a
               href="https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md"
               target="_blank"
@@ -1004,7 +996,6 @@ export default function Download() {
         )}
       </form>
 
-      <SendLinksHelp />
       <RewatchedSuggestions />
 
       {activeSectionVisible && (
@@ -1059,6 +1050,11 @@ export default function Download() {
               )}
             </div>
           </div>
+          {!queuePaused && !queueHeldReason && (
+            <p className="mb-3 px-2 text-xs text-muted">
+              Downloads continue in the background.
+            </p>
+          )}
           {queueHeldReason && (
             <p
               role="status"

@@ -95,7 +95,9 @@ test("a device download is saved only on the device that asked for it", async ({
     );
     await page.goto("/download");
     await page
-      .getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+      .getByPlaceholder(
+        "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+      )
       .fill(job.url);
     await page.getByRole("button", { name: /^This computer/ }).click();
     await page
