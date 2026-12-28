@@ -1,34 +1,53 @@
 import { getJson, setJson } from "../storage";
 
 /**
- * The "to this device" downloads asked for on this device. Every open Horde
- * page hears when one finishes, on other devices and for other accounts too;
- * only the device that asked saves the video.
+ * The "to this device" downloads asked for on this device, and by whom. Every
+ * open Horde page hears when one finishes, on other devices and for other
+ * accounts too; only the device that asked saves the video, and only while the
+ * account that asked is signed in.
  */
 const KEY = "horde.deviceJobs";
 
-const isIds = (value: unknown): value is number[] =>
-  Array.isArray(value) && value.every((id) => typeof id === "number");
-const read = () => getJson(KEY, isIds, []);
-
-/** For this visit only, where the browser keeps nothing (blocked site data). */
-const unsaved = new Set<number>();
-
-export function askedHere(jobIds: number[]): void {
-  if (jobIds.length === 0) return;
-  if (!setJson(KEY, [...new Set([...read(), ...jobIds])])) {
-    jobIds.forEach((id) => unsaved.add(id));
-  }
+interface Asked {
+  job: number;
+  user: number;
 }
 
-/** Whether to save this finished download here: true once, in one tab. */
-export function takeAskedHere(jobId: number): boolean {
-  if (unsaved.delete(jobId)) return true;
-  const ids = read();
-  if (!ids.includes(jobId)) return false;
-  setJson(
-    KEY,
-    ids.filter((id) => id !== jobId)
+const isAsked = (value: unknown): value is Asked[] =>
+  Array.isArray(value) &&
+  value.every(
+    (v: Partial<Asked> | null) =>
+      typeof v?.job === "number" && typeof v.user === "number"
   );
+/** For this visit only, where the browser keeps nothing (blocked site data). */
+let unsaved: Asked[] = [];
+
+const read = (): Asked[] => [...getJson(KEY, isAsked, []), ...unsaved];
+const write = (all: Asked[]) => {
+  unsaved = setJson(KEY, all) ? [] : all;
+};
+
+export function askHere(jobIds: number[], user: number): void {
+  if (jobIds.length === 0) return;
+  const known = read();
+  const added = jobIds.filter(
+    (job) => !known.some((a) => a.job === job && a.user === user)
+  );
+  write([...known, ...added.map((job) => ({ job, user }))]);
+}
+
+/** What this account still waits for here. */
+export function askedHere(user: number): number[] {
+  return read()
+    .filter((a) => a.user === user)
+    .map((a) => a.job);
+}
+
+/** Done with this one, saved or gone. False when another tab was first. */
+export function settleHere(job: number, user: number): boolean {
+  const known = read();
+  const left = known.filter((a) => a.job !== job || a.user !== user);
+  if (left.length === known.length) return false;
+  write(left);
   return true;
 }

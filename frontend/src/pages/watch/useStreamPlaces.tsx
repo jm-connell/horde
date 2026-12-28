@@ -11,6 +11,7 @@ import type {
 import { LibraryPlaceIcon } from "../../components/downloadIcons";
 import { useAuth } from "../../context/AuthContext";
 import { isActiveJob, useDownloads } from "../../context/DownloadContext";
+import { askedHere } from "../../offline/deviceJobs";
 import { useOfflineDownloads } from "../../offline/hooks";
 import { qualityLabel } from "../../presets";
 import type { DownloadJob, ProgressEvent } from "../../types";
@@ -37,15 +38,20 @@ export function useStreamPlaces(
   url: string,
   download: StreamDownload
 ): DownloadPlace[] {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const { jobs, progress, cancelJob } = useDownloads();
   const libraryDetail = useLibraryDetail();
 
-  // The server fetches a device download first, then this device saves it.
+  /** The job this page saw being fetched, until its copy is there. */
+  const [fetched, setFetched] = useState<number | null>(null);
+  // The server fetches a device download first, then this device saves it. Not
+  // one that another device, or somebody else, asked for.
+  const waiting = user ? askedHere(user.id) : [];
   const deviceJob = jobs.reduce<DownloadJob | null>(
     (last, j) =>
       sameVideo(j.url, url) &&
       j.destination === "device" &&
+      (waiting.includes(j.id) || j.id === fetched) &&
       j.id > (last?.id ?? 0)
         ? j
         : last,
@@ -54,8 +60,6 @@ export function useStreamPlaces(
   const deviceJobId = deviceJob?.id ?? null;
   const fetching =
     deviceJob != null && isActiveJob(deviceJob, progress[deviceJob.id]);
-  /** The job this page saw being fetched, until its copy is there. */
-  const [fetched, setFetched] = useState<number | null>(null);
   // A saved copy goes by its job's id, below zero (offline/manager), and
   // outlives the job: it is found by its link, the latest first.
   const savedId = useOfflineDownloads()

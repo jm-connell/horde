@@ -10,6 +10,7 @@ const job = {
   channel: "Some account",
   thumbnail_url: "https://i.ytimg.com/vi/e2edevice01/hqdefault.jpg",
   destination: "device",
+  mine: true,
   quality_preset: "best",
   progress: 100,
   file_size: 2000,
@@ -90,7 +91,10 @@ test("a device download is saved only on the device that asked for it", async ({
         json:
           route.request().method() === "POST"
             ? { ...job, status }
-            : [{ ...job, status }],
+            : // Finished, it is too old for the list: 40 came after it.
+              status === "queued"
+              ? [{ ...job, status }]
+              : [],
       })
     );
     await page.goto("/download");
@@ -105,7 +109,7 @@ test("a device download is saved only on the device that asked for it", async ({
       .click();
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("horde.deviceJobs")))
-      .toBe(`[${JOB}]`);
+      .toContain(`"job":${JOB}`);
     // Away while the server finishes it.
     await page.goto("about:blank");
     status = "completed";
@@ -135,4 +139,35 @@ test("a device download is saved only on the device that asked for it", async ({
     await expect(page.locator("[data-horde='comments']")).toHaveCount(0);
     expect(asked.filter((url) => /comments|related/.test(url))).toEqual([]);
   });
+});
+
+test("on a shared browser a device download waits for the account that asked", async ({
+  page,
+}) => {
+  const { reads } = await finishedDownload(page);
+  await page.route(/\/api\/downloads$/, (route) =>
+    route.fulfill({ json: [{ ...job, status: "completed" }] })
+  );
+  await page.goto("/offline");
+  const me = (await (await page.request.get("/api/auth/state")).json()) as {
+    user: { id: number };
+  };
+  const asked = (user: number) =>
+    page.evaluate(
+      ([job, user]) =>
+        localStorage.setItem(
+          "horde.deviceJobs",
+          JSON.stringify([{ job, user }])
+        ),
+      [JOB, user]
+    );
+  await asked(me.user.id + 1);
+  await page.reload();
+  await expect(page.getByText("No downloads yet")).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(reads).toEqual([]);
+  await asked(me.user.id);
+  await page.reload();
+  await expect.poll(() => reads.length).toBeGreaterThan(1);
+  await expect(page.locator("li", { hasText: TITLE })).toBeVisible();
 });

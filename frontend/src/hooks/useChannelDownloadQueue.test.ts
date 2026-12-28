@@ -31,6 +31,7 @@ function job(patch: Partial<DownloadJob> & { url: string }): DownloadJob {
   return {
     id: 1,
     quality_preset: "1080p",
+    mine: true,
     status: "queued",
     progress: 0,
     title: null,

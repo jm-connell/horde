@@ -402,6 +402,8 @@ class DownloadJobRead(BaseModel):
     quality_preset: str
     available_presets: list[str] = []
     status: JobStatus
+    #: The caller asked for it (a finished one is then saved on their device).
+    mine: bool = False
     progress: float
     title: str | None
     title_override: str | None

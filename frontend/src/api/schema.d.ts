@@ -7754,6 +7754,11 @@ export interface components {
              * @default false
              */
             looked_up: boolean;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
             /** Notes Pending */
             notes_pending: string | null;
             /** Paused */
