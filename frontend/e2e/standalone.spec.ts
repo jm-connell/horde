@@ -72,6 +72,14 @@ async function launch(page: Page, path: string) {
   });
 }
 
+/** The tab bar leaves while the page scrolls down: bring it back. */
+async function scrollUpABit(page: Page) {
+  await page.evaluate(() => window.scrollBy(0, -20));
+  await expect(page.locator("[data-horde='tab-bar']")).toBeInViewport({
+    ratio: 1,
+  });
+}
+
 async function openFirstVideo(page: Page) {
   await launch(page, "/");
   await videoCard(page, "Aurora Drift").first().click();
@@ -218,12 +226,14 @@ test("the installed app on a phone has a floating tab bar", async ({
       })
     )
     .toBe(400);
+  await scrollUpABit(page);
   await tabs.getByRole("link", { name: "Download" }).click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
   // The page ends above the bar: its last line is not hidden behind it.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const footer = await page.getByRole("link", { name: "Docs" }).boundingBox();
+  await scrollUpABit(page);
   const island = await tabs.locator(".ui-panel").boundingBox();
   expect(footer!.y + footer!.height).toBeLessThanOrEqual(island!.y);
   // A floating island: clear of the screen's sides and bottom.
@@ -452,6 +462,7 @@ test("Liquid glass turns the floating bars into glass that bends", async ({
   ).toHaveAttribute("data-refract", "");
   const filterId = await glass.locator("filter").getAttribute("id");
   // A wider bar (another tab's label open) gets a map of its own size.
+  await scrollUpABit(page);
   await tabs.getByRole("link", { name: "Download" }).click();
   await expect(glass.locator("filter")).not.toHaveId(filterId!);
   await expect(tabs.locator("a, button")).toHaveText([
@@ -556,6 +567,7 @@ test("the nav follows the keyboard when Search opens it from far down", async ({
     .toBeGreaterThan(600);
   await expect(header).toHaveAttribute("data-nav-hidden", "true");
 
+  await scrollUpABit(page);
   await fakeKeyboard(page, 300, 420);
   await page
     .getByRole("navigation", { name: "Tabs" })
