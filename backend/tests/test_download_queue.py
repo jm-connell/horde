@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import event
 from sqlmodel import Session, select
 
 from app.models import DownloadJob, DownloadRequester, JobStatus, Playlist, User
@@ -54,6 +55,28 @@ def test_pause_and_resume_all(init_db, monkeypatch):
             select(DownloadJob).where(DownloadJob.id.in_([q_id, d_id]))
         ).all()
         assert all(not j.paused for j in jobs)
+
+
+def test_resume_all_while_waiting_jobs_are_cancelled(init_db, monkeypatch):
+    """Cancel all may delete a paused job after Resume has read the list."""
+    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
+    q = DownloadQueue()
+    with Session(init_db["engine"]) as session:
+        gone_id = _add_job(session, paused=True).id
+        kept_id = _add_job(session, paused=True).id
+
+    def cancel_first(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith("UPDATE download_jobs"):
+            cursor.execute("DELETE FROM download_jobs WHERE id = ?", (gone_id,))
+
+    event.listen(init_db["engine"], "before_cursor_execute", cancel_first)
+    try:
+        q.resume_all()
+    finally:
+        event.remove(init_db["engine"], "before_cursor_execute", cancel_first)
+    with Session(init_db["engine"]) as session:
+        assert session.get(DownloadJob, gone_id) is None
+        assert session.get(DownloadJob, kept_id).paused is False
 
 
 def test_pause_does_not_requeue_ffmpeg_jobs(init_db, monkeypatch):

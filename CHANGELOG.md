@@ -179,6 +179,8 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **Resume no longer fails while waiting downloads are being cancelled.** It
+  could stop with an error and leave the rest paused.
 - **A card keeps its hover effect under the ⋯ menu.** Moving the mouse onto
   ⋯ (Recommended, History) or ✕ (Continue watching) dropped the zoom, the
   highlight and a playing preview. History's ⋯ moved to the left corner, where
