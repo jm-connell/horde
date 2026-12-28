@@ -181,7 +181,8 @@ All notable changes to Horde are documented here. The format follows
 
 - **A card keeps its hover effect under the ⋯ menu.** Moving the mouse onto
   ⋯ (Recommended, History) or ✕ (Continue watching) dropped the zoom, the
-  highlight and a playing preview.
+  highlight and a playing preview. History's ⋯ moved to the left corner, where
+  it no longer covers **+ Queue**.
 - **Downloading a whole channel queues each video on its own.** A channel link
   became one endless download that stopped at the first video it could not get.
   It is now listed and imported like a playlist, from any of its link forms, so

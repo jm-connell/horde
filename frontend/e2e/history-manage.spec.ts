@@ -35,9 +35,16 @@ test("streamed videos are in History and can be removed from it", async ({
   ).toBeVisible();
 
   await entry.hover();
-  await entry
-    .getByRole("button", { name: "History options for A streamed documentary" })
-    .click();
+  const options = entry.getByRole("button", {
+    name: "History options for A streamed documentary",
+  });
+  // The two buttons over the thumbnail have a corner each.
+  const menuBox = (await options.boundingBox())!;
+  const queueBox = (await entry
+    .getByRole("button", { name: "+ Queue" })
+    .boundingBox())!;
+  expect(menuBox.x + menuBox.width).toBeLessThan(queueBox.x);
+  await options.click();
   await page.getByRole("menuitem", { name: "Remove from history" }).click();
   const dialog = page.getByRole("dialog", {
     name: "Remove “A streamed documentary” from your history?",
