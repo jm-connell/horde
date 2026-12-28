@@ -94,6 +94,11 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **The Offline page takes less room.** Storage is one short line beside the
+  heading, a long list of downloads is one box that scrolls, and a note says to
+  keep Horde open until they finish.
+- **The installed app's tab bar leaves while you scroll down** and comes back as
+  you scroll up, as the header does. Ask is not offered while offline.
 - **The web app loads faster on a slow line.** Its files are sent compressed:
   1 MB instead of 3 MB for a first visit or an update.
 - **A YouTube Short downloads when you ask for it.** The Download page no
@@ -204,6 +209,14 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **A download "to this device" is saved only on the device that asked for it.**
+  Every open Horde page used to save a copy when one finished, other people's
+  phones included. It also gets its thumbnail now.
+- **A video saved only to a device shows only what there is.** Its page had an
+  empty comments box.
+- **Turning a phone on its side and back no longer loses the header** on a page
+  too short to scroll, such as a downloaded video's.
+- **Captions in the iPhone's own fullscreen player** are centred and larger.
 - **Downloads no longer fail at random with "Download produced no file".**
   YouTube now gives about one lookup in four addresses that stop a few
   megabytes in (HTTP 403). Horde looks the video up again, up to three times,
