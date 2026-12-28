@@ -130,6 +130,48 @@ test("a stream downloads to the library from the panel, and the button shows how
   await expect(button(page)).toHaveAttribute("data-status", "none");
 });
 
+test("the panel grows out of its button and goes back into it", async ({
+  page,
+}) => {
+  await openStream(page);
+  const from = (await button(page).boundingBox())!;
+  /** The panel's box with its movement held at `at` (0 to 1). */
+  const heldAt = (at: number) =>
+    panelOf(page).evaluate((panel, at) => {
+      const moving = panel.parentElement!.getAnimations()[0]!;
+      moving.pause();
+      moving.currentTime = at * Number(moving.effect!.getTiming().duration);
+      const { x, y, width, height } = panel.getBoundingClientRect();
+      const { opacity } = getComputedStyle(panel.parentElement!);
+      if (at === 1) moving.finish();
+      return { x: x + width / 2, y, width, height, opacity };
+    }, at);
+
+  await button(page).click();
+  const seed = await heldAt(0);
+  expect(seed.width).toBeLessThan(30);
+  expect(Math.abs(seed.x - (from.x + from.width / 2))).toBeLessThan(15);
+  expect(Math.abs(seed.y - (from.y + from.height))).toBeLessThan(4);
+  const full = await heldAt(1);
+  expect(full.width).toBeGreaterThan(500);
+  // One scale for both, so the text is never bent; and never see-through.
+  const middle = seed.width / seed.height;
+  expect(Math.abs(middle - full.width / full.height)).toBeLessThan(0.1);
+  expect([seed.opacity, full.opacity]).toEqual(["1", "1"]);
+
+  // The place cards and the quality buttons have the same corners.
+  const corners = await panelOf(page)
+    .locator("[data-place], [aria-label='Quality'] button")
+    .evaluateAll((els) => els.map((el) => getComputedStyle(el).borderRadius));
+  expect(new Set(corners).size).toBe(1);
+  await expect(
+    panelOf(page).getByRole("button", { name: /^Audio only/ })
+  ).toBeVisible();
+
+  await button(page).click();
+  await expect(panelOf(page)).toHaveCount(0);
+});
+
 test("over plain http a video is saved as a file, and the panel says so", async ({
   page,
 }) => {

@@ -648,14 +648,16 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   watch page, the same for a streamed and a library video; what each place can
   do comes from `useStreamPlaces` / `useLibraryPlaces`. The panel (`DropSheet`)
   is a sheet from the bottom on a phone, over a dim that starts below the
-  player, and a window that unfolds down from the button on wider screens:
+  player, and a window that grows out of the button (one scale, 300ms, back into
+  it in 200ms) on wider screens:
   neither ever covers the video. In it: two place cards (`PlaceChoice`, also
-  the Download page's destination), quality chips with sizes, one main button.
+  the Download page's destination), quality chips with sizes (all 8px corners),
+  one main button.
   The button gives a small bump (scale 1.06, 200ms) as it opens the panel and
   none as it closes. Closed with a download under way, the panel shrinks into
   the button's icon, which is then a progress ring around the arrow, and at the
-  end a check; otherwise it leaves the way it came. It moves by transform and
-  height only, never opacity, so its blur or glass holds all the way.
+  end a check; otherwise it leaves the way it came. It moves by transform
+  only, never opacity, so its blur or glass holds all the way.
 - **Places.** Name where a video is kept the same everywhere: **Library**
   ("On your server") and **This device** (which kind it is
   cannot be told for sure: an iPad says it is a Mac; "Offline · In-app" over HTTPS, "Saves a video file" over plain

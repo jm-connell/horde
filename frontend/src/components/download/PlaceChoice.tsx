@@ -39,7 +39,7 @@ export default function PlaceChoice({
             data-horde="download-place"
             data-place={o.id}
             onClick={() => onChange(o.id)}
-            className={`relative flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border bg-ink-800/50 px-3 py-2.5 text-left transition-colors duration-150 ${
+            className={`relative flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border bg-ink-800/50 px-3 py-2.5 text-left transition-colors duration-150 ${
               chosen
                 ? "border-accent bg-linear-to-r from-accent/12 to-accent/12 text-accent"
                 : "border-ink-600 text-gray-200 hover:border-gray-500"
