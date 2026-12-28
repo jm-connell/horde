@@ -630,7 +630,17 @@ export default function VideoPlayer({
           !isMini && playing && !controlsVisible ? " cursor-none" : ""
         }`}
         style={{ touchAction: "manipulation" }}
-        onMouseMove={onPlayerMouseMove}
+        // After a tap, browsers send a mouse move that never happened, which
+        // brought back the controls that the tap had just hidden. A pointer
+        // event says what moved.
+        onMouseMove={touchControls ? undefined : onPlayerMouseMove}
+        onPointerMove={
+          touchControls
+            ? (e) => {
+                if (e.pointerType === "mouse") onPlayerMouseMove();
+              }
+            : undefined
+        }
         onMouseLeave={onPlayerMouseLeave}
         onTouchStart={
           isMini

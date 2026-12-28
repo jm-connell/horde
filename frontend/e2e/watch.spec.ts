@@ -640,8 +640,10 @@ test("on a phone a tap shows or hides the controls and the centre button plays",
   const box = (await video.boundingBox())!;
   const tapPicture = () =>
     page.touchscreen.tap(box.x + box.width / 4, box.y + box.height / 4);
-  // A tap on the picture toggles the controls, not playback.
+  // A tap on the picture toggles the controls, not playback. They stay hidden:
+  // the mouse move browsers send after a tap used to bring them back at once.
   await tapPicture();
+  await page.waitForTimeout(300);
   await expect(bar).toHaveAttribute("data-visible", "false");
   expect(await paused()).toBe(true);
   await tapPicture();
