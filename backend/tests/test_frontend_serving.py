@@ -120,3 +120,23 @@ def test_full_build_serves_wiki_and_spa(tmp_path):
 
     assert "Horde wiki" in client.get("/wiki/").text
     assert "<title>Horde</title>" in client.get("/watch/12").text
+
+
+def test_app_files_are_compressed(tmp_path):
+    """An app update makes a phone fetch every one of them, 3 MB if sent as they are."""
+    client = _client(tmp_path)
+    script = tmp_path / "static" / "assets" / "index-abc123.js"
+    script.write_text("console.log('horde');\n" * 500)
+
+    packed = client.get("/assets/index-abc123.js")
+    assert packed.headers["content-encoding"] == "gzip"
+    assert "accept-encoding" in packed.headers["vary"].lower()
+    assert "immutable" in packed.headers["cache-control"]
+    assert int(packed.headers["content-length"]) < script.stat().st_size / 5
+    assert packed.text == script.read_text()
+
+    plain = client.get(
+        "/assets/index-abc123.js", headers={"Accept-Encoding": "identity"}
+    )
+    assert "content-encoding" not in plain.headers
+    assert plain.content == script.read_bytes()

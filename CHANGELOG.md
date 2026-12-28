@@ -88,6 +88,8 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **The web app loads faster on a slow line.** Its files are sent compressed:
+  1 MB instead of 3 MB for a first visit or an update.
 - **A YouTube Short downloads when you ask for it.** The Download page no
   longer refuses one. Shorts still stay out of channel feeds, Recommended,
   auto-download and playlists, and so do the ones you downloaded.
