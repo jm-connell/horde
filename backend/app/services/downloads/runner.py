@@ -9,6 +9,7 @@ method so the control flow (what is retried, what ends the job) stays readable.
 import enum
 import errno
 import logging
+import re
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -24,6 +25,7 @@ from ..fsutil import safe_rel
 from ..live.sessions import is_live_info
 from ..outtmpl import windows_filenames_ok
 from ..paths import staging_dir
+from ..url_clean import youtube_video_id
 from ..ytdlp_common import (
     ERROR_KIND_DISK_FULL,
     ERROR_KIND_MEMBERS,
@@ -38,8 +40,10 @@ from ..ytdlp_common import (
     extract_info_gated,
     extract_used_cookies,
     is_disk_full_error,
+    is_media_refused,
     is_members_only_entry,
     is_members_only_error,
+    js_client_available,
     plain_title,
     record_extract_failure,
     remember_cookie_required,
@@ -92,6 +96,12 @@ from .staging import (
 logger = logging.getLogger(__name__)
 
 _MEMBERS_ONLY_SKIPPED = "Members-only video — skipped"
+
+_FORMAT_UNAVAILABLE = re.compile("requested format is not available", re.I)
+
+#: Seconds before each new lookup of a video whose media was refused (HTTP 403).
+#: Refusals come in runs of up to half a minute.
+REFUSED_MEDIA_RETRY_DELAYS = (1.0, 5.0, 20.0)
 
 
 class _Outcome(enum.Enum):
@@ -225,6 +235,10 @@ class DownloadRun:
             "overwrites": True,
             "windowsfilenames": windows_filenames_ok(self.out_root),
             "format_sort": format_sort_for(spec.quality_preset, spec.video_codec),
+            # A dropped connection goes on from where it stopped: yt-dlp's own
+            # default, which as a library it does not use (none).
+            "retries": 10,
+            "fragment_retries": 10,
             "file_access_retries": 10,
             "retry_sleep_functions": {"file_access": lambda n: 0.5 * (n + 1)},
             "extractor_args": youtube_extractor_args(),
@@ -301,7 +315,7 @@ class DownloadRun:
             self.attempt_paths = set()
             try:
                 outcome = self._attempt(fmt)
-            except MembersOnlyError, DownloadHeld:
+            except MembersOnlyError, DownloadHeld, DownloadCancelled:
                 raise
             except Exception as exc:
                 if self.live_clip:
@@ -323,7 +337,9 @@ class DownloadRun:
 
     def _recovered_after_failure(self, exc: Exception) -> bool:
         """A failed attempt may still have left a finished file; else clean up."""
-        self.last_exc = exc
+        # "Requested format is not available" says less than why the one before failed.
+        if self.last_exc is None or not _FORMAT_UNAVAILABLE.search(str(exc)):
+            self.last_exc = exc
         if self.ytdlp_logger.members_only or is_members_only_error(exc):
             raise MembersOnlyError(_MEMBERS_ONLY_SKIPPED) from exc
         recovered = resolve_merged_video(
@@ -511,6 +527,7 @@ class DownloadRun:
 
         # A copy: yt-dlp writes its defaults into the dict it is given, and a
         # retry starts again from these options (clip range, audio track).
+        self.ytdlp_logger.failure = None
         with yt_dlp.YoutubeDL(dict(ydl_opts)) as ydl:
             self._members_only_check()
             self._register_outputs(ydl)
@@ -522,9 +539,21 @@ class DownloadRun:
             }
             try:
                 self._extract(ydl)
+                self._locate_output(ydl)
+                self._raise_logged_failure()
             except Exception as exc:  # noqa: BLE001 - re-raised unless survivable
                 self._handle_download_error(exc, ydl_opts)
-            self._locate_output(ydl)
+                self._locate_output(ydl)
+                self._raise_logged_failure()
+
+    def _raise_logged_failure(self) -> None:
+        """No file came out: raise what yt-dlp only logged (``ignoreerrors``)."""
+        if self.final_path is None:
+            # A cancel is an exception to yt-dlp like any other: logged as well.
+            self._raise_if_cancelled()
+        failure = self.ytdlp_logger.failure
+        if self.final_path is None and failure is not None:
+            raise RuntimeError(failure)
 
     def _register_outputs(self, ydl: Any) -> None:
         """Remember the files yt-dlp is about to write, and tell the scanner."""
@@ -546,9 +575,6 @@ class DownloadRun:
         downloaded = ydl.extract_info(self.spec.url, download=True)
         self._members_only_check()
         self._disk_full_check()
-        if self.ytdlp_logger.js_client_only is not None:
-            # Logged, not raised (ignoreerrors): hand it to the retry.
-            raise RuntimeError(self.ytdlp_logger.js_client_only)
         self._absorb(downloaded)
 
     def _absorb(self, downloaded: Any) -> None:
@@ -560,7 +586,6 @@ class DownloadRun:
 
     def _handle_download_error(self, exc: Exception, ydl_opts: dict[str, Any]) -> None:
         """Decide what a failed ``extract_info`` means; raise unless it is survivable."""
-        self.last_exc = exc
         if should_retry_with_cookies(
             ydl_opts, exc, logger_members_only=self.ytdlp_logger.members_only
         ):
@@ -569,6 +594,8 @@ class DownloadRun:
             raise MembersOnlyError(_MEMBERS_ONLY_SKIPPED) from exc
         elif should_retry_with_js(ydl_opts, exc):
             self._retry_with_js_client(ydl_opts)
+        elif self._media_refused(exc):
+            self._retry_refused_media(exc, ydl_opts)
         elif not is_recoverable_download_error(exc):
             raise exc
         else:
@@ -589,6 +616,7 @@ class DownloadRun:
         self.used_cookies = True
         remember_cookie_required(url)
         self.ytdlp_logger.members_only = False
+        self.ytdlp_logger.failure = None
         logger.info("Retrying download with cookies after age/members gate: %s", url)
         with yt_dlp.YoutubeDL(apply_cookie_opts(ydl_opts)) as ydl_auth:
             self._register_outputs(ydl_auth)
@@ -603,13 +631,49 @@ class DownloadRun:
 
         logger.info("Retrying download with YouTube's JS client: %s", self.spec.url)
         self.used_js = True
-        self.ytdlp_logger.js_client_only = None
+        self.ytdlp_logger.failure = None
         with yt_dlp.YoutubeDL(with_js_client(ydl_opts)) as ydl_js:
             self._register_outputs(ydl_js)
             downloaded = ydl_js.extract_info(self.spec.url, download=True)
             self._members_only_check()
             self._disk_full_check()
             self._absorb(downloaded)
+
+    def _media_refused(self, exc: Exception) -> bool:
+        """The site answered 403 for the media (``is_media_refused``).
+
+        ffmpeg fetches a clip's part of the video, and says only that it failed.
+        """
+        message = str(exc)
+        return is_media_refused(message) or (
+            self.spec.clip is not None and "ffmpeg exited with code" in message
+        )
+
+    def _retry_refused_media(self, exc: Exception, ydl_opts: dict[str, Any]) -> None:
+        """Look the video up again, a few times, after a 403 for its media.
+
+        YouTube's JS client goes first and last: its addresses are not the ones
+        refused. What already arrived is kept, and yt-dlp goes on from there.
+        """
+        import yt_dlp
+
+        js = youtube_video_id(self.spec.url) is not None and js_client_available()
+        for number, delay in enumerate(REFUSED_MEDIA_RETRY_DELAYS):
+            logger.warning(
+                "download job %s: media refused (HTTP 403), looking the video up again",
+                self.spec.job_id,
+            )
+            if self.cancel.wait(delay):
+                raise DownloadCancelled() from exc
+            self.ytdlp_logger.failure = None
+            opts = with_js_client(ydl_opts) if js and number % 2 == 0 else ydl_opts
+            with yt_dlp.YoutubeDL(dict(opts)) as ydl:
+                self._register_outputs(ydl)
+                self._extract(ydl)
+                self._locate_output(ydl)
+            if self.final_path is not None:
+                return
+        raise exc
 
     def _locate_output(self, ydl: Any) -> None:
         """Find the file the download wrote (yt-dlp may name it differently)."""
