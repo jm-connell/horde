@@ -13,13 +13,14 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { useMenuKeyboard } from "../../hooks/useMenuKeyboard";
 import { EASE_FLUID } from "../../motion";
 import { UI_MENU_SURFACE } from "../../uiMenu";
-import Collapse from "../Collapse";
 import LiquidGlass from "../LiquidGlass";
 
 const OPEN_MS = 300;
 const CLOSE_MS = 200;
 const FOLD_MS = 300;
 const EDGE_PX = 16;
+/** How small the window is as it leaves its button. */
+const SEED_SCALE = 0.04;
 /** Dragged down this far, letting go closes the sheet. */
 const DRAG_CLOSE_PX = 80;
 
@@ -35,11 +36,11 @@ function playerBottom(): number {
 
 /**
  * A panel of a button: on a phone a sheet from the bottom of the screen, on a
- * wider one a window that unfolds down from the button (never up, over the
- * video; the page scrolls to it when there is no room). Closing, it folds into
+ * wider one a window that grows out of the button (never up, over the video;
+ * the page scrolls to it when there is no room). Closing, it folds into
  * `foldInto` when that is set, else it goes back the way it came.
  *
- * It moves by transform and height only: an ancestor below full opacity would
+ * It moves by transform only: an ancestor below full opacity would
  * drop the panel's blur, or its glass, until the fade ends (DESIGN.md).
  */
 export default function DropSheet({
@@ -60,7 +61,6 @@ export default function DropSheet({
 }) {
   const isMobile = useIsMobile();
   const [present, setPresent] = useState(open);
-  const [unfolded, setUnfolded] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const moving = useRef<Animation | null>(null);
@@ -75,14 +75,27 @@ export default function DropSheet({
   if (open) shown.current = children;
   if (open && !present) setPresent(true);
 
-  useMenuKeyboard(surfaceRef, open && present && (isMobile || unfolded), {
+  useMenuKeyboard(surfaceRef, open && present, {
     kind: "popup",
     label,
     onClose,
     triggerRef,
   });
 
-  // In: the sheet slides up; the window unfolds (Collapse) once it is there.
+  /** Out of the button's lower edge, all of it at one scale: nothing is bent. */
+  const seed = useCallback(
+    (box: HTMLElement) => {
+      const button = triggerRef.current?.getBoundingClientRect();
+      if (button) {
+        const { left, top } = box.getBoundingClientRect();
+        box.style.transformOrigin = `${button.left + button.width / 2 - left}px ${button.bottom - top}px`;
+      }
+      return { transform: `scale(${SEED_SCALE})` };
+    },
+    [triggerRef]
+  );
+
+  // In: the sheet slides up; the window grows out of its button.
   useLayoutEffect(() => {
     const box = boxRef.current;
     if (!open || !box) return;
@@ -93,41 +106,30 @@ export default function DropSheet({
     box.style.right = "";
     const left = isMobile ? EDGE_PX : box.getBoundingClientRect().left;
     if (left < EDGE_PX) box.style.right = `${left - EDGE_PX}px`;
-    if (isMobile && !stillMotion())
+    // Where it ends, read before it moves.
+    const { bottom } = box.getBoundingClientRect();
+    if (!stillMotion())
       moving.current = box.animate(
-        [{ transform: "translateY(100%)" }, { transform: "none" }],
+        [
+          isMobile ? { transform: "translateY(100%)" } : seed(box),
+          { transform: "none" },
+        ],
         { duration: OPEN_MS, easing: EASE_FLUID }
       );
-  }, [open, present, isMobile]);
-  useEffect(() => {
-    if (!open || !present) return;
-    setUnfolded(true);
-    if (isMobile) return;
-    // Its full height is known from the start, while it is still folded.
-    const box = boxRef.current;
-    const surface = surfaceRef.current;
-    if (!box || !surface) return;
-    const over =
-      box.getBoundingClientRect().top +
-      surface.offsetHeight +
-      16 -
-      window.innerHeight;
-    if (over > 0)
+    const over = bottom + EDGE_PX - window.innerHeight;
+    if (!isMobile && over > 0)
       window.scrollBy({
         top: over,
         behavior: stillMotion() ? "auto" : "smooth",
       });
-  }, [open, present, isMobile]);
+  }, [open, present, isMobile, seed]);
 
   // Out.
   useEffect(() => {
     if (open || !present) return;
     const box = boxRef.current;
     const mark = foldRef.current?.current;
-    const gone = () => {
-      setUnfolded(false);
-      setPresent(false);
-    };
+    const gone = () => setPresent(false);
     if (!box || stillMotion()) {
       gone();
       return;
@@ -135,6 +137,7 @@ export default function DropSheet({
     const dragged = drag.current?.by ?? 0;
     drag.current = null;
     if (mark) {
+      box.style.transformOrigin = "";
       const from = box.getBoundingClientRect();
       const to = mark.getBoundingClientRect();
       const x = to.left + to.width / 2 - (from.left + from.width / 2);
@@ -164,9 +167,14 @@ export default function DropSheet({
         { duration: CLOSE_MS, easing: "ease-in", fill: "forwards" }
       );
     } else {
-      setUnfolded(false);
-      const timer = window.setTimeout(gone, CLOSE_MS);
-      return () => window.clearTimeout(timer);
+      // From where it is (it may still be growing), to where it came from.
+      moving.current = box.animate(
+        [
+          { transform: getComputedStyle(box).transform },
+          { transform: `scale(${SEED_SCALE})` },
+        ],
+        { duration: CLOSE_MS, easing: "ease-in", fill: "forwards" }
+      );
     }
     const out = moving.current;
     out.onfinish = gone;
@@ -271,13 +279,7 @@ export default function DropSheet({
         ref={boxRef}
         className="absolute top-full right-0 z-40 mt-2 w-136 max-w-[calc(100vw-2rem)]"
       >
-        <Collapse
-          open={open ? unfolded : foldInto != null}
-          durationClass="duration-200"
-          className="opacity-100! motion-reduce:transition-none"
-        >
-          {surface}
-        </Collapse>
+        {surface}
       </div>
     );
   return createPortal(
