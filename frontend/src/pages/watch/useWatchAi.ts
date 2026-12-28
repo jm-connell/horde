@@ -265,6 +265,8 @@ export function useWatchAi(
   const mediaDescription = video ? video.description : stream?.meta.description;
   const canAiChat =
     aiAvailable &&
+    // A video saved only to this device: the server cannot read it.
+    !(videoId != null && videoId < 0) &&
     aiChatEnabled &&
     !!(
       (mediaTitle || "").trim() ||

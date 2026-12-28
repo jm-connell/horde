@@ -70,24 +70,26 @@ export default function WatchInfoPanels({
   // the description side by side there instead of one narrow column hugging
   // the left edge. Narrower screens keep one column at a readable width.
   const sideBySide = !columnBounded && !queueBeside && showAi;
-  const comments = !commentsOn ? null : video ? (
-    <CommentsPanel
-      key={`video-${video.id}`}
-      videoId={video.id}
-      streamYoutubeId={null}
-    />
-  ) : (
-    // A broadcast's talk is in YouTube's live chat, not its comments.
-    source.kind === "stream" &&
-    !source.meta.is_live && (
+  // A video saved only to this device (a negative id) has none on the server.
+  const comments =
+    !commentsOn || (video && video.id < 0) ? null : video ? (
       <CommentsPanel
-        key={`stream-${source.url}`}
-        videoId={null}
-        streamYoutubeId={youtubeVideoIdFromUrl(source.url)}
-        readNow={streamStarted}
+        key={`video-${video.id}`}
+        videoId={video.id}
+        streamYoutubeId={null}
       />
-    )
-  );
+    ) : (
+      // A broadcast's talk is in YouTube's live chat, not its comments.
+      source.kind === "stream" &&
+      !source.meta.is_live && (
+        <CommentsPanel
+          key={`stream-${source.url}`}
+          videoId={null}
+          streamYoutubeId={youtubeVideoIdFromUrl(source.url)}
+          readNow={streamStarted}
+        />
+      )
+    );
 
   return (
     <div
