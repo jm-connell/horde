@@ -21,7 +21,8 @@ Reach Horde as if you were on the LAN. No public port, no reverse proxy required
 !!! tip "Want offline videos and the installable app?"
     Those need an **https://** address. Tailscale can provide one for free on
     your private tailnet with `tailscale serve`. See
-    [Offline & installed app → Setting up HTTPS](../guides/offline.md#https).
+    [Offline & installed app → Setting up HTTPS](../guides/offline.md#https), and
+    [this](../guides/offline.md#slow-starts) if videos start slowly away from home.
 
 Chromecast and similar receivers usually live on the home LAN, not on Tailscale. Prefer casting while you are on the same LAN as Horde; remote VPN access is for the browser UI and downloads admin.
 
