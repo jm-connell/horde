@@ -258,7 +258,9 @@ into steps (`ProgressiveBlur`, adapted from Magic UI). The band is the
 island's sibling, never its ancestor, catches no taps, and is gone under
 reduced transparency and, unless Liquid glass is on, while the panel
 transparency is 0%. It slides down out of the way, band and all, while
-the on-screen keyboard is up. Its height (with the home-indicator inset) is `--horde-bottom-bar` on
+the on-screen keyboard is up, and as the page scrolls down; scrolling up brings
+it back, together with the header (`useHiddenOnScroll`). What sits above it
+stays where it is on a scroll. Its height (with the home-indicator inset) is `--horde-bottom-bar` on
 `<html>` (0 while it is away for the keyboard); anything fixed to the bottom
 of the screen (mini player, queue dock, toasts, floating panels, the phone
 Ask panel) adds it to its bottom offset. Bottom sheets and the
