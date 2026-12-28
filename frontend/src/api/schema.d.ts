@@ -2263,6 +2263,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/waiting-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Waiting Quality
+         * @description One quality for all waiting downloads (a member: their own).
+         */
+        post: operations["change_waiting_quality_api_downloads_waiting_quality_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/{job_id}": {
         parameters: {
             query?: never;
@@ -7693,6 +7713,8 @@ export interface components {
             destination: components["schemas"]["DownloadDestination"];
             /** Device File Path */
             device_file_path?: string | null;
+            /** Duration Sec */
+            duration_sec?: number | null;
             /** Error */
             error: string | null;
             /** Error Kind */
@@ -7705,12 +7727,19 @@ export interface components {
             held_reason?: string | null;
             /** Id */
             id: number;
+            /**
+             * Looked Up
+             * @default false
+             */
+            looked_up: boolean;
             /** Notes Pending */
             notes_pending: string | null;
             /** Paused */
             paused: boolean;
             /** Playlist Id */
             playlist_id?: number | null;
+            /** Posted At */
+            posted_at?: string | null;
             /** Progress */
             progress: number;
             /** Quality Preset */
@@ -7746,6 +7775,8 @@ export interface components {
              * @default false
              */
             video_missing: boolean;
+            /** View Count */
+            view_count?: number | null;
         };
         /** DownloadJobUpdate */
         DownloadJobUpdate: {
@@ -7831,6 +7862,11 @@ export interface components {
         DownloadsCancelled: {
             /** Cancelled */
             cancelled: number;
+        };
+        /** DownloadsChanged */
+        DownloadsChanged: {
+            /** Changed */
+            changed: number;
         };
         /** DuplicateGroupPage */
         DuplicateGroupPage: {
@@ -9465,6 +9501,8 @@ export interface components {
             duration?: number | null;
             /** Id */
             id?: string | null;
+            /** Published At */
+            published_at?: string | null;
             /** Thumbnail Url */
             thumbnail_url?: string | null;
             /** Title */
@@ -17181,6 +17219,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadQueueStatus"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_waiting_quality_api_downloads_waiting_quality_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadQualityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadsChanged"];
                 };
             };
             /** @description Validation error */

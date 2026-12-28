@@ -78,6 +78,47 @@ function isChannelPage(host: string, path: string): boolean {
   return !rest[0] || CHANNEL_TAB.test(rest[0]);
 }
 
+/** A YouTube channel, by any of its addresses (not its current broadcast). */
+export function isYoutubeChannelLink(url: string): boolean {
+  if (!isYoutubePlaylistOnlyUrl(url)) return false;
+  const parsed = new URL(url.trim());
+  return isChannelPage(parsed.hostname.toLowerCase(), parsed.pathname);
+}
+
+/** The link in `text`, with its scheme, or null when it is not one. */
+export function pastedLink(text: string): string | null {
+  const link = text.trim();
+  if (/^https?:\/\//i.test(link)) return link;
+  return /^((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(link)
+    ? `https://${link}`
+    : null;
+}
+
+/** What was typed in the box on the Playlists page: a name, or a link to what. */
+export function playlistBoxKind(
+  text: string
+): "name" | "playlist" | "channel" | "video" {
+  const link = pastedLink(text);
+  if (!link || !URL.canParse(link)) return "name";
+  if (isYoutubeChannelLink(link)) return "channel";
+  const { hostname, pathname, searchParams } = new URL(link);
+  // Other sites have playlists too, and only reading one tells.
+  if (!YOUTUBE_HOSTS.has(hostname.toLowerCase())) return "playlist";
+  return searchParams.has("list") || pathname.startsWith("/playlist")
+    ? "playlist"
+    : "video";
+}
+
+/** What a channel link calls the channel, or null for one that has only an id. */
+export function channelNameInLink(url: string): string | null {
+  const [first = "", second] = decodeURIComponent(new URL(url.trim()).pathname)
+    .split("/")
+    .filter(Boolean);
+  if (first.startsWith("@")) return first.slice(1);
+  if (first === "channel") return null;
+  return first === "c" || first === "user" ? (second ?? null) : first;
+}
+
 /** Playlist or channel page with no watch video id — skip these inside a bulk list. */
 export function isYoutubePlaylistOnlyUrl(url: string): boolean {
   try {

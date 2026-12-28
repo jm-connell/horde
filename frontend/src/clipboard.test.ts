@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  channelNameInLink,
   clipboardEventToText,
   clipboardReadAvailable,
   clipboardTextToUrl,
   execPasteInto,
   insecureClipboardHint,
+  isYoutubeChannelLink,
   isYoutubePlaylistOnlyUrl,
   parseDownloadUrlList,
+  playlistBoxKind,
   pasteTextFromButtonClick,
   readClipboardText,
   shouldCapturePagePaste,
@@ -73,6 +76,44 @@ describe("isYoutubePlaylistOnlyUrl", () => {
 
   it.each(urlCases.others)("leaves %s alone", (url) => {
     expect(isYoutubePlaylistOnlyUrl(url)).toBe(false);
+  });
+});
+
+describe("isYoutubeChannelLink", () => {
+  it.each([...urlCases.collections, ...urlCases.others])("%s", (url) => {
+    expect(isYoutubeChannelLink(url)).toBe(
+      urlCases.collections.includes(url) && !url.includes("/playlist?")
+    );
+  });
+});
+
+describe("channelNameInLink", () => {
+  it.each([
+    ["https://www.youtube.com/@LinusTechTips/videos", "LinusTechTips"],
+    ["https://www.youtube.com/%40LinusTechTips", "LinusTechTips"],
+    ["https://www.youtube.com/c/SomeChannel", "SomeChannel"],
+    ["https://www.youtube.com/user/SomeChannel/videos", "SomeChannel"],
+    ["https://www.youtube.com/SomeChannel", "SomeChannel"],
+    ["https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ", null],
+  ])("%s", (url, name) => {
+    expect(channelNameInLink(url)).toBe(name);
+  });
+});
+
+describe("playlistBoxKind", () => {
+  it.each([
+    ["Weekend mix", "name"],
+    ["youtube favourites", "name"],
+    ["https://", "name"],
+    ["https://www.youtube.com/playlist?list=PLtest", "playlist"],
+    ["youtube.com/playlist?list=PLtest", "playlist"],
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLtest", "playlist"],
+    ["https://vimeo.com/showcase/123", "playlist"],
+    ["www.youtube.com/@LinusTechTips", "channel"],
+    ["https://youtu.be/dQw4w9WgXcQ", "video"],
+    ["https://www.youtube.com/@LinusTechTips/live", "video"],
+  ])("%s is a %s", (text, kind) => {
+    expect(playlistBoxKind(text)).toBe(kind);
   });
 });
 

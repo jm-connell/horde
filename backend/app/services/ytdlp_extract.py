@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from .url_clean import is_playlist_only_url
 from .ytdlp_common import (
@@ -383,6 +384,13 @@ def extract_playlist_entries(
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = _as_info(ydl.extract_info(url, download=False))
 
+    from .feed_meta_cache import published_meta_from_entry
+
+    # A channel's list does not repeat its name on every video.
+    owner = info.get("uploader") or info.get("channel")
+    of_channel = is_playlist_only_url(url) and "list" not in parse_qs(
+        urlparse(url).query
+    )
     entries: list[dict[str, Any]] = []
     for entry in _playlist_videos(info):
         if is_members_only_entry(entry) and not cookie_configured():
@@ -406,10 +414,13 @@ def extract_playlist_entries(
                 "id": vid,
                 "url": entry_url,
                 "title": entry.get("title"),
-                "channel": entry.get("uploader") or entry.get("channel"),
+                "channel": entry.get("uploader")
+                or entry.get("channel")
+                or (owner if of_channel else None),
                 "duration": entry.get("duration"),
                 "thumbnail_url": _entry_thumbnail_url(entry, vid),
                 "view_count": view_count,
+                "published_at": published_meta_from_entry(entry).iso,
             }
         )
 

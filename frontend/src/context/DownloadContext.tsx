@@ -75,6 +75,8 @@ interface DownloadContextValue {
   cancelJob: (jobId: number) => Promise<void>;
   /** Take all waiting downloads off the queue (a member: their own). */
   cancelWaiting: () => Promise<void>;
+  /** One quality for all waiting downloads (a member: their own). */
+  changeWaitingQuality: (preset: string) => Promise<void>;
   /** Put a waiting download right after another one (null: first). */
   moveJob: (jobId: number, afterId: number | null) => Promise<void>;
   dismissJob: (jobId: number) => Promise<void>;
@@ -157,6 +159,10 @@ function patchJobFromEvent(
     thumbnail_url: event.thumbnail_url ?? job.thumbnail_url,
     quality_preset: event.quality_preset ?? job.quality_preset,
     available_presets: event.available_presets ?? job.available_presets,
+    looked_up: event.looked_up ?? job.looked_up,
+    view_count: event.view_count ?? job.view_count,
+    duration_sec: event.duration_sec ?? job.duration_sec,
+    posted_at: event.posted_at ?? job.posted_at,
   };
 }
 
@@ -371,7 +377,8 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
         event.channel ||
         event.thumbnail_url ||
         event.quality_preset ||
-        event.available_presets
+        event.available_presets ||
+        event.looked_up
       ) {
         setJobs((prev) =>
           prev.map((j) => (j.id === jobId ? patchJobFromEvent(j, event) : j))
@@ -684,6 +691,17 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     },
   });
 
+  const { mutateAsync: waitingQualityAsync } = useMutation({
+    mutationFn: (preset: string) => api.changeWaitingQuality(preset),
+    onSuccess: ({ changed }) =>
+      showToast(
+        `Changed the resolution of ${changed.toLocaleString("en-US")} download${changed === 1 ? "" : "s"}`
+      ),
+    onError: (err) =>
+      showError(`Could not change the resolution: ${describeError(err)}`),
+    onSettled: () => rereadJobs(),
+  });
+
   const { mutateAsync: moveAsync } = useMutation({
     mutationFn: (v: { jobId: number; afterId: number | null }) =>
       api.moveJob(v.jobId, v.afterId),
@@ -757,6 +775,10 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     (jobId: number) => cancelAsync(jobId).then(noop, noop),
     [cancelAsync]
   );
+  const changeWaitingQuality = useCallback(
+    (preset: string) => waitingQualityAsync(preset).then(noop, noop),
+    [waitingQualityAsync]
+  );
   const cancelWaiting = useCallback(
     () => cancelWaitingAsync().then(noop, noop),
     [cancelWaitingAsync]
@@ -822,6 +844,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       cancelJob,
       moveJob,
       cancelWaiting,
+      changeWaitingQuality,
       dismissJob,
       dismissFinishedJobs,
       pauseQueue,
@@ -844,6 +867,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       cancelJob,
       moveJob,
       cancelWaiting,
+      changeWaitingQuality,
       dismissJob,
       dismissFinishedJobs,
       pauseQueue,

@@ -16,7 +16,14 @@ from ..auth import (
     require_admin,
     require_permission,
 )
-from ..context import AppContext, get_ctx, get_engine, get_paths, get_session
+from ..context import (
+    AppContext,
+    current,
+    get_ctx,
+    get_engine,
+    get_paths,
+    get_session,
+)
 from ..errors import CodedHTTPException, extraction_error
 from ..models import (
     DownloadDestination,
@@ -42,6 +49,7 @@ from ..schemas import (
     DownloadQualityUpdate,
     DownloadQueueStatus,
     DownloadsCancelled,
+    DownloadsChanged,
     SubscribePrompt,
 )
 from ..services import follows, parental, playlists, ytdlp_extract, ytdlp_formats
@@ -55,6 +63,7 @@ from ..services.downloads import staging as download_staging
 from ..services.downloads.queue import download_queue, queue_rank
 from ..services.limits import ExtractionGate, extraction_gate, ytdlp_slot
 from ..services.paths import safe_filename
+from ..services.playlist_listings import job_fields
 from ..services.url_clean import (
     clean_url,
     is_playlist_only_url,
@@ -213,6 +222,7 @@ def _enrich_jobs(
             if prev is None or job_id > prev:
                 latest_by_url[url_key] = job_id
 
+    lookups = current().lookups
     out: list[DownloadJobRead] = []
     for j in jobs:
         # Deleting a video nulls job.video_id (ON DELETE SET NULL); a finished
@@ -236,6 +246,9 @@ def _enrich_jobs(
                     if j.playlist_id in seen_playlists
                     else None,
                     "video_missing": video_missing,
+                    "looked_up": j.status != JobStatus.queued
+                    or bool(j.available_presets_json)
+                    or lookups.is_done(require_id(j)),
                     "superseded": superseded,
                     "subscribe_prompt": prompts.get(require_id(j)),
                     "held_reason": download_queue.held_reason(j.id)
@@ -598,7 +611,7 @@ def create_downloads_bulk(
     skips: list[DownloadBulkSkip] = []
     seen_urls: set[str] = set()
     seen_ids: set[str] = set()
-    titles = ctx.listings.titles()
+    listed = ctx.listings.videos()
 
     from ..services.job_metadata import request_job_metadata
 
@@ -645,7 +658,7 @@ def create_downloads_bulk(
                     url=url,
                     quality_preset=quality,
                     status=JobStatus.queued,
-                    title=titles.get(raw.strip()),
+                    **job_fields(listed.get(raw.strip())),
                     thumbnail_url=youtube_thumbnail_url(yt_id) if yt_id else None,
                     normalize_volume=payload.normalize_volume,
                     video_codec=codec,
@@ -819,6 +832,26 @@ def cancel_waiting_jobs(
 ):
     """Empty the queue (an administrator), or take one's own downloads off it."""
     return DownloadsCancelled(cancelled=download_jobs.cancel_waiting(session, user))
+
+
+@router.post(
+    "/waiting-quality",
+    response_model=DownloadsChanged,
+    dependencies=[Depends(require_permission("download"))],
+)
+def change_waiting_quality(
+    payload: DownloadQualityUpdate,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
+):
+    """One quality for all waiting downloads (a member: their own)."""
+    try:
+        changed = download_jobs.change_waiting_quality(
+            session, payload.quality_preset, user
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return DownloadsChanged(changed=changed)
 
 
 @router.post(

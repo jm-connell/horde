@@ -12,8 +12,14 @@ All notable changes to Horde are documented here. The format follows
 - **A long download queue folds up.** Running downloads stay as cards; more
   than 10 waiting ones become one "Up next" line that opens into a scrolling
   list. Waiting downloads can be dragged into another order or sent to the top
-  (Download next), or all cancelled at once. Queueing more than 100 videos at
+  (Download next), given another resolution one by one or all together, or all
+  cancelled at once. Queueing more than 100 videos at
   once asks first.
+- **A pasted channel is treated as a channel.** The Download page lists its
+  videos to pick from, and one switch subscribes to it and downloads its new
+  uploads, instead of syncing it like a playlist.
+- **One box on Playlists** takes a name for a new playlist or the link of a
+  YouTube playlist to subscribe to. A channel or video link leads to Downloads.
 - **Liquid glass.** Settings → Appearance → Panels → Liquid glass turns the
   top bar, the phone tab bar, menus, toasts, selection bars, dialogs, the Ask
   panel, tooltips and the phone's gesture marks into glass with a lit rim. In
@@ -88,6 +94,8 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **The web app loads faster on a slow line.** Its files are sent compressed:
+  1 MB instead of 3 MB for a first visit or an update.
 - **A YouTube Short downloads when you ask for it.** The Download page no
   longer refuses one. Shorts still stay out of channel feeds, Recommended,
   auto-download and playlists, and so do the ones you downloaded.
@@ -201,7 +209,8 @@ All notable changes to Horde are documented here. The format follows
   It is now listed and imported like a playlist, from any of its link forms, so
   a failed or cancelled video leaves the rest alone (#277). Channels with
   thousands of videos no longer run into a time limit, and queued videos have
-  their titles from the start.
+  their titles from the start. Their qualities are looked up a few at a time,
+  so that YouTube does not take the server for a robot.
 - **Clips of a minute or less from X and other sites download again.** Horde
   took them for YouTube Shorts and dropped them, with "Don't watch shorts",
   "Cancelled" or a database error depending on timing.

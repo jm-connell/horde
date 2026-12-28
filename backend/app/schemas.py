@@ -422,6 +422,13 @@ class DownloadJobRead(BaseModel):
     created_at: datetime
     #: Place in the queue, lowest first. None: the job's id.
     queue_rank: int | None = None
+    #: Its details were read from YouTube, or could not be. A long queue is looked
+    #: up slowly.
+    looked_up: bool = False
+    view_count: int | None = None
+    duration_sec: int | None = None
+    #: May be approximate (from "3 years ago").
+    posted_at: datetime | None = None
     video_missing: bool = False
     superseded: bool = False
     playlist_id: int | None = None
@@ -472,6 +479,10 @@ class DownloadQualityUpdate(BaseModel):
 
 class DownloadsCancelled(BaseModel):
     cancelled: int
+
+
+class DownloadsChanged(BaseModel):
+    changed: int
 
 
 class DownloadMove(BaseModel):
@@ -975,6 +986,8 @@ class PlaylistPreviewEntry(BaseModel):
     duration: float | None = None
     thumbnail_url: str | None = None
     view_count: int | None = None
+    #: May be approximate (from "3 years ago").
+    published_at: str | None = None
 
 
 class PlaylistPreview(BaseModel):

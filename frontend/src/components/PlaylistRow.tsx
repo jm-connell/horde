@@ -630,7 +630,6 @@ export default function PlaylistRow({
               {canEdit && editing && isOwner && (
                 <div className="mt-4">
                   <PlaylistVisibilityPicker
-                    legend="Who can see this playlist"
                     value={playlist.visibility}
                     canShare={can("manage_playlists")}
                     disabled={actionBusy}

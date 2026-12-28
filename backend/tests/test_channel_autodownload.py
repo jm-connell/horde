@@ -383,7 +383,7 @@ def test_create_download_accepts_a_short(client, monkeypatch, init_db, path):
             "title": "Quick tip #shorts",
             "duration": 22,
             "url": url,
-            "published_at": "2024-01-01",
+            "published_at": "2024-01-01T00:00:00+00:00",
             "is_playlist": False,
         },
     )

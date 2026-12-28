@@ -1,48 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
-import { useSettings } from "../hooks/useSettings";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { useConfirm } from "../context/ConfirmContext";
-import { LARGE_IMPORT, largeImportConfirm } from "../largeImport";
-import { describeError } from "../apiErrors";
-import { useToast } from "../context/ToastContext";
-import { usePresets } from "../queries/app";
 import { queryKeys } from "../queries/keys";
 import { setPlaylistList, usePlaylists } from "../queries/playlists";
 import LoadingIndicator from "../components/LoadingIndicator";
 import PlaylistRow from "../components/PlaylistRow";
-import PlaylistVisibilityPicker from "../components/PlaylistVisibilityPicker";
-import ThemedSelect from "../components/ThemedSelect";
-import type { Playlist, PlaylistVisibility } from "../types";
-import { PRESET_ORDER, presetOptionLabel } from "../presets";
+import type { Playlist } from "../types";
 import { moveItem } from "../utils";
-import { button } from "../components/buttons";
+import NewPlaylist from "./playlists/NewPlaylist";
 
 export default function Playlists() {
-  const { can, user } = useAuth();
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const { showError } = useToast();
-  const confirm = useConfirm();
   const { playlists, isPending: loading } = usePlaylists();
-  const [name, setName] = useState("");
-  const [subscribeUrl, setSubscribeUrl] = useState("");
-  const [settings] = useSettings();
-  // Null until the user picks one: their default quality.
-  const [pickedPreset, setPickedPreset] = useState<string | null>(null);
-  const subscribePreset = pickedPreset ?? settings.defaultDownloadPreset;
-  const allPresets = usePresets([...PRESET_ORDER]);
-  // Anyone may make a private playlist; App-wide takes the Manage playlists grant.
-  const canShare = can("manage_playlists");
-  const [chosenVisibility, setVisibility] = useState<PlaylistVisibility>(
-    canShare ? "public" : "private"
-  );
-  const visibility: PlaylistVisibility = canShare
-    ? chosenVisibility
-    : "private";
-
   const expandedId = Number(params.get("open")) || null;
 
   const setExpandedId = (id: number | null) => {
@@ -73,50 +46,6 @@ export default function Playlists() {
     );
     setExpandedId(created.id);
     void load();
-  };
-
-  const createMutation = useMutation({
-    mutationFn: (newName: string) =>
-      api.createPlaylist(newName, { visibility }),
-    onSuccess: (created) => {
-      setName("");
-      addToList(created);
-    },
-    onError: (err) =>
-      showError(`Could not create playlist: ${describeError(err)}`),
-  });
-  const busy = createMutation.isPending;
-  const create = () => {
-    if (name.trim()) createMutation.mutate(name.trim());
-  };
-
-  const subscribeMutation = useMutation({
-    mutationFn: async (v: { url: string; preset: string }) => {
-      const count = (await api.previewPlaylist(v.url)).entries.length;
-      if (count > LARGE_IMPORT && !(await confirm(largeImportConfirm(count)))) {
-        return null;
-      }
-      return api.importPlaylist(v.url, v.preset, {
-        subscribe: true,
-        visibility,
-      });
-    },
-    onSuccess: (created) => {
-      if (!created) return; // Decided against a large one: keep the link.
-      setSubscribeUrl("");
-      addToList(created);
-    },
-    onError: (err) =>
-      showError(`Could not subscribe to playlist: ${describeError(err)}`),
-  });
-  const subscribing = subscribeMutation.isPending;
-  const subscribe = () => {
-    if (subscribeUrl.trim()) {
-      subscribeMutation.mutate({
-        url: subscribeUrl.trim(),
-        preset: subscribePreset,
-      });
-    }
   };
 
   const reorderMutation = useMutation({
@@ -160,92 +89,8 @@ export default function Playlists() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="mb-1 text-2xl font-bold text-gray-100">Playlists</h1>
-      <p className="mb-6 text-sm text-gray-400">
-        Create your own lists, private or shared with everyone, or subscribe to
-        a YouTube playlist so new videos download automatically.
-      </p>
-
-      <div className="mb-6">
-        <div
-          className={`ui-panel grid gap-6 rounded-xl bg-ink-900 p-5 ring-1 ring-ink-700 ${
-            can("download") ? "md:grid-cols-2" : ""
-          }`}
-        >
-          <div className="min-w-0">
-            <h2 className="mb-3 text-sm font-medium text-gray-200">
-              New Horde playlist
-            </h2>
-            <div className="flex gap-2">
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && create()}
-                placeholder="Playlist name"
-                className="min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-950 px-3 py-2 text-sm text-gray-100 outline-hidden focus:border-accent"
-              />
-              <button
-                onClick={create}
-                disabled={busy || !name.trim()}
-                className={`${button("primary")} shrink-0`}
-              >
-                Create
-              </button>
-            </div>
-          </div>
-          {can("download") && (
-            <div className="min-w-0">
-              <h2 className="mb-3 text-sm font-medium text-gray-200">
-                Subscribe to YouTube playlist
-              </h2>
-              <div className="flex gap-2">
-                <input
-                  value={subscribeUrl}
-                  onChange={(e) => setSubscribeUrl(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && subscribe()}
-                  placeholder="YouTube playlist URL"
-                  className="min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-950 px-3 py-2 text-sm text-gray-100 outline-hidden focus:border-accent"
-                />
-                <button
-                  onClick={subscribe}
-                  disabled={subscribing || !subscribeUrl.trim()}
-                  className={`${button("primary")} shrink-0`}
-                >
-                  {subscribing ? "Subscribing…" : "Subscribe"}
-                </button>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <span className="shrink-0 text-sm text-gray-400">
-                  Max resolution
-                </span>
-                <ThemedSelect
-                  aria-label="Max resolution"
-                  value={subscribePreset}
-                  options={allPresets.map((p) => ({
-                    value: p,
-                    label: presetOptionLabel(p, undefined),
-                  }))}
-                  onChange={setPickedPreset}
-                  className="w-44 shrink-0"
-                  buttonClassName="w-full py-2"
-                />
-                <p className="min-w-40 flex-1 text-xs leading-snug text-muted">
-                  Horde periodically checks for and downloads new playlist
-                  videos.
-                </p>
-              </div>
-            </div>
-          )}
-          <div className="md:col-span-full">
-            <PlaylistVisibilityPicker
-              legend="Who can see new playlists"
-              value={visibility}
-              onChange={setVisibility}
-              canShare={canShare}
-            />
-          </div>
-        </div>
-      </div>
+      <h1 className="mb-4 text-2xl font-bold text-gray-100">Playlists</h1>
+      <NewPlaylist onCreated={addToList} />
 
       {loading ? (
         <LoadingIndicator />

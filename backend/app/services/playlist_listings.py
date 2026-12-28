@@ -3,7 +3,8 @@
 A channel with thousands of videos takes minutes to list, longer than a browser or
 a proxy waits for one answer. So the read runs on its own thread, a request waits
 for it only briefly, and the page asks again. The list is kept for a while: the
-import that follows needs the same one, and its titles name the queued downloads.
+import that follows needs the same one, and what it says about the videos
+shows in the queue before any of them is looked up.
 """
 
 from __future__ import annotations
@@ -11,6 +12,8 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 from . import ytdlp_extract
@@ -24,6 +27,21 @@ FRESH_SEC = 60.0
 ABANDONED_SEC = 90.0
 MAX_KEPT = 8
 MAX_CONCURRENT = 3
+
+
+def job_fields(entry: Mapping[str, Any] | None) -> dict[str, Any]:
+    """What a list says about a video, as fields of its download job."""
+    if not entry:
+        return {}
+    posted = entry.get("published_at")
+    duration = entry.get("duration")
+    return {
+        "title": entry.get("title"),
+        "channel": entry.get("channel"),
+        "view_count": entry.get("view_count"),
+        "duration_sec": int(duration) if duration else None,
+        "posted_at": datetime.fromisoformat(posted) if posted else None,
+    }
 
 
 class _Read:
@@ -82,15 +100,15 @@ class PlaylistListings:
             raise read.error
         return read.listing
 
-    def titles(self) -> dict[str, str]:
-        """Video URL to title, for every list kept."""
+    def videos(self) -> dict[str, dict[str, Any]]:
+        """What the lists that are kept say about a video, by its URL."""
         with self._lock:
             listings = [r.listing for r in self._reads.values() if r.done.is_set()]
         return {
-            entry["url"]: entry["title"]
+            entry["url"]: entry
             for listing in listings
             for entry in listing.get("entries") or []
-            if entry.get("url") and entry.get("title")
+            if entry.get("url")
         }
 
     def _run(self, url: str, read: _Read) -> None:

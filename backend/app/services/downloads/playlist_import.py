@@ -18,6 +18,7 @@ from ...models import (
 )
 from .. import activity
 from ..channel_catalog import skips as catalog_skips
+from ..playlist_listings import job_fields
 from ..url_clean import (
     clean_url,
     is_playlist_only_url,
@@ -42,7 +43,7 @@ def enqueue_playlist_entry(
     entry_url: str,
     quality_preset: str,
     origin: str = JobOrigin.manual.value,
-    title: str | None = None,
+    listed: Mapping[str, Any] | None = None,
     stop: threading.Event | None = None,
 ) -> tuple[str, int | None]:
     """Resolve one playlist entry without waiting for any download.
@@ -90,13 +91,13 @@ def enqueue_playlist_entry(
             url=cleaned,
             quality_preset=quality_preset or "best",
             status=JobStatus.queued,
-            title=title,
             thumbnail_url=thumb,
             video_codec=default_download_video_codec(),
             destination=DownloadDestination.library.value,
             playlist_id=playlist_id,
             paused=download_queue.is_paused(),
             origin=origin,
+            **job_fields(listed),
         )
         session.add(job)
         try:
@@ -122,7 +123,7 @@ def run_playlist_entries(
     playlist_id: int,
     entries: list[str],
     quality_preset: str,
-    titles: Mapping[str, str | None] | None = None,
+    listed: Mapping[str, Mapping[str, Any]] | None = None,
     *,
     activity_handle: Any = None,
     origin: str = JobOrigin.manual.value,
@@ -135,8 +136,8 @@ def run_playlist_entries(
     (so it honours concurrency and pause, and survives a restart) and is
     attached by ``attach_download_to_playlist`` when it completes; see
     ``attach_slot`` for how playlist order is kept. Items on the playlist that
-    are not on the remote list stay after the remote entries. ``titles`` (by entry
-    URL) name the jobs before their metadata is looked up. Cancelling all waiting
+    are not on the remote list stay after the remote entries. ``listed`` (by entry
+    URL) is what the list said about each, until it is looked up. Cancelling all waiting
     downloads ends the run; ``stop`` is the caller's event for that, when it began
     before the list was read.
     """
@@ -157,7 +158,7 @@ def run_playlist_entries(
                 entry_url,
                 quality_preset,
                 origin,
-                title=(titles or {}).get(entry_url),
+                listed=(listed or {}).get(entry_url),
                 stop=stop,
             )
             if stop.is_set():
@@ -194,7 +195,7 @@ def run_playlist_import(
     playlist_id: int,
     entries: list[str],
     quality_preset: str,
-    titles: Mapping[str, str | None] | None = None,
+    listed: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> None:
     total = len(entries)
     with activity.track(
@@ -207,7 +208,7 @@ def run_playlist_import(
         done=0,
     ) as handle:
         run_playlist_entries(
-            playlist_id, entries, quality_preset, titles, activity_handle=handle
+            playlist_id, entries, quality_preset, listed, activity_handle=handle
         )
 
 
@@ -215,11 +216,11 @@ def start_playlist_import(
     playlist_id: int,
     entries: list[str],
     quality_preset: str,
-    titles: Mapping[str, str | None] | None = None,
+    listed: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> None:
     thread = threading.Thread(
         target=run_playlist_import,
-        args=(playlist_id, entries, quality_preset, titles),
+        args=(playlist_id, entries, quality_preset, listed),
         daemon=True,
     )
     thread.start()

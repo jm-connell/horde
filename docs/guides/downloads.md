@@ -145,6 +145,8 @@ The URL field accepts **comma-separated links**. One link still loads preview an
 
 Running downloads always show as cards. When more than 10 others are waiting, those fold into one **Up next** line with their count. Open it to scroll through the whole queue in order, press a row to open its full card above the list (title, channel, quality, note), or cancel it with its ×.
 
+A playlist or channel comes with the titles of its videos, so they are all listed at once. Their qualities take a lookup each: the first 20 are looked up right away and the others one every 30 seconds, so that YouTube does not take the server for a robot. Until then a moving line stands in for the quality. Several videos in a row from one channel stand under its name, each with its age, views and length. Downloading does not wait for this.
+
 To change what comes next, press **Download next** (the arrow to the top) on a waiting row or card, or drag a row of **Up next** by its handle. Dragging needs a mouse; on a phone use the button. The order is one queue for everybody and survives a restart. New downloads join at the end.
 
 **Cancel all**, on the **Up next** line, takes every waiting download off the queue after asking, and stops an import that is still adding some. What is downloading carries on. An administrator empties the whole queue; anybody else removes the ones they queued and those of their own playlists. A subscribed playlist queues its missing videos again at the next check, as does a channel's [auto-download](channels.md#autodownload) for the older videos it was asked for, so turn that off first if you do not want them. A new upload that was waiting to be downloaded automatically does not come back by itself.
@@ -189,13 +191,17 @@ If the disk runs out **while** a download writes (`No space left on device`), th
 
 Completed library downloads land in the [Library](library.md), organized by channel/year on disk ([storage layout](../ops/storage-layout.md)). Device jobs show **Watch** once saved offline, and a **Save file** action to also save the raw file to the device.
 
-Playlist URLs are library-only (device destination is hidden). When Horde detects a playlist you choose one of three actions:
+Playlist and channel URLs are library-only (device destination is hidden). For a **playlist** you choose one of three actions:
 
 | Action | What it does |
 |--------|----------------|
 | **Download as playlist** (default) | One-time download, with the videos kept together as a playlist in Horde |
 | **Subscribe** | Sync with the YouTube playlist and download new videos as they appear |
 | **Download videos** | Download like regular videos, without organizing into a playlist |
+
+A **channel** is a list of its videos to pick from; they download like any other video. **Subscribe and download new uploads** also [subscribes](channels.md#subscriptions) you to it and downloads what it uploads from now on, at the chosen resolution (it needs the **Manage subscriptions** permission). To have only the new ones, deselect all, or press **Subscribe** while the list is still being read.
+
+**Max resolution for all videos** applies to the whole playlist or channel. In the queue, **Up next** changes it for everything that waits (a member: for their own downloads), and each row for one video.
 
 ## Sending links to Horde { #sending-links }
 
@@ -215,7 +221,7 @@ Paste a **playlist** or **channel** URL on the Download page:
 
 1. Horde loads playlist entries.
 2. Choose **Download as playlist**, **Subscribe**, or **Download videos**.
-3. For the two downloads, select which items (all or a subset). Subscribe uses the full remote list.
+3. For the two downloads, select which items (all or a subset). Subscribing to a playlist uses the full remote list.
 4. Optionally set a **playlist name** (import and subscribe).
 5. Choose a quality preset and run the action.
 

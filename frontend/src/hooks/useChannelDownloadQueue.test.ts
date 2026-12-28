@@ -47,6 +47,7 @@ function job(patch: Partial<DownloadJob> & { url: string }): DownloadJob {
     available_presets: [],
     destination: "library",
     video_codec: "av1",
+    looked_up: true,
     video_missing: false,
     superseded: false,
     ...patch,

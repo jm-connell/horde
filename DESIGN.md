@@ -482,13 +482,17 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   when reorderable, quiet remove button on the right.
 - **Up next.** More than 10 waiting downloads fold into one `ui-panel` line
   (chevron, "Up next", the muted count, a small **Cancel all** at the right)
-  under the running cards. Open, it is a
+  under the running cards. Open, it has a line to change every resolution and a
   `max-h-96` scrolling list of 52px rows. What moves a row is at its left: a
   drag handle (not on touch screens) and a quiet arrow-to-top (Download next).
-  Then its muted `tabular-nums` place, a 72px thumbnail and title over channel,
-  and, alone at the right so it is not hit by mistake, a quiet × (cancel). A
-  pressed row moves up beside the running cards as a full card, with "Back to
-  Up next" under it. A waiting card has the arrow left of its title.
+  Then its muted `tabular-nums` place (on phones a badge on the thumbnail, for
+  want of room), a 72px thumbnail, and the title over its age, views, length and resolution (a
+  quiet menu). Alone at the right, so it is not hit by mistake, a quiet ×
+  (cancel). Three or more videos in a row from one channel stand under a sticky
+  heading with its name instead of repeating it. A detail that is still looked
+  up is a 6px `ink-700` line with the progress bar's moving light. A pressed row
+  moves up beside the running cards as a full card, with "Back to Up next" under
+  it. A waiting card has the arrow left of its title.
 - **Server log.** A full-width page (`max-w-6xl`): level chips (Everything,
   Info, Warnings, Errors), a filter box and a removable "Request …" chip,
   then one `ui-panel` list of `font-mono` `text-xs` rows divided by `ink-800`
