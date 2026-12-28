@@ -390,13 +390,7 @@ export default function Download() {
         : "Download to this device";
     }
     return approx ? `Download (${approx})` : "Download";
-  }, [
-    submitting,
-    selectedPresetSize,
-    toDevice,
-    isBulkList,
-    urlList.length,
-  ]);
+  }, [submitting, selectedPresetSize, toDevice, isBulkList, urlList.length]);
 
   const playlistTotalSize = useMemo(() => {
     if (!isPlaylist || selectedUrls.size === 0) return undefined;
