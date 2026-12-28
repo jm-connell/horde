@@ -34,7 +34,7 @@ describe("presets", () => {
   });
 
   it("labels audio bitrates", () => {
-    expect(presetOptionLabel("audio", undefined)).toBe("Audio (best)");
+    expect(presetOptionLabel("audio", undefined)).toBe("Audio only (best)");
     expect(presetOptionLabel("audio-128", undefined)).toBe("Audio · 128 kbps");
   });
 
@@ -65,7 +65,7 @@ describe("presets", () => {
     expect(finishedQualityLabel("best", 1080)).toBe("1080p");
     expect(finishedQualityLabel("best", null, [])).toBe("");
     expect(finishedQualityLabel("best", null, ["1440p", "720p"])).toBe("1440p");
-    expect(finishedQualityLabel("audio", 1080)).toBe("Audio (best)");
+    expect(finishedQualityLabel("audio", 1080)).toBe("Audio only (best)");
     expect(finishedQualityLabel("720p", 720)).toBe("720p");
   });
 

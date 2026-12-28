@@ -123,7 +123,7 @@ export default function DownloadMenu({
             />
           </span>
         ) : done ? (
-          "Saved"
+          "Downloaded"
         ) : (
           "Download"
         )}
