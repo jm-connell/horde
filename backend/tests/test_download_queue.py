@@ -13,8 +13,7 @@ from app.services.downloads.queue import DownloadQueue, download_queue
 def _add_job(session: Session, **fields) -> DownloadJob:
     job = DownloadJob(
         url=fields.pop("url", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
-        quality_preset="best",
-        **{"status": JobStatus.queued, **fields},
+        **{"status": JobStatus.queued, "quality_preset": "best", **fields},
     )
     session.add(job)
     session.commit()
@@ -283,6 +282,7 @@ def test_all_waiting_downloads_get_one_quality(client, init_db, monkeypatch):
         plain = _add_job(session).id
         known = _add_job(session, available_presets_json='["720p", "480p"]').id
         same = _add_job(session).id
+        music = _add_job(session, quality_preset="audio").id
 
     def change(preset: str):
         body = {"quality_preset": preset}
@@ -298,6 +298,7 @@ def test_all_waiting_downloads_get_one_quality(client, init_db, monkeypatch):
         plain: "1080p",
         known: "1080p",
         same: "1080p",
+        music: "audio",  # A resolution does not make a video of it.
     }
     assert change("1080p").json() == {"changed": 0}
     # Best is the best there is, where that is known.

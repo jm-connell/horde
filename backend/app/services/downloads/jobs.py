@@ -23,6 +23,7 @@ from ..url_clean import clean_url, youtube_video_id
 from ..ytdlp_formats import (
     QUALITY_FORMATS,
     decode_available_presets,
+    is_audio_preset,
     resolve_quality_preset,
 )
 from . import device_access
@@ -208,13 +209,18 @@ def _waiting_of(session: Session, user: AuthUser) -> list[DownloadJob]:
 def change_waiting_quality(
     session: Session, requested_preset: str, user: AuthUser
 ) -> int:
-    """Set the quality of every waiting job (``_waiting_of``); how many changed."""
+    """Set the quality of every waiting job (``_waiting_of``); how many changed.
+
+    A resolution is for videos: what waits as audio stays audio.
+    """
     preset = (requested_preset or "").strip()
     if preset not in QUALITY_FORMATS:
         raise ValueError("Unknown quality preset")
     with job_mutate_lock:
         changed = []
         for job in _waiting_of(session, user):
+            if is_audio_preset(job.quality_preset) and not is_audio_preset(preset):
+                continue
             available = decode_available_presets(job.available_presets_json)
             resolved = resolve_quality_preset(preset, available)
             if resolved != job.quality_preset and not download_queue.is_running(
