@@ -47,6 +47,8 @@ Shaka keeps one codec's ladder per load (`preferredVideo` drops the other codecs
 
 That split keeps archive watching simple (one file per rendition, no server work while watching) while preview can adapt bitrate on live extracts. Subtitle handling differs slightly under MSE/Shaka (cues rendered via overlays / text tracks as needed) compared to native library playback.
 
+A library file's subtitle `<track>`s are rendered only after its `loadedmetadata`, and taken out before the same element loads again (`useTrackGate`): iOS 27 fails any file with `MEDIA_ERR_SRC_NOT_SUPPORTED` when an English track is there as it starts to load. Call `dropTracks()` before a `load()` or a new `src` set by hand.
+
 After player refactors, use the [Video player smoke checklist](../reference/video-player-smoke.md).
 
 ## Casting and CORS

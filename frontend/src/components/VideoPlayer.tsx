@@ -14,6 +14,7 @@ import {
 } from "./player/playerAside";
 import { playerLayout } from "./player/playerLayout";
 import { usePlayerViewMode } from "./player/usePlayerViewMode";
+import { useTrackGate } from "./player/useTrackGate";
 import { useVideoEvents } from "./player/useVideoEvents";
 import { usePlayerVolume } from "./player/usePlayerVolume";
 import { usePlayerSource } from "./player/usePlayerSource";
@@ -119,6 +120,7 @@ export default function VideoPlayer({
     onVolumeChange
   );
   const [captionLang, setCaptionLang] = useState<string | null>(null);
+  const { loadedSrc, setLoadedSrc, dropTracks } = useTrackGate();
   const {
     available: castAvailable,
     casting,
@@ -137,6 +139,7 @@ export default function VideoPlayer({
     poster,
     tracks,
     captionLang,
+    dropTracks,
     onProgress,
     setCurrent,
     setDuration,
@@ -223,7 +226,10 @@ export default function VideoPlayer({
     initialPosition,
     mediaSuspended,
     casting: chromecastCasting,
+    dropTracks,
   });
+  const tracksMounted =
+    effectiveStreamType !== "dash" && loadedSrc === effectiveSrc;
 
   const {
     qualityChoice,
@@ -309,6 +315,7 @@ export default function VideoPlayer({
     tracks,
     streamType: effectiveStreamType,
     shakaReady,
+    tracksMounted,
     playing,
     mode,
     userInitiatedFullscreen,
@@ -514,6 +521,8 @@ export default function VideoPlayer({
     setDuration,
     setVideoAspect,
     setMediaError,
+    setLoadedSrc,
+    dropTracks,
     setCaptionMode,
     hideBuffering,
     autoplay,
@@ -654,7 +663,7 @@ export default function VideoPlayer({
           className={`${videoClass} ${subtitleClass}`}
         >
           {/* Kept for PiP / iOS native-fullscreen fallback; overlay paints normally. */}
-          {effectiveStreamType !== "dash" &&
+          {tracksMounted &&
             tracks.map((t) => (
               <track
                 key={`${effectiveSrc}-${t.lang}`}

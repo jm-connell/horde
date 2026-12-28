@@ -22,6 +22,9 @@ interface Options {
   setDuration: (sec: number) => void;
   setVideoAspect: (aspect: number) => void;
   setMediaError: (message: string | null) => void;
+  /** The file whose metadata is in, or null once the element is emptied. */
+  setLoadedSrc: (src: string | null) => void;
+  dropTracks: () => void;
   setCaptionMode: () => void;
   hideBuffering: () => void;
   autoplay: (el: HTMLVideoElement) => void;
@@ -57,6 +60,8 @@ export function useVideoEvents({
   setDuration,
   setVideoAspect,
   setMediaError,
+  setLoadedSrc,
+  dropTracks,
   setCaptionMode,
   hideBuffering,
   autoplay,
@@ -103,8 +108,10 @@ export function useVideoEvents({
       hideBuffering();
       onReady?.();
     },
+    onEmptied: () => setLoadedSrc(null),
     onLoadedMetadata: (e: VideoEvent) => {
       const el = e.currentTarget;
+      setLoadedSrc(effectiveSrc);
       setDuration(el.duration);
       if (el.videoWidth > 0 && el.videoHeight > 0) {
         setVideoAspect(el.videoWidth / el.videoHeight);
@@ -141,6 +148,7 @@ export function useVideoEvents({
       const at = Math.max(el.currentTime, prevTimeRef.current);
       if (at > 1 && fileReloadBudget.current.take(at)) {
         pendingSeekRef.current = at;
+        dropTracks();
         el.load();
         return;
       }
