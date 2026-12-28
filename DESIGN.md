@@ -503,6 +503,9 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   up is a 6px `ink-700` line with the progress bar's moving light. A pressed row
   moves up beside the running cards as a full card, with "Back to Up next" under
   it. A waiting card has the arrow left of its title.
+- **A device's own queue.** On the Offline page, more than four videos under way
+  show the running one in full and the rest as single lines in one box that
+  scrolls (`max-h-80`), so a long list never pushes the saved videos away.
 - **Server log.** A full-width page (`max-w-6xl`): level chips (Everything,
   Info, Warnings, Errors), a filter box and a removable "Request …" chip,
   then one `ui-panel` list of `font-mono` `text-xs` rows divided by `ink-800`
