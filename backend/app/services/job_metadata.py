@@ -116,8 +116,11 @@ def create_worker() -> BackgroundWorker:
 
 def _loop(worker: BackgroundWorker) -> None:
     lookups = current().lookups
-    while not worker.stopping:
+    while True:
+        # Cleared before the check: a stop in between would be slept through.
         lookups.wake.clear()
+        if worker.stopping:
+            return
         try:
             with Session(get_engine()) as session:
                 job_id, wait = lookups.next(session, time.monotonic())
