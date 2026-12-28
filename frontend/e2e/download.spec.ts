@@ -5,13 +5,15 @@ test("download form previews a link and switches destination", async ({
 }) => {
   await page.goto("/download");
   await expect(
-    page.getByText("Paste a YouTube or other supported link.")
+    page.getByRole("heading", { name: "Download", level: 1 })
   ).toBeVisible();
   const download = page.getByRole("button", { name: /^Download( \(|$)/ });
   await expect(download).toBeDisabled();
 
   await page
-    .getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    .getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
     .fill("https://example.invalid/watch?v=e2eclip");
   await expect(page.getByPlaceholder("Auto-detected").first()).toHaveValue(
     "E2E preview clip",
@@ -51,7 +53,9 @@ test("a list of links with a YouTube Short in it sends them all", async ({
   });
   await page.goto("/download");
   await page
-    .getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    .getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
     .fill(links.join(", "));
   await page.locator("form button[type=submit]").click();
   await expect.poll(() => sent).toEqual(links);
@@ -70,7 +74,7 @@ test("no Paste button where the Clipboard API is unavailable", async ({
   });
   await page.goto("/download");
   await expect(
-    page.getByText("Paste a YouTube or other supported link.")
+    page.getByRole("heading", { name: "Download", level: 1 })
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Paste" })).toHaveCount(0);
 });
@@ -205,7 +209,9 @@ test("a shared link fills the form and previews, but never queues itself", async
   await page.goto(`/download?${shared}`);
 
   await expect(
-    page.getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    page.getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
   ).toHaveValue("https://example.invalid/watch?v=e2eclip");
   await expect(page.getByPlaceholder("Auto-detected").first()).toHaveValue(
     "E2E preview clip",
@@ -221,7 +227,9 @@ test("a shared link fills the form and previews, but never queues itself", async
 
   await page.reload();
   await expect(
-    page.getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    page.getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
   ).toHaveValue("");
 });
 
@@ -230,16 +238,16 @@ test("a plain ?url= link prefills the form", async ({ page }) => {
     `/download?url=${encodeURIComponent("https://example.invalid/watch?v=e2eclip")}`
   );
   await expect(
-    page.getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    page.getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
   ).toHaveValue("https://example.invalid/watch?v=e2eclip");
   await expect.poll(() => new URL(page.url()).search).toBe("");
 });
 
 test("the bookmarklet help builds a link for this server", async ({ page }) => {
   await page.goto("/download");
-  await page
-    .getByRole("button", { name: "Send links from your browser" })
-    .click();
+  await page.getByRole("button", { name: "Send links via bookmark" }).click();
   const link = page.getByRole("link", { name: "Send to Horde" });
   const href = await link.getAttribute("href");
   expect(href).toMatch(/^javascript:/);
@@ -303,7 +311,9 @@ test("a queued download can be renamed, cancelled and cleared; a failed one retr
 
   await page.goto("/download");
   await page
-    .getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    .getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
     .fill("https://example.invalid/watch?v=e2eclip");
   await expect(page.getByPlaceholder("Auto-detected").first()).toHaveValue(
     "E2E preview clip"

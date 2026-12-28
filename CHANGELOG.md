@@ -94,6 +94,8 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **A tidier Download page.** The explanations around the form are gone; **Send
+  links via bookmark** sits beside **Video URL**.
 - **Channels you might like** comes after the fourth row of Recommended, not the
   second.
 - **The Offline page takes less room.** Storage is one short line beside the

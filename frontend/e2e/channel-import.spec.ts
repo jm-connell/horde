@@ -3,7 +3,8 @@ import { expect, streamQueueEvents, test } from "./fixtures";
 
 const CHANNEL = "https://www.youtube.com/@Northwind";
 const PLAYLIST = "https://www.youtube.com/playlist?list=PLnorthwind";
-const FIELD = "Video, playlist or channel URL (YouTube, etc.)";
+const FIELD =
+  "YouTube link, playlist, channel, etc. (accepts comma-separated links)";
 
 /** A channel link that lists `count` videos (the e2e server never reads YouTube). */
 async function stubChannel(page: Page, count: number, ready = async () => {}) {
