@@ -298,9 +298,12 @@ export function useSubscribe() {
         ? `Subscribed to ${channel}; new uploads will download by themselves`
         : `Subscribed to ${channel}`
     );
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.follows.subscriptions,
-    });
+    if (preset) {
+      // Subscribing read the list before automatic downloads were on.
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.follows.subscriptions,
+      });
+    }
   };
 
   return {
