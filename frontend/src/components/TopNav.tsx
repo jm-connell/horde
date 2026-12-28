@@ -14,6 +14,7 @@ import {
 } from "../context/PlaybackContext";
 import { useSearch } from "../context/SearchContext";
 import { useHomeReset } from "../context/HomeResetContext";
+import { useHiddenOnScroll } from "../hooks/useHiddenOnScroll";
 import { useInstalledApp } from "../hooks/useInstalledApp";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useVisualViewport } from "../hooks/useVisualViewport";
@@ -58,7 +59,10 @@ export default function TopNav() {
   const [menuShown, setMenuShown] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [useHamburger, setUseHamburger] = useState(false);
-  const [navHidden, setNavHidden] = useState(false);
+  const [navHidden, showNav] = useHiddenOnScroll(
+    useHamburger,
+    menuOpen || searchOpen || menuRendered
+  );
   // The bar's height below the safe-area inset. The inset itself is added in
   // CSS (`navOffset`): iOS changes it after load (launch, rotation, leaving
   // fullscreen) without resizing the header's content box, so a measured
@@ -112,7 +116,6 @@ export default function TopNav() {
   const menuPanelRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const desktopSearchRef = useRef<HTMLInputElement>(null);
-  const lastScrollY = useRef(0);
 
   const navOffset = `calc(env(safe-area-inset-top) + ${barH}px)`;
 
@@ -250,38 +253,12 @@ export default function TopNav() {
     settings.textSize,
   ]);
 
-  useEffect(() => {
-    if (!useHamburger) {
-      setNavHidden(false);
-      return;
-    }
-    lastScrollY.current = window.scrollY;
-    const onScroll = () => {
-      if (menuOpen || searchOpen || menuRendered) {
-        setNavHidden(false);
-        lastScrollY.current = window.scrollY;
-        return;
-      }
-      const y = window.scrollY;
-      const delta = y - lastScrollY.current;
-      lastScrollY.current = y;
-      if (y < 8) {
-        setNavHidden(false);
-        return;
-      }
-      if (delta > 4) setNavHidden(true);
-      else if (delta < -4) setNavHidden(false);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [useHamburger, menuOpen, searchOpen, menuRendered]);
-
   const openSearch = () => {
     // Render the box and focus it within the tap: iOS only raises the
     // keyboard for a focus made while handling the user's gesture.
     flushSync(() => {
       setMenuOpen(false);
-      setNavHidden(false);
+      showNav();
       setSearchOpen(true);
     });
     (useHamburger ? searchInputRef : desktopSearchRef).current?.focus();
@@ -369,7 +346,7 @@ export default function TopNav() {
         // Open the box where we are; typing goes home (onSearchInput), so a
         // stray key press does not pull the user off the watch page.
         setMenuOpen(false);
-        setNavHidden(false);
+        showNav();
         setSearchOpen(true);
       } else {
         desktopSearchRef.current?.focus();
@@ -398,7 +375,7 @@ export default function TopNav() {
 
   const toggleMenu = () => {
     setSearchOpen(false);
-    setNavHidden(false);
+    showNav();
     setMenuOpen((v) => !v);
   };
 

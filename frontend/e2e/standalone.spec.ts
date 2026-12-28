@@ -611,3 +611,132 @@ test("pulling Recommended down reshuffles it instead of reloading", async ({
   await refreshed;
   expect(await kept(page)).toBe(true);
 });
+
+const navBars = (page: Page) => ({
+  top: page.locator("[data-horde='nav']"),
+  tabs: page.locator("[data-horde='tab-bar']"),
+});
+
+test("the tab bar and the header leave on scrolling down and return on scrolling up", async ({
+  page,
+}) => {
+  await launch(page, "/download");
+  const { top, tabs } = navBars(page);
+  await expect(tabs).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        window.scrollTo(0, 150); // again until the page has loaded its length
+        return window.scrollY;
+      })
+    )
+    .toBe(150);
+  await expect(tabs).not.toBeInViewport();
+  await expect(top).not.toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 100));
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+  await expect(top).toBeInViewport({ ratio: 1 });
+});
+
+test("turning the phone back brings the bars back on a page too short to scroll", async ({
+  page,
+}) => {
+  // A page moved by the turn itself is not always reported (iPhone), so the
+  // bars cannot count on a scroll event to come back.
+  await page.addInitScript(() =>
+    window.addEventListener(
+      "scroll",
+      (e) => {
+        if ((window as Window & { mute?: boolean }).mute)
+          e.stopImmediatePropagation();
+      },
+      true
+    )
+  );
+  await launch(page, "/playlists");
+  const { top, tabs } = navBars(page);
+  const cdp = await page.context().newCDPSession(page);
+  const turn = (width: number, height: number) =>
+    cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+  await turn(844, 390);
+  await page.waitForTimeout(600);
+  await page.evaluate(() => window.scrollTo(0, 60));
+  await expect(top).toHaveAttribute("data-nav-hidden", "true");
+  await page.evaluate(() => {
+    (window as Window & { mute?: boolean }).mute = true;
+  });
+  await turn(390, 844);
+  await expect(top).not.toHaveAttribute("data-nav-hidden");
+  await expect(top).toBeInViewport({ ratio: 1 });
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+  await tabs.getByRole("link", { name: "Home" }).tap();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("Ask is not offered while offline", async ({ page }) => {
+  await launch(page, "/");
+  const { tabs } = navBars(page);
+  await expect(tabs.getByRole("button", { name: "Ask" })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("horde:offlineMode", "1"));
+  await page.reload();
+  await expect(page.locator("[data-horde='offline-page']")).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Home" })).toBeVisible();
+  await expect(tabs.getByRole("button", { name: "Ask" })).toHaveCount(0);
+  await expect(page.locator("[data-horde='nav-ask']")).toHaveCount(0);
+});
+
+test.describe("captions in the iPhone's own fullscreen player", () => {
+  // The caption file is answered here, not by the worker.
+  test.use({ serviceWorkers: "block" });
+
+  test("are centred, where YouTube's file asks for the left edge", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      // An iPhone has no element fullscreen, only the video's own player.
+      for (const name of ["requestFullscreen", "webkitRequestFullscreen"])
+        Object.defineProperty(Element.prototype, name, { value: undefined });
+      Object.assign(HTMLVideoElement.prototype, {
+        webkitEnterFullscreen(this: HTMLVideoElement) {
+          this.dispatchEvent(new Event("webkitbeginfullscreen"));
+        },
+      });
+    });
+    await page.route(/\/api\/videos\/\d+\/subtitles\/en/, (route) =>
+      route.fulfill({
+        contentType: "text/vtt",
+        body: "WEBVTT\n\n00:00:00.000 --> 00:00:59.000 align:start position:0%\nHello there\n",
+      })
+    );
+    await page.route(/\/api\/videos\/\d+$/, async (route) => {
+      const video = await (await route.fetch()).json();
+      await route.fulfill({
+        json: { ...video, subtitles: [{ lang: "en", path: "x.en.vtt" }] },
+      });
+    });
+    await openFirstVideo(page);
+    const video = page.locator("video").first();
+    await video.evaluate((v: HTMLVideoElement) => v.pause());
+    const cc = page.getByRole("button", { name: "CC (subtitles)" });
+    await cc.tap();
+    await expect(cc).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".subtitle-overlay")).toContainText(
+      "Hello there"
+    );
+    await page.getByRole("button", { name: "Fullscreen", exact: true }).tap();
+    await expect
+      .poll(() =>
+        video.evaluate((v: HTMLVideoElement) => {
+          const [track] = v.textTracks;
+          const cue = track?.cues?.[0] as VTTCue | undefined;
+          return [track?.mode, cue?.align, cue?.position];
+        })
+      )
+      .toEqual(["showing", "center", "auto"]);
+  });
+});
