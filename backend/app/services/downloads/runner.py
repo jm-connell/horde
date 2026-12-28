@@ -64,6 +64,7 @@ from ..ytdlp_formats import (
     pick_original_audio_format,
     video_heights,
 )
+from ..ytdlp_ranges import read_more_from_youtube
 from . import clips, dbwrite, lifecycle
 from .artifacts import cleanup_partial_files, reject_unplayable, resolve_merged_video
 from .errors import (
@@ -557,6 +558,7 @@ class DownloadRun:
 
     def _register_outputs(self, ydl: Any) -> None:
         """Remember the files yt-dlp is about to write, and tell the scanner."""
+        read_more_from_youtube(ydl)
         self.prepared = Path(ydl.prepare_filename(self.metadata_info))
         for candidate in (self.prepared, self.prepared.with_suffix(".mp4")):
             rel = safe_rel(candidate)
