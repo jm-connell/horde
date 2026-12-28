@@ -1,6 +1,11 @@
-"""The byte ranges YouTube lists for each format, kept on yt-dlp's formats.
+"""What YouTube tells yt-dlp about a video and yt-dlp leaves out.
 
-A DASH manifest needs to know where a file's init segment and index are.
+**The title in English.** YouTube translates titles in its lists and on a
+video's page. yt-dlp takes a video's title from the player's answer, which is
+never translated, so a video changed its language when it was opened. The page it
+has read by then has the title as the lists show it.
+
+**The byte ranges of each format**, kept on yt-dlp's formats. A DASH manifest needs to know where a file's init segment and index are.
 YouTube's answer says so for every format (``initRange``, ``indexRange``), and
 yt-dlp leaves it out. Without it each file has to be asked for its first bytes
 before a stream can start (``stream_preview._probe_representations``).
@@ -63,6 +68,22 @@ def _by_media_key(player_responses: Any) -> dict[tuple[str, ...], dict[str, Any]
     return found
 
 
+def _title_on_page(page: Any) -> str | None:
+    """The title a video's page shows, from the page's data."""
+    try:
+        parts = page["contents"]["twoColumnWatchNextResults"]["results"]["results"]
+        for part in parts["contents"]:
+            title = (part.get("videoPrimaryInfoRenderer") or {}).get("title")
+            if title:
+                text = title.get("simpleText") or "".join(
+                    run["text"] for run in title["runs"]
+                )
+                return text.strip() or None
+    except AttributeError, KeyError, TypeError:
+        logger.debug("No title in a YouTube page's data", exc_info=True)
+    return None
+
+
 @functools.cache
 def _extractor() -> type:
     from yt_dlp.extractor.youtube import YoutubeIE as YtdlpYoutubeIE
@@ -70,6 +91,20 @@ def _extractor() -> type:
     # The class name is the extractor's key in yt-dlp: it must stay "Youtube"
     # to take the place of yt-dlp's own and to read its extractor_args.
     class YoutubeIE(YtdlpYoutubeIE):
+        _page_title: str | None = None
+
+        def _download_initial_data(self, *args: Any, **kwargs: Any) -> Any:
+            page = super()._download_initial_data(*args, **kwargs)
+            self._page_title = _title_on_page(page)
+            return page
+
+        def _real_extract(self, url: str) -> Any:
+            self._page_title = None
+            info = super()._real_extract(url)
+            if self._page_title and info.get("title"):
+                info["title"] = self._page_title
+            return info
+
         def _extract_formats_and_subtitles(
             self, video_id: str, player_responses: Any, *args: Any, **kwargs: Any
         ) -> Iterator[Any]:
@@ -94,15 +129,15 @@ def _extractor() -> type:
     return YoutubeIE
 
 
-def keep_listed_ranges(ydl: Any) -> None:
-    """Have ``ydl`` keep the ranges YouTube lists (``LISTED_KEY``).
+def read_more_from_youtube(ydl: Any) -> None:
+    """Have ``ydl`` keep the English title and the listed ranges (``LISTED_KEY``).
 
-    A yt-dlp this cannot be added to works as it does without it: the streams
-    it looks up are probed for their ranges.
+    A yt-dlp this cannot be added to works as it does without it: titles stay
+    in their own language, and streams are probed for their ranges.
     """
     try:
         ydl.add_info_extractor(_extractor()())
     except Exception:
         logger.warning(
-            "Could not have yt-dlp keep YouTube's byte ranges", exc_info=True
+            "Could not have yt-dlp keep more of YouTube's answer", exc_info=True
         )

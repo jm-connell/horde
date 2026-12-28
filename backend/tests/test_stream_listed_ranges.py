@@ -106,6 +106,27 @@ def youtube(monkeypatch):
     return formats
 
 
+def _page_titled(monkeypatch, title: object) -> None:
+    """The video's page shows ``title``; the player still says "A video"."""
+    shown = {"videoPrimaryInfoRenderer": {"title": title}}
+    page = {"results": {"results": {"contents": [{"other": {}}, shown]}}}
+    data = {"contents": {"twoColumnWatchNextResults": page}}
+    fake = yt_dlp.YoutubeDL.urlopen
+
+    def urlopen(self, req):
+        response = fake(self, req)
+        if "/watch" not in response.url:
+            return response
+        body = response.read().replace(
+            b'{"contents": {"a": 1}}', json.dumps(data).encode()
+        )
+        return Response(
+            io.BytesIO(body), response.url, {"Content-Type": "text/html"}, status=200
+        )
+
+    monkeypatch.setattr(yt_dlp.YoutubeDL, "urlopen", urlopen)
+
+
 def _lookup() -> dict:
     return ytdlp_common._ytdlp_extract(
         URL,
@@ -124,6 +145,17 @@ def test_ytdlps_formats_carry_the_ranges_youtube_lists(youtube):
     assert info["extractor_key"] == "Youtube"
     by_id = {f["format_id"]: f.get(LISTED_KEY) for f in info["formats"]}
     assert by_id["137"] == {"init": "0-740", "index": "741-1229", "duration": 60.041}
+
+
+def test_a_video_keeps_the_translated_title_of_youtubes_lists(youtube, monkeypatch):
+    _page_titled(monkeypatch, {"runs": [{"text": "Full "}, {"text": "fight"}]})
+    assert _lookup()["title"] == "Full fight"
+
+
+@pytest.mark.parametrize("title", [None, {}, {"runs": []}, {"runs": [{}]}, "x"])
+def test_a_page_without_a_title_leaves_the_players(youtube, monkeypatch, title):
+    _page_titled(monkeypatch, title)
+    assert _lookup()["title"] == "A video"
 
 
 def test_each_dub_keeps_its_own_ranges(youtube):
