@@ -547,6 +547,14 @@ def classify_ytdlp_error(
         return _finish(ERROR_KIND_COOKIES, msg)
 
     if re.search(r"http error 403|403:\s*forbidden", raw, re.I):
+        from .ytdlp_extract import is_youtube_url
+
+        if url and not is_youtube_url(url):
+            return _finish(
+                ERROR_KIND_UNKNOWN,
+                "The site refused the request (HTTP 403). It may turn away "
+                "downloads, or show this video only to people signed in.",
+            )
         if HORDE_RUNTIME == "desktop":
             return _finish(
                 ERROR_KIND_POT,
