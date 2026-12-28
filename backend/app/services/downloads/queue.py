@@ -242,15 +242,16 @@ class DownloadQueue:
         with self._lock:
             self._global_paused = False
         settings_svc.save({"download_queue_paused": False})
+        # A plain update, as in ``pause_all``: a job may be cancelled meanwhile.
         with Session(get_engine()) as session:
-            for job in session.exec(
-                select(DownloadJob).where(
-                    DownloadJob.status == JobStatus.queued,
-                    DownloadJob.paused == True,  # noqa: E712 - SQL column comparison, not a Python truth test
+            session.connection().execute(
+                update(DownloadJob)
+                .where(
+                    col(DownloadJob.status) == JobStatus.queued,
+                    col(DownloadJob.paused).is_(True),
                 )
-            ).all():
-                job.paused = False
-                session.add(job)
+                .values(paused=False)
+            )
             session.commit()
         self._dispatch()
 
