@@ -16,7 +16,7 @@ on:
         type: number
         default: 3
       mac:
-        description: Build the Mac app too (a test release leaves it out).
+        description: Build the Mac app too (pull requests and test releases leave it out).
         type: boolean
         default: true
 
