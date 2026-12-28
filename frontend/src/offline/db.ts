@@ -58,7 +58,7 @@ export interface OfflineItem {
   chunkSize: number;
   /** Count of contiguous chunks already stored, starting at 0. */
   chunksDone: number;
-  /** External thumbnail for device jobs (stored as /api/thumbnails/-id). */
+  /** Where a device job's thumbnail is read (stored as /api/thumbnails/-id). */
   thumbnailSource?: string | null;
   /** Extra URLs stored in EXTRAS_CACHE (thumbnail, subtitles). */
   extras: string[];

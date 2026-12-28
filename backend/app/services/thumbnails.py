@@ -118,6 +118,18 @@ def _fetch_jpeg(url: str) -> bytes:
     return normalize_to_jpeg(fetch_bytes(url, max_bytes=THUMB_FETCH_MAX_BYTES).body)
 
 
+def fetch_to(url: str | None, dest: Path) -> bool:
+    """Save a remote image as the JPEG ``dest``; best effort."""
+    if not url:
+        return False
+    try:
+        dest.write_bytes(_fetch_jpeg(url))
+    except (UnsafeUrlError, UrlFetchError, ValueError, OSError) as exc:
+        logger.info("thumbnail fetch failed for %s: %s", dest.name, exc)
+        return False
+    return True
+
+
 def save_from_url(
     url: str | None,
     video_id: int,

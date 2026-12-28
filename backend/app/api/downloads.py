@@ -34,7 +34,7 @@ from ..models import (
     Video,
     require_id,
 )
-from ..openapi_responses import EVENT_STREAM, FILE_DOWNLOAD, RAW
+from ..openapi_responses import EVENT_STREAM, FILE_DOWNLOAD, IMAGE_JPEG, RAW
 from ..parental_guard import NOT_ALLOWED
 from ..schemas import (
     ClipCreate,
@@ -1011,6 +1011,28 @@ def download_device_file(
     filename = f"{safe_filename(title)}{path.suffix.lower()}"
     content_type = _CONTENT_TYPES.get(path.suffix.lower(), "application/octet-stream")
     return FileResponse(path, media_type=content_type, filename=filename)
+
+
+@router.get(
+    "/{job_id}/thumbnail",
+    response_class=RAW,
+    responses={**IMAGE_JPEG, 404: {"description": "No thumbnail"}},
+    dependencies=[Depends(require_permission("offline_download"))],
+)
+def device_thumbnail(
+    job_id: int,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
+):
+    """The picture of a finished device-destination download, kept with its file.
+
+    The app cannot read it from the site itself: its CSP allows no such request.
+    """
+    _visible_job(session, user, job_id)
+    path = download_staging.device_thumbnail_path(job_id)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="No thumbnail")
+    return FileResponse(path, media_type="image/jpeg")
 
 
 _TERMINAL_STATUSES = (JobStatus.completed, JobStatus.error, JobStatus.cancelled)

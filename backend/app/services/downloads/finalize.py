@@ -40,7 +40,7 @@ from ..paths import (
     to_rel_path,
     truncate_bytes,
 )
-from ..thumbnails import save_from_url
+from ..thumbnails import fetch_to, save_from_url
 from ..video_delete import delete_video_cascade, remove_files
 from ..ytdlp_extract import entry_live_status, list_thumbnail_url
 from ..ytdlp_formats import accepts_audio_only, compat_copy_cap, is_audio_preset
@@ -53,7 +53,7 @@ from .progress import (
     progress_store,
 )
 from .spec import JobSpec
-from .staging import promote_from_staging, rollback_or_log
+from .staging import device_thumbnail_path, promote_from_staging, rollback_or_log
 
 logger = logging.getLogger(__name__)
 
@@ -260,6 +260,8 @@ def _complete_device(
             or info.get("uploader")
             or info.get("channel")
         )
+    # Before the job is done: the device asks for it as soon as it hears so.
+    fetch_to(info.get("thumbnail"), device_thumbnail_path(spec.job_id))
     snapshot = _warnings(
         {
             "status": "completed",
