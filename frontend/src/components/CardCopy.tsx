@@ -14,6 +14,14 @@ export interface CardFact {
   title?: string;
 }
 
+/** A detail that belongs right after the channel name, on its line. */
+export interface ChannelNote {
+  /** The text, for measuring (drawn with tabular digits). */
+  text: string;
+  /** What is drawn. */
+  node: ReactNode;
+}
+
 const SEP = " · ";
 const TITLE_CLASS =
   "wrap-break-word text-sm font-semibold leading-5 text-gray-100 group-hover:text-accent";
@@ -48,7 +56,7 @@ function useNode<T extends HTMLElement>(): [
 /**
  * The text under a grid card's thumbnail: a title of one or two lines, then
  * the channel and facts (date, views, ...), the resolution, and ``action``
- * (download, a check, live) at the bottom right. ``cardCopyPlan`` decides the
+ * (download, a check, upcoming) at the bottom right. ``cardCopyPlan`` decides the
  * lines; see there for the rules.
  *
  * The card claims its natural height only (an invisible spacer), so a row is
@@ -63,6 +71,8 @@ export default function CardCopy({
   title,
   channel,
   renderChannel,
+  channelNote,
+  onChannelNoteFits,
   facts,
   required = facts.length,
   resolution,
@@ -73,12 +83,16 @@ export default function CardCopy({
   channel?: string | null;
   /** The channel, given its text classes (a link to the channel). */
   renderChannel?: (className: string) => ReactNode;
+  /** Kept beside the channel name in every row; left out when it does not fit. */
+  channelNote?: ChannelNote | null;
+  /** Told whether ``channelNote`` is shown, so a card can show it elsewhere. */
+  onChannelNoteFits?: (fits: boolean) => void;
   facts: CardFact[];
   /** Facts from this index on are optional: shown only to fill spare lines. */
   required?: number;
   /** "1080p": at the end of the last line, or its own line to fill a row. */
   resolution?: string | null;
-  /** Always at the bottom right: download, downloaded, live. */
+  /** Always at the bottom right: download, downloaded, upcoming. */
   action?: ReactNode;
   /** Classes for the box (padding, background). */
   className?: string;
@@ -92,6 +106,7 @@ export default function CardCopy({
     units: 0,
     width: 0,
     channelWidth: 0,
+    noteWidth: 0,
     factWidths: [] as number[],
     sepWidth: 0,
     resWidth: 0,
@@ -100,6 +115,7 @@ export default function CardCopy({
   });
 
   const factKey = facts.map((f) => f.text).join("\n");
+  const noteText = channelNote?.text ?? "";
   useLayoutEffect(() => {
     if (!box || !titleSizer || !sizers) return;
     const measure = () => {
@@ -121,6 +137,7 @@ export default function CardCopy({
         units: Math.floor((content.height + 1) / unit),
         width: content.width,
         channelWidth: channel ? widthOf("[data-sizer='c']") : 0,
+        noteWidth: noteText ? widthOf("[data-sizer='note']") : 0,
         factWidths: facts.map((_, i) => widthOf(`[data-sizer='${i}']`)),
         sepWidth: widthOf("[data-sizer='sep']"),
         resWidth: resolution ? widthOf("[data-sizer='r']") : 0,
@@ -142,23 +159,64 @@ export default function CardCopy({
     });
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- facts are compared by text (factKey); a new array with the same text needs no new measure
-  }, [box, titleSizer, sizers, actionEl, channel, resolution, factKey, title]);
+  }, [
+    box,
+    titleSizer,
+    sizers,
+    actionEl,
+    channel,
+    noteText,
+    resolution,
+    factKey,
+    title,
+  ]);
 
-  const plan = planCopy({ ...measures, required });
+  // The channel and its note are one item to the plan, so a taller row never
+  // parts them; the note goes when the two cannot share a line whole.
+  const { noteWidth, ...widths } = measures;
+  const withNote = widths.channelWidth + widths.sepWidth + noteWidth;
+  const trailing =
+    (widths.resWidth > 0 ? widths.resWidth + widths.endGap : 0) +
+    widths.actionWidth;
+  const noteFits =
+    widths.width <= 0 || withNote + trailing <= widths.width + 0.5;
+  useLayoutEffect(() => {
+    onChannelNoteFits?.(noteFits);
+  }, [noteFits, onChannelNoteFits]);
+
+  const showNote = channelNote != null && noteFits;
+  const plan = planCopy({
+    ...widths,
+    channelWidth: showNote ? withNote : widths.channelWidth,
+    required,
+  });
   const last = plan.lines.length - 1;
 
   const res = (
     <span className="text-[10px] font-medium text-muted">{resolution}</span>
   );
+  const sep = (
+    <span aria-hidden className="text-muted">
+      {SEP}
+    </span>
+  );
   const item = (it: CopyItem) =>
     it === "r" ? (
       res
     ) : it === "c" ? (
-      renderChannel ? (
-        renderChannel("text-gray-400 hover:text-accent")
-      ) : (
-        <span className="text-gray-400">{channel}</span>
-      )
+      <>
+        {renderChannel ? (
+          renderChannel("text-gray-400 hover:text-accent")
+        ) : (
+          <span className="text-gray-400">{channel}</span>
+        )}
+        {showNote ? (
+          <>
+            {sep}
+            <span className="text-muted">{channelNote.node}</span>
+          </>
+        ) : null}
+      </>
     ) : (
       <span className="text-muted" title={facts[it]?.title}>
         {facts[it]?.text}
@@ -188,6 +246,13 @@ export default function CardCopy({
         className="pointer-events-none invisible absolute left-0 top-0 -z-10 flex w-max whitespace-nowrap text-xs leading-4 [&>span]:before:content-[attr(data-text)]"
       >
         {channel ? <span data-sizer="c" data-text={channel} /> : null}
+        {noteText ? (
+          <span
+            data-sizer="note"
+            data-text={noteText}
+            className="tabular-nums"
+          />
+        ) : null}
         {facts.map((f, i) => (
           <span key={i} data-sizer={i} data-text={f.text} />
         ))}
@@ -220,11 +285,7 @@ export default function CardCopy({
             <span className="min-w-0 truncate">
               {line.map((it, j) => (
                 <Fragment key={String(it)}>
-                  {j > 0 ? (
-                    <span aria-hidden className="text-muted">
-                      {SEP}
-                    </span>
-                  ) : null}
+                  {j > 0 ? sep : null}
                   {item(it)}
                 </Fragment>
               ))}

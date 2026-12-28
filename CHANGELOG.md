@@ -170,7 +170,10 @@ All notable changes to Horde are documented here. The format follows
 - **Posted dates read as relative time** (`3h ago`, `2d ago`, `2y ago`) on
   library and channel cards and under the player, as on YouTube; hover one
   for the date. A video that isn't downloaded now shows when it was posted
-  too, and a live broadcast's card says `live` in place of its date.
+  too.
+- **A live card says it is live once**, with the red LIVE badge on its
+  thumbnail. The red outline and the other two labels are gone, and how many
+  are watching stands beside the channel name.
 
 ### Fixed
 

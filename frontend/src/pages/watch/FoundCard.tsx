@@ -1,12 +1,24 @@
 import { Link } from "react-router-dom";
 import CardCopy from "../../components/CardCopy";
-import { LiveNowLabel } from "../../components/ChannelFeedCard";
 import FadeImage from "../../components/FadeImage";
 import QueueButton from "../../components/QueueButton";
 import ThumbPlaceholder from "../../components/ThumbPlaceholder";
 import { useStreamWarmup } from "../../hooks/useStreamWarmup";
 import { formatDuration } from "../../utils";
 import type { RelatedItem } from "./relatedItems";
+
+/** A related broadcast: its thumbnail has no LIVE badge. */
+export function LiveNowLabel() {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold leading-none text-danger">
+      <span
+        aria-hidden
+        className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none"
+      />
+      Live now
+    </span>
+  );
+}
 
 export function DownloadedBadge() {
   return (
