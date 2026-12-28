@@ -21,7 +21,7 @@ const liveNow = {
   title: "Firing the kiln live",
   in_library: false,
   live_status: "is_live",
-  // When the broadcast started: its card says 'live' instead.
+  // When the broadcast started: its card shows no date.
   published_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
 };
 /** A second broadcast at the same time (a tournament's other stage). */
@@ -100,17 +100,16 @@ test("a live channel leads with its broadcasts and lists its streams", async ({
   const cards = page.locator("[data-horde='feed-card']");
   await expect(cards.first()).toContainText(liveNow.title);
   await expect(cards.first()).toContainText("LIVE");
-  await expect(cards.first()).toContainText("Live now");
-  await expect(cards.first()).toContainText("1.2K watching");
-  await expect(cards.first().getByText("live", { exact: true })).toBeVisible();
+  // It says so once, on the badge; the viewers follow the channel's name.
+  await expect(cards.first().getByText(/live now|^live$/i)).toHaveCount(1);
+  await expect(cards.first()).toContainText("Kiln · 1.2K watching");
   await expect(cards.first()).not.toContainText("2h ago");
   await expect(
     cards.first().getByRole("button", { name: "Download" })
   ).toHaveCount(0);
   // Both broadcasts lead the uploads, each with its own viewers, once each.
   await expect(cards.nth(1)).toContainText(liveToo.title);
-  await expect(cards.nth(1)).toContainText("Live now");
-  await expect(cards.nth(1)).toContainText("567 watching");
+  await expect(cards.nth(1)).toContainText("Kiln · 567 watching");
   await expect(feedCard(page, liveToo.title)).toHaveCount(1);
   await expect(feedCard(page, upload.title)).toBeVisible();
 

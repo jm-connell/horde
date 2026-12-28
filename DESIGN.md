@@ -353,7 +353,7 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   "In your library"). The lines run from just under the title to the bottom of
   the card, and anything that cannot be filled is spread evenly between them,
   so there is never a gap under the title or at the bottom. The action (a small
-  accent download icon, a success check when downloaded, Live, Upcoming)
+  accent download icon, a success check when downloaded, Upcoming)
   always sits at the bottom right, never on a line of its own. "+ Queue"
   appears on hover or focus and confirms with a check and "Queued". A
   Recommended card's ⋯ menu sits top-left, clear of it, and also has **Add to
@@ -362,12 +362,16 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   finger can hit with an `::after` inset (44px on coarse pointers where
   there is room). Cards rise in on mount
   with a short stagger.
+  A card for a broadcast that is live says so once, with the red LIVE badge on
+  its thumbnail: no ring, no second label. Its viewers stay beside the channel
+  name in every row ("PGL · 55 watching"), and move to the thumbnail's bottom
+  left only when the name leaves them no room. A related video's card has no
+  badge, so there "Live now" marks it.
 - **Recommendation source marks.** Off by default (Settings → Library →
   **Color-code Recommended**, `showRecommendedSources`). When on, in Recommended, a
   1px accent outline over each card says where it comes from: solid `accent`
   (downloaded), `accent/35` (not downloaded, from a channel the user follows or
-  has indexed), none (a channel new to them); a live card keeps its red ring
-  instead. Square on phones' edge-to-edge
+  has indexed), none (a channel new to them). Square on phones' edge-to-edge
   cards. A legend of keys drawn as tiny cards in the same outlines (the
   plain card's key takes the card's `ink-700` hairline) sits beside the home tabs
   from `md` and at the top of the Algorithm panel on phones. Only the

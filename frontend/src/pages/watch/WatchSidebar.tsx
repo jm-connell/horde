@@ -1,11 +1,10 @@
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { LiveNowLabel } from "../../components/ChannelFeedCard";
 import LoadingIndicator from "../../components/LoadingIndicator";
 import PlaybackQueue from "../../components/PlaybackQueue";
 import QueueButton from "../../components/QueueButton";
 import { useStreamWarmup } from "../../hooks/useStreamWarmup";
-import { DownloadedBadge, RelatedThumb } from "./FoundCard";
+import { DownloadedBadge, LiveNowLabel, RelatedThumb } from "./FoundCard";
 import { relatedCards } from "./relatedCards";
 import type { RelatedItem } from "./relatedItems";
 import type { RelatedFeed } from "./useRelatedFeed";

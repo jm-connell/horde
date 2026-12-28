@@ -61,7 +61,7 @@ Comments stay under the description. How chat is read: [ADR 0036](../adr/0036-ch
 
 ## Viewer count
 
-Under the player, a broadcast that is live right now shows how many are watching it, refreshed every 15 seconds (the digits roll to each new count); live cards show it on their thumbnail. How it is read: [Live streams](../design/live-streams.md#viewer-counts).
+Under the player, a broadcast that is live right now shows how many are watching it, refreshed every 15 seconds (the digits roll to each new count); live cards show it beside the channel name. How it is read: [Live streams](../design/live-streams.md#viewer-counts).
 
 ## Live chat
 

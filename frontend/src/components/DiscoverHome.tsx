@@ -640,16 +640,13 @@ export default function DiscoverHome({
               onChannelClick={onChannelClick}
             />
           ) : null}
-          {/* A live card has its own red ring; a second outline would sit inside it. */}
-          {showSources &&
-            SOURCE[item.source].outline &&
-            item.reason.kind !== "live" && (
-              <span
-                aria-hidden="true"
-                data-horde="source-outline"
-                className={`pointer-events-none absolute inset-0 sm:rounded-xl ${SOURCE[item.source].outline}`}
-              />
-            )}
+          {showSources && SOURCE[item.source].outline && (
+            <span
+              aria-hidden="true"
+              data-horde="source-outline"
+              className={`pointer-events-none absolute inset-0 sm:rounded-xl ${SOURCE[item.source].outline}`}
+            />
+          )}
           <RecMenu
             channel={channel.name || null}
             onWhy={() => setWhyItem(item)}
