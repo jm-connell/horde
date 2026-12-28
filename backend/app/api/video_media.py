@@ -28,7 +28,6 @@ from ..schemas import (
 from ..services import desktop_status, library, media_sidecars, uploads
 from ..services.auth import media_token as media_token_svc
 from ..services.auth.accounts import AuthUser
-from ..services.auth.user_agent import is_webkit
 from ..services.limits import ConcurrencyLimit, thumbnail_grab_limit
 from ..services.metadata import (
     load_sprite_meta,
@@ -58,16 +57,6 @@ from .video_serialize import (
 router = APIRouter(prefix="/api", tags=["videos"], dependencies=[Depends(video_guard)])
 
 CHUNK_SIZE = 1024 * 1024
-
-# Safari asks for everything up to the last byte and drops the answer once it has
-# what it wants, several times before a resumed video starts. Behind an HTTP/2 proxy
-# (`tailscale serve`) all answers share one connection, so the megabytes already sent
-# have to arrive before the next answer can: seconds each time on a slow line. A
-# shorter 206 is valid, and the player asks for the rest.
-SAFARI_PART_BYTES = 2 * 1024 * 1024
-# Never shorten a piece of an offline download (`CHUNK_SIZE` in `offline/`): it asks
-# for exact pieces, and the last one also ends at the last byte.
-OFFLINE_PIECE_BYTES = 4 * 1024 * 1024
 
 CONTENT_TYPES = {
     ".mp4": "video/mp4",
@@ -354,13 +343,6 @@ def stream_video(
         raise HTTPException(status_code=416, detail="Range not satisfiable")
 
     length = end - start + 1
-    if (
-        end == file_size - 1
-        and length > OFFLINE_PIECE_BYTES
-        and is_webkit(request.headers.get("user-agent"))
-    ):
-        length = SAFARI_PART_BYTES
-        end = start + length - 1
 
     def iter_file():
         with open(path, "rb") as f:
