@@ -542,48 +542,6 @@ def test_stream_range_forms(client, add_video):
         assert get(bad).status_code == 416, bad
 
 
-def test_safari_gets_the_rest_of_a_file_in_parts(client, add_video):
-    """Safari asks for everything up to the last byte, then drops the answer.
-
-    Behind an HTTP/2 proxy on a slow line, what was already sent still had to
-    arrive before the next answer could, so a resumed video took up to a minute.
-    """
-    mib = 1024 * 1024
-    payload = bytes(range(256)) * (10 * 4096)  # 10 MiB
-    size = len(payload)
-    video = add_video(title="Far away", write_file=True, file_bytes=payload)
-    url = f"/api/videos/{video.id}/stream"
-
-    def get(value: str, agent: str = _IPHONE_UA):
-        return client.get(url, headers={"Range": value, "User-Agent": agent})
-
-    core_media = "AppleCoreMedia/1.0.0.22A3354 (iPhone; U; CPU OS 18_0 like Mac OS X)"
-    for agent in (_IPHONE_UA, core_media):
-        for asked in (f"bytes=0-{size - 1}", "bytes=0-"):
-            part = get(asked, agent)
-            assert part.status_code == 206
-            assert part.headers["Content-Range"] == f"bytes 0-{2 * mib - 1}/{size}"
-            assert part.headers["Content-Length"] == str(2 * mib)
-            assert part.content == payload[: 2 * mib]
-
-    # Asking on from where each part ended gives the whole file.
-    got = b""
-    while len(got) < size:
-        got += get(f"bytes={len(got)}-{size - 1}").content
-    assert got == payload
-
-    # An offline download asks for exact pieces and fails on a shorter one.
-    assert len(get(f"bytes=0-{4 * mib - 1}").content) == 4 * mib
-    assert len(get(f"bytes={size - 4 * mib}-{size - 1}").content) == 4 * mib
-
-    # Other browsers stop reading instead of dropping the answer: as before.
-    chrome = (
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/140.0.0.0 Safari/537.36"
-    )
-    assert len(get("bytes=0-", chrome).content) == size
-
-
 def _saved_as(resp) -> str:
     """The file name a browser saves this download under."""
     from urllib.parse import unquote

@@ -197,11 +197,6 @@ All notable changes to Horde are documented here. The format follows
   because the whole file was read into memory before any of it played. It is
   now read a piece at a time. Videos already saved work without downloading
   them again.
-- **Downloaded videos start sooner on an iPhone away from home.** Safari asks
-  for the whole rest of a video and drops the answer several times before
-  playing from the middle. Over a slow line, through `tailscale serve`, each
-  dropped answer held up the next one for seconds, and a timestamp link could
-  take most of a minute. Safari now gets a video in small parts.
 - **A video Safari will not start by itself shows Play.** When one took a few
   seconds to load, the player stayed on a spinner over the first frame, with
   no way to start it.
