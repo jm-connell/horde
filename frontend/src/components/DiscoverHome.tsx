@@ -51,13 +51,12 @@ import { normalizeLoadingStyle } from "../loadingStyles";
 import { videoGridClassName } from "../pages/library/videoGridClassName";
 
 /**
- * How many cards come before the channel suggestions: two full rows (four on
- * a narrow grid), or as many full rows as there are, so no row above them is
- * left part-empty.
+ * How many cards come before the channel suggestions: four full rows, or as many
+ * full rows as there are, so no row above them is cut short.
  */
 function suggestionsAfter(columns: number, cards: number): number {
   const full = Math.floor(cards / columns) * columns;
-  return Math.min(columns * (columns >= 3 ? 2 : 4), full || cards);
+  return Math.min(columns * 4, full || cards);
 }
 const STATUS_POLL_MS = 8000;
 /** The "Looking on YouTube is off" notice, once closed on this device. */
