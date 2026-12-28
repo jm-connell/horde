@@ -227,7 +227,8 @@ All notable changes to Horde are documented here. The format follows
   token helper.
 - **A video keeps the title you clicked.** YouTube translates titles in its
   lists, but Horde showed the original once the video was open. It is now the
-  same one everywhere, for new downloads too.
+  same one everywhere. Videos in your library with a translated title take it
+  at their next metadata sync, unless you renamed them.
 - **Downloads no longer fail at random with "Download produced no file".**
   YouTube now gives about one lookup in four addresses that stop a few
   megabytes in (HTTP 403). Horde looks the video up again, up to three times,

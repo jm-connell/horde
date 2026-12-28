@@ -208,6 +208,16 @@ def test_jobs_nobody_requested_stay_visible(init_db, member_user, other_client):
     assert other_client.get(f"/api/downloads/{job_id}/file").status_code == 200
 
 
+def test_a_job_says_whether_the_caller_asked_for_it(
+    init_db, member_user, member_client, other_client
+):
+    """Only the one who asked saves it: others who see it must not."""
+    job_id = _device_job(init_db, member_user)
+    _share(init_db, member_user, True)
+    assert member_client.get(f"/api/downloads/{job_id}").json()["mine"] is True
+    assert other_client.get(f"/api/downloads/{job_id}").json()["mine"] is False
+
+
 def test_library_jobs_are_not_affected(init_db, member_user, other_client):
     job_id = _library_job(init_db, member_user)
     _share(init_db, member_user, False)

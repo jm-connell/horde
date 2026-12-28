@@ -222,6 +222,14 @@ def _enrich_jobs(
             if prev is None or job_id > prev:
                 latest_by_url[url_key] = job_id
 
+    mine = set(
+        session.exec(
+            select(DownloadRequester.job_id).where(
+                col(DownloadRequester.job_id).in_([j.id for j in jobs]),
+                DownloadRequester.user_id == user.id,
+            )
+        ).all()
+    )
     lookups = current().lookups
     out: list[DownloadJobRead] = []
     for j in jobs:
@@ -245,6 +253,7 @@ def _enrich_jobs(
                     "playlist_id": j.playlist_id
                     if j.playlist_id in seen_playlists
                     else None,
+                    "mine": j.id in mine,
                     "video_missing": video_missing,
                     "looked_up": j.status != JobStatus.queued
                     or bool(j.available_presets_json)

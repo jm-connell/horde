@@ -6609,6 +6609,11 @@
             "title": "Looked Up",
             "type": "boolean"
           },
+          "mine": {
+            "default": false,
+            "title": "Mine",
+            "type": "boolean"
+          },
           "notes_pending": {
             "anyOf": [
               {
