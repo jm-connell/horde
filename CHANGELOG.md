@@ -94,6 +94,8 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **Channels you might like** comes after the fourth row of Recommended, not the
+  second.
 - **The Offline page takes less room.** Storage is one short line beside the
   heading, a long list of downloads is one box that scrolls, and a note says to
   keep Horde open until they finish.
@@ -217,6 +219,9 @@ All notable changes to Horde are documented here. The format follows
 - **Turning a phone on its side and back no longer loses the header** on a page
   too short to scroll, such as a downloaded video's.
 - **Captions in the iPhone's own fullscreen player** are centred and larger.
+- **A video keeps the title you clicked.** YouTube translates titles in its
+  lists, but Horde showed the original once the video was open. It is now the
+  same one everywhere, for new downloads too.
 - **Downloads no longer fail at random with "Download produced no file".**
   YouTube now gives about one lookup in four addresses that stop a few
   megabytes in (HTTP 403). Horde looks the video up again, up to three times,
