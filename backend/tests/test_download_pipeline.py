@@ -9,12 +9,14 @@ scenario is about scheduling (cancel, pause/resume) and through
 
 from __future__ import annotations
 
+import io
 import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from sqlmodel import Session, select
 from ytdlp_fakes import FakeYtdlp, make_info, run_job_inline, stub_media_probes
 
@@ -25,7 +27,7 @@ from app.models import (
     Video,
     VideoAiMeta,
 )
-from app.services import activity, library, ytdlp_common
+from app.services import activity, library, thumbnails, ytdlp_common
 from app.services.downloads import (
     artifacts,
     errors,
@@ -37,6 +39,7 @@ from app.services.downloads import (
 from app.services.downloads.queue import download_queue
 from app.services.ffmpeg_progress import FfmpegCancelled
 from app.services.paths import STAGING_DIR_NAME
+from app.services.url_safety import FetchResult
 from app.services.ytdlp_common import (
     ERROR_KIND_CANCELLED,
     ERROR_KIND_MEMBERS,
@@ -415,6 +418,34 @@ def test_pause_requeues_the_job_and_resume_finishes_it(init_db, fake):
     _wait_idle(job_id)
     assert not _job(init_db, job_id).paused
     assert len(_videos(init_db)) == 1
+
+
+def test_a_device_download_keeps_its_picture(client, init_db, fake, monkeypatch):
+    """The page's CSP lets it read no other site, so the server has the picture."""
+    out = io.BytesIO()
+    Image.new("RGB", (64, 36), (200, 40, 40)).save(out, "PNG")
+    asked: list[str] = []
+    fake.infos[URL].update(thumbnail="https://pbs.example/clip.png")
+
+    def fetch(url, **_kwargs):
+        asked.append(url)
+        return FetchResult(out.getvalue(), "image/png", url)
+
+    monkeypatch.setattr(thumbnails, "fetch_bytes", fetch)
+    job_id = _add_job(init_db, destination=DownloadDestination.device.value)
+    run_job_inline(job_id)
+
+    assert asked == ["https://pbs.example/clip.png"]
+    picture = client.get(f"/api/downloads/{job_id}/thumbnail")
+    assert (picture.status_code, picture.headers["content-type"]) == (
+        200,
+        "image/jpeg",
+    )
+    library = _add_job(init_db)
+    assert client.get(f"/api/downloads/{library}/thumbnail").status_code == 404
+    # It goes with the download.
+    assert client.delete(f"/api/downloads/{job_id}").status_code == 204
+    assert not (init_db["downloads"] / "_device" / str(job_id)).exists()
 
 
 def test_device_download_stays_out_of_the_library(init_db, fake):

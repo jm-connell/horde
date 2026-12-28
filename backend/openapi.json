@@ -25839,6 +25839,63 @@
         ]
       }
     },
+    "/api/downloads/{job_id}/thumbnail": {
+      "get": {
+        "description": "The picture of a finished device-destination download, kept with its file.\n\nThe app cannot read it from the site itself: its CSP allows no such request.",
+        "operationId": "device_thumbnail_api_downloads__job_id__thumbnail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "JPEG image"
+          },
+          "404": {
+            "description": "No thumbnail"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Device Thumbnail",
+        "tags": [
+          "downloads"
+        ]
+      }
+    },
     "/api/follows": {
       "delete": {
         "operationId": "unfollow_channel_api_follows_delete",

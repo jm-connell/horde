@@ -235,7 +235,7 @@ class OfflineManager {
       videoId,
       video: videoFromJob(job),
       sourceUrl: `/api/downloads/${job.id}/file`,
-      thumbnailSource: job.thumbnail_url,
+      thumbnailSource: `/api/downloads/${job.id}/thumbnail`,
     });
   }
 
@@ -643,11 +643,10 @@ class OfflineManager {
   ): Promise<OfflineItem> {
     const cache = await caches.open(EXTRAS_CACHE);
     const extras: string[] = [];
-    const store = async (url: string, source: string | Request = url) => {
+    const store = async (url: string, source = url) => {
       try {
         const resp = await fetch(source, { signal });
-        // Opaque (cross-origin thumbnail) responses are fine for <img>.
-        if (!resp.ok && resp.type !== "opaque") return;
+        if (!resp.ok) return;
         await cache.put(url, resp);
         extras.push(url);
       } catch (err) {
@@ -668,10 +667,7 @@ class OfflineManager {
     } else {
       const thumb = item.thumbnailSource;
       if (thumb) {
-        await store(
-          `/api/thumbnails/${item.videoId}`,
-          new Request(thumb, { mode: "no-cors" })
-        );
+        await store(`/api/thumbnails/${item.videoId}`, thumb);
       }
     }
     const sponsorSegments = await fetchSponsorSegments(v, signal);
