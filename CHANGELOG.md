@@ -177,6 +177,9 @@ All notable changes to Horde are documented here. The format follows
   a failed or cancelled video leaves the rest alone (#277). Channels with
   thousands of videos no longer run into a time limit, and queued videos have
   their titles from the start.
+- **Clips of a minute or less from X and other sites download again.** Horde
+  took them for YouTube Shorts and dropped them, with "Don't watch shorts",
+  "Cancelled" or a database error depending on timing.
 - **Long videos saved for offline play on an iPhone.** A saved video of a few
   hundred megabytes or more loaded forever in Safari and the installed app,
   because the whole file was read into memory before any of it played. It is
