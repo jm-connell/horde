@@ -125,7 +125,15 @@ async function pressOpen(page: Page, card: Locator) {
       r.request().method() === "GET"
   );
   await page.mouse.down();
-  await loaded;
+  await (await loaded).finished();
+  // The answer is here; give the page two frames to take it in, or the click
+  // finds no details and opens the video without the morph.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done))
+      )
+  );
   await page.mouse.up();
 }
 
