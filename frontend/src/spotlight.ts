@@ -16,7 +16,12 @@ export function startSpotlight(): void {
       ) {
         return;
       }
-      const card = e.target.closest<HTMLElement>(".ui-card");
+      const card =
+        e.target.closest<HTMLElement>(".ui-card") ??
+        // Over a button laid on the card from outside it.
+        e.target
+          .closest(".ui-card-hover-area")
+          ?.querySelector<HTMLElement>(".ui-card");
       if (!card) return;
       const box = card.getBoundingClientRect();
       card.style.setProperty("--spotlight-x", `${e.clientX - box.left}px`);

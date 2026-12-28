@@ -128,8 +128,30 @@ test("a live card can hide a channel's live streams without unfollowing", async 
     await expect(
       card.locator("[data-preview-frame] [data-horde='live-viewers']")
     ).toHaveCount(0);
+
+    // The card keeps its hover while the mouse is on the menu laid over it.
+    const lit = () =>
+      card.locator("[data-horde='card-picture']").evaluate((el) => {
+        const s = getComputedStyle(el);
+        return [s.scale, s.filter].join(" ");
+      });
+    const menu = card.getByRole("button", { name: "Tune recommendations" });
     await card.hover();
-    await card.getByRole("button", { name: "Tune recommendations" }).click();
+    await expect.poll(lit).toBe("1.05 brightness(0.6)");
+    // The play mark lights up under the mouse, as "+ Queue" does.
+    const play = card.locator("[data-horde='card-play']");
+    const plain = await play.evaluate(
+      (el) => getComputedStyle(el).backgroundColor
+    );
+    await card.getByRole("button", { name: "+ Queue" }).hover();
+    await expect(play).toHaveCSS("background-color", plain);
+    await play.hover();
+    await expect(play).not.toHaveCSS("background-color", plain);
+    await menu.hover();
+    await expect(menu).toHaveCSS("opacity", "1");
+    await page.waitForTimeout(300); // longer than the 200ms it would fade in
+    expect(await lit()).toBe("1.05 brightness(0.6)");
+    await menu.click();
     await page
       .getByRole("menuitem", { name: "Hide live streams from Horde Live" })
       .click();
