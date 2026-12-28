@@ -114,20 +114,11 @@ export function LibraryPlaceIcon() {
   );
 }
 
-export function DevicePlaceIcon({ computer }: { computer: boolean }) {
+export function DevicePlaceIcon() {
   return (
     <svg {...LINE} strokeWidth="1.8" className="h-5.5 w-5.5 shrink-0">
-      {computer ? (
-        <>
-          <rect x="3" y="4" width="18" height="12" rx="2" />
-          <path d="M8 20h8M12 16v4" />
-        </>
-      ) : (
-        <>
-          <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
-          <path d="M11 18.5h2" />
-        </>
-      )}
+      <path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8M10 15v4M7 19h5" />
+      <rect x="16" y="12" width="6" height="10" rx="2" />
     </svg>
   );
 }

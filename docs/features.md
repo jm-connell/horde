@@ -13,7 +13,7 @@ The top bar has **Home** (the library), **Playlists**, **Subscriptions**, **Hist
 - **Find what a channel said**: turn on [Ask](guides/ask.md) for it (Settings → Library → Channels Ask can answer from), then search from the search bar: **Said in videos** lists every moment that mentions your words.
 - **Download a video**: open **Download** in the top bar, paste the link, pick a quality and press **Download**.
 - **Upgrade a video you have to a higher resolution** (say 1080p to 4K): open it, press **Download**, choose **Library** and the quality, then **Replace with …**. The file is replaced; no need to delete and download again.
-- **Watch a video without a connection**: open it, press **Download** and choose **This phone** (or tablet, or computer).
+- **Watch a video without a connection**: open it, press **Download** and choose **This device**.
 - **Edit a video's title, notes or tags, normalize its volume, save it as a video file or delete it**: the **•••** menu on its watch page.
 - **Add files you already have**: **Import**, or drop them in the media folder.
 - **Change how Horde looks, downloads and plays**: **Settings → Appearance / Library / Playback**. **AI** and **System** are there for the administrator.

@@ -68,7 +68,6 @@ import { deviceDetail } from "../components/download/devicePlace";
 import PlaceChoice from "../components/download/PlaceChoice";
 import { useLibraryDetail } from "../components/download/useLibraryDetail";
 import { DevicePlaceIcon, LibraryPlaceIcon } from "../components/downloadIcons";
-import { deviceName } from "../deviceName";
 import { useOfflineDownloads } from "../offline/hooks";
 import RollingNumber from "../components/RollingNumber";
 
@@ -81,7 +80,6 @@ export default function Download() {
   const confirm = useConfirm();
   const libraryDetail = useLibraryDetail();
   const offlineUnsupported = useOfflineDownloads().unsupported;
-  const device = deviceName();
   // Pausing the queue stops everyone's downloads: an administrator's call.
   const { can, isAdmin } = useAuth();
   const {
@@ -388,15 +386,14 @@ export default function Download() {
     const approx = formatApproxSize(selectedPresetSize);
     if (toDevice) {
       return approx
-        ? `Download to ${device.toLowerCase()} (${approx})`
-        : `Download to ${device.toLowerCase()}`;
+        ? `Download to this device (${approx})`
+        : "Download to this device";
     }
     return approx ? `Download (${approx})` : "Download";
   }, [
     submitting,
     selectedPresetSize,
     toDevice,
-    device,
     isBulkList,
     urlList.length,
   ]);
@@ -935,11 +932,9 @@ export default function Download() {
                 },
                 {
                   id: "device",
-                  name: device,
+                  name: "This device",
                   detail: deviceDetail(!offlineUnsupported),
-                  icon: (
-                    <DevicePlaceIcon computer={device === "This computer"} />
-                  ),
+                  icon: <DevicePlaceIcon />,
                 },
               ]}
             />

@@ -1,5 +1,4 @@
 import { useConfirm } from "../../context/ConfirmContext";
-import { deviceName } from "../../deviceName";
 import { useOfflineDownloads, useOfflineItem } from "../../offline/hooks";
 import { offlineManager } from "../../offline/manager";
 import { DevicePlaceIcon } from "../downloadIcons";
@@ -24,10 +23,9 @@ export function useDeviceCopy(
   const progress = before + (1 - before) * saved;
   const supported = !useOfflineDownloads().unsupported;
   const confirm = useConfirm();
-  const name = deviceName();
 
   const remove: PlaceAction = {
-    label: `Remove from ${name.toLowerCase()}`,
+    label: "Remove from this device",
     kind: "stop",
     confirm: () =>
       confirm({
@@ -85,8 +83,8 @@ export function useDeviceCopy(
     supported,
     base: {
       id: "device" as const,
-      name,
-      icon: <DevicePlaceIcon computer={name === "This computer"} />,
+      name: "This device",
+      icon: <DevicePlaceIcon />,
     },
   };
 }

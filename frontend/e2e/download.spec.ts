@@ -30,9 +30,9 @@ test("download form previews a link and switches destination", async ({
     "1080p"
   );
 
-  await page.getByRole("button", { name: /^This computer/ }).click();
+  await page.getByRole("button", { name: /^This device/ }).click();
   await expect(
-    page.getByRole("button", { name: /^Download to this computer/ })
+    page.getByRole("button", { name: /^Download to this device/ })
   ).toBeVisible();
   await page.getByRole("button", { name: /^Library On/ }).click();
   await expect(download).toBeVisible();

@@ -99,9 +99,9 @@ test("a device download is saved only on the device that asked for it", async ({
         "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
       )
       .fill(job.url);
-    await page.getByRole("button", { name: /^This computer/ }).click();
+    await page.getByRole("button", { name: /^This device/ }).click();
     await page
-      .getByRole("button", { name: /^Download to this computer/ })
+      .getByRole("button", { name: /^Download to this device/ })
       .click();
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("horde.deviceJobs")))
