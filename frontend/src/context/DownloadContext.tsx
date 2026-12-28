@@ -22,6 +22,7 @@ import {
   triggerBrowserDownload,
 } from "../api";
 import { downloadErrorToast } from "../downloadErrors";
+import { askedHere, takeAskedHere } from "../offline/deviceJobs";
 import { offlineManager } from "../offline/manager";
 import { useSettings } from "../hooks/useSettings";
 import { queryKeys } from "../queries/keys";
@@ -242,7 +243,6 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
   const toastedErrors = useRef<Set<number>>(new Set());
   const toastedCancelled = useRef<Set<number>>(new Set());
   const toastedSkipped = useRef<Set<number>>(new Set());
-  const deviceSaved = useRef<Set<number>>(new Set());
   const restartingJobs = useRef<Set<number>>(new Set());
   const completionListeners = useRef<
     Set<(videoId: number | null, event?: ProgressEvent) => void>
@@ -250,7 +250,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
 
   const saveDeviceJob = useCallback(
     (job: DownloadJob) => {
-      deviceSaved.current.add(job.id);
+      if (!takeAskedHere(job.id)) return;
       if (offlineManager.getSnapshot().unsupported) {
         triggerBrowserDownload(deviceDownloadFileUrl(job.id));
         return;
@@ -266,6 +266,16 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     },
     [showToast, showError]
   );
+
+  // From the list, not the event: a phone that was away when its download
+  // finished finds it here when Horde is opened again.
+  useEffect(() => {
+    for (const job of jobs) {
+      if (job.destination === "device" && job.status === "completed") {
+        saveDeviceJob(job);
+      }
+    }
+  }, [jobs, saveDeviceJob]);
 
   /** Read the job list again unless a read is already in flight. */
   const refreshJobs = useCallback(
@@ -308,32 +318,28 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
                 destination: fresh.destination,
               },
             }));
-            if (
-              fresh.destination === "device" &&
-              !deviceSaved.current.has(jobId)
-            ) {
-              saveDeviceJob(fresh);
-            }
           }
         })
         .catch(() => undefined);
     },
-    [saveDeviceJob, setJobs, setProgress]
+    [setJobs, setProgress]
   );
 
-  const maybeSaveDeviceFile = useCallback(
-    (jobId: number, destination?: string) => {
-      if (destination !== "device") return;
-      if (deviceSaved.current.has(jobId)) return;
-      api
-        .getJob(jobId)
-        .then((fresh) => {
-          if (deviceSaved.current.has(jobId)) return;
-          if (fresh.status === "completed") saveDeviceJob(fresh);
-        })
-        .catch(() => undefined);
+  /** Save these here once done (see offline/deviceJobs); some may be already. */
+  const expectOnDevice = useCallback(
+    (added: DownloadJob[]) => {
+      const ids = added
+        .filter((job) => job.destination === "device")
+        .map((job) => job.id);
+      askedHere(ids);
+      const live = queryClient.getQueryData<Record<number, ProgressEvent>>(
+        queryKeys.downloads.progress
+      );
+      ids
+        .filter((id) => live?.[id]?.status === "completed")
+        .forEach(refreshJob);
     },
-    [saveDeviceJob]
+    [queryClient, refreshJob]
   );
 
   const handleQueueEvent = useCallback(
@@ -396,7 +402,6 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       const announce = seenActive.current.has(jobId);
       if (event.status === "completed") {
         const videoId = event.video_id ?? null;
-        maybeSaveDeviceFile(jobId, event.destination);
         completionListeners.current.forEach((cb) => cb(videoId, event));
         if (announce && event.quality_warning) {
           showToast(event.quality_warning);
@@ -431,7 +436,6 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       rereadJobs,
       syncQueue,
       showToast,
-      maybeSaveDeviceFile,
       setJobs,
       setProgress,
     ]
@@ -476,6 +480,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       }),
     onSuccess: (job, v) => {
       setJobs((prev) => [job, ...prev.filter((j) => j.id !== job.id)]);
+      expectOnDevice([job]);
       syncQueue();
       if (v.overrides.channel?.trim()) {
         updateSettings({ lastCustomChannel: v.overrides.channel.trim() });
@@ -524,6 +529,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
           const ids = new Set(part.jobs.map((j) => j.id));
           return [...part.jobs, ...prev.filter((j) => !ids.has(j.id))];
         });
+        expectOnDevice(part.jobs);
         total.jobs.push(...part.jobs);
         total.skipped += part.skipped;
         total.skips.push(...part.skips);
@@ -545,7 +551,6 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     onMutate: ({ jobId, overrides }) => {
       toastedErrors.current.delete(jobId);
       toastedCancelled.current.delete(jobId);
-      deviceSaved.current.delete(jobId);
       setProgress((prev) => ({
         ...prev,
         [jobId]: {
@@ -559,6 +564,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     },
     onSuccess: (job) => {
       setJobs((prev) => prev.map((j) => (j.id === job.id ? job : j)));
+      expectOnDevice([job]);
       syncQueue();
     },
     onError: (_err, { jobId }) => {
