@@ -17,7 +17,7 @@ import httpx
 import pytest
 
 from app.api import preview
-from app.services import stream_preview
+from app.services import stream_preview, ytdlp_common
 from app.services.ytdlp_ranges import LISTED_KEY
 
 VID = "manifestvid"
@@ -32,6 +32,8 @@ class FakeYouTube:
     def __init__(self) -> None:
         #: ``force`` of each lookup, in order.
         self.lookups: list[bool] = []
+        #: Whether each was made with YouTube's JS client.
+        self.js_lookups: list[bool] = []
         self.refused: set[int] = set()
         #: Raised by lookups from now on.
         self.lookup_error: Exception | None = None
@@ -40,8 +42,11 @@ class FakeYouTube:
         #: (method, url, Range) of each CDN request.
         self.requests: list[tuple[str, str, str | None]] = []
 
-    def info(self, url: str, *, force: bool = False, **_kw: Any) -> dict[str, Any]:
+    def info(
+        self, url: str, *, force: bool = False, js: bool = False, **_kw: Any
+    ) -> dict[str, Any]:
         self.lookups.append(force)
+        self.js_lookups.append(js)
         if self.lookup_error is not None:
             raise self.lookup_error
         gen = len(self.lookups)
@@ -94,7 +99,7 @@ def yt(client, monkeypatch):
         "_preview_manifest_by_url",
         "_preview_manifest_by_token",
         "_preview_refresh_inflight",
-        "_preview_refresh_last_at",
+        "_preview_refreshed_at",
         "_preview_refresh_attempts",
     ):
         monkeypatch.setattr(stream_preview, name, {})
@@ -226,6 +231,72 @@ def test_fresh_addresses_that_are_refused_too_are_a_502(client, yt):
     assert resp.status_code == 502
     assert "403" in resp.json()["detail"]
     assert yt.lookups == [False, True]  # one refresh, not a loop
+
+
+def test_new_addresses_that_are_refused_too_are_replaced_at_once(
+    client, yt, monkeypatch
+):
+    """YouTube refuses the media of some lookups, now and then two in a row. The
+    second one's addresses used to be handed out for ten seconds more, to a player
+    that got a 403 for each: a stream stood still for 35 s (2026-12-27)."""
+    monkeypatch.setattr(ytdlp_common, "YTDLP_JS_RUNTIME", "deno")
+    bases = _base_urls(_manifest(client))
+    yt.refused = {1, 2}
+    assert _media(client, bases["137"]).status_code == 502
+    again = _media(client, bases["137"])
+    assert (again.status_code, again.content) == (
+        206,
+        b"https://cdn.example/g3/video.mp4",
+    )
+    assert yt.lookups == [False, True, True]
+    # YouTube's JS client first: its addresses are not the ones refused.
+    assert yt.js_lookups == [False, True, False]
+
+
+@pytest.mark.parametrize(
+    ("error", "lookups"),
+    [("n challenge solving failed", 2), ("HTTP Error 429: Too Many Requests", 1)],
+)
+def test_a_js_client_that_fails_is_replaced_unless_youtube_objects(
+    client, yt, monkeypatch, error, lookups
+):
+    monkeypatch.setattr(ytdlp_common, "YTDLP_JS_RUNTIME", "deno")
+    bases = _base_urls(_manifest(client))
+    yt.refused = {1}
+    lookup = stream_preview._extract_preview_info
+
+    def js_fails(url: str, *, js: bool = False, **kw: Any) -> dict[str, Any]:
+        found = lookup(url, js=js, **kw)
+        if js:
+            raise RuntimeError(f"ERROR: [youtube] {error}")
+        return found
+
+    monkeypatch.setattr(stream_preview, "_extract_preview_info", js_fails)
+    answer = _media(client, bases["137"]).status_code
+    assert len(yt.lookups) == 1 + lookups
+    assert answer == (206 if lookups == 2 else 503)
+
+
+def test_a_video_refused_every_time_is_not_looked_up_without_end(client, yt):
+    bases = _base_urls(_manifest(client))
+    yt.refused = set(range(1, 100))
+    for _ in range(10):
+        assert _media(client, bases["137"]).status_code == 502
+    assert len(yt.lookups) == 1 + 3
+
+
+def test_a_late_refusal_of_replaced_addresses_asks_youtube_nothing(client, yt):
+    """The audio and the video are refused together: one refresh serves both."""
+    bases = _base_urls(_manifest(client))
+    refused_at = stream_preview._preview_manifest_by_url[URL]["extracted_at"]
+    yt.refused = {1}
+    assert _media(client, bases["137"]).status_code == 206
+    token = bases["140"].split("token=")[1].split("&")[0]
+    found = stream_preview.lookup_preview_media(
+        token, "140", refresh=True, refused_at=refused_at
+    )
+    assert "/g2/" in found["direct_url"]
+    assert yt.lookups == [False, True]
 
 
 def test_a_failing_refresh_says_when_to_try_again_then_gives_up(client, yt):

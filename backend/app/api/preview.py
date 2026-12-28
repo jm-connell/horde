@@ -306,13 +306,16 @@ def _reresolve_preview(
     *,
     allow_refresh: tuple[str, str] | None = None,
     stream_url: str | None = None,
+    refused_at: float | None = None,
 ) -> dict:
     """Re-extract CDN URLs after a 401/403. Raises HTTPException on failure."""
     if allow_refresh is not None:
         token, itag = allow_refresh
         logger.warning("Refreshing preview media token=%s itag=%s", token[:8], itag)
         try:
-            return stream_preview.lookup_preview_media(token, itag, refresh=True)
+            return stream_preview.lookup_preview_media(
+                token, itag, refresh=True, refused_at=refused_at
+            )
         except stream_preview.PreviewRefreshError as exc:
             logger.warning("Preview media refresh failed: %s", exc)
             raise HTTPException(
@@ -362,23 +365,28 @@ def _log_rejected(
 
 async def _refresh_rejected(
     request: Request,
+    refused: dict,
     *,
     allow_refresh: tuple[str, str] | None = None,
     stream_url: str | None = None,
 ) -> dict:
-    """Fresh media addresses after the upstream refused the current ones.
+    """Fresh media addresses after the upstream refused those in ``refused``.
 
     Only the request that runs the refresh takes a yt-dlp slot. The others
     wait for it in a worker thread: holding slots while they waited left none
     for anything else, so every other YouTube lookup answered 429.
     """
     started = time.monotonic()
+    refused_at = float(refused.get("extracted_at") or 0)
     waits_for_another = allow_refresh is not None and await run_in_threadpool(
         stream_preview.media_refresh_in_flight, allow_refresh[0]
     )
     if waits_for_another:
         resolved: dict = await run_in_threadpool(
-            _reresolve_preview, allow_refresh=allow_refresh, stream_url=stream_url
+            _reresolve_preview,
+            allow_refresh=allow_refresh,
+            stream_url=stream_url,
+            refused_at=refused_at,
         )
     else:
         resolved = await _in_ytdlp_thread(
@@ -386,7 +394,11 @@ async def _refresh_rejected(
             _reresolve_preview,
             allow_refresh=allow_refresh,
             stream_url=stream_url,
+            refused_at=refused_at,
         )
+    if allow_refresh and float(resolved.get("extracted_at") or 0) <= refused_at:
+        logger.info("Preview media request got the refused addresses again")
+        return resolved
     logger.info(
         "Preview media request got fresh addresses after %.1fs (itag=%s client=%s, %s)",
         time.monotonic() - started,
@@ -435,7 +447,7 @@ async def _proxy_upstream(
         await _close_upstream(upstream)
         upstream = None
         resolved = await _refresh_rejected(
-            request, allow_refresh=allow_refresh, stream_url=stream_url
+            request, resolved, allow_refresh=allow_refresh, stream_url=stream_url
         )
         upstream_headers = dict(resolved.get("http_headers") or {})
         if range_header:
@@ -650,7 +662,9 @@ async def _head_upstream(
 
     if resp.status_code in (401, 403) and allow_refresh is not None:
         _log_rejected(resp.status_code, resolved, request, allow_refresh)
-        resolved = await _refresh_rejected(request, allow_refresh=allow_refresh)
+        resolved = await _refresh_rejected(
+            request, resolved, allow_refresh=allow_refresh
+        )
         upstream_headers = dict(resolved.get("http_headers") or {})
         if range_header:
             upstream_headers["Range"] = range_header
