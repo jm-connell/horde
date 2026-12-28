@@ -56,7 +56,7 @@ export default function HistoryMenu({
       <FlipMenuPanel
         open={open}
         flip={flip}
-        align="right"
+        align="left"
         className="w-64"
         menu={{
           label: "History options",
