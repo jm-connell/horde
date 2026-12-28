@@ -175,6 +175,86 @@ test.describe("on an iPhone", () => {
   });
 });
 
+test.describe("on iOS 27", () => {
+  // The subtitles are answered here; the worker would ask the server instead.
+  test.use({ serviceWorkers: "block" });
+
+  // iOS 27 refuses a file, whatever its codec, when the <video> already holds an
+  // English <track> as it starts to load (#264; video.js #9648). A track added
+  // once the metadata is there is fine.
+  test("a video with English subtitles plays where iOS refuses early tracks", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const refused = new WeakSet<EventTarget>();
+      const on = (type: string, fn: (e: Event) => void) =>
+        window.addEventListener(type, fn, true);
+      on("loadstart", (e) => {
+        const v = e.target as HTMLVideoElement;
+        refused.delete(v);
+        delete (v as unknown as { error?: unknown }).error;
+        if (!v.querySelector("track[srclang^='en']")) return;
+        refused.add(v);
+        Object.defineProperty(v, "error", {
+          value: { code: 4, message: "" },
+          configurable: true,
+        });
+        v.pause();
+        v.dispatchEvent(new Event("error"));
+      });
+      for (const type of ["loadedmetadata", "canplay", "playing", "timeupdate"])
+        on(type, (e) => {
+          if (refused.has(e.target!)) e.stopImmediatePropagation();
+        });
+    });
+    await page.route(/\/api\/videos\/\d+$/, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const json = await response.json();
+      json.subtitles = [{ lang: "en", auto: false }];
+      return route.fulfill({ response, json });
+    });
+    await page.route(/\/api\/videos\/\d+\/subtitles\/en/, (route) =>
+      route.fulfill({
+        contentType: "text/vtt",
+        body: "WEBVTT\n\n00:00:00.000 --> 00:00:19.000\nHello\n",
+      })
+    );
+    const video = page.locator("video:not([data-horde='card-preview'])");
+    const playedPast = (sec: number) =>
+      expect
+        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(sec);
+    const cues = () =>
+      video.evaluate(
+        (v: HTMLVideoElement) => v.textTracks[0]?.cues?.length ?? 0
+      );
+
+    await page.goto(`/watch/${await idOf(page, "Aurora Drift")}`);
+    await playedPast(1.2);
+    // The tracks still come, for picture in picture and iOS's own fullscreen.
+    await expect.poll(cues).toBe(1);
+
+    // A hiccup loads the same file again, without them.
+    await video.evaluate((v) => v.dispatchEvent(new Event("error")));
+    await expect.poll(cues).toBe(0);
+    await playedPast(1.2);
+    await expect.poll(cues).toBe(1);
+
+    // And so does the next video, in the same element.
+    await openNav(page, "Home");
+    await videoCard(page, "Harbor Lights").first().click();
+    await expect(page).toHaveURL(/\/watch\/\d+$/);
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc))
+      .toContain(`/api/videos/${await idOf(page, "Harbor Lights")}/`);
+    await playedPast(0.5);
+    await expect(
+      page.getByText(/could not be played|couldn.t play/)
+    ).toHaveCount(0);
+  });
+});
+
 test("a video that cannot play keeps its place and is not a watch", async ({
   page,
 }) => {

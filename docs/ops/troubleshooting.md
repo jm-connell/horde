@@ -137,6 +137,8 @@ In-app watch-before-download preview resolves progressive or adaptive formats vi
 
 Desktop Chrome can play **AV1/VP9 + Opus** remuxed into MP4. **Safari on iPhone cannot** — it needs AAC audio in MP4, and the `moov` atom at the start of the file. iPhone 15 Pro / Pro Max (A17) **can decode AV1**; the usual failure is Opus-in-MP4, not the video codec.
 
+On **iOS 27**, Horde up to 1.5.2 could say a downloaded video with English subtitles cannot be played, its H.264 copy too, although the file opens on its own in Safari. iOS refuses a video whose subtitles are attached before it has loaded. Update Horde: it now attaches them after.
+
 Horde’s default archive is **AV1 + AAC** in MP4 with `faststart` (video copied). Playing a library file on the phone remuxes an older Opus file in place the first time.
 
 ## Video won't play on an iPad, older iPhone, Mac, or TV (AV1) { #av1-unsupported }

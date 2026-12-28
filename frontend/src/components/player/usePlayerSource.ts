@@ -21,6 +21,7 @@ interface Options {
   initialPosition: number;
   mediaSuspended: boolean;
   casting: boolean;
+  dropTracks: () => void;
 }
 
 /**
@@ -38,6 +39,7 @@ export function usePlayerSource({
   initialPosition,
   mediaSuspended,
   casting,
+  dropTracks,
 }: Options) {
   const pendingSeekRef = useRef(initialPosition);
   const [buffering, setBuffering] = useState(true);
@@ -190,10 +192,18 @@ export function usePlayerSource({
     }
     const el = videoRef.current;
     if (el) {
+      dropTracks();
       el.load();
       el.play().catch(() => undefined);
     }
-  }, [effectiveStreamType, compatMode, streamType, shakaPlayerRef, videoRef]);
+  }, [
+    effectiveStreamType,
+    compatMode,
+    streamType,
+    shakaPlayerRef,
+    videoRef,
+    dropTracks,
+  ]);
 
   /** A new source starts loading: clear errors, compat mode and the Shaka state. */
   const resetSource = useCallback(() => {

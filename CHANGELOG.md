@@ -179,6 +179,10 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **Downloaded videos with English subtitles play on iOS 27.** iOS 27 refuses
+  a video, AV1 or H.264, when its subtitles are attached before it has loaded,
+  so the player said the device could not play it. They are now attached
+  after (#264).
 - **Resume no longer fails while waiting downloads are being cancelled.** It
   could stop with an error and leave the rest paused.
 - **A card keeps its hover effect under the ⋯ menu.** Moving the mouse onto

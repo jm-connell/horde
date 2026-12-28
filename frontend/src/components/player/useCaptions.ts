@@ -16,6 +16,8 @@ interface Options {
   tracks: SubtitleSource[];
   streamType: StreamType;
   shakaReady: boolean;
+  /** The <track> elements are in the <video> (see `useTrackGate`). */
+  tracksMounted: boolean;
   playing: boolean;
   mode: ViewMode;
   /** True while the viewer asked for native fullscreen (iOS hijack guard). */
@@ -38,6 +40,7 @@ export function useCaptions({
   tracks,
   streamType: effectiveStreamType,
   shakaReady,
+  tracksMounted,
   playing,
   mode,
   userInitiatedFullscreen,
@@ -161,7 +164,7 @@ export function useCaptions({
 
   useLayoutEffect(() => {
     setCaptionMode();
-  }, [setCaptionMode, tracks, src, shakaReady]);
+  }, [setCaptionMode, tracks, tracksMounted, src, shakaReady]);
 
   useEffect(() => {
     if (playing) setCaptionMode();
@@ -186,7 +189,15 @@ export function useCaptions({
         el.removeEventListener("error", onTrackLoad);
       }
     };
-  }, [tracks, src, setCaptionMode, effectiveStreamType, shakaReady, videoRef]);
+  }, [
+    tracks,
+    tracksMounted,
+    src,
+    setCaptionMode,
+    effectiveStreamType,
+    shakaReady,
+    videoRef,
+  ]);
 
   const cycleCaptions = useCallback(() => {
     if (tracks.length === 0) {
