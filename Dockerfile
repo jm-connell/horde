@@ -29,7 +29,7 @@ RUN mkdocs build -d /docs-out --strict
 # --- Deno: the JavaScript runtime yt-dlp needs to find a live stream's 1440p
 # and 2160p formats (docs/adr/0038-live-1440p-and-2160p-need-deno.md). Built
 # for the target platform. ---
-FROM denoland/deno:bin-2.9.9@sha256:74bca2de49326b26819757c96ba4f88a1dc38e4e63e02793a34891a5f5e704b9 AS deno
+FROM denoland/deno:bin-2.9.10@sha256:dcadea25f8b10026c9242f00d966e51563ef3adaee5d25cc9d2ae416835980c6 AS deno
 
 # --- Stage 3: python runtime serving API + static build + wiki ---
 FROM python:3.14.11-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85 AS runtime
