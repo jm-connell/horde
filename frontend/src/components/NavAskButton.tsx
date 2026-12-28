@@ -1,4 +1,5 @@
 import { useHelpChat } from "../context/HelpChatContext";
+import { useConnectivity } from "../offline/hooks";
 import { HELP_PANEL_ID } from "./helpChat";
 
 function ChatIcon({ className }: { className: string }) {
@@ -31,7 +32,9 @@ export default function NavAskButton({
   className?: string;
 }) {
   const help = useHelpChat();
-  if (!help.available) return null;
+  const offline = useConnectivity().status === "offline";
+  // Nobody answers offline; a panel already open can still be closed.
+  if (!help.available || (offline && !help.open)) return null;
   const common = {
     type: "button" as const,
     onClick: () => help.toggleOpen(),

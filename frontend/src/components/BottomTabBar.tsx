@@ -4,9 +4,11 @@ import { useDownloads } from "../context/DownloadContext";
 import { useHelpChat } from "../context/HelpChatContext";
 import { useHomeReset } from "../context/HomeResetContext";
 import { useSearch } from "../context/SearchContext";
+import { useHiddenOnScroll } from "../hooks/useHiddenOnScroll";
 import { useInstalledApp } from "../hooks/useInstalledApp";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useSettings } from "../hooks/useSettings";
+import { useConnectivity } from "../offline/hooks";
 import { isTextEntryTarget } from "../utils/keyboardTarget";
 import { TAB_BAR_ICONS, TAB_BAR_LABELS, type TabBarItem } from "../tabBar";
 import { AnimatedCircularProgressBar } from "./AnimatedCircularProgressBar";
@@ -47,7 +49,7 @@ const BAR_RETURN_MS = 300;
  * default), as in a native app. A browser tab keeps the header menu only.
  * Tapping the current tab scrolls back to the top; Search opens the header's
  * search box and Ask its chat panel; the island slides away while
- * the keyboard is up. It follows the panel transparency settings (not
+ * the keyboard is up, and with the header while the page scrolls down. It follows the panel transparency settings (not
  * the legibility boost: it holds icons, not text to read), or is clear
  * liquid glass when that is on.
  */
@@ -65,6 +67,9 @@ export default function BottomTabBar() {
   const [barH, setBarH] = useState(0);
   const barRef = useRef<HTMLElement>(null);
   const shown = installed && isMobile;
+  const offline = useConnectivity().status === "offline";
+  const [scrolledAway, showBar] = useHiddenOnScroll(shown, help.open);
+  const away = typing || scrolledAway;
 
   useLayoutEffect(() => {
     const el = barRef.current;
@@ -221,7 +226,7 @@ export default function BottomTabBar() {
   // offline mode), Ask when this account may use AI.
   const available = (item: TabBarItem) => {
     if (item === "home" || item === "search") return true;
-    if (item === "chat") return help.available;
+    if (item === "chat") return help.available && (!offline || help.open);
     return pageLinks.has(`/${item}`);
   };
 
@@ -235,8 +240,10 @@ export default function BottomTabBar() {
         ref={barRef}
         aria-label="Tabs"
         data-horde="tab-bar"
+        data-away={away ? "true" : undefined}
+        onFocus={showBar}
         className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${
-          typing ? "translate-y-full opacity-0" : ""
+          away ? "translate-y-full opacity-0" : ""
         }`}
       >
         {/* The page blurs more the lower it is, from a little above the bar
@@ -256,7 +263,7 @@ export default function BottomTabBar() {
         )}
         <div
           className={`ui-panel ui-glass-host relative flex max-w-[calc(100vw-1.5rem)] items-center gap-1 rounded-full border border-ink-700/70 bg-ink-900/95 p-1.5 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur-md ${
-            typing ? "" : "pointer-events-auto"
+            away ? "" : "pointer-events-auto"
           }`}
         >
           <LiquidGlass />
