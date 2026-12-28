@@ -366,7 +366,10 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   its thumbnail: no ring, no second label. Its viewers stay beside the channel
   name in every row ("PGL · 55 watching"), and move to the thumbnail's bottom
   left only when the name leaves them no room. A related video's card has no
-  badge, so there "Live now" marks it.
+  badge, so there "Live now" marks it. The play mark over a hovered thumbnail
+  turns accent under the mouse, like "+ Queue". A button laid over a card from
+  outside it (⋯, a ✕) shares a `group ui-card-hover-area` box with the card, so
+  the card keeps its hover under it.
 - **Recommendation source marks.** Off by default (Settings → Library →
   **Color-code Recommended**, `showRecommendedSources`). When on, in Recommended, a
   1px accent outline over each card says where it comes from: solid `accent`

@@ -228,6 +228,7 @@ function FeedThumbnail({
     <div data-preview-frame className={`relative min-h-0 ${className}`}>
       <div className="relative h-full w-full overflow-hidden rounded-[inherit] bg-ink-800/60">
         <div
+          data-horde="card-picture"
           className={`relative h-full w-full transition-[scale,filter] duration-200 sm:group-hover:scale-105 ${
             previewing ? "" : "group-hover:brightness-[0.6]"
           }`}
@@ -261,7 +262,13 @@ function FeedThumbnail({
             previewing ? "opacity-0" : "opacity-0 group-hover:opacity-100"
           }`}
         >
-          <span className="rounded-full bg-black/70 px-3 py-1.5 text-sm font-semibold text-white ring-1 ring-white/20">
+          {/* Takes the pointer to light up like "+ Queue"; a click is the card's. */}
+          <span
+            data-horde="card-play"
+            className={`rounded-full bg-black/70 px-3 py-1.5 text-sm font-semibold text-white ring-1 ring-white/20 transition-colors duration-150 hover:bg-accent hover:text-on-accent ${
+              previewing ? "" : "group-hover:pointer-events-auto"
+            }`}
+          >
             <PlayIcon />
           </span>
         </div>

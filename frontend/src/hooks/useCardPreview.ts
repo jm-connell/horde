@@ -41,6 +41,11 @@ function clearRetainReleaseTimer() {
   retainReleaseTimer = null;
 }
 
+/** What counts as the card for hover: with the buttons laid over it. */
+function hoverArea(card: CardEntry): HTMLElement {
+  return card.el.closest<HTMLElement>(".ui-card-hover-area") ?? card.el;
+}
+
 function pointerIsOverCard(
   card: CardEntry,
   clientX?: number,
@@ -48,9 +53,9 @@ function pointerIsOverCard(
 ) {
   if (clientX != null && clientY != null) {
     const hit = document.elementFromPoint(clientX, clientY);
-    return !!hit && card.el.contains(hit);
+    return !!hit && hoverArea(card).contains(hit);
   }
-  return card.el.matches(":hover");
+  return hoverArea(card).matches(":hover");
 }
 
 function maybeReleaseRetainedHover(clientX?: number, clientY?: number) {
@@ -186,13 +191,14 @@ function detachHover(card: CardEntry) {
 function attachHover(card: CardEntry) {
   detachHover(card);
   if (mode !== "hover") return;
+  const area = hoverArea(card);
   const onEnter = () => requestHover(card.id);
   const onLeave = () => releaseHover(card.id);
-  card.el.addEventListener("mouseenter", onEnter);
-  card.el.addEventListener("mouseleave", onLeave);
+  area.addEventListener("mouseenter", onEnter);
+  area.addEventListener("mouseleave", onLeave);
   card.detachHover = () => {
-    card.el.removeEventListener("mouseenter", onEnter);
-    card.el.removeEventListener("mouseleave", onLeave);
+    area.removeEventListener("mouseenter", onEnter);
+    area.removeEventListener("mouseleave", onLeave);
   };
 }
 

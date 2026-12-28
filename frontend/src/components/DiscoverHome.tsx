@@ -617,7 +617,7 @@ export default function DiscoverHome({
           </h2>
         )}
         <div
-          className="group/rec relative"
+          className="group ui-card-hover-area group/rec relative"
           data-rec-key={item.key}
           // Why it is here, on hover; the outline already says where it is from.
           title={item.reason.detail ?? item.reason.text}

@@ -174,9 +174,14 @@ All notable changes to Horde are documented here. The format follows
 - **A live card says it is live once**, with the red LIVE badge on its
   thumbnail. The red outline and the other two labels are gone, and how many
   are watching stands beside the channel name.
+- **The play mark on a hovered thumbnail lights up under the mouse**, like
+  **+ Queue**.
 
 ### Fixed
 
+- **A card keeps its hover effect under the ⋯ menu.** Moving the mouse onto
+  ⋯ (Recommended, History) or ✕ (Continue watching) dropped the zoom, the
+  highlight and a playing preview.
 - **Downloading a whole channel queues each video on its own.** A channel link
   became one endless download that stopped at the first video it could not get.
   It is now listed and imported like a playlist, from any of its link forms, so

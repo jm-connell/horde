@@ -245,24 +245,37 @@ export default function History() {
         className="group/hist relative flex flex-col gap-1"
         data-history-key={entry.key}
       >
-        <div
-          className={`relative transition-opacity duration-200 ${entry.excluded ? "opacity-50" : ""}`}
-          // Selecting: the card's own links and buttons are out of reach.
-          inert={selecting}
-        >
-          {entry.video ? (
-            <VideoCard video={entry.video} />
-          ) : entry.stream ? (
-            <ChannelFeedCard
-              entry={entry.stream}
-              channelName={entry.stream.channel || "Unknown channel"}
-              layout="grid"
-              inLibrary={false}
-              onDownload={() => downloadStream(entry)}
-              downloading={downloading.has(entry.stream.url)}
-              skipRemotePreview
+        <div className="group ui-card-hover-area relative">
+          <div
+            className={`relative transition-opacity duration-200 ${entry.excluded ? "opacity-50" : ""}`}
+            // Selecting: the card's own links and buttons are out of reach.
+            inert={selecting}
+          >
+            {entry.video ? (
+              <VideoCard video={entry.video} />
+            ) : entry.stream ? (
+              <ChannelFeedCard
+                entry={entry.stream}
+                channelName={entry.stream.channel || "Unknown channel"}
+                layout="grid"
+                inLibrary={false}
+                onDownload={() => downloadStream(entry)}
+                downloading={downloading.has(entry.stream.url)}
+                skipRemotePreview
+              />
+            ) : null}
+          </div>
+          {!selecting && (
+            <HistoryMenu
+              title={title}
+              excluded={entry.excluded}
+              onTaste={() => setUse([entry.key], entry.excluded)}
+              onRemove={() =>
+                setConfirm({ keys: [entry.key], label: `“${title}”` })
+              }
+              className="absolute right-2 top-2 z-10 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/hist:opacity-100 [@media(hover:none)]:opacity-100"
             />
-          ) : null}
+          )}
         </div>
         <WatchLine entry={entry} />
         {selecting ? (
@@ -288,17 +301,7 @@ export default function History() {
               {isSelected && <CheckIcon className="h-4 w-4" />}
             </span>
           </button>
-        ) : (
-          <HistoryMenu
-            title={title}
-            excluded={entry.excluded}
-            onTaste={() => setUse([entry.key], entry.excluded)}
-            onRemove={() =>
-              setConfirm({ keys: [entry.key], label: `“${title}”` })
-            }
-            className="absolute right-2 top-2 z-10 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/hist:opacity-100 [@media(hover:none)]:opacity-100"
-          />
-        )}
+        ) : null}
       </div>
     );
   };

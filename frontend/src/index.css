@@ -1417,18 +1417,23 @@ html[data-hover-motion="spotlight"]
 }
 
 /* Hover states only where a pointer really hovers: a tap on a touch screen
-   fires :hover and leaves the card lifted until the next tap elsewhere. */
+   fires :hover and leaves the card lifted until the next tap elsewhere.
+   A button laid over a card from outside it (the ⋯ menu, a ✕) would end the
+   card's hover: `group ui-card-hover-area` on the box around both keeps it. */
 @media (hover: hover) and (pointer: fine) {
-  html[data-hover-motion="subtle"] .ui-card:hover {
+  html[data-hover-motion="subtle"]
+    .ui-card:is(:hover, :where(.ui-card-hover-area:hover) *) {
     transform: translateY(-2px);
   }
 
-  html[data-hover-motion="lift"] .ui-card:hover {
+  html[data-hover-motion="lift"]
+    .ui-card:is(:hover, :where(.ui-card-hover-area:hover) *) {
     transform: translateY(-5px);
     filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.45));
   }
 
-  html[data-hover-motion="glow"] .ui-card:hover {
+  html[data-hover-motion="glow"]
+    .ui-card:is(:hover, :where(.ui-card-hover-area:hover) *) {
     transform: translateY(-2px);
     box-shadow:
       0 0 0 1px rgb(var(--accent) / 0.35),
@@ -1517,14 +1522,18 @@ html[data-hover-motion="spotlight"]
     pointer-events: none;
   }
 
-  html[data-hover-motion="spotlight"] .ui-card:hover::after {
+  html[data-hover-motion="spotlight"]
+    .ui-card:is(:hover, :where(.ui-card-hover-area:hover) *)::after {
     opacity: 1;
   }
 
   /* The light is the hover state here: a video card's own accent ring on
      hover would drown it (a selected card keeps its ring). */
   html[data-hover-motion="spotlight"]
-    .ui-card:is(.hover\:ring-accent\/60, .sm\:hover\:ring-accent\/60):hover {
+    .ui-card:is(.hover\:ring-accent\/60, .sm\:hover\:ring-accent\/60):is(
+      :hover,
+      :where(.ui-card-hover-area:hover) *
+    ) {
     --tw-ring-color: var(--color-ink-700);
   }
 }
@@ -1592,9 +1601,12 @@ html[data-button-press="on"] .ui-panel-toggle:active .ui-panel-toggle-press {
     box-shadow: none !important;
   }
 
-  html[data-hover-motion="subtle"] .ui-card.video-card--feed:hover,
-  html[data-hover-motion="lift"] .ui-card.video-card--feed:hover,
-  html[data-hover-motion="glow"] .ui-card.video-card--feed:hover {
+  html[data-hover-motion="subtle"]
+    .ui-card.video-card--feed:is(:hover, :where(.ui-card-hover-area:hover) *),
+  html[data-hover-motion="lift"]
+    .ui-card.video-card--feed:is(:hover, :where(.ui-card-hover-area:hover) *),
+  html[data-hover-motion="glow"]
+    .ui-card.video-card--feed:is(:hover, :where(.ui-card-hover-area:hover) *) {
     transform: none;
     filter: none;
     box-shadow: none;
