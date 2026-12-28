@@ -693,16 +693,18 @@ video::cue {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 
+/* Browsers size these by the picture's height, which on a phone held upright
+   is a third of the screen's: larger than the overlay's own steps. */
 video.sub-small::cue {
-  font-size: 0.85em;
+  font-size: 1.15em;
 }
 
 video.sub-medium::cue {
-  font-size: 1.1em;
+  font-size: 1.5em;
 }
 
 video.sub-large::cue {
-  font-size: 1.5em;
+  font-size: 1.9em;
 }
 
 /* Custom caption overlay: word-by-word reveal + two-line slide-up.

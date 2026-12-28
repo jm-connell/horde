@@ -29,6 +29,17 @@ interface Options {
 }
 
 /**
+ * YouTube's captions ask for the left edge (`align:start position:0%`). The
+ * overlay ignores that; the browser's own captions would follow it.
+ */
+function centerCues(cues: TextTrackCueList | null) {
+  for (const cue of Array.from(cues ?? []) as VTTCue[]) {
+    cue.align = "center";
+    cue.position = "auto";
+  }
+}
+
+/**
  * Subtitle track selection: cycling languages, applying the choice to Shaka or
  * the <track> elements, and switching to native cues while PiP or iOS native
  * fullscreen owns the pixels (the overlay can't paint there).
@@ -235,6 +246,20 @@ export function useCaptions({
     // The <video> is re-keyed when the stream type changes (DASH to compat),
     // so re-bind to the element that exists now.
   }, [videoRef, effectiveStreamType]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !nativeTextActive) return;
+    const textTracks = Array.from(v.textTracks);
+    // The cues there are, then those still loading as each one's turn comes.
+    const onCue = (e: Event) => centerCues((e.target as TextTrack).activeCues);
+    for (const track of textTracks) {
+      centerCues(track.cues);
+      track.addEventListener("cuechange", onCue);
+    }
+    return () =>
+      textTracks.forEach((t) => t.removeEventListener("cuechange", onCue));
+  }, [videoRef, nativeTextActive, tracksMounted, captionLang]);
 
   // Block iOS native fullscreen hijack unless the user tapped Fullscreen.
   // When it does enter, fall back to native cue painting.
