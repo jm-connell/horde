@@ -123,3 +123,11 @@ def test_any_other_failure_names_yt_dlps_reason(init_db, site, monkeypatch):
     assert job.status == JobStatus.error
     assert "Requested format is not available" in job.error
     assert files == []
+
+
+def test_ytdlp_accepts_the_curl_cffi_we_ship():
+    """yt-dlp turns down a curl_cffi outside its range, and sites that want a
+    browser stop working: a bump of either has to keep the two together."""
+    from yt_dlp.networking._curlcffi import CurlCFFIRH
+
+    assert CurlCFFIRH._SUPPORTED_IMPERSONATE_TARGET_MAP

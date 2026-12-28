@@ -221,6 +221,10 @@ All notable changes to Horde are documented here. The format follows
 - **Turning a phone on its side and back no longer loses the header** on a page
   too short to scroll, such as a downloaded video's.
 - **Captions in the iPhone's own fullscreen player** are centred and larger.
+- **Dailymotion links download again.** The site turns away anything but a
+  browser, and Horde now ships what yt-dlp needs to pass for one.
+- **A refusal by another site is no longer blamed on YouTube**, nor on the PO
+  token helper.
 - **A video keeps the title you clicked.** YouTube translates titles in its
   lists, but Horde showed the original once the video was open. It is now the
   same one everywhere, for new downloads too.
