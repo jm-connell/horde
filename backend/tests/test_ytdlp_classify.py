@@ -110,6 +110,17 @@ def test_desktop_bot_check_messages_do_not_mention_docker(monkeypatch):
     assert "Compose bgutil-pot" in msg
 
 
+def test_a_refusal_by_another_site_is_not_blamed_on_youtube():
+    raw = "ERROR: [Rumble] v1: Unable to download webpage: HTTP Error 403: Forbidden"
+    kind, msg = classify_ytdlp_error(raw, url="https://rumble.com/v1-a-dog.html")
+    assert kind == ERROR_KIND_UNKNOWN
+    assert msg.startswith("The site refused the request (HTTP 403).")
+    assert not re.search(r"youtube|yt-dlp|POT", msg, re.I)
+    kind, msg = classify_ytdlp_error(raw, url="https://youtu.be/dQw4w9WgXcQ")
+    assert kind == ERROR_KIND_POT
+    assert msg.startswith("YouTube rejected")
+
+
 def test_classify_rate_unavailable_postprocess():
     kind, _ = classify_ytdlp_error("HTTP Error 429: Too Many Requests")
     assert kind == ERROR_KIND_RATE_LIMIT
