@@ -209,7 +209,8 @@ export function useRelatedVideos(videoId: number | undefined, most: number) {
       const total = all.reduce((n, page) => n + page.length, 0);
       return last.length >= RELATED_PAGE && total < most ? total : undefined;
     },
-    enabled: videoId != null,
+    // A video saved only to this device (a negative id) is not on the server.
+    enabled: videoId != null && videoId > 0,
   });
   const videos = useMemo(() => {
     const seen = new Set<number>();
