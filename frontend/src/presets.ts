@@ -20,7 +20,7 @@ export const PRESET_LABELS: Record<string, string> = {
   "1080p": "1080p",
   "720p": "720p",
   "480p": "480p",
-  audio: "Audio (best)",
+  audio: "Audio only (best)",
   "audio-160": "Audio · 160 kbps",
   "audio-128": "Audio · 128 kbps",
   "audio-64": "Audio · 64 kbps",
@@ -29,7 +29,7 @@ export const PRESET_LABELS: Record<string, string> = {
 /** A quality in as few letters as fit a small button. */
 export function qualityLabel(preset: string): string {
   if (preset === "best") return "Best";
-  if (preset === "audio") return "Audio";
+  if (preset === "audio") return "Audio only";
   if (isAudioPreset(preset)) return `Audio ${preset.slice("audio-".length)}k`;
   return PRESET_LABELS[preset] ?? preset;
 }

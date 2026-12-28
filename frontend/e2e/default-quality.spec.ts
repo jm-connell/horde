@@ -74,7 +74,7 @@ test("the Download page maps the default quality onto each link", async ({
   await expect(page.getByPlaceholder("Auto-detected").first()).toHaveValue(
     `Preview of ${podcast}`
   );
-  await expect(quality).toContainText("Audio (best)");
+  await expect(quality).toContainText("Audio only (best)");
 });
 
 test("downloading a video you are watching starts at the default quality", async ({
