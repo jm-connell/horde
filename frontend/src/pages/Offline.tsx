@@ -94,6 +94,117 @@ const btn = button("secondary", "sm");
 const iconBtn = "flex h-9 w-9 items-center justify-center rounded-lg border";
 const quietIconBtn = `${iconBtn} border-ink-600 bg-ink-800 text-gray-300 hover:bg-ink-700 hover:text-gray-100`;
 
+const ACTIVE_ORDER: OfflineItem["status"][] = [
+  "downloading",
+  "error",
+  "queued",
+  "paused",
+];
+
+/** With more videos than this under way, those behind the first share a box. */
+const FULL_ROWS = 4;
+
+function rowStatus(item: OfflineItem): string {
+  switch (item.status) {
+    case "queued":
+      return "Waiting";
+    case "paused":
+      return "Paused";
+    case "error":
+      return `Error: ${item.error || "download failed"}`;
+    default:
+      return "Downloading";
+  }
+}
+
+function RowButtons({
+  item,
+  onRemove,
+}: {
+  item: OfflineItem;
+  onRemove: (item: OfflineItem) => void;
+}) {
+  const { title } = item.video;
+  return (
+    <div className="flex shrink-0 gap-2">
+      {item.status === "downloading" || item.status === "queued" ? (
+        <button
+          type="button"
+          aria-label={`Pause ${title}`}
+          title="Pause"
+          className={quietIconBtn}
+          onClick={() => offlineManager.pause(item.videoId)}
+        >
+          <PauseIcon />
+        </button>
+      ) : null}
+      {item.status === "paused" ? (
+        <button
+          type="button"
+          aria-label={`Resume ${title}`}
+          title="Resume"
+          className={quietIconBtn}
+          onClick={() => offlineManager.resume(item.videoId)}
+        >
+          <PlayIcon />
+        </button>
+      ) : null}
+      {item.status === "error" ? (
+        <button
+          type="button"
+          aria-label={`Retry ${title}`}
+          title="Retry"
+          className={quietIconBtn}
+          // A device download has no library video to start over from.
+          onClick={() =>
+            item.videoId < 0
+              ? offlineManager.resume(item.videoId)
+              : void offlineManager.download(item.video)
+          }
+        >
+          <RefreshIcon />
+        </button>
+      ) : null}
+      <button
+        type="button"
+        aria-label={`Remove ${title} from this device`}
+        title="Remove download"
+        className={`${iconBtn} border-danger/40 text-danger hover:border-danger hover:bg-danger/10`}
+        onClick={() => onRemove(item)}
+      >
+        <CloseIcon />
+      </button>
+    </div>
+  );
+}
+
+/** One line of a long list: 30 videos saved for a trip stay one box high. */
+function WaitingRow({
+  item,
+  onRemove,
+}: {
+  item: OfflineItem;
+  onRemove: (item: OfflineItem) => void;
+}) {
+  return (
+    <li
+      data-horde="offline-waiting"
+      className="flex items-center gap-3 rounded-lg p-1.5"
+    >
+      <Thumb item={item} small className="h-10 w-18 shrink-0 rounded-sm" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm text-gray-200">{item.video.title}</p>
+        <p
+          className={`truncate text-xs ${item.status === "error" ? "text-danger" : "text-muted"}`}
+        >
+          {rowStatus(item)}
+        </p>
+      </div>
+      <RowButtons item={item} onRemove={onRemove} />
+    </li>
+  );
+}
+
 function DownloadingRow({
   item,
   liveBytes,
@@ -108,14 +219,6 @@ function DownloadingRow({
   const { title } = item.video;
   const { progress, bytes } = itemProgress(item, liveBytes);
   const pct = Math.round(Math.min(1, progress) * 100);
-  const status =
-    item.status === "queued"
-      ? "Waiting"
-      : item.status === "paused"
-        ? "Paused"
-        : item.status === "error"
-          ? `Error: ${item.error || "download failed"}`
-          : "Downloading";
   return (
     <li
       data-horde="offline-downloading"
@@ -138,50 +241,7 @@ function DownloadingRow({
             <p className="truncate text-xs text-muted">{savedByLabel}</p>
           ) : null}
         </div>
-        <div className="flex shrink-0 gap-2">
-          {item.status === "downloading" || item.status === "queued" ? (
-            <button
-              type="button"
-              aria-label={`Pause ${title}`}
-              title="Pause"
-              className={quietIconBtn}
-              onClick={() => offlineManager.pause(item.videoId)}
-            >
-              <PauseIcon />
-            </button>
-          ) : null}
-          {item.status === "paused" ? (
-            <button
-              type="button"
-              aria-label={`Resume ${title}`}
-              title="Resume"
-              className={quietIconBtn}
-              onClick={() => offlineManager.resume(item.videoId)}
-            >
-              <PlayIcon />
-            </button>
-          ) : null}
-          {item.status === "error" ? (
-            <button
-              type="button"
-              aria-label={`Retry ${title}`}
-              title="Retry"
-              className={quietIconBtn}
-              onClick={() => void offlineManager.download(item.video)}
-            >
-              <RefreshIcon />
-            </button>
-          ) : null}
-          <button
-            type="button"
-            aria-label={`Remove ${title} from this device`}
-            title="Remove download"
-            className={`${iconBtn} border-danger/40 text-danger hover:border-danger hover:bg-danger/10`}
-            onClick={() => onRemove(item)}
-          >
-            <CloseIcon />
-          </button>
-        </div>
+        <RowButtons item={item} onRemove={onRemove} />
       </div>
       <DownloadBar
         percent={pct}
@@ -191,7 +251,7 @@ function DownloadingRow({
       <p
         className={`mt-1.5 text-xs tabular-nums ${item.status === "error" ? "text-danger" : "text-gray-400"}`}
       >
-        {status}
+        {rowStatus(item)}
         {item.totalBytes
           ? ` · ${formatSize(bytes) || "0 B"} / ${formatSize(item.totalBytes)}`
           : ""}
@@ -312,6 +372,7 @@ export default function OfflinePage({
     null
   );
 
+  const doneCount = snap.items.filter((i) => i.status === "complete").length;
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -325,17 +386,26 @@ export default function OfflinePage({
     return () => {
       cancelled = true;
     };
-  }, [snap.items.length]);
+  }, [snap.items.length, doneCount]);
 
   const { active, done, totalBytes } = useMemo(() => {
-    const sorted = [...snap.items].sort((a, b) => b.createdAt - a.createdAt);
-    const done = sorted.filter((i) => i.status === "complete");
+    const done = snap.items.filter((i) => i.status === "complete");
     return {
-      active: sorted.filter((i) => i.status !== "complete"),
+      // The one that runs, those that need a look, then the rest in turn.
+      active: snap.items
+        .filter((i) => i.status !== "complete")
+        .sort(
+          (a, b) =>
+            ACTIVE_ORDER.indexOf(a.status) - ACTIVE_ORDER.indexOf(b.status) ||
+            a.createdAt - b.createdAt
+        ),
       done: done.sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0)),
       totalBytes: done.reduce((n, i) => n + i.totalBytes, 0),
     };
   }, [snap.items]);
+
+  const full = active.length > FULL_ROWS ? active.slice(0, 1) : active;
+  const waiting = active.slice(full.length);
 
   const me = viewer === undefined ? undefined : accounts.get(viewer);
   const needsUnlockSetup =
@@ -344,14 +414,16 @@ export default function OfflinePage({
     !me.verifier &&
     snap.items.some((i) => i.owner === viewer);
 
-  const summary = [
-    `${formatSize(totalBytes) || "0 B"} used by downloads`,
-    quota?.usage != null && quota.quota
-      ? `${formatSize(quota.usage)} of ${formatSize(quota.quota)} browser storage used`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const used = (
+    <p
+      data-horde="offline-storage"
+      className="shrink-0 text-xs tabular-nums text-muted"
+    >
+      {quota?.usage != null && quota.quota
+        ? `${formatSize(quota.usage) || "0 B"} / ${formatSize(quota.quota)} used`
+        : `${formatSize(totalBytes) || "0 B"} used`}
+    </p>
+  );
 
   return (
     <div
@@ -374,11 +446,14 @@ export default function OfflinePage({
           </div>
         ) : null
       ) : (
-        <h1 className="mb-1 text-xl font-semibold text-gray-100">
-          Offline videos
-        </h1>
+        <div className="mb-5 flex items-baseline justify-between gap-3">
+          <h1 className="text-xl font-semibold text-gray-100">
+            Offline videos
+          </h1>
+          {used}
+        </div>
       )}
-      <p className="mb-5 text-xs text-muted">{summary}</p>
+      {embedded && <div className="mb-5 flex justify-end">{used}</div>}
 
       <PrivateDownloadsNotice groups={snap.hidden} />
 
@@ -428,11 +503,23 @@ export default function OfflinePage({
 
       {active.length > 0 ? (
         <section className="mb-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-400">
-            Downloading
-          </h2>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
+              Downloading
+              {waiting.length > 0 && (
+                <span className="font-normal text-muted"> {active.length}</span>
+              )}
+            </h2>
+            {active.some(
+              (i) => i.status === "downloading" || i.status === "queued"
+            ) && (
+              <p className="text-xs text-muted">
+                Keep Horde open until downloads finish.
+              </p>
+            )}
+          </div>
           <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {active.map((item) => (
+            {full.map((item) => (
               <DownloadingRow
                 key={item.videoId}
                 item={item}
@@ -442,14 +529,21 @@ export default function OfflinePage({
               />
             ))}
           </ul>
+          {waiting.length > 0 && (
+            <ul
+              aria-label="Waiting to download"
+              className="ui-panel mt-3 max-h-80 overflow-y-auto rounded-lg border border-ink-700 bg-ink-900 p-1.5"
+            >
+              {waiting.map((item) => (
+                <WaitingRow key={item.videoId} item={item} onRemove={remove} />
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
 
       {done.length > 0 ? (
-        <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-400">
-            Downloaded
-          </h2>
+        <section aria-label="Downloaded">
           <ul className="grid grid-cols-1 gap-x-4 gap-y-6 min-[480px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {done.map((item) => (
               <DownloadedCard
