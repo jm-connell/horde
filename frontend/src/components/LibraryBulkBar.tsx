@@ -8,7 +8,6 @@ import { MenuFlyout, MenuScroll } from "./MenuFlyout";
 import type { Playlist } from "../types";
 import { focusOnMount } from "../utils";
 import { button } from "./buttons";
-import { deviceName } from "../deviceName";
 import { useOfflineDownloads } from "../offline/hooks";
 
 export default function LibraryBulkBar({
@@ -188,7 +187,7 @@ export default function LibraryBulkBar({
 
           {can("offline_download") && inApp && (
             <button onClick={onDownload} className={button("secondary", "sm")}>
-              Save to {deviceName().toLowerCase()}
+              Save to this device
             </button>
           )}
 

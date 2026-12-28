@@ -109,8 +109,8 @@ All notable changes to Horde are documented here. The format follows
   longer refuses one. Shorts still stay out of channel feeds, Recommended,
   auto-download and playlists, and so do the ones you downloaded.
 - **One Download button on every watch page.** Streamed and library videos
-  have the same button, which opens a panel: the library or this phone, tablet
-  or computer, the quality with its size, and one button to start. It becomes
+  have the same button, which opens a panel: the library or this
+  device, the quality with its size, and one button to start. It becomes
   a progress ring while the download runs. Over HTTPS the device keeps the
   video inside Horde to watch offline; over plain HTTP it saves a video file,
   and says so. It replaces **Change resolution** (choose **Library** and

@@ -217,7 +217,7 @@ test.describe("on a phone", () => {
     await button(page).click();
     const panel = panelOf(page);
     await expect(panel.locator("[data-place='device']")).toContainText(
-      "This phoneOffline · In-app"
+      "This deviceOffline · In-app"
     );
     const player = (await page.locator("[data-watch-player]").boundingBox())!;
     const dim = (await page

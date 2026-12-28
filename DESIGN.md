@@ -657,8 +657,8 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   end a check; otherwise it leaves the way it came. It moves by transform and
   height only, never opacity, so its blur or glass holds all the way.
 - **Places.** Name where a video is kept the same everywhere: **Library**
-  ("On your server") and **This phone**, **This tablet** or **This computer**
-  (`deviceName`; "Offline · In-app" over HTTPS, "Saves a video file" over plain
+  ("On your server") and **This device** (which kind it is
+  cannot be told for sure: an iPad says it is a Mac; "Offline · In-app" over HTTPS, "Saves a video file" over plain
   HTTP). "Save as a video file" is the plain file.
 
 ### Motion

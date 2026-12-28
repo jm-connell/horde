@@ -54,9 +54,9 @@ the old service worker has no update prompt.
 
 | Where | How |
 |-------|-----|
-| Watch page | **Download** → **This phone** (or **This tablet**, **This computer**), for a library video or a streamed one |
-| Library select mode | Select videos → **Save to this phone** |
-| Download page | Destination **This phone** — Horde fetches the URL with yt-dlp, then the app saves it offline (not added to the library) |
+| Watch page | **Download** → **This device**, for a library video or a streamed one |
+| Library select mode | Select videos → **Save to this device** |
+| Download page | Destination **This device** — Horde fetches the URL with yt-dlp, then the app saves it offline (not added to the library) |
 
 Horde saves the file this device can actually play: the original when the device decodes it smoothly, otherwise the ≤1080p H.264 copy. If neither exists yet (an AV1 video on a device without AV1 decode), Horde starts creating the copy and asks you to save it again once it finishes. See [Playback compatibility](downloads.md#compatibility-codecs).
 
@@ -77,7 +77,7 @@ To save the raw file to the device's Downloads folder instead, use **•••**
 **Save as a video file** on a library video, the file icon beside a saved video
 on the **Offline** page, **Save as video files** in library select mode, or
 **Save file** on device download job cards. Over plain HTTP, where a browser
-has no storage for the app, **This phone** saves the file too.
+has no storage for the app, **This device** saves the file too.
 
 !!! note "Storage full"
     If the device runs out of space during a download, Horde removes the

@@ -125,7 +125,7 @@ Safari (including other browsers on iOS) also needs **AAC** in MP4 and `faststar
 Every watch page has the same **Download** button, for a streamed video and one in your library. It opens a panel (a sheet from the bottom on a phone, a window under the button on a computer):
 
 - **Library**: on your server, for everyone. A streamed video is downloaded there; one that is there already can be [replaced with another quality](#change-resolution-library).
-- **This phone / tablet / computer**: over HTTPS (*Offline · In-app*) the video is kept inside Horde, to [watch without a connection](offline.md). Over plain HTTP a browser cannot do that, so it is saved as a video file (*Saves a video file*).
+- **This device**: over HTTPS (*Offline · In-app*) the video is kept inside Horde, to [watch without a connection](offline.md). Over plain HTTP a browser cannot do that, so it is saved as a video file (*Saves a video file*).
 
 Pick a quality (each with its size, when known) and press **Download**. While it runs the button is its progress ring; press it to see how far it is, or to cancel. Horde takes one download of a video at a time.
 
@@ -197,8 +197,8 @@ If the disk runs out **while** a download writes (`No space left on device`), th
 3. Choose a preset (and optional volume normalize).
 4. Choose a **destination**:
    - **Library** (default) — archives on the server under Channel/Year and appears in Library.
-   - **This phone**, **This tablet** or **This computer** — Horde still fetches/merges on the server into a temporary folder, then sends the file to this device, which saves it into [offline storage](offline.md) and plays it from the **Offline** page. It is **not** kept in the library; dismissing the job card deletes the server's temp file (the offline copy stays). Without HTTPS the browser saves a video file instead, and the choice says so.
-5. Press **Download** (it shows the approximate size, or reads **Download to this phone**) — cards appear immediately (`Working…` until metadata fills). Already queued, downloading, or library videos toast instead of adding a second job.
+   - **This device** — Horde still fetches/merges on the server into a temporary folder, then sends the file to this device, which saves it into [offline storage](offline.md) and plays it from the **Offline** page. It is **not** kept in the library; dismissing the job card deletes the server's temp file (the offline copy stays). Without HTTPS the browser saves a video file instead, and the choice says so.
+5. Press **Download** (it shows the approximate size, or reads **Download to this device**) — cards appear immediately (`Working…` until metadata fills). Already queued, downloading, or library videos toast instead of adding a second job.
 
 Completed library downloads land in the [Library](library.md), organized by channel/year on disk ([storage layout](../ops/storage-layout.md)). Device jobs show **Watch** once saved offline, and a **Save file** action to also save the raw file to the device.
 
