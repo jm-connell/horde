@@ -60,15 +60,18 @@ the old service worker has no update prompt.
 
 Horde saves the file this device can actually play: the original when the device decodes it smoothly, otherwise the ≤1080p H.264 copy. If neither exists yet (an AV1 video on a device without AV1 decode), Horde starts creating the copy and asks you to save it again once it finishes. See [Playback compatibility](downloads.md#compatibility-codecs).
 
-Downloads run one at a time in the background while Horde is open. Video data
-is fetched in 4 MB pieces, so a dropped connection resumes where it stopped
+Downloads run one at a time, and only while Horde is open: a phone that locks or
+switches to another app pauses them, and they go on when you come back. A download
+from the **Download** page is saved on the device you started it on. Video data is
+fetched in 4 MB pieces, so a dropped connection resumes where it stopped
 instead of starting over. Thumbnails, subtitles, chapters and SponsorBlock
 segments are saved with the video. Scrub-preview sprites are not.
 
 Manage everything on the **Offline** page (`/offline`, shown in the nav once
 you have downloads; on phones also the download icon in the header): progress,
-pause / resume, retry, remove, and how much storage is used, in all and by
-each saved video.
+pause / resume, retry, remove, and how much of the device's storage is used, in
+all and by each saved video. A long list shows the running download and keeps the
+rest in a box that scrolls.
 
 To save the raw file to the device's Downloads folder instead, use **•••** →
 **Save as a video file** on a library video, the file icon beside a saved video
