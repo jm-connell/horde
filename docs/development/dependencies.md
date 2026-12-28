@@ -91,6 +91,12 @@ same pull request. If a yt-dlp release pins none, the workflow keeps the
 current `yt-dlp-ejs` and warns; check it by hand. When you bump yt-dlp
 yourself, bump both together.
 
+`curl-cffi` lets yt-dlp pass for a browser. yt-dlp uses it where a site's
+extractor asks (Dailymotion, and YouTube's captions) and accepts only some
+versions (its `curl-cffi` extra), so `requirements.txt` keeps to that range.
+With a version it turns down, YouTube goes on working and those sites stop.
+`test_ytdlp_accepts_the_curl_cffi_we_ship` fails when the two drift apart.
+
 ## Desktop app { #desktop-app }
 
 The [desktop app](../getting-started/install-desktop.md) installs the same `backend/requirements.lock` as the image, so the Python lock needs no separate step. Two more things are pinned.
