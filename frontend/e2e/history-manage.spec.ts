@@ -356,6 +356,13 @@ test("a broadcast watched live stays out of Continue watching", async ({
       .first()
       .click();
     await card(page, id).getByRole("link").first().click();
+    // The page has read the details again and seen that the broadcast is over.
+    // Until then the playback in the mini player simply goes on.
+    await expect
+      .poll(() =>
+        page.evaluate(() => sessionStorage.getItem("horde.streamBeganLive"))
+      )
+      .toBeNull();
     expect((await watchRecordingTo(page, 50)).began_live).toBe(false);
     await page.goto("/");
     await page.getByRole("tab", { name: "Recommended", exact: true }).click();
