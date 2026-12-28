@@ -204,6 +204,8 @@ All notable changes to Horde are documented here. The format follows
   after (#264).
 - **Resume no longer fails while waiting downloads are being cancelled.** It
   could stop with an error and leave the rest paused.
+- **A tap on a phone hides the player's controls again.** They came back at
+  once: browsers send a mouse move after a tap, and the player took it for one.
 - **A card keeps its hover effect under the ⋯ menu.** Moving the mouse onto
   ⋯ (Recommended, History) or ✕ (Continue watching) dropped the zoom, the
   highlight and a playing preview. History's ⋯ moved to the left corner, where
