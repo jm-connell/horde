@@ -119,6 +119,8 @@ class VideoRead(BaseModel):
     platform: str | None
     #: yt-dlp live_status: ``was_live`` for a past stream (chat replay); None until known.
     live_status: str | None = None
+    #: A YouTube Short: in the library, but not listed on its channel's page.
+    is_short: bool = False
     status: VideoStatus
     metadata_synced_at: datetime | None
     source_title: str | None

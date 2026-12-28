@@ -44,7 +44,6 @@ import {
   execPasteInto,
   insecureClipboardHint,
   isYoutubePlaylistOnlyUrl,
-  isYoutubeShortsUrl,
   parseDownloadUrlList,
   pasteTextFromButtonClick,
   readClipboardText,
@@ -497,10 +496,6 @@ export default function Download() {
         const toSend: string[] = [];
         const localSkips: DownloadBulkSkip[] = [];
         for (const item of urls) {
-          if (isYoutubeShortsUrl(item)) {
-            localSkips.push({ url: item, reason: "shorts" });
-            continue;
-          }
           if (isYoutubePlaylistOnlyUrl(item)) {
             localSkips.push({ url: item, reason: "playlist" });
             continue;

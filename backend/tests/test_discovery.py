@@ -1264,6 +1264,35 @@ def test_the_watch_log_reads_every_source_once(
     assert log[0].video_id == video.id
 
 
+def test_a_downloaded_short_stays_out_of_recommended(
+    client, session, add_video, set_watch, admin_user, ai_on
+):
+    """A Short can be downloaded by hand, but the feed still never shows one."""
+    _watched(session, add_video, set_watch, admin_user, _vec(0), channel="Lab")
+    base = {"channel": "Shelf", "published_at": datetime(2025, 5, 1, tzinfo=UTC)}
+    reel = "https://www.instagram.com/reel/DAbCdEfGhIj/"  # an id like YouTube's
+    for title, seconds, url in (
+        ("Shelf short", 30, _yt("shelfshort1")),
+        ("Shelf long", 600, _yt("shelflong01")),
+        ("Shelf reel", 30, reel),
+    ):
+        video = add_video(title=title, duration_sec=seconds, source_url=url, **base)
+        _embed(session, video, _vec(0.02))
+
+    titles = {(i.get("video") or i["stream"])["title"] for i in _items(client)}
+    assert {"Shelf long", "Shelf reel"} <= titles
+    assert "Shelf short" not in titles
+
+    # The library itself lists all three, and says which one is a Short.
+    listed = client.get("/api/videos", params={"channel": "Shelf"}).json()
+    videos = listed["items"] if isinstance(listed, dict) else listed
+    assert {v["title"]: v["is_short"] for v in videos} == {
+        "Shelf short": True,
+        "Shelf long": False,
+        "Shelf reel": False,
+    }
+
+
 def test_a_downloaded_video_is_not_a_new_channel(
     client, session, add_video, set_watch, admin_user, ai_on
 ):

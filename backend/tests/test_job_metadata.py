@@ -43,7 +43,7 @@ def test_fill_job_writes_title_and_resolves_best(init_db, monkeypatch):
     assert snap["available_presets"][0] == "2160p"
 
 
-def test_fill_job_drops_shorts(init_db, monkeypatch):
+def test_fill_job_drops_automatic_shorts(init_db, monkeypatch):
     def fake_preview(url, *, priority=2):
         return {
             "id": "shortsidxxx",
@@ -53,12 +53,12 @@ def test_fill_job_drops_shorts(init_db, monkeypatch):
         }
 
     monkeypatch.setattr(job_metadata, "extract_preview", fake_preview)
-    monkeypatch.setattr(job_metadata, "is_youtube_short_entry", lambda info: True)
     with Session(init_db["engine"]) as session:
         job = DownloadJob(
             url="https://www.youtube.com/watch?v=shortsidxxx",
             quality_preset="best",
             status=JobStatus.queued,
+            origin="playlist_sync",
         )
         session.add(job)
         session.commit()

@@ -36,6 +36,7 @@ from ..services import chapters as chapters_svc
 from ..services import library, user_state
 from ..services.auth.accounts import AuthUser
 from ..services.metadata import sprites_exist
+from ..services.ytdlp_extract import is_library_short
 from . import member_view
 
 
@@ -216,6 +217,7 @@ def _to_read(
             needs_review=video.needs_review,
             platform=video.platform,
             live_status=video.live_status,
+            is_short=is_library_short(video),
             status=video.status,
             metadata_synced_at=as_utc(video.metadata_synced_at),
             source_title=video.source_title,
@@ -326,6 +328,7 @@ def _to_read(
         needs_review=video.needs_review,
         platform=video.platform,
         live_status=video.live_status,
+        is_short=is_library_short(video),
         status=video.status,
         metadata_synced_at=as_utc(video.metadata_synced_at),
         source_title=video.source_title,

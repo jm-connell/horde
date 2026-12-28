@@ -13333,6 +13333,11 @@
             "title": "Is Hdr",
             "type": "boolean"
           },
+          "is_short": {
+            "default": false,
+            "title": "Is Short",
+            "type": "boolean"
+          },
           "last_position_sec": {
             "title": "Last Position Sec",
             "type": "number"
@@ -17802,6 +17807,11 @@
           "is_hdr": {
             "default": false,
             "title": "Is Hdr",
+            "type": "boolean"
+          },
+          "is_short": {
+            "default": false,
+            "title": "Is Short",
             "type": "boolean"
           },
           "last_position_sec": {

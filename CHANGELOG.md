@@ -88,6 +88,9 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **A YouTube Short downloads when you ask for it.** The Download page no
+  longer refuses one. Shorts still stay out of channel feeds, Recommended,
+  auto-download and playlists, and so do the ones you downloaded.
 - **"More like this" is no longer mostly the video's own channel.** Under a
   video of a channel you rarely watch, nearly every related video was that
   channel's. The list now has three parts: the video's channel, by how much

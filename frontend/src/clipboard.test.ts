@@ -6,7 +6,6 @@ import {
   execPasteInto,
   insecureClipboardHint,
   isYoutubePlaylistOnlyUrl,
-  isYoutubeShortsUrl,
   parseDownloadUrlList,
   pasteTextFromButtonClick,
   readClipboardText,
@@ -74,15 +73,6 @@ describe("isYoutubePlaylistOnlyUrl", () => {
 
   it.each(urlCases.others)("leaves %s alone", (url) => {
     expect(isYoutubePlaylistOnlyUrl(url)).toBe(false);
-  });
-});
-
-describe("isYoutubeShortsUrl", () => {
-  it("matches /shorts/ paths", () => {
-    expect(
-      isYoutubeShortsUrl("https://www.youtube.com/shorts/dQw4w9WgXcQ")
-    ).toBe(true);
-    expect(isYoutubeShortsUrl("https://youtu.be/dQw4w9WgXcQ")).toBe(false);
   });
 });
 

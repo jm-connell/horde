@@ -62,7 +62,7 @@ Discovers importable video extensions, ignores intermediate `.part` / `.fNNN` / 
 
 **Start:** `job_metadata.create_worker()` after subtitle retry.
 
-Cheap URL/bulk enqueue does not wait on yt-dlp. This worker fills title, channel, thumbnail, and `available_presets` (and resolves `best` to a concrete height). YouTube Shorts discovered after enqueue are dropped (`skipped` / shorts), not shown as cancelled.
+Cheap URL/bulk enqueue does not wait on yt-dlp. This worker fills title, channel, thumbnail, and `available_presets` (and resolves `best` to a concrete height). YouTube Shorts that a playlist sync or channel auto-download queued are dropped (`skipped` / shorts), not shown as cancelled.
 
 ## Metadata sync
 

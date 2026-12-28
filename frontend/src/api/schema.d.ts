@@ -10116,6 +10116,11 @@ export interface components {
              * @default false
              */
             is_hdr: boolean;
+            /**
+             * Is Short
+             * @default false
+             */
+            is_short: boolean;
             /** Last Position Sec */
             last_position_sec: number;
             /** Last Watched At */
@@ -11790,6 +11795,11 @@ export interface components {
              * @default false
              */
             is_hdr: boolean;
+            /**
+             * Is Short
+             * @default false
+             */
+            is_short: boolean;
             /** Last Position Sec */
             last_position_sec: number;
             /** Last Watched At */
