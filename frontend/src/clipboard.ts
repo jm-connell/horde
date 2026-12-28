@@ -59,10 +59,6 @@ const YOUTUBE_HOSTS = new Set([
   "youtu.be",
 ]);
 
-export function isYoutubeShortsUrl(url: string): boolean {
-  return /\/shorts\//i.test(url);
-}
-
 // Mirror of the server's check (backend/app/services/url_clean.py): YouTube's
 // own pages, which are not an old custom channel name (youtube.com/SomeChannel).
 const YOUTUBE_PAGE =

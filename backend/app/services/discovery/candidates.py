@@ -38,6 +38,7 @@ from ..channel_catalog.query import is_hidden_catalog_video
 from ..follows import normalize_channel_url
 from ..url_clean import youtube_thumbnail_url
 from ..ytdlp_common import cookie_configured
+from ..ytdlp_extract import is_library_short
 from .closeness import capped_mean
 from .history import library_key
 
@@ -124,13 +125,15 @@ def library_candidates(session: Session) -> list[Candidate]:
             col(Video.added_at),
             col(Video.duration_sec),
             col(Video.view_count),
+            col(Video.source_url),
         ).where(col(Video.needs_review) == False)  # noqa: E712 - SQL column comparison, not a Python truth test
     ).all()
     tags: dict[int, list[str]] = {}
     for vid, tag in session.exec(select(VideoTag.video_id, VideoTag.tag)).all():
         tags.setdefault(vid, []).append(tag.lower())
-    for vid, yt_id, title, channel, channel_url, published, added, dur, views in rows:
-        if vid is None:
+    for row in rows:
+        vid, yt_id, title, channel, channel_url, published, added, dur, views, _ = row
+        if vid is None or is_library_short(row):
             continue
         out.append(
             Candidate(

@@ -594,6 +594,26 @@ def is_youtube_short_entry(entry: dict[str, Any]) -> bool:
     return ts_n is None or ts_n >= _SHORTS_ERA_TS
 
 
+def is_library_short(video: Any) -> bool:
+    """True for a downloaded Short, which stays out of Recommended and channel pages.
+
+    ``video`` is a ``Video`` or a row with its columns. ``youtube_id`` can come from
+    the file name, where another site's id may look like one (Instagram's do), so
+    the source link counts too. A clip cut in Horde has neither.
+    """
+    if not video.youtube_id:
+        return False
+    published = video.published_at
+    return is_youtube_short_entry(
+        {
+            "url": video.source_url,
+            "title": video.title,
+            "duration": video.duration_sec,
+            "published_at": published.isoformat() if published else None,
+        }
+    )
+
+
 def entry_live_status(entry: dict[str, Any]) -> str | None:
     """Normalize yt-dlp live_status / is_live / was_live flags."""
     raw = entry.get("live_status")

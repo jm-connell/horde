@@ -17,7 +17,7 @@ from typing import Any
 from sqlmodel import Session
 
 from ...context import get_engine
-from ...models import DownloadJob, JobStatus
+from ...models import DownloadJob, JobOrigin, JobStatus
 from .. import activity, scanner
 from ..ffmpeg_bin import ffmpeg_available, ffmpeg_bin
 from ..fsutil import safe_rel
@@ -349,7 +349,7 @@ class DownloadRun:
         fetched_info = fetched if isinstance(fetched, dict) else None
         if is_members_only_entry(fetched_info) and not extract_has_media(fetched_info):
             raise MembersOnlyError(_MEMBERS_ONLY_SKIPPED)
-        if self._is_short(fetched_info):
+        if self._is_unwanted_short(fetched_info):
             self._skip_short()
             return _Outcome.SKIPPED
         self.metadata_info = merge_info(self.metadata_info, fetched)
@@ -421,7 +421,10 @@ class DownloadRun:
                 raise MembersOnlyError(_MEMBERS_ONLY_SKIPPED) from exc
             raise
 
-    def _is_short(self, fetched_info: dict[str, Any] | None) -> bool:
+    def _is_unwanted_short(self, fetched_info: dict[str, Any] | None) -> bool:
+        """A Short that auto-download or a playlist queued; a person's pick stays."""
+        if self.spec.origin == JobOrigin.manual.value:
+            return False
         url = self.spec.url
         return is_youtube_short_entry(
             {**(fetched_info or {}), "url": url, "webpage_url": url}

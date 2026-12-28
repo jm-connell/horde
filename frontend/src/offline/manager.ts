@@ -129,6 +129,7 @@ export function videoFromJob(job: DownloadJob): Video {
     chapters: [],
     has_compat: false,
     is_hdr: false,
+    is_short: false,
     processing_summary: false,
     processing_sprites: false,
     processing_chapters: false,

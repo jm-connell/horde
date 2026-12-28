@@ -72,7 +72,6 @@ from ..services.ytdlp_common import (
     classify_ytdlp_error,
     http_detail_for_error,
 )
-from ..services.ytdlp_extract import is_youtube_short_url
 from ..services.ytdlp_formats import (
     decode_available_presets,
     default_download_video_codec,
@@ -442,9 +441,6 @@ def create_download(
         # Parental controls: only an allowed channel's video, to the device.
         raise CodedHTTPException(403, NOT_ALLOWED, "channel_not_allowed")
 
-    if is_youtube_short_url(payload.url):
-        raise HTTPException(status_code=400, detail="Don't watch Shorts")
-
     url = clean_url(payload.url, keep_playlist=False)
     destination = payload.destination.value if payload.destination else "library"
     playlist_id = payload.playlist_id
@@ -454,8 +450,6 @@ def create_download(
         if destination != "library":
             playlist_id = None
 
-    if is_youtube_short_url(url):
-        raise HTTPException(status_code=400, detail="Don't watch Shorts")
     if is_playlist_only_url(payload.url) or is_playlist_only_url(url):
         raise HTTPException(
             status_code=400,
@@ -622,17 +616,11 @@ def create_downloads_bulk(
             ):
                 # Parental controls: only an allowed channel's video.
                 raise CodedHTTPException(403, NOT_ALLOWED, "channel_not_allowed")
-            if is_youtube_short_url(raw):
-                skips.append(DownloadBulkSkip(url=raw.strip(), reason="shorts"))
-                continue
             if is_playlist_only_url(raw):
                 skips.append(DownloadBulkSkip(url=raw.strip(), reason="playlist"))
                 continue
             url = clean_url(raw, keep_playlist=False)
             if not url:
-                continue
-            if is_youtube_short_url(url):
-                skips.append(DownloadBulkSkip(url=url, reason="shorts"))
                 continue
             if is_playlist_only_url(url):
                 skips.append(DownloadBulkSkip(url=url, reason="playlist"))

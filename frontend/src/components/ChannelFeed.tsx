@@ -371,7 +371,11 @@ export default function ChannelFeed({
     api
       .listVideos({ channel })
       .then((videos) => {
-        if (!cancelled) setLibraryEntries(videos.map(videoToFeedEntry));
+        if (cancelled) return;
+        // Shorts can be downloaded one at a time, but the feed never lists them.
+        setLibraryEntries(
+          videos.filter((v) => !v.is_short).map(videoToFeedEntry)
+        );
       })
       .catch(() => {
         if (!cancelled) setLibraryEntries([]);

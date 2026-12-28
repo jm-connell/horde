@@ -2,7 +2,7 @@
 
 The **Download** page (`/download`) is where you paste a URL, pick a quality preset, watch the queue, and handle YouTube playlists (import, subscribe, or download as individual videos).
 
-Horde does not download **YouTube Shorts** (Shorts URLs, `#shorts` titles, or sub-minute uploads from the Shorts era). They are also omitted from channel feeds, catalog search, and playlist import. Videos already in the library are left as they are. Stream preview of a pasted Shorts URL can still play without saving a file.
+**YouTube Shorts** (Shorts URLs, `#shorts` titles, or sub-minute uploads from the Shorts era) download like any other video when you ask for one, alone or in a list of links. Horde never brings them up itself: channel feeds, catalog search, Recommended, auto-download and playlists leave them out. A Short you downloaded is in the library, but not in Recommended or its channel's feed (searching the channel finds it). Short clips from other sites (X, Instagram, TikTok) are ordinary videos everywhere.
 
 ## Quality presets
 

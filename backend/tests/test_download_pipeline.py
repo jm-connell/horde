@@ -498,10 +498,21 @@ def test_members_only_video_is_reported_not_retried(init_db, fake, monkeypatch):
     assert progress.progress_store[job_id]["error_kind"] == ERROR_KIND_MEMBERS
 
 
-def test_shorts_are_skipped_and_their_job_row_removed(init_db, fake):
+def test_a_short_someone_chose_is_downloaded(init_db, fake):
+    url = "https://www.youtube.com/watch?v=shortvid001"
+    fake.add(url, make_info("shortvid001", "Tiny #shorts", duration=20))
+    job_id = _add_job(init_db, url=url)
+    run_job_inline(job_id)
+
+    assert _job(init_db, job_id).status == JobStatus.completed
+    assert [v.youtube_id for v in _videos(init_db)] == ["shortvid001"]
+
+
+@pytest.mark.parametrize("origin", ["channel_autodownload", "playlist_sync"])
+def test_automatic_shorts_are_skipped_and_their_job_row_removed(init_db, fake, origin):
     short_url = "https://www.youtube.com/shorts/shortvid001"
     fake.add(short_url, make_info("shortvid001", "Tiny", duration=20))
-    job_id = _add_job(init_db, url=short_url)
+    job_id = _add_job(init_db, url=short_url, origin=origin)
     run_job_inline(job_id)
 
     assert _job(init_db, job_id) is None

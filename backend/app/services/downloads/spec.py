@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from sqlmodel import Session
 
 from ...context import get_engine
-from ...models import DownloadDestination, DownloadJob
+from ...models import DownloadDestination, DownloadJob, JobOrigin
 from ..ytdlp_formats import normalize_video_codec
 
 
@@ -31,6 +31,7 @@ class JobSpec:
     video_codec: str = "av1"
     clip_start_sec: float | None = None
     clip_end_sec: float | None = None
+    origin: str = JobOrigin.manual.value
 
     @property
     def clip(self) -> tuple[float, float] | None:
@@ -72,4 +73,5 @@ class JobSpec:
                 video_codec=job.video_codec or "av1",
                 clip_start_sec=job.clip_start_sec,
                 clip_end_sec=job.clip_end_sec,
+                origin=job.origin,
             )

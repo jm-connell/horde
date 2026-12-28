@@ -122,3 +122,26 @@ test("a cancelled channel-feed download is not started later or on leaving", asy
   ).toHaveCount(0);
   expect(sent).toEqual([]);
 });
+
+test("a downloaded Short is not listed in its channel's feed", async ({
+  page,
+}) => {
+  await stubKilnFeed(page);
+  // Kiln's one library video, first as it is and then as a Short.
+  let isShort = false;
+  await page.route(/\/api\/videos\?.*channel=Kiln/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { items: object[] };
+    const items = body.items.map((v) => ({ ...v, is_short: isShort }));
+    await route.fulfill({ response, json: { ...body, items } });
+  });
+  await page.goto("/?channel=Kiln");
+  await expect(feedCard(page, "Kiln fire")).toBeVisible();
+
+  isShort = true;
+  const answered = page.waitForResponse(/\/api\/videos\?.*channel=Kiln/);
+  await page.reload();
+  await answered;
+  await expect(feedCard(page, BOWL.title)).toBeVisible();
+  await expect(feedCard(page, "Kiln fire")).toHaveCount(0);
+});

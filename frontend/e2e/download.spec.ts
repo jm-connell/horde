@@ -37,6 +37,26 @@ test("download form previews a link and switches destination", async ({
   await expect(page.getByRole("button", { name: "Paste" })).toBeVisible();
 });
 
+test("a list of links with a YouTube Short in it sends them all", async ({
+  page,
+}) => {
+  const links = [
+    "https://www.youtube.com/shorts/e2eshort001",
+    "https://www.youtube.com/watch?v=e2elong0001",
+  ];
+  let sent: string[] = [];
+  await page.route(/\/api\/downloads\/bulk$/, async (route) => {
+    sent = (route.request().postDataJSON() as { urls: string[] }).urls;
+    await route.fulfill({ json: { jobs: [], skipped: 0, skips: [] } });
+  });
+  await page.goto("/download");
+  await page
+    .getByPlaceholder("Video or playlist URL (YouTube, etc.)")
+    .fill(links.join(", "));
+  await page.locator("form button[type=submit]").click();
+  await expect.poll(() => sent).toEqual(links);
+});
+
 test("no Paste button where the Clipboard API is unavailable", async ({
   page,
 }) => {

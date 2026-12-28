@@ -8,7 +8,7 @@ import queue
 from sqlmodel import Session, select
 
 from ..context import get_engine
-from ..models import DownloadJob, JobStatus
+from ..models import DownloadJob, JobOrigin, JobStatus
 from .url_clean import youtube_thumbnail_url, youtube_video_id
 from .workers import BackgroundWorker
 from .ytdlp_common import EXTRACT_PRIORITY_BACKGROUND
@@ -77,8 +77,10 @@ def _fill_job(job_id: int) -> None:
         has_title = bool((job.title or "").strip())
         has_presets = bool(job.available_presets_json)
         requested = job.quality_preset or "best"
+        # A video someone picked is downloaded even when it is a Short.
+        drop_shorts = job.origin != JobOrigin.manual.value
 
-    if is_youtube_short_url(url):
+    if drop_shorts and is_youtube_short_url(url):
         _drop_short(job_id, url)
         return
 
@@ -91,7 +93,7 @@ def _fill_job(job_id: int) -> None:
         logger.debug("job metadata extract failed for %s", job_id, exc_info=True)
         return
 
-    if is_youtube_short_entry(
+    if drop_shorts and is_youtube_short_entry(
         {
             **(preview if isinstance(preview, dict) else {}),
             "url": url,
