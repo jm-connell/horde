@@ -260,7 +260,9 @@ This stays private to your tailnet: nothing is exposed to the internet.
 iPhone asks for a video several times before it plays from the middle and drops
 the earlier answers, but what was already sent still has to arrive first. On a
 slow line that adds many seconds to every start and every seek. Let Tailscale
-do only the encryption, and each request gets a connection that ends with it:
+do only the encryption, and each request gets a connection that ends with it.
+First see which port and address Horde has now, with `tailscale serve status`: the
+commands below are for port 443 and `localhost:8686`, so put yours in their place.
 
 ```bash
 tailscale serve --https=443 off
