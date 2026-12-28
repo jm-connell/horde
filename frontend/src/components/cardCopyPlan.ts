@@ -9,7 +9,7 @@
  * time and in this order: splitting its details over more lines, giving the
  * resolution a line of its own (bottom left), then optional details. The last
  * line always sits at the bottom of the card with the action (download, a
- * check, live) at its right end; ``CardCopy`` spreads whatever cannot be
+ * check) at its right end; ``CardCopy`` spreads whatever cannot be
  * filled evenly between the lines, so there is never a gap at the bottom.
  */
 

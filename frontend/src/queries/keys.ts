@@ -66,6 +66,7 @@ export const queryKeys = {
     avatar: (url: string) => ["channels", "avatar", url] as const,
     youtubeSearch: (q: string) => ["channels", "youtube-search", q] as const,
     preview: (q: string) => ["channels", "preview", q] as const,
+    autodownload: (url: string) => ["channels", "autodownload", url] as const,
     retention: (channel: string) => ["channels", "retention", channel] as const,
     retentionPreview: (channel: string, limits: unknown) =>
       ["channels", "retention-preview", channel, limits] as const,

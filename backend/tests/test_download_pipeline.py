@@ -41,6 +41,7 @@ from app.services.ytdlp_common import (
     ERROR_KIND_CANCELLED,
     ERROR_KIND_MEMBERS,
     ERROR_KIND_POSTPROCESS,
+    ERROR_KIND_POT,
     ERROR_KIND_UNKNOWN,
 )
 
@@ -190,6 +191,41 @@ def test_a_video_only_the_js_client_opens_downloads_with_it(init_db, fake, monke
     assert youtube["player_client"] == ["tv_samsung"]
 
 
+@pytest.mark.parametrize("js_runtime", ["deno:/opt/deno/deno", ""])
+def test_media_youtube_refuses_is_looked_up_again(
+    init_db, fake, monkeypatch, js_runtime
+):
+    # One lookup in four gets addresses that answer 403 part-way (2026-12). yt-dlp
+    # only logs it, and the job used to end with "Download produced no file".
+    monkeypatch.setattr(runner, "REFUSED_MEDIA_RETRY_DELAYS", (0.0, 0.0, 0.0))
+    monkeypatch.setattr(ytdlp_common, "YTDLP_JS_RUNTIME", js_runtime)
+    fake.refuse_media = 3
+    job_id = _add_job(init_db)
+    run_job_inline(job_id)
+
+    assert _job(init_db, job_id).status == JobStatus.completed
+    clients = [
+        d["opts"]["extractor_args"]["youtube"]["player_client"] for d in fake.downloads
+    ]
+    # The JS client's addresses are not refused: with it, one retry is enough.
+    assert len(clients) == (2 if js_runtime else 4)
+    assert (clients[-1] == ["tv_samsung"]) is bool(js_runtime)
+
+
+def test_media_refused_every_time_says_so(init_db, fake, monkeypatch):
+    monkeypatch.setattr(runner, "REFUSED_MEDIA_RETRY_DELAYS", (0.0, 0.0, 0.0))
+    monkeypatch.setattr(ytdlp_common, "YTDLP_JS_RUNTIME", "")
+    fake.refuse_media = 100
+    job_id = _add_job(init_db)
+    run_job_inline(job_id)
+
+    job = _job(init_db, job_id)
+    assert job.status == JobStatus.error
+    assert job.error_kind == ERROR_KIND_POT
+    assert "HTTP 403" in job.error
+    assert not _staging(init_db, job_id).exists()
+
+
 def test_failed_format_falls_back_to_the_next_selector(init_db, fake):
     from app.services.ytdlp_formats import format_chain
 
@@ -271,7 +307,7 @@ def test_every_selector_failing_ends_the_job_in_error(init_db, fake):
     job = _job(init_db, job_id)
     assert job.status == JobStatus.error
     assert job.error_kind == ERROR_KIND_UNKNOWN
-    assert job.error
+    assert "HTTP Error 500" in job.error
     assert progress.progress_store[job_id]["status"] == "error"
     assert _videos(init_db) == []
     assert not _staging(init_db, job_id).exists()
@@ -498,10 +534,21 @@ def test_members_only_video_is_reported_not_retried(init_db, fake, monkeypatch):
     assert progress.progress_store[job_id]["error_kind"] == ERROR_KIND_MEMBERS
 
 
-def test_shorts_are_skipped_and_their_job_row_removed(init_db, fake):
+def test_a_short_someone_chose_is_downloaded(init_db, fake):
+    url = "https://www.youtube.com/watch?v=shortvid001"
+    fake.add(url, make_info("shortvid001", "Tiny #shorts", duration=20))
+    job_id = _add_job(init_db, url=url)
+    run_job_inline(job_id)
+
+    assert _job(init_db, job_id).status == JobStatus.completed
+    assert [v.youtube_id for v in _videos(init_db)] == ["shortvid001"]
+
+
+@pytest.mark.parametrize("origin", ["channel_autodownload", "playlist_sync"])
+def test_automatic_shorts_are_skipped_and_their_job_row_removed(init_db, fake, origin):
     short_url = "https://www.youtube.com/shorts/shortvid001"
     fake.add(short_url, make_info("shortvid001", "Tiny", duration=20))
-    job_id = _add_job(init_db, url=short_url)
+    job_id = _add_job(init_db, url=short_url, origin=origin)
     run_job_inline(job_id)
 
     assert _job(init_db, job_id) is None

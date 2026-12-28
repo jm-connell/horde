@@ -1,10 +1,15 @@
 import type { PlaylistPreviewEntry } from "../../types";
 import {
   formatDuration,
+  formatRelative,
   formatViewCount,
   youtubeListThumbnailUrl,
 } from "../../utils";
 import type { PlaylistMode } from "./PlaylistModePicker";
+
+/** Rows out of view are not laid out: a channel can have thousands. */
+const UNSEEN_ROW =
+  "[contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]";
 
 /** The videos of a previewed playlist: tick the ones to import, or just list them. */
 export default function PlaylistEntryList({
@@ -12,11 +17,14 @@ export default function PlaylistEntryList({
   playlistMode,
   selectedUrls,
   onToggle,
+  hideChannel = false,
 }: {
   entries: PlaylistPreviewEntry[];
   playlistMode: PlaylistMode;
   selectedUrls: Set<string>;
   onToggle: (url: string) => void;
+  /** They are all of one channel, which is named above the list. */
+  hideChannel?: boolean;
 }) {
   return (
     <div className="max-h-80 space-y-2 overflow-y-auto rounded-lg border border-ink-700 bg-ink-950/50 p-2">
@@ -24,8 +32,8 @@ export default function PlaylistEntryList({
         const thumbSrc = youtubeListThumbnailUrl(entry.id, entry.thumbnail_url);
         const rowClass =
           playlistMode === "subscribe"
-            ? "flex items-start gap-3 rounded-lg p-2"
-            : "flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-ink-900";
+            ? `flex items-start gap-3 rounded-lg p-2 ${UNSEEN_ROW}`
+            : `flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-ink-900 ${UNSEEN_ROW}`;
         const body = (
           <>
             {playlistMode !== "subscribe" && (
@@ -58,7 +66,10 @@ export default function PlaylistEntryList({
                 {entry.title ?? "Untitled"}
               </p>
               <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">
-                {entry.channel && <span>{entry.channel}</span>}
+                {!hideChannel && entry.channel && <span>{entry.channel}</span>}
+                {entry.published_at && (
+                  <span>{formatRelative(entry.published_at)}</span>
+                )}
                 {entry.view_count != null && (
                   <span>{formatViewCount(entry.view_count)}</span>
                 )}

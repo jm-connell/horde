@@ -14,6 +14,7 @@ import {
 } from "./player/playerAside";
 import { playerLayout } from "./player/playerLayout";
 import { usePlayerViewMode } from "./player/usePlayerViewMode";
+import { useTrackGate } from "./player/useTrackGate";
 import { useVideoEvents } from "./player/useVideoEvents";
 import { usePlayerVolume } from "./player/usePlayerVolume";
 import { usePlayerSource } from "./player/usePlayerSource";
@@ -119,6 +120,7 @@ export default function VideoPlayer({
     onVolumeChange
   );
   const [captionLang, setCaptionLang] = useState<string | null>(null);
+  const { loadedSrc, setLoadedSrc, dropTracks } = useTrackGate();
   const {
     available: castAvailable,
     casting,
@@ -137,6 +139,7 @@ export default function VideoPlayer({
     poster,
     tracks,
     captionLang,
+    dropTracks,
     onProgress,
     setCurrent,
     setDuration,
@@ -205,6 +208,7 @@ export default function VideoPlayer({
     setBuffering,
     hideBuffering,
     scheduleBuffering,
+    autoplay,
     mediaError,
     setMediaError,
     qualityNotice,
@@ -222,7 +226,10 @@ export default function VideoPlayer({
     initialPosition,
     mediaSuspended,
     casting: chromecastCasting,
+    dropTracks,
   });
+  const tracksMounted =
+    effectiveStreamType !== "dash" && loadedSrc === effectiveSrc;
 
   const {
     qualityChoice,
@@ -308,6 +315,7 @@ export default function VideoPlayer({
     tracks,
     streamType: effectiveStreamType,
     shakaReady,
+    tracksMounted,
     playing,
     mode,
     userInitiatedFullscreen,
@@ -399,9 +407,17 @@ export default function VideoPlayer({
   }, [rate, src]);
 
   useEffect(() => {
-    if (chromecastCasting || mediaSuspended) return;
-    videoRef.current?.play().catch(() => undefined);
-  }, [src, chromecastCasting, mediaSuspended]);
+    const el = videoRef.current;
+    if (!el || chromecastCasting || mediaSuspended) return;
+    if (src) {
+      autoplay(el);
+      return;
+    }
+    // Nothing to play yet. Without its `src` an element keeps what it has
+    // loaded: let go of it, or it plays on under the next video's title.
+    el.removeAttribute("src");
+    el.load();
+  }, [src, chromecastCasting, mediaSuspended, autoplay]);
 
   const togglePlay = useCallback(() => {
     if (suppressClick.current) return;
@@ -505,8 +521,11 @@ export default function VideoPlayer({
     setDuration,
     setVideoAspect,
     setMediaError,
+    setLoadedSrc,
+    dropTracks,
     setCaptionMode,
     hideBuffering,
+    autoplay,
     scheduleBuffering,
     enterCompatMode,
     onProgress,
@@ -611,7 +630,17 @@ export default function VideoPlayer({
           !isMini && playing && !controlsVisible ? " cursor-none" : ""
         }`}
         style={{ touchAction: "manipulation" }}
-        onMouseMove={onPlayerMouseMove}
+        // After a tap, browsers send a mouse move that never happened, which
+        // brought back the controls that the tap had just hidden. A pointer
+        // event says what moved.
+        onMouseMove={touchControls ? undefined : onPlayerMouseMove}
+        onPointerMove={
+          touchControls
+            ? (e) => {
+                if (e.pointerType === "mouse") onPlayerMouseMove();
+              }
+            : undefined
+        }
         onMouseLeave={onPlayerMouseLeave}
         onTouchStart={
           isMini
@@ -644,7 +673,7 @@ export default function VideoPlayer({
           className={`${videoClass} ${subtitleClass}`}
         >
           {/* Kept for PiP / iOS native-fullscreen fallback; overlay paints normally. */}
-          {effectiveStreamType !== "dash" &&
+          {tracksMounted &&
             tracks.map((t) => (
               <track
                 key={`${effectiveSrc}-${t.lang}`}

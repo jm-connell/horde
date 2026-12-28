@@ -6,7 +6,11 @@ import { describeError } from "../apiErrors";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { appSettingsQuery } from "./app";
-import { isYoutubeChannelUrl, normalizeChannelUrl } from "../utils/followUrl";
+import {
+  followOf,
+  isYoutubeChannelUrl,
+  normalizeChannelUrl,
+} from "../utils/followUrl";
 import type {
   ChannelFeedEntry,
   FollowedChannel,
@@ -94,12 +98,13 @@ export function useChannelFollow(
   const hideLive = useHideLiveMutation();
   const normalized = channelUrl ? normalizeChannelUrl(channelUrl) : null;
   const row = normalized
-    ? follows.find((f) => f.channel_url === normalized)
+    ? followOf(follows, normalized, channelName)
     : undefined;
+  const rowUrl = row?.channel_url ?? normalized;
   const followed = !!row;
   const toggle = () => {
     if (!channelUrl) return;
-    if (followed && normalized) unfollow.mutate(normalized);
+    if (followed && rowUrl) unfollow.mutate(rowUrl);
     else
       subscribe(channelUrl, channelName).catch((err: unknown) =>
         showError(`Could not subscribe: ${describeError(err)}`)
@@ -111,7 +116,7 @@ export function useChannelFollow(
     /** Its live streams are hidden (it stays followed). */
     liveHidden: !!row?.hide_live,
     setLiveHidden: (hide: boolean) =>
-      normalized && hideLive.mutate({ url: normalized, hide }),
+      rowUrl && hideLive.mutate({ url: rowUrl, hide }),
     pending: subscribing || unfollow.isPending || hideLive.isPending,
     toggle,
   };
@@ -262,5 +267,49 @@ export function useSubscribe() {
     return followed;
   };
 
-  return { subscribe, pending: follow.isPending, mayIndex };
+  /**
+   * Subscribe and, with a preset, have the channel's new uploads downloaded.
+   * That is one setting for everyone: where it is on already, it stays as it is.
+   */
+  const subscribeAndDownload = async (
+    url: string,
+    name: string,
+    { indexAsk, preset }: { indexAsk: boolean; preset: string | null }
+  ) => {
+    const followed = await subscribe(url, name, { indexAsk });
+    const channel = followed.channel_name ?? name;
+    if (preset) {
+      const current = await api.getChannelAutodownload({
+        url: followed.channel_url,
+      });
+      if (!current.enabled) {
+        await api.updateChannelAutodownload({
+          url: followed.channel_url,
+          channel,
+          enabled: true,
+          previous_mode: "none",
+          quality_preset: preset,
+          include_completed_streams: false,
+        });
+      }
+    }
+    showToast(
+      preset
+        ? `Subscribed to ${channel}; new uploads will download by themselves`
+        : `Subscribed to ${channel}`
+    );
+    if (preset) {
+      // Subscribing read the list before automatic downloads were on.
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.follows.subscriptions,
+      });
+    }
+  };
+
+  return {
+    subscribe,
+    subscribeAndDownload,
+    pending: follow.isPending,
+    mayIndex,
+  };
 }

@@ -11,6 +11,9 @@ from typing import Any
 
 from .candidates import Candidate
 
+#: What picks were found for: its kind ("older", "typed" or "watch"), and which.
+type FoundFor = tuple[str, int | str | None]
+
 
 @dataclass
 class Reason:
@@ -75,10 +78,23 @@ class Feed:
     #: Every candidate that passed the feed's filters, placed or not: what a
     #: category's list is drawn from (``category_feed.py``).
     pool: list[Candidate] = field(default_factory=list)
+    #: Candidates left out because the user has watched them, or by their
+    #: algorithm's sources, lengths and ages; never one they blocked. What a
+    #: related list goes on with when ``pool`` has nothing more for it.
+    rest: list[Candidate] = field(default_factory=list)
+    #: What a candidate in ``pool`` was found for, by its key, when that is not
+    #: a recent interest: an older one, a typed one, or a single watch. Often
+    #: covered by many channels, none of which the user knows.
+    found_for: dict[str, FoundFor] = field(default_factory=dict)
+    #: How close each of those is to the others found for the same thing
+    #: (``related_mix.likeness``), measured for the first related list that asks.
+    likeness: dict[str, float] | None = None
     #: Channels (``name_key``) the user has watched or follows, and the URLs of
     #: those they follow: a video of theirs is familiar, not new.
     known_channels: set[str] = field(default_factory=set)
     followed_urls: set[str] = field(default_factory=set)
+    #: How much the user watches each channel, 0..1 (``relevance.channel_habits``).
+    habits: dict[str, float] = field(default_factory=dict)
     #: The user's categories measured against ``pool`` (a
     #: ``category_feed.Browse``), made once per version of the categories.
     browse: Any = None

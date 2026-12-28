@@ -173,6 +173,10 @@ nav:
       - 0057 Backups are snapshots restored at startup: adr/0057-backups-are-snapshots-restored-at-startup.md
       - 0058 Live chat is paced in the browser: adr/0058-live-chat-is-paced-in-the-browser.md
       - 0059 Interests are groups that share a subject: adr/0059-interests-are-groups-that-share-a-subject.md
+      - 0060 Related lists are not one channel deep: adr/0060-related-lists-are-not-one-channel-deep.md
+      - 0061 A category is about what it is called: adr/0061-a-category-is-about-what-it-is-called.md
+      - 0062 Streams start from what YouTube already said: adr/0062-streams-start-from-what-youtube-already-said.md
+      - 0063 Library video is answered in full: adr/0063-library-video-is-answered-in-full.md
   - Development:
       - Dependencies & reproducible builds: development/dependencies.md
       - Release process: development/release-process.md

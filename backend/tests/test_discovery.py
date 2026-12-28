@@ -991,6 +991,72 @@ def test_up_next_is_read_with_yt_dlps_own_parsers():
     assert entries[0]["channel_url"] == "https://www.youtube.com/@rackguy"
 
 
+def _card(yt_id: str, first_row: str, avatar_link: dict | None) -> dict:
+    """An up next card as YouTube sends it since December 2026: the channel's
+    name is plain text, and only the avatar links to the channel."""
+    avatar = {"avatar": {"avatarViewModel": {"image": {"sources": []}}}}
+    if avatar_link is not None:
+        avatar["rendererContext"] = {
+            "commandContext": {
+                "onTap": {"innertubeCommand": {"browseEndpoint": avatar_link}}
+            }
+        }
+    rows = [[first_row], ["1.1K", "2w ago"]]
+    return {
+        "lockupViewModel": {
+            "contentId": yt_id,
+            "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+            "metadata": {
+                "lockupMetadataViewModel": {
+                    "title": {"content": f"Title of {yt_id}"},
+                    "image": {"decoratedAvatarViewModel": avatar},
+                    "metadata": {
+                        "contentMetadataViewModel": {
+                            "metadataRows": [
+                                {"metadataParts": [{"text": {"content": t}} for t in r]}
+                                for r in rows
+                            ]
+                        }
+                    },
+                }
+            },
+        }
+    }
+
+
+def test_up_next_reads_a_channel_that_only_its_avatar_links_to():
+    import yt_dlp
+    from yt_dlp.extractor.youtube import YoutubeTabIE
+
+    from app.services.ytdlp_extract import parse_up_next
+
+    channel_id = "UC" + "a" * 22
+    cards = [
+        _card(
+            "abcdefghijk",
+            "Rack Guy",
+            {"browseId": channel_id, "canonicalBaseUrl": "/@rackguy"},
+        ),
+        _card("bcdefghijkl", "No Handle", {"browseId": channel_id}),
+        # Nothing says that the first row is a channel's name here.
+        _card("cdefghijklm", "1.1K views", None),
+        # Nor when the avatar links to something else.
+        _card("defghijklmn", "Mix", {"canonicalBaseUrl": "/playlist?list=RD1"}),
+    ]
+    results = {"secondaryResults": {"results": cards}}
+    response = {
+        "contents": {"twoColumnWatchNextResults": {"secondaryResults": results}}
+    }
+    with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
+        entries = parse_up_next(ydl.get_info_extractor(YoutubeTabIE.ie_key()), response)
+    assert [(e["id"], e["channel"], e["channel_url"]) for e in entries] == [
+        ("abcdefghijk", "Rack Guy", "https://www.youtube.com/@rackguy"),
+        ("bcdefghijkl", "No Handle", f"https://www.youtube.com/channel/{channel_id}"),
+        ("cdefghijklm", None, None),
+        ("defghijklmn", None, None),
+    ]
+
+
 # --- library + every catalog -------------------------------------------------------
 
 
@@ -1196,6 +1262,35 @@ def test_the_watch_log_reads_every_source_once(
     assert names["renamed0001"] == "Alpha New"
     assert names == {w.key: w.channel for w in history.watches(session, admin_user.id)}
     assert log[0].video_id == video.id
+
+
+def test_a_downloaded_short_stays_out_of_recommended(
+    client, session, add_video, set_watch, admin_user, ai_on
+):
+    """A Short can be downloaded by hand, but the feed still never shows one."""
+    _watched(session, add_video, set_watch, admin_user, _vec(0), channel="Lab")
+    base = {"channel": "Shelf", "published_at": datetime(2025, 5, 1, tzinfo=UTC)}
+    reel = "https://www.instagram.com/reel/DAbCdEfGhIj/"  # an id like YouTube's
+    for title, seconds, url in (
+        ("Shelf short", 30, _yt("shelfshort1")),
+        ("Shelf long", 600, _yt("shelflong01")),
+        ("Shelf reel", 30, reel),
+    ):
+        video = add_video(title=title, duration_sec=seconds, source_url=url, **base)
+        _embed(session, video, _vec(0.02))
+
+    titles = {(i.get("video") or i["stream"])["title"] for i in _items(client)}
+    assert {"Shelf long", "Shelf reel"} <= titles
+    assert "Shelf short" not in titles
+
+    # The library itself lists all three, and says which one is a Short.
+    listed = client.get("/api/videos", params={"channel": "Shelf"}).json()
+    videos = listed["items"] if isinstance(listed, dict) else listed
+    assert {v["title"]: v["is_short"] for v in videos} == {
+        "Shelf short": True,
+        "Shelf long": False,
+        "Shelf reel": False,
+    }
 
 
 def test_a_downloaded_video_is_not_a_new_channel(

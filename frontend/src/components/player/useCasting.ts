@@ -15,6 +15,7 @@ interface Options {
   poster: string | null;
   tracks: SubtitleSource[];
   captionLang: string | null;
+  dropTracks: () => void;
   onProgress?: (sec: number) => void;
   setCurrent: (sec: number) => void;
   setDuration: (sec: number) => void;
@@ -49,6 +50,7 @@ export function useCasting({
   poster,
   tracks,
   captionLang,
+  dropTracks,
   onProgress,
   setCurrent,
   setDuration,
@@ -60,7 +62,7 @@ export function useCasting({
     const { token } = await api.getMediaToken(videoId);
     return withMediaToken(src, token);
   }, [videoId, src]);
-  const airplay = useAirPlay(videoRef, src, signedAirPlaySrc);
+  const airplay = useAirPlay(videoRef, src, signedAirPlaySrc, dropTracks);
   // Destructured so hook dependency arrays list the stable callbacks rather
   // than the whole (per-render) hook result objects.
   const {

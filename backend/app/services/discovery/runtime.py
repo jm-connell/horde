@@ -62,6 +62,10 @@ class DiscoveryRuntime:
         self.gathering_for: int | None = None
         #: Vectors of hand-added topics by (embed model, text); see ``topics``.
         self._topic_vectors: OrderedDict[tuple[str, str], Any] = OrderedDict()
+        #: The thread that embeds texts a page waits for (``topics.vectors_within``),
+        #: one at a time, and the lock held while it is waited for.
+        self.text_embedder: threading.Thread | None = None
+        self.text_embedder_lock = threading.Lock()
         #: Category top-ups by (user, category); see ``topup``.
         self._topups: dict[tuple[int, int], TopUp] = {}
         #: When the chat model was last asked to name each user's interests
@@ -137,6 +141,9 @@ class DiscoveryRuntime:
 
     def topic_vector(self, key: tuple[str, str]) -> Any | None:
         with self._lock:
+            if key in self._topic_vectors:
+                # The ones in use stay: streams' titles are kept here too.
+                self._topic_vectors.move_to_end(key)
             return self._topic_vectors.get(key)
 
     def store_topic_vector(self, key: tuple[str, str], value: Any) -> None:

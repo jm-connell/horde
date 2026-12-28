@@ -58,8 +58,9 @@ class FakeYtdlp:
         self.downloads: list[dict[str, Any]] = []
         self.written: list[Path] = []
         self.merged_bytes = 4096
-        # Called after the fragments are on disk and before the merge:
-        # raise to simulate a failure, or block on an event to simulate a cancel.
+        # Called after the fragments are on disk and before the merge: raise to
+        # simulate a failure (reported as yt-dlp does, see ``extract_info``), or block
+        # on an event to simulate a cancel.
         self.before_merge: Callable[[Path, dict[str, Any]], None] | None = None
         # Raised by the metadata fetch (the gate in front of every download).
         self.fetch_error: Exception | None = None
@@ -75,6 +76,9 @@ class FakeYtdlp:
         # True writes one audio-only ``.m4a`` and no video, the way yt-dlp
         # downloads an audio format ("Audio" presets, podcasts).
         self.audio_only = False
+        # How many downloads YouTube refuses with a 403 part-way, as it does when
+        # a lookup's media addresses are bad; the JS client's are never refused.
+        self.refuse_media = 0
         # True answers like YouTube does for a made-for-kids video unless the
         # JS client asks: yt-dlp (``ignoreerrors``) logs the error, returns None.
         self.unavailable_without_js = False
@@ -119,18 +123,25 @@ class FakeYtdlp:
                 return self._real.prepare_filename(info, **kwargs)
 
             def extract_info(self, url: str, download: bool = True, **_k: Any):
+                """Like yt-dlp: under ``ignoreerrors`` a failure, a cancel from a
+                progress hook included, is logged and None returned, never raised."""
+                try:
+                    return self._extract(url, download)
+                except Exception as exc:
+                    if not self.opts.get("ignoreerrors"):
+                        raise
+                    self.opts["logger"].error(f"ERROR: {exc}")
+                    return None
+
+            def _extract(self, url: str, download: bool) -> Any:
                 info = dict(fake.infos[url])
                 youtube = (self.opts.get("extractor_args") or {}).get("youtube") or {}
                 if fake.unavailable_without_js and youtube.get("player_client") != [
                     "tv_samsung"
                 ]:
-                    message = (
-                        f"ERROR: [youtube] {info['id']}: This video is not available"
+                    raise RuntimeError(
+                        f"[youtube] {info['id']}: This video is not available"
                     )
-                    if not self.opts.get("ignoreerrors"):
-                        raise RuntimeError(message)
-                    self.opts["logger"].error(message)
-                    return None
                 if not download:
                     return info
                 path = Path(self._real.prepare_filename(info))
@@ -174,6 +185,15 @@ class FakeYtdlp:
                                 "info_dict": info,
                             }
                         )
+                js = youtube.get("player_client") == ["tv_samsung"]
+                if fake.refuse_media > 0 and not js:
+                    fake.refuse_media -= 1
+                    # The download step logs this one itself and still returns
+                    # the video's info.
+                    self.opts["logger"].error(
+                        "ERROR: unable to download video data: HTTP Error 403: Forbidden"
+                    )
+                    return info
                 if fake.before_merge is not None:
                     fake.before_merge(path, info)
                 if not fake.merge:

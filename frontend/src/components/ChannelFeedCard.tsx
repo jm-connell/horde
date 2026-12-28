@@ -82,15 +82,13 @@ function likeRatioTitle(
 }
 
 /**
- * The facts under a grid card's title: when ('live' for a live broadcast),
- * views, likes, and (optional, to fill a taller row) that it is in the
- * library. A live broadcast's viewers are on its thumbnail.
+ * The facts under a grid card's title: when, views, likes, and (optional, to
+ * fill a taller row) that it is in the library. A live broadcast has no date:
+ * its viewers stand beside the channel name.
  */
 function feedFacts(entry: ChannelFeedEntry, inLibrary: boolean): CardFact[] {
   const facts: CardFact[] = [];
-  if (entry.live_status === "is_live") {
-    facts.push({ text: "live" });
-  } else {
+  if (entry.live_status !== "is_live") {
     const dateLabel = formatPublishedAt(
       entry.published_at,
       entry.published_label
@@ -119,8 +117,8 @@ function feedFacts(entry: ChannelFeedEntry, inLibrary: boolean): CardFact[] {
 }
 
 /**
- * The bottom right of a grid card: its state or action (live, upcoming,
- * downloaded, or a small download button).
+ * The bottom right of a grid card: its state or action (upcoming, downloaded,
+ * or a small download button).
  */
 function FeedAction({
   entry,
@@ -134,7 +132,6 @@ function FeedAction({
   onDownload: () => void;
 }) {
   const { can } = useAuth();
-  if (entry.live_status === "is_live") return <LiveNowLabel />;
   if (entry.live_status === "is_upcoming") return <UpcomingLabel />;
   if (inLibrary) {
     return (
@@ -165,14 +162,11 @@ function FeedAction({
   );
 }
 
-export function LiveNowLabel() {
+/** How many watch a live broadcast now: "1.2K watching". */
+function LiveViewers({ viewers }: { viewers: number }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-semibold leading-none text-danger">
-      <span
-        aria-hidden
-        className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none"
-      />
-      Live now
+    <span data-horde="live-viewers">
+      <RollingNumber value={viewers} format={formatViewerCount} /> watching
     </span>
   );
 }
@@ -201,7 +195,7 @@ function FeedThumbnail({
   progress,
   viewers = null,
 }: {
-  /** People watching a live broadcast now: a count on the thumbnail. */
+  /** A live broadcast's viewers, when the text below has no room for them. */
   viewers?: number | null;
   /** How much of it was watched (0 to 1): a bar along the bottom. */
   progress?: number;
@@ -234,6 +228,7 @@ function FeedThumbnail({
     <div data-preview-frame className={`relative min-h-0 ${className}`}>
       <div className="relative h-full w-full overflow-hidden rounded-[inherit] bg-ink-800/60">
         <div
+          data-horde="card-picture"
           className={`relative h-full w-full transition-[scale,filter] duration-200 sm:group-hover:scale-105 ${
             previewing ? "" : "group-hover:brightness-[0.6]"
           }`}
@@ -267,7 +262,13 @@ function FeedThumbnail({
             previewing ? "opacity-0" : "opacity-0 group-hover:opacity-100"
           }`}
         >
-          <span className="rounded-full bg-black/70 px-3 py-1.5 text-sm font-semibold text-white ring-1 ring-white/20">
+          {/* Takes the pointer to light up like "+ Queue"; a click is the card's. */}
+          <span
+            data-horde="card-play"
+            className={`rounded-full bg-black/70 px-3 py-1.5 text-sm font-semibold text-white ring-1 ring-white/20 transition-colors duration-150 hover:bg-accent hover:text-on-accent ${
+              previewing ? "" : "group-hover:pointer-events-auto"
+            }`}
+          >
             <PlayIcon />
           </span>
         </div>
@@ -278,12 +279,8 @@ function FeedThumbnail({
           </span>
         )}
         {live && viewers != null ? (
-          <span
-            data-horde="live-viewers"
-            className="pointer-events-none absolute bottom-2 left-2 z-20 rounded bg-black/80 px-1.5 py-0.5 text-xs font-medium text-white"
-          >
-            <RollingNumber value={viewers} format={formatViewerCount} />{" "}
-            watching
+          <span className="pointer-events-none absolute bottom-2 left-2 z-20 rounded bg-black/80 px-1.5 py-0.5 text-xs font-medium text-white">
+            <LiveViewers viewers={viewers} />
           </span>
         ) : (
           watchedOnYoutube && (
@@ -383,9 +380,9 @@ export default function ChannelFeedCard({
     return maxResCache.get(entry.url) ?? "";
   });
   const viewCount = entry.view_count;
-  // A live broadcast: 'live' stands in for its publish date.
+  // A live broadcast has no publish date yet: its LIVE badge says when.
   const dateLabel = isLive
-    ? "live"
+    ? ""
     : formatPublishedAt(entry.published_at, entry.published_label);
   const dateTitle = isLive
     ? ""
@@ -424,6 +421,8 @@ export default function ChannelFeedCard({
     ? (viewers ?? entry.concurrent_view_count ?? null)
     : null;
   const watching = formatViewers(liveViewers);
+  // Beside the channel name, or on the thumbnail when the name is too long.
+  const [viewersFit, setViewersFit] = useState(true);
   const listStatsWith = (date: string) =>
     joinDotList([
       watching,
@@ -491,11 +490,7 @@ export default function ChannelFeedCard({
 
   const cardInner =
     layout === "list" ? (
-      <div
-        className={`group flex w-full gap-3 rounded-xl bg-ink-900 p-2.5 ${
-          isLive ? "ring-2 ring-red-500/70" : "ring-1 ring-ink-700"
-        }`}
-      >
+      <div className="group flex w-full gap-3 rounded-xl bg-ink-900 p-2.5 ring-1 ring-ink-700">
         <FeedThumbnail
           thumbSrc={thumbSrc}
           duration={duration}
@@ -534,9 +529,7 @@ export default function ChannelFeedCard({
             </p>
           </div>
           <div className="flex h-full min-h-18 shrink-0 flex-col items-end justify-between py-0.5 pl-3">
-            {isLive ? (
-              <LiveNowLabel />
-            ) : entry.live_status === "is_upcoming" ? (
+            {isLive ? null : entry.live_status === "is_upcoming" ? (
               <UpcomingLabel />
             ) : !inLibrary ? (
               can("download") ? (
@@ -559,7 +552,7 @@ export default function ChannelFeedCard({
               </span>
             )}
             {maxRes && (
-              <span className="pb-0.5 text-[10px] font-medium text-muted">
+              <span className="mt-auto pb-0.5 text-[10px] font-medium text-muted">
                 {maxRes}
               </span>
             )}
@@ -570,21 +563,15 @@ export default function ChannelFeedCard({
       <div
         className={
           layout === "card"
-            ? `ui-card group flex h-full flex-col overflow-hidden rounded-xl bg-ink-900 ${
-                isLive ? "ring-2 ring-red-500/70" : "ring-1 ring-ink-700"
-              }`
-            : `ui-card video-card--feed group flex h-full flex-col overflow-hidden max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0 sm:rounded-xl sm:bg-ink-900 ${
-                isLive
-                  ? "sm:ring-2 sm:ring-red-500/70"
-                  : "sm:ring-1 sm:ring-ink-700"
-              }`
+            ? "ui-card group flex h-full flex-col overflow-hidden rounded-xl bg-ink-900 ring-1 ring-ink-700"
+            : "ui-card video-card--feed group flex h-full flex-col overflow-hidden max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0 sm:rounded-xl sm:bg-ink-900 sm:ring-1 sm:ring-ink-700"
         }
       >
         <FeedThumbnail
           thumbSrc={thumbSrc}
           duration={duration}
           live={isLive}
-          viewers={liveViewers}
+          viewers={viewersFit ? null : liveViewers}
           className="aspect-video w-full"
           progress={progress}
           matchTip={matchTip}
@@ -604,16 +591,24 @@ export default function ChannelFeedCard({
               className={className}
             />
           )}
+          channelNote={
+            liveViewers != null && watching
+              ? { text: watching, node: <LiveViewers viewers={liveViewers} /> }
+              : null
+          }
+          onChannelNoteFits={setViewersFit}
           facts={feedFacts(entry, inLibrary)}
           required={feedFacts(entry, false).length}
           resolution={maxRes}
           action={
-            <FeedAction
-              entry={entry}
-              inLibrary={inLibrary}
-              downloading={downloading}
-              onDownload={onDownload}
-            />
+            isLive ? null : (
+              <FeedAction
+                entry={entry}
+                inLibrary={inLibrary}
+                downloading={downloading}
+                onDownload={onDownload}
+              />
+            )
           }
           className={`transition-colors duration-200 ${
             previewActive ? "max-sm:bg-accent/10" : ""

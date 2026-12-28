@@ -13,7 +13,7 @@ from ytdlp_fakes import FakeYtdlp, make_info, run_job_inline, stub_media_probes
 
 from app.models import DownloadJob, JobStatus, Video
 from app.services import url_safety, ytdlp_common
-from app.services.downloads import clips
+from app.services.downloads import clips, runner
 from app.services.downloads import jobs as download_jobs
 from app.services.live import sessions as live_sessions
 from app.services.live.hls import VariantInfo
@@ -208,6 +208,29 @@ def test_a_clip_retried_with_the_js_client_keeps_its_range(
         "tv_samsung"
     ]
     assert "download_ranges" in download["opts"]
+
+
+def test_a_clip_ffmpeg_could_not_fetch_is_looked_up_again(init_db, fake, monkeypatch):
+    # ffmpeg reads the clip straight from the middle of the video, so bad
+    # addresses fail it at once, with a blank line and an exit code.
+    monkeypatch.setattr(runner, "REFUSED_MEDIA_RETRY_DELAYS", (0.0, 0.0, 0.0))
+    monkeypatch.setattr(ytdlp_common, "YTDLP_JS_RUNTIME", "deno:/opt/deno/deno")
+    fake.add(URL, make_info(YT, "Stream", live_status="was_live"))
+
+    def refused_once(_path, _info):
+        if len(fake.downloads) == 1:
+            fake.downloads[0]["opts"]["logger"].error("\n")
+            raise RuntimeError("ffmpeg exited with code 8")
+
+    fake.before_merge = refused_once
+    job_id = _add_clip_job(init_db, 60, 120)
+    run_job_inline(job_id)
+
+    with Session(init_db["engine"]) as s:
+        assert s.get(DownloadJob, job_id).status == JobStatus.completed
+    first, second = (d["opts"] for d in fake.downloads)
+    assert second["extractor_args"]["youtube"]["player_client"] == ["tv_samsung"]
+    assert second["download_ranges"] is first["download_ranges"]
 
 
 def test_a_clip_retried_with_cookies_keeps_its_range(

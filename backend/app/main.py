@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Query, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -254,7 +255,6 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     registry.start(channel_retention.create_worker())
     registry.start(ctx.notifier.create_worker())
     registry.start(ctx.sidecars.create_worker())
-    job_metadata.rehydrate_pending()
     registry.start(compat_rendition.create_probe_backfill_worker())
     registry.start(backup_schedule.create_worker(ctx))
     media_restore_worker = media_restore.create_worker(ctx)
@@ -778,9 +778,13 @@ def mount_frontend(target: FastAPI, frontend_dir: Path, wiki_dir: Path) -> None:
     if not (frontend_dir / "index.html").is_file():
         return
 
+    # The service worker fetches every file of a new version: 3 MB, 1 MB compressed.
+    # Only here: media is compressed already, and live answers must not wait.
     target.mount(
         "/assets",
-        _ImmutableStaticFiles(directory=frontend_dir / "assets"),
+        GZipMiddleware(
+            _ImmutableStaticFiles(directory=frontend_dir / "assets"), compresslevel=6
+        ),
         name="assets",
     )
 

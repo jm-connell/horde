@@ -1,14 +1,17 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { besideCount } from "./theaterRelatedFit";
+import { besideCount, threadsFit } from "./theaterRelatedFit";
 
 const HEADING = "text-xs font-semibold uppercase tracking-wide text-gray-400";
+/** The comment threads' most height, read by `CommentsPanel`. */
+const THREADS_FIT = "--horde-comments-fit";
 
 /**
  * Theater: "More like this" is a grid of four cards to a row. The comments
  * (and the actions under them) take the first three columns, so the cards
  * fill the fourth for as far as the comments reach (`besideCount`) and all
- * four under them, every card the same size. Under `lg` every card goes
- * under the comments.
+ * four under them, every card the same size. The comment threads then grow
+ * or shrink so the comments end level with the last card (`threadsFit`).
+ * Under `lg` every card goes under the comments.
  *
  * Every layout of the watch page renders the comments through this, with
  * `columns` off outside theater, so they keep their place (and what they
@@ -48,30 +51,52 @@ export default function TheaterRelated({
     const list = listRef.current;
     if (!mainEl || !side || !list) return;
     const fit = () => {
+      // Measured at the threads' own height, which the fit below changes
+      // (kept where they were scrolled to).
+      const threads = mainEl.querySelector<HTMLElement>(
+        "[data-horde='comment-threads-scroll']"
+      );
+      const scrolled = threads?.scrollTop ?? 0;
+      mainEl.style.removeProperty(THREADS_FIT);
       if (side.getClientRects().length === 0) {
         setBeside(0);
         return;
       }
       const mainBox = mainEl.getBoundingClientRect();
       const listBox = list.getBoundingClientRect();
-      const shown = Array.from(list.children, (el) =>
-        el.getBoundingClientRect()
+      // Where the cards are laid out, not where they show: they slide in
+      // (`ui-card-enter`), and the end of that moves nothing to measure again.
+      const shown = Array.from(
+        list.children as HTMLCollectionOf<HTMLElement>,
+        (el) => ({
+          top: el.offsetTop - (el.offsetParent === list ? 0 : list.offsetTop),
+          height: el.offsetHeight,
+        })
       );
       const cap = capRef.current;
+      const room = mainBox.bottom - listBox.top;
       const next = besideCount({
-        room: mainBox.bottom - listBox.top,
+        room,
         width: listBox.width,
         gap: parseFloat(getComputedStyle(list).rowGap) || 0,
-        shown: shown.map((r) => ({
-          top: r.top - listBox.top,
-          height: r.height,
-        })),
+        shown,
         total,
         cap:
           cap && cap.height === mainBox.height && cap.width === listBox.width
             ? cap.count
             : null,
       });
+      const most = threadsFit({
+        threads: threads?.getBoundingClientRect().height ?? 0,
+        content: threads?.scrollHeight ?? 0,
+        room,
+        shown,
+        count: next,
+      });
+      if (threads && most !== null) {
+        mainEl.style.setProperty(THREADS_FIT, `${most}px`);
+        threads.scrollTop = scrolled;
+      }
       if (next < shown.length) {
         capRef.current = {
           height: mainBox.height,

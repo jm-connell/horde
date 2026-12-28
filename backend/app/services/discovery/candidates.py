@@ -38,6 +38,7 @@ from ..channel_catalog.query import is_hidden_catalog_video
 from ..follows import normalize_channel_url
 from ..url_clean import youtube_thumbnail_url
 from ..ytdlp_common import cookie_configured
+from ..ytdlp_extract import is_library_short
 from .closeness import capped_mean
 from .history import library_key
 
@@ -124,13 +125,15 @@ def library_candidates(session: Session) -> list[Candidate]:
             col(Video.added_at),
             col(Video.duration_sec),
             col(Video.view_count),
+            col(Video.source_url),
         ).where(col(Video.needs_review) == False)  # noqa: E712 - SQL column comparison, not a Python truth test
     ).all()
     tags: dict[int, list[str]] = {}
     for vid, tag in session.exec(select(VideoTag.video_id, VideoTag.tag)).all():
         tags.setdefault(vid, []).append(tag.lower())
-    for vid, yt_id, title, channel, channel_url, published, added, dur, views in rows:
-        if vid is None:
+    for row in rows:
+        vid, yt_id, title, channel, channel_url, published, added, dur, views, _ = row
+        if vid is None or is_library_short(row):
             continue
         out.append(
             Candidate(
@@ -328,35 +331,40 @@ class VectorStore:
     """Catalog and discovered vectors by YouTube id, as one matrix of unit rows.
 
     Held on the ``DiscoveryRuntime``. ``matrix`` rebuilds when the rows behind
-    it change (a cheap aggregate query decides) and otherwise returns the last
-    build. The catalog vector wins when a video is in both.
+    it change and otherwise returns the last build. Every related list asks a
+    few times, so it looks at the rows' ids alone, which an index holds: a
+    column behind a row's vector is reached by reading the vector, 100 MB of
+    them on a large library. Ids do not tell of a vector that was replaced, or
+    of a new row that got a removed one's id, so whoever stores vectors says so
+    (``changed``). The catalog vector wins when a video is in both.
     """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._built: _Matrix | None = None
+        self._stored = 0
 
-    @staticmethod
-    def _fingerprint(session: Session) -> tuple[Any, ...]:
+    def changed(self) -> None:
+        """Vectors were stored and committed: the next ``matrix`` reads them."""
+        with self._lock:
+            self._stored += 1
+
+    def _fingerprint(self, session: Session) -> tuple[Any, ...]:
+        with self._lock:
+            stored = self._stored
         catalog = session.execute(
             sa_select(
                 func.count(col(ChannelCatalogEmbedding.id)),
                 func.max(col(ChannelCatalogEmbedding.id)),
-                func.max(col(ChannelCatalogEmbedding.updated_at)),
-                func.max(col(ChannelCatalogEmbedding.model)),
             )
         ).one()
         discovered = session.execute(
             sa_select(
                 func.count(col(DiscoveryVideo.id)),
                 func.max(col(DiscoveryVideo.id)),
-                func.count(func.distinct(col(DiscoveryVideo.embed_model))),
-                func.min(col(DiscoveryVideo.embed_model)),
-                func.max(col(DiscoveryVideo.embed_model)),
-                func.sum(col(DiscoveryVideo.embed_dim)),
             )
         ).one()
-        return (*catalog, *discovered)
+        return (stored, *catalog, *discovered)
 
     def matrix(self, session: Session) -> _Matrix:
         fingerprint = self._fingerprint(session)

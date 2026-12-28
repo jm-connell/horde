@@ -23,12 +23,12 @@ def rejected_then_fresh(client, monkeypatch):
     Yields the number of yt-dlp slots taken.
     """
 
-    def lookup(_token, _itag, *, refresh=False):
+    def lookup(_token, _itag, *, refresh=False, refused_at=None):
         return {
             "direct_url": NEW if refresh else OLD,
             "http_headers": {},
             "content_type": "video/mp4",
-            "extracted_at": 0.0,
+            "extracted_at": 2.0 if refresh else 1.0,
         }
 
     async def send(_client, _method, url, _headers, *, stream=False):

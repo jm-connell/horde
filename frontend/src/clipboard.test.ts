@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  channelNameInLink,
   clipboardEventToText,
   clipboardReadAvailable,
   clipboardTextToUrl,
   execPasteInto,
   insecureClipboardHint,
+  isYoutubeChannelLink,
   isYoutubePlaylistOnlyUrl,
-  isYoutubeShortsUrl,
   parseDownloadUrlList,
+  playlistBoxKind,
   pasteTextFromButtonClick,
   readClipboardText,
   shouldCapturePagePaste,
 } from "./clipboard";
+import urlCases from "./youtubeCollectionUrls.cases.json";
 
 describe("parseDownloadUrlList", () => {
   it("keeps comma-separated links", () => {
@@ -60,31 +63,57 @@ describe("isYoutubePlaylistOnlyUrl", () => {
     expect(isYoutubePlaylistOnlyUrl(url)).toBe(false);
   });
 
+  // The same links run against the server's check in
+  // backend/tests/test_url_clean.py.
   it.each([
+    ...urlCases.collections,
     "https://music.youtube.com/playlist?list=PLtest",
     "https://www.youtube.com/playlist/",
     "https://www.youtube.com/@SomeChannel?list=PLtest",
-  ])("takes %s for a playlist", (url) => {
+  ])("takes %s for a playlist or channel", (url) => {
     expect(isYoutubePlaylistOnlyUrl(url)).toBe(true);
   });
 
-  it("leaves other sites and text that is not a link alone", () => {
-    expect(isYoutubePlaylistOnlyUrl("https://vimeo.com/playlist?list=1")).toBe(
-      false
-    );
-    expect(
-      isYoutubePlaylistOnlyUrl("https://www.youtube.com/@SomeChannel")
-    ).toBe(false);
-    expect(isYoutubePlaylistOnlyUrl("playlist?list=PLtest")).toBe(false);
+  it.each(urlCases.others)("leaves %s alone", (url) => {
+    expect(isYoutubePlaylistOnlyUrl(url)).toBe(false);
   });
 });
 
-describe("isYoutubeShortsUrl", () => {
-  it("matches /shorts/ paths", () => {
-    expect(
-      isYoutubeShortsUrl("https://www.youtube.com/shorts/dQw4w9WgXcQ")
-    ).toBe(true);
-    expect(isYoutubeShortsUrl("https://youtu.be/dQw4w9WgXcQ")).toBe(false);
+describe("isYoutubeChannelLink", () => {
+  it.each([...urlCases.collections, ...urlCases.others])("%s", (url) => {
+    expect(isYoutubeChannelLink(url)).toBe(
+      urlCases.collections.includes(url) && !url.includes("/playlist?")
+    );
+  });
+});
+
+describe("channelNameInLink", () => {
+  it.each([
+    ["https://www.youtube.com/@LinusTechTips/videos", "LinusTechTips"],
+    ["https://www.youtube.com/%40LinusTechTips", "LinusTechTips"],
+    ["https://www.youtube.com/c/SomeChannel", "SomeChannel"],
+    ["https://www.youtube.com/user/SomeChannel/videos", "SomeChannel"],
+    ["https://www.youtube.com/SomeChannel", "SomeChannel"],
+    ["https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ", null],
+  ])("%s", (url, name) => {
+    expect(channelNameInLink(url)).toBe(name);
+  });
+});
+
+describe("playlistBoxKind", () => {
+  it.each([
+    ["Weekend mix", "name"],
+    ["youtube favourites", "name"],
+    ["https://", "name"],
+    ["https://www.youtube.com/playlist?list=PLtest", "playlist"],
+    ["youtube.com/playlist?list=PLtest", "playlist"],
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLtest", "playlist"],
+    ["https://vimeo.com/showcase/123", "playlist"],
+    ["www.youtube.com/@LinusTechTips", "channel"],
+    ["https://youtu.be/dQw4w9WgXcQ", "video"],
+    ["https://www.youtube.com/@LinusTechTips/live", "video"],
+  ])("%s is a %s", (text, kind) => {
+    expect(playlistBoxKind(text)).toBe(kind);
   });
 });
 

@@ -9,11 +9,13 @@ import logging
 import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
+from .url_clean import is_playlist_only_url
 from .ytdlp_common import (
     ERROR_KIND_BOT,
     ERROR_KIND_POT,
@@ -252,10 +254,30 @@ def estimate_download_bytes(info: dict[str, Any], preset: str) -> int | None:
         return None
 
 
+def _playlist_videos(info: dict[str, Any]) -> list[dict[str, Any]]:
+    """The videos of a flat playlist listing, without Shorts.
+
+    A bare channel link lists one nested playlist per tab (Videos, Live, Shorts),
+    so those are opened up. An entry that is itself a playlist or channel link
+    (a channel's Playlists tab) is left out: it is not one video (#277).
+    """
+    videos: list[dict[str, Any]] = []
+    for entry in info.get("entries") or []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("entries") is not None:
+            videos.extend(_playlist_videos(entry))
+        elif not is_youtube_short_entry(entry) and not is_playlist_only_url(
+            str(entry.get("url") or entry.get("webpage_url") or "")
+        ):
+            videos.append(entry)
+    return videos
+
+
 def extract_preview(
     url: str, *, priority: int = EXTRACT_PRIORITY_INTERACTIVE
 ) -> dict[str, Any]:
-    opts = {
+    opts: dict[str, Any] = {
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
@@ -263,6 +285,10 @@ def extract_preview(
         "logger": QuietYtdlpLogger(),
         "extractor_args": youtube_extractor_args(),
     }
+    collection = is_playlist_only_url(url)
+    if collection:
+        # Only its name for now: the videos can take minutes (PlaylistListings).
+        opts["playlist_items"] = "0"
     try:
         info = _as_info(
             extract_info_gated(
@@ -286,14 +312,13 @@ def extract_preview(
         raise MembersOnlyError("Members-only video — skipped")
 
     if info.get("_type") == "playlist" or info.get("entries") is not None:
-        entries = [e for e in (info.get("entries") or []) if e]
         return {
             "is_playlist": True,
             "title": info.get("title"),
             "channel": info.get("uploader") or info.get("channel"),
             "channel_url": info.get("uploader_url") or info.get("channel_url"),
             "thumbnail_url": _best_thumbnail_url(info),
-            "entry_count": len(entries),
+            "entry_count": None if collection else len(_playlist_videos(info)),
             "available_presets": [],
             "preset_sizes": {},
         }
@@ -327,7 +352,24 @@ def extract_preview(
     }
 
 
-def extract_playlist_entries(url: str) -> dict[str, Any]:
+class _EndableLogger(QuietYtdlpLogger):
+    """Ends a listing between two pages (yt-dlp reports each one) if not wanted."""
+
+    def __init__(self, wanted: Callable[[], bool]) -> None:
+        super().__init__()
+        self._wanted = wanted
+
+    def debug(self, msg: str) -> None:
+        from yt_dlp.utils import DownloadCancelled
+
+        if not self._wanted():
+            raise DownloadCancelled("Nobody waits for this list any more")
+        super().debug(msg)
+
+
+def extract_playlist_entries(
+    url: str, *, wanted: Callable[[], bool] = lambda: True
+) -> dict[str, Any]:
     """Fast flat extraction of playlist metadata and entry list."""
     import yt_dlp
 
@@ -336,17 +378,21 @@ def extract_playlist_entries(url: str) -> dict[str, Any]:
         "no_warnings": True,
         "extract_flat": "in_playlist",
         "skip_download": True,
+        "logger": _EndableLogger(wanted),
         "extractor_args": youtube_extractor_args(),
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = _as_info(ydl.extract_info(url, download=False))
 
+    from .feed_meta_cache import published_meta_from_entry
+
+    # A channel's list does not repeat its name on every video.
+    owner = info.get("uploader") or info.get("channel")
+    of_channel = is_playlist_only_url(url) and "list" not in parse_qs(
+        urlparse(url).query
+    )
     entries: list[dict[str, Any]] = []
-    for entry in info.get("entries") or []:
-        if not isinstance(entry, dict):
-            continue
-        if is_youtube_short_entry(entry):
-            continue
+    for entry in _playlist_videos(info):
         if is_members_only_entry(entry) and not cookie_configured():
             continue
         entry_url = entry.get("url") or entry.get("webpage_url")
@@ -368,10 +414,13 @@ def extract_playlist_entries(url: str) -> dict[str, Any]:
                 "id": vid,
                 "url": entry_url,
                 "title": entry.get("title"),
-                "channel": entry.get("uploader") or entry.get("channel"),
+                "channel": entry.get("uploader")
+                or entry.get("channel")
+                or (owner if of_channel else None),
                 "duration": entry.get("duration"),
                 "thumbnail_url": _entry_thumbnail_url(entry, vid),
                 "view_count": view_count,
+                "published_at": published_meta_from_entry(entry).iso,
             }
         )
 
@@ -532,8 +581,14 @@ def _short_era_timestamp(entry: dict[str, Any]) -> float | None:
 
 
 def is_youtube_short_entry(entry: dict[str, Any]) -> bool:
-    """True for Shorts (watch or /shorts/ URLs) in search, catalog, and downloads."""
+    """True for Shorts (watch or /shorts/ URLs) in search, catalog, and downloads.
+
+    A link to another site never is one, however short the video. Flat entries
+    may carry a bare video id instead of a link; those come from YouTube.
+    """
     url = str(entry.get("url") or entry.get("webpage_url") or "")
+    if "://" in url and not is_youtube_url(url):
+        return False
     if is_youtube_short_url(url):
         return True
     title = str(entry.get("title") or "")
@@ -548,6 +603,26 @@ def is_youtube_short_entry(entry: dict[str, Any]) -> bool:
         return False
     ts_n = _short_era_timestamp(entry)
     return ts_n is None or ts_n >= _SHORTS_ERA_TS
+
+
+def is_library_short(video: Any) -> bool:
+    """True for a downloaded Short, which stays out of Recommended and channel pages.
+
+    ``video`` is a ``Video`` or a row with its columns. ``youtube_id`` can come from
+    the file name, where another site's id may look like one (Instagram's do), so
+    the source link counts too. A clip cut in Horde has neither.
+    """
+    if not video.youtube_id:
+        return False
+    published = video.published_at
+    return is_youtube_short_entry(
+        {
+            "url": video.source_url,
+            "title": video.title,
+            "duration": video.duration_sec,
+            "published_at": published.isoformat() if published else None,
+        }
+    )
 
 
 def entry_live_status(entry: dict[str, Any]) -> str | None:
@@ -811,37 +886,6 @@ def estimate_playlist_sizes(
     return sizes
 
 
-def extract_playlist(url: str) -> tuple[str, list[str]]:
-    import yt_dlp
-
-    opts = {
-        "quiet": True,
-        "no_warnings": True,
-        "extract_flat": "in_playlist",
-        "skip_download": True,
-        "extractor_args": youtube_extractor_args(),
-    }
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = _as_info(ydl.extract_info(url, download=False))
-
-    title = info.get("title") or "Imported playlist"
-    entries = []
-    for entry in info.get("entries") or []:
-        if not isinstance(entry, dict):
-            continue
-        entry_url = entry.get("url") or entry.get("webpage_url")
-        vid = entry.get("id")
-        if is_youtube_short_entry(entry):
-            continue
-        if entry_url and entry_url.startswith("http"):
-            if is_youtube_short_url(str(entry_url)):
-                continue
-            entries.append(entry_url)
-        elif vid:
-            entries.append(f"https://www.youtube.com/watch?v={vid}")
-    return title, entries
-
-
 def search_youtube_channel_videos(
     channel_url: str, query: str, *, limit: int = 20
 ) -> list[dict[str, Any]]:
@@ -1036,6 +1080,32 @@ def search_youtube_for_discovery(
     return out
 
 
+def _avatar_channel(lockup: dict[str, Any]) -> dict[str, str]:
+    """The channel of an up next card, where YouTube has it since December 2026:
+    its name is plain text under the title, and only the avatar links to it.
+    yt-dlp reads a name with a link, so it finds neither. Empty without the
+    link: then nothing says that the text is a channel's name."""
+    from yt_dlp.utils import traverse_obj
+
+    card = traverse_obj(lockup, ("metadata", "lockupMetadataViewModel", {dict}))
+    name = traverse_obj(
+        card,
+        ("metadata", "contentMetadataViewModel", "metadataRows", 0)
+        + ("metadataParts", 0, "text", "content", {str}),
+    )
+    link = traverse_obj(
+        card,
+        ("image", "decoratedAvatarViewModel", "rendererContext", "commandContext")
+        + ("onTap", "innertubeCommand", "browseEndpoint", {dict}),
+    )
+    if not name or not link:
+        return {}
+    path = str(link.get("canonicalBaseUrl") or f"/channel/{link.get('browseId')}")
+    if not path.startswith(("/@", "/channel/UC", "/c/", "/user/")):
+        return {}
+    return {"channel": name, "channel_url": f"https://www.youtube.com{path}"}
+
+
 def parse_up_next(ie: Any, response: dict[str, Any]) -> list[dict[str, Any]]:
     """The videos in a ``/youtubei/v1/next`` response's up next column.
 
@@ -1067,6 +1137,8 @@ def parse_up_next(ie: Any, response: dict[str, Any]) -> list[dict[str, Any]]:
         try:
             if isinstance(item.get("lockupViewModel"), dict):
                 raw = ie._extract_lockup_view_model(item["lockupViewModel"])
+                if raw and not raw.get("channel"):
+                    raw = {**raw, **_avatar_channel(item["lockupViewModel"])}
             elif isinstance(item.get("compactVideoRenderer"), dict):
                 raw = ie._extract_video(item["compactVideoRenderer"])
         except Exception:

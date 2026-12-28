@@ -6320,6 +6320,11 @@
       },
       "DownloadBulkResult": {
         "properties": {
+          "cancelled": {
+            "default": false,
+            "title": "Cancelled",
+            "type": "boolean"
+          },
           "jobs": {
             "items": {
               "$ref": "#/components/schemas/DownloadJobRead"
@@ -6529,6 +6534,17 @@
             ],
             "title": "Device File Path"
           },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          },
           "error": {
             "anyOf": [
               {
@@ -6588,6 +6604,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "looked_up": {
+            "default": false,
+            "title": "Looked Up",
+            "type": "boolean"
+          },
           "notes_pending": {
             "anyOf": [
               {
@@ -6614,6 +6635,18 @@
             ],
             "title": "Playlist Id"
           },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
           "progress": {
             "title": "Progress",
             "type": "number"
@@ -6621,6 +6654,17 @@
           "quality_preset": {
             "title": "Quality Preset",
             "type": "string"
+          },
+          "queue_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Rank"
           },
           "replace_video_id": {
             "anyOf": [
@@ -6708,6 +6752,17 @@
             "default": false,
             "title": "Video Missing",
             "type": "boolean"
+          },
+          "view_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Count"
           }
         },
         "required": [
@@ -6768,6 +6823,26 @@
           }
         },
         "title": "DownloadJobUpdate",
+        "type": "object"
+      },
+      "DownloadMove": {
+        "properties": {
+          "after_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Id"
+          }
+        },
+        "required": [
+          "after_id"
+        ],
+        "title": "DownloadMove",
         "type": "object"
       },
       "DownloadPreview": {
@@ -6991,6 +7066,32 @@
           "media"
         ],
         "title": "DownloadTokenRequest",
+        "type": "object"
+      },
+      "DownloadsCancelled": {
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cancelled"
+        ],
+        "title": "DownloadsCancelled",
+        "type": "object"
+      },
+      "DownloadsChanged": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "DownloadsChanged",
         "type": "object"
       },
       "DuplicateGroupPage": {
@@ -11351,7 +11452,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 5000,
+            "maxItems": 20000,
             "title": "Entries",
             "type": "array"
           },
@@ -11486,6 +11587,11 @@
             "title": "Entries",
             "type": "array"
           },
+          "reading": {
+            "default": false,
+            "title": "Reading",
+            "type": "boolean"
+          },
           "title": {
             "anyOf": [
               {
@@ -11535,6 +11641,17 @@
               }
             ],
             "title": "Id"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
           },
           "thumbnail_url": {
             "anyOf": [
@@ -13279,6 +13396,11 @@
             "title": "Is Hdr",
             "type": "boolean"
           },
+          "is_short": {
+            "default": false,
+            "title": "Is Short",
+            "type": "boolean"
+          },
           "last_position_sec": {
             "title": "Last Position Sec",
             "type": "number"
@@ -14905,7 +15027,7 @@
         "type": "object"
       },
       "StreamRelatedPage": {
-        "description": "Related videos for a stream: library and not-downloaded ones, marked.\n\nOne page; ``next_cursor`` is always None (kept for the list envelope).",
+        "description": "Related videos for a stream: library and not-downloaded ones, marked.",
         "properties": {
           "items": {
             "items": {
@@ -17748,6 +17870,11 @@
           "is_hdr": {
             "default": false,
             "title": "Is Hdr",
+            "type": "boolean"
+          },
+          "is_short": {
+            "default": false,
+            "title": "Is Short",
             "type": "boolean"
           },
           "last_position_sec": {
@@ -24740,6 +24867,48 @@
         ]
       }
     },
+    "/api/downloads/cancel-waiting": {
+      "post": {
+        "description": "Empty the queue (an administrator), or take one's own downloads off it.",
+        "operationId": "cancel_waiting_jobs_api_downloads_cancel_waiting_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadsCancelled"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Cancel Waiting Jobs",
+        "tags": [
+          "downloads"
+        ]
+      }
+    },
     "/api/downloads/clips": {
       "post": {
         "description": "Queue a clip: part of a YouTube video saved as its own library video.",
@@ -25101,6 +25270,58 @@
         ]
       }
     },
+    "/api/downloads/waiting-quality": {
+      "post": {
+        "description": "One quality for all waiting downloads (a member: their own).",
+        "operationId": "change_waiting_quality_api_downloads_waiting_quality_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadQualityUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadsChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change Waiting Quality",
+        "tags": [
+          "downloads"
+        ]
+      }
+    },
     "/api/downloads/{job_id}": {
       "delete": {
         "operationId": "dismiss_job_api_downloads__job_id__delete",
@@ -25417,6 +25638,69 @@
           }
         },
         "summary": "Download Device File",
+        "tags": [
+          "downloads"
+        ]
+      }
+    },
+    "/api/downloads/{job_id}/move": {
+      "post": {
+        "description": "Change when a waiting download gets its turn.",
+        "operationId": "move_job_api_downloads__job_id__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadJobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Move Job",
         "tags": [
           "downloads"
         ]
@@ -28120,6 +28404,7 @@
     },
     "/api/playlists/preview": {
       "get": {
+        "description": "The videos of a playlist or channel; ``reading`` while that takes longer.\n\n``refresh`` with the first request for a link asks for a new list.",
         "operationId": "preview_playlist_api_playlists_preview_get",
         "parameters": [
           {
@@ -28129,6 +28414,16 @@
             "schema": {
               "title": "Url",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Refresh",
+              "type": "boolean"
             }
           }
         ],
@@ -29404,7 +29699,7 @@
     },
     "/api/preview/related": {
       "get": {
-        "description": "Library and indexed-channel videos related to a stream.",
+        "description": "Library and indexed-channel videos related to a stream, or to a\ndownloaded video (whose page goes on with these after its downloads).",
         "operationId": "preview_related_api_preview_related_get",
         "parameters": [
           {
@@ -29427,6 +29722,22 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],

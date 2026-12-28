@@ -28,10 +28,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
+      # CVE-2026-137940 is a crash in Pillow's ImageMath, which nothing here uses.
+      # No release fixes it yet: remove it with the Pillow that does, here and in
+      # ytdlp-bump.yml (docs/development/dependencies.md).
       - name: Audit the locked dependency set
         run: |
           python -m pip install pip-audit==2.10.1
-          pip-audit -r backend/requirements.lock --no-deps --disable-pip
+          pip-audit -r backend/requirements.lock --no-deps --disable-pip \
+            --ignore-vuln CVE-2026-137940
 
   npm-audit:
     name: Frontend advisories (npm audit)

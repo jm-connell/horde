@@ -7,7 +7,7 @@ import threading
 import pytest
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session
-from ytdlp_fakes import FakeYtdlp, make_info, stub_media_probes
+from ytdlp_fakes import FakeYtdlp, make_info, run_job_inline, stub_media_probes
 
 from app.models import DownloadJob, JobStatus
 from app.services import job_metadata
@@ -262,21 +262,6 @@ def test_progress_store_prunes_finished_jobs_after_ttl():
     assert store.prune(future) == 0
 
 
-# -- job metadata rehydration -----------------------------------------------------
-
-
-def test_rehydrate_requeues_jobs_missing_metadata(init_db, monkeypatch):
-    requested: list[int] = []
-    monkeypatch.setattr(job_metadata, "request_job_metadata", requested.append)
-    bare = _job(init_db)
-    complete = _job(init_db, title="T", available_presets_json='["1080p"]')
-    no_presets = _job(init_db, title="T")
-    done = _job(init_db, status=JobStatus.completed)
-    assert job_metadata.rehydrate_pending() == 2
-    assert sorted(requested) == sorted([bare, no_presets])
-    assert complete not in requested and done not in requested
-
-
 def test_subscribing_after_a_download_runs_off_the_ffmpeg_slot(monkeypatch):
     # Following the channel can read YouTube for a while (Ask indexing); the
     # next postprocess must not wait for it.
@@ -302,3 +287,99 @@ def test_subscribing_after_a_download_runs_off_the_ffmpeg_slot(monkeypatch):
     queue._run_task(SimpleNamespace(job_id=42, active_marks=[]))
 
     assert seen == {"video_id": 7, "slot_held": False, "dispatched": True}
+
+
+# --- Shorts, and short clips that are not Shorts -------------------------------
+
+X_URL = "https://x.com/someone/status/1234567890123456789"
+
+
+@pytest.mark.parametrize("origin", ["manual", "playlist_sync"])
+@pytest.mark.parametrize("destination", ["library", "device"])
+def test_short_clip_from_another_site_is_downloaded(
+    init_db, monkeypatch, destination, origin
+):
+    """Only YouTube has Shorts: a 20-second clip on X is a normal download."""
+    fake = FakeYtdlp()
+    fake.add(
+        X_URL,
+        make_info(
+            "1234567890123456789",
+            "Someone - look at this",
+            webpage_url=X_URL,
+            extractor_key="Twitter",
+            duration=20,
+            timestamp=1766000000,
+        ),
+    )
+    fake.install(monkeypatch)
+    stub_media_probes(monkeypatch)
+    monkeypatch.setattr(
+        job_metadata, "extract_preview", lambda url, **_k: fake.fetch(url)
+    )
+    job_id = _job(init_db, url=X_URL, destination=destination, origin=origin)
+
+    job_metadata._fill_job(job_id)
+    run_job_inline(job_id)
+
+    job = _get(init_db, job_id)
+    assert job is not None
+    assert (job.status, job.error) == (JobStatus.completed, None)
+
+
+def _youtube_short(monkeypatch) -> None:
+    fake = FakeYtdlp()
+    fake.add(URL, make_info(title="Quick tip", duration=20, timestamp=1766000000))
+    fake.install(monkeypatch)
+    monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
+    monkeypatch.setattr(
+        job_metadata, "extract_preview", lambda url, **_k: fake.fetch(url)
+    )
+
+
+def test_short_found_while_its_download_runs_is_skipped_not_cancelled(
+    init_db, monkeypatch
+):
+    _youtube_short(monkeypatch)
+    job_id = _job(init_db, origin="playlist_sync")
+    real = dbwrite.update_job
+
+    def update_job(jid, **fields):
+        real(jid, **fields)
+        if fields.get("status") == JobStatus.downloading:
+            job_metadata._fill_job(jid)
+
+    monkeypatch.setattr(dbwrite, "update_job", update_job)
+    event = threading.Event()
+    dq.download_queue._running.add(job_id)
+    dq.download_queue._cancel_events[job_id] = event
+    monkeypatch.setattr(dq.download_queue, "runner", runner.run_download)
+    dq.download_queue._worker(job_id, event)
+
+    snap = progress.progress_store[job_id]
+    assert (snap["status"], snap.get("reason")) == ("skipped", "shorts")
+    assert _get(init_db, job_id) is None
+
+
+def test_job_deleted_while_its_download_starts_is_no_database_error(
+    init_db, monkeypatch
+):
+    """The metadata worker drops a Short between the runner's read and its write."""
+    _youtube_short(monkeypatch)
+    q = DownloadQueue()
+    q.runner = runner.run_download
+    job_id = _job(init_db, origin="playlist_sync")
+    real_commit = Session.commit
+
+    def commit(self):
+        monkeypatch.setattr(Session, "commit", real_commit)
+        with Session(init_db["engine"]) as other:
+            other.delete(other.get(DownloadJob, job_id))
+            other.commit()
+        real_commit(self)
+
+    monkeypatch.setattr(Session, "commit", commit)
+    _run_worker(q, job_id)
+
+    snap = progress.progress_store[job_id]
+    assert (snap["status"], snap.get("error")) == ("skipped", None)

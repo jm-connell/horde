@@ -23,7 +23,7 @@ def test_published_at_reads_ytdlp_timestamp():
 def test_resolve_preview_stream_force_bypasses_cache(monkeypatch):
     calls = {"n": 0}
 
-    def fake_extract(url, *, force=False):
+    def fake_extract(url, *, force=False, **_kw):
         calls["n"] += 1
         return {
             "formats": [
@@ -80,9 +80,7 @@ def builds(monkeypatch):
         "_preview_refresh_inflight",
     ):
         monkeypatch.setattr(stream_preview, name, {})
-    monkeypatch.setattr(
-        stream_preview, "_extract_preview_info", lambda url, *, force=False: {}
-    )
+    monkeypatch.setattr(stream_preview, "_extract_preview_info", lambda url, **_kw: {})
     state = {"calls": 0, "release": threading.Event(), "fail_first": False}
 
     def build(url, info, *, wait_for_all=False):

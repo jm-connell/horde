@@ -91,6 +91,95 @@ test("a new service worker waits for consent and activates from the update toast
   ).toBeVisible();
 });
 
+// Safari asks for a whole file by its size (`bytes=0-<last>`) where Chrome
+// leaves the end open. Building that answer in one go loaded every chunk of a
+// long video into the worker, which never answered on an iPhone.
+test("a large saved copy is served in parts, however much is asked for", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
+    .toBe(true);
+
+  const MB = 1024 * 1024;
+  const result = await page.evaluate(async (mb) => {
+    const videoId = 987_654;
+    const chunkSize = 4 * mb;
+    const totalBytes = 5 * chunkSize + 123;
+    const media = await caches.open("horde-offline-media-v1");
+    for (let i = 0; i * chunkSize < totalBytes; i++) {
+      const size = Math.min(chunkSize, totalBytes - i * chunkSize);
+      // Every byte of a chunk is its number, to check the parts line up.
+      await media.put(
+        `/__offline__/chunk/${videoId}/${i}`,
+        new Response(new Uint8Array(size).fill(i))
+      );
+    }
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("horde-offline");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("items", "readwrite");
+      tx.objectStore("items").put({
+        videoId,
+        status: "complete",
+        totalBytes,
+        chunkSize,
+        contentType: "video/mp4",
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+
+    const parts: { status: number; range: string | null; bytes: number }[] = [];
+    let at = 0;
+    let misplaced = 0;
+    while (at < totalBytes && parts.length < 20) {
+      const resp = await fetch(`/api/videos/${videoId}/stream`, {
+        headers: { Range: `bytes=${at}-${totalBytes - 1}` },
+      });
+      const body = new Uint8Array(await resp.arrayBuffer());
+      parts.push({
+        status: resp.status,
+        range: resp.headers.get("Content-Range"),
+        bytes: body.length,
+      });
+      for (const [i, value] of body.entries())
+        if (value !== Math.floor((at + i) / chunkSize)) misplaced += 1;
+      if (body.length === 0) break;
+      at += body.length;
+    }
+    return { totalBytes, at, misplaced, parts };
+  }, MB);
+
+  const { totalBytes } = result;
+  expect(result.parts).toEqual([
+    {
+      status: 206,
+      range: `bytes 0-${8 * MB - 1}/${totalBytes}`,
+      bytes: 8 * MB,
+    },
+    {
+      status: 206,
+      range: `bytes ${8 * MB}-${16 * MB - 1}/${totalBytes}`,
+      bytes: 8 * MB,
+    },
+    {
+      status: 206,
+      range: `bytes ${16 * MB}-${totalBytes - 1}/${totalBytes}`,
+      bytes: totalBytes - 16 * MB,
+    },
+  ]);
+  expect(result.at).toBe(totalBytes);
+  expect(result.misplaced).toBe(0);
+});
+
 test.describe("offline downloads (mobile)", () => {
   test.use({
     viewport: { width: 390, height: 844 },
@@ -218,6 +307,138 @@ test.describe("offline downloads (mobile)", () => {
       await expect(offlinePage.getByText(TITLE)).toHaveCount(0);
       await expect(offlinePage.getByText("No downloads yet")).toBeVisible();
     });
+  });
+});
+
+test.describe("the Offline page on a phone", () => {
+  // No worker: the test answers the download's own requests.
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    serviceWorkers: "block",
+  });
+
+  const LONG_TITLE =
+    "2x R9700s + 128gb Strix Halo Unified Memory = A Very Long Title Indeed";
+  const MB = 1024 * 1024;
+
+  test("a running download and a saved video fit the screen", async ({
+    page,
+  }) => {
+    const { items } = await (await page.request.get("/api/videos")).json();
+    const [running, saved] = ["Kiln fire", "Aurora Drift"].map((title) =>
+      items.find((v: { title: string }) => v.title === title)
+    );
+    // The download's size is answered; its first piece never comes.
+    await page.route(
+      new RegExp(`/api/videos/${running.id}/stream`),
+      async (route) => {
+        if (route.request().headers().range !== "bytes=0-0") return;
+        await route.fulfill({
+          status: 206,
+          headers: { "Content-Range": `bytes 0-0/${600 * MB}` },
+          contentType: "video/mp4",
+          body: "0",
+        });
+      }
+    );
+    await page.route(new RegExp(`/api/videos/${running.id}$`), (route) =>
+      route.fulfill({ json: { ...running, title: LONG_TITLE } })
+    );
+    const pictures: string[] = [];
+    page.on("request", (req) => {
+      const url = new URL(req.url());
+      if (url.pathname === `/api/thumbnails/${saved.id}`)
+        pictures.push(url.search);
+    });
+
+    await page.goto("/offline");
+    await expect(page.getByText("No downloads yet")).toBeVisible();
+    await page.evaluate(
+      async ({ running, saved, title, mb }) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const open = indexedDB.open("horde-offline");
+          open.onsuccess = () => resolve(open.result);
+          open.onerror = () => reject(open.error);
+        });
+        const tx = db.transaction("items", "readwrite");
+        const item = {
+          contentType: "video/mp4",
+          chunkSize: 4 * mb,
+          extras: [],
+          sponsorSegments: null,
+          error: null,
+        };
+        tx.objectStore("items").put({
+          ...item,
+          videoId: running.id,
+          video: { ...running, title },
+          status: "queued",
+          sourceUrl: `/api/videos/${running.id}/stream`,
+          totalBytes: 0,
+          chunksDone: 0,
+          createdAt: 2,
+        });
+        tx.objectStore("items").put({
+          ...item,
+          videoId: saved.id,
+          video: saved,
+          status: "complete",
+          sourceUrl: `/api/videos/${saved.id}/stream`,
+          totalBytes: 345 * mb,
+          chunksDone: 87,
+          createdAt: 1,
+          completedAt: 1,
+        });
+        await new Promise((resolve) => (tx.oncomplete = resolve));
+        db.close();
+      },
+      { running, saved, title: LONG_TITLE, mb: MB }
+    );
+    pictures.length = 0;
+    await page.reload();
+
+    const row = page.locator("li", { hasText: LONG_TITLE });
+    await expect(row.getByText("Downloading · 0 B / 600 MB")).toBeVisible();
+    // A long title used to push the row past the edge of the screen.
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth)
+    ).toBe(390);
+    const box = async (locator: import("@playwright/test").Locator) =>
+      (await locator.boundingBox())!;
+    const card = await box(row);
+    expect(card.x + card.width).toBeLessThanOrEqual(390);
+
+    // The buttons are beside the title, the bar under the picture, card-wide.
+    const picture = await box(row.locator("div").nth(1));
+    const remove = await box(row.getByRole("button", { name: /^Remove / }));
+    expect(remove.y).toBeLessThan(picture.y + picture.height / 2);
+    const light = row.locator("[data-horde='download-sheen']");
+    await expect(light).toHaveCount(1);
+    const bar = await box(light.locator(".."));
+    expect(bar.y).toBeGreaterThanOrEqual(picture.y + picture.height);
+    expect(bar.width).toBeGreaterThan(card.width - 30);
+
+    // Paused: nothing runs, nothing moves.
+    await row.getByRole("button", { name: /^Pause / }).tap();
+    await expect(row.getByText("Paused · 0 B / 600 MB")).toBeVisible();
+    await expect(light).toHaveCount(0);
+    await expect(row.getByRole("button", { name: /^Resume / })).toBeVisible();
+
+    // The saved video: its size by the Remove button, and the full picture,
+    // not the list-sized one stretched over the card.
+    const savedCard = page.locator("li", { hasText: "Aurora Drift" });
+    const size = await box(savedCard.getByText("345 MB", { exact: true }));
+    const trash = await box(
+      savedCard.getByRole("button", { name: /^Remove / })
+    );
+    expect(trash.x - (size.x + size.width)).toBeLessThan(16);
+    expect(
+      Math.abs(trash.y + trash.height / 2 - (size.y + size.height / 2))
+    ).toBeLessThan(3);
+    await savedCard.scrollIntoViewIfNeeded();
+    await expect.poll(() => pictures).toEqual([""]);
   });
 });
 

@@ -19,6 +19,7 @@ from ..config import (
     YTDLP_JS_RUNTIME,
     YTDLP_POT_BASE_URL,
 )
+from .ytdlp_ranges import keep_listed_ranges
 
 logger = logging.getLogger(__name__)
 
@@ -725,6 +726,26 @@ def needs_js_client(message: str) -> bool:
     return _JS_CLIENT_ONLY_MESSAGE.search(message) is not None
 
 
+_MEDIA_REFUSED_MESSAGE = re.compile(
+    r"unable to download video data: HTTP Error 403", re.I
+)
+
+
+def is_media_refused(message: str) -> bool:
+    """True when the site opened the video but answered 403 for its media.
+
+    YouTube does this to a share of its lookups (one in four, 2026-12): every
+    address of such a lookup stops a few megabytes in, and a new lookup of the
+    same video usually gets good ones.
+    """
+    return _MEDIA_REFUSED_MESSAGE.search(message) is not None
+
+
+def js_client_available() -> bool:
+    """``YTDLP_JS_RUNTIME`` is set, so ``with_js_client`` can run."""
+    return js_runtimes_option(YTDLP_JS_RUNTIME) is not None
+
+
 def should_retry_with_js(opts: dict[str, Any], exc: BaseException) -> bool:
     """True when a JS-less extraction hit a video only YouTube's JS clients open
     and ``YTDLP_JS_RUNTIME`` can run one.
@@ -735,7 +756,7 @@ def should_retry_with_js(opts: dict[str, Any], exc: BaseException) -> bool:
     youtube = (opts.get("extractor_args") or {}).get("youtube") or {}
     return (
         youtube.get("player_client") != ["tv_samsung"]
-        and js_runtimes_option(YTDLP_JS_RUNTIME) is not None
+        and js_client_available()
         and needs_js_client(str(exc))
     )
 
@@ -1271,6 +1292,7 @@ def _ytdlp_extract(url: str, opts: dict[str, Any]) -> dict[str, Any]:
         watcher.start()
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
+            keep_listed_ranges(ydl)
             info = ydl.extract_info(url, download=False)
     finally:
         done.set()

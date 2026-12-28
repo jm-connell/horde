@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
-import { useDownloads, isActiveJob } from "../context/DownloadContext";
+import {
+  useDownloads,
+  isActiveJob,
+  jobStatus,
+} from "../context/DownloadContext";
+import { useConfirm } from "../context/ConfirmContext";
+import { LARGE_IMPORT, largeImportConfirm } from "../largeImport";
 import ChannelPicker from "../components/ChannelPicker";
 import Collapse from "../components/Collapse";
 import HelpTip from "../components/HelpTip";
@@ -13,6 +20,7 @@ import ThemedSelect from "../components/ThemedSelect";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../hooks/useSettings";
 import { useToast } from "../context/ToastContext";
+import { queueRank } from "../queueOrder";
 import { sharedUrlFromParams } from "../shareTarget";
 import { downloadErrorHint, downloadErrorLabel } from "../downloadErrors";
 import {
@@ -26,6 +34,7 @@ import type {
   ChannelStat,
   DownloadBulkSkip,
   DownloadDestination,
+  DownloadJob,
   DownloadPreview,
   PlaylistPreviewEntry,
 } from "../types";
@@ -35,8 +44,8 @@ import {
   clipboardTextToUrl,
   execPasteInto,
   insecureClipboardHint,
+  isYoutubeChannelLink,
   isYoutubePlaylistOnlyUrl,
-  isYoutubeShortsUrl,
   parseDownloadUrlList,
   pasteTextFromButtonClick,
   readClipboardText,
@@ -45,18 +54,28 @@ import {
 
 import { getItem, setItem } from "../storage";
 import PlaylistEntryList from "./download/PlaylistEntryList";
-import PlaylistModePicker from "./download/PlaylistModePicker";
+import PlaylistModePicker, {
+  type PlaylistMode,
+} from "./download/PlaylistModePicker";
+import { useFollows, useSubscribe } from "../queries/follows";
+import { queryKeys } from "../queries/keys";
+import { Toggle } from "./settings/ui";
+import { followOf, normalizeChannelUrl } from "../utils/followUrl";
 import { toastBulkSkips } from "./download/skips";
+import UpNext, { UP_NEXT_FOLD, UP_NEXT_TOGGLE_ID } from "./download/UpNext";
 import { ChevronIcon } from "../components/icons";
 import { button } from "../components/buttons";
 import RollingNumber from "../components/RollingNumber";
 
+/** A size takes one lookup per video: only a short list is worth that. */
+const MAX_SIZED = 20;
 const ACTIVE_COLLAPSE_KEY = "horde.downloads.active-collapsed";
 
 export default function Download() {
   const { showToast } = useToast();
+  const confirm = useConfirm();
   // Pausing the queue stops everyone's downloads: an administrator's call.
-  const { isAdmin } = useAuth();
+  const { can, isAdmin } = useAuth();
   const {
     jobs,
     progress,
@@ -126,9 +145,15 @@ export default function Download() {
     Record<string, Record<string, number>>
   >({});
   const [loadingPlaylist, setLoadingPlaylist] = useState(false);
-  const [playlistMode, setPlaylistMode] = useState<
-    "subscribe" | "import" | "videos"
-  >("import");
+  const [playlistError, setPlaylistError] = useState<string | null>(null);
+  const [pickedMode, setPickedMode] = useState<PlaylistMode>("import");
+  /** Of a pasted channel: subscribe, and have its new uploads downloaded. */
+  const [keepUp, setKeepUp] = useState(false);
+  const { subscribeAndDownload } = useSubscribe();
+
+  /** Waiting downloads opened from the Up next list into full cards. */
+  const [openedJobs, setOpenedJobs] = useState<Set<number>>(new Set());
+  const [focusJob, setFocusJob] = useState<number | null>(null);
 
   const [activeCollapsed, setActiveCollapsed] = useState(
     () => getItem(ACTIVE_COLLAPSE_KEY) === "true"
@@ -179,12 +204,13 @@ export default function Download() {
   }, []);
 
   useEffect(() => {
+    setPickedMode("import");
+    setKeepUp(false);
     const urls = parseDownloadUrlList(url);
     if (urls.length > 1) {
       setPreview(null);
       setPreviewError(null);
       setPreviewing(false);
-      setPlaylistMode("import");
       return;
     }
     const trimmed = urls[0] ?? url.trim();
@@ -192,20 +218,23 @@ export default function Download() {
       setPreview(null);
       setPreviewError(null);
       setPickedPreset(null);
-      setPlaylistMode("import");
       return;
     }
+    // A channel can take a minute to read: ignore it once the link has changed.
+    let stale = false;
     setPreviewing(true);
     const id = setTimeout(() => {
       api
         .previewDownload(trimmed)
         .then((p) => {
+          if (stale) return;
           setPreview(p);
           setPreviewError(null);
           setTitle(p.title ?? "");
           // Leave channel empty so the picker stays on "Auto-detected".
         })
         .catch((err: unknown) => {
+          if (stale) return;
           setPreview(null);
           if (err instanceof ApiError) {
             setPreviewError({
@@ -218,9 +247,12 @@ export default function Download() {
             setPreviewError({ message: "Could not read link" });
           }
         })
-        .finally(() => setPreviewing(false));
+        .finally(() => {
+          if (!stale) setPreviewing(false);
+        });
     }, 600);
     return () => {
+      stale = true;
       clearTimeout(id);
       setPreviewing(false);
     };
@@ -228,6 +260,7 @@ export default function Download() {
 
   useEffect(() => {
     const trimmed = url.trim();
+    setPlaylistError(null);
     if (!trimmed || !preview?.is_playlist) {
       setPlaylistEntries([]);
       setPlaylistName("");
@@ -235,23 +268,39 @@ export default function Download() {
       setPlaylistSizes({});
       return;
     }
+    let stale = false;
     setLoadingPlaylist(true);
     api
-      .previewPlaylist(trimmed)
+      .previewPlaylist(trimmed, () => stale)
       .then((data) => {
+        if (stale) return;
         setPlaylistEntries(data.entries);
         setPlaylistName(data.title ?? "");
         setSelectedUrls(new Set(data.entries.map((e) => e.url)));
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        if (stale) return;
+        setPlaylistError(
+          err instanceof Error ? err.message : "Could not read this list"
+        );
         setPlaylistEntries([]);
         setSelectedUrls(new Set());
       })
-      .finally(() => setLoadingPlaylist(false));
+      .finally(() => {
+        if (!stale) setLoadingPlaylist(false);
+      });
+    return () => {
+      stale = true;
+      setLoadingPlaylist(false);
+    };
   }, [url, preview?.is_playlist]);
 
   useEffect(() => {
-    if (!preview?.is_playlist || playlistEntries.length === 0) {
+    if (
+      !preview?.is_playlist ||
+      playlistEntries.length === 0 ||
+      playlistEntries.length > MAX_SIZED
+    ) {
       setPlaylistSizes({});
       return;
     }
@@ -295,6 +344,23 @@ export default function Download() {
   }, [metadataLoaded, preview, preset, allPresets]);
 
   const isPlaylist = !isBulkList && (preview?.is_playlist ?? false);
+  const isChannel = isPlaylist && isYoutubeChannelLink(urlList[0] ?? "");
+  // A channel's videos are in the library under the channel already.
+  const playlistMode = isChannel ? "videos" : pickedMode;
+  const channelUrl = preview?.channel_url ?? urlList[0] ?? "";
+  const channelName = preview?.channel ?? preview?.title ?? "this channel";
+  const { follows } = useFollows(isChannel);
+  const alreadyFollowed =
+    isChannel &&
+    !!followOf(follows, normalizeChannelUrl(channelUrl) ?? "", channelName);
+  const autodownload = useQuery({
+    queryKey: queryKeys.channels.autodownload(channelUrl),
+    queryFn: () => api.getChannelAutodownload({ url: channelUrl }),
+    enabled: isChannel,
+  }).data;
+  // Never one download (#277): its videos are listed for import once it is read.
+  const awaitingPlaylist =
+    !isPlaylist && !isBulkList && isYoutubePlaylistOnlyUrl(urlList[0] ?? "");
   const toDevice = !isPlaylist && destination === "device";
   const presetSizes = preview?.preset_sizes;
   const selectedPresetSize = presetSizes?.[preset];
@@ -336,6 +402,9 @@ export default function Download() {
 
   const importButtonLabel = useMemo(() => {
     if (submitting) return "Starting…";
+    if (keepUp && selectedUrls.size === 0) {
+      return alreadyFollowed ? "Download new uploads" : "Subscribe";
+    }
     if (playlistMode === "subscribe") {
       const count = playlistEntries.length;
       const base =
@@ -346,20 +415,17 @@ export default function Download() {
     }
     const count = selectedUrls.size;
     const approx = formatApproxSize(playlistTotalSize);
-    if (playlistMode === "videos") {
-      const base =
-        count === 0
-          ? "Download videos"
-          : `Download ${count} video${count === 1 ? "" : "s"}`;
-      return approx ? `${base} (${approx})` : base;
-    }
     const base =
       count === 0
-        ? "Import playlist"
-        : `Import ${count} video${count === 1 ? "" : "s"}`;
+        ? "Download videos"
+        : `Download ${count} video${count === 1 ? "" : "s"}${
+            keepUp && !alreadyFollowed ? " and subscribe" : ""
+          }`;
     return approx ? `${base} (${approx})` : base;
   }, [
     submitting,
+    keepUp,
+    alreadyFollowed,
     playlistMode,
     playlistEntries.length,
     selectedUrls.size,
@@ -423,14 +489,37 @@ export default function Download() {
         recent.push(job);
       }
     }
-    // Oldest active first so the first download stays on top.
-    active.sort((a, b) => {
-      const ta = a.created_at ? Date.parse(a.created_at) : 0;
-      const tb = b.created_at ? Date.parse(b.created_at) : 0;
-      return ta - tb;
-    });
+    // What is running first, then in the order the queue takes them.
+    const waits = (job: DownloadJob) =>
+      Number(jobStatus(job, progress[job.id]) === "queued");
+    active.sort((a, b) => waits(a) - waits(b) || queueRank(a) - queueRank(b));
     return { activeJobs: active, recentJobs: recent };
   }, [jobs, progress]);
+
+  // A long queue keeps cards for what is running and for the waiting ones
+  // opened from the list; the rest fold away. An opened card stays in this one
+  // list when its download starts, so what is being typed in it is not lost.
+  const isWaiting = (job: DownloadJob) =>
+    jobStatus(job, progress[job.id]) === "queued";
+  const waitingJobs = activeJobs.filter(isWaiting);
+  const foldWaiting = waitingJobs.length > UP_NEXT_FOLD;
+  const cardJobs = foldWaiting
+    ? activeJobs.filter((job) => openedJobs.has(job.id) || !isWaiting(job))
+    : activeJobs;
+
+  const openJob = useCallback((id: number) => {
+    setOpenedJobs((prev) => new Set(prev).add(id));
+    setFocusJob(id);
+  }, []);
+  const closeJob = (id: number) => {
+    document.getElementById(UP_NEXT_TOGGLE_ID)?.focus();
+    setOpenedJobs((prev) => new Set([...prev].filter((other) => other !== id)));
+  };
+  useEffect(() => {
+    if (focusJob === null) return;
+    document.getElementById(`download-${focusJob}`)?.focus();
+    setFocusJob(null);
+  }, [focusJob]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -443,10 +532,6 @@ export default function Download() {
         const toSend: string[] = [];
         const localSkips: DownloadBulkSkip[] = [];
         for (const item of urls) {
-          if (isYoutubeShortsUrl(item)) {
-            localSkips.push({ url: item, reason: "shorts" });
-            continue;
-          }
           if (isYoutubePlaylistOnlyUrl(item)) {
             localSkips.push({ url: item, reason: "playlist" });
             continue;
@@ -490,12 +575,31 @@ export default function Download() {
   const importAll = async () => {
     const selected = [...selectedUrls];
     if (!url.trim()) return;
-    if (playlistMode !== "subscribe" && selected.length === 0) return;
+    if (playlistMode !== "subscribe" && selected.length === 0 && !keepUp) {
+      return;
+    }
+    const count =
+      playlistMode === "subscribe" ? playlistEntries.length : selected.length;
+    if (count > LARGE_IMPORT && !(await confirm(largeImportConfirm(count)))) {
+      return;
+    }
     setSubmitting(true);
     setError(null);
     setImportMessage(null);
     setImportedPlaylist(null);
     try {
+      if (keepUp) {
+        await subscribeAndDownload(channelUrl, channelName, {
+          indexAsk: true,
+          preset,
+        });
+        setKeepUp(false); // Done, should the downloads fail and be tried again.
+        if (selected.length === 0) {
+          setUrl("");
+          setPreview(null);
+          return;
+        }
+      }
       if (playlistMode === "videos") {
         const result = await submitBulkDownloads(selected, preset);
         refreshJobs();
@@ -517,7 +621,7 @@ export default function Download() {
         setPlaylistEntries([]);
         setSelectedUrls(new Set());
         setPlaylistName("");
-        setPlaylistMode("import");
+        setPickedMode("import");
         return;
       }
       const created = await api.importPlaylist(url.trim(), preset, {
@@ -529,7 +633,7 @@ export default function Download() {
       setImportMessage(
         playlistMode === "subscribe"
           ? `Subscribed to "${created.name}" — new videos will download automatically.`
-          : `Importing "${created.name}" — videos will appear in your library as they finish.`
+          : `Downloading "${created.name}" — videos will appear in your library as they finish.`
       );
       setUrl("");
       setPreview(null);
@@ -537,9 +641,9 @@ export default function Download() {
       setPlaylistEntries([]);
       setSelectedUrls(new Set());
       setPlaylistName("");
-      setPlaylistMode("import");
+      setPickedMode("import");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Import failed");
+      setError(err instanceof Error ? err.message : "Download failed");
     } finally {
       setSubmitting(false);
     }
@@ -577,7 +681,7 @@ export default function Download() {
                 setPasteHint("");
                 setUrl(e.target.value);
               }}
-              placeholder="Video or playlist URL (YouTube, etc.)"
+              placeholder="Video, playlist or channel URL (YouTube, etc.)"
               className="min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-950 px-4 py-2.5 text-sm text-gray-100 placeholder-muted outline-hidden focus:border-accent"
             />
             {canReadClipboard && (
@@ -683,11 +787,37 @@ export default function Download() {
           open={!!(preview && isPlaylist)}
           className={preview && isPlaylist ? undefined : "mb-0!"}
         >
-          <div className="space-y-4 rounded-lg border border-accent/30 bg-accent/5 p-4">
-            <PlaylistModePicker
-              playlistMode={playlistMode}
-              onChange={setPlaylistMode}
-            />
+          <div className="space-y-4 rounded-lg border border-ink-700 bg-ink-950/50 p-4">
+            {isChannel ? (
+              <>
+                <p className="text-sm font-medium text-gray-300">
+                  Videos from {channelName}
+                </p>
+                {autodownload?.enabled ? (
+                  <p className="text-xs text-muted">
+                    New uploads of this channel are downloaded already.
+                  </p>
+                ) : (
+                  autodownload &&
+                  can("manage_subscriptions") && (
+                    <label className="flex items-center gap-2.5 text-sm text-gray-200">
+                      <Toggle
+                        checked={keepUp}
+                        onChange={() => setKeepUp((v) => !v)}
+                      />
+                      {alreadyFollowed
+                        ? "Also download new uploads"
+                        : "Subscribe and download new uploads"}
+                    </label>
+                  )
+                )}
+              </>
+            ) : (
+              <PlaylistModePicker
+                playlistMode={playlistMode}
+                onChange={setPickedMode}
+              />
+            )}
 
             {playlistMode !== "videos" && (
               <div>
@@ -708,7 +838,17 @@ export default function Download() {
             )}
 
             {loadingPlaylist ? (
-              <LoadingIndicator label="Loading playlist" className="py-4" />
+              <div className="py-4">
+                <LoadingIndicator
+                  label={isChannel ? "Loading channel" : "Loading playlist"}
+                  className="py-2"
+                />
+                <p className="mt-2 text-center text-xs text-muted">
+                  {isChannel
+                    ? "Reading the channel’s videos. When it has thousands of them this can take a few minutes."
+                    : "Reading the playlist. A very long one can take a few minutes."}
+                </p>
+              </div>
             ) : playlistEntries.length > 0 ? (
               <>
                 <div className="flex items-center justify-between gap-3">
@@ -734,12 +874,14 @@ export default function Download() {
                   playlistMode={playlistMode}
                   selectedUrls={selectedUrls}
                   onToggle={togglePlaylistEntry}
+                  hideChannel={isChannel}
                 />
               </>
             ) : (
-              <p className="text-xs text-gray-400">
-                {preview?.entry_count ?? 0} video
-                {(preview?.entry_count ?? 0) === 1 ? "" : "s"} detected.
+              <p
+                className={`text-xs ${playlistError ? "text-danger" : "text-gray-400"}`}
+              >
+                {playlistError ?? "No videos found."}
               </p>
             )}
           </div>
@@ -747,10 +889,12 @@ export default function Download() {
 
         <div>
           <span className="mb-1 block text-sm font-medium text-gray-300">
-            Quality
+            {isPlaylist ? "Max resolution for all videos" : "Quality"}
           </span>
           <ThemedSelect
-            aria-label="Quality"
+            aria-label={
+              isPlaylist ? "Max resolution for all videos" : "Quality"
+            }
             value={preset}
             options={qualityOptions.map((p) => ({
               value: p,
@@ -813,11 +957,13 @@ export default function Download() {
         {isPlaylist ? (
           <button
             type="button"
-            onClick={importAll}
+            onClick={() => void importAll()}
             disabled={
               submitting ||
               !url.trim() ||
-              (playlistMode !== "subscribe" && selectedUrls.size === 0)
+              (!keepUp &&
+                (playlistEntries.length === 0 ||
+                  (playlistMode !== "subscribe" && selectedUrls.size === 0)))
             }
             className={`${button("primary")} w-full`}
           >
@@ -826,7 +972,7 @@ export default function Download() {
         ) : (
           <button
             type="submit"
-            disabled={submitting || !url.trim()}
+            disabled={submitting || !url.trim() || awaitingPlaylist}
             className={`${button("primary")} w-full`}
           >
             {submitting ? "Starting…" : downloadButtonLabel}
@@ -929,19 +1075,41 @@ export default function Download() {
           )}
           <Collapse open={!activeCollapsed}>
             <div className="space-y-4">
-              {activeJobs.map((job) => (
+              {cardJobs.map((job) => (
                 <div
                   key={job.id}
-                  className="transition-[opacity,translate] duration-200 ease-fluid starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0"
+                  id={`download-${job.id}`}
+                  role="group"
+                  aria-label={job.title_override ?? job.title ?? job.url}
+                  tabIndex={-1}
+                  className="rounded-xl outline-hidden transition-[opacity,translate] duration-200 ease-fluid focus-visible:ring-2 focus-visible:ring-accent starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0"
                 >
                   <DownloadJobCard
                     job={job}
                     live={progress[job.id]}
                     channels={channels}
                     active
+                    canGoNext={isWaiting(job) && job !== waitingJobs[0]}
                   />
+                  {foldWaiting && isWaiting(job) && (
+                    <button
+                      type="button"
+                      onClick={() => closeJob(job.id)}
+                      className="mt-1 text-xs text-accent hover:underline"
+                    >
+                      Back to Up next
+                    </button>
+                  )}
                 </div>
               ))}
+              {foldWaiting && (
+                <UpNext
+                  jobs={waitingJobs}
+                  progress={progress}
+                  opened={openedJobs}
+                  onOpen={openJob}
+                />
+              )}
             </div>
           </Collapse>
         </section>

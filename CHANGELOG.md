@@ -9,6 +9,17 @@ All notable changes to Horde are documented here. The format follows
 
 ### Added
 
+- **A long download queue folds up.** Running downloads stay as cards; more
+  than 10 waiting ones become one "Up next" line that opens into a scrolling
+  list. Waiting downloads can be dragged into another order or sent to the top
+  (Download next), given another resolution one by one or all together, or all
+  cancelled at once. Queueing more than 100 videos at
+  once asks first.
+- **A pasted channel is treated as a channel.** The Download page lists its
+  videos to pick from, and one switch subscribes to it and downloads its new
+  uploads, instead of syncing it like a playlist.
+- **One box on Playlists** takes a name for a new playlist or the link of a
+  YouTube playlist to subscribe to. A channel or video link leads to Downloads.
 - **Liquid glass.** Settings → Appearance → Panels → Liquid glass turns the
   top bar, the phone tab bar, menus, toasts, selection bars, dialogs, the Ask
   panel, tooltips and the phone's gesture marks into glass with a lit rim. In
@@ -83,6 +94,38 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **The web app loads faster on a slow line.** Its files are sent compressed:
+  1 MB instead of 3 MB for a first visit or an update.
+- **A YouTube Short downloads when you ask for it.** The Download page no
+  longer refuses one. Shorts still stay out of channel feeds, Recommended,
+  auto-download and playlists, and so do the ones you downloaded.
+- **"More like this" is no longer mostly the video's own channel.** Under a
+  video of a channel you rarely watch, nearly every related video was that
+  channel's. The list now has three parts: the video's channel, by how much
+  you watch it (4 or 5 of 24 videos when you hardly do, about 11 for the
+  channel you watch most), the same topic on other channels, and your other
+  interests, which get more places than before (about 10 of 24; your
+  recommendation algorithm sets how many), take turns, however many channels
+  cover one of them, and change from video to video. To tell a video's topic
+  from the links and thanks its channel puts under every upload, Horde also
+  embeds the title of a video that isn't downloaded the first time you open
+  it (one small AI request, for accounts that may use AI). The lists also
+  load much faster on a server with many listed channels. See
+  [ADR 0060](docs/adr/0060-related-lists-are-not-one-channel-deep.md).
+- **"More like this" goes on for as long as you scroll.** Under a video that
+  isn't downloaded it stopped at 24, and under a downloaded one it only had
+  other downloads. It now keeps loading, and after 24 downloads it goes on
+  with videos that aren't downloaded. Each video also shows when it was posted
+  and its views; its length moved onto its picture.
+  `GET /api/preview/related` returns `next_cursor` and takes `cursor`.
+- **A category on Recommended is about what it is called.** A category lists
+  videos about its name, from any channel. Before, it listed whatever was like
+  the videos it was made from: with a creator who does many things, a category
+  named for one of them was full of all the others, and nobody else's videos on
+  the subject came up. Watches that are not about a category's name no longer
+  count toward it, and a category you know from one or two channels shows more
+  channels that are new to you. See
+  [ADR 0061](docs/adr/0061-a-category-is-about-what-it-is-called.md).
 - **A category on Recommended needs a name from the chat model.** Tags and
   title words no longer name one: they cannot tell how broad a subject is
   ("Champs Scrims" where the subject is Apex Legends), and they named only the
@@ -125,13 +168,93 @@ All notable changes to Horde are documented here. The format follows
   without asking YouTube again. Its comments, related videos and download
   sizes load once it is playing. See
   [ADR 0050](docs/adr/0050-streams-start-from-a-light-lookup.md).
+- **They start about a second sooner again, and usually at a better quality.**
+  The player rarely drops its first piece of video now to fetch it again at
+  another quality, Horde no longer asks YouTube's servers for what YouTube had
+  already said, and it fetches the first seconds while the page is still
+  opening. On a line of about 5 Mbit/s or less, a video you pointed at first
+  starts a little later than before, and sharper. See
+  [ADR 0062](docs/adr/0062-streams-start-from-what-youtube-already-said.md).
 - **Posted dates read as relative time** (`3h ago`, `2d ago`, `2y ago`) on
   library and channel cards and under the player, as on YouTube; hover one
   for the date. A video that isn't downloaded now shows when it was posted
-  too, and a live broadcast's card says `live` in place of its date.
+  too.
+- **A live card says it is live once**, with the red LIVE badge on its
+  thumbnail. The red outline and the other two labels are gone, and how many
+  are watching stands beside the channel name.
+- **The play mark on a hovered thumbnail lights up under the mouse**, like
+  **+ Queue**.
 
 ### Fixed
 
+- **Downloads no longer fail at random with "Download produced no file".**
+  YouTube now gives about one lookup in four addresses that stop a few
+  megabytes in (HTTP 403). Horde looks the video up again, up to three times,
+  and goes on from where it stopped, clips included. When a download does fail,
+  its card says why.
+- **A stream no longer stands still for half a minute when YouTube refuses it.**
+  Horde looks such a video up again, but now and then the new addresses were
+  refused as well, and it went on using them for ten seconds each time. It now
+  replaces them at once, and asks in a way YouTube does not refuse.
+- **A dropped connection no longer ends a download.** It is picked up again
+  where it stopped, up to ten times.
+- **Downloaded videos with English subtitles play on iOS 27.** iOS 27 refuses
+  a video, AV1 or H.264, when its subtitles are attached before it has loaded,
+  so the player said the device could not play it. They are now attached
+  after (#264).
+- **Resume no longer fails while waiting downloads are being cancelled.** It
+  could stop with an error and leave the rest paused.
+- **A tap on a phone hides the player's controls again.** They came back at
+  once: browsers send a mouse move after a tap, and the player took it for one.
+- **A card keeps its hover effect under the ⋯ menu.** Moving the mouse onto
+  ⋯ (Recommended, History) or ✕ (Continue watching) dropped the zoom, the
+  highlight and a playing preview. History's ⋯ moved to the left corner, where
+  it no longer covers **+ Queue**.
+- **Downloading a whole channel queues each video on its own.** A channel link
+  became one endless download that stopped at the first video it could not get.
+  It is now listed and imported like a playlist, from any of its link forms, so
+  a failed or cancelled video leaves the rest alone (#277). Channels with
+  thousands of videos no longer run into a time limit, and queued videos have
+  their titles from the start. Their qualities are looked up a few at a time,
+  so that YouTube does not take the server for a robot.
+- **Clips of a minute or less from X and other sites download again.** Horde
+  took them for YouTube Shorts and dropped them, with "Don't watch shorts",
+  "Cancelled" or a database error depending on timing.
+- **Long videos saved for offline play on an iPhone.** A saved video of a few
+  hundred megabytes or more loaded forever in Safari and the installed app,
+  because the whole file was read into memory before any of it played. It is
+  now read a piece at a time. Videos already saved work without downloading
+  them again.
+- **A video Safari will not start by itself shows Play.** When one took a few
+  seconds to load, the player stayed on a spinner over the first frame, with
+  no way to start it.
+- **Opening a video no longer loads it twice**, or goes on loading the
+  preview from its card, which held up the start on phones.
+- **A video that fails to play keeps your place in it.** Opening one while
+  another was playing could set its position back to the beginning and list it
+  in History as watched.
+- **A download on the Offline page fits a phone's screen.** One with a long
+  title was wider than the screen. Its bar now runs under the picture with
+  Pause and Remove beside the title, and has the moving light of other
+  downloads. Saved videos show their size next to Remove, and a sharp
+  picture.
+- **A channel no longer shows twice in Subscriptions.** YouTube gives a
+  channel two addresses (its `@handle` and its id), and a subscription made
+  by one was not recognised by the other: the list showed both, unsubscribing
+  left one behind, and Channel settings said you were not subscribed. They
+  now count as one channel when nothing else you follow has that name; two
+  different channels with the same name stay apart when Horde can tell.
+- **Back from a video of a subscribed channel you have no downloads from
+  opens that channel** again, not "Channel feed unavailable".
+- **Videos found through YouTube's "up next" lists have their channel
+  again.** YouTube changed those lists in December 2026. Recommended then
+  showed such videos without a channel name, and hiding or blocking their
+  channel did nothing about them. The ones already found stay that way on
+  Recommended until they are found again or forgotten, after three weeks at
+  most; related lists leave them out.
+- **Parental controls: a member's related videos under a stream no longer
+  include a download of another channel with the same name** as one they may
+  watch. Such a video's own page was already closed to them.
 - **`update.sh` prints the whole health summary again.** Since accounts, the
   summary after an update showed `?` for the version, yt-dlp and library
   count. With `HORDE_MONITORING_TOKEN` set (in the shell or `.env`; Settings →
@@ -165,6 +288,10 @@ All notable changes to Horde are documented here. The format follows
 - **Related videos beside the player line up.** Every row is the same
   height, and thumbnails keep their shape instead of stretching and
   losing their sides when a row had more lines of text.
+- **An open menu stays with its button.** With ⋯ or **+ Playlist** opened
+  while a video's page was still loading, the menu could end up below the
+  window's edge once the player took its full size. Menus now follow their
+  button, and open the other way when they no longer fit.
 
 ## [1.5.2] - 2026-12-09
 

@@ -2,7 +2,7 @@
 
 The **Download** page (`/download`) is where you paste a URL, pick a quality preset, watch the queue, and handle YouTube playlists (import, subscribe, or download as individual videos).
 
-Horde does not download **YouTube Shorts** (Shorts URLs, `#shorts` titles, or sub-minute uploads from the Shorts era). They are also omitted from channel feeds, catalog search, and playlist import. Videos already in the library are left as they are. Stream preview of a pasted Shorts URL can still play without saving a file.
+**YouTube Shorts** (Shorts URLs, `#shorts` titles, or sub-minute uploads from the Shorts era) download like any other video when you ask for one, alone or in a list of links. Horde never brings them up itself: channel feeds, catalog search, Recommended, auto-download and playlists leave them out. A Short you downloaded is in the library, but not in Recommended or its channel's feed (searching the channel finds it). Short clips from other sites (X, Instagram, TikTok) are ordinary videos everywhere.
 
 ## Quality presets
 
@@ -132,7 +132,7 @@ On a library watch page, **••• → Change resolution** re-queues the sourc
 
 ## Queue behavior
 
-Downloads run in a **FIFO** worker queue.
+Downloads run in the order they were queued (**FIFO**), unless you move them.
 
 | Knob | Default | Notes |
 |------|---------|--------|
@@ -141,7 +141,15 @@ Downloads run in a **FIFO** worker queue.
 
 Set concurrency in the container environment ([Environment variables](../ops/environment.md)). Lower values (1–2) reduce YouTube IP flagging risk; see [YouTube access](../ops/youtube-access.md). After yt-dlp finishes, the next queued download can start while the last file is still remuxing or transcoding.
 
-The URL field accepts **comma-separated links**. One link still loads preview and playlist import. Two or more skip preview of the blob, apply the same quality to every URL, and enqueue immediately. Playlist-only URLs in a list are skipped (`Skipped playlist link — paste it alone to import.`). Paste a playlist URL **alone** for import/subscribe. Duplicate videos (already queued, downloading, or in the library) toast and are not added; deleting a library row and pasting again is allowed.
+The URL field accepts **comma-separated links**. One link still loads preview and playlist import. Two or more skip preview of the blob, apply the same quality to every URL, and enqueue immediately. Playlist and channel links in a list are skipped (`Skipped playlist or channel link — paste it alone.`). Paste one **alone** for [import or subscribe](#playlist-import). Duplicate videos (already queued, downloading, or in the library) toast and are not added; deleting a library row and pasting again is allowed.
+
+Running downloads always show as cards. When more than 10 others are waiting, those fold into one **Up next** line with their count. Open it to scroll through the whole queue in order, press a row to open its full card above the list (title, channel, quality, note), or cancel it with its ×.
+
+A playlist or channel comes with the titles of its videos, so they are all listed at once. Their qualities take a lookup each: the first 20 are looked up right away and the others one every 30 seconds, so that YouTube does not take the server for a robot. Until then a moving line stands in for the quality. Several videos in a row from one channel stand under its name, each with its age, views and length. Downloading does not wait for this.
+
+To change what comes next, press **Download next** (the arrow to the top) on a waiting row or card, or drag a row of **Up next** by its handle. Dragging needs a mouse; on a phone use the button. The order is one queue for everybody and survives a restart. New downloads join at the end.
+
+**Cancel all**, on the **Up next** line, takes every waiting download off the queue after asking, and stops an import that is still adding some. What is downloading carries on. An administrator empties the whole queue; anybody else removes the ones they queued and those of their own playlists. A subscribed playlist queues its missing videos again at the next check, as does a channel's [auto-download](channels.md#autodownload) for the older videos it was asked for, so turn that off first if you do not want them. A new upload that was waiting to be downloaded automatically does not come back by itself.
 
 Cancel shows **Cancelled**, not a failed download. Quality-restart cancels stay silent.
 
@@ -150,7 +158,7 @@ Cancel shows **Cancelled**, not a failed download. Quality-restart cancels stay 
 On the Download page:
 
 - **Pause** — stops active work and prevents new jobs from starting until you resume
-- **Resume** — continues the FIFO queue
+- **Resume** — continues the queue
 
 Pause-all stops claiming new yt-dlp downloads; an encode that already started keeps running. Nothing new starts until you resume. The pause flag is stored as `download_queue_paused` in app settings, so it **survives a container restart**.
 
@@ -183,13 +191,17 @@ If the disk runs out **while** a download writes (`No space left on device`), th
 
 Completed library downloads land in the [Library](library.md), organized by channel/year on disk ([storage layout](../ops/storage-layout.md)). Device jobs show **Watch** once saved offline, and a **Save file** action to also save the raw file to the device.
 
-Playlist URLs are library-only (device destination is hidden). When Horde detects a playlist you choose one of three actions:
+Playlist and channel URLs are library-only (device destination is hidden). For a **playlist** you choose one of three actions:
 
 | Action | What it does |
 |--------|----------------|
-| **Import playlist** (default) | One-time download of the videos, saved as a playlist in Horde |
+| **Download as playlist** (default) | One-time download, with the videos kept together as a playlist in Horde |
 | **Subscribe** | Sync with the YouTube playlist and download new videos as they appear |
 | **Download videos** | Download like regular videos, without organizing into a playlist |
+
+A **channel** is a list of its videos to pick from; they download like any other video. **Subscribe and download new uploads** also [subscribes](channels.md#subscriptions) you to it and downloads what it uploads from now on, at the chosen resolution (it needs the **Manage subscriptions** permission). To have only the new ones, deselect all, or press **Subscribe** while the list is still being read.
+
+**Max resolution for all videos** applies to the whole playlist or channel. In the queue, **Up next** changes it for everything that waits (a member: for their own downloads), and each row for one video.
 
 ## Sending links to Horde { #sending-links }
 
@@ -203,15 +215,19 @@ Instead of copying a link and pasting it on the Download page, send it from wher
 
 With an [imported YouTube history](youtube-history.md), a folded **Watched often on YouTube** list sits under the download form: videos you watched at least twice on YouTube that are not in the library, most-watched first, each with a **Download** button (1080p). It is hidden when there are none.
 
-## Playlist import
+## Playlist and channel import { #playlist-import }
 
-Paste a **playlist** URL on the Download page:
+Paste a **playlist** or **channel** URL on the Download page:
 
 1. Horde loads playlist entries.
-2. Choose **Import playlist**, **Subscribe**, or **Download videos**.
-3. For import / download-videos, select which items (all or a subset). Subscribe uses the full remote list.
+2. Choose **Download as playlist**, **Subscribe**, or **Download videos**.
+3. For the two downloads, select which items (all or a subset). Subscribing to a playlist uses the full remote list.
 4. Optionally set a **playlist name** (import and subscribe).
 5. Choose a quality preset and run the action.
+
+Every video becomes its own download, so one that fails (age-restricted, say) or is cancelled does not stop the others. Above 100 videos Horde asks before it queues them.
+
+A channel link (`youtube.com/@name`) lists the videos of its Videos and Live tabs; a link to one tab (`/@name/videos`) lists that tab only. Shorts are left out. `/@name/live` is not the channel but the video it is broadcasting now, and downloads as one video. Listing a channel with thousands of videos can take a few minutes; the page waits for it, and the queued videos have their titles from that list.
 
 Import and subscribe skip YouTube ids already in the library (attach only). Manage lists later under [Playlists](playlists.md). You can also subscribe from `/playlists` with a URL field.
 

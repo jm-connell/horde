@@ -15,6 +15,10 @@ on:
       retention-days:
         type: number
         default: 3
+      mac:
+        description: Build the Mac app too (a test release leaves it out).
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -60,19 +64,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: windows
-            os: windows-2025
-            target: win32-x64
-            app: release/win-unpacked/Horde.exe
-          - name: mac
-            os: macos-15
-            target: darwin-arm64
-            app: release/mac-arm64/Horde.app/Contents/MacOS/Horde
-          - name: linux
-            os: ubuntu-24.04
-            target: linux-x64
-            app: release/linux-unpacked/horde
+        # Written as JSON because a matrix has no other way to leave one out.
+        include: >-
+          ${{ fromJSON(format('[{0}{1}{2}]',
+          '{"name":"windows","os":"windows-2025","target":"win32-x64","app":"release/win-unpacked/Horde.exe"},',
+          inputs.mac && '{"name":"mac","os":"macos-15","target":"darwin-arm64","app":"release/mac-arm64/Horde.app/Contents/MacOS/Horde"},' || '',
+          '{"name":"linux","os":"ubuntu-24.04","target":"linux-x64","app":"release/linux-unpacked/horde"}')) }}
     defaults:
       run:
         shell: bash

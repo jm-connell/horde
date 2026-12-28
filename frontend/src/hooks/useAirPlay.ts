@@ -9,7 +9,9 @@ export function useAirPlay(
   videoRef: RefObject<HTMLVideoElement | null>,
   src: string,
   /** Same media with a signed token, for the receiver (it sends no cookie). */
-  signedSrc?: () => Promise<string | null>
+  signedSrc?: () => Promise<string | null>,
+  /** Takes the subtitle <track>s out before another address loads. */
+  dropTracks?: () => void
 ) {
   const [available, setAvailable] = useState(false);
   const [casting, setCasting] = useState(false);
@@ -64,6 +66,7 @@ export function useAirPlay(
         if (url) {
           const at = video.currentTime;
           const wasPlaying = !video.paused;
+          dropTracks?.();
           video.src = url;
           video.currentTime = at;
           if (wasPlaying) void video.play().catch(() => undefined);
@@ -73,7 +76,7 @@ export function useAirPlay(
       }
     }
     video.webkitShowPlaybackTargetPicker?.();
-  }, [videoRef, signedSrc]);
+  }, [videoRef, signedSrc, dropTracks]);
 
   return { available, casting, showPicker };
 }

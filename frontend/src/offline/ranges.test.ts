@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { chunkSlices, contentRangeTotal, parseRange } from "./ranges";
+import {
+  RANGE_MAX,
+  chunkSlices,
+  contentRangeTotal,
+  parseRange,
+} from "./ranges";
 
 describe("parseRange", () => {
   it("returns null without a header", () => {
@@ -16,6 +21,22 @@ describe("parseRange", () => {
     expect(parseRange("bytes=990-", 1000, 64)).toEqual({
       start: 990,
       end: 999,
+    });
+  });
+
+  it("caps explicit ranges too, as Safari asks for the whole file by its size", () => {
+    const size = 698_969_215;
+    expect(parseRange(`bytes=0-${size - 1}`, size)).toEqual({
+      start: 0,
+      end: RANGE_MAX - 1,
+    });
+    expect(parseRange(`bytes=${size - 100}-${size - 1}`, size)).toEqual({
+      start: size - 100,
+      end: size - 1,
+    });
+    expect(parseRange(`bytes=-${size}`, size)).toEqual({
+      start: 0,
+      end: RANGE_MAX - 1,
     });
   });
 

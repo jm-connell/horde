@@ -205,8 +205,8 @@ at `max-w-2xl`, the library grid and watch page use the full width. The library
 is a responsive card grid with an optional channel sidebar (one column on phones, then as many columns as fit the grid's own width at 200px or more each, at most five, four beside the open sidebar, both moved by the Card size setting: `.video-grid`, so docking the chat drops a column and never squeezes the cards); the watch page puts
 the player first with metadata and a related-videos sidebar beside it on wide
 screens and below it on narrow ones. Sidebar rows are all one height, set by
-their 160px 16:9 thumbnail: two lines of title, the channel, then duration
-and marks (Live now, Downloaded) on one line. Spacing is a 4px rhythm, mostly 8px
+their 160px 16:9 thumbnail (the duration is its badge): two lines of title, the
+channel, then date · views and marks (Live now, Downloaded) on one line. Spacing is a 4px rhythm, mostly 8px
 (`gap-2`) inside components and 12–16px between them; panels pad 16–20px.
 
 Theater mode widens the player to the viewport. With **Ambient light** on
@@ -223,10 +223,12 @@ reduced motion); paused, the last light stays. Never on phones, on a light
 page (`--ink-950` that dark text reads better on), under reduced
 transparency, in picture-in-picture or in a hidden tab. Under it, "More like this"
 is one grid of four cards to a row: the comments take the first three columns,
-so the cards fill the fourth for as far down as the comments reach (the last
-may reach half its height past them), then all four under them, every card the
-same size. The description, chapters and comments boxes all scroll
-with the overlay accent thumb, never a native scrollbar. The mini player docks bottom
+so the cards fill the fourth for as far down as the comments reach, then all
+four under them, every card the same size. The comments' scrolling box grows or
+shrinks by up to half a card so the column ends level with the last card beside
+it (a short list that cannot grow is not padded: that card may reach past it).
+The description, chapters and comments boxes all scroll with the overlay accent
+thumb, never a native scrollbar. The mini player docks bottom
 right and the play queue docks beside it. A quiet footer (centred
 `text-muted` links: Docs, Report a bug or idea, Source on GitHub, then the
 version, "Horde v1.5.1", linked to its release notes) closes every
@@ -351,7 +353,7 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   "In your library"). The lines run from just under the title to the bottom of
   the card, and anything that cannot be filled is spread evenly between them,
   so there is never a gap under the title or at the bottom. The action (a small
-  accent download icon, a success check when downloaded, Live, Upcoming)
+  accent download icon, a success check when downloaded, Upcoming)
   always sits at the bottom right, never on a line of its own. "+ Queue"
   appears on hover or focus and confirms with a check and "Queued". A
   Recommended card's ⋯ menu sits top-left, clear of it, and also has **Add to
@@ -360,12 +362,19 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   finger can hit with an `::after` inset (44px on coarse pointers where
   there is room). Cards rise in on mount
   with a short stagger.
+  A card for a broadcast that is live says so once, with the red LIVE badge on
+  its thumbnail: no ring, no second label. Its viewers stay beside the channel
+  name in every row ("PGL · 55 watching"), and move to the thumbnail's bottom
+  left only when the name leaves them no room. A related video's card has no
+  badge, so there "Live now" marks it. The play mark over a hovered thumbnail
+  turns accent under the mouse, like "+ Queue". A button laid over a card from
+  outside it (⋯, a ✕) shares a `group ui-card-hover-area` box with the card, so
+  the card keeps its hover under it.
 - **Recommendation source marks.** Off by default (Settings → Library →
   **Color-code Recommended**, `showRecommendedSources`). When on, in Recommended, a
   1px accent outline over each card says where it comes from: solid `accent`
   (downloaded), `accent/35` (not downloaded, from a channel the user follows or
-  has indexed), none (a channel new to them); a live card keeps its red ring
-  instead. Square on phones' edge-to-edge
+  has indexed), none (a channel new to them). Square on phones' edge-to-edge
   cards. A legend of keys drawn as tiny cards in the same outlines (the
   plain card's key takes the card's `ink-700` hairline) sits beside the home tabs
   from `md` and at the top of the Algorithm panel on phones. Only the
@@ -471,6 +480,19 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   the column under the player, above the AI panel and description.
 - **Rows and lists.** 4–8px padding, `hover:bg-ink-800`, drag handle on the left
   when reorderable, quiet remove button on the right.
+- **Up next.** More than 10 waiting downloads fold into one `ui-panel` line
+  (chevron, "Up next", the muted count, a small **Cancel all** at the right)
+  under the running cards. Open, it has a line to change every resolution and a
+  `max-h-96` scrolling list of 52px rows. What moves a row is at its left: a
+  drag handle (not on touch screens) and a quiet arrow-to-top (Download next).
+  Then its muted `tabular-nums` place (on phones a badge on the thumbnail, for
+  want of room), a 72px thumbnail, and the title over its age, views, length and resolution (a
+  quiet menu). Alone at the right, so it is not hit by mistake, a quiet ×
+  (cancel). Three or more videos in a row from one channel stand under a sticky
+  heading with its name instead of repeating it. A detail that is still looked
+  up is a 6px `ink-700` line with the progress bar's moving light. A pressed row
+  moves up beside the running cards as a full card, with "Back to Up next" under
+  it. A waiting card has the arrow left of its title.
 - **Server log.** A full-width page (`max-w-6xl`): level chips (Everything,
   Info, Warnings, Errors), a filter box and a removable "Request …" chip,
   then one `ui-panel` list of `font-mono` `text-xs` rows divided by `ink-800`
@@ -485,7 +507,9 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   their keys from `useListboxKeys`: arrows that stop at the ends, Home/End and
   type-to-select in plain lists, the highlighted option scrolled into view.
 - **Menus and dialogs.** `ui-menu` / `MenuFlyout` drop from their trigger in
-  150ms; dialogs centre. Both trap focus and close on Escape.
+  150ms; dialogs centre. Both trap focus and close on Escape. An open menu
+  follows its trigger when the page moves, and changes sides only once it no
+  longer fits on the one it is on.
 - **Ask in the top bar.** Left of the search box: a square outlined
   `ink-900` icon button the search box's height (34px) with a chat bubble,
   named and titled "Ask" (accent border and icon while the panel is open). The
@@ -605,7 +629,7 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   `horde-search-sheen` keyframe (transform only, 1.8s), so the bar reads as
   live even when its fill stands still: white over the fill, or accent along
   the empty track while there is no percentage yet. Under reduced motion it is
-  not shown.
+  not shown. `DownloadBar` draws it on the Download and Offline pages.
 
 ### Motion
 One curve, `ease-fluid` (`cubic-bezier(0.22, 1, 0.36, 1)`, a strong ease-out),

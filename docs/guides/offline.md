@@ -68,7 +68,8 @@ segments are saved with the video. Scrub-preview sprites are not.
 
 Manage everything on the **Offline** page (`/offline`, shown in the nav once
 you have downloads; on phones also the download icon in the header): progress,
-pause / resume, retry, remove, and how much storage is used.
+pause / resume, retry, remove, and how much storage is used, in all and by
+each saved video.
 
 The old behaviour — saving the raw file to the device's Downloads folder — is
 still available as **•••** → **Save file to device**, **Save files** in
@@ -252,6 +253,35 @@ Tailscale can give it a real certificate on your private tailnet:
    features, so remove it and re-add it from the https URL.
 
 This stays private to your tailnet: nothing is exposed to the internet.
+
+#### Videos start slowly away from home { #slow-starts }
+
+`tailscale serve` speaks HTTP/2, which puts everything on one connection. An
+iPhone asks for a video several times before it plays from the middle and drops
+the earlier answers, but what was already sent still has to arrive first. On a
+slow line that adds many seconds to every start and every seek. Let Tailscale
+do only the encryption, and each request gets a connection that ends with it.
+First see which port and address Horde has now, with `tailscale serve status`: the
+commands below are for port 443 and `localhost:8686`, so put yours in their place.
+
+```bash
+tailscale serve --https=443 off
+```
+
+```bash
+tailscale serve --bg --tls-terminated-tcp=443 tcp://localhost:8686
+```
+
+The address and the certificate stay the same, so an installed app keeps its
+offline videos. To check it, this must print `1.1`:
+
+```bash
+curl -s -o /dev/null -w '%{http_version}\n' https://<machine-name>.<tailnet-name>.ts.net/
+```
+
+Tailscale then no longer tells Horde who is asking (`X-Forwarded-For`,
+`X-Forwarded-Proto`, `Tailscale-User-Login`). Keep the first form if you set
+`HORDE_TRUST_PROXY` or sign in by a header.
 
 !!! tip "TrueNAS Tailscale app"
     If Tailscale runs as a TrueNAS app (in a container), run `tailscale serve`

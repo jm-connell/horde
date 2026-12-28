@@ -15,7 +15,7 @@ Horde uses [Semantic Versioning](https://semver.org/). A release is a git tag
    git push origin vX.Y.Z
    ```
 
-   Pre-releases use a suffix (`v1.3.0-rc.1`): they get a GitHub pre-release and are never tagged `latest`.
+   Pre-releases use a suffix (`v1.3.0-rc.1`): they get a GitHub pre-release and are never tagged `latest`. They have no Mac app and do not wait for the Mac's jobs, because GitHub can be out of Macs for hours; a stable release needs both.
 4. The **Release** workflow then runs four jobs in order (`preflight → desktop → image → publish`):
    - **Preflight** checks that the tag points at a commit on `main`, that the `CI`, `Image`, `Desktop` and `Security` workflows are green on that commit, and that the tag's `CHANGELOG.md` section exists (a stable tag without a `## [X.Y.Z]` section stops here, before any build).
    - **Desktop** builds and starts the Windows, macOS and Linux installers through [`desktop-build.yml`](#desktop-builds), with the tag as the version.

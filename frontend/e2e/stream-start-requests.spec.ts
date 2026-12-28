@@ -112,3 +112,20 @@ for (const media of ["plays", "fails"] as const) {
       .toEqual(["comments/youtube/", "downloads/preview?", "preview/related?"]);
   });
 }
+
+test("the player's code loads while the stream's details are looked up", async ({
+  page,
+}) => {
+  await holdStream(page, "plays");
+  let answer!: () => void;
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  // The lookup is the long wait of a start: it never ends here.
+  await page.route(/\/api\/preview\/meta\?/, async (route) => {
+    await asked;
+    await route.abort();
+  });
+  const code = page.waitForRequest(/shaka-player\.dash-[^/]*\.js$/);
+  await page.goto(WATCH);
+  await code;
+  answer();
+});

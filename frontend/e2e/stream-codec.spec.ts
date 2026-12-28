@@ -185,3 +185,47 @@ test("a device without hardware VP9 plays H.264 on Auto, lists 4K, and loads the
   ).toBeVisible();
   await expect.poll(() => asked.mp4).toBeGreaterThan(requestsBefore);
 });
+
+test("a quality YouTube refuses is left out, not a reason to play at 360p", async ({
+  page,
+}) => {
+  await stubDecoding(page, true);
+  const asked = await serveStream(page);
+  // The file of the quality the player starts with is refused. Asked for the
+  // manifest again, the server has found that out and lists what works.
+  let manifests = 0;
+  await page.route(/\/api\/preview\/manifest\?/, (route) => {
+    manifests += 1;
+    return route.fulfill({
+      contentType: "application/dash+xml",
+      body: manifests === 1 ? MPD.replace("clip.webm", "refused.webm") : MPD,
+    });
+  });
+  await page.route(/\/refused\.webm$/, (route) =>
+    route.fulfill({ status: 403 })
+  );
+  const compat: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/preview/stream?")) compat.push(r.url());
+  });
+  // Where the picture first moves (later, it would pass 2 s from 0 as well).
+  await page.addInitScript(() => {
+    const w = window as unknown as { __began?: number };
+    document.addEventListener(
+      "playing",
+      (e) => (w.__began ??= (e.target as HTMLVideoElement).currentTime),
+      true
+    );
+  });
+  await page.goto(`/watch?url=${encodeURIComponent(STREAM_URL)}&t=2`);
+  await expect(page.getByRole("button", { name: "Auto · 4K" })).toBeVisible();
+  expect(manifests).toBe(2);
+  // It still begins where it was asked to.
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { __began?: number }).__began)
+    )
+    .toBeGreaterThanOrEqual(2);
+  expect(asked.webm).toBeGreaterThan(0);
+  expect(compat).toEqual([]);
+});

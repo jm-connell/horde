@@ -1,11 +1,14 @@
-"""Related lists keep a few places for the viewer's other interests.
+"""Related lists keep places for the viewer's other interests.
 
 Vectors are tiny and hand made (``test_discovery._vec``): Counter-Strike is the
-x axis, cooking the third axis, so the two topics do not overlap at all.
+x axis, cooking the third axis, so the two topics do not overlap at all. Here
+the topic and the video's channel are one and the same; ``test_related_mix``
+has the lists where they are not.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -16,6 +19,7 @@ from app.services.discovery import other_interests, tuning
 from app.services.discovery.candidates import Candidate
 from app.services.discovery.feed import ranked_feed, today_seed
 from app.services.discovery.picks import FeedItem, Reason
+from app.services.discovery.related_mix import RelatedMix
 from tests.test_discovery import (
     _catalog,
     _discovered,
@@ -163,22 +167,64 @@ def _item(channel: str, topic: int | None) -> FeedItem:
 
 
 def test_interests_take_turns_and_nearby_ones_lead():
-    # Feed order: three cooking picks, then two of another shooter (nearby to
-    # the playing video), then a channel the feed has no interest for.
-    items = [
-        _item("Cook A", 1),
-        _item("Cook B", 1),
-        _item("Cook C", 1),
-        _item("Shooter A", 2),
-        _item("Shooter B", 2),
-        _item("Loner", None),
+    # Feed order: cooking picks, then another shooter's, of which the second is
+    # near the playing video.
+    items = [_item(f"Cook {n}", 1) for n in range(8)]
+    items += [_item(f"Shooter {n}", 2) for n in range(8)]
+    nearby = [item.candidate.channel == "Shooter 1" for item in items]
+    order = [c.channel for c in other_interests._order(items, nearby, 1, {})]
+    turns = [channel.split()[0] for channel in order]
+    assert order[0] == "Shooter 1"
+    # One each a round, the one that is first in the feed first.
+    assert sorted(turns[:2]) == ["Cook", "Shooter"]
+    assert turns[2:12] == ["Cook", "Shooter"] * 5
+    assert sorted(order) == sorted(i.candidate.channel for i in items)
+
+
+def test_an_interest_with_one_pick_has_no_turn_under_every_video():
+    """A channel with one new upload: it would be in every list, and a video of
+    an interest with many in hardly any."""
+    items = [_item(f"Loner {n}", None) for n in range(12)]
+    items += [_item(f"Cook {n}", 1) for n in range(30)]
+    nearby = [False] * len(items)
+    lists = [
+        [c.channel for c in other_interests._order(items, nearby, seed, {})]
+        for seed in range(300)
     ]
-    nearby = [False, False, False, True, False, False]
-    order = [c.channel for c in other_interests._order(items, nearby)]
-    assert order == ["Shooter A", "Cook A", "Loner", "Cook B", "Shooter B", "Cook C"]
+    first = Counter(channel for channels in lists for channel in channels[:6])
+    # Six places are two rounds: under about a third of the videos, and cooking
+    # under nearly all.
+    assert all(70 <= first[f"Loner {n}"] <= 140 for n in range(12)), first
+    cooking = [any(c.startswith("Cook") for c in channels[:6]) for channels in lists]
+    assert sum(cooking) >= 290
+    # It only waits: everything is in every list.
+    assert all(len(channels) == len(set(channels)) == 42 for channels in lists)
 
 
-def test_a_stream_lists_mostly_its_topic_and_some_other_interests(
+def test_a_nearby_pick_does_not_wait():
+    items = [_item("Loner", None)] + [_item(f"Cook {n}", 1) for n in range(12)]
+    nearby = [n == 0 for n in range(13)]
+    for seed in range(20):
+        assert other_interests._order(items, nearby, seed, {})[0].channel == "Loner"
+
+
+def test_an_interests_best_picks_change_places_from_video_to_video():
+    items = [_item(f"Cook {n:02d}", 1) for n in range(20)]
+    # The 13th pick is the only one near the playing video.
+    nearby = [n == 12 for n in range(20)]
+
+    def order(seed: int) -> list[str]:
+        return [c.channel for c in other_interests._order(items, nearby, seed, {})]
+
+    lists = [order(seed) for seed in range(60)]
+    assert {channels[0] for channels in lists} == {"Cook 12"}
+    # Each of the best six is first under some video, and nothing worse is.
+    assert {channels[1] for channels in lists} == {f"Cook {n:02d}" for n in range(6)}
+    assert all(sorted(channels) == sorted(lists[0]) for channels in lists)
+    assert order(7) == lists[7]
+
+
+def test_a_stream_leads_with_its_topic_and_leaves_it_further_down(
     client, session, admin_user, two_interests, ai_on, monkeypatch
 ):
     monkeypatch.setattr(
@@ -215,13 +261,15 @@ def test_a_stream_lists_mostly_its_topic_and_some_other_interests(
     channels = [i["channel"] for i in res.json()["items"]]
     assert len(channels) == 24
     # The lead is the stream's topic; the viewer's other interest comes in
-    # after it, more often further down the list, and never twice in a row.
+    # after it, more often further down the list.
     lead = other_interests.LEAD
     assert channels[:lead] == ["CS"] * lead
     pattern = "".join("O" if c == "Cook" else "." for c in channels)
-    assert 4 <= pattern.count("O") <= 8, pattern
+    # All ten of cooking's uploads, and still a good part of the list for the
+    # channel the viewer watches most.
+    assert pattern.count("O") >= 10 and pattern.count(".") >= 10, pattern
+    assert len({i["id"] for i in res.json()["items"]}) == 24
     assert pattern[12:].count("O") > pattern[:12].count("O"), pattern
-    assert "OO" not in pattern
     assert STREAM_ID not in [i["id"] for i in res.json()["items"]]
 
 
@@ -260,17 +308,21 @@ def test_related_lists_stay_on_topic_without_a_watch_history(
     assert [v["channel"] for v in res.json()] == ["CS"] * 24
 
 
-def _others(session, user, **kwargs) -> other_interests.Others:
-    viewer = other_interests.Viewer(user.id, current().discovery)
-    return other_interests.other_interest_picks(session, viewer, **kwargs)
-
-
-def _picks(session, user, **kwargs) -> list[str]:
-    return [c.channel for c in _others(session, user, **kwargs).picks]
+def _picks(session, user, *, vector, channel, library_only=False) -> list[str]:
+    """The channels of the picks about something else, in order."""
+    mix = RelatedMix(
+        session,
+        other_interests.Viewer(user.id, current().discovery),
+        key="playing0001",
+        channel=channel,
+        channel_url=None,
+        vectors=[vector] if vector is not None else [],
+    )
+    return [c.channel for c in mix.others(library_only=library_only)]
 
 
 def test_another_interest_is_told_by_closeness_not_by_channel(
-    session, admin_user, two_interests, ai_on
+    session, admin_user, two_interests, ai_on, plain_vectors
 ):
     # New uploads of the playing video's channel, another channel on its topic,
     # one on another topic, and a found video that has no vector yet (it could
@@ -305,14 +357,13 @@ def test_another_interest_is_told_by_closeness_not_by_channel(
 
     picks = _picks(session, admin_user, vector=_vec(0.0), channel="CS")
     assert set(picks) == {"Cook"}
-    # A vector that cannot be compared gives no picks rather than wrong ones.
-    assert _picks(session, admin_user, vector=[0.0] * 4, channel="CS") == []
-    assert _picks(session, admin_user, vector=[float("nan")] * 4, channel="CS") == []
 
-    # Without embeddings the playing video's channel is all there is to go by.
-    by_channel = _picks(session, admin_user, vector=None, channel="CS")
-    assert {"Rival", "Cook", "Mystery"} <= set(by_channel)
-    assert "CS" not in by_channel
+    # Without embeddings the playing video's channel is all there is to go by,
+    # and a vector that cannot be compared is as good as none.
+    for nothing in (None, [0.0] * 4, [float("nan")] * 4):
+        by_channel = _picks(session, admin_user, vector=nothing, channel="CS")
+        assert {"Rival", "Cook", "Mystery"} <= set(by_channel)
+        assert "CS" not in by_channel
     library_only = _picks(
         session, admin_user, vector=None, channel="CS", library_only=True
     )
@@ -378,8 +429,9 @@ def test_disallowed_related_videos_are_dropped_before_the_mix(
     channels = [v.channel for v in rows]
     assert "Banned" not in channels
     assert channels[: other_interests.LEAD] == ["CS"] * other_interests.LEAD
-    pattern = "".join("O" if c == "Cook" else "." for c in channels)
-    assert "OO" not in pattern and "O" in pattern, pattern
+    # The clip channel has no other video: the rest is split between the two.
+    assert len(channels) == 24
+    assert min(channels.count("CS"), channels.count("Cook")) >= 8, channels
 
 
 def test_pages_agree_when_a_pick_is_already_in_the_list(
@@ -412,18 +464,20 @@ def test_pages_agree_when_a_pick_is_already_in_the_list(
     assert ids(8, 0) + ids(8, 8) + ids(8, 16) == whole
 
 
-def test_a_crowded_topic_gives_other_interests_more_places(
-    session, add_video, admin_user, two_interests, ai_on
+def test_a_library_too_small_to_measure_lists_the_nearest_first(
+    client, session, add_video, admin_user, two_interests, ai_on
 ):
-    _cook_library(session, add_video)
-    # The five Counter-Strike watches and the playing video: a thin topic,
-    # which runs out by itself, so nothing is mixed in.
-    thin = _others(session, admin_user, vector=_vec(0.0), channel="CS")
-    assert thin.share == 0
-    _cs_library(session, add_video, count=60)
-    crowded = _others(session, admin_user, vector=_vec(0.0), channel="CS")
-    assert crowded.share == pytest.approx(tuning.DEFAULTS.related_other_share)
-    assert {c.channel for c in crowded.picks} == {"Cook"}
+    """With a handful of vectors nothing tells what they all share, so no video
+    can be called something else (``closeness.reference``)."""
+    source = add_video(title="CS 0", channel="CS", yt_id="cslibrary00")
+    _embed(session, source, _vec(0.0))
+    rival = add_video(title="Rival", channel="Rival", yt_id="rivallibr00")
+    _embed(session, rival, _vec(0.01))
+    _cook_library(session, add_video, count=3)
+    assert _picks(session, admin_user, vector=_vec(0.0), channel="CS") == []
+    res = client.get(f"/api/videos/{source.id}/related", params={"limit": 8})
+    channels = [v["channel"] for v in res.json()]
+    assert channels.index("Rival") < channels.index("Cook")
 
 
 def test_the_viewers_algorithm_sets_how_far_a_list_leaves_the_topic(
@@ -445,7 +499,7 @@ def test_the_viewers_algorithm_sets_how_far_a_list_leaves_the_topic(
 
 
 def test_a_nearby_interest_comes_before_an_unrelated_one(
-    session, add_video, set_watch, admin_user, two_interests, ai_on
+    session, add_video, set_watch, admin_user, two_interests, ai_on, plain_vectors
 ):
     _cs_library(session, add_video)
     # The viewer also watches another shooter: not Counter-Strike, but far
@@ -456,13 +510,13 @@ def test_a_nearby_interest_comes_before_an_unrelated_one(
             add_video,
             set_watch,
             admin_user,
-            _vec(1.2),
+            _vec(1.46),
             channel="Shooter",
             title=f"Shooter watched {n}",
             yt_id=f"shootwatc{n:02d}",
             days_ago=3,
         )
-    for name, vec in (("Cook", _cook(0.0)), ("Shooter", _vec(1.2))):
+    for name, vec in (("Cook", _cook(0.0)), ("Shooter", _vec(1.46))):
         _catalog(
             session,
             name,

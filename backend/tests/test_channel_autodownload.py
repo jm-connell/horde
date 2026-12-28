@@ -368,21 +368,11 @@ def test_autodownload_api_rejects_non_youtube(client):
     assert bad.status_code == 400
 
 
-def test_create_download_rejects_shorts_url(client):
-    resp = client.post(
-        "/api/downloads",
-        json={"url": "https://www.youtube.com/shorts/shorturl111"},
-    )
-    assert resp.status_code == 400
-    assert "Shorts" in resp.json()["detail"]
-
-
-def test_create_download_drops_short_watch_url_after_metadata(
-    client, monkeypatch, init_db
-):
+@pytest.mark.parametrize("path", ["shorts/talkshort01", "watch?v=talkshort01"])
+def test_create_download_accepts_a_short(client, monkeypatch, init_db, path):
+    """Someone who asks for one video gets it, whatever its length."""
     from sqlmodel import Session
 
-    from app.models import DownloadJob
     from app.services import job_metadata
 
     monkeypatch.setattr(
@@ -390,22 +380,38 @@ def test_create_download_drops_short_watch_url_after_metadata(
         "extract_preview",
         lambda url, *, priority=2: {
             "id": "talkshort01",
-            "title": "Quick tip",
+            "title": "Quick tip #shorts",
             "duration": 22,
             "url": url,
-            "published_at": "2024-01-01",
+            "published_at": "2024-01-01T00:00:00+00:00",
             "is_playlist": False,
         },
     )
     resp = client.post(
-        "/api/downloads",
-        json={"url": "https://www.youtube.com/watch?v=talkshort01"},
+        "/api/downloads", json={"url": f"https://www.youtube.com/{path}"}
     )
     assert resp.status_code == 200
     job_id = resp.json()["id"]
     job_metadata._fill_job(job_id)
     with Session(init_db["engine"]) as session:
-        assert session.get(DownloadJob, job_id) is None
+        job = session.get(DownloadJob, job_id)
+        assert job is not None
+        assert (job.status, job.title) == (JobStatus.queued, "Quick tip #shorts")
+
+
+def test_bulk_download_accepts_shorts(client):
+    resp = client.post(
+        "/api/downloads/bulk",
+        json={
+            "urls": [
+                "https://www.youtube.com/shorts/talkshort01",
+                "https://www.youtube.com/watch?v=longvideo01",
+            ]
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json()["skips"] == []
+    assert len(resp.json()["jobs"]) == 2
 
 
 # --- New uploads are found and queued -------------------------------------------

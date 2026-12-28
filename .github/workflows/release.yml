@@ -6,6 +6,9 @@ name: Release
 #
 #   preflight -> desktop -> image -> publish
 #
+# A test release (a tag with a suffix, v1.2.3-rc.1) has no Mac app and does not
+# wait for the Mac checks: GitHub often has no Mac to run them on for hours.
+#
 # The release is created as a draft, every desktop file is uploaded and checked,
 # and only then is it published: the updater and the download links never see a
 # release with a file missing. See docs/development/release-process.md.
@@ -35,6 +38,7 @@ jobs:
     timeout-minutes: 50
     outputs:
       version: ${{ steps.version.outputs.version }}
+      mac: ${{ steps.version.outputs.mac }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +59,9 @@ jobs:
             python3 scripts/release_notes.py "${GITHUB_REF_NAME}" "${GITHUB_REPOSITORY}"
             printf '\n**Image:** `%s:%s`\n' "${IMAGE}" "${GITHUB_REF_NAME#v}"
             files="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
-            printf '\n**Desktop app (beta):** [Windows](%s/Horde-windows-x64-setup.exe), [macOS (Apple silicon)](%s/Horde-mac-arm64.dmg), [Linux](%s/Horde-linux-x64.AppImage). [How to install](https://jm-connell.github.io/horde/getting-started/install-desktop/). The other files below are for the app'"'"'s own updates and for checking a download.\n' "${files}" "${files}" "${files}"
+            mac=", [macOS (Apple silicon)](${files}/Horde-mac-arm64.dmg)"
+            if [[ "${GITHUB_REF_NAME}" == *-* ]]; then mac=""; fi
+            printf '\n**Desktop app (beta):** [Windows](%s/Horde-windows-x64-setup.exe)%s, [Linux](%s/Horde-linux-x64.AppImage). [How to install](https://jm-connell.github.io/horde/getting-started/install-desktop/). The other files below are for the app'"'"'s own updates and for checking a download.\n' "${files}" "${mac}" "${files}"
           } > notes.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -66,7 +72,10 @@ jobs:
 
       - name: Version from the tag
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then mac=false; else mac=true; fi
+          echo "mac=${mac}" >> "$GITHUB_OUTPUT"
 
       - name: CI, Image, Desktop and Security workflows must be green on the tagged commit
         env:
@@ -79,6 +88,18 @@ jobs:
               runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${wf}/runs?head_sha=${GITHUB_SHA}&per_page=50" --jq '.workflow_runs')"
               ok="$(jq '[.[] | select(.conclusion == "success")] | length' <<<"${runs}")"
               pending="$(jq '[.[] | select(.status != "completed")] | length' <<<"${runs}")"
+              # For a test release the Mac's jobs do not count: both other
+              # installers are built, and nothing but a Mac's job is not green.
+              if [ "${ok}" -eq 0 ] && [ "${wf}" = desktop.yml ] && [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+                run="$(jq -r 'max_by(.run_number).id // empty' <<<"${runs}")"
+                if [ -n "${run}" ]; then
+                  ok="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run}/jobs?per_page=100" --jq '
+                    [.jobs[] | select(.name | endswith("(mac)") | not)]
+                    | if all(.[]; .conclusion == "success")
+                      and ([.[] | select(.name | test("smoke test \\((windows|linux)\\)$"))] | length) == 2
+                      then 1 else 0 end')"
+                fi
+              fi
               if [ "${ok}" -gt 0 ]; then
                 echo "${wf}: green on ${GITHUB_SHA}"
                 break
@@ -105,6 +126,7 @@ jobs:
     with:
       version: ${{ needs.preflight.outputs.version }}
       retention-days: 7
+      mac: ${{ needs.preflight.outputs.mac == 'true' }}
 
   image:
     name: Image
@@ -180,11 +202,14 @@ jobs:
       - name: Checksums
         working-directory: assets
         run: |
+          shopt -s nullglob  # A test release has no .dmg and .zip.
           sha256sum Horde-*.exe Horde-*.dmg Horde-*.zip Horde-*.AppImage > SHA256SUMS
           cat SHA256SUMS
 
       - name: Every desktop file is present
-        run: python3 scripts/check_release_assets.py assets
+        env:
+          TARGETS: ${{ needs.preflight.outputs.mac == 'true' && 'windows,mac,linux' || 'windows,linux' }}
+        run: python3 scripts/check_release_assets.py assets --targets "${TARGETS}"
 
       - name: Attest where the installers were built
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

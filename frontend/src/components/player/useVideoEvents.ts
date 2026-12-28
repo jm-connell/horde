@@ -22,8 +22,12 @@ interface Options {
   setDuration: (sec: number) => void;
   setVideoAspect: (aspect: number) => void;
   setMediaError: (message: string | null) => void;
+  /** The file whose metadata is in, or null once the element is emptied. */
+  setLoadedSrc: (src: string | null) => void;
+  dropTracks: () => void;
   setCaptionMode: () => void;
   hideBuffering: () => void;
+  autoplay: (el: HTMLVideoElement) => void;
   scheduleBuffering: () => void;
   enterCompatMode: () => boolean;
   onProgress?: (sec: number) => void;
@@ -56,8 +60,11 @@ export function useVideoEvents({
   setDuration,
   setVideoAspect,
   setMediaError,
+  setLoadedSrc,
+  dropTracks,
   setCaptionMode,
   hideBuffering,
+  autoplay,
   scheduleBuffering,
   enterCompatMode,
   onProgress,
@@ -77,7 +84,9 @@ export function useVideoEvents({
       const prev = prevTimeRef.current;
       prevTimeRef.current = t;
       setCurrent(t);
-      onProgress?.(t);
+      // Emptied for another file, the element reports 0: not a place anyone
+      // watched to.
+      if (e.currentTarget.readyState > 0) onProgress?.(t);
       if (t > prev + 0.02 && !e.currentTarget.paused) {
         hideBuffering();
       }
@@ -99,8 +108,10 @@ export function useVideoEvents({
       hideBuffering();
       onReady?.();
     },
+    onEmptied: () => setLoadedSrc(null),
     onLoadedMetadata: (e: VideoEvent) => {
       const el = e.currentTarget;
+      setLoadedSrc(effectiveSrc);
       setDuration(el.duration);
       if (el.videoWidth > 0 && el.videoHeight > 0) {
         setVideoAspect(el.videoWidth / el.videoHeight);
@@ -110,9 +121,7 @@ export function useVideoEvents({
         el.currentTime = seekTarget;
       }
       pendingSeekRef.current = 0;
-      if (!chromecastCasting && !mediaSuspended) {
-        el.play().catch(() => undefined);
-      }
+      if (!chromecastCasting && !mediaSuspended) autoplay(el);
     },
     onEnded,
     onError: (e: VideoEvent) => {
@@ -139,6 +148,7 @@ export function useVideoEvents({
       const at = Math.max(el.currentTime, prevTimeRef.current);
       if (at > 1 && fileReloadBudget.current.take(at)) {
         pendingSeekRef.current = at;
+        dropTracks();
         el.load();
         return;
       }

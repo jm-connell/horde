@@ -21,6 +21,8 @@ from .services.discovery.tuning import Tuning
 MAX_BULK_ITEMS = 1000
 #: Playlist-sized lists (entries, ordering) can legitimately be much longer.
 MAX_PLAYLIST_ITEMS = 5000
+#: Videos of one YouTube playlist or channel; YouTube lists no more than this.
+MAX_IMPORT_ITEMS = 20_000
 
 
 def _http_url(value: str | None) -> str | None:
@@ -117,6 +119,8 @@ class VideoRead(BaseModel):
     platform: str | None
     #: yt-dlp live_status: ``was_live`` for a past stream (chat replay); None until known.
     live_status: str | None = None
+    #: A YouTube Short: in the library, but not listed on its channel's page.
+    is_short: bool = False
     status: VideoStatus
     metadata_synced_at: datetime | None
     source_title: str | None
@@ -416,6 +420,15 @@ class DownloadJobRead(BaseModel):
     height_px: int | None = None
     video_codec: str = "av1"
     created_at: datetime
+    #: Place in the queue, lowest first. None: the job's id.
+    queue_rank: int | None = None
+    #: Its details were read from YouTube, or could not be. A long queue is looked
+    #: up slowly.
+    looked_up: bool = False
+    view_count: int | None = None
+    duration_sec: int | None = None
+    #: May be approximate (from "3 years ago").
+    posted_at: datetime | None = None
     video_missing: bool = False
     superseded: bool = False
     playlist_id: int | None = None
@@ -450,6 +463,8 @@ class DownloadBulkResult(BaseModel):
     jobs: list[DownloadJobRead]
     skipped: int = 0
     skips: list[DownloadBulkSkip] = []
+    #: All waiting downloads were cancelled meanwhile: the rest was not queued.
+    cancelled: bool = False
 
 
 class DownloadJobUpdate(BaseModel):
@@ -460,6 +475,19 @@ class DownloadJobUpdate(BaseModel):
 
 class DownloadQualityUpdate(BaseModel):
     quality_preset: str
+
+
+class DownloadsCancelled(BaseModel):
+    cancelled: int
+
+
+class DownloadsChanged(BaseModel):
+    changed: int
+
+
+class DownloadMove(BaseModel):
+    #: The waiting job to follow; None puts it first.
+    after_id: int | None
 
 
 class DownloadQueueStatus(BaseModel):
@@ -562,10 +590,7 @@ class NextPartRead(BaseModel):
 
 
 class StreamRelatedPage(BaseModel):
-    """Related videos for a stream: library and not-downloaded ones, marked.
-
-    One page; ``next_cursor`` is always None (kept for the list envelope).
-    """
+    """Related videos for a stream: library and not-downloaded ones, marked."""
 
     items: list[ChannelFeedEntry]
     next_cursor: str | None = None
@@ -947,7 +972,7 @@ class PlaylistImport(BaseModel):
     url: str
     quality_preset: str = "best"
     name: str | None = None
-    entries: list[str] = Field(default=[], max_length=MAX_PLAYLIST_ITEMS)
+    entries: list[str] = Field(default=[], max_length=MAX_IMPORT_ITEMS)
     subscribe: bool = False
     #: Omitted: public for holders of manage_playlists, private for everyone else.
     visibility: PlaylistVisibility | None = None
@@ -961,12 +986,16 @@ class PlaylistPreviewEntry(BaseModel):
     duration: float | None = None
     thumbnail_url: str | None = None
     view_count: int | None = None
+    #: May be approximate (from "3 years ago").
+    published_at: str | None = None
 
 
 class PlaylistPreview(BaseModel):
     title: str | None = None
     channel: str | None = None
     entries: list[PlaylistPreviewEntry] = []
+    #: The list is still being read: ask again for the same URL.
+    reading: bool = False
 
 
 class PlaylistSizeEstimateRequest(BaseModel):

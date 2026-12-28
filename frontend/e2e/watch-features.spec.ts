@@ -277,6 +277,63 @@ test("related videos list under the player and open their watch page", async ({
   ).toBeVisible();
 });
 
+test("after the downloads, related videos go on with ones that are not", async ({
+  page,
+}) => {
+  const id = await videoId(page, "Aurora Drift");
+  const other = await videoId(page, "Harbor Lights");
+  const source = "https://www.youtube.com/watch?v=aurora00001";
+  await patchVideoDetail(page, id, { source_url: source });
+  const related = await (await page.request.get(`/api/videos/${other}`)).json();
+  await page.route(new RegExp(`/api/videos/${id}/related`), (route) =>
+    route.fulfill({
+      json: [
+        { ...related, view_count: 4100, published_at: "2020-01-02T00:00:00Z" },
+      ],
+    })
+  );
+  const entry = (n: number, extra = {}) => ({
+    id: `fresh${n}`,
+    url: `https://www.youtube.com/watch?v=fresh${n}`,
+    title: `Fresh video ${n}`,
+    duration: 75,
+    thumbnail_url: null,
+    channel: "Other Channel",
+    in_library: false,
+    video_id: null,
+    ...extra,
+  });
+  await page.route(/\/api\/preview\/related\?/, (route) => {
+    expect(new URL(route.request().url()).searchParams.get("url")).toBe(source);
+    return route.fulfill({
+      json: {
+        // The download listed already is not listed twice.
+        items: [
+          entry(1, {
+            title: "Harbor Lights",
+            in_library: true,
+            video_id: other,
+          }),
+          entry(2),
+        ],
+        next_cursor: null,
+      },
+    });
+  });
+  await page.goto(`/watch/${id}`);
+  await expect(
+    page.getByRole("heading", { name: "More like this" })
+  ).toBeVisible();
+  const downloaded = page.getByRole("link", { name: /Harbor Lights/ });
+  await downloaded.last().scrollIntoViewIfNeeded();
+  await expect(page.getByText("4.1K views").first()).toBeVisible();
+  await expect(page.getByText(/^\d+y ago$/).first()).toBeVisible();
+  const fresh = page.getByRole("link", { name: /Fresh video 2/ });
+  await expect(fresh).toBeVisible();
+  await expect(downloaded).toHaveCount(1);
+  await expect(fresh).toHaveAttribute("href", /\/watch\?url=.*fresh2/);
+});
+
 test("a related row opens its video from anywhere on the row", async ({
   page,
 }) => {

@@ -161,10 +161,21 @@ export const playlistsApi = {
     });
   },
 
-  previewPlaylist(url: string): Promise<PlaylistPreviewData> {
-    return request<PlaylistPreviewData>(
-      `/api/playlists/preview?url=${encodeURIComponent(url)}`
-    );
+  /**
+   * The videos of a playlist or channel. A long list takes the server minutes,
+   * so it answers `reading` now and then and is asked again, until `stale` says
+   * that nobody waits for it any more.
+   */
+  async previewPlaylist(
+    url: string,
+    stale: () => boolean = () => false
+  ): Promise<PlaylistPreviewData> {
+    const path = `/api/playlists/preview?url=${encodeURIComponent(url)}`;
+    let data = await request<PlaylistPreviewData>(`${path}&refresh=true`);
+    while (data.reading && !stale()) {
+      data = await request<PlaylistPreviewData>(path);
+    }
+    return data;
   },
 
   estimatePlaylistSizes(

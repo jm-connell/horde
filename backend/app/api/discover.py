@@ -182,6 +182,7 @@ def _browse(
             seed,
             tuning.for_user(session, user_id),
             utcnow(),
+            paging=not refresh,
         )
     except Exception:
         session.rollback()

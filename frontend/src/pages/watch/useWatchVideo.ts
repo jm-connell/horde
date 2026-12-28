@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
+import { preloadDashPlayer } from "../../hooks/useShakaDash";
 import { queryKeys } from "../../queries/keys";
 import { WARM_REPEAT_MS } from "../../queries/streamWarmup";
 import { replaceVideoInLists, videoDetailQuery } from "../../queries/videos";
@@ -142,6 +143,9 @@ export function useWatchVideo({
     // mount would hand the player the stream a second time.
     staleTime: WARM_REPEAT_MS,
   });
+  useEffect(() => {
+    if (streamMode) preloadDashPlayer();
+  }, [streamMode]);
   // Leaving marks them stale, so the next visit asks again (resume point).
   useEffect(() => {
     if (!streamMode) return;

@@ -35,9 +35,16 @@ test("streamed videos are in History and can be removed from it", async ({
   ).toBeVisible();
 
   await entry.hover();
-  await entry
-    .getByRole("button", { name: "History options for A streamed documentary" })
-    .click();
+  const options = entry.getByRole("button", {
+    name: "History options for A streamed documentary",
+  });
+  // The two buttons over the thumbnail have a corner each.
+  const menuBox = (await options.boundingBox())!;
+  const queueBox = (await entry
+    .getByRole("button", { name: "+ Queue" })
+    .boundingBox())!;
+  expect(menuBox.x + menuBox.width).toBeLessThan(queueBox.x);
+  await options.click();
   await page.getByRole("menuitem", { name: "Remove from history" }).click();
   const dialog = page.getByRole("dialog", {
     name: "Remove “A streamed documentary” from your history?",
@@ -349,6 +356,13 @@ test("a broadcast watched live stays out of Continue watching", async ({
       .first()
       .click();
     await card(page, id).getByRole("link").first().click();
+    // The page has read the details again and seen that the broadcast is over.
+    // Until then the playback in the mini player simply goes on.
+    await expect
+      .poll(() =>
+        page.evaluate(() => sessionStorage.getItem("horde.streamBeganLive"))
+      )
+      .toBeNull();
     expect((await watchRecordingTo(page, 50)).began_live).toBe(false);
     await page.goto("/");
     await page.getByRole("tab", { name: "Recommended", exact: true }).click();

@@ -23,7 +23,7 @@ Paste a [yt-dlp](https://github.com/yt-dlp/yt-dlp)-supported URL (YouTube is the
 
 ![Download page with URL field, quality, and destination](assets/screenshots/downloads.webp)
 
-- **Quality presets** from **best** (highest AV1 when YouTube offers it) through height caps (2160p down to 480p) and audio-only, with a default you choose once. Horde does **not** download YouTube Shorts.
+- **Quality presets** from **best** (highest AV1 when YouTube offers it) through height caps (2160p down to 480p) and audio-only, with a default you choose once. YouTube Shorts download only when you ask for one.
 - **Change resolution** later (say 1080p to 4K) from a video's **•••** menu; the file is replaced.
 - **Send links from anywhere**: a bookmarklet, and the installed app in Android's share sheet.
 - **Clips**: save a part of a live stream, a past stream or a downloaded YouTube video as its own video.

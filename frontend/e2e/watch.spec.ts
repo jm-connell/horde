@@ -125,7 +125,15 @@ async function pressOpen(page: Page, card: Locator) {
       r.request().method() === "GET"
   );
   await page.mouse.down();
-  await loaded;
+  await (await loaded).finished();
+  // The answer is here; give the page two frames to take it in, or the click
+  // finds no details and opens the video without the morph.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done))
+      )
+  );
   await page.mouse.up();
 }
 
@@ -295,6 +303,42 @@ test("more actions stays inside the window", async ({ page }) => {
   const width = page.viewportSize()!.width;
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+});
+
+test("an open menu stays with its button when the page grows above it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await videoCard(page, "Harbor Lights").first().click();
+  const trigger = page.getByTitle("More actions");
+  await expect(trigger).toBeVisible();
+  // While the page loads the player is small and the menu opens downward.
+  const player = await page.addStyleTag({
+    content: "video { height: 60px !important }",
+  });
+  await trigger.click();
+  const menu = page.getByRole("menu", { name: "Video actions" });
+  await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+  const button = (await trigger.boundingBox())!;
+  expect((await menu.boundingBox())!.y).toBeGreaterThan(button.y);
+
+  // Then the player gets its size and pushes the button to 40px above the
+  // window's bottom edge, with nothing scrolled.
+  const below = page.viewportSize()!.height - (button.y + button.height);
+  await player.evaluate(
+    (style, height) => {
+      style.textContent = `video { height: ${height}px !important }`;
+    },
+    60 + below - 40
+  );
+
+  await expect(async () => {
+    const at = (await menu.boundingBox())!;
+    const above = (await trigger.boundingBox())!.y - (at.y + at.height);
+    expect(at.y).toBeGreaterThanOrEqual(0);
+    expect(above).toBeGreaterThanOrEqual(0);
+    expect(above).toBeLessThan(10);
+  }).toPass({ timeout: 5_000 });
 });
 
 test("a slow response for the previous video does not replace the current one", async ({
@@ -604,8 +648,10 @@ test("on a phone a tap shows or hides the controls and the centre button plays",
   const box = (await video.boundingBox())!;
   const tapPicture = () =>
     page.touchscreen.tap(box.x + box.width / 4, box.y + box.height / 4);
-  // A tap on the picture toggles the controls, not playback.
+  // A tap on the picture toggles the controls, not playback. They stay hidden:
+  // the mouse move browsers send after a tap used to bring them back at once.
   await tapPicture();
+  await page.waitForTimeout(300);
   await expect(bar).toHaveAttribute("data-visible", "false");
   expect(await paused()).toBe(true);
   await tapPicture();

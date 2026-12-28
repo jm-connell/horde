@@ -62,7 +62,7 @@ The gate runs the default summary length (short). `compare --summary-length medi
 
 ### Related videos
 
-The corpus is filed in eight folders, one per subject (cooking, homelab, photo and so on). For each video the first five related videos (`library.related_videos`) are checked: the score is the share that are on the same subject. It is part of the `search` eval, because it depends on the embedding model alone. One folder ("hobbies") mixes subjects, so 100% cannot be reached.
+The corpus is filed in eight folders, one per subject (cooking, homelab, photo and so on). For each video the five nearest related videos are checked (`library.related_videos` without a viewer, before the list is [laid out](../adr/0060-related-lists-are-not-one-channel-deep.md) for one): the score is the share that are on the same subject. It is part of the `search` eval, because it depends on the embedding model alone. One folder ("hobbies") mixes subjects, so 100% cannot be reached.
 
 ### Tags
 

@@ -49,6 +49,13 @@ uvx pip-audit -r backend/requirements.lock --no-deps --disable-pip
 
 CI runs the same audit weekly and on every pull request (`security.yml`).
 
+One advisory is left out of CI's audits, in `security.yml` and `ytdlp-bump.yml`
+(`--ignore-vuln`), so the command above still shows it:
+[CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9), a crash
+when Pillow's `ImageMath` divides by -1. Neither Horde nor a package it installs
+uses `ImageMath`, and no release fixes it yet (13.0.0 is the newest, 13.1.0 is
+due in January 2027). Remove it once the lock has a fixed Pillow.
+
 ## Bumping a base image
 
 Base images are pinned like `python:3.14.8-slim-bookworm@sha256:…`. The tag keeps

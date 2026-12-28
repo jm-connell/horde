@@ -2088,6 +2088,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/cancel-waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Waiting Jobs
+         * @description Empty the queue (an administrator), or take one's own downloads off it.
+         */
+        post: operations["cancel_waiting_jobs_api_downloads_cancel_waiting_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/clips": {
         parameters: {
             query?: never;
@@ -2243,6 +2263,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/waiting-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Waiting Quality
+         * @description One quality for all waiting downloads (a member: their own).
+         */
+        post: operations["change_waiting_quality_api_downloads_waiting_quality_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/{job_id}": {
         parameters: {
             query?: never;
@@ -2315,6 +2355,26 @@ export interface paths {
         get: operations["download_device_file_api_downloads__job_id__file_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/{job_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Job
+         * @description Change when a waiting download gets its turn.
+         */
+        post: operations["move_job_api_downloads__job_id__move_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3164,7 +3224,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Preview Playlist */
+        /**
+         * Preview Playlist
+         * @description The videos of a playlist or channel; ``reading`` while that takes longer.
+         *
+         *     ``refresh`` with the first request for a link asks for a new list.
+         */
         get: operations["preview_playlist_api_playlists_preview_get"];
         put?: never;
         post?: never;
@@ -3535,7 +3600,8 @@ export interface paths {
         };
         /**
          * Preview Related
-         * @description Library and indexed-channel videos related to a stream.
+         * @description Library and indexed-channel videos related to a stream, or to a
+         *     downloaded video (whose page goes on with these after its downloads).
          */
         get: operations["preview_related_api_preview_related_get"];
         put?: never;
@@ -7566,6 +7632,11 @@ export interface components {
         };
         /** DownloadBulkResult */
         DownloadBulkResult: {
+            /**
+             * Cancelled
+             * @default false
+             */
+            cancelled: boolean;
             /** Jobs */
             jobs: components["schemas"]["DownloadJobRead"][];
             /**
@@ -7642,6 +7713,8 @@ export interface components {
             destination: components["schemas"]["DownloadDestination"];
             /** Device File Path */
             device_file_path?: string | null;
+            /** Duration Sec */
+            duration_sec?: number | null;
             /** Error */
             error: string | null;
             /** Error Kind */
@@ -7654,16 +7727,25 @@ export interface components {
             held_reason?: string | null;
             /** Id */
             id: number;
+            /**
+             * Looked Up
+             * @default false
+             */
+            looked_up: boolean;
             /** Notes Pending */
             notes_pending: string | null;
             /** Paused */
             paused: boolean;
             /** Playlist Id */
             playlist_id?: number | null;
+            /** Posted At */
+            posted_at?: string | null;
             /** Progress */
             progress: number;
             /** Quality Preset */
             quality_preset: string;
+            /** Queue Rank */
+            queue_rank?: number | null;
             /** Replace Video Id */
             replace_video_id?: number | null;
             status: components["schemas"]["JobStatus"];
@@ -7693,6 +7775,8 @@ export interface components {
              * @default false
              */
             video_missing: boolean;
+            /** View Count */
+            view_count?: number | null;
         };
         /** DownloadJobUpdate */
         DownloadJobUpdate: {
@@ -7702,6 +7786,11 @@ export interface components {
             notes_pending?: string | null;
             /** Title Override */
             title_override?: string | null;
+        };
+        /** DownloadMove */
+        DownloadMove: {
+            /** After Id */
+            after_id: number | null;
         };
         /** DownloadPreview */
         DownloadPreview: {
@@ -7768,6 +7857,16 @@ export interface components {
             media: "none" | "unrecoverable" | "all";
             /** Passphrase */
             passphrase?: string | null;
+        };
+        /** DownloadsCancelled */
+        DownloadsCancelled: {
+            /** Cancelled */
+            cancelled: number;
+        };
+        /** DownloadsChanged */
+        DownloadsChanged: {
+            /** Changed */
+            changed: number;
         };
         /** DuplicateGroupPage */
         DuplicateGroupPage: {
@@ -9386,6 +9485,11 @@ export interface components {
              * @default []
              */
             entries: components["schemas"]["PlaylistPreviewEntry"][];
+            /**
+             * Reading
+             * @default false
+             */
+            reading: boolean;
             /** Title */
             title?: string | null;
         };
@@ -9397,6 +9501,8 @@ export interface components {
             duration?: number | null;
             /** Id */
             id?: string | null;
+            /** Published At */
+            published_at?: string | null;
             /** Thumbnail Url */
             thumbnail_url?: string | null;
             /** Title */
@@ -10048,6 +10154,11 @@ export interface components {
              * @default false
              */
             is_hdr: boolean;
+            /**
+             * Is Short
+             * @default false
+             */
+            is_short: boolean;
             /** Last Position Sec */
             last_position_sec: number;
             /** Last Watched At */
@@ -10635,8 +10746,6 @@ export interface components {
         /**
          * StreamRelatedPage
          * @description Related videos for a stream: library and not-downloaded ones, marked.
-         *
-         *     One page; ``next_cursor`` is always None (kept for the list envelope).
          */
         StreamRelatedPage: {
             /** Items */
@@ -11724,6 +11833,11 @@ export interface components {
              * @default false
              */
             is_hdr: boolean;
+            /**
+             * Is Short
+             * @default false
+             */
+            is_short: boolean;
             /** Last Position Sec */
             last_position_sec: number;
             /** Last Watched At */
@@ -16780,6 +16894,44 @@ export interface operations {
             };
         };
     };
+    cancel_waiting_jobs_api_downloads_cancel_waiting_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadsCancelled"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     create_clip_api_downloads_clips_post: {
         parameters: {
             query?: never;
@@ -17089,6 +17241,48 @@ export interface operations {
             };
         };
     };
+    change_waiting_quality_api_downloads_waiting_quality_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadQualityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadsChanged"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_job_api_downloads__job_id__get: {
         parameters: {
             query?: never;
@@ -17310,6 +17504,50 @@ export interface operations {
                 content: {
                     "audio/*": string;
                     "video/*": string;
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    move_job_api_downloads__job_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadJobRead"];
                 };
             };
             /** @description Validation error */
@@ -19334,6 +19572,7 @@ export interface operations {
         parameters: {
             query: {
                 url: string;
+                refresh?: boolean;
             };
             header?: never;
             path?: never;
@@ -20280,6 +20519,7 @@ export interface operations {
             query: {
                 url: string;
                 limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

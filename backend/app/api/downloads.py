@@ -16,7 +16,14 @@ from ..auth import (
     require_admin,
     require_permission,
 )
-from ..context import AppContext, get_ctx, get_engine, get_paths, get_session
+from ..context import (
+    AppContext,
+    current,
+    get_ctx,
+    get_engine,
+    get_paths,
+    get_session,
+)
 from ..errors import CodedHTTPException, extraction_error
 from ..models import (
     DownloadDestination,
@@ -37,9 +44,12 @@ from ..schemas import (
     DownloadCreate,
     DownloadJobRead,
     DownloadJobUpdate,
+    DownloadMove,
     DownloadPreview,
     DownloadQualityUpdate,
     DownloadQueueStatus,
+    DownloadsCancelled,
+    DownloadsChanged,
     SubscribePrompt,
 )
 from ..services import follows, parental, playlists, ytdlp_extract, ytdlp_formats
@@ -50,9 +60,10 @@ from ..services.downloads import clips, device_access
 from ..services.downloads import jobs as download_jobs
 from ..services.downloads import progress as download_progress
 from ..services.downloads import staging as download_staging
-from ..services.downloads.queue import download_queue
+from ..services.downloads.queue import download_queue, queue_rank
 from ..services.limits import ExtractionGate, extraction_gate, ytdlp_slot
 from ..services.paths import safe_filename
+from ..services.playlist_listings import job_fields
 from ..services.url_clean import (
     clean_url,
     is_playlist_only_url,
@@ -70,7 +81,6 @@ from ..services.ytdlp_common import (
     classify_ytdlp_error,
     http_detail_for_error,
 )
-from ..services.ytdlp_extract import is_youtube_short_url
 from ..services.ytdlp_formats import (
     decode_available_presets,
     default_download_video_codec,
@@ -144,7 +154,12 @@ def _subscribe_prompts(
             continue
         video = video_by_id[job.video_id]
         url = follows.normalize_channel_url(video.channel_url or "")
-        if url and url not in known and is_youtube_channel_url(url):
+        if (
+            url
+            and url not in known
+            and is_youtube_channel_url(url)
+            and not follows.is_known(session, user.id, url, video.channel)
+        ):
             out[job_id] = SubscribePrompt(channel_url=url, channel_name=video.channel)
     return out
 
@@ -207,6 +222,7 @@ def _enrich_jobs(
             if prev is None or job_id > prev:
                 latest_by_url[url_key] = job_id
 
+    lookups = current().lookups
     out: list[DownloadJobRead] = []
     for j in jobs:
         # Deleting a video nulls job.video_id (ON DELETE SET NULL); a finished
@@ -230,6 +246,9 @@ def _enrich_jobs(
                     if j.playlist_id in seen_playlists
                     else None,
                     "video_missing": video_missing,
+                    "looked_up": j.status != JobStatus.queued
+                    or bool(j.available_presets_json)
+                    or lookups.is_done(require_id(j)),
                     "superseded": superseded,
                     "subscribe_prompt": prompts.get(require_id(j)),
                     "held_reason": download_queue.held_reason(j.id)
@@ -435,9 +454,6 @@ def create_download(
         # Parental controls: only an allowed channel's video, to the device.
         raise CodedHTTPException(403, NOT_ALLOWED, "channel_not_allowed")
 
-    if is_youtube_short_url(payload.url):
-        raise HTTPException(status_code=400, detail="Don't watch Shorts")
-
     url = clean_url(payload.url, keep_playlist=False)
     destination = payload.destination.value if payload.destination else "library"
     playlist_id = payload.playlist_id
@@ -447,12 +463,10 @@ def create_download(
         if destination != "library":
             playlist_id = None
 
-    if is_youtube_short_url(url):
-        raise HTTPException(status_code=400, detail="Don't watch Shorts")
     if is_playlist_only_url(payload.url) or is_playlist_only_url(url):
         raise HTTPException(
             status_code=400,
-            detail="Paste a playlist link by itself to import it",
+            detail="Paste a playlist or channel link by itself to download its videos",
         )
 
     quality_preset = (payload.quality_preset or "best").strip() or "best"
@@ -586,86 +600,90 @@ def create_downloads_bulk(
     payload: DownloadBulkCreate,
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
+    ctx: AppContext = Depends(get_ctx),
 ):
     _require_destination_permission(user, payload.destination.value)
     """Enqueue URLs as individual jobs without blocking on metadata extract."""
     quality = (payload.quality_preset or "best").strip() or "best"
     destination = payload.destination.value if payload.destination else "library"
     codec = normalize_video_codec(payload.video_codec or default_download_video_codec())
-    jobs: list[DownloadJob] = []
+    job_ids: list[int] = []
     skips: list[DownloadBulkSkip] = []
     seen_urls: set[str] = set()
     seen_ids: set[str] = set()
+    listed = ctx.listings.videos()
 
     from ..services.job_metadata import request_job_metadata
 
-    for raw in payload.urls:
-        if not raw.strip():
-            continue
-        try:
-            validate_public_url(raw)
-        except UnsafeUrlError:
-            skips.append(DownloadBulkSkip(url=raw.strip(), reason="invalid_url"))
-            continue
-        if user.allowed is not None and not parental.stream_allowed(
-            session, user.allowed, user.id, youtube_video_id(raw)
-        ):
-            # Parental controls: only an allowed channel's video.
-            raise CodedHTTPException(403, NOT_ALLOWED, "channel_not_allowed")
-        if is_youtube_short_url(raw):
-            skips.append(DownloadBulkSkip(url=raw.strip(), reason="shorts"))
-            continue
-        if is_playlist_only_url(raw):
-            skips.append(DownloadBulkSkip(url=raw.strip(), reason="playlist"))
-            continue
-        url = clean_url(raw, keep_playlist=False)
-        if not url:
-            continue
-        if is_youtube_short_url(url):
-            skips.append(DownloadBulkSkip(url=url, reason="shorts"))
-            continue
-        if is_playlist_only_url(url):
-            skips.append(DownloadBulkSkip(url=url, reason="playlist"))
-            continue
-        yt_id = youtube_video_id(url)
-        identity = yt_id or url
-        if url in seen_urls or identity in seen_ids:
-            skips.append(DownloadBulkSkip(url=url, reason="duplicate_in_paste"))
-            continue
-        seen_urls.add(url)
-        seen_ids.add(identity)
-
-        with download_jobs.job_mutate_lock:
-            dup = download_jobs.classify_enqueue_duplicate(session, url, user)
-            if dup is not None:
-                code, _existing = dup
-                skips.append(DownloadBulkSkip(url=url, reason=code))
+    with download_queue.filling(user.id) as stop:
+        for raw in payload.urls:
+            if not raw.strip():
                 continue
-            job = DownloadJob(
-                url=url,
-                quality_preset=quality,
-                status=JobStatus.queued,
-                thumbnail_url=youtube_thumbnail_url(yt_id) if yt_id else None,
-                normalize_volume=payload.normalize_volume,
-                video_codec=codec,
-                destination=destination,
-                paused=download_queue.is_paused(),
-            )
-            session.add(job)
-            if destination == "library":
-                catalog_skips.clear_deleted(session, yt_id)
-            session.commit()
-            session.refresh(job)
-            follows.record_requester(session, require_id(job), user.id)
-            session.commit()
-        request_job_metadata(job.id)
-        download_jobs.enqueue_download(require_id(job))
-        jobs.append(job)
+            try:
+                validate_public_url(raw)
+            except UnsafeUrlError:
+                skips.append(DownloadBulkSkip(url=raw.strip(), reason="invalid_url"))
+                continue
+            if user.allowed is not None and not parental.stream_allowed(
+                session, user.allowed, user.id, youtube_video_id(raw)
+            ):
+                # Parental controls: only an allowed channel's video.
+                raise CodedHTTPException(403, NOT_ALLOWED, "channel_not_allowed")
+            if is_playlist_only_url(raw):
+                skips.append(DownloadBulkSkip(url=raw.strip(), reason="playlist"))
+                continue
+            url = clean_url(raw, keep_playlist=False)
+            if not url:
+                continue
+            if is_playlist_only_url(url):
+                skips.append(DownloadBulkSkip(url=url, reason="playlist"))
+                continue
+            yt_id = youtube_video_id(url)
+            identity = yt_id or url
+            if url in seen_urls or identity in seen_ids:
+                skips.append(DownloadBulkSkip(url=url, reason="duplicate_in_paste"))
+                continue
+            seen_urls.add(url)
+            seen_ids.add(identity)
 
+            with download_jobs.job_mutate_lock:
+                if stop.is_set():
+                    break
+                dup = download_jobs.classify_enqueue_duplicate(session, url, user)
+                if dup is not None:
+                    code, _existing = dup
+                    skips.append(DownloadBulkSkip(url=url, reason=code))
+                    continue
+                job = DownloadJob(
+                    url=url,
+                    quality_preset=quality,
+                    status=JobStatus.queued,
+                    **job_fields(listed.get(raw.strip())),
+                    thumbnail_url=youtube_thumbnail_url(yt_id) if yt_id else None,
+                    normalize_volume=payload.normalize_volume,
+                    video_codec=codec,
+                    destination=destination,
+                    paused=download_queue.is_paused(),
+                )
+                session.add(job)
+                if destination == "library":
+                    catalog_skips.clear_deleted(session, yt_id)
+                session.commit()
+                session.refresh(job)
+                job_id = require_id(job)
+                follows.record_requester(session, job_id, user.id)
+                session.commit()
+            request_job_metadata(job_id)
+            download_jobs.enqueue_download(job_id)
+            job_ids.append(job_id)
+
+    # Read again: some may have been cancelled since.
+    left = [session.get(DownloadJob, job_id) for job_id in job_ids]
     return DownloadBulkResult(
-        jobs=_enrich_jobs(session, user, jobs),
+        jobs=_enrich_jobs(session, user, [job for job in left if job is not None]),
         skipped=len(skips),
         skips=skips,
+        cancelled=stop.is_set(),
     )
 
 
@@ -805,6 +823,62 @@ def cancel_job(
 
 
 @router.post(
+    "/cancel-waiting",
+    response_model=DownloadsCancelled,
+    dependencies=[Depends(require_permission("download"))],
+)
+def cancel_waiting_jobs(
+    session: Session = Depends(get_session), user: AuthUser = Depends(current_user)
+):
+    """Empty the queue (an administrator), or take one's own downloads off it."""
+    return DownloadsCancelled(cancelled=download_jobs.cancel_waiting(session, user))
+
+
+@router.post(
+    "/waiting-quality",
+    response_model=DownloadsChanged,
+    dependencies=[Depends(require_permission("download"))],
+)
+def change_waiting_quality(
+    payload: DownloadQualityUpdate,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
+):
+    """One quality for all waiting downloads (a member: their own)."""
+    try:
+        changed = download_jobs.change_waiting_quality(
+            session, payload.quality_preset, user
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return DownloadsChanged(changed=changed)
+
+
+@router.post(
+    "/{job_id}/move",
+    response_model=DownloadJobRead,
+    dependencies=[Depends(require_permission("download"))],
+)
+def move_job(
+    job_id: int,
+    payload: DownloadMove,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
+):
+    """Change when a waiting download gets its turn."""
+    job = _visible_job(session, user, job_id)
+    after = session.get(DownloadJob, payload.after_id) if payload.after_id else None
+    # Another account's private download answers like one that is gone.
+    hidden = after is not None and not device_access.can_access(session, user, after)
+    if hidden or not download_jobs.move_in_queue(session, job_id, payload.after_id):
+        raise CodedHTTPException(
+            409, "The queue has changed, so nothing was moved", "queue_changed"
+        )
+    session.refresh(job)
+    return _enrich_jobs(session, user, [job])[0]
+
+
+@router.post(
     "/dismiss-finished",
     status_code=204,
     dependencies=[Depends(require_permission("download"))],
@@ -868,7 +942,7 @@ def list_jobs(
             .where(
                 col(DownloadJob.status).in_([JobStatus.queued, JobStatus.downloading])
             )
-            .order_by(col(DownloadJob.created_at).asc())
+            .order_by(queue_rank())
         ).all()
     )
     recent = list(

@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -8,7 +9,7 @@ from sqlalchemy import update as sa_update
 from sqlmodel import Session, col, select
 
 from ..auth import current_user, ensure_permission, require_permission
-from ..context import get_session
+from ..context import AppContext, get_ctx, get_session
 from ..errors import CodedHTTPException
 from ..models import (
     Playlist,
@@ -66,6 +67,12 @@ from .preview import preview_extraction_error
 from .video_serialize import to_read_many as _to_read_many
 
 logger = logging.getLogger(__name__)
+
+#: How long a request waits for a playlist's list before the page asks again:
+#: well below what browsers and reverse proxies give one answer.
+LISTING_WAIT_SEC = 20.0
+#: The same for an import whose list was not read before (the page always does).
+IMPORT_LISTING_WAIT_SEC = 300.0
 
 router = APIRouter(prefix="/api/playlists", tags=["playlists"])
 
@@ -308,20 +315,26 @@ def _playlist_detail(
     response_model=PlaylistPreview,
     dependencies=[Depends(require_permission("download")), Depends(ytdlp_slot)],
 )
-def preview_playlist(url: str, gate: ExtractionGate = Depends(extraction_gate)):
+def preview_playlist(
+    url: str, refresh: bool = False, ctx: AppContext = Depends(get_ctx)
+):
+    """The videos of a playlist or channel; ``reading`` while that takes longer.
+
+    ``refresh`` with the first request for a link asks for a new list.
+    """
     if not url.strip():
         raise HTTPException(status_code=400, detail="URL is required")
     validate_public_url(url)
     try:
-        data = gate.run(
-            ytdlp_extract.extract_playlist_entries, clean_url(url, keep_playlist=True)
+        data = ctx.listings.read(
+            clean_url(url, keep_playlist=True), LISTING_WAIT_SEC, refresh=refresh
         )
-    except HTTPException:
-        raise  # 429 / 504 from the gate
     except Exception as exc:
         raise HTTPException(
             status_code=400, detail=f"Could not read playlist: {exc}"
         ) from exc
+    if data is None:
+        return PlaylistPreview(reading=True)
     return PlaylistPreview(**data)
 
 
@@ -629,7 +642,7 @@ def _add_streamed(
     """Add a video that is not in the library, to be streamed."""
     if is_playlist_only_url(raw_url):
         raise CodedHTTPException(
-            400, "Add a single video, not a playlist", "not_a_video"
+            400, "Add a single video, not a playlist or channel", "not_a_video"
         )
     url = clean_url(raw_url, keep_playlist=False) or raw_url
     validate_public_url(url)
@@ -882,6 +895,7 @@ def import_playlist(
     payload: PlaylistImport,
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
+    ctx: AppContext = Depends(get_ctx),
 ):
     visibility = access.new_visibility(user, payload.visibility)
     url = clean_url(payload.url, keep_playlist=True)
@@ -899,26 +913,25 @@ def import_playlist(
 
     selected_entries = [e.strip() for e in payload.entries if e.strip()]
     for entry in selected_entries:
-        validate_public_url(entry)
-    if selected_entries:
-        title = (payload.name or "").strip()
-        if not title:
-            try:
-                preview = ytdlp_extract.extract_playlist_entries(url)
-                title = preview.get("title") or "Imported playlist"
-            except Exception:
-                logger.debug("could not read the playlist title", exc_info=True)
-                title = "Imported playlist"
-        entries = selected_entries
-    else:
+        # A YouTube video is queued by its id, never by the URL that was sent.
+        if not youtube_video_id(entry):
+            validate_public_url(entry)
+    title = (payload.name or "").strip()
+    listing: dict[str, Any] = {}
+    if not selected_entries or not title:
         try:
-            title, entries = ytdlp_extract.extract_playlist(url)
+            listed = ctx.listings.read(url, IMPORT_LISTING_WAIT_SEC)
+            if listed is None:
+                raise TimeoutError("reading its list takes too long, try again")
+            listing = listed
         except Exception as exc:
-            raise HTTPException(
-                status_code=400, detail=f"Could not read playlist: {exc}"
-            ) from exc
-        if payload.name and payload.name.strip():
-            title = payload.name.strip()
+            if not selected_entries:
+                raise HTTPException(
+                    status_code=400, detail=f"Could not read playlist: {exc}"
+                ) from exc
+            logger.debug("could not read the playlist title", exc_info=True)
+        title = title or listing.get("title") or "Imported playlist"
+    entries = selected_entries or [e["url"] for e in listing["entries"]]
 
     if not entries:
         raise HTTPException(status_code=400, detail="No videos found in playlist")
@@ -939,5 +952,7 @@ def import_playlist(
     session.commit()
     session.refresh(playlist)
 
-    playlist_import.start_playlist_import(require_id(playlist), entries, quality)
+    playlist_import.start_playlist_import(
+        require_id(playlist), entries, quality, ctx.listings.videos()
+    )
     return _to_playlist_read(session, playlist, user)

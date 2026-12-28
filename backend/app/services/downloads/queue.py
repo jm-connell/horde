@@ -1,4 +1,4 @@
-"""The download scheduler: FIFO dispatch, pause/resume, cancel, restart and the reaper.
+"""The download scheduler: dispatch in queue order, pause/resume, cancel, restart and the reaper.
 
 The queue does not know how a job is run. The code that runs one job (the
 yt-dlp attempt loop) is handed in as ``runner`` so this module sits below it;
@@ -8,9 +8,10 @@ yt-dlp attempt loop) is handed in as ``runner`` so this module sits below it;
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
-from sqlalchemy import func
+from sqlalchemy import ColumnElement, delete, func, update
 from sqlmodel import Session, col, select
 
 from ...config import MAX_DOWNLOAD_CONCURRENCY
@@ -18,6 +19,7 @@ from ...context import get_engine
 from ...logging_config import FailureLog, job_context
 from ...models import DownloadDestination, DownloadJob, JobStatus
 from .. import notifications
+from ..url_clean import is_playlist_only_url
 from ..url_safety import UnsafeUrlError, validate_public_url
 from ..workers import BackgroundWorker
 from ..ytdlp_common import ERROR_KIND_CANCELLED
@@ -27,6 +29,12 @@ from .progress import progress_store
 from .space import Hold, SpaceGate
 
 logger = logging.getLogger(__name__)
+
+
+def queue_rank() -> ColumnElement[int]:
+    """What the queue is ordered by: when a job was queued, unless it was moved."""
+    return func.coalesce(col(DownloadJob.queue_rank), col(DownloadJob.id))
+
 
 #: Runs one job to the end of its download stage: ``runner(job_id, cancel_event, queue)``.
 JobRunner = Callable[[int, threading.Event, "DownloadQueue"], None]
@@ -87,6 +95,8 @@ class DownloadQueue:
         self._held: set[int] = set()
         self._restart_ids: set[int] = set()
         self._orphan_seen: dict[int, float] = {}
+        # Work that is adding many jobs (imports, bulk requests), and for whom.
+        self._fillers: list[tuple[int | None, threading.Event]] = []
         # Shutdown: stop dispatching, cancel in-flight work and requeue it (see
         # ``lifecycle.mark_job_cancelled``) so the next boot resumes it.
         self._shutting_down = False
@@ -207,21 +217,23 @@ class DownloadQueue:
         settings_svc.save({"download_queue_paused": True})
         for event in events:
             event.set()
+        # Plain updates: a waiting job may be cancelled at this very moment.
         with Session(get_engine()) as session:
-            for job in session.exec(
-                select(DownloadJob).where(
-                    col(DownloadJob.status).in_(
-                        [JobStatus.queued, JobStatus.downloading]
+            for status, values in (
+                (JobStatus.queued, {"paused": True}),
+                (
+                    JobStatus.downloading,
+                    {"paused": True, "status": JobStatus.queued, "progress": 0.0},
+                ),
+            ):
+                session.connection().execute(
+                    update(DownloadJob)
+                    .where(
+                        col(DownloadJob.status) == status,
+                        col(DownloadJob.id).notin_(ffmpeg_ids),
                     )
+                    .values(**values)
                 )
-            ).all():
-                if job.id in ffmpeg_ids:
-                    continue
-                job.paused = True
-                if job.status == JobStatus.downloading:
-                    job.status = JobStatus.queued
-                    job.progress = 0.0
-                session.add(job)
             session.commit()
 
     def resume_all(self) -> None:
@@ -230,15 +242,16 @@ class DownloadQueue:
         with self._lock:
             self._global_paused = False
         settings_svc.save({"download_queue_paused": False})
+        # A plain update, as in ``pause_all``: a job may be cancelled meanwhile.
         with Session(get_engine()) as session:
-            for job in session.exec(
-                select(DownloadJob).where(
-                    DownloadJob.status == JobStatus.queued,
-                    DownloadJob.paused == True,  # noqa: E712 - SQL column comparison, not a Python truth test
+            session.connection().execute(
+                update(DownloadJob)
+                .where(
+                    col(DownloadJob.status) == JobStatus.queued,
+                    col(DownloadJob.paused).is_(True),
                 )
-            ).all():
-                job.paused = False
-                session.add(job)
+                .values(paused=False)
+            )
             session.commit()
         self._dispatch()
 
@@ -283,6 +296,49 @@ class DownloadQueue:
                 return True
             # downloading — hook will mark cancelled when thread exits
             return True
+
+    @contextmanager
+    def filling(self, user_id: int | None) -> Iterator[threading.Event]:
+        """While many jobs are added for a user: the event says to stop."""
+        entry = (user_id, threading.Event())
+        with self._lock:
+            self._fillers.append(entry)
+        try:
+            yield entry[1]
+        finally:
+            with self._lock:
+                self._fillers.remove(entry)
+
+    def stop_filling(self, user_id: int | None) -> None:
+        """Stop what is adding jobs for this user (None: for anybody)."""
+        with self._lock:
+            for owner, stop in self._fillers:
+                if user_id is None or owner == user_id:
+                    stop.set()
+
+    def remove_waiting(self, session: Session, job_ids: list[int]) -> list[int]:
+        """Delete those of the jobs that are queued and not about to run."""
+        # The lock keeps the dispatcher from picking one of them meanwhile.
+        with self._lock:
+            busy = self._running | self._ffmpeg_running | self._held
+            ids = [job_id for job_id in job_ids if job_id not in busy]
+            for start in range(0, len(ids), 500):
+                session.connection().execute(
+                    delete(DownloadJob).where(
+                        col(DownloadJob.id).in_(ids[start : start + 500]),
+                        col(DownloadJob.status) == JobStatus.queued,
+                    )
+                )
+            session.commit()
+            for job_id in ids:
+                self._space_holds.pop(job_id, None)
+                self._size_hints.pop(job_id, None)
+        for job_id in ids:
+            progress_store.pop(job_id, None)
+        if ids:
+            # One event for all: an open page then reads the whole list again.
+            progress_store[ids[0]] = {"status": "skipped", "reason": "queue_cancelled"}
+        return ids
 
     def is_running(self, job_id: int) -> bool:
         with self._lock:
@@ -424,9 +480,7 @@ class DownloadQueue:
             candidates = [
                 (job_id, destination)
                 for job_id, destination in session.exec(
-                    query.order_by(
-                        col(DownloadJob.created_at).asc(), col(DownloadJob.id).asc()
-                    )
+                    query.order_by(queue_rank())
                 ).all()
                 if job_id is not None
             ]
@@ -614,6 +668,22 @@ class DownloadQueue:
                 logger.warning("Refusing download job %s: %s", job_id, exc)
                 dbwrite.update_job(job_id, status=JobStatus.error, error=str(exc))
                 progress_store[job_id] = {"status": "error", "error": str(exc)}
+                return
+            # A playlist/channel page must never reach the runner as one
+            # job (#277): metadata extraction enumerates the whole
+            # collection, then the attempt loop stalls on its first gated
+            # entry. Enqueue paths reject these; fail fast here for rows
+            # created before that check, or by any other path.
+            if is_playlist_only_url(job_url):
+                error = (
+                    "This is a playlist or channel, not a single video. "
+                    "Paste it on the Download page to download its videos one by one."
+                )
+                logger.warning(
+                    "Refusing collection download job %s: %s", job_id, job_url
+                )
+                dbwrite.update_job(job_id, status=JobStatus.error, error=error)
+                progress_store[job_id] = {"status": "error", "error": error}
                 return
             if self.runner is None:
                 raise RuntimeError("the download queue has no job runner bound")

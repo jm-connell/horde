@@ -4,20 +4,31 @@ import threading
 import time
 from typing import Any
 
+from sqlalchemy import bindparam, update
 from sqlmodel import Session, col, select
 
-from ...models import DownloadDestination, DownloadJob, JobStatus, Video, require_id
+from ...models import (
+    DownloadDestination,
+    DownloadJob,
+    DownloadRequester,
+    JobOrigin,
+    JobStatus,
+    Playlist,
+    Video,
+    require_id,
+)
 from .. import library
 from ..auth.accounts import AuthUser
 from ..url_clean import clean_url, youtube_video_id
 from ..ytdlp_formats import (
     QUALITY_FORMATS,
     decode_available_presets,
+    is_audio_preset,
     resolve_quality_preset,
 )
 from . import device_access
 from .progress import progress_store
-from .queue import download_queue
+from .queue import download_queue, queue_rank
 from .staging import cleanup_device_job_files
 
 DUPLICATE_QUEUED = "already_queued"
@@ -61,11 +72,14 @@ def find_active_job_for_identity(
     """
     yt_id = youtube_video_id(url)
     cleaned = clean_url(url, keep_playlist=False) or url
-    jobs = session.exec(
-        select(DownloadJob)
-        .where(col(DownloadJob.status).in_(list(ACTIVE_JOB_STATUSES)))
-        .order_by(col(DownloadJob.id).asc())
-    ).all()
+    query = select(DownloadJob).where(
+        col(DownloadJob.status).in_(list(ACTIVE_JOB_STATUSES))
+    )
+    if yt_id:
+        # Only rows that can match: a channel import checks thousands of links
+        # against the thousands of jobs it has just queued.
+        query = query.where(col(DownloadJob.url).contains(yt_id, autoescape=True))
+    jobs = session.exec(query.order_by(col(DownloadJob.id).asc())).all()
     hidden = device_access.hidden_job_ids(session, user, jobs) if user else set()
     for job in jobs:
         if job.id in hidden or (destination and job.destination != destination):
@@ -119,6 +133,132 @@ def find_active_job(
 ) -> DownloadJob | None:
     """Return an already-queued/downloading job for the same video."""
     return find_active_job_for_identity(session, url, user)
+
+
+def move_in_queue(session: Session, job_id: int, after_id: int | None) -> bool:
+    """Put a waiting job right after another one, or first with None.
+
+    The jobs trade the ranks they already have, so later ones still join at the
+    end. False when either job is not waiting (any more).
+    """
+    with job_mutate_lock:
+        rows = session.exec(
+            select(DownloadJob.id, queue_rank())
+            .where(DownloadJob.status == JobStatus.queued)
+            .order_by(queue_rank())
+        ).all()
+        before = [job for job, _rank in rows]
+        if job_id not in before or (after_id is not None and after_id not in before):
+            return False
+        if after_id == job_id:
+            return True
+        order = [job for job in before if job != job_id]
+        order.insert(0 if after_id is None else order.index(after_id) + 1, job_id)
+        moved = [
+            {"job": job, "rank": rank}
+            for job, (was, rank) in zip(order, rows, strict=True)
+            if job != was
+        ]
+        if moved:
+            # Only the rank: a job may be starting at this very moment.
+            session.connection().execute(
+                update(DownloadJob)
+                .where(col(DownloadJob.id) == bindparam("job"))
+                .values(queue_rank=bindparam("rank")),
+                moved,
+            )
+            session.commit()
+    return True
+
+
+def _waiting_of(session: Session, user: AuthUser) -> list[DownloadJob]:
+    """The waiting jobs this user may act on all at once.
+
+    For an administrator, every one. Anybody else may not decide about other
+    people's downloads: the ones they asked for and those of their own playlists.
+    """
+    waiting = list(
+        session.exec(
+            select(DownloadJob).where(DownloadJob.status == JobStatus.queued)
+        ).all()
+    )
+    if user.is_admin:
+        return waiting
+    playlists = set(
+        session.exec(select(Playlist.id).where(Playlist.owner_user_id == user.id)).all()
+    )
+    requested_by = dict(
+        session.exec(select(DownloadRequester.job_id, DownloadRequester.user_id)).all()
+    )
+    # An import also takes over jobs that were waiting already: those of somebody
+    # else, and automatic ones, are not the member's.
+    return [
+        job
+        for job in waiting
+        if requested_by.get(require_id(job), user.id) == user.id
+        and (
+            job.id in requested_by
+            or (
+                job.playlist_id in playlists
+                and job.origin != JobOrigin.channel_autodownload.value
+            )
+        )
+    ]
+
+
+def change_waiting_quality(
+    session: Session, requested_preset: str, user: AuthUser
+) -> int:
+    """Set the quality of every waiting job (``_waiting_of``); how many changed.
+
+    A resolution is for videos: what waits as audio stays audio.
+    """
+    preset = (requested_preset or "").strip()
+    if preset not in QUALITY_FORMATS:
+        raise ValueError("Unknown quality preset")
+    with job_mutate_lock:
+        changed = []
+        for job in _waiting_of(session, user):
+            if is_audio_preset(job.quality_preset) and not is_audio_preset(preset):
+                continue
+            available = decode_available_presets(job.available_presets_json)
+            resolved = resolve_quality_preset(preset, available)
+            if resolved != job.quality_preset and not download_queue.is_running(
+                require_id(job)
+            ):
+                changed.append({"job": require_id(job), "preset": resolved})
+        if changed:
+            # Only this column: a job may be starting at this very moment.
+            session.connection().execute(
+                update(DownloadJob)
+                .where(col(DownloadJob.id) == bindparam("job"))
+                .values(quality_preset=bindparam("preset")),
+                changed,
+            )
+            session.commit()
+    return len(changed)
+
+
+def cancel_waiting(session: Session, user: AuthUser) -> int:
+    """Take the waiting jobs (``_waiting_of``) off the queue; how many there were.
+
+    They are deleted, not marked cancelled: they never ran, and hundreds of them
+    would push the recent downloads out of the list.
+    """
+    with job_mutate_lock:
+        download_queue.stop_filling(None if user.is_admin else user.id)
+        waiting = _waiting_of(session, user)
+        device_files = {
+            require_id(job): job.device_file_path
+            for job in waiting
+            if job.destination == DownloadDestination.device.value
+        }
+        removed = download_queue.remove_waiting(
+            session, [require_id(job) for job in waiting]
+        )
+    for job_id in device_files.keys() & set(removed):
+        cleanup_device_job_files(job_id, device_files[job_id])
+    return len(removed)
 
 
 def prepare_job_retry(job: DownloadJob) -> None:

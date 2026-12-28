@@ -5,7 +5,7 @@ Horde playlists group library videos for binge sessions, curated mixes, archived
 ## Create a playlist
 
 1. Open **Playlists** (`/playlists`).
-2. Enter a name in the create field and press Enter / create.
+2. Enter a name in the box at the top and press **Create**. (The same box takes the link of a YouTube playlist to [subscribe](#subscribe-to-a-youtube-playlist) to.)
 3. Click the new playlist row to expand it and manage items, or add videos from the library (below).
 
 Empty local playlists are always created here — not on Download.
@@ -28,7 +28,7 @@ The **+ Playlist** menus (on the watch page, the Download page and the library's
 
 Use this for series that grow over time (for example “2026 PC Build Log” with later parts).
 
-1. On **Playlists**, paste a YouTube playlist URL under **Subscribe to YouTube** and pick a max resolution (same presets as [Download](downloads.md)).
+1. On **Playlists**, paste the playlist's link in the box at the top, pick a max resolution and press **Subscribe** (same presets as [Download](downloads.md)). Horde asks first when it has more than 100 videos. The link of a channel or a single video is offered to open on the Download page instead.
 2. Horde creates a local playlist, downloads videos that are not already in your library, and attaches ones that are.
 3. On a schedule (the metadata-sync worker tick, about hourly), Horde rescans the YouTube playlist, appends new entries, and keeps YouTube order.
 
@@ -65,7 +65,7 @@ To bring in a remote playlist **once** (no ongoing sync):
 
 1. Go to [Downloads](downloads.md) (`/download`).
 2. Paste the **playlist** URL.
-3. Choose **Import playlist**.
+3. Choose **Download as playlist**.
 4. Select all or a subset, optionally set a name, pick a quality preset, and import.
 
 Horde:

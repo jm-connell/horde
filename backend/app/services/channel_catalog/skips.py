@@ -37,6 +37,19 @@ from ..ytdlp_common import (
 DELETED = "deleted"
 
 
+def unplayable(session: Session, yt_ids: list[str]) -> set[str]:
+    """Those of ``yt_ids`` that some channel's video list has as members-only or
+    behind a sign-in (the ``skipped_yt_ids`` of any)."""
+    return set(
+        session.exec(
+            select(ChannelCatalogSkip.yt_id).where(
+                col(ChannelCatalogSkip.yt_id).in_(yt_ids),
+                ChannelCatalogSkip.reason != DELETED,
+            )
+        ).all()
+    )
+
+
 def skipped_yt_ids(session: Session, catalog_id: int) -> set[str]:
     """Videos the catalog hides: unplayable ones, not the ones a user deleted."""
     rows = session.exec(

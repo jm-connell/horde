@@ -94,6 +94,40 @@ def test_create_download_requires_url(client):
     assert resp.status_code == 400
 
 
+def test_create_download_rejects_channel_url_as_single_job(client):
+    # #277: a channel page is a collection, not a video. Enqueueing it as
+    # one job made the runner enumerate the whole channel and stall on the
+    # first age-restricted entry; it must go through the playlist import.
+    for url in (
+        "https://www.youtube.com/@SomeChannel",
+        "https://www.youtube.com/@SomeChannel/videos",
+        "https://www.youtube.com/channel/UC-lHJZR3r8vOK4rB3eRTbDQ/videos",
+    ):
+        resp = client.post("/api/downloads", json={"url": url})
+        assert resp.status_code == 400, url
+    assert client.get("/api/downloads").json() == []
+
+
+def test_bulk_skips_channel_url_and_keeps_video(client):
+    resp = client.post(
+        "/api/downloads/bulk",
+        json={
+            "urls": [
+                "https://www.youtube.com/@SomeChannel/videos",
+                "https://www.youtube.com/watch?v=newvideoid2",
+            ],
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [job["url"] for job in body["jobs"]] == [
+        "https://www.youtube.com/watch?v=newvideoid2"
+    ]
+    assert body["skips"] == [
+        {"url": "https://www.youtube.com/@SomeChannel/videos", "reason": "playlist"}
+    ]
+
+
 def test_bulk_skips_existing_and_does_not_create_playlist(client, add_video):
     existing = add_video(title="Have it", yt_id="dQw4w9WgXcQ")
     resp = client.post(

@@ -7,13 +7,11 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import LoadingIndicator from "../components/LoadingIndicator";
-import VideoCard from "../components/VideoCard";
 import {
   usePlaybackActions,
   usePlaybackLayout,
   usePlaybackSession,
 } from "../context/PlaybackContext";
-import { useStreamRelated } from "../queries/preview";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import {
@@ -41,12 +39,8 @@ import WatchActions from "./watch/WatchActions";
 import WatchInfoPanels from "./watch/WatchInfoPanels";
 import WatchPlayerSection from "./watch/WatchPlayerSection";
 import TheaterRelated from "./watch/TheaterRelated";
-import {
-  RelatedGrid,
-  StreamRelatedCard,
-  StreamRelatedGrid,
-  WatchSidebar,
-} from "./watch/WatchSidebar";
+import { RelatedGrid, RelatedMore, WatchSidebar } from "./watch/WatchSidebar";
+import { relatedCards } from "./watch/relatedCards";
 import { libraryRelatedItems, streamRelatedItems } from "./watch/relatedItems";
 import { useRelatedFeed } from "./watch/useRelatedFeed";
 import { useStreamDownload } from "./watch/useStreamDownload";
@@ -159,16 +153,16 @@ export default function Watch() {
   const ai = useWatchAi(source, setVideo);
   // Ask answers questions on this page from this video.
   useAskPageVideo(location.pathname, ai.askVideo);
-  const related = useRelatedFeed(video?.id);
-  const streamRelated = useStreamRelated(
+  const related = useRelatedFeed(
+    video,
     source?.kind === "stream" && streamStarted ? source.url : undefined
   );
   const relatedItems = useMemo(
-    () =>
-      video
-        ? libraryRelatedItems(related.videos)
-        : streamRelatedItems(streamRelated.items),
-    [video, related.videos, streamRelated.items]
+    () => [
+      ...libraryRelatedItems(related.videos, settings.showCardDates),
+      ...streamRelatedItems(related.entries),
+    ],
+    [related.videos, related.entries, settings.showCardDates]
   );
 
   // A past stream's live chat replay, read from YouTube as playback goes.
@@ -504,45 +498,22 @@ export default function Watch() {
                       {actionsNode}
                     </>
                   }
-                  cards={
-                    !relatedBeside
-                      ? []
-                      : video
-                        ? related.videos.map((v) => (
-                            <VideoCard key={v.id} video={v} />
-                          ))
-                        : relatedItems.map((v) => (
-                            <StreamRelatedCard key={v.key} item={v} />
-                          ))
-                  }
-                  footer={
-                    relatedBeside && video ? (
-                      <>
-                        <div ref={related.sentinelRef} className="h-4" />
-                        {related.loadingMore && <LoadingIndicator />}
-                      </>
-                    ) : null
-                  }
+                  cards={relatedBeside ? relatedCards(related) : []}
+                  footer={relatedBeside && <RelatedMore feed={related} />}
                 />
               )
             }
           />
-          {!showRelatedRight &&
-            !relatedBeside &&
-            relatedItems.length > 0 &&
-            (video ? (
-              <RelatedGrid related={related} />
-            ) : (
-              <StreamRelatedGrid items={relatedItems} />
-            ))}
+          {!showRelatedRight && !relatedBeside && relatedItems.length > 0 && (
+            <RelatedGrid feed={related} />
+          )}
         </WatchPlayerSection>
 
         {sidebarShown && (
           <WatchSidebar
             chat={sidebarChat ?? undefined}
             items={showRelatedRight ? relatedItems : []}
-            sentinelRef={video ? related.sentinelRef : undefined}
-            loadingMore={video ? related.loadingMore : false}
+            feed={related}
             hasQueue={queueVisible}
           />
         )}

@@ -79,7 +79,8 @@ export function useLibraryRendition(
   onCompatReady: (video: Video) => void
 ): LibraryRenditionState {
   const [support, setSupport] = useState<OriginalSupport>("unknown");
-  const [checking, setChecking] = useState(true);
+  /** The file `support` is about; another one is still being checked. */
+  const [checkedFile, setCheckedFile] = useState<string | null>(null);
   const [forced, setForced] = useState(false);
   const [originalFailed, setOriginalFailed] = useState(false);
   const [compat, setCompat] = useState<CompatState | null>(null);
@@ -89,6 +90,12 @@ export function useLibraryRendition(
 
   const videoId = video?.id ?? null;
   const offline = videoId != null && videoId < 0;
+  // Compared while rendering, not reset in an effect: one render with the last
+  // video's answers would load the new file, drop it and load it again.
+  const file = video
+    ? `${video.id}|${video.codec_string}|${video.file_path}`
+    : null;
+  const checking = video != null && !offline && checkedFile !== file;
   const videoIdRef = useRef(videoId);
   videoIdRef.current = videoId;
 
@@ -98,21 +105,19 @@ export function useLibraryRendition(
     setCompat(video?.compat ?? null);
     if (!video || offline) {
       setSupport("unknown");
-      setChecking(false);
       return;
     }
     let cancelled = false;
-    setChecking(true);
     checkOriginalSupport(video).then((s) => {
       if (cancelled) return;
       setSupport(s);
-      setChecking(false);
+      setCheckedFile(file);
     });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-check per file
-  }, [videoId, video?.codec_string, video?.file_path]);
+  }, [file]);
 
   const effectiveSupport: OriginalSupport = originalFailed
     ? "unsupported"

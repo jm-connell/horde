@@ -61,3 +61,43 @@ export function besideCount({
   const next = Math.min(total, count + more);
   return cap == null ? next : Math.min(next, cap);
 }
+
+/**
+ * The least the comment threads are squeezed to (unless already shorter) to
+ * end level with a card: past it the column ends below the last card.
+ */
+const MIN_THREADS_PX = 192;
+
+export interface ThreadsFitInput {
+  /** The comment threads' own height (0: none shown). */
+  threads: number;
+  /** The height of the comments in them: they grow no taller. */
+  content: number;
+  /** As for `besideCount`, with the threads at their own height. */
+  room: number;
+  /** As for `besideCount`. */
+  shown: { top: number; height: number }[];
+  /** How many cards stay beside the comments (`besideCount`). */
+  count: number;
+}
+
+/**
+ * The most height for the comment threads, so the comments column ends level
+ * with the last card beside it, or null for their own. The threads scroll, so
+ * they take up the room (at most about half a card) that whole cards leave,
+ * shorter or taller; taller only as far as they have comments to show (a short
+ * list is not padded: the last card may then reach past it, as `besideCount`
+ * allows).
+ */
+export function threadsFit({
+  threads,
+  content,
+  room,
+  shown,
+  count,
+}: ThreadsFitInput): number | null {
+  if (threads <= 0 || count === 0 || count > shown.length) return null;
+  const last = shown[count - 1];
+  const level = threads + last.top + last.height - room;
+  return Math.max(Math.min(level, content), Math.min(threads, MIN_THREADS_PX));
+}

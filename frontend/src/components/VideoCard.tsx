@@ -133,10 +133,14 @@ export default function VideoCard({
         "max-sm:border-b max-sm:border-ink-700 max-sm:last:border-b-0",
         // Fill the grid cell, so cards in a row are one height.
         "sm:h-full sm:rounded-xl sm:bg-ink-900 sm:ring-1",
-        selected ? "sm:ring-accent" : "sm:ring-ink-700 sm:hover:ring-accent/60",
+        selected
+          ? "sm:ring-accent"
+          : "sm:ring-ink-700 sm:hover:ring-accent/60 sm:group-hover:ring-accent/60",
       ].join(" ")
     : `ui-card ui-card-enter group flex h-full flex-col overflow-hidden rounded-xl bg-ink-900 ring-1 ring-ink-700 transition-colors ${
-        selected ? "ring-accent" : "hover:ring-accent/60"
+        selected
+          ? "ring-accent"
+          : "hover:ring-accent/60 group-hover:ring-accent/60"
       }`;
 
   return (

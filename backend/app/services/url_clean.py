@@ -5,7 +5,8 @@ sites) so the stored ``source_url`` is canonical and we don't pass referral or
 session identifiers along with the download request.
 """
 
-from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+import re
+from urllib.parse import parse_qs, unquote, urlencode, urlparse, urlunparse
 
 # Query params that are pure tracking / referral noise on any platform.
 _TRACKING_PARAMS = {
@@ -58,11 +59,49 @@ def youtube_thumbnail_url(yt_id: str) -> str:
     return f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg"
 
 
-def is_playlist_only_url(url: str) -> bool:
-    """True for a YouTube playlist page with no watch video id.
+# First path segments that are YouTube's own pages, not an old custom channel
+# name (``youtube.com/SomeChannel``). Mirrored in frontend/src/clipboard.ts.
+_YOUTUBE_PAGE_RE = re.compile(
+    r"about|account|attribution_link|browse|c|channel|clip|e|embed|explore|feeds?|"
+    r"gaming|hashtag|index|live|logout|movies|oembed|oops|playlist|post|premium|"
+    r"redirect|results|search|shared|shorts|signin|source|storefront|t|trending|"
+    r"upload|user|v|w|watch|watch_popup",
+    re.I,
+)
+_CHANNEL_TAB_RE = re.compile(
+    r"about|community|courses|featured|playlists|podcasts|posts|releases|search|"
+    r"shorts|store|streams|videos"
+)
 
-    ``watch?v=…&list=`` is a single video (list is stripped on enqueue). A
-    ``/playlist?list=`` URL in a bulk paste must not be exploded into entries.
+
+def _is_channel_page(host: str, path: str) -> bool:
+    """True for a YouTube channel page: handle, channel id, or legacy name.
+
+    A tab (``/videos``, ``/shorts``, ...) is still the channel. ``/live`` is not:
+    it opens the one video being broadcast.
+    """
+    segments = [segment for segment in unquote(path).split("/") if segment]
+    if not segments:
+        return False
+    first, rest = segments[0], segments[1:]
+    if first.startswith("@"):
+        return len(first) > 1 and rest[:1] != ["live"]
+    if first in {"channel", "c", "user"}:
+        return bool(rest) and rest[1:2] != ["live"]
+    if host == "music.youtube.com" or _YOUTUBE_PAGE_RE.fullmatch(first):
+        return False
+    return not rest or _CHANNEL_TAB_RE.fullmatch(rest[0]) is not None
+
+
+def is_playlist_only_url(url: str) -> bool:
+    """True for a YouTube collection page with no watch video id.
+
+    Playlist pages, channel pages, and any YouTube URL carrying only a
+    ``list`` parameter. ``watch?v=…&list=`` is a single video (list is
+    stripped on enqueue). A collection in a bulk paste or a single enqueue
+    must not become one queue job: the runner would enumerate the whole
+    collection and stall on its first gated entry (#277). Collections go
+    through the playlist import instead, which enqueues one job per entry.
     """
     try:
         parsed = urlparse(url.strip())
@@ -74,6 +113,8 @@ def is_playlist_only_url(url: str) -> bool:
         return False
     path = parsed.path.rstrip("/")
     if path == "/playlist" or path.startswith("/playlist/"):
+        return True
+    if _is_channel_page(parsed.netloc.lower(), path):
         return True
     return "list" in parse_qs(parsed.query)
 

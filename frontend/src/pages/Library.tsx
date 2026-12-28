@@ -181,16 +181,25 @@ function OnlineLibrary() {
     },
     reloadChannels,
   });
+  // Subscribed channels are listed too, before their first download.
+  const { follows } = useFollows();
   const activeChannelUrl = useMemo(() => {
     if (!activeChannel) return null;
+    const followedByName = follows.filter(
+      (f) =>
+        f.channel_name &&
+        f.channel_name.toLowerCase() === activeChannel.toLowerCase()
+    );
     return (
       channels.find((c) => c.channel === activeChannel)?.channel_url ??
       channelNav.channelUrlOverrides[activeChannel] ??
+      // Subscribed channels with no library videos otherwise have no known
+      // URL, so the channel page says the feed is unavailable. Two channels can
+      // share a display name, so only a unique name match is taken.
+      (followedByName.length === 1 ? followedByName[0]?.channel_url : null) ??
       null
     );
-  }, [activeChannel, channels, channelNav.channelUrlOverrides]);
-  // Subscribed channels are listed too, before their first download.
-  const { follows } = useFollows();
+  }, [activeChannel, channels, channelNav.channelUrlOverrides, follows]);
   const sidebarChannels = useMemo(
     () => withSubscribedChannels(channels, follows),
     [channels, follows]

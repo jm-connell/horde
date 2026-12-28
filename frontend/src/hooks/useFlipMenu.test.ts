@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flipMenuFixedStyle } from "./useFlipMenu";
+import { flipMenuFixedStyle, openMenuSide } from "./useFlipMenu";
 
 const rect = {
   top: 100,
@@ -53,5 +53,27 @@ describe("flipMenuFixedStyle", () => {
       top: 144,
       left: 50,
     });
+  });
+});
+
+describe("openMenuSide", () => {
+  // A 40px button in a 900px window, and a 300px menu.
+  const side = (top: number, now: "up" | "down", menu = 300) =>
+    openMenuSide({ top, bottom: top + 40 }, now, menu, 900);
+
+  it("keeps its side while the menu fits there", () => {
+    expect(side(550, "down")).toBe("down");
+    expect(side(310, "up")).toBe("up");
+  });
+
+  it("changes sides once the menu would leave the window", () => {
+    expect(side(560, "down")).toBe("up");
+    expect(side(300, "up")).toBe("down");
+  });
+
+  it("takes the roomier side when the menu fits on neither", () => {
+    expect(side(500, "down", 600)).toBe("up");
+    expect(side(500, "up", 600)).toBe("up");
+    expect(side(300, "up", 600)).toBe("down");
   });
 });

@@ -18,6 +18,7 @@ Topics past ``expires_at`` are kept, switched off, until turned on again.
 from __future__ import annotations
 
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -171,6 +172,39 @@ def topic_vectors(
             vec = topic_vector(runtime, text)
         out.append(vec)
     return out
+
+
+def vectors_within(
+    runtime: DiscoveryRuntime, texts: list[str], wait_sec: float
+) -> list[np.ndarray | None]:
+    """``topic_vector`` of each text for a page that is waiting, which it does
+    for ``wait_sec`` at most.
+
+    A request that takes longer goes on by itself (a local AI server may be
+    loading the model, or busy with a chat) and its vector is there the next
+    time. Until it is back no other is sent, and nobody waits.
+    """
+    missing = [
+        text
+        for text in texts
+        if topic_vector(runtime, text, may_embed=False) is None
+        and not _failed_lately(runtime, text)
+    ]
+    if missing:
+
+        def embed() -> None:
+            for text in missing:
+                topic_vector(runtime, text)
+
+        with runtime.text_embedder_lock:
+            late = runtime.text_embedder
+            if late is None or not late.is_alive():
+                runtime.text_embedder = threading.Thread(
+                    target=embed, name="text-embedder", daemon=True
+                )
+                runtime.text_embedder.start()
+                runtime.text_embedder.join(wait_sec)
+    return [topic_vector(runtime, text, may_embed=False) for text in texts]
 
 
 def _failed_lately(runtime: DiscoveryRuntime, text: str) -> bool:

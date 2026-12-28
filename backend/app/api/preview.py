@@ -6,10 +6,12 @@ import asyncio
 import logging
 import re
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
+from typing import Any
 from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
+from anyio import from_thread
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from sqlmodel import Session
@@ -18,7 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ..auth import current_user
-from ..context import current, get_engine, get_session
+from ..context import current, get_session
 from ..errors import CodedHTTPException, extraction_error
 from ..openapi_responses import (
     DASH_MANIFEST,
@@ -27,7 +29,12 @@ from ..openapi_responses import (
     VIDEO_STREAM,
 )
 from ..parental_guard import NOT_ALLOWED, stream_guard
-from ..schemas import NextPartRead, StreamPreviewMeta, StreamRelatedPage
+from ..schemas import (
+    ChannelFeedEntry,
+    NextPartRead,
+    StreamPreviewMeta,
+    StreamRelatedPage,
+)
 from ..services import (
     desktop_status,
     library,
@@ -40,6 +47,8 @@ from ..services.auth.accounts import AuthUser
 from ..services.discovery import history as stream_history
 from ..services.discovery.other_interests import Viewer
 from ..services.limits import ExtractionGate, extraction_gate, ytdlp_slot
+from ..services.pagination import InvalidCursor, offset_cursor, parse_cursor
+from ..services.stream_first_bytes import FirstBytes
 from ..services.url_clean import _youtube_video_id, clean_url, youtube_video_id
 from ..services.url_safety import (
     MAX_REDIRECTS,
@@ -122,6 +131,58 @@ def _vtt_cache() -> dict[tuple[str, str], tuple[float, bytes]]:
     return cache
 
 
+#: What the list under a live stream was made from is kept this long for its
+#: next pages, for so many streams.
+_LIVE_LIST_TTL_SEC = 30 * 60
+_LIVE_LISTS_MAX = 32
+
+
+def _live_lists() -> dict[str, tuple[float, dict[str, Any], list[ChannelFeedEntry]]]:
+    """By a live stream's URL: ``(when, its details, its channel's other live
+    streams)``. Only touched on the event loop, so it needs no lock."""
+    lists: dict[str, tuple[float, dict[str, Any], list[ChannelFeedEntry]]] = (
+        current().caches.setdefault("live_related", {})
+    )
+    return lists
+
+
+async def _listed_from(
+    request: Request, cleaned: str, youtube_id: str, *, next_page: bool
+) -> tuple[dict[str, Any], list[ChannelFeedEntry]]:
+    """What a video's related list is made from: its details, and for a live
+    stream its channel's other ones. YouTube is asked about a live stream each
+    time it is opened, but not for the next pages of its list."""
+    lists = _live_lists()
+    if next_page and (kept := lists.get(cleaned)) is not None:
+        at, meta, live_now = kept
+        if time.monotonic() - at < _LIVE_LIST_TTL_SEC:
+            return meta, live_now
+    known = await run_in_threadpool(stream_related.downloaded_meta, youtube_id)
+    if known is not None:
+        return known, []
+    try:
+        meta = await _in_ytdlp_thread(
+            request, stream_preview.extract_stream_preview_meta, cleaned
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise preview_extraction_error(exc, cleaned) from exc
+    if not meta.get("is_live"):
+        lists.pop(cleaned, None)
+        return meta, []
+    channel_url = str(meta.get("channel_url") or "")
+    live_now = (
+        await _in_ytdlp_thread(request, stream_related.live_now_on_channel, channel_url)
+        if channel_url
+        else []
+    )
+    if len(lists) >= _LIVE_LISTS_MAX:
+        del lists[min(lists, key=lambda key: lists[key][0])]
+    lists[cleaned] = (time.monotonic(), meta, live_now)
+    return meta, live_now
+
+
 def get_preview_client() -> httpx.AsyncClient:
     if _preview_client is None:
         raise RuntimeError("Preview HTTP client is not initialized")
@@ -150,6 +211,7 @@ async def close_preview_client() -> None:
     global _preview_client
     client = _preview_client
     _preview_client = None
+    _first_bytes().close()
     if client is not None:
         await client.aclose()
 
@@ -244,13 +306,16 @@ def _reresolve_preview(
     *,
     allow_refresh: tuple[str, str] | None = None,
     stream_url: str | None = None,
+    refused_at: float | None = None,
 ) -> dict:
     """Re-extract CDN URLs after a 401/403. Raises HTTPException on failure."""
     if allow_refresh is not None:
         token, itag = allow_refresh
         logger.warning("Refreshing preview media token=%s itag=%s", token[:8], itag)
         try:
-            return stream_preview.lookup_preview_media(token, itag, refresh=True)
+            return stream_preview.lookup_preview_media(
+                token, itag, refresh=True, refused_at=refused_at
+            )
         except stream_preview.PreviewRefreshError as exc:
             logger.warning("Preview media refresh failed: %s", exc)
             raise HTTPException(
@@ -300,23 +365,28 @@ def _log_rejected(
 
 async def _refresh_rejected(
     request: Request,
+    refused: dict,
     *,
     allow_refresh: tuple[str, str] | None = None,
     stream_url: str | None = None,
 ) -> dict:
-    """Fresh media addresses after the upstream refused the current ones.
+    """Fresh media addresses after the upstream refused those in ``refused``.
 
     Only the request that runs the refresh takes a yt-dlp slot. The others
     wait for it in a worker thread: holding slots while they waited left none
     for anything else, so every other YouTube lookup answered 429.
     """
     started = time.monotonic()
+    refused_at = float(refused.get("extracted_at") or 0)
     waits_for_another = allow_refresh is not None and await run_in_threadpool(
         stream_preview.media_refresh_in_flight, allow_refresh[0]
     )
     if waits_for_another:
         resolved: dict = await run_in_threadpool(
-            _reresolve_preview, allow_refresh=allow_refresh, stream_url=stream_url
+            _reresolve_preview,
+            allow_refresh=allow_refresh,
+            stream_url=stream_url,
+            refused_at=refused_at,
         )
     else:
         resolved = await _in_ytdlp_thread(
@@ -324,7 +394,11 @@ async def _refresh_rejected(
             _reresolve_preview,
             allow_refresh=allow_refresh,
             stream_url=stream_url,
+            refused_at=refused_at,
         )
+    if allow_refresh and float(resolved.get("extracted_at") or 0) <= refused_at:
+        logger.info("Preview media request got the refused addresses again")
+        return resolved
     logger.info(
         "Preview media request got fresh addresses after %.1fs (itag=%s client=%s, %s)",
         time.monotonic() - started,
@@ -373,7 +447,7 @@ async def _proxy_upstream(
         await _close_upstream(upstream)
         upstream = None
         resolved = await _refresh_rejected(
-            request, allow_refresh=allow_refresh, stream_url=stream_url
+            request, resolved, allow_refresh=allow_refresh, stream_url=stream_url
         )
         upstream_headers = dict(resolved.get("http_headers") or {})
         if range_header:
@@ -431,8 +505,19 @@ async def _proxy_upstream(
         ),
         **_PROXY_SECURITY_HEADERS,
     }
-    # Intentionally omit Content-Length: a mid-stream upstream failure should
-    # produce a truncated connection rather than a length-violating response.
+    # Content-Length is left out of the progressive stream: a mid-stream upstream
+    # failure should produce a truncated connection rather than a
+    # length-violating response. An adaptive player needs it for each segment:
+    # changing quality, it goes on with the segment under way unless more of it
+    # is left than the other quality's weighs. A failure there ends the
+    # connection early either way, and the player asks again.
+    length = upstream.headers.get("content-length")
+    if (
+        allow_refresh is not None
+        and length
+        and "content-encoding" not in upstream.headers
+    ):
+        out_headers["Content-Length"] = length
     content_range = upstream.headers.get("content-range")
     if content_range:
         out_headers["Content-Range"] = content_range
@@ -459,32 +544,98 @@ async def _proxy_upstream(
 _BYTE_RANGE = re.compile(r"bytes=(\d+)-(\d+)")
 
 
-def _from_head(range_header: str | None, resolved: dict) -> Response | None:
-    """The answer to a Range request that lies wholly inside the bytes the
-    manifest probe kept (a file's init segment and index), else None.
+def _first_bytes() -> FirstBytes:
+    found: FirstBytes = current().caches.setdefault("stream_first_bytes", FirstBytes())
+    return found
 
-    Those are the first requests a player makes, and this way they cost no
+
+def _device(request: Request) -> str:
+    """What tells one kind of player from another: the qualities they start on
+    differ by what they decode."""
+    return request.headers.get("user-agent", "")[:300]
+
+
+async def _get_range(
+    url: str, headers: dict[str, str], start: int, end: int
+) -> AsyncGenerator[bytes]:
+    """Bytes ``start`` to ``end`` of a CDN file, as they come in; raises unless
+    the CDN sends exactly those."""
+    response = await _send_validated(
+        get_preview_client(),
+        "GET",
+        url,
+        {**headers, "Range": f"bytes={start}-{end}"},
+        stream=True,
+    )
+    left = end - start + 1
+    try:
+        sent = response.headers.get("content-range", "")
+        if response.status_code != 206 or not sent.startswith(f"bytes {start}-{end}/"):
+            raise ValueError(f"Upstream answered {response.status_code} {sent!r}")
+        async for chunk in response.aiter_bytes():
+            left -= len(chunk)
+            if left < 0:
+                break
+            yield chunk
+    finally:
+        await _close_upstream(response)
+    if left != 0:
+        raise ValueError("Upstream sent another part of the file")
+
+
+def _spawn_first_bytes(url: str, device: str, position: float) -> None:
+    first = _first_bytes()
+    first.spawn(_fetch_first_bytes(first, url, device, position))
+
+
+async def _fetch_first_bytes(
+    first: FirstBytes, url: str, device: str, position: float
+) -> None:
+    """Ask the CDN for what the player of ``url``, just opened, will ask for."""
+    try:
+        session = await run_in_threadpool(stream_preview.manifest_without_lookup, url)
+        if session is not None:
+            first.start(session, device, _get_range, position=position)
+    except Exception:
+        # The player's own requests report what is wrong.
+        logger.debug("could not fetch a stream's first bytes", exc_info=True)
+
+
+async def _held_media(
+    range_header: str | None, token: str, itag: str, resolved: dict
+) -> Response | None:
+    """The answer to a Range request for bytes the server already has or has
+    asked for (a file's init segment, index and first segment), else None.
+
+    Those are the first requests a player makes, and this way they cost it no
     round trip to the CDN. The file's full length is not known here, so the
     Content-Range says ``/*``.
     """
-    head = resolved.get("head")
     match = _BYTE_RANGE.fullmatch((range_header or "").strip())
-    if not isinstance(head, bytes) or match is None:
+    if match is None:
         return None
     start, end = int(match.group(1)), int(match.group(2))
-    if start > end or end >= len(head):
+    if start > end:
         return None
-    return Response(
-        content=head[start : end + 1],
-        status_code=206,
-        headers={
-            "Accept-Ranges": "bytes",
-            "Cache-Control": _CACHE_CONTROL,
-            "Content-Range": f"bytes {start}-{end}/*",
-            **_PROXY_SECURITY_HEADERS,
-        },
-        media_type=_media_content_type(None, resolved.get("content_type")),
-    )
+    head = resolved.get("head")
+    if isinstance(head, bytes) and end < len(head):
+        content: bytes | None = head[start : end + 1]
+    else:
+        content = await _first_bytes().head(token, itag, start, end)
+    out_headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": _CACHE_CONTROL,
+        "Content-Range": f"bytes {start}-{end}/*",
+        **_PROXY_SECURITY_HEADERS,
+    }
+    media_type = _media_content_type(None, resolved.get("content_type"))
+    if content is not None:
+        return Response(content, 206, out_headers, media_type)
+    segment = await _first_bytes().segment(token, itag, start, end)
+    if segment is None:
+        return None
+    out_headers["Content-Length"] = str(end - start + 1)
+    return StreamingResponse(segment, 206, out_headers, media_type)
 
 
 async def _head_upstream(
@@ -511,7 +662,9 @@ async def _head_upstream(
 
     if resp.status_code in (401, 403) and allow_refresh is not None:
         _log_rejected(resp.status_code, resolved, request, allow_refresh)
-        resolved = await _refresh_rejected(request, allow_refresh=allow_refresh)
+        resolved = await _refresh_rejected(
+            request, resolved, allow_refresh=allow_refresh
+        )
         upstream_headers = dict(resolved.get("http_headers") or {})
         if range_header:
             upstream_headers["Range"] = range_header
@@ -574,6 +727,7 @@ def preview_extraction_error(exc: Exception, cleaned: str) -> StarletteHTTPExcep
     "/meta", response_model=StreamPreviewMeta, dependencies=[Depends(ytdlp_slot)]
 )
 def preview_meta(
+    request: Request,
     url: str = Query(...),
     background: bool = False,
     session: Session = Depends(get_session),
@@ -618,6 +772,11 @@ def preview_meta(
             resume_sec = stream_history.stream_resume_position(
                 session, user.id, str(yt_id)
             )
+
+    if not (background or meta.get("is_live") or library_video_id is not None):
+        # Not a background task of this response: that would hold its yt-dlp slot
+        # and database connection until the CDN has answered.
+        from_thread.run_sync(_spawn_first_bytes, cleaned, _device(request), resume_sec)
 
     return StreamPreviewMeta(
         id=meta.get("id"),
@@ -747,40 +906,43 @@ async def preview_related(
     request: Request,
     url: str = Query(..., max_length=4000),
     limit: int = Query(24, ge=1, le=48),
+    cursor: str | None = None,
     user: AuthUser = Depends(current_user),
 ):
-    """Library and indexed-channel videos related to a stream."""
+    """Library and indexed-channel videos related to a stream, or to a
+    downloaded video (whose page goes on with these after its downloads)."""
     cleaned = await run_in_threadpool(_require_video_url, url)
+    try:
+        page = parse_cursor(
+            cursor, limit=limit, sort="related", order="desc", kind="offset"
+        )
+    except InvalidCursor as exc:
+        raise CodedHTTPException(400, str(exc), "invalid_cursor") from exc
     youtube_id = youtube_video_id(cleaned)
     if youtube_id is None:
         return StreamRelatedPage(items=[])
-    try:
-        meta = await _in_ytdlp_thread(
-            request, stream_preview.extract_stream_preview_meta, cleaned
-        )
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise preview_extraction_error(exc, cleaned) from exc
-    channel_url = str(meta.get("channel_url") or "")
-    live_now = (
-        await _in_ytdlp_thread(request, stream_related.live_now_on_channel, channel_url)
-        if meta.get("is_live") and channel_url
-        else []
+    meta, live_now = await _listed_from(
+        request, cleaned, youtube_id, next_page=bool(cursor)
     )
     items = await run_in_threadpool(
-        _related,
+        stream_related.related_for_stream,
         youtube_id,
         meta,
-        limit,
-        user.can("use_ai"),
-        live_now,
         Viewer(user.id, current().discovery, user.allowed),
+        limit=page.fetch,
+        offset=page.offset,
+        may_embed=user.can("use_ai"),
+        live_now=live_now,
     )
-    if user.allowed is not None:
-        # This member sees only allowed channels' videos.
-        items = [e for e in items if parental.entry_allowed(user.allowed, e)]
-    return StreamRelatedPage(items=items)
+    more = len(items) > limit
+    return StreamRelatedPage(
+        items=items[:limit],
+        next_cursor=offset_cursor(
+            sort="related", order="desc", offset=page.offset + limit
+        )
+        if more
+        else None,
+    )
 
 
 @router.get(
@@ -801,21 +963,6 @@ def preview_next_part(
     if found is None:
         return NextPartRead()
     return NextPartRead(entry=found.to_entry(), reason=found.reason)
-
-
-def _related(
-    youtube_id: str, meta: dict, limit: int, may_embed: bool, live_now, viewer: Viewer
-):
-    with Session(get_engine()) as session:
-        return stream_related.related_for_stream(
-            session,
-            youtube_id,
-            meta,
-            limit=limit,
-            may_embed=may_embed,
-            live_now=live_now,
-            viewer=viewer,
-        )
 
 
 @router.get(
@@ -878,49 +1025,10 @@ def preview_manifest(request: Request, url: str = Query(...)):
             headers=headers,
         )
 
-    return Response(
-        content=xml,
-        media_type="application/dash+xml",
-        headers=headers,
-        background=BackgroundTask(_preconnect, _first_media_targets(session)),
-    )
-
-
-def _first_media_targets(session: dict) -> list[tuple[str, dict[str, str]]]:
-    """One video and one audio address of a manifest session, with headers."""
-    targets: dict[str, tuple[str, dict[str, str]]] = {}
-    for rep in (session.get("formats") or {}).values():
-        kind = str(rep.get("kind"))
-        if kind not in targets and rep.get("direct_url"):
-            targets[kind] = (
-                str(rep["direct_url"]),
-                dict(rep.get("http_headers") or {}),
-            )
-    return list(targets.values())
-
-
-async def _preconnect(targets: list[tuple[str, dict[str, str]]]) -> None:
-    """Open the proxy's connections to the CDN while the player reads the manifest.
-
-    A player's first media requests (a video and an audio segment, at once)
-    would each start with a TCP and TLS handshake; one byte asked for from
-    here leaves a kept-alive connection for each. Best effort: a failure only
-    means the player's request connects for itself.
-    """
-
-    async def one(url: str, headers: dict[str, str]) -> None:
-        try:
-            await _send_validated(
-                get_preview_client(),
-                "GET",
-                url,
-                {**headers, "Range": "bytes=0-0"},
-                stream=False,
-            )
-        except Exception:
-            logger.debug("preview preconnect failed", exc_info=True)
-
-    await asyncio.gather(*(one(url, headers) for url, headers in targets))
+    # The player reads the manifest first: meanwhile, its files' indexes and a
+    # warm connection to the CDN for the segments that follow.
+    from_thread.run_sync(_first_bytes().start, session, _device(request), _get_range)
+    return Response(content=xml, media_type="application/dash+xml", headers=headers)
 
 
 @router.get(
@@ -956,7 +1064,9 @@ async def preview_media(
             status_code=400, detail=f"Could not open preview media: {exc}"
         ) from exc
 
-    held = _from_head(request.headers.get("range"), resolved)
+    if resolved.get("started_on") is not None:
+        _first_bytes().started(_device(request), token, itag, resolved["started_on"])
+    held = await _held_media(request.headers.get("range"), token, itag, resolved)
     if held is not None:
         return held
     return await _proxy_upstream(request, resolved, allow_refresh=(token, itag))

@@ -13,6 +13,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { moveInQueue } from "../queueOrder";
 import { describeError } from "../apiErrors";
 import {
   ApiError,
@@ -72,6 +73,12 @@ interface DownloadContextValue {
     overrides: SubmitOverrides & { notes?: string }
   ) => Promise<void>;
   cancelJob: (jobId: number) => Promise<void>;
+  /** Take all waiting downloads off the queue (a member: their own). */
+  cancelWaiting: () => Promise<void>;
+  /** One quality for all waiting downloads (a member: their own). */
+  changeWaitingQuality: (preset: string) => Promise<void>;
+  /** Put a waiting download right after another one (null: first). */
+  moveJob: (jobId: number, afterId: number | null) => Promise<void>;
   dismissJob: (jobId: number) => Promise<void>;
   dismissFinishedJobs: () => Promise<void>;
   pauseQueue: () => Promise<void>;
@@ -89,6 +96,9 @@ const NO_PROGRESS: Record<number, ProgressEvent> = {};
 /** Only while the SSE stream is down. */
 const JOBS_FALLBACK_POLL_MS = 10_000;
 const QUEUE_POLL_MS = 30_000;
+/** Links the server takes per bulk request (MAX_BULK_ITEMS in schemas.py). */
+const BULK_LIMIT = 1000;
+const MOVE_JOB_KEY = ["downloads", "move"];
 const noop = () => undefined;
 
 const TERMINAL = new Set(["completed", "error", "cancelled"]);
@@ -149,6 +159,10 @@ function patchJobFromEvent(
     thumbnail_url: event.thumbnail_url ?? job.thumbnail_url,
     quality_preset: event.quality_preset ?? job.quality_preset,
     available_presets: event.available_presets ?? job.available_presets,
+    looked_up: event.looked_up ?? job.looked_up,
+    view_count: event.view_count ?? job.view_count,
+    duration_sec: event.duration_sec ?? job.duration_sec,
+    posted_at: event.posted_at ?? job.posted_at,
   };
 }
 
@@ -260,6 +274,14 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     );
   }, [queryClient]);
 
+  /** Like refreshJobs, but a read already under way is too old to count. */
+  const rereadJobs = useCallback(() => {
+    void queryClient.refetchQueries({
+      queryKey: queryKeys.downloads.jobs,
+      exact: true,
+    });
+  }, [queryClient]);
+
   const syncQueue = useCallback(() => {
     void queryClient.invalidateQueries({
       queryKey: queryKeys.downloads.queue,
@@ -316,6 +338,12 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       const jobId = event.job_id;
       if (jobId == null) return;
 
+      if (event.reason === "queue_cancelled") {
+        rereadJobs();
+        syncQueue();
+        return;
+      }
+
       if (event.status === "skipped" && event.reason === "shorts") {
         if (!toastedSkipped.current.has(jobId)) {
           toastedSkipped.current.add(jobId);
@@ -349,7 +377,8 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
         event.channel ||
         event.thumbnail_url ||
         event.quality_preset ||
-        event.available_presets
+        event.available_presets ||
+        event.looked_up
       ) {
         setJobs((prev) =>
           prev.map((j) => (j.id === jobId ? patchJobFromEvent(j, event) : j))
@@ -396,6 +425,8 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       queryClient,
       refreshJob,
       refreshJobs,
+      rereadJobs,
+      syncQueue,
       showToast,
       maybeSaveDeviceFile,
       setJobs,
@@ -460,23 +491,45 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
   });
 
   const { mutateAsync: bulkAsync } = useMutation({
-    mutationFn: (v: {
+    mutationFn: async (v: {
       urls: string[];
       preset: string;
       destination?: DownloadDestination;
-    }) =>
-      api.bulkCreateDownloads(v.urls, v.preset, {
-        destination: v.destination ?? "library",
-        normalize_volume: settings.normalizeVolumeOnDownload,
-        video_codec: settings.downloadVideoCodec,
-      }),
-    onSuccess: (result) => {
-      setJobs((prev) => {
-        const ids = new Set(result.jobs.map((j) => j.id));
-        return [...result.jobs, ...prev.filter((j) => !ids.has(j.id))];
-      });
-      syncQueue();
+    }) => {
+      const total: DownloadBulkResult = {
+        jobs: [],
+        skipped: 0,
+        skips: [],
+        cancelled: false,
+      };
+      for (let i = 0; i < v.urls.length; i += BULK_LIMIT) {
+        const part = await api
+          .bulkCreateDownloads(v.urls.slice(i, i + BULK_LIMIT), v.preset, {
+            destination: v.destination ?? "library",
+            normalize_volume: settings.normalizeVolumeOnDownload,
+            video_codec: settings.downloadVideoCodec,
+          })
+          .catch((err: unknown) => {
+            const queued = total.jobs.length;
+            if (queued === 0) throw err;
+            throw new Error(
+              `Queued ${queued} video${queued === 1 ? "" : "s"}, then stopped: ${describeError(err)}`
+            );
+          });
+        // Shown batch by batch: a later one may fail.
+        setJobs((prev) => {
+          const ids = new Set(part.jobs.map((j) => j.id));
+          return [...part.jobs, ...prev.filter((j) => !ids.has(j.id))];
+        });
+        total.jobs.push(...part.jobs);
+        total.skipped += part.skipped;
+        total.skips.push(...part.skips);
+        total.cancelled = part.cancelled;
+        if (part.cancelled) break;
+      }
+      return total;
     },
+    onSettled: () => syncQueue(),
   });
 
   const { mutateAsync: retryAsync } = useMutation({
@@ -622,6 +675,55 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       showError(`Could not clear finished downloads: ${describeError(err)}`),
   });
 
+  const { mutateAsync: cancelWaitingAsync } = useMutation({
+    mutationFn: () => api.cancelWaiting(),
+    onSuccess: ({ cancelled }) =>
+      showToast(
+        cancelled === 0
+          ? "None of the waiting downloads are yours"
+          : `Cancelled ${cancelled.toLocaleString("en-US")} download${cancelled === 1 ? "" : "s"}`
+      ),
+    onError: (err) =>
+      showError(`Could not cancel the downloads: ${describeError(err)}`),
+    onSettled: () => {
+      rereadJobs();
+      syncQueue();
+    },
+  });
+
+  const { mutateAsync: waitingQualityAsync } = useMutation({
+    mutationFn: (preset: string) => api.changeWaitingQuality(preset),
+    onSuccess: ({ changed }) =>
+      showToast(
+        `Changed the resolution of ${changed.toLocaleString("en-US")} download${changed === 1 ? "" : "s"}`
+      ),
+    onError: (err) =>
+      showError(`Could not change the resolution: ${describeError(err)}`),
+    onSettled: () => rereadJobs(),
+  });
+
+  const { mutateAsync: moveAsync } = useMutation({
+    mutationFn: (v: { jobId: number; afterId: number | null }) =>
+      api.moveJob(v.jobId, v.afterId),
+    // One at a time: each move is relative to the ones before it.
+    mutationKey: MOVE_JOB_KEY,
+    scope: { id: "move-download" },
+    onMutate: async ({ jobId, afterId }) => {
+      // A list read before the move would put the old order back.
+      await queryClient.cancelQueries({ queryKey: queryKeys.downloads.jobs });
+      setJobs((prev) => moveInQueue(prev, jobId, afterId));
+    },
+    onError: (err) =>
+      showError(`Could not move the download: ${describeError(err)}`),
+    onSettled: () => {
+      // Moves by other people are not pushed: read the order once this was the
+      // last one waiting.
+      if (queryClient.isMutating({ mutationKey: MOVE_JOB_KEY }) === 1) {
+        rereadJobs();
+      }
+    },
+  });
+
   const { mutateAsync: queueAsync } = useMutation({
     mutationFn: (action: "pause" | "resume") =>
       action === "pause" ? api.pauseQueue() : api.resumeQueue(),
@@ -672,6 +774,19 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
   const cancelJob = useCallback(
     (jobId: number) => cancelAsync(jobId).then(noop, noop),
     [cancelAsync]
+  );
+  const changeWaitingQuality = useCallback(
+    (preset: string) => waitingQualityAsync(preset).then(noop, noop),
+    [waitingQualityAsync]
+  );
+  const cancelWaiting = useCallback(
+    () => cancelWaitingAsync().then(noop, noop),
+    [cancelWaitingAsync]
+  );
+  const moveJob = useCallback(
+    (jobId: number, afterId: number | null) =>
+      moveAsync({ jobId, afterId }).then(noop, noop),
+    [moveAsync]
   );
   const dismissJob = useCallback(
     (jobId: number) => dismissAsync(jobId).then(noop, noop),
@@ -727,6 +842,9 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       changeJobQuality,
       updateJobOverrides,
       cancelJob,
+      moveJob,
+      cancelWaiting,
+      changeWaitingQuality,
       dismissJob,
       dismissFinishedJobs,
       pauseQueue,
@@ -747,6 +865,9 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       changeJobQuality,
       updateJobOverrides,
       cancelJob,
+      moveJob,
+      cancelWaiting,
+      changeWaitingQuality,
       dismissJob,
       dismissFinishedJobs,
       pauseQueue,

@@ -47,6 +47,10 @@ interface Props<T extends string> {
   /** Typeable combobox: focus/type opens the filtered list. */
   searchable?: boolean;
   searchPlaceholder?: string;
+  /** Shown when `value` is none of the options (a menu that acts, not a choice). */
+  placeholder?: string;
+  /** Mounted open, for one pick. */
+  defaultOpen?: boolean;
 }
 
 export default function ThemedSelect<T extends string>({
@@ -62,28 +66,35 @@ export default function ThemedSelect<T extends string>({
   align = "left",
   searchable = false,
   searchPlaceholder = "Search…",
+  placeholder,
+  defaultOpen = false,
 }: Props<T>) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
   const selectedIndex = options.findIndex((o) => o.value === value);
-  const selected = options[selectedIndex] ?? options[0];
+  const selected =
+    options[selectedIndex] ?? (placeholder ? undefined : options[0]);
+  const [open, setOpen] = useState(defaultOpen);
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(selectedIndex);
+  const inputRef = useRef<HTMLInputElement>(null);
   const compact = size === "compact";
   const { flip, anchorRef } = useFlipMenu(open, compact ? 200 : 320);
   const visible = useMemo(
     () => (searchable ? filterThemedSelectOptions(options, query) : options),
     [searchable, options, query]
   );
-  // A plain select's highlight is its value (moving it selects); a searchable
-  // one highlights in the filtered list and selects on Enter.
-  const highlightIndex = searchable ? activeIndex : selectedIndex;
+  // These act on a pick (change every waiting download, close the picker), so
+  // the keys must not pick on their way to an option.
+  const acts = Boolean(placeholder) || defaultOpen;
+  // A plain select's highlight is its value (moving it selects); the others
+  // move a highlight of their own and pick it with Enter.
+  const ownHighlight = searchable || acts;
+  const highlightIndex = ownHighlight ? activeIndex : selectedIndex;
   const labels = useMemo(() => options.map((o) => o.label), [options]);
   const { listId, optionId, onKeyDown } = useListboxKeys({
     count: visible.length,
     activeIndex: highlightIndex,
     onActiveIndexChange: (i) => {
-      if (searchable) setActiveIndex(i);
+      if (ownHighlight) setActiveIndex(i);
       else onChange(options[i].value);
     },
     editable: searchable,
@@ -107,6 +118,11 @@ export default function ThemedSelect<T extends string>({
   };
 
   useEffect(() => {
+    if (acts) {
+      // Reset on closing: a letter typed on the closed menu opens it at its match.
+      if (!open) setActiveIndex(selectedIndex);
+      return;
+    }
     if (!open) return;
     const selectedIdx = visible.findIndex((o) => o.value === value);
     setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0);
@@ -153,7 +169,7 @@ export default function ThemedSelect<T extends string>({
       ) : (
         visible.map((opt, i) => {
           const active = opt.value === value;
-          const highlighted = searchable && i === activeIndex;
+          const highlighted = ownHighlight && i === activeIndex;
           const showGroup = Boolean(
             opt.group && opt.group !== visible[i - 1]?.group
           );
@@ -186,7 +202,7 @@ export default function ThemedSelect<T extends string>({
                         ? "bg-ink-800 text-gray-100"
                         : "text-gray-200 hover:bg-ink-800 hover:text-gray-100"
                   }`}
-                  onMouseEnter={() => searchable && setActiveIndex(i)}
+                  onMouseEnter={() => ownHighlight && setActiveIndex(i)}
                   onClick={() => pick(opt.value)}
                 >
                   <span className="min-w-0 flex-1 whitespace-normal">
@@ -220,17 +236,12 @@ export default function ThemedSelect<T extends string>({
     } else if (onKeyDown(e)) {
       // Home, End or a typed letter on a closed select opens it at the new value.
       if (!open) setOpen(true);
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" || (!searchable && e.key === " ")) {
       e.preventDefault();
-      if (searchable) {
-        if (!open) setOpen(true);
-        else if (visible[activeIndex]) pick(visible[activeIndex].value);
-      } else {
-        setOpen((v) => !v);
-      }
-    } else if (!searchable && e.key === " ") {
-      e.preventDefault();
-      setOpen((v) => !v);
+      if (!open) setOpen(true);
+      else if (ownHighlight && visible[activeIndex])
+        pick(visible[activeIndex].value);
+      else if (!searchable) setOpen(false);
     }
   };
 
@@ -295,6 +306,13 @@ export default function ThemedSelect<T extends string>({
         <button
           type="button"
           disabled={disabled}
+          // A button cannot say which option is highlighted; a combobox can.
+          role={acts ? "combobox" : undefined}
+          aria-activedescendant={
+            acts && open && visible[activeIndex]
+              ? optionId(activeIndex)
+              : undefined
+          }
           // WCAG 2.5.3: the name must contain the visible text (the current value).
           aria-label={
             ariaLabel && selected
@@ -312,7 +330,9 @@ export default function ThemedSelect<T extends string>({
               : "gap-2 rounded-lg px-3 py-2 text-sm text-gray-100"
           } ${buttonClassName}`}
         >
-          <span className="min-w-0 truncate">{selected?.label ?? value}</span>
+          <span className="min-w-0 truncate">
+            {selected?.label ?? placeholder ?? value}
+          </span>
           {selected?.hint ? (
             <span
               className="shrink-0 text-xs tabular-nums text-muted"

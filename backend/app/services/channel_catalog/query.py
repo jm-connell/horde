@@ -330,8 +330,6 @@ def catalog_hits_for_vector(
     *,
     catalog_id: int | None = None,
     limit: int,
-    exclude_yt_ids: set[str] | None = None,
-    min_score: float = _CATALOG_EMBED_MIN_SCORE,
 ) -> list[tuple[float, ChannelCatalogVideo, str | None]]:
     """Catalog videos nearest ``query_vec``: ``(score, video, channel name)``.
 
@@ -359,15 +357,12 @@ def catalog_hits_for_vector(
     )
     if catalog_id is not None:
         stmt = stmt.where(ChannelCatalogVideo.catalog_id == catalog_id)
-    exclude = exclude_yt_ids or set()
     scored: list[tuple[float, ChannelCatalogVideo, str | None]] = []
     for row in session.exec(stmt).all():
         emb, video, catalog = row[0], row[1], row[2]
-        if video.yt_id in exclude:
-            continue
         vec = emb_mod.unpack_vector(emb.vector, emb.dim)
         score = emb_mod.cosine(query_vec, vec)
-        if score >= min_score:
+        if score >= _CATALOG_EMBED_MIN_SCORE:
             scored.append(
                 (
                     score,
@@ -377,25 +372,6 @@ def catalog_hits_for_vector(
             )
     scored.sort(key=lambda x: x[0], reverse=True)
     return scored[:limit]
-
-
-def catalog_vector_for(session: Session, yt_id: str) -> list[float] | None:
-    """The stored embedding of a catalog video, if it has one."""
-    from ..ai import embeddings as emb_mod
-
-    row = session.exec(
-        select(ChannelCatalogEmbedding)
-        .join(
-            ChannelCatalogVideo,
-            col(ChannelCatalogEmbedding.catalog_video_id)
-            == col(ChannelCatalogVideo.id),
-        )
-        .where(col(ChannelCatalogVideo.yt_id) == yt_id)
-        .limit(1)
-    ).first()
-    if row is None:
-        return None
-    return emb_mod.unpack_vector(row.vector, row.dim) or None
 
 
 def visible_channel_videos(

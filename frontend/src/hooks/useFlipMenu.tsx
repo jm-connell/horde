@@ -49,6 +49,24 @@ export function useFlipMenu(
 }
 
 /**
+ * Side for a menu that is already open: the one it is on for as long as it
+ * fits there, so it does not jump about while the page scrolls, else the
+ * roomier one.
+ */
+export function openMenuSide(
+  rect: Pick<DOMRect, "top" | "bottom">,
+  side: Flip,
+  menuHeight: number,
+  viewportHeight: number
+): Flip {
+  const above = rect.top;
+  const below = viewportHeight - rect.bottom;
+  const room = side === "down" ? below : above;
+  if (room >= menuHeight + MENU_GAP_PX) return side;
+  return below >= above ? "down" : "up";
+}
+
+/**
  * Viewport-fixed coords so `.ui-menu` is not flattened by a parent `.ui-panel`.
  * Once the menu's width is known, it is shifted back inside the window when
  * aligning it to the trigger would run it off an edge (a trigger near the
@@ -106,29 +124,37 @@ export function FlipMenuPanel({
     const anchor = markerRef.current?.parentElement;
     if (!anchor) return;
 
-    const update = () => {
+    let side = flip;
+    let placed = "";
+    let frame = 0;
+    // Every frame while open, not on scroll and resize alone: no event says
+    // that the page moved under the menu, as when a player gets its full size.
+    const place = () => {
       const rect = anchor.getBoundingClientRect();
-      // Not rendered on the first pass; the next frame measures it.
-      const menuWidth = document.getElementById(menuId)?.offsetWidth;
-      setCoords(
-        flipMenuFixedStyle(
-          rect,
-          flip,
-          align,
-          { width: window.innerWidth, height: window.innerHeight },
-          menuWidth
-        )
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      // Not rendered on the first pass; the next frame measures it. The
+      // surface has its full height from the start, while the menu unfolds.
+      const menu = document.getElementById(menuId);
+      const surface = menu?.querySelector<HTMLElement>(".ui-menu");
+      if (surface) {
+        side = openMenuSide(rect, side, surface.offsetHeight, viewport.height);
+      }
+      const style = flipMenuFixedStyle(
+        rect,
+        side,
+        align,
+        viewport,
+        menu?.offsetWidth
       );
+      const key = JSON.stringify(style);
+      if (key !== placed) {
+        placed = key;
+        setCoords(style);
+      }
+      frame = window.requestAnimationFrame(place);
     };
-    update();
-    const frame = window.requestAnimationFrame(update);
-    window.addEventListener("scroll", update, true);
-    window.addEventListener("resize", update);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", update, true);
-      window.removeEventListener("resize", update);
-    };
+    place();
+    return () => window.cancelAnimationFrame(frame);
   }, [present, flip, align, menuId]);
 
   return (

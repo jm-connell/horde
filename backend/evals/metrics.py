@@ -432,7 +432,7 @@ def _agreement(cases: Sequence[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
-#: How many related videos are looked at: the first row of the Watch page.
+#: How many of a video's nearest related videos are looked at.
 RELATED = 5
 
 

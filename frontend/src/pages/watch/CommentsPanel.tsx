@@ -385,7 +385,10 @@ export default function CommentsPanel({
                 // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
                 tabIndex={0}
                 aria-label="Comment threads"
-                className="horde-meta-scrollbar max-h-[min(36rem,70vh)] overflow-y-auto rounded-md pr-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                data-horde="comment-threads-scroll"
+                // Theater sets the variable to end the comments level with
+                // the cards beside them (`TheaterRelated`).
+                className="horde-meta-scrollbar max-h-[var(--horde-comments-fit,min(36rem,70vh))] overflow-y-auto rounded-md pr-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <ol data-horde="comment-threads" className="space-y-4">
                   {items.slice(0, shown).map((c) => (

@@ -1,6 +1,6 @@
 # 0043: A related list mixes in other interests by how crowded the topic is
 
-Status: Accepted (supersedes [0041](0041-related-lists-keep-other-interests.md))
+Status: Superseded by [0060](0060-related-lists-are-not-one-channel-deep.md) (supersedes [0041](0041-related-lists-keep-other-interests.md))
 
 ## Context
 

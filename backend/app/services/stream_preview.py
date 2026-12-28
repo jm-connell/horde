@@ -27,18 +27,24 @@ from .media_info import vp9_level
 from .url_clean import youtube_video_id
 from .url_safety import UnsafeUrlError, UrlFetchError, fetch_bytes
 from .ytdlp_common import (
+    ERROR_KIND_BOT,
+    ERROR_KIND_RATE_LIMIT,
     EXTRACT_PRIORITY_INTERACTIVE,
     MembersOnlyError,
     QuietYtdlpLogger,
     cached_info,
+    classify_ytdlp_error,
     extract_has_media,
     extract_info_gated,
     is_members_only_entry,
     is_members_only_error,
+    js_client_available,
+    with_js_client,
     youtube_extractor_args,
 )
 from .ytdlp_extract import _best_thumbnail_url, entry_live_status
 from .ytdlp_formats import _available_presets, pick_original_audio_format
+from .ytdlp_ranges import LISTED_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -91,13 +97,17 @@ _PREVIEW_PROBE_GRACE_MIN_SEC = 0.1
 #: A probe has already downloaded a file's init segment and index, the first
 #: two things a player asks for. Up to this many bytes of them are kept with
 #: the session, so the media proxy answers those requests from memory.
-_PREVIEW_HEAD_MAX_BYTES = 64 * 1024
+HEAD_MAX_BYTES = 64 * 1024
 #: How long a finished video's details are reused (``extract_stream_preview_meta``):
 #: opening it again within this time asks YouTube nothing. Its manifest session
 #: lasts hours longer.
 _PREVIEW_META_TTL_SEC = 30 * 60
 _PREVIEW_META_CACHE_MAX = 64
 _PREVIEW_REFRESH_DEBOUNCE_SEC = 10.0
+#: Refused addresses are replaced without that wait this many times a minute: new
+#: ones are now and then refused as well.
+_PREVIEW_REFRESH_BURST = 3
+_PREVIEW_REFRESH_BURST_SEC = 60.0
 _PREVIEW_REFRESH_PROACTIVE_SEC = 5 * 60
 _PREVIEW_REFRESH_MAX_ATTEMPTS = 3
 #: How long a media request waits for a refresh another request started. Short:
@@ -116,8 +126,36 @@ _preview_extract_sem = threading.Semaphore(2)
 #: Manifests being built ahead of their player's request (``prebuild_manifest``).
 _prebuild_slots = threading.BoundedSemaphore(2)
 _preview_refresh_inflight: dict[str, threading.Event] = {}
-_preview_refresh_last_at: dict[str, float] = {}
+#: When each video's addresses were refreshed, within the last minute.
+_preview_refreshed_at: dict[str, list[float]] = {}
 _preview_refresh_attempts: dict[str, int] = {}
+
+
+#: How long manifests are built by probing after the CDN refused some file.
+_PROBE_AFTER_FAILURE_SEC = 15 * 60.0
+
+
+def _probe_for_a_while() -> None:
+    """The CDN refuses files a lookup hands out. A manifest made from the lookup
+    alone would go on promising them, video after video: for a while every format
+    is probed, which finds out at once."""
+    from ..context import current
+
+    try:
+        caches = current().caches
+    except RuntimeError:
+        return  # no app context: a script or a unit test
+    caches["preview_probe_until"] = time.time() + _PROBE_AFTER_FAILURE_SEC
+
+
+def _trusts_listed_ranges() -> bool:
+    from ..context import current
+
+    try:
+        until: float = current().caches.get("preview_probe_until", 0.0)
+    except RuntimeError:
+        return True  # no app context: a script or a unit test
+    return until <= time.time()
 
 
 class PreviewRefreshError(RuntimeError):
@@ -431,11 +469,12 @@ def _probe_windows(duration: float | None) -> list[int]:
     return [first, *(size for size in _PREVIEW_PROBE_SIZES if size > first)]
 
 
-def _parse_sidx(data: bytes, offset: int) -> dict[str, Any]:
+def parse_sidx(data: bytes, offset: int) -> dict[str, Any]:
     """Parse an ISO-BMFF sidx box at absolute byte offset.
 
     Returns timescale, earliest_presentation_time, first_offset, duration_sec,
-    and cumulative subsegment boundary times (seconds).
+    each subsegment's size in bytes, and cumulative subsegment boundary times
+    (seconds).
     """
     if offset + 12 > len(data):
         raise RuntimeError("sidx box truncated")
@@ -480,10 +519,12 @@ def _parse_sidx(data: bytes, offset: int) -> dict[str, Any]:
 
     total_duration = 0
     boundaries: list[float] = [0.0]
+    sizes: list[int] = []
     for _ in range(ref_count):
         if pos + 12 > box_end:
             break
         # referenced_size in low 31 bits of first uint32; bit 31 = reference_type
+        sizes.append(int.from_bytes(data[pos : pos + 4], "big") & 0x7FFFFFFF)
         pos += 4
         subseg_dur = int.from_bytes(data[pos : pos + 4], "big")
         pos += 4
@@ -500,6 +541,7 @@ def _parse_sidx(data: bytes, offset: int) -> dict[str, Any]:
         "first_offset": first_offset,
         "duration_sec": duration_sec,
         "boundaries": boundaries,
+        "sizes": sizes,
     }
 
 
@@ -541,7 +583,7 @@ def _probe_mp4_ranges(
             raise RuntimeError("Invalid sidx offset in MP4 probe")
         init_range = f"0-{sidx_start - 1}"
         index_range = f"{sidx_start}-{sidx_end}"
-        parsed = _parse_sidx(data, sidx_start)
+        parsed = parse_sidx(data, sidx_start)
         parsed["head"] = data[: sidx_end + 1]
         return init_range, index_range, parsed
 
@@ -729,30 +771,68 @@ def _build_representation(
     *,
     kind: str,
 ) -> dict[str, Any]:
+    """The representation of one format, its byte ranges read from the file."""
     direct = str(fmt.get("url") or "")
     if not direct:
         raise RuntimeError("Adaptive format has no URL")
     headers = _format_http_headers(fmt, info)
     _wait_until_available(fmt)
-    webm = kind == "video" and fmt.get("_codec_family") == "vp09"
-    if webm:
+    if _is_webm(fmt, kind):
         init_range, index_range, sidx = _probe_webm_ranges(direct, headers)
     else:
         init_range, index_range, sidx = _probe_mp4_ranges(
             direct, headers, duration=info.get("duration")
         )
+    return _representation(fmt, info, kind, init_range, index_range, sidx)
+
+
+def _listed_representation(
+    fmt: dict[str, Any], info: dict[str, Any], *, kind: str
+) -> dict[str, Any] | None:
+    """The representation of a format whose byte ranges YouTube listed.
+
+    None for one that has to be probed: nothing was listed, or its address
+    does not work yet, which the probe waits for (``seconds_until_available``).
+    """
+    listed = fmt.get(LISTED_KEY)
+    if not listed or not fmt.get("url") or seconds_until_available(fmt) > 0:
+        return None
+    index = {
+        # What only the index itself says. YouTube's files start at 0, and a
+        # player reads the rest from the index.
+        "timescale": 0,
+        "earliest_presentation_time": 0,
+        "boundaries": [],
+        "duration_sec": listed["duration"],
+    }
+    return _representation(fmt, info, kind, listed["init"], listed["index"], index)
+
+
+def _is_webm(fmt: dict[str, Any], kind: str) -> bool:
+    return kind == "video" and fmt.get("_codec_family") == "vp09"
+
+
+def _representation(
+    fmt: dict[str, Any],
+    info: dict[str, Any],
+    kind: str,
+    init_range: str,
+    index_range: str,
+    sidx: dict[str, Any],
+) -> dict[str, Any]:
     itag = str(fmt.get("format_id") or fmt.get("format") or "")
     if not itag:
         raise RuntimeError("Adaptive format missing format_id")
 
+    webm = _is_webm(fmt, kind)
     mime = "audio/mp4" if kind == "audio" else "video/webm" if webm else "video/mp4"
     codecs = _codecs_string(fmt, kind=kind)
     family = fmt.get("_codec_family") or _video_codec_family(codecs) or "unknown"
     rep: dict[str, Any] = {
         "itag": itag,
         "kind": kind,
-        "direct_url": direct,
-        "http_headers": headers,
+        "direct_url": str(fmt["url"]),
+        "http_headers": _format_http_headers(fmt, info),
         "content_type": mime,
         "mime_type": mime,
         "codecs": codecs,
@@ -766,7 +846,7 @@ def _build_representation(
         "boundaries": list(sidx["boundaries"]),
     }
     head = sidx.get("head")
-    if isinstance(head, bytes) and 0 < len(head) <= _PREVIEW_HEAD_MAX_BYTES:
+    if isinstance(head, bytes) and 0 < len(head) <= HEAD_MAX_BYTES:
         rep["head"] = head
     if kind == "video":
         rep["width"] = int(fmt.get("width") or 0) or None
@@ -892,8 +972,13 @@ def _log_lookup_steps(url: str, started: float, steps: list[tuple[float, str]]) 
 
 
 def _extract_preview_info(
-    url: str, *, force: bool = False, priority: int = EXTRACT_PRIORITY_INTERACTIVE
+    url: str,
+    *,
+    force: bool = False,
+    priority: int = EXTRACT_PRIORITY_INTERACTIVE,
+    js: bool = False,
 ) -> dict[str, Any]:
+    """Look a video up to stream it; ``js`` asks with YouTube's JS client."""
     step_logger = _StepLogger()
     started = time.monotonic()
     opts = {
@@ -909,6 +994,8 @@ def _extract_preview_info(
         "socket_timeout": 8,
         "extractor_retries": 1,
     }
+    if js:
+        opts = with_js_client(opts)
     # Share cache with download-preview when possible (same URL). A YouTube
     # video is first read without its manifests, and in full only when that is
     # not enough (``_needs_manifests``); the cache holds the answer that was.
@@ -1245,6 +1332,18 @@ def extract_stream_preview_meta(
     return meta
 
 
+def manifest_without_lookup(url: str) -> dict[str, Any] | None:
+    """``url``'s manifest session, built if need be from its cached lookup.
+
+    None when only asking YouTube again could give one.
+    """
+    with _preview_stream_lock:
+        built = _preview_manifest_by_url.get(url)
+        if built and built.get("expires_at", 0) > time.time() + 60:
+            return dict(built)
+    return None if cached_info(url) is None else resolve_preview_manifest(url)
+
+
 def prebuild_manifest(url: str) -> None:
     """Start building ``url``'s manifest now, when its lookup has just been made.
 
@@ -1521,14 +1620,31 @@ def _build_manifest_entry(
                 entry["formats"] = {**entry["formats"], rep["itag"]: rep}
 
     started = time.monotonic()
-    reps, errors = _probe_representations(
-        jobs, info, wait_for_all=wait_for_all, on_late=add_late
-    )
+    reps: dict[str, dict[str, Any]] = {}
+    unlisted = jobs
+    if not wait_for_all and _trusts_listed_ranges():
+        # A refresh probes instead: the CDN has just refused this session's
+        # addresses, and only asking shows whether the new ones work.
+        unlisted = []
+        for kind, fmt in jobs:
+            rep = _listed_representation(fmt, info, kind=kind)
+            if rep is None:
+                unlisted.append((kind, fmt))
+            else:
+                reps[rep["itag"]] = rep
+    errors: list[Exception] = []
+    if unlisted:
+        probed, errors = _probe_representations(
+            unlisted, info, wait_for_all=wait_for_all, on_late=add_late
+        )
+        reps.update(probed)
     logger.info(
-        "Preview manifest probed %d of %d formats in %.2fs for %s",
+        "Preview manifest has %d of %d formats after %.2fs (%d listed by YouTube) "
+        "for %s",
         len(reps),
         len(jobs),
         time.monotonic() - started,
+        len(jobs) - len(unlisted),
         url,
     )
 
@@ -1569,7 +1685,9 @@ def _build_manifest_entry(
     return entry
 
 
-def _do_resolve_preview_manifest(url: str, *, force: bool = False) -> dict[str, Any]:
+def _do_resolve_preview_manifest(
+    url: str, *, force: bool = False, js: bool = False
+) -> dict[str, Any]:
     """Internal resolve without single-flight wrapping."""
     now = time.time()
     if not force:
@@ -1585,7 +1703,7 @@ def _do_resolve_preview_manifest(url: str, *, force: bool = False) -> dict[str, 
                 cached = _preview_manifest_by_url.get(url)
                 if cached and cached.get("expires_at", 0) > now + 60:
                     return dict(cached)
-        info = _extract_preview_info(url, force=force)
+        info = _extract_preview_info(url, force=force, js=js)
 
     existing_token: str | None = None
     with _preview_stream_lock:
@@ -1595,9 +1713,14 @@ def _do_resolve_preview_manifest(url: str, *, force: bool = False) -> dict[str, 
 
     # A refresh keeps the session a player holds: every format is waited for.
     entry = _build_manifest_entry(url, info, wait_for_all=force)
+    if prev and force and not prev["formats"].keys() <= entry["formats"].keys():
+        _probe_for_a_while()
     if existing_token and force:
         entry["token"] = existing_token
+        entry["started"] = True  # its player is past its first request
     _store_manifest_entry(url, entry)
+    with _preview_stream_lock:
+        _preview_refresh_attempts.pop(url, None)
     return dict(entry)
 
 
@@ -1641,11 +1764,30 @@ def _resolve_shared_manifest(url: str) -> dict[str, Any]:
     raise PreviewRefreshError("Preview manifest build failed", retry_after=15)
 
 
-def resolve_preview_manifest(url: str, *, force: bool = False) -> dict[str, Any]:
+def _refresh_with_js(url: str, recent: int) -> bool:
+    """Whether to ask with YouTube's JS client after the media was refused.
+
+    Its addresses were not among the refused ones (0 of 21 lookups, against 5 of
+    20, 2026-12). The usual client has its turn too, should this one fail.
+    """
+    return (
+        recent % 2 == 0
+        and youtube_video_id(url) is not None
+        and js_client_available()
+        and not _known_live(url)
+    )
+
+
+def resolve_preview_manifest(
+    url: str, *, force: bool = False, refused_at: float | None = None
+) -> dict[str, Any]:
     """Resolve adaptive formats and return a cached manifest session.
 
     Concurrent force refreshes for the same URL collapse into one extraction
     (single-flight) with a short debounce so 403 storms do not queue N extracts.
+    ``refused_at`` is the ``extracted_at`` of the addresses the CDN refused: when
+    those are still the ones kept, they are replaced without the debounce, up to
+    ``_PREVIEW_REFRESH_BURST`` times a minute.
     Builds share the same per-URL slot (see ``_resolve_shared_manifest``).
     """
     if not force:
@@ -1653,10 +1795,21 @@ def resolve_preview_manifest(url: str, *, force: bool = False) -> dict[str, Any]
 
     now = time.time()
     with _preview_stream_lock:
-        last = _preview_refresh_last_at.get(url, 0.0)
-        if now - last < _PREVIEW_REFRESH_DEBOUNCE_SEC:
-            cached = _preview_manifest_by_url.get(url)
-            if cached:
+        recent = [
+            at
+            for at in _preview_refreshed_at.get(url, [])
+            if now - at < _PREVIEW_REFRESH_BURST_SEC
+        ]
+        cached = _preview_manifest_by_url.get(url)
+        if cached:
+            if refused_at is not None and cached["extracted_at"] > refused_at:
+                return dict(cached)  # replaced already
+            at_once = refused_at is not None and len(recent) < _PREVIEW_REFRESH_BURST
+            if (
+                recent
+                and not at_once
+                and now - recent[-1] < _PREVIEW_REFRESH_DEBOUNCE_SEC
+            ):
                 return dict(cached)
         inflight = _preview_refresh_inflight.get(url)
         if inflight is None:
@@ -1684,10 +1837,20 @@ def resolve_preview_manifest(url: str, *, force: bool = False) -> dict[str, Any]
 
     started = time.monotonic()
     try:
-        entry = _do_resolve_preview_manifest(url, force=True)
+        js = refused_at is not None and _refresh_with_js(url, len(recent))
+        try:
+            entry = _do_resolve_preview_manifest(url, force=True, js=js)
+        except Exception as exc:
+            # Where YouTube refuses to answer at all, a second question is worse.
+            if not js or classify_ytdlp_error(exc)[0] in (
+                ERROR_KIND_BOT,
+                ERROR_KIND_RATE_LIMIT,
+            ):
+                raise
+            logger.info("The JS client's lookup failed: %s", url, exc_info=True)
+            entry = _do_resolve_preview_manifest(url, force=True)
         with _preview_stream_lock:
-            _preview_refresh_last_at[url] = time.time()
-            _preview_refresh_attempts[url] = 0
+            _preview_refreshed_at[url] = [*recent, time.time()]
         logger.info(
             "Preview media addresses refreshed in %.1fs for %s",
             time.monotonic() - started,
@@ -1696,8 +1859,8 @@ def resolve_preview_manifest(url: str, *, force: bool = False) -> dict[str, Any]
         return entry
     except Exception as exc:
         with _preview_stream_lock:
-            attempts = _preview_refresh_attempts.get(url, 0) + 1
-            _preview_refresh_attempts[url] = attempts
+            _preview_refresh_attempts[url] = _preview_refresh_attempts.get(url, 0) + 1
+        _probe_for_a_while()
         logger.warning(
             "Preview manifest refresh failed after %.1fs for %s: %s",
             time.monotonic() - started,
@@ -1862,11 +2025,12 @@ def build_dash_manifest(session: dict[str, Any]) -> str:
 
 
 def lookup_preview_media(
-    token: str, itag: str, *, refresh: bool = False
+    token: str, itag: str, *, refresh: bool = False, refused_at: float | None = None
 ) -> dict[str, Any]:
     """Look up a cached adaptive format for the media proxy.
 
-    On refresh=True (e.g. upstream 403), re-resolve URLs keeping the same token.
+    On refresh=True (e.g. upstream 403), re-resolve URLs keeping the same token;
+    ``refused_at`` is the ``extracted_at`` of the address that was refused.
     Also refreshes proactively when the session is near expiry.
     """
     with _preview_stream_lock:
@@ -1891,12 +2055,21 @@ def lookup_preview_media(
         if not source_url:
             raise RuntimeError("Cannot refresh preview media: missing source URL")
         if attempts >= _PREVIEW_REFRESH_MAX_ATTEMPTS and refresh:
+            # Its addresses are refused and new ones cannot be had: let the
+            # session go, so that opening the video again starts over instead of
+            # being refused for as long as the session is kept.
+            with _preview_stream_lock:
+                _preview_manifest_by_token.pop(token, None)
+                if _preview_manifest_by_url.get(source_url) is session:
+                    del _preview_manifest_by_url[source_url]
             raise PreviewRefreshError(
                 "Preview media refresh attempts exhausted",
                 retry_after=30,
             )
         try:
-            session = resolve_preview_manifest(source_url, force=True)
+            session = resolve_preview_manifest(
+                source_url, force=True, refused_at=refused_at
+            )
             # Ensure token index still points at the refreshed entry.
             with _preview_stream_lock:
                 session["token"] = token
@@ -1921,6 +2094,13 @@ def lookup_preview_media(
     if fmt is None:
         raise KeyError(f"Unknown itag {itag} for preview token")
 
+    started_on: tuple[str, int] | None = None
+    if fmt.get("kind") == "video":
+        with _preview_stream_lock:
+            if not session.get("started"):
+                session["started"] = True
+                started_on = (str(fmt["codec_family"]), int(fmt.get("height") or 0))
+
     return {
         "direct_url": str(fmt["direct_url"]),
         "http_headers": dict(fmt.get("http_headers") or {}),
@@ -1929,4 +2109,7 @@ def lookup_preview_media(
         "extracted_at": float(session.get("extracted_at") or 0),
         # The file's first bytes (init segment and index), when the probe kept them.
         "head": fmt.get("head"),
+        # The (codec family, height) of the session's first video request: the
+        # quality its player starts on. None on every other request.
+        "started_on": started_on,
     }

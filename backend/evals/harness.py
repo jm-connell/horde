@@ -181,7 +181,8 @@ def _texts(session: Session, dataset: Dataset, row_ids: Iterable[int]) -> list[s
 
 
 def _related(session: Session, ids: dict[str, int]) -> dict[str, list[str]]:
-    """Each video's related videos, as the Watch page lists them first."""
+    """Each video's related videos, nearest first: what a viewer's list on the
+    Watch page is laid out from."""
     golden = {row_id: gold_id for gold_id, row_id in ids.items()}
     return {
         gold_id: [

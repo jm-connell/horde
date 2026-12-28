@@ -57,7 +57,8 @@ import {
 } from "./downloadJobCardState";
 
 import { getItem, setItem } from "../storage";
-import { ArrowIcon, CheckIcon, CloseIcon } from "./icons";
+import DownloadBar from "./DownloadBar";
+import { ArrowIcon, CheckIcon, CloseIcon, ToTopIcon } from "./icons";
 import RollingNumber from "./RollingNumber";
 import { percentText } from "./rollingNumber";
 interface Props {
@@ -65,6 +66,8 @@ interface Props {
   live?: ProgressEvent;
   channels: ChannelStat[];
   active?: boolean;
+  /** Waiting behind others: offer to put it first. */
+  canGoNext?: boolean;
 }
 
 const labelClass = "mb-1 block text-xs font-medium text-gray-400";
@@ -80,12 +83,19 @@ function skipDismissConfirm(): boolean {
 }
 
 // Memoized: unrelated SSE progress ticks re-render other cards' props by reference only.
-function DownloadJobCard({ job, live, channels, active = false }: Props) {
+function DownloadJobCard({
+  job,
+  live,
+  channels,
+  active = false,
+  canGoNext = false,
+}: Props) {
   const { can } = useAuth();
   const {
     updateJobOverrides,
     retryJob,
     cancelJob,
+    moveJob,
     dismissJob,
     submitDownload,
     changeJobQuality,
@@ -483,6 +493,23 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
         )}
         <div className="mb-3 flex items-start justify-between gap-3 text-sm">
           <span className="flex min-w-0 flex-1 items-center gap-2 font-medium text-gray-200">
+            {canGoNext && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  // This button goes away: keep the focus on the card.
+                  e.currentTarget
+                    .closest<HTMLElement>("[role=group]")
+                    ?.focus({ preventScroll: true });
+                  void moveJob(job.id, null);
+                }}
+                title="Download next"
+                aria-label="Download next"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-300 hover:border-accent/60 hover:text-accent"
+              >
+                <ToTopIcon />
+              </button>
+            )}
             {completed && !videoGone && <CheckIcon className="text-accent" />}
             {failed && <CloseIcon className="text-danger" />}
             {editingTitle ? (
@@ -632,28 +659,7 @@ function DownloadJobCard({ job, live, channels, active = false }: Props) {
 
           <div className="min-w-0 flex-1">
             {!completed && !failed && !cancelled && (
-              <div className="relative mb-4 h-1.5 w-full overflow-hidden rounded-full bg-ink-700">
-                <div
-                  className="h-full w-full rounded-full bg-accent transition-transform duration-300 ease-linear"
-                  style={{ transform: `translateX(${percent - 100}%)` }}
-                />
-                {sheen && (
-                  // Along the fill while a download runs; along the empty
-                  // track while it has no percentage yet (merging).
-                  <span
-                    aria-hidden
-                    data-horde="download-sheen"
-                    className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden rounded-full"
-                    style={{ width: `${percent || 100}%` }}
-                  >
-                    <span
-                      className={`absolute inset-0 animate-[horde-search-sheen_1.8s_ease-in-out_infinite] bg-gradient-to-r from-transparent from-25% to-transparent to-75% motion-reduce:hidden ${
-                        percent ? "via-white/45" : "via-accent/50"
-                      }`}
-                    />
-                  </span>
-                )}
-              </div>
+              <DownloadBar percent={percent} working={sheen} className="mb-4" />
             )}
 
             {heldReason && (

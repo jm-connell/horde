@@ -71,11 +71,11 @@ def test_import_subscribe_and_duplicate(client, monkeypatch):
 
     monkeypatch.setattr(
         ytdlp_extract,
-        "extract_playlist",
-        lambda url: (
-            "Build Log",
-            ["https://www.youtube.com/watch?v=aaaaaaaaaa1"],
-        ),
+        "extract_playlist_entries",
+        lambda url, **_kw: {
+            "title": "Build Log",
+            "entries": [{"url": "https://www.youtube.com/watch?v=aaaaaaaaaa1"}],
+        },
     )
     monkeypatch.setattr(playlist_import, "start_playlist_import", lambda *a, **k: None)
 

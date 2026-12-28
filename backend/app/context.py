@@ -40,11 +40,13 @@ if TYPE_CHECKING:
     from .services.discovery.runtime import DiscoveryRuntime
     from .services.downloads.ffmpeg_queue import FfmpegQueue
     from .services.downloads.queue import DownloadQueue
+    from .services.job_metadata import JobLookups
     from .services.knowledge.runtime import KnowledgeRuntime
     from .services.live.runtime import LiveRuntime
     from .services.media_sidecars import SidecarJobs
     from .services.model_tests.runtime import ModelTestsRuntime
     from .services.notifications.notifier import Notifier
+    from .services.playlist_listings import PlaylistListings
     from .services.server_log import ServerLog
     from .services.timedtext import TimedtextPacer
     from .services.watch_stats import WatchRefs
@@ -161,6 +163,10 @@ class AppContext:
     backup: BackupState = field(default_factory=lambda: _new_backup_state())
     #: Model tests: the worker's wake event, the running job, catalog prices.
     model_tests: ModelTestsRuntime = field(default_factory=lambda: _new_model_tests())
+    #: Which queued downloads have been looked up, and when the next one may be.
+    lookups: JobLookups = field(default_factory=lambda: _new_lookups())
+    #: Playlist and channel links being listed, or listed just now.
+    listings: PlaylistListings = field(default_factory=lambda: _new_listings())
     #: The app's ``AuthRuntime`` (``install_context`` copies it from ``app.state``).
     auth: AuthRuntime | None = None
     #: The server log file handler while ``lifespan`` runs (services/server_log).
@@ -178,6 +184,18 @@ def _new_ai_state() -> AiRuntimeState:
     from .services.ai.state import AiRuntimeState
 
     return AiRuntimeState()
+
+
+def _new_lookups() -> JobLookups:
+    from .services.job_metadata import JobLookups
+
+    return JobLookups()
+
+
+def _new_listings() -> PlaylistListings:
+    from .services.playlist_listings import PlaylistListings
+
+    return PlaylistListings()
 
 
 def _new_backup_state() -> BackupState:

@@ -30,7 +30,7 @@ function watchProgress(video: Video): number | undefined {
 
 /** A card's slot in the row; from tablets up it follows the Card size setting. */
 const slotClass =
-  "group relative w-56 shrink-0 sm:w-[calc(16rem*var(--video-card-scale,1))]";
+  "group ui-card-hover-area relative w-56 shrink-0 sm:w-[calc(16rem*var(--video-card-scale,1))]";
 
 const arrowClass =
   "ui-panel ui-interactive absolute top-1/2 z-10 -translate-y-1/2 rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1.5 text-sm text-gray-300 hover:border-accent hover:text-accent disabled:pointer-events-none";
