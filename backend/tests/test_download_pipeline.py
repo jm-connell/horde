@@ -39,7 +39,7 @@ from app.services.downloads import (
 from app.services.downloads.queue import download_queue
 from app.services.ffmpeg_progress import FfmpegCancelled
 from app.services.paths import STAGING_DIR_NAME
-from app.services.url_safety import FetchResult
+from app.services.url_safety import FetchResult, UrlFetchError
 from app.services.ytdlp_common import (
     ERROR_KIND_CANCELLED,
     ERROR_KIND_MEMBERS,
@@ -446,6 +446,20 @@ def test_a_device_download_keeps_its_picture(client, init_db, fake, monkeypatch)
     # It goes with the download.
     assert client.delete(f"/api/downloads/{job_id}").status_code == 204
     assert not (init_db["downloads"] / "_device" / str(job_id)).exists()
+
+
+def test_a_cancel_while_the_picture_is_fetched_counts(init_db, fake, monkeypatch):
+    job_id = _add_job(init_db, destination=DownloadDestination.device.value)
+    fake.infos[URL].update(thumbnail="https://pbs.example/clip.png")
+
+    def slow(_url, **_kwargs):
+        download_queue.cancel_job(job_id)
+        raise UrlFetchError("The answer took too long")
+
+    monkeypatch.setattr(thumbnails, "fetch_bytes", slow)
+    download_queue.enqueue(job_id)
+    _wait_idle(job_id)
+    assert _job(init_db, job_id).status == JobStatus.cancelled
 
 
 def test_device_download_stays_out_of_the_library(init_db, fake):

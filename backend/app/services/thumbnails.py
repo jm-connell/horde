@@ -113,17 +113,26 @@ def ensure_list_thumbnail(video_id: int, full: Path) -> Path | None:
     return None
 
 
-def _fetch_jpeg(url: str) -> bytes:
+def _fetch_jpeg(
+    url: str, *, timeout: float = 30.0, total_timeout: float | None = None
+) -> bytes:
     """Fetch a remote image through the SSRF gate and re-encode it as JPEG."""
-    return normalize_to_jpeg(fetch_bytes(url, max_bytes=THUMB_FETCH_MAX_BYTES).body)
+    fetched = fetch_bytes(
+        url,
+        max_bytes=THUMB_FETCH_MAX_BYTES,
+        timeout=timeout,
+        total_timeout=total_timeout,
+    )
+    return normalize_to_jpeg(fetched.body)
 
 
 def fetch_to(url: str | None, dest: Path) -> bool:
-    """Save a remote image as the JPEG ``dest``; best effort."""
+    """Save a remote image as the JPEG ``dest``; best effort, and soon or not at all:
+    a finished download waits for it."""
     if not url:
         return False
     try:
-        dest.write_bytes(_fetch_jpeg(url))
+        dest.write_bytes(_fetch_jpeg(url, timeout=5.0, total_timeout=10.0))
     except (UnsafeUrlError, UrlFetchError, ValueError, OSError) as exc:
         logger.info("thumbnail fetch failed for %s: %s", dest.name, exc)
         return False

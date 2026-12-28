@@ -232,6 +232,10 @@ def complete_download(task: PostprocessTask) -> int | None:
     )
     warnings = (quality_warning, media.volume_warning)
     if spec.is_device:
+        # Before the job is done: the device asks for it as soon as it hears so.
+        fetch_to(info.get("thumbnail"), device_thumbnail_path(spec.job_id))
+        if task.cancel_event.is_set():
+            raise DownloadCancelled()
         _complete_device(spec, info, media.final_path, facts, warnings)
         return None
     return _complete_library(task, info, media.final_path, facts, warnings)
@@ -260,8 +264,6 @@ def _complete_device(
             or info.get("uploader")
             or info.get("channel")
         )
-    # Before the job is done: the device asks for it as soon as it hears so.
-    fetch_to(info.get("thumbnail"), device_thumbnail_path(spec.job_id))
     snapshot = _warnings(
         {
             "status": "completed",
