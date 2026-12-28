@@ -726,6 +726,9 @@ test("the batches after a Cancel all are not sent", async ({ page }) => {
     .getByRole("dialog")
     .getByRole("button", { name: "Download 2,500 videos" })
     .click();
+  // The list goes with the link. Looking for a text while its 2,500 rows are
+  // there takes Playwright seconds, on a busy computer more than it may take.
+  await expect(page.getByPlaceholder(FIELD)).toHaveValue("");
   await expect(page.getByText("No new downloads.")).toBeVisible();
   expect(batches).toBe(2);
 });
