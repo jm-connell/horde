@@ -1,11 +1,27 @@
-# Horde
+<p align="center">
+  <img src="frontend/public/horde-icon.webp" width="112" alt="">
+</p>
 
-[![Latest release](https://img.shields.io/github/v/release/jm-connell/horde?label=release)](https://github.com/jm-connell/horde/releases/latest)
-[![CI](https://github.com/jm-connell/horde/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jm-connell/horde/actions/workflows/ci.yml)
-[![Docker image](https://img.shields.io/badge/image-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/jm-connell/horde/pkgs/container/horde)
-[![Docs](https://img.shields.io/badge/docs-jm--connell.github.io%2Fhorde-0aa4c8)](https://jm-connell.github.io/horde/)
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![Sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/jm-connell)
+<h1 align="center"><img src="docs/assets/wordmark.svg" height="40" alt="Horde"></h1>
+
+<p align="center">
+  Your own private video platform: archive, download, stream and watch.
+</p>
+
+<p align="center">
+  <a href="https://jm-connell.github.io/horde/#tour"><b>Tour</b></a> ·
+  <a href="#quick-start"><b>Install</b></a> ·
+  <a href="https://jm-connell.github.io/horde/features/"><b>Features</b></a> ·
+  <a href="https://jm-connell.github.io/horde/"><b>Docs</b></a> ·
+  <a href="https://github.com/sponsors/jm-connell"><b>Sponsor</b></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/jm-connell/horde/releases/latest"><img src="https://img.shields.io/github/v/release/jm-connell/horde?label=release&labelColor=161b22&color=0e7490" alt="Latest release"></a>
+  <a href="https://github.com/jm-connell/horde/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/jm-connell/horde/ci.yml?branch=main&label=tests&labelColor=161b22" alt="Tests"></a>
+  <a href="https://github.com/jm-connell/horde/pkgs/container/horde"><img src="https://img.shields.io/badge/docker-ghcr.io-0e7490?labelColor=161b22" alt="Docker image"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-0e7490?labelColor=161b22" alt="License: AGPL-3.0"></a>
+</p>
 
 Horde is a self-hosted media archive, downloader and player. It builds on
 yt-dlp, SponsorBlock, FFmpeg and other great projects ([Built with](#built-with))
