@@ -570,8 +570,14 @@ def _short_era_timestamp(entry: dict[str, Any]) -> float | None:
 
 
 def is_youtube_short_entry(entry: dict[str, Any]) -> bool:
-    """True for Shorts (watch or /shorts/ URLs) in search, catalog, and downloads."""
+    """True for Shorts (watch or /shorts/ URLs) in search, catalog, and downloads.
+
+    A link to another site never is one, however short the video. Flat entries
+    may carry a bare video id instead of a link; those come from YouTube.
+    """
     url = str(entry.get("url") or entry.get("webpage_url") or "")
+    if "://" in url and not is_youtube_url(url):
+        return False
     if is_youtube_short_url(url):
         return True
     title = str(entry.get("title") or "")

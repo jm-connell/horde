@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm.exc import StaleDataError
 from sqlmodel import Session
 
 from ...context import current, get_engine
@@ -73,7 +74,13 @@ def update_job(job_id: int, **fields: Any) -> None:
             for key, value in fields.items():
                 setattr(job, key, value)
             session.add(job)
-            session.commit()
+            try:
+                session.commit()
+            except StaleDataError:
+                # Deleted since the read above (a Short was dropped, the list
+                # was cleared): the same as finding no row.
+                logger.debug("job %s was deleted before its update", job_id)
+                return None
             if job.status in (JobStatus.error, JobStatus.completed):
                 return _finished_snapshot(job)
             return None

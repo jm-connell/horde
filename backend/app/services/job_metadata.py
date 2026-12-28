@@ -148,6 +148,10 @@ def _drop_short(job_id: int, url: str) -> None:
     from .downloads.progress import progress_store
     from .downloads.queue import download_queue
 
+    if download_queue.is_running(job_id):
+        # The download makes the same check before it fetches anything, and
+        # drops the job itself. Stopping it here would report "Cancelled".
+        return
     download_queue.cancel_job(job_id)
     with Session(get_engine()) as session:
         job = session.get(DownloadJob, job_id)
