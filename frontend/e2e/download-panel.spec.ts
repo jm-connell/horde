@@ -135,11 +135,19 @@ test("the panel grows out of its button and goes back into it", async ({
 }) => {
   await openStream(page);
   const from = (await button(page).boundingBox())!;
-  /** The panel's box with its movement held at `at` (0 to 1). */
+  // Held from its first frame: a busy machine would be past it before a look.
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const moving = animate.apply(this, args);
+      if (this.querySelector("[data-horde='download-panel']")) moving.pause();
+      return moving;
+    };
+  });
+  /** The panel's box with its movement at `at` (0 to 1). */
   const heldAt = (at: number) =>
     panelOf(page).evaluate((panel, at) => {
       const moving = panel.parentElement!.getAnimations()[0]!;
-      moving.pause();
       moving.currentTime = at * Number(moving.effect!.getTiming().duration);
       const { x, y, width, height } = panel.getBoundingClientRect();
       const { opacity } = getComputedStyle(panel.parentElement!);
@@ -169,6 +177,8 @@ test("the panel grows out of its button and goes back into it", async ({
   ).toBeVisible();
 
   await button(page).click();
+  const back = await heldAt(1);
+  expect(back.width).toBeLessThan(30);
   await expect(panelOf(page)).toHaveCount(0);
 });
 
