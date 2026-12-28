@@ -74,6 +74,14 @@ async function launch(page: Page, path: string) {
 
 /** The tab bar leaves while the page scrolls down: bring it back. */
 async function scrollUpABit(page: Page) {
+  // The scroll before this one is reported with the next frame, and the browser
+  // would make one move of both.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done))
+      )
+  );
   await page.evaluate(() => window.scrollBy(0, -20));
   await expect(page.locator("[data-horde='tab-bar']")).toBeInViewport({
     ratio: 1,
