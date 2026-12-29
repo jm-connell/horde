@@ -215,8 +215,8 @@ async function stubLongChannel(page: import("@playwright/test").Page) {
       },
     });
   });
-  await page.route(/\/api\/downloads\/preview\?/, (route) =>
-    route.fulfill({ status: 502, json: { detail: "offline", code: "x" } })
+  await page.route(/\/api\/preview\//, (route) =>
+    route.fulfill({ status: 404, json: { detail: "offline", code: "x" } })
   );
   return offsets;
 }
@@ -264,6 +264,57 @@ test("Back returns to the place in a long channel page", async ({ page }) => {
   await openChannel(page, "Kiln");
   await expect(sort).toContainText("Recent");
   await expect(page.locator("[data-horde='feed-card']")).toHaveCount(31);
+});
+
+test("Back finds the place after a stream said where its channel lives", async ({
+  page,
+}) => {
+  await stubLongChannel(page);
+  // Subscribed to by @handle, and nothing of it downloaded that says so.
+  await page.unroute(/\/api\/channels(\?.*)?$/);
+  await page.request.put("/api/follows", {
+    headers: CSRF_HEADERS,
+    data: {
+      channel_url: "https://www.youtube.com/@kiln",
+      channel_name: "Kiln",
+      notify: false,
+    },
+  });
+  // The stream itself names the channel's other address, as yt-dlp does.
+  await page.route(/\/api\/preview\/meta\?/, (route) =>
+    route.fulfill({
+      json: {
+        id: "kiln0000079",
+        title: "Kiln upload 80.",
+        channel: "Kiln",
+        channel_url: "https://www.youtube.com/channel/UCkilnkilnkilnkilnkilnki",
+        source_url: "https://www.youtube.com/watch?v=kiln0000079",
+        duration: 600,
+        subtitles: [],
+        available_presets: [],
+      },
+    })
+  );
+  await page.goto("/?channel=Kiln");
+  await expect(feedCard(page, "Kiln upload 1.")).toBeVisible();
+  await expect(async () => {
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    );
+    await expect(feedCard(page, "Kiln upload 95.")).toHaveCount(1, {
+      timeout: 500,
+    });
+  }).toPass();
+  const card = feedCard(page, "Kiln upload 80.");
+  await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await card.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/watch\?/);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("horde.channelUrls")))
+    .toContain("UCkiln");
+
+  await page.goBack();
+  await expect(card).toBeInViewport();
 });
 
 test("a modified click on Home leaves this tab's channel open", async ({

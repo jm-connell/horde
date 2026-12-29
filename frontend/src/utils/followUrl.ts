@@ -50,6 +50,18 @@ function addressKind(url: string): "handle" | "id" | null {
 }
 
 /**
+ * Whether two addresses can be of one channel: they are the same, or one is a
+ * `/@handle` and the other a `/channel/UC…`.
+ */
+export function maybeSameChannel(a: string, b: string): boolean {
+  const [one, other] = [normalizeChannelUrl(a), normalizeChannelUrl(b)];
+  if (!one || !other) return false;
+  if (one === other) return true;
+  const kinds = [addressKind(one), addressKind(other)];
+  return kinds.includes("handle") && kinds.includes("id");
+}
+
+/**
  * The follow of the channel at `url` (normalized): the one saved under that URL,
  * else the only one with the channel's name, when one of the two URLs is its
  * `/@handle` and the other its `/channel/UC…`. Mirrors the server's
@@ -66,10 +78,7 @@ export function followOf<
     (f) => f.channel_name?.trim().toLowerCase() === wanted
   );
   if (named.length !== 1) return undefined;
-  const kinds = [addressKind(url), addressKind(named[0].channel_url)];
-  return kinds.includes("handle") && kinds.includes("id")
-    ? named[0]
-    : undefined;
+  return maybeSameChannel(url, named[0].channel_url) ? named[0] : undefined;
 }
 
 export function isYoutubeChannelUrl(raw: string | null | undefined): boolean {

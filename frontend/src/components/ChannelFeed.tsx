@@ -21,6 +21,7 @@ import {
   isPastStream,
   longStreamConfirm,
 } from "../utils/longStream";
+import { maybeSameChannel } from "../utils/followUrl";
 import {
   feedSearchStatusLabel,
   formatSearchMatchCount,
@@ -422,8 +423,13 @@ export default function ChannelFeed({
     let saved = wentBack.current
       ? queryClient.getQueryData<SavedFeed>(key)
       : undefined;
-    // Two channels can share a name.
-    if (channelUrl && saved?.channelUrl && saved.channelUrl !== channelUrl)
+    // Two channels can share a name, and one can have two addresses: a stream
+    // opened from here may have told the other one.
+    if (
+      channelUrl &&
+      saved?.channelUrl &&
+      !maybeSameChannel(saved.channelUrl, channelUrl)
+    )
       saved = undefined;
     setEntries(saved?.entries ?? []);
     setSearchEntries(null);
