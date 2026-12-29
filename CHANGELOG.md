@@ -44,6 +44,9 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **Typing in the box on the Subscriptions page no longer stutters.** With many
+  subscriptions the whole list was drawn again at each letter, which froze the
+  browser for seconds. The list now follows a moment after you stop typing (#281).
 - **Live checks no longer flood your DNS server.** Every check of a subscribed
   channel, every five minutes, went through up to three redirects (in the EU,
   by way of YouTube's consent page), each with its own request and DNS lookup.

@@ -7,6 +7,7 @@ import Collapse from "../../components/Collapse";
 import { button } from "../../components/buttons";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
+import { useAfterPause } from "../../hooks/useAfterPause";
 import { useSubscribe } from "../../queries/follows";
 import { queryKeys } from "../../queries/keys";
 import { formatCompactCount } from "../../utils";
@@ -102,7 +103,7 @@ export default function AddChannel({
   onTextChange,
 }: {
   subscribed: Set<string>;
-  /** The box's text as typed, so the page can show matching subscriptions. */
+  /** The box's text once typing pauses, for the page to show matching subscriptions. */
   onTextChange: (text: string) => void;
 }) {
   const { can } = useAuth();
@@ -118,7 +119,7 @@ export default function AddChannel({
   const [busy, setBusy] = useState(false);
 
   const text = value.trim();
-  useEffect(() => onTextChange(text), [text, onTextChange]);
+  useAfterPause(text, onTextChange);
   const debounced = useDebounced(text);
   const isLink = LINK_RE.test(debounced);
   const ready = debounced.length >= 2 && !picked;

@@ -88,21 +88,36 @@ export function askProgressText(c: AskChannel): string {
   return parts.join(" · ");
 }
 
-/** The Ask channel for a library channel, by URL or, failing that, by name. */
-export function findAskChannel(
-  channels: AskChannel[],
+type FindAskChannel = (
   channelUrl: string | null | undefined,
   channelName: string | null | undefined
+) => AskChannel | null;
+
+/**
+ * Finds the Ask channel for a library channel, by URL or, failing that, by
+ * name. For many channels, make one and keep it: it reads the list only once.
+ */
+export function askChannelFinder(channels: AskChannel[]): FindAskChannel {
+  const byUrl = new Map<string, AskChannel>();
+  const byName = new Map<string, AskChannel>();
+  for (const c of channels) {
+    const url = normalizeChannelUrl(c.channel_url);
+    if (url && !byUrl.has(url)) byUrl.set(url, c);
+    const name = (c.channel_name ?? "").trim().toLowerCase();
+    if (name && !byName.has(name)) byName.set(name, c);
+  }
+  return (channelUrl, channelName) =>
+    byUrl.get(normalizeChannelUrl(channelUrl ?? "") ?? "") ??
+    byName.get((channelName ?? "").trim().toLowerCase()) ??
+    null;
+}
+
+/** `askChannelFinder` for a single channel. */
+export function findAskChannel(
+  channels: AskChannel[],
+  ...channel: Parameters<FindAskChannel>
 ): AskChannel | null {
-  const url = normalizeChannelUrl(channelUrl ?? "");
-  const name = (channelName ?? "").trim().toLowerCase();
-  return (
-    channels.find((c) => url && normalizeChannelUrl(c.channel_url) === url) ??
-    channels.find(
-      (c) => name && (c.channel_name ?? "").trim().toLowerCase() === name
-    ) ??
-    null
-  );
+  return askChannelFinder(channels)(...channel);
 }
 
 export interface VideoGroup {

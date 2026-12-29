@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
@@ -17,7 +17,7 @@ import {
 import { queryKeys } from "../queries/keys";
 import type { AskChannel, Subscription } from "../types";
 import { formatCompactCount, formatRelative } from "../utils";
-import { findAskChannel } from "./ask/askLinks";
+import { askChannelFinder } from "./ask/askLinks";
 import { saveChannelUrl } from "./libraryStorage";
 import AddChannel from "./subscriptions/AddChannel";
 import { subscriptionMatches } from "./subscriptions/match";
@@ -129,7 +129,7 @@ function videoCount(sub: Subscription): string {
   return sub.video_count === 1 ? "1 video" : `${sub.video_count} videos`;
 }
 
-function SubscriptionCard({
+const SubscriptionCard = memo(function SubscriptionCard({
   sub,
   ask,
   onOpen,
@@ -179,7 +179,7 @@ function SubscriptionCard({
       <SettingsButton sub={sub} onOpen={onOpen} />
     </li>
   );
-}
+});
 
 /** A channel that downloads or cleans up for everyone but you do not subscribe to. */
 function ServerChannelRow({
@@ -274,8 +274,13 @@ function SubscriptionSettings({
 export default function Subscriptions() {
   const { can } = useAuth();
   const { items, isLoading, isError, error } = useSubscriptions();
-  const askChannels = useAskChannels(true).data?.items ?? [];
+  const askChannels = useAskChannels(true).data?.items;
+  const findAsk = useMemo(
+    () => askChannelFinder(askChannels ?? []),
+    [askChannels]
+  );
   const [open, setOpen] = useState<Subscription | null>(null);
+  /** What the add box holds, once typing pauses. */
   const [typed, setTyped] = useState("");
   const allMine = items.filter((s) => s.following);
   const allServer = items.filter((s) => !s.following);
@@ -284,12 +289,8 @@ export default function Subscriptions() {
   const matched =
     typed.length >= 2 ? items.filter((s) => subscriptionMatches(s, typed)) : [];
   const filtering = matched.length > 0;
-  const mine = filtering ? allMine.filter((s) => matched.includes(s)) : allMine;
-  const server = filtering
-    ? allServer.filter((s) => matched.includes(s))
-    : allServer;
-  const askFor = (sub: Subscription) =>
-    findAskChannel(askChannels, sub.channel_url, sub.channel_name);
+  const mine = filtering ? matched.filter((s) => s.following) : allMine;
+  const server = filtering ? matched.filter((s) => !s.following) : allServer;
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -346,7 +347,7 @@ export default function Subscriptions() {
                 <SubscriptionCard
                   key={sub.channel_url}
                   sub={sub}
-                  ask={askFor(sub)}
+                  ask={findAsk(sub.channel_url, sub.channel_name)}
                   onOpen={setOpen}
                 />
               ))}
@@ -369,7 +370,7 @@ export default function Subscriptions() {
                   <ServerChannelRow
                     key={sub.channel_url}
                     sub={sub}
-                    ask={askFor(sub)}
+                    ask={findAsk(sub.channel_url, sub.channel_name)}
                     onOpen={setOpen}
                   />
                 ))}
