@@ -68,6 +68,8 @@ All notable changes to Horde are documented here. The format follows
   select, and every other one, had a more solid fill than the buttons next to it.
 - **The library's sort select fits its text.** It no longer has empty space after
   "Recently added", and stays the same width whichever sort you pick.
+- **A search survives a reload.** It is in the page's address now (`/?q=…`), as an
+  open channel is, so Back and Forward go in and out of it too.
 
 ## [1.6.0] - 2026-12-29
 

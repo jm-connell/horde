@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigationType, useSearchParams } from "react-router-dom";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
+import {
+  useLocation,
+  useNavigationType,
+  useSearchParams,
+} from "react-router-dom";
 import { useSearch } from "../../context/SearchContext";
 import {
   loadSavedLibrarySort,
@@ -11,25 +21,30 @@ import type { Settings } from "../../hooks/useSettings";
 import {
   buildVideoFilters,
   defaultSortState,
+  FROM_SEARCH_BOX,
+  isFromSearchBox,
   readLibraryParams,
   sortAfterChange,
   sortAfterToggle,
   withChannel,
   withoutTabParam,
+  withSearch,
 } from "./libraryQuery";
 
 /**
- * The state that decides which videos the library lists: the channel and tag
- * (from the address; a tag is also set by clicks), the Not on disk filter
- * (address only), the sort and the typed search.
+ * The state that decides which videos the library lists: the channel, the
+ * search and the tag (from the address; a tag is also set by clicks), the Not
+ * on disk filter (address only) and the sort.
  */
 export function useLibraryQuery(
   settings: Settings,
   update: (patch: Partial<Settings>) => void
 ) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { search } = useSearch();
+  const { search, setSearch, clearSearch } = useSearch();
   const navigationType = useNavigationType();
+  /** The search box opened this address, and may hold more than it says. */
+  const fromBox = isFromSearchBox(useLocation().state);
   // The open channel is the address's, so a reload and Back keep it.
   const activeChannel = readLibraryParams(searchParams).channel;
   const setActiveChannel = useCallback(
@@ -66,11 +81,38 @@ export function useLibraryQuery(
     }
   }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps -- sync from the URL only; update/setSearchParams are not inputs to this sync
 
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  // The search is the address's too. A reload, Back or a link puts it in the
+  // box; what is typed goes the other way after a pause, as one entry: the
+  // first search from a page is a new one, what follows takes its place.
+  const debouncedSearch = readLibraryParams(searchParams).search;
+  useLayoutEffect(() => {
+    if (!fromBox || navigationType === "POP") setSearch(debouncedSearch);
+  }, [searchParams, debouncedSearch, fromBox, navigationType, setSearch]);
   useEffect(() => {
-    const id = setTimeout(() => setDebouncedSearch(search), 300);
+    if (search.trim() === debouncedSearch) return;
+    const id = setTimeout(() => {
+      // A video was opened meanwhile, and this page stays up until it shows.
+      if (window.location.pathname !== "/") return;
+      setSearchParams(withSearch(searchParams, search, activeTag), {
+        replace: Boolean(debouncedSearch) || fromBox,
+        state: FROM_SEARCH_BOX,
+      });
+    }, 300);
     return () => clearTimeout(id);
-  }, [search]);
+  }, [
+    search,
+    debouncedSearch,
+    fromBox,
+    searchParams,
+    setSearchParams,
+    activeTag,
+  ]);
+  /** Back to the page without its search, at once. */
+  const leaveSearch = () => {
+    clearSearch();
+    if (debouncedSearch)
+      setSearchParams(withSearch(searchParams, "", activeTag));
+  };
 
   // Read from the address each render: only a link sets it (after a restore).
   const missingOnly = readLibraryParams(searchParams).missing;
@@ -108,6 +150,7 @@ export function useLibraryQuery(
     sort,
     order,
     debouncedSearch,
+    leaveSearch,
     mainFilters,
     handleSortChange,
     toggleOrder,

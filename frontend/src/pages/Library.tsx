@@ -56,7 +56,7 @@ import { useTagDrawer } from "./library/useTagDrawer";
 
 function OnlineLibrary() {
   const [settings, update] = useSettings();
-  const { search, clearSearch } = useSearch();
+  const { search } = useSearch();
   const [showAllChannels, setShowAllChannels] = useState(false);
 
   const {
@@ -69,26 +69,17 @@ function OnlineLibrary() {
     sort,
     order,
     debouncedSearch,
+    leaveSearch,
     mainFilters,
     handleSortChange,
     toggleOrder,
   } = useLibraryQuery(settings, update);
-  const { homeTab, setHomeTab } = useHomeTab(search);
-
-  // The nav search searches the whole library from any page: typing on a
-  // channel page leaves it (TopNav goes home; channel pages search their feed in
-  // their own box). Opening a channel while a search is still in the box (a
-  // channel link on a watch page reached from search results) clears the search.
-  const lastSearchRef = useRef(search);
-  useEffect(() => {
-    const typed = search !== lastSearchRef.current;
-    lastSearchRef.current = search;
-    if (search.trim() && activeChannel && !typed) clearSearch();
-  }, [search, activeChannel, clearSearch]);
+  const searching = Boolean(search.trim() || debouncedSearch);
+  const { homeTab, setHomeTab } = useHomeTab(searching);
 
   const isHome = !activeChannel && !activeTag && !missingOnly;
   // On the Library tab, load Recommended ahead so it opens at once.
-  usePrefetchDiscover(isHome && homeTab === "library" && !search.trim());
+  usePrefetchDiscover(isHome && homeTab === "library" && !searching);
   const onChannelPage = Boolean(activeChannel);
   // Recommended works without AI (ranked from the watch history).
   const showHomeTabs = isHome;
@@ -365,7 +356,7 @@ function OnlineLibrary() {
             onHomeTab={(tab) => {
               // During a search the library's results show; picking a tab
               // means leaving the search for that tab.
-              if (search.trim()) clearSearch();
+              if (searching) leaveSearch();
               setHomeTab(tab);
             }}
             settings={settings}

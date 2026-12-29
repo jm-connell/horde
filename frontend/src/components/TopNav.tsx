@@ -19,6 +19,7 @@ import { useInstalledApp } from "../hooks/useInstalledApp";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { loadSettings, useSettings } from "../hooks/useSettings";
+import { FROM_SEARCH_BOX, withSearch } from "../pages/library/libraryQuery";
 import { addSearch, removeSearch } from "../searchHistory";
 import AccountMenu from "./auth/AccountMenu";
 import { AnimatedCircularProgressBar } from "./AnimatedCircularProgressBar";
@@ -262,8 +263,13 @@ export default function TopNav() {
       setSearchOpen(true);
     });
     (useHamburger ? searchInputRef : desktopSearchRef).current?.focus();
-    if (location.pathname !== "/" || location.search) {
-      navigate({ pathname: "/", search: "" });
+    // To the home page, without a channel or tag but with any search.
+    const query = withSearch(new URLSearchParams(), search, null).toString();
+    if (
+      location.pathname !== "/" ||
+      new URLSearchParams(location.search).toString() !== query
+    ) {
+      navigate({ pathname: "/", search: query }, { state: FROM_SEARCH_BOX });
     }
   };
 
@@ -275,15 +281,15 @@ export default function TopNav() {
   });
 
   // Search lives in the nav on every page; results are the home page's, so
-  // typing anywhere else, or on a `?channel=` page, goes home (Library closes a
-  // channel opened from the sidebar itself). A tag filter on home is kept.
+  // typing anywhere else, or on a `?channel=` page, goes home. Library puts
+  // what is typed in the address (`/?q=`) and keeps a tag filter on home.
   // New results start at the top, however far down the page was scrolled.
   const onSearchInput = (value: string) => {
     setSearch(value);
     const onHome =
       location.pathname === "/" &&
       !new URLSearchParams(location.search).has("channel");
-    if (!onHome) navigate("/");
+    if (!onHome) navigate("/", { state: FROM_SEARCH_BOX });
     window.scrollTo({ top: 0 });
   };
 

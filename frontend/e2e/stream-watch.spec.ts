@@ -358,7 +358,7 @@ test("the channel link on a stream reached from a search opens the channel", asy
   // Searching goes to the results; Back returns to the stream with the query
   // still set, as after opening a result.
   await (await openSearchBox(page)).fill("ridge");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL("/?q=ridge");
   await page.goBack();
 
   await channelLink.click();

@@ -7,7 +7,7 @@ import { homeTabOf, takeBrowserHomeTab, type HomeTab } from "../libraryStorage";
  * visit, on any device, opens on the tab chosen last. A search always shows
  * the library's results, but does not change the saved choice.
  */
-export function useHomeTab(search: string) {
+export function useHomeTab(searching: boolean) {
   const [settings, update] = useSettings();
   const saved = homeTabOf(settings.homeTab);
 
@@ -22,5 +22,5 @@ export function useHomeTab(search: string) {
     if (old === "recommended") setHomeTab(old);
   }, [setHomeTab]);
 
-  return { homeTab: search.trim() ? "library" : saved, setHomeTab };
+  return { homeTab: searching ? "library" : saved, setHomeTab };
 }

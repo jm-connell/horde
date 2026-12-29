@@ -165,7 +165,7 @@ test("a channel opened from the rail survives a reload and Back", async ({
   await openChannel(page, "Kiln");
   await expect(title("Kiln")).toBeVisible();
   await (await openSearchBox(page)).fill("Aurora");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL("/?q=Aurora");
   await expect(videoCard(page, "Aurora Drift").first()).toBeVisible();
   await expect(title("Kiln")).toHaveCount(0);
 });
@@ -209,6 +209,107 @@ test("Home clears the search and its results", async ({ page }) => {
   ).toBeVisible();
   await expect(heading).toHaveCount(0);
   await expect(await openSearchBox(page)).toHaveValue("");
+});
+
+test("a search survives a reload, Back and Forward", async ({ page }) => {
+  await page.goto("/");
+  await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
+  const entries = () => page.evaluate(() => window.history.length);
+  const start = await entries();
+  const results = page.getByRole("region", { name: /^Results/ });
+  const searched = async (query: string, title: string) => {
+    await expect(videoCard(results, title)).toBeVisible();
+    await expect(page).toHaveURL(`/?q=${query.replace(" ", "+")}`);
+    await expect(await openSearchBox(page)).toHaveValue(query);
+  };
+
+  // Typed with pauses, so results load on the way: still one entry in all.
+  const box = await openSearchBox(page);
+  await box.pressSequentially("Aurora", { delay: 20 });
+  await searched("Aurora", "Aurora Drift");
+  await box.pressSequentially(" Drift", { delay: 400 });
+  await searched("Aurora Drift", "Aurora Drift");
+  expect(await entries()).toBe(start + 1);
+
+  await page.reload();
+  await searched("Aurora Drift", "Aurora Drift");
+
+  // Back from a result, then out of the search and into it again.
+  await videoCard(results, "Aurora Drift").click();
+  await expect(
+    page.getByRole("heading", { name: "Aurora Drift", level: 1 })
+  ).toBeVisible();
+  await page.goBack();
+  await searched("Aurora Drift", "Aurora Drift");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(results).toHaveCount(0);
+  await expect(await openSearchBox(page)).toHaveValue("");
+  await page.goForward();
+  await searched("Aurora Drift", "Aurora Drift");
+});
+
+test("leaving a search takes it out of the address", async ({ page }) => {
+  const results = page.getByRole("region", { name: /^Results/ });
+  await page.goto("/?q=Aurora");
+  await expect(videoCard(results, "Aurora Drift")).toBeVisible();
+
+  // Emptying the box, then searching again: the same entry.
+  const box = await openSearchBox(page);
+  await expect(box).toHaveValue("Aurora");
+  await box.fill("");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(results).toHaveCount(0);
+  await box.fill("Paper");
+  await expect(videoCard(results, "Paper Kites")).toBeVisible();
+  await expect(page).toHaveURL("/?q=Paper");
+
+  // A home tab leaves the search for that tab; Back returns to it.
+  await page.getByRole("tab", { name: "Library", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(results).toHaveCount(0);
+  await expect(await openSearchBox(page)).toHaveValue("");
+  await page.goBack();
+  await expect(videoCard(results, "Paper Kites")).toBeVisible();
+  await expect(await openSearchBox(page)).toHaveValue("Paper");
+
+  // So does a channel.
+  if (hasChannelRail(page)) {
+    await openChannel(page, "Kiln");
+    await expect(page).toHaveURL("/?channel=Kiln");
+    await expect(
+      page.getByRole("heading", { name: /^Kiln/, level: 1 })
+    ).toBeVisible();
+    await expect(await openSearchBox(page)).toHaveValue("");
+    await page.goBack();
+    await expect(videoCard(results, "Paper Kites")).toBeVisible();
+  }
+
+  // Home, then Back.
+  await openNav(page, "Home");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(results).toHaveCount(0);
+  await page.goBack();
+  await expect(videoCard(results, "Paper Kites")).toBeVisible();
+});
+
+test("a search on a tag page keeps the tag", async ({ page }) => {
+  await page.goto("/?tag=ambient");
+  const title = page.getByRole("heading", { name: "#ambient", level: 1 });
+  await expect(title).toBeVisible();
+  const box = page.getByPlaceholder("Search", { exact: true });
+  if (hasChannelRail(page)) await box.fill("Aurora");
+  else {
+    // The phone's Search button starts a search of everything.
+    await openSearchBox(page);
+    await expect(page).toHaveURL(/\/$/);
+    return;
+  }
+  await expect(page).toHaveURL("/?tag=ambient&q=Aurora");
+  await expect(title).toBeVisible();
+  await page.reload();
+  await expect(title).toBeVisible();
+  await expect(box).toHaveValue("Aurora");
 });
 
 test("Home keeps the Recommended tab", async ({ page }) => {
@@ -475,7 +576,7 @@ test("going Back to a video does not keep a half-typed search", async ({
   // Typing takes the search home; Back returns to the video with it typed.
   const box = await openSearchBox(page);
   await box.fill("aur");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL("/?q=aur");
   await page.goBack();
   await expect(heading).toBeVisible();
   // Give a (debounced) save the time it would take.
