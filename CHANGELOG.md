@@ -123,6 +123,8 @@ All notable changes to Horde are documented here. The format follows
   next row with the channel, date and other details.
 - **Save file to device** is now **Save as a video file**, and is on the
   Offline page too.
+- **Selected videos have one Save to this device button**, which does what
+  **This device** does in the Download panel.
 - **Liquid glass keeps its light to a streak along the top**, so tall panels
   no longer turn grey, and the Download panel lets more of the page through.
 - **"More like this" is no longer mostly the video's own channel.** Under a
@@ -213,6 +215,29 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **Adding a note to several videos keeps the notes they have.** The new one
+  goes below; it used to replace them, with no warning.
+- **Horde stops asking about a channel's videos when YouTube refuses.** It went
+  on through up to 200 of them, which kept the server's address flagged. It now
+  waits 30 minutes, longer while the refusals go on.
+- **A smaller audio download is smaller.** "Audio 64k" saved the full track, and
+  the sizes shown were wrong. A choice is offered only when it gives another
+  file, so sites that send sound and picture together, such as Dailymotion, have
+  no audio choice.
+- **An open channel stays open** after a reload and when you go back to it,
+  however you opened it. A channel opened from a streamed video lists its videos
+  and offers **Subscribe**, instead of saying that no YouTube address is known.
+- **A pasted link no longer takes the last video's title** when it cannot be
+  read, and links on lines of their own are all kept.
+- **The player keeps its size while a stream loads.** It shrank to a strip and
+  the page jumped; in theater mode the top bar squeezed itself too.
+- **The Settings search finds what is there.** Many words, "backup" among them,
+  opened an empty page. A search without a match now says so.
+- **A cancelled download has Retry**, and removing a failed one no longer says
+  that its video stays in the library.
+- **Watching a stream without the right to download** no longer shows an error.
+- **The Custom theme's accent text** is no longer black on a dark background.
+- **A double click on Create makes one playlist**, not two.
 - **A download "to this device" is saved only on the device that asked for it.**
   Every open Horde page used to save a copy when one finished, other people's
   phones included. It also gets its thumbnail now.
@@ -220,7 +245,8 @@ All notable changes to Horde are documented here. The format follows
   empty comments box.
 - **Turning a phone on its side and back no longer loses the header** on a page
   too short to scroll, such as a downloaded video's.
-- **Captions in the iPhone's own fullscreen player** are centred and larger.
+- **Captions in the iPhone's own fullscreen player** are centred and larger,
+  and have one background instead of two.
 - **Dailymotion links download again.** The site turns away anything but a
   browser, and Horde now ships what yt-dlp needs to pass for one.
 - **A refusal by another site is no longer blamed on YouTube**, nor on the PO
