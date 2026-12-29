@@ -13,7 +13,7 @@ React Router can hold a navigation up (`useBlocker`) only with its data router, 
 - **Every open layer has an entry of its own** above its page's, with the same address and router state plus the number of layers open there (`frontend/src/backStack.ts`). Back onto a lower number closes the topmost ones.
 - **It leaves none behind.** A layer closed any other way is gone back over at once. A page opened from a layer takes the layer's entry. After a reload, which closes a dialog, the app steps off the dialog's entry.
 - **The router does not see it.** It is given a `window` of ours, which passes on pops between pages only and holds the router's own navigations for the few milliseconds in which one of our moves is under way.
-- **It is done in the shared parts.** Every dialog and sheet with a focus trap has it from `useFocusTrap`: Back does what Escape does. The Download panel, the Ask and Algorithm panel, the phone's menu and the narrow channel list call `useBackToClose`. A docked or folded Ask panel is part of the window, not over the page, so Back leaves it alone.
+- **It is done in the shared parts.** Every dialog and sheet with a focus trap has it from `useFocusTrap`: Back does what Escape does. The Download panel, the phone's menu, the narrow channel list and, on a phone, the Ask and Algorithm panel call `useBackToClose`. On a wider screen that panel is beside the page, floating, docked or folded: a part of the window that stays from one page to the next, so Back leaves it alone.
 
 ## Consequences
 

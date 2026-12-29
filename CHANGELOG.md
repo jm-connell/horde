@@ -69,9 +69,10 @@ All notable changes to Horde are documented here. The format follows
 - **A video downloaded as audio only looks like audio.** The player shows its
   thumbnail with an "Audio only" badge instead of a black box, and Horde no
   longer starts on seek previews for it each time you open it.
-- **Back closes what is open first.** A dialog, question, sheet, side panel or
-  the phone's menu closes, topmost first, instead of the page behind it going
-  away. The iPhone app's swipe from the left edge does the same.
+- **Back closes what is open first.** A dialog, question, sheet or the phone's
+  menu closes, topmost first, instead of the page behind it going away; so does
+  Ask on a phone, where it covers the page. The iPhone app's swipe from the left
+  edge does the same.
 - **Back returns to your place on a long channel page**, with the same tab, sort
   and search, instead of the top of its first videos.
 - **A search survives a reload.** It is in the page's address now (`/?q=…`), as an

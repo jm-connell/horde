@@ -271,9 +271,9 @@ export default function SidePanelFrame({
   // Escape closes the showing body while focus is inside (it is not modal).
   const closeRef = useRef(() => onCloseTab(active.id));
   closeRef.current = () => onCloseTab(active.id);
-  // So does Back while it lies over the page. Docked it is a part of the page
-  // that stays from one to the next, and folded it is out of the way.
-  useBackToClose(!dockedHere && !minimized, closeRef.current, active.id);
+  // So does Back on a phone, where it covers the page. Beside the page it is a
+  // part of the window, which stays from one page to the next.
+  useBackToClose(isMobile && !minimized, closeRef.current, active.id);
   useEffect(() => {
     const el = panelRef.current;
     if (!el) return;

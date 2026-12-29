@@ -209,10 +209,8 @@ test("a sheet opened by the address closes for good", async ({ page }) => {
   await expect(sheet).toHaveCount(0);
 });
 
-test("Back closes the panel a dialog opened, not the dialog again", async ({
-  page,
-}) => {
-  await openLibrary(page);
+/** Open the algorithm panel from a card of Recommended. */
+async function openAlgorithm(page: Page) {
   await page.getByRole("tab", { name: "Recommended" }).click();
   await page
     .locator("[data-rec-key]")
@@ -226,11 +224,24 @@ test("Back closes the panel a dialog opened, not the dialog again", async ({
   await expect(why).toHaveCount(0);
   const panel = page.locator("[data-horde='side-panel']");
   await expect(panel).toBeVisible();
+  return panel;
+}
+
+test("Back leaves a panel beside the page alone", async ({ page }) => {
+  await openLibrary(page);
+  const ask = page.locator("[data-horde='help-chat']");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(ask).toBeVisible();
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(page).toHaveURL(/\/history$/);
   await page.goBack();
-  await expect(panel).toHaveCount(0);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/history$/);
+  await page.goBack();
   await page.goBack();
   await onPlaylists(page);
+  await expect(ask).toBeVisible();
 });
 
 test("closing a panel keeps the page where it was scrolled to", async ({
@@ -306,6 +317,18 @@ test.describe("on a phone", () => {
     await page.goBack();
     await expect(title).toBeVisible();
     await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goBack();
+    await onPlaylists(page);
+  });
+
+  test("Back closes the panel a dialog opened, not the dialog again", async ({
+    page,
+  }) => {
+    await openLibrary(page);
+    const panel = await openAlgorithm(page);
+    await page.goBack();
+    await expect(panel).toHaveCount(0);
     await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await onPlaylists(page);
