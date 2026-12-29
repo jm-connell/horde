@@ -135,6 +135,11 @@ function AutoDownloadForm({
           onChange={toggle}
         />
       </label>
+      {turningOn && !policy.enabled && (
+        <p className="text-xs text-warning">
+          Not on yet: choose what you want below, then save.
+        </p>
+      )}
 
       <Collapse open={enabled}>
         <div className="space-y-4">

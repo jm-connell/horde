@@ -196,6 +196,11 @@ function RetentionForm({
           onChange={toggle}
         />
       </label>
+      {enabled && !rule.enabled && (
+        <p className="text-xs text-warning">
+          Not on yet: choose what you want below, then save.
+        </p>
+      )}
 
       <fieldset className="space-y-3" disabled={!editable}>
         <legend className="sr-only">Limits</legend>

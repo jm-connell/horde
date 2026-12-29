@@ -96,6 +96,7 @@ All notable changes to Horde are documented here. The format follows
 - **Turning a channel's automatic downloads or cleanup off works right away.** The
   switches in the channel's settings were forgotten unless **Save** was pressed
   too, so a cleanup you had turned off went on moving videos to the trash.
+  Turning one on still waits for **Save**, and now says so.
 - **A failed or cancelled download is no longer called "Working…".** One that
   ended before its title was known shows its link.
 - **Resync metadata says what it did.** Resyncing selected videos always said

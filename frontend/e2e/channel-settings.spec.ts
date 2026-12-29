@@ -86,7 +86,11 @@ test("saving an auto-download change shows its chip", async ({ page }) => {
     .click();
   await sheet.getByRole("button", { name: "Auto-download resolution" }).click();
   await page.getByRole("option", { name: "720p" }).click();
+  // Off saves itself, on does not: it says so until it is saved.
+  const notYet = sheet.getByText("Not on yet", { exact: false });
+  await expect(notYet).toBeVisible();
   await sheet.getByRole("button", { name: "Save automatic downloads" }).click();
+  await expect(notYet).toHaveCount(0);
   await expect(page.getByText("Automatic downloads saved")).toBeVisible();
   expect(saved).toMatchObject({
     enabled: true,
@@ -279,7 +283,10 @@ test("a retention rule previews, saves and shows in the header", async ({
   await section
     .getByRole("switch", { name: "Clean up this channel automatically" })
     .click();
+  const notYet = section.getByText("Not on yet", { exact: false });
+  await expect(notYet).toBeVisible();
   await section.getByRole("button", { name: "Save cleanup rule" }).click();
+  await expect(notYet).toHaveCount(0);
   await expect(page.getByText("Cleanup rule saved")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
