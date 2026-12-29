@@ -1,6 +1,19 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
+/** Where a proxy sends what it is asked for. */
+export interface Route {
+  /** Horde's own address. */
+  target: string;
+  /** The path of the proxy's address that is Horde's ("" for all of it). */
+  base: string;
+  /** Take the path off on the way (nginx's `proxy_pass http://horde/;`), or pass
+   *  it on (`proxy_pass http://horde;`). */
+  strip?: boolean;
+  /** Paths outside `base` that go to Horde too. */
+  also?: string[];
+}
+
 /** A reverse proxy that gives Horde one path of its address. */
 export interface PathProxy {
   /** `http://127.0.0.1:<port>`, shared with whatever else the host serves. */
@@ -9,34 +22,28 @@ export interface PathProxy {
   strays: string[];
   /** Answers of 400 and up, with what was asked. */
   refused: string[];
+  /** Change the proxy's settings, at the same address. */
+  route: (next: Route) => void;
   close: () => Promise<void>;
 }
 
-/**
- * Serve `base` of a new address from Horde at `target`, as nginx does.
- * `strip`: take the path off on the way (`proxy_pass http://horde/;`), else pass
- * it on (`proxy_pass http://horde;`). Everything else is a 404 of its own.
- */
-export async function startProxy(
-  target: string,
-  base: string,
-  { strip }: { strip: boolean }
-): Promise<PathProxy> {
-  const to = new URL(target);
+export async function startProxy(first: Route): Promise<PathProxy> {
+  let route = first;
   const strays: string[] = [];
   const refused: string[] = [];
   const server = http.createServer((req, res) => {
     const url = req.url ?? "/";
-    if (
-      (url !== base && !/^[/?]/.test(url.slice(base.length))) ||
-      !url.startsWith(base)
-    ) {
+    const { base, strip, also = [] } = route;
+    const under =
+      url.startsWith(base) && /^([/?]|$)/.test(url.slice(base.length));
+    if (!under && !also.includes(url)) {
       strays.push(`${req.method} ${url}`);
-      res.writeHead(404, { "Content-Type": "text/plain" });
-      res.end("Not Horde's");
+      res.writeHead(404, { "Content-Type": "text/html" });
+      res.end("<title>Another app</title>Another app");
       return;
     }
-    const path = strip ? url.slice(base.length) || "/" : url;
+    const path = strip && under ? url.slice(base.length) : url;
+    const to = new URL(route.target);
     const forwarded = http.request(
       {
         host: to.hostname,
@@ -63,6 +70,7 @@ export async function startProxy(
     origin: `http://127.0.0.1:${port}`,
     strays,
     refused,
+    route: (next) => (route = next),
     close: () =>
       new Promise((done) => {
         server.closeAllConnections();

@@ -106,9 +106,31 @@ A proxy can tell apps apart by name (`horde.example.com`, `photos.example.com`) 
           - traefik.http.services.horde.loadbalancer.server.port=8080
         ```
 
-3. Open `https://example.com/horde/`. For a public name, also set `HORDE_TRUST_PROXY` and `HORDE_ALLOWED_HOSTS` as in the [checklist](internet-exposure.md).
+3. Open `https://example.com/horde/`. For a public name, also follow the [checklist](internet-exposure.md): `HORDE_TRUST_PROXY` and `HORDE_ALLOWED_HOSTS` are the same, and the proxy rules there that name a path (the sign-in [rate limit](internet-exposure.md#rate-limit)) need the path in front, `/horde/api/auth/login`.
 
-A proxy that takes the path off on the way (`proxy_pass http://127.0.0.1:8686/;` with a slash, Caddy's `handle_path`, Traefik's `StripPrefix`) works as well: Horde answers with and without it. Its own port goes on working too, and leads to the same path: `http://192.168.1.10:8686` opens `http://192.168.1.10:8686/horde/`. Health checks and monitoring can keep using `/api/ping` and `/api/metrics` there.
+A proxy that takes the path off on the way (`proxy_pass http://127.0.0.1:8686/;` with a slash, Caddy's `handle_path`, Traefik's `StripPrefix`) works as well: Horde answers with and without it. Its own port goes on working too, and leads to the same path: `http://192.168.1.10:8686` opens `http://192.168.1.10:8686/horde/`. Health checks and monitoring can keep using `/api/ping` and `/api/metrics` there. A script that signs in with a user name has to use the path (`/horde/api/…`) throughout, since the session cookie applies there only.
+
+### Moving a Horde that people use already {#base-path-move}
+
+On its **own port** nothing needs doing: browsers and phones that open the old address are led to the new one.
+
+When Horde had the **whole name before** (`https://example.com/`) and now gets a path of it, browsers that used it keep a helper (the service worker behind offline videos) that goes on answering for the whole name, with the old Horde, for the other apps too. It removes itself as soon as it can look for its update, so send that one file to Horde for a few weeks:
+
+=== "nginx"
+
+    ```nginx
+    location = /sw.js { proxy_pass http://127.0.0.1:8686; }
+    ```
+
+=== "Caddy"
+
+    ```caddyfile
+    handle /sw.js {
+            reverse_proxy 127.0.0.1:8686
+    }
+    ```
+
+If another app at the root needs `/sw.js` itself, people have to clear the site's data for that name in their browser once.
 
 ### What to know {#base-path-limits}
 

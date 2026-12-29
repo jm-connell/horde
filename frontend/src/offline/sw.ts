@@ -36,7 +36,13 @@ interface FetchEvent extends ExtendableEvent {
 interface SwScope {
   location: Location;
   skipWaiting(): Promise<void>;
-  clients: { claim(): Promise<void> };
+  registration: { unregister(): Promise<boolean> };
+  clients: {
+    claim(): Promise<void>;
+    matchAll(options: {
+      type: "window";
+    }): Promise<{ url: string; navigate(url: string): Promise<unknown> }[]>;
+  };
   addEventListener(
     type: "install" | "activate",
     fn: (e: ExtendableEvent) => void
@@ -46,9 +52,17 @@ interface SwScope {
 }
 const sw = self as unknown as SwScope;
 
-/** Horde's base path: the worker has no page to read it from, but is served
- *  under it. */
-const BASE = new URL(".", sw.location.href).pathname.slice(0, -1);
+/** Horde's base path ("" at the root). The server writes it here, which also
+ *  makes the file a new one, so browsers notice when it is set or changed. */
+const SET_BASE: string = "__HORDE_BASE_PATH__";
+const BASE = SET_BASE.startsWith("/") ? SET_BASE : "";
+/**
+ * A worker from before Horde moved to another path of this address. It still
+ * answers for the old one (the whole address, if Horde was at the root) with a
+ * page that knows nothing of the move, and only its own script can end that.
+ */
+const LEFT_BEHIND =
+  new URL(".", sw.location.href).pathname !== withBase("/", BASE);
 
 // Bump when the shape of runtime-cached responses changes; activation deletes
 // every other horde-runtime-* cache.
@@ -82,6 +96,11 @@ const INDEX_URL = withBase("/index.html", BASE);
  * until it reloads.
  */
 sw.addEventListener("install", (event) => {
+  if (LEFT_BEHIND) {
+    // Nobody has to be asked: the page there does not work any more.
+    event.waitUntil(sw.skipWaiting());
+    return;
+  }
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL_CACHE);
@@ -96,7 +115,24 @@ sw.addEventListener("install", (event) => {
   );
 });
 
+/** End this worker and load its pages again, from the server. Saved videos stay,
+ *  and the worker at the new path tidies up the shells. */
+async function retire(): Promise<void> {
+  const meta = await caches.open(META_CACHE);
+  await meta.delete(new URL("__horde-shell-versions", sw.location.href));
+  await sw.clients.claim();
+  await sw.registration.unregister();
+  const pages = await sw.clients.matchAll({ type: "window" });
+  await Promise.all(
+    pages.map((page) => page.navigate(page.url).catch(() => undefined))
+  );
+}
+
 sw.addEventListener("activate", (event) => {
+  if (LEFT_BEHIND) {
+    event.waitUntil(retire());
+    return;
+  }
   event.waitUntil(
     (async () => {
       // Releases that were actually active before this one, oldest first.
@@ -156,6 +192,7 @@ async function writeShellVersions(versions: string[]): Promise<void> {
 }
 
 sw.addEventListener("fetch", (event) => {
+  if (LEFT_BEHIND) return;
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
@@ -219,9 +256,12 @@ async function cacheFirst(req: Request, cacheName: string): Promise<Response> {
 
 async function extrasFirst(req: Request): Promise<Response> {
   const cache = await caches.open(EXTRAS_CACHE);
-  const hit = await cache.match(req);
-  if (hit) return hit;
-  return fetch(req);
+  const { pathname, search } = new URL(req.url);
+  const hit =
+    (await cache.match(req)) ??
+    // Saved before Horde had a base path, at the same address.
+    (BASE && (await cache.match(withoutBase(pathname, BASE) + search)));
+  return hit || fetch(req);
 }
 
 async function staleWhileRevalidate(

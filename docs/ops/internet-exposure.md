@@ -20,7 +20,7 @@ Prefer **a VPN** ([Tailscale or WireGuard](remote-access.md#tailscale)) when you
 
 ## HTTPS {#tls}
 
-Terminate TLS on a reverse proxy on the same host (or Docker network) and publish Horde only to it: `127.0.0.1:8686:8080` in Compose (see [Compose bind tip](remote-access.md#compose-bind-tip)). Once a request arrives over HTTPS Horde marks the session cookie `Secure` and sends `Strict-Transport-Security: max-age=31536000` (one year; no `includeSubDomains`, no `preload`). Browsers then refuse to use the name over plain HTTP, so only switch this on when you mean to keep HTTPS working.
+Terminate TLS on a reverse proxy on the same host (or Docker network) and publish Horde only to it: `127.0.0.1:8686:8080` in Compose (see [Compose bind tip](remote-access.md#compose-bind-tip)). Once a request arrives over HTTPS Horde marks the session cookie `Secure` and sends `Strict-Transport-Security: max-age=31536000` (one year; no `includeSubDomains`, no `preload`; not at all [under a path](remote-access.md#base-path-limits), where the name is shared). Browsers then refuse to use the name over plain HTTP, so only switch this on when you mean to keep HTTPS working.
 
 ### Caddy
 
@@ -90,6 +90,9 @@ server {
 ## Rate-limit sign-in at the proxy {#rate-limit}
 
 Horde throttles failed sign-ins itself (per address, per name and per day, see [Passwords and sessions](authentication.md#passwords-and-sessions)), but that throttle lives inside the application, after the proxy has accepted the connection and Horde has spent a thread on the request. Limiting the sign-in routes at the proxy turns most of a flood away before it reaches Horde. Limit only the `POST`s that take a password or a code, `/api/auth/login`, `/api/auth/login/totp`, `/api/auth/forgot`, `/api/auth/reset`, `/api/auth/invite/accept` and `/api/auth/reauth`, and not all of `/api/auth/`: `GET /api/auth/state` is fetched constantly, and a household behind one address would hit the limit. nginx: the `limit_req_zone` and the `location ~ ^/api/auth/...` in the [config above](#nginx).
+
+!!! warning "Under a path, the path goes in front"
+    With [`HORDE_BASE_PATH=/horde`](remote-access.md#base-path) these rules match nothing until they name it: `location ~ ^/horde/api/auth/(login|…)$` in nginx, `path /horde/api/auth/login …` in Caddy. Without the path they would also catch another app's `/api/auth/login`.
 
 Caddy has no rate limiter in the standard build. Either add the third-party [`caddy-ratelimit`](https://github.com/mholt/caddy-ratelimit) module, which has to be **built into Caddy** (`xcaddy build --with github.com/mholt/caddy-ratelimit`; the stock binary and the distribution packages do not have it and stop with "unrecognized directive"), and limit the same paths. `rate_limit` is not one of Caddy's standard directives, so it either goes in a `route` block, as below, or needs `order rate_limit before basic_auth` in the global options block at the top of the Caddyfile:
 

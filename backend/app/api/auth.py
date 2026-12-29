@@ -236,7 +236,7 @@ def _known_device(
     request: Request, runtime: AuthRuntime, user: User | None
 ) -> str | None:
     """The device id if the browser holds a current known-device cookie for ``user``."""
-    value = request.cookies.get(device_cookie.COOKIE)
+    value = base_path.first_cookie(request, device_cookie.COOKIE)
     return device_cookie.verify(runtime.secret(), value, user) if value else None
 
 
@@ -422,7 +422,7 @@ def logout(
     session: Session = Depends(get_session),
     _user: AuthUser = Depends(current_user),
 ):
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     if token:
         accounts.end_session(session, token)
     response = Response(status_code=204)
@@ -625,7 +625,7 @@ def change_password(
 ):
     """Change your own password. Your other browsers are signed out."""
     row = _verify_current_password(request, session, user, payload.current_password)
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     with _runtime(request).hashing.slot():
         accounts.set_password(
             session,
@@ -666,7 +666,7 @@ def reauthenticate(
     403 ``reauth_required`` otherwise. Same throttle as the other password checks.
     """
     row = _own_row(session, request, user)
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     if not token:
         raise CodedHTTPException(401, "Sign in to continue", "auth_required")
     if two_factor.is_enabled(row):
@@ -824,7 +824,7 @@ def two_factor_confirm(
         except two_factor.InvalidCode:
             attempt.failure()
             raise
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     sessions.revoke_others(session, user.id, token)
     response.headers.update(_NO_STORE)
     return TwoFactorRecoveryCodes(recovery_codes=codes)
@@ -873,7 +873,7 @@ def list_my_sessions(
     user: AuthUser = Depends(current_user),
 ):
     """Your signed-in devices, most recently active first."""
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     rows = sessions.list_sessions(session, user.id, current_token=token)
     return SessionList(items=[SessionRead(**asdict(row)) for row in rows])
 
@@ -886,7 +886,7 @@ def revoke_other_sessions(
     user: AuthUser = Depends(current_user),
 ):
     """Sign out everywhere except this browser."""
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     sessions.revoke_others(session, user.id, token)
     return Response(status_code=204)
 
@@ -901,7 +901,7 @@ def revoke_my_session(
     """Sign one of your devices out. Ending this browser's own session signs you out."""
     revoked = sessions.revoke(session, user.id, session_id)
     response = Response(status_code=204)
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     if token and accounts.hash_token(token) == revoked:
         _end_session_cookie(response)
     return response

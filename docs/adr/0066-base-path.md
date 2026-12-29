@@ -9,10 +9,10 @@ A reverse proxy can give each app a path of one name (`example.com/horde`). Hord
 ## Decision
 
 - **One setting, `HORDE_BASE_PATH`, read at start; empty by default.** Not the path of `HORDE_PUBLIC_URL`: that address is for links in notifications, and an install that has a path in it today would change on an update.
-- **Inside, every path stays as it was.** `BasePathMiddleware`, outermost, takes the prefix off a request, so routing, sign-in rules, limits and logs do not know about it. A request without the prefix is served the same: proxies that take it off themselves, health checks and Horde's own port go on working.
+- **Inside, every path stays as it was.** `BasePathMiddleware`, outermost, takes the prefix off a request, so routing, sign-in rules, limits and logs do not know about it. A request without the prefix is answered the same: proxies that take it off themselves, health checks and Horde's own port go on working. (The session cookie has the prefix as its path, so a browser is signed in under the prefix only. Of two session cookies the first counts, the one for the longest path.)
 - **What leaves for the browser gets the prefix where it leaves**: links in `index.html` and `manifest.json`, redirects, the cookies' path, media links in a DASH manifest, notification links. JSON answers keep paths without it.
 - **The page names the prefix in a `<meta>`**, and the frontend adds it in one function, `withBase` (`frontend/src/basePath.ts`), to everything the browser itself asks for. The router has it as its `basename`. `withoutBase` is for reading `window.location`. Built scripts and styles find each other relative to themselves (`renderBuiltUrl`).
-- **The service worker** learns the prefix from its own address.
+- **The service worker** has the prefix written into it by the server, which makes it a new file when the setting changes. One that finds itself at another path than that was left behind by a move: it ends itself and loads its pages again. Before, it would have answered for its old place from its cache for good, and for every app at the address if that was the root.
 - **The first part of the path cannot be one of Horde's own** (`/api`, `/watch`, …), so a path with the prefix is never taken for one without it.
 - **No HSTS under a path.** It would apply to the whole name and all its ports, which are not Horde's to decide about.
 

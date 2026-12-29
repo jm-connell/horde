@@ -67,7 +67,7 @@ const test = base.extend<
       headers: CSRF_HEADERS,
     });
     expect(reset.ok).toBe(true);
-    const front = await startProxy(server, BASE, { strip });
+    const front = await startProxy({ target: server, base: BASE, strip });
     await use(front);
     await front.close();
     expect(front.strays, "requests outside the base path").toEqual([]);
@@ -90,12 +90,15 @@ async function signIn(page: Page) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
-/** Answers a Horde at the root does not give in the same steps: asked before
- *  signing in, or for a picture the seeded library does not have. */
+/** Answers a Horde at the root would not give in the same steps. It too refuses
+ *  what is asked before signing in or saved just after signing out, and has no
+ *  picture for some of the seeded videos. */
 const unexpected = (front: PathProxy) =>
   front.refused.filter(
     (r) =>
-      !/^401 GET \/horde\/api\/(settings|auth\/\w+)$/.test(r) &&
+      !/^401 (GET \/horde\/api\/(settings|auth\/\w+)|PATCH .*\/progress)$/.test(
+        r
+      ) &&
       !/^404 GET \/horde\/api\/(videos\/\d+\/sprites\/meta|thumbnails\/\d+(\?size=sm)?)$/.test(
         r
       )
@@ -372,4 +375,75 @@ test("Horde's own port still works: it leads to the base path", async ({
   await page.goto(server);
   await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
   expect(at(page)).toBe("/horde/");
+});
+
+/**
+ * Horde moves within one address, with a browser that has used it: its service
+ * worker answers for the old place from its cache, and never asks the server
+ * for a page. Left alone it would show the old app for good, for every app at
+ * the address if Horde had been at the root.
+ */
+test.describe("a browser that knew Horde elsewhere at the address", () => {
+  const atRoot = { target: `http://127.0.0.1:${appPort}`, base: "" };
+  const workers = (page: Page) =>
+    page.evaluate(async () =>
+      (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope)
+    );
+  /** Use the app until its worker answers for the page. */
+  const settleIn = async (page: Page, url: string) => {
+    await page.goto(url);
+    await signIn(page);
+    await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
+    await workerInCharge(page);
+  };
+
+  test("finds it at the path, and the other app at the root", async ({
+    page,
+    front,
+  }) => {
+    front.route(atRoot);
+    await settleIn(page, `${front.origin}/`);
+    expect(await workers(page)).toEqual([`${front.origin}/`]);
+
+    // As the guide says: the old worker's own script still goes to Horde.
+    front.route({ target: server, base: BASE, also: ["/sw.js"] });
+    await page.goto(`${front.origin}${BASE}/`);
+    await expect(page.locator('meta[name="horde-base-path"]')).toHaveCount(1);
+    await expect(page.getByLabel("Username")).toBeVisible();
+    await signIn(page);
+    await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
+    expect(at(page)).toBe("/horde/");
+    await expect.poll(() => workers(page)).toEqual([`${front.origin}${BASE}/`]);
+
+    await page.goto(`${front.origin}/`);
+    await expect(page).toHaveTitle("Another app");
+    front.strays.length = 0;
+  });
+
+  test("is led to the path on Horde's own port", async ({ page, front }) => {
+    front.route(atRoot);
+    await settleIn(page, `${front.origin}/`);
+    front.route({ target: server, base: "" });
+    await page.goto(`${front.origin}/history`);
+    await expect
+      .poll(() => at(page))
+      .toMatch(/^\/horde\/login\?next=%2Fhistory/);
+    await signIn(page);
+    await expect(
+      page.getByRole("heading", { name: "History", level: 1 })
+    ).toBeVisible();
+    await expect.poll(() => workers(page)).toEqual([`${front.origin}${BASE}/`]);
+  });
+
+  test("is not kept at a path that is gone", async ({ page, front }) => {
+    await settleIn(page, `${front.origin}${BASE}/`);
+    front.route(atRoot);
+    await page.goto(`${front.origin}${BASE}/`);
+    await expect(page.locator('meta[name="horde-base-path"]')).toHaveCount(0);
+    await expect
+      .poll(() => workers(page))
+      .not.toContain(`${front.origin}${BASE}/`);
+    await page.goto(`${front.origin}/`);
+    await expect(page.getByLabel("Username")).toBeVisible();
+  });
 });

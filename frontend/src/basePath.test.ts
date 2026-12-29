@@ -37,13 +37,21 @@ it("withoutBase gives the path the app knows", () => {
 });
 
 describe("moveUnderBase", () => {
-  function browser(url: string, scopes: string[] = []) {
+  function browser(url: string, scopes: string[] = [], ofHorde = false) {
+    const meta = { delete: vi.fn(() => Promise.resolve(true)) };
     const { origin, pathname, search, hash } = new URL(url);
     const registrations = scopes.map((scope) => ({
       scope,
       unregister: vi.fn(() => Promise.resolve(true)),
     }));
     const win = {
+      caches: {
+        match: (key: string) =>
+          Promise.resolve(
+            ofHorde && key === "/__horde-shell-versions" ? {} : undefined
+          ),
+        open: () => Promise.resolve(meta),
+      },
       location: { origin, pathname, search, hash, replace: vi.fn() },
       history: { state: { idx: 1 }, replaceState: vi.fn() },
       navigator: {
@@ -71,6 +79,21 @@ describe("moveUnderBase", () => {
       "",
       "/horde/?q=x"
     );
+  });
+
+  it("ends Horde's old worker at the root, not another app's", async () => {
+    const scopes = ["http://h/", "http://h/horde/"];
+    const horde = browser("http://h/horde/", scopes, true);
+    expect(moveUnderBase("/horde", horde.win)).toBe(false);
+    await vi.waitFor(() =>
+      expect(horde.registrations[0].unregister).toHaveBeenCalled()
+    );
+    expect(horde.registrations[1].unregister).not.toHaveBeenCalled();
+
+    const other = browser("http://h/horde/", scopes);
+    expect(moveUnderBase("/horde", other.win)).toBe(false);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(other.registrations[0].unregister).not.toHaveBeenCalled();
   });
 
   it("moves a page opened at the root, without the root's old worker", async () => {
@@ -114,6 +137,7 @@ describe("the source", () => {
     ],
     ["an entry", new RegExp(`(?:push|replace)State\\([^)]*,\\s*${quoted}\\)`)],
     ["an address", /location\.origin\}\//],
+    ["a look at a link", /(?<!withoutBase\([^;]*)getAttribute\("href"\)/],
     [
       "a look at the address",
       /window\.location\.pathname\s*(?:[!=]==|\.startsWith|\+)/,
@@ -155,6 +179,7 @@ describe("the source", () => {
       'window.history.replaceState(null, "", "/")',
       "`${window.location.origin}/join`",
       'window.location.pathname === "/"',
+      'link.getAttribute("href") === "/watch/5"',
     ];
     for (const sample of samples)
       expect(

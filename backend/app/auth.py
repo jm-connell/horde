@@ -48,6 +48,7 @@ from fastapi.responses import JSONResponse
 from sqlmodel import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from .base_path import first_cookie
 from .context import get_ctx, get_session
 from .errors import CodedHTTPException, error_response
 from .services import app_settings
@@ -315,7 +316,7 @@ class AuthMiddleware:
             if runtime.config.disabled:
                 return AuthMiddleware._proxy_user(runtime, request, session)
             user: AuthUser | None = None
-            token = request.cookies.get(accounts.SESSION_COOKIE)
+            token = first_cookie(request, accounts.SESSION_COOKIE)
             if token:
                 user = accounts.resolve_session(session, token, touch=touch)
             if user is None:
@@ -477,7 +478,7 @@ def ensure_recent_auth(request: Request, session: Session) -> None:
     if runtime.config.disabled:
         return
     if not accounts.recently_authenticated(
-        session, request.cookies.get(accounts.SESSION_COOKIE)
+        session, first_cookie(request, accounts.SESSION_COOKIE)
     ):
         raise CodedHTTPException(
             403,

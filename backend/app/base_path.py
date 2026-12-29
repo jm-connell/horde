@@ -8,8 +8,9 @@ manifest, redirects, cookies and the media links in a stream's manifest. The
 page tells the frontend the prefix (``frontend/src/basePath.ts``), which puts it
 on every address it uses.
 
-A proxy may also take the prefix off itself: a request without it is served the
-same, which keeps health checks at ``/api/ping`` working too.
+A proxy may also take the prefix off itself: a request without it is answered the
+same, which keeps health checks at ``/api/ping`` working too. (A browser that is
+signed in sends its cookie under the prefix only.)
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.requests import Request, cookie_parser
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import config
@@ -58,6 +60,22 @@ def web_manifest(text: str) -> str:
         icon["src"] = public_path(icon["src"])
     data["share_target"]["action"] = public_path(data["share_target"]["action"])
     return json.dumps(data)
+
+
+def worker(script: str) -> str:
+    """The service worker with the base path in it (``frontend/src/offline/sw.ts``)."""
+    return script.replace("__HORDE_BASE_PATH__", config.BASE_PATH)
+
+
+def first_cookie(request: Request, name: str) -> str | None:
+    """The cookie ``name`` for the longest path, which browsers send first. One
+    left from another path of this address comes after it."""
+    for line in request.headers.getlist("cookie"):
+        for pair in line.split(";"):
+            value = cookie_parser(pair).get(name)
+            if value is not None:
+                return value
+    return None
 
 
 class BasePathMiddleware:

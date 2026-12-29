@@ -34,7 +34,7 @@ def frontend(app, tmp_path):
     for name, text in {
         "index.html": INDEX,
         "manifest.json": json.dumps(MANIFEST),
-        "sw.js": "// worker",
+        "sw.js": 'const SET_BASE = "__HORDE_BASE_PATH__";',
         "assets/index-1.js": "// app",
         "wiki/index.html": "wiki",
         "wiki/guides/index.html": "guides",
@@ -100,6 +100,9 @@ def test_without_it_nothing_changes(client):
     assert client.get("/horde/api/ping").text == INDEX
     moved = client.get("/wiki/guides", follow_redirects=False)
     assert moved.headers["location"] == "http://testserver/wiki/guides/"
+    assert client.get("/sw.js").text == 'const SET_BASE = "__HORDE_BASE_PATH__";'
+    # A worker from a path that is gone finds a script to end itself with.
+    assert client.get("/horde/sw.js").text == client.get("/sw.js").text
 
 
 @pytest.mark.usefixtures("frontend", "under_horde")
@@ -123,7 +126,10 @@ def test_the_page_and_its_files(client, prefix):
         "share_target": {"action": "/horde/download"},
     }
     assert client.get(f"{prefix}/assets/index-1.js").text == "// app"
-    assert client.get(f"{prefix}/sw.js").text == "// worker"
+    worker = client.get(f"{prefix}/sw.js")
+    assert worker.text == 'const SET_BASE = "/horde";'
+    assert worker.headers["cache-control"] == "no-cache"
+    assert worker.headers["content-type"].startswith("text/javascript")
     assert client.get(f"{prefix}/wiki/guides/").text == "guides"
     assert client.get(f"{prefix}/api/ping").json()
     assert client.get(f"{prefix}/api/nothing").json()["code"] == "not_found"
@@ -223,3 +229,16 @@ def test_https_is_not_demanded_of_a_name_shared_with_other_apps(monkeypatch):
     assert "Strict-Transport-Security" in security_headers("/", https=True)
     monkeypatch.setattr(config, "BASE_PATH", "/horde")
     assert "Strict-Transport-Security" not in security_headers("/", https=True)
+
+
+def test_the_cookie_of_the_longest_path_counts(anon_client, client):
+    """Browsers send it first; one left from another path comes after it."""
+    fresh = client.cookies["horde_session"]
+    for cookies, known in [
+        (f"horde_session={fresh}; horde_session=stale", True),
+        (f"other=1; horde_session={fresh}", True),
+        (f"horde_session=stale; horde_session={fresh}", False),
+        ("", False),
+    ]:
+        state = anon_client.get("/api/auth/state", headers={"Cookie": cookies})
+        assert state.json()["authenticated"] is known, cookies

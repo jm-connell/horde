@@ -770,6 +770,11 @@ def _spa_file_response(path: Path) -> Response:
             base_path.web_manifest(path.read_text(encoding="utf-8")),
             media_type="application/json",
         )
+    elif config.BASE_PATH and path.name == "sw.js":
+        response = Response(
+            base_path.worker(path.read_text(encoding="utf-8")),
+            media_type="text/javascript",
+        )
     else:
         response = FileResponse(path)
     if path.name in _REVALIDATE_FILES:
@@ -811,6 +816,10 @@ def mount_frontend(target: FastAPI, frontend_dir: Path, wiki_dir: Path) -> None:
         candidate = (frontend_dir / full_path).resolve()
         if full_path and candidate.is_file() and candidate.is_relative_to(root):
             return _spa_file_response(candidate)
+        if full_path.endswith("/sw.js") and (frontend_dir / "sw.js").is_file():
+            # A worker from before the base path was removed or changed looks
+            # for its update: this one finds itself left behind, and ends.
+            return _spa_file_response(frontend_dir / "sw.js")
         # Routing is exact, so "//api/x" or "/API/x" reach this catch-all too.
         api_path = full_path.lstrip("/").lower()
         if api_path == "api" or api_path.startswith("api/") or full_path == "sw.js":

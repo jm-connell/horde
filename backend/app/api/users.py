@@ -16,6 +16,7 @@ from ..auth import (
     require_admin,
     require_recent_auth,
 )
+from ..base_path import first_cookie
 from ..context import get_session
 from ..errors import CodedHTTPException
 from ..models import User, UserInvite, as_utc, require_id, utcnow
@@ -310,7 +311,7 @@ def list_user_sessions(
 ):
     """A member's signed-in devices (for an administrator ending one)."""
     _require_user(session, user_id)
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = first_cookie(request, accounts.SESSION_COOKIE)
     rows = sessions.list_sessions(session, user_id, current_token=token)
     return SessionList(items=[SessionRead(**asdict(row)) for row in rows])
 
