@@ -677,3 +677,31 @@ test.describe("on a touch phone", () => {
     await expect(page.locator("[data-preview-active='true']")).toHaveCount(0);
   });
 });
+
+for (const secure of [true, false]) {
+  test(`selected videos have one way to this device, ${secure ? "in the app" : "as files over plain http"}`, async ({
+    page,
+  }) => {
+    if (!secure) {
+      await page.addInitScript(() => {
+        Object.defineProperty(window, "isSecureContext", { value: false });
+      });
+    }
+    await page.goto("/");
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    const cards = page.locator("[data-horde='video-card'].video-card--feed");
+    await cards.nth(0).click();
+    await cards.nth(1).click();
+    await expect(page.getByText("2 selected")).toBeVisible();
+    const save = page.getByRole("button", { name: /^Save (to|as)/ });
+    await expect(save).toHaveText(["Save to this device"]);
+    const file = secure ? null : page.waitForEvent("download");
+    await save.click();
+    if (file) await file;
+    else {
+      await expect(
+        page.getByText("Downloading 2 videos for offline viewing")
+      ).toBeVisible();
+    }
+  });
+}

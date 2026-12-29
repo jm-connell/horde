@@ -185,19 +185,13 @@ export default function LibraryBulkBar({
             </button>
           )}
 
-          {can("offline_download") && inApp && (
-            <button onClick={onDownload} className={button("secondary", "sm")}>
-              Save to this device
-            </button>
-          )}
-
+          {/* As "This device" in the Download panel: in the app, or as files. */}
           {can("offline_download") && (
             <button
-              onClick={onSaveFiles}
-              title="Save the video files to your device’s downloads folder"
-              className="ui-panel ui-interactive rounded-lg border border-ink-700 bg-ink-900 px-3 py-1.5 text-sm text-gray-400 hover:border-accent hover:text-gray-200"
+              onClick={inApp ? onDownload : onSaveFiles}
+              className={button("secondary", "sm")}
             >
-              Save as video files
+              Save to this device
             </button>
           )}
 
