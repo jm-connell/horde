@@ -1,6 +1,8 @@
 """The Ask worker: lists channels' uploads and fetches their captions, one at a time.
 
-Each pass does one unit of work, in this order:
+Nothing is asked of YouTube until there is an AI model to answer with, unless an
+administrator wants the captions for search alone (``channels.waiting_for_ai``).
+Then each pass does one unit of work, in this order:
 
 1. list a channel that is new, was last listed a day ago (new uploads join this
    way), or failed listing (after an hour, doubling up to a day). When YouTube
@@ -255,6 +257,12 @@ def _queue_embedding() -> None:
         logger.warning("Ask: queueing embeddings failed", exc_info=True)
 
 
+def _work_once() -> bool:
+    if kb_channels.waiting_for_ai():
+        return False
+    return list_due_channel() or fetch_next_video() or sponsorblock.step()
+
+
 def _loop(worker: BackgroundWorker) -> None:
     try:
         recover()
@@ -272,7 +280,7 @@ def _loop(worker: BackgroundWorker) -> None:
     while not worker.stopping:
         worked = False
         try:
-            worked = list_due_channel() or fetch_next_video() or sponsorblock.step()
+            worked = _work_once()
         except Exception:
             logger.warning("Ask: worker pass failed", exc_info=True)
         if worked:
@@ -282,9 +290,10 @@ def _loop(worker: BackgroundWorker) -> None:
             embeddings_checked = time.monotonic()
             _queue_embedding()
         wait: float = IDLE_POLL_SEC
-        if _has_pending():
+        waiting = kb_channels.waiting_for_ai()
+        if not waiting and _has_pending():
             wait = min(wait, current().timedtext.seconds_until_background())
-        if sponsorblock.has_due():
+        if not waiting and sponsorblock.has_due():
             wait = min(wait, current().knowledge.sponsor.seconds_until_free())
         if worker.wait_for_wake(max(1.0, wait)):
             return

@@ -1917,6 +1917,8 @@ class AskChannelList(BaseModel):
     next_cursor: str | None = None
     #: False on a SQLite without FTS5: Ask cannot index or search.
     available: bool = True
+    #: Nothing is fetched until an AI model is set up (or ``ask_without_ai`` is on).
+    waiting_for_ai: bool = False
 
 
 class AskChannelPreview(BaseModel):

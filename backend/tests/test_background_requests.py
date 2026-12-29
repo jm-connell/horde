@@ -253,7 +253,10 @@ def workers(
 
     from app import main
     from app.context import install_context
+    from app.services import app_settings
     from app.services.downloads.queue import DownloadQueue
+
+    app_settings.save({"ask_without_ai": True})
 
     monkeypatch.setattr(DownloadQueue, "_dispatch", lambda self: None)
     then = datetime.fromtimestamp(clock.now, UTC) - timedelta(days=3)
@@ -329,6 +332,23 @@ def test_an_idle_day_stays_within_budget(workers, clock, monkeypatch, name, mood
     if mood == "refusing" and budget:
         budget = WHILE_REFUSED
     assert len(youtube.asked) <= budget, youtube.asked[-10:]
+
+
+def test_ask_reads_nothing_until_there_is_ai_to_answer_with(
+    workers, clock, monkeypatch
+):
+    from app.services import app_settings
+
+    app_settings.save({"ask_without_ai": False})
+    youtube = FakeYouTube("answering", monkeypatch)
+    clock.run(workers["ask"], DAY)
+    assert youtube.asked == []
+
+    app_settings.save(
+        {"ai": {"base_url": "http://127.0.0.1:9/v1", "chat_model": "some-model"}}
+    )
+    clock.run(workers["ask"], HOUR)
+    assert len({url for url in youtube.asked if "/@asked" in url}) == EACH
 
 
 def _asked_after_an_outage(

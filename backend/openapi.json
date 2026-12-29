@@ -1947,6 +1947,11 @@
             "title": "Ask Max Videos",
             "type": "integer"
           },
+          "ask_without_ai": {
+            "default": false,
+            "title": "Ask Without Ai",
+            "type": "boolean"
+          },
           "channel_catalog_enabled": {
             "default": true,
             "title": "Channel Catalog Enabled",
@@ -2078,6 +2083,17 @@
               }
             ],
             "title": "Ask Max Videos"
+          },
+          "ask_without_ai": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Without Ai"
           },
           "channel_catalog_enabled": {
             "anyOf": [
@@ -2342,6 +2358,11 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "waiting_for_ai": {
+            "default": false,
+            "title": "Waiting For Ai",
+            "type": "boolean"
           }
         },
         "required": [

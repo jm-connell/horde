@@ -91,8 +91,8 @@ development, please consider [sponsoring me on GitHub](https://github.com/sponso
   download; the search bar finds every moment that mentions your words, and
   a question such as "What does The Car Care Nut say about the 2004 4Runner?"
   gets an answer that cites each point with a link to the moment it was said
-  and compares channels that disagree. Searching works without AI; asking
-  needs a chat model.
+  and compares channels that disagree. Asking needs a chat model; searching
+  can be turned on without one.
 - **Make it yours**: thirteen themes, your own colours, fonts and background
   effects, and a setting for nearly everything, no coding needed.
 - **On your phone**: install Horde to the home screen and save videos to watch

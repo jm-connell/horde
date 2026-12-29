@@ -13,7 +13,14 @@ const STATUS_LABEL: Record<string, string> = {
   error: "Could not list videos",
 };
 
-export default function AskChannelRow({ channel }: { channel: AskChannel }) {
+export default function AskChannelRow({
+  channel,
+  waiting,
+}: {
+  channel: AskChannel;
+  /** Nothing is fetched until AI is set up. */
+  waiting: boolean;
+}) {
   const confirm = useConfirm();
   const { pause, resume, remove, setStreams } = useAskChannelActions();
   const done = channel.videos - channel.pending;
@@ -56,7 +63,9 @@ export default function AskChannelRow({ channel }: { channel: AskChannel }) {
             {name}
           </a>
           <p className="text-sm text-muted">
-            {STATUS_LABEL[channel.status] ?? channel.status}
+            {waiting && isAskChannelBusy(channel)
+              ? "Waiting for AI"
+              : (STATUS_LABEL[channel.status] ?? channel.status)}
             {channel.include_streams && " · includes live streams"}
           </p>
         </div>

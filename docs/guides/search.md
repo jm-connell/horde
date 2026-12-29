@@ -29,7 +29,7 @@ With **Sections**, matches are grouped into up to five sections, in a fixed orde
 | Section | Meaning | Empty copy |
 |---------|---------|------------|
 | **In your library** | Videos already downloaded / approved into your library, including videos found only through their saved [comments](comments.md) (after the others) | Nothing in your library matches. |
-| **Said in videos** | Moments in the captions of channels indexed for [Ask](ask.md) that mention your words, grouped by video; each timestamp opens the video there. Shown once a channel has captions indexed; needs no AI | Nothing in the indexed captions mentions that. |
+| **Said in videos** | Moments in the captions of channels indexed for [Ask](ask.md) that mention your words, grouped by video; each timestamp opens the video there. Shown once a channel has captions indexed; without AI, an administrator turns that on with **Read captions without AI** (Settings → Library → Ask) | Nothing in the indexed captions mentions that. |
 | **Available to stream** | Undownloaded hits from channel video lists (channels you’ve listed or downloaded from) | No matches in channel video lists. |
 | **On YouTube** | Live YouTube video search (not limited to channels you already follow) | No other matches on YouTube. |
 | **Rest of your library** | Downloaded library videos that did not match the query | No other videos in your library. |

@@ -6061,6 +6061,11 @@ export interface components {
              */
             ask_max_videos: number;
             /**
+             * Ask Without Ai
+             * @default false
+             */
+            ask_without_ai: boolean;
+            /**
              * Channel Catalog Enabled
              * @default true
              */
@@ -6146,6 +6151,8 @@ export interface components {
             ai?: components["schemas"]["AiSettingsUpdate"] | null;
             /** Ask Max Videos */
             ask_max_videos?: number | null;
+            /** Ask Without Ai */
+            ask_without_ai?: boolean | null;
             /** Channel Catalog Enabled */
             channel_catalog_enabled?: boolean | null;
             /** Channel Catalog Max Videos */
@@ -6215,6 +6222,11 @@ export interface components {
             items: components["schemas"]["AskChannelRead"][];
             /** Next Cursor */
             next_cursor?: string | null;
+            /**
+             * Waiting For Ai
+             * @default false
+             */
+            waiting_for_ai: boolean;
         };
         /** AskChannelPreview */
         AskChannelPreview: {

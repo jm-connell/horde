@@ -58,11 +58,14 @@ export function snippetParts(
  * How much of the channel Ask has, against everything the channel uploaded:
  * "312 of 2,310 indexed". "500+" when the total is not known and the listing
  * stopped at the limit; "Not indexed" for a channel Ask does not have.
+ * `waiting`: Ask fetches nothing until AI is set up, so nothing is under way.
  */
-export function askIndexedLabel(c: AskChannel | null): string {
+export function askIndexedLabel(c: AskChannel | null, waiting = false): string {
   if (!c) return "Not indexed";
-  if (c.videos === 0)
-    return c.status === "error" ? "Indexing failed" : "Indexing…";
+  if (c.videos === 0) {
+    if (c.status === "error") return "Indexing failed";
+    return waiting ? "Not indexed" : "Indexing…";
+  }
   const checked = c.videos - c.pending;
   const more = c.channel_total == null && c.videos >= c.limit ? "+" : "";
   const total = (c.channel_total ?? c.videos).toLocaleString();

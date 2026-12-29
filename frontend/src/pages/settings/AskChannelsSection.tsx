@@ -4,6 +4,7 @@ import LoadingIndicator from "../../components/LoadingIndicator";
 import { useAskChannels } from "../../queries/ask";
 import AddAskChannel from "../ask/AddAskChannel";
 import AskChannelRow from "../ask/AskChannelRow";
+import AskWithoutAi from "./AskWithoutAi";
 
 /** The channels whose captions Ask indexes: progress, and adding or changing them. */
 export default function AskChannelsSection() {
@@ -22,6 +23,7 @@ export default function AskChannelsSection() {
           index or search. The official Horde images include it.
         </p>
       )}
+      <AskWithoutAi waiting={channels.data?.waiting_for_ai ?? false} />
       {adding ? (
         <div className="ui-panel rounded-xl bg-ink-900 p-4 ring-1 ring-ink-700">
           <AddAskChannel onAdded={() => setAdding(false)} />
@@ -51,7 +53,11 @@ export default function AskChannelsSection() {
       ) : (
         <ul className="space-y-3">
           {items.map((c) => (
-            <AskChannelRow key={c.id} channel={c} />
+            <AskChannelRow
+              key={c.id}
+              channel={c}
+              waiting={channels.data?.waiting_for_ai ?? false}
+            />
           ))}
         </ul>
       )}

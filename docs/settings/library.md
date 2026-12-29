@@ -170,6 +170,10 @@ Whether Ask may read your own downloads, library, watch history and playlists (`
 
 Shown to anyone with the `manage_ask` permission (**Manage channel indexing**) and administrators. Subscribing to a channel, by hand or through a download, adds it here by itself (see [Subscriptions](../guides/channels.md#subscriptions)). The YouTube channels whose captions [Ask](../guides/ask.md) indexes, each with its status, a progress bar and how many videos are indexed, have no captions or could not be fetched. **Add channel** looks a channel up by link or `@handle` and starts indexing it (with **Index past live streams** when it has any). Per channel: **Pause** / **Resume**, **Turn off** (deletes everything indexed for it, after a confirm) and **Index past live streams**. A channel's own settings sheet has the same switch in its **Ask** section. What these channels said is searched from the search bar (**Said in videos**) by everyone, and Ask answers from them when a question names one, or from a channel's page.
 
+### Read captions without AI
+
+Administrators only (`ask_without_ai`, default off), above the channel list while no AI is set up. Ask fetches no captions from YouTube until a chat model is set up under **Settings → AI**. The search bar can use them without one (**Said in videos**): turn this on to have them fetched for that.
+
 ### Videos indexed per channel
 
 Administrators only (`ask_max_videos`, default `500`, 50 to 5000). Ask indexes this many of each channel's newest videos. A channel can have a limit of its own: open its page, click the indexed count in the header (or the gear) and set **Newest videos to index** for **This channel** or, as an administrator, **Every channel**. Lowering a limit deletes what Ask holds beyond it, after a confirm; raising it fetches the older videos' captions. Fetching captions takes about a day per 5,000 videos.

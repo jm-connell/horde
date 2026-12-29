@@ -229,6 +229,9 @@ DEFAULTS: dict[str, Any] = {
     # Ask indexes this many of a channel's newest uploads unless the channel
     # has a limit of its own (services/knowledge/channels.effective_limit).
     "ask_max_videos": 500,
+    # Whether Ask reads captions with no AI set up to answer from them: only
+    # the search bar uses them then (services/knowledge/channels.waiting_for_ai).
+    "ask_without_ai": False,
     # Set once the subscriptions that predate automatic Ask indexing were
     # added to Ask (services/knowledge/channels.add_subscribed_once).
     "ask_subscriptions_indexed": False,

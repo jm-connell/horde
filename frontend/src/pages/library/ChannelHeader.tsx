@@ -64,7 +64,7 @@ export default function ChannelHeader({
     youtube && askChannels.data
       ? {
           section: "ask",
-          label: askIndexedLabel(asked),
+          label: askIndexedLabel(asked, askChannels.data.waiting_for_ai),
           tone: asked?.status === "error" ? "error" : "muted",
         }
       : null;

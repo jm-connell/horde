@@ -27,6 +27,8 @@ Subscribing to a channel turns Ask on for it too, whatever its size (the **Index
 
 Ask indexes a channel's newest videos up to a limit: 500 unless an administrator changed **Videos indexed per channel** in Settings → Library → Ask. The channel's page shows the count against everything the channel has uploaded, for example **500 of 2,310 indexed**. Click it (or open the channel's settings) to change **Newest videos to index** for that channel, or, as an administrator, for every channel. Raising a limit fetches the older videos; lowering it deletes them from Ask, after a confirm. A channel that already had more than 500 videos indexed when this arrived keeps them: its count became its own limit.
 
+Indexing starts once AI is set up (Settings → AI): until then nothing could answer from the captions, so Horde fetches none. An administrator who only wants the search bar to find what was said can turn on **Read captions without AI** above the channel list.
+
 Indexing runs in the background and can take hours: Horde fetches about four videos' captions a minute, waits when YouTube rate-limits it, and always lets your own library's caption fetches go first. The newest uploads are indexed first, so Ask is useful long before it finishes. New uploads are picked up once a day. Videos you have downloaded use their caption file, with no request to YouTube.
 
 That section shows each channel's progress: videos indexed, videos without captions (Ask cannot use those) and videos it could not fetch (members-only, removed). **Pause** stops fetching; **Turn off** deletes everything indexed for the channel.
@@ -74,7 +76,7 @@ Conversations are saved on the server for your account (nobody else sees them). 
 
 | Part | Needs |
 |------|-------|
-| Indexing and **Said in videos** in search results | Nothing beyond Horde: no AI provider |
+| Indexing and **Said in videos** in search results | A chat model, or **Read captions without AI** turned on (Settings → Library → Ask) |
 | Asking a channel | An AI model (Settings → AI). It uses the **Assistant model** when one is set; a stronger model answers noticeably better here, and Settings → AI → Models → **Assistant model (Ask)** swaps it without touching the model summaries and tags use |
 | Finding passages by meaning, not just words | An embedding model; without one Ask searches by keyword (and by the spellings the chat model suggests) |
 
