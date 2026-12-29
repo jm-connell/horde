@@ -21,8 +21,10 @@ from ..models import (
     utcnow,
 )
 from . import app_settings, library
+from .extract_failure import PAUSING_KINDS
 from .url_clean import clean_url, youtube_video_id
 from .workers import BackgroundWorker
+from .ytdlp_common import classify_ytdlp_error
 from .ytdlp_extract import is_youtube_short_entry
 from .ytdlp_formats import QUALITY_FORMATS, default_download_video_codec
 
@@ -34,6 +36,8 @@ DEFAULT_PREVIOUS_COUNT = 10
 PREVIOUS_COUNT_MIN = 1
 PREVIOUS_COUNT_MAX = 500
 POLL_INTERVAL_SEC = 15 * 60
+#: While YouTube refuses every channel, the wait doubles up to this.
+MAX_POLL_WAIT_SEC = 2 * 3600
 STARTUP_DELAY_SEC = 60
 LIVE_ACTIVE = frozenset({"is_live", "is_upcoming", "post_live"})
 
@@ -443,30 +447,39 @@ def schedule_apply_saved_policy(
     thread.start()
 
 
-def poll_enabled_channels(should_stop: Callable[[], bool] | None = None) -> None:
+def poll_enabled_channels(should_stop: Callable[[], bool] | None = None) -> bool:
+    """Look for new uploads of every enabled channel. True when YouTube refused
+    (rate limit, bot check) all of them; one that is refused stops no other."""
     from .channel_catalog import sync_feed_head
 
     with Session(get_engine()) as session:
         policies = list_enabled_policies(session)
         targets = [(p.channel_url, p.channel_name) for p in policies]
+    refused = 0
     for channel_url, channel_name in targets:
         if should_stop is not None and should_stop():
-            return
+            return False
         try:
             sync_feed_head(channel_url, channel_name=channel_name, limit=50)
-        except Exception:
+        except Exception as exc:
             logger.debug("autodownload poll failed for %s", channel_url, exc_info=True)
+            kind, _ = classify_ytdlp_error(exc, url=channel_url)
+            refused += kind in PAUSING_KINDS
+    return 0 < refused == len(targets)
 
 
 def _worker_loop(worker: BackgroundWorker) -> None:
     if worker.sleep(STARTUP_DELAY_SEC):
         return
+    wait = POLL_INTERVAL_SEC
     while not worker.stopping:
+        refused = False
         try:
-            poll_enabled_channels(lambda: worker.stopping)
+            refused = poll_enabled_channels(lambda: worker.stopping)
         except Exception:
             logger.debug("autodownload poller error", exc_info=True)
-        if worker.sleep(POLL_INTERVAL_SEC):
+        wait = min(wait * 2, MAX_POLL_WAIT_SEC) if refused else POLL_INTERVAL_SEC
+        if worker.sleep(wait):
             return
 
 
