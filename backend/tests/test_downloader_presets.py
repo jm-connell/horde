@@ -180,8 +180,10 @@ def test_a_site_without_separate_sound_offers_no_audio_choice():
     assert ytdlp_formats._available_presets({"formats": [podcast]}) == ["audio"]
 
 
-def _taken(preset: str, info: dict) -> str:
-    """The format id yt-dlp downloads for a preset, pinned as a download pins it."""
+def _taken(preset: str, info: dict, listed: list[dict] | None = None) -> str:
+    """The format id yt-dlp downloads for a preset, pinned as a download pins it.
+
+    ``listed``: what YouTube lists by then, when not the formats of ``info``."""
     import yt_dlp
 
     spec = ytdlp_formats.pin_original_audio(
@@ -190,7 +192,7 @@ def _taken(preset: str, info: dict) -> str:
     with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
         select = ydl.build_format_selector(spec)
         context = {
-            "formats": info["formats"],
+            "formats": listed or info["formats"],
             "has_merged_format": False,
             "incomplete_formats": False,
         }
@@ -212,6 +214,19 @@ def test_a_smaller_audio_choice_downloads_the_smaller_original_track():
         _audio("139-1", "mp4a.40.5", 48.8, language="pt", **dub),
     ]
     assert _taken("audio-64", info) == "140"
+
+
+def test_a_small_track_missing_at_download_time_is_replaced_by_a_small_one():
+    """YouTube's other client, used after a refusal, does not list format 139."""
+    info = {"language": "en", "formats": _youtube_audio()}
+    left = [f for f in info["formats"] if f["format_id"] != "139"]
+    assert _taken("audio-64", info, left) == "250"
+    # Never a dub, though it is as small: the original's normal track then.
+    dubs = [
+        _audio("140", "mp4a.40.2", 129.5, language="en"),
+        _audio("250-de", "opus", 61.0, language="de"),
+    ]
+    assert _taken("audio-64", info, dubs) == "140"
 
 
 def test_is_intermediate_media():
