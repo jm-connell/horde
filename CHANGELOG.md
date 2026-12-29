@@ -75,13 +75,16 @@ All notable changes to Horde are documented here. The format follows
   thumbnail with an "Audio only" badge instead of a black box, and Horde no
   longer starts on seek previews for it each time you open it.
 - **Back closes what is open first.** A dialog, question, sheet or the phone's
-  menu closes, topmost first, instead of the page behind it going away; so does
-  Ask on a phone, where it covers the page. The iPhone app's swipe from the left
+  menu closes, topmost first, instead of the page behind it going away; so do
+  Ask and any open list or menu on a phone. The iPhone app's swipe from the left
   edge does the same.
 - **Back returns to your place on a long channel page**, with the same tab, sort
   and search, instead of the top of its first videos.
 - **A search survives a reload.** It is in the page's address now (`/?q=…`), as an
   open channel is, so Back and Forward go in and out of it too.
+- **Clearer words for a link that does not work.** A page without a video was
+  called removed or private, and text that is no link "not a valid URL". Horde now
+  says what is wrong with it.
 - **A custom theme with a light background is readable.** Its text goes dark and
   its panels and boxes get visible edges, as in the built-in light themes.
 - **Selects are as see-through as the controls beside them.** The library's sort

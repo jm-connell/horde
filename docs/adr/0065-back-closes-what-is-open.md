@@ -23,5 +23,5 @@ React Router can hold a navigation up (`useBlocker`) only with its data router, 
 - **Before the first touch, Back goes back a page**, as it did before, with a dialog that appeared by itself still open. It does not answer such a dialog: one of the page goes with it, one of the app ("Restore finished") stays.
 - Back is Escape. On a dialog where Escape gives an answer, as "Not now" on "Restore finished", so does Back.
 - Left out on purpose: Forward after a link in one of two layers that were open together (Ask and the menu on a phone, a sheet and its question). It stops at the page before the link, or returns there. Putting it right means holding each such link until the browser has gone back over both, while the page it opens already reads its address.
-- Dropdown menus, the phone's search box and select mode do not close on Back.
+- On a phone, an open menu or select list closes on Back too (`useFlipMenu`, `ThemedSelect`, `usePlayerMenu`): it covers what was being filled in, and Back is the way out people try. With a mouse, where a click beside it is as near, it does not. The phone's search box and select mode do not close on Back.
 - Only the browser's own button passes over entries, not `history.back()` or Playwright's `goBack`. `frontend/e2e/browser-back.spec.ts` presses it through a small extension.
