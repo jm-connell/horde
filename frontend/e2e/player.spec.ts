@@ -541,6 +541,28 @@ test.describe("mini player", () => {
     await expect(page.locator("video")).toHaveCount(0);
   });
 
+  test("the keys belong to the page while the player is mini", async ({
+    page,
+  }) => {
+    // Low enough for the seeded library to need scrolling.
+    await page.setViewportSize({ width: 1440, height: 420 });
+    await toMiniPlayer(page);
+    const video = page.locator("video").first();
+    const state = () =>
+      video.evaluate((v: HTMLVideoElement) => [v.volume, v.paused]);
+    const before = await state();
+    const top = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press("ArrowDown");
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(top);
+    await page.keyboard.press("k");
+    await page.keyboard.press("f");
+    await page.waitForTimeout(300);
+    expect(await state()).toEqual(before);
+    await expect(page.locator(".player-mini")).toBeVisible();
+  });
+
   test("a playing video goes on in the mini player on every page", async ({
     page,
   }) => {

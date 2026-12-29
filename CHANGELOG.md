@@ -51,6 +51,9 @@ All notable changes to Horde are documented here. The format follows
 - **A video keeps playing when you open another page.** Going to Playlists,
   Subscriptions, Download or Import paused it; it now goes on in the mini
   player on every page.
+- **Keys scroll the page again while the mini player is open.** The arrows changed
+  the volume and skipped in the video, and Space paused it. As the shortcuts page
+  says, the player's keys now work only on the player's own page.
 - **The channel list stays open after a narrow window.** Making the window narrow
   collapsed it for good, on your other computers too.
 - **The player no longer shrinks just after a video starts.** In the normal view
