@@ -87,7 +87,7 @@ Treat the token like a read-only password for your stats. Anyone who has it can 
 | `watch.watch_seconds_7d`, `watch.videos_finished_7d` | Time watched and videos played to the end in the last 7 days, every account together. |
 | `ai.jobs_queued`, `ai.jobs_running` | The AI queue. |
 | `ai.videos_indexed` | Videos whose captions are in Ask's index. |
-| `youtube.paused` | Horde's YouTube work (comments, captions, chat replay, Recommended, live checks) is backing off after a rate limit or bot check. Downloads keep trying. |
+| `youtube.paused` | Horde's YouTube work (comments, captions, chat replay, channel video lists, Recommended, live checks) is backing off after a rate limit or bot check. Downloads keep trying. |
 | `youtube.paused_seconds_left` | Seconds until that work resumes, `0` when it is not paused. |
 | `youtube.last_failure_kind` | What the last failed YouTube request ran into: `rate_limit`, `bot`, `pot`, `cookies`, `unavailable`, `members`, `network` ...; `null` until one fails. |
 | `youtube.last_failure_age_seconds` | How long ago that was. |

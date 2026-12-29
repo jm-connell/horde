@@ -10,13 +10,14 @@ from urllib.parse import urlparse
 
 from sqlmodel import Session, col, func, select
 
-from ...context import get_engine
+from ...context import current, get_engine
 from ...logging_config import job_context
 from ...models import (
     ChannelCatalog,
     ChannelCatalogSkip,
     ChannelCatalogStatus,
     ChannelCatalogVideo,
+    require_id,
     utcnow,
 )
 from .. import app_settings
@@ -680,6 +681,54 @@ def _next_queued(session: Session) -> ChannelCatalog | None:
     ).first()
 
 
+def _put_refreshes_aside(session: Session) -> None:
+    """During a pause: channels listed before keep their list as it is, ready to
+    be shown, and are queued again when it is over."""
+    pause = current().catalog_pause
+    rows = session.exec(
+        select(ChannelCatalog)
+        .where(ChannelCatalog.status == ChannelCatalogStatus.queued)
+        .where(col(ChannelCatalog.finished_at).is_not(None))
+        .where(col(ChannelCatalog.indexed_count) > 0)
+    ).all()
+    for row in rows:
+        pause.wait_for_end(require_id(row))
+        row.status = ChannelCatalogStatus.ready
+        session.add(row)
+    if rows:
+        session.commit()
+
+
+def _queue_waiting(session: Session) -> None:
+    """The pause is over: go on with what waited for it."""
+    waiting = current().catalog_pause.take_waiting()
+    if not waiting:
+        return
+    for row in session.exec(
+        select(ChannelCatalog)
+        .where(col(ChannelCatalog.id).in_(waiting))
+        .where(
+            col(ChannelCatalog.status).in_(
+                [ChannelCatalogStatus.ready, ChannelCatalogStatus.error]
+            )
+        )
+    ).all():
+        row.status = ChannelCatalogStatus.queued
+        session.add(row)
+    session.commit()
+
+
+def next_job(session: Session) -> int | None:
+    """The id of the catalog to work on now. While YouTube's refusal is waited
+    out, that is only a channel never listed before."""
+    if current().catalog_pause.seconds_paused() > 0:
+        _put_refreshes_aside(session)
+    else:
+        _queue_waiting(session)
+    job = _next_queued(session)
+    return job.id if job is not None else None
+
+
 def _worker_loop(worker: BackgroundWorker) -> None:
     from .index import index_catalog
 
@@ -688,11 +737,8 @@ def _worker_loop(worker: BackgroundWorker) -> None:
             if worker.wait_for_wake(30):
                 return
             continue
-        catalog_id: int | None = None
         with Session(get_engine()) as session:
-            job = _next_queued(session)
-            if job is not None and job.id is not None:
-                catalog_id = job.id
+            catalog_id = next_job(session)
         if catalog_id is not None:
             with job_context(f"catalog-{catalog_id}"):
                 index_catalog(catalog_id)

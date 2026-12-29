@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from ..context import AppContext
 
 #: Failures after which the YouTube workers pause (comments, chat replay,
-#: captions, Recommended, live checks all back off on these).
+#: captions, channel lists, Recommended, live checks all back off on these).
 PAUSING_KINDS = frozenset({ERROR_KIND_RATE_LIMIT, ERROR_KIND_BOT, ERROR_KIND_POT})
 
 
@@ -42,6 +42,7 @@ def youtube_resume_at(ctx: AppContext) -> datetime | None:
     """
     waits = [
         ctx.comments.seconds_paused(),
+        ctx.catalog_pause.seconds_paused(),
         ctx.chat_replay.seconds_paused(),
         ctx.discovery.paused_until - time.monotonic(),
         ctx.live.directory.paused_until - time.time(),

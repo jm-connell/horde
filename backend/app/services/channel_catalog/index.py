@@ -13,7 +13,7 @@ from typing import Any
 
 from sqlmodel import Session, col, func, select
 
-from ...context import get_engine
+from ...context import current, get_engine
 from ...models import (
     ChannelCatalog,
     ChannelCatalogEmbedding,
@@ -23,6 +23,7 @@ from ...models import (
     utcnow,
 )
 from .. import activity, app_settings
+from ..extract_failure import PAUSING_KINDS
 from ..feed_meta_cache import parse_upload_date, published_meta_from_entry
 from ..ytdlp_common import (
     ERROR_KIND_MEMBERS,
@@ -374,6 +375,10 @@ def schedule_feed_head_sync(
     threading.Thread(target=_run, daemon=True, name="catalog-feed-head").start()
 
 
+class _PushedBackError(Exception):
+    """YouTube refused (bot check, rate limit): asking on only makes it worse."""
+
+
 def _fetch_description(
     url: str,
     *,
@@ -383,7 +388,8 @@ def _fetch_description(
     """Full extract for description; also returns published_at when yt-dlp has it.
 
     The description is "" for a video that has none and None when the extract
-    failed, so the next pass retries only the failures.
+    failed, so the next pass retries only the failures. Raises
+    ``_PushedBackError`` when YouTube refuses to answer at all.
     """
     opts = {
         "quiet": True,
@@ -405,6 +411,8 @@ def _fetch_description(
         kind, _message = classify_ytdlp_error(
             exc, url=url, title=title, channel=channel
         )
+        if kind in PAUSING_KINDS:
+            raise _PushedBackError from exc
         if is_skippable_catalog_kind(kind) or is_members_only_error(exc):
             skip_kind = kind if is_skippable_catalog_kind(kind) else ERROR_KIND_MEMBERS
             raise CatalogSkipError(
@@ -423,6 +431,16 @@ def _fetch_description(
 
 
 def _run_description_pass(session: Session, catalog: ChannelCatalog) -> None:
+    """Fetch the missing descriptions of the newest uploads, one request each.
+
+    YouTube refusing one ends the pass: the rest wait until ``catalog_pause`` is
+    over, as does a pass that would start during it.
+    """
+    pause = current().catalog_pause
+    catalog_id = require_id(catalog)
+    if pause.seconds_paused() > 0:
+        pause.wait_for_end(catalog_id)
+        return
     catalog.phase = "descriptions"
     catalog.updated_at = utcnow()
     session.add(catalog)
@@ -444,13 +462,18 @@ def _run_description_pass(session: Session, catalog: ChannelCatalog) -> None:
             purge_catalog_video(session, row)
             _set_runtime(done=i + 1)
             continue
-        if row.description is not None:
+        if row.description is not None or pause.was_refused(row.yt_id):
             _set_runtime(done=i + 1)
             continue
         try:
             desc, published = _fetch_description(
                 row.url, title=row.title, channel=catalog.channel_name
             )
+        except _PushedBackError:
+            pause.push_back()
+            pause.refuse(row.yt_id)
+            pause.wait_for_end(catalog_id)
+            return
         except (CatalogSkipError, MembersOnlyError) as skip:
             skip_kind = getattr(skip, "kind", ERROR_KIND_MEMBERS)
             reason = "members_only" if skip_kind == ERROR_KIND_MEMBERS else skip_kind
@@ -467,6 +490,8 @@ def _run_description_pass(session: Session, catalog: ChannelCatalog) -> None:
             )
             _set_runtime(done=i + 1)
             continue
+        if desc is not None:
+            pause.succeeded()
         changed = False
         if desc is not None:
             row.description = desc
@@ -746,9 +771,11 @@ def index_catalog(catalog_id: int) -> None:
                 session.commit()
         act.finish(detail=channel_name or channel_url)
     except Exception as exc:
-        _kind, message = classify_ytdlp_error(
-            exc, url=channel_url, channel=channel_name
-        )
+        kind, message = classify_ytdlp_error(exc, url=channel_url, channel=channel_name)
+        if kind in PAUSING_KINDS:
+            pause = current().catalog_pause
+            pause.push_back()
+            pause.wait_for_end(catalog_id)
         logger.warning("Catalog index failed for %s", channel_url, exc_info=True)
         with Session(get_engine()) as session:
             catalog = session.get(ChannelCatalog, catalog_id)

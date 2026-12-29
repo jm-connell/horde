@@ -173,6 +173,8 @@ Listing runs in phases:
 
 Progress appears in status UI / AI queue breakdown as catalog listing jobs.
 
+When YouTube refuses a request (a bot check or a rate limit), the **descriptions** phase stops at once and waits: 30 minutes, doubling up to 12 hours while the refusals go on. Channels you add meanwhile are still listed, and the missing descriptions follow when the wait is over.
+
 !!! warning "YouTube rate limits"
     Large catalogs and high concurrency can trigger bot checks. Prefer modest [max videos](#max-videos-per-channel) and low [`MAX_DOWNLOAD_CONCURRENCY`](../ops/environment.md) if you see access issues. See [YouTube access](../ops/youtube-access.md).
 

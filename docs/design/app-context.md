@@ -18,6 +18,7 @@ It holds the things that used to be import-time constants and singletons:
 | `ai` | `AiRuntimeState`: the AI worker's wake event and "blocked" reason |
 | `timedtext` | `TimedtextPacer`: when YouTube's caption endpoint may next be called, by library caption work (the block after a 429 or between retries) and by Ask's indexing (a separate spaced slot that never blocks library work) |
 | `knowledge` | Ask (`KnowledgeRuntime`): the Ask worker's wake event and the per-channel passage vector matrices ([Channel knowledge](channel-knowledge.md)) |
+| `catalog_pause` | Channel video lists (`CatalogPause`): the pause after YouTube refused, the channels that wait for its end, and the videos it refused |
 | `comments` | Saved comments (`CommentsRuntime`): the comment fetcher's wake event, its pause after a rate limit, and comments read live past the saved ones (30 minutes, 16 at most) |
 | `lookups` | `JobLookups`: which queued downloads have been looked up since the start, and when the next one may be |
 | `listings` | `PlaylistListings`: playlist and channel links being listed in the background, and the last lists (15 minutes, 8 at most), whose titles name the queued downloads |
