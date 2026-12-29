@@ -769,6 +769,8 @@ test("in sections, the YouTube heading says it is searching", async ({
   page,
 }) => {
   await page.route("**/api/settings", async (route) => {
+    // Not the layout picked below: that save can outlast the test.
+    if (route.request().method() !== "GET") return route.fallback();
     const response = await route.fetch();
     const body = await response.json();
     await route.fulfill({
