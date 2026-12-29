@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { contextAs, CSRF_HEADERS, expect, test } from "./fixtures";
+import { contextAs, CSRF_HEADERS, expect, settled, test } from "./fixtures";
 
 /**
  * The channel settings sheet: every per-channel option in one place. The
@@ -282,11 +282,13 @@ test("a retention rule previews, saves and shows in the header", async ({
   await section.getByRole("button", { name: "Save cleanup rule" }).click();
   await expect(page.getByText("Cleanup rule saved")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Keeps latest 1" })
   ).toBeVisible();
 
   // It stuck.
+  await settled(page);
   await page.reload();
   await page.getByRole("button", { name: "Keeps latest 1" }).click();
   await expect(

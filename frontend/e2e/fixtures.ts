@@ -64,6 +64,14 @@ export const test = base.extend({
 
 export { expect };
 
+/** The browser's history stands for `open` open dialogs, sheets and panels
+ *  (backStack.ts). What was closed takes its entry along a moment later: wait
+ *  for that before a reload or `goto`, which it would call off. */
+export const settled = (page: Page, open = 0) =>
+  expect
+    .poll(() => page.evaluate(() => window.history.state?.layers ?? 0))
+    .toBe(open);
+
 /** Narrow screens keep the nav links behind a menu button; open it if needed. */
 export async function ensureNavVisible(page: Page) {
   const toggle = page.getByRole("button", { name: "Toggle navigation menu" });

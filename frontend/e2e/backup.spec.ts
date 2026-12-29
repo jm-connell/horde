@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
-import { CSRF_HEADERS, expect, test, videoCard } from "./fixtures";
+import { CSRF_HEADERS, expect, settled, test, videoCard } from "./fixtures";
 
 /** Leave the library as a restore would: two videos not on disk and the prompt. */
 async function seedRestore(request: APIRequestContext) {
@@ -80,6 +80,7 @@ test("restore finished offers to queue the downloads", async ({
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Queued 1 video to download")).toBeVisible();
   // Answered: it doesn't come back.
+  await settled(page);
   await page.reload();
   await expect(videoCard(page, "Aurora Drift").first()).toBeVisible();
   await expect(

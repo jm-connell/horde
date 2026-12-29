@@ -1,4 +1,4 @@
-import { contextAs, CSRF_HEADERS, expect, test } from "./fixtures";
+import { contextAs, CSRF_HEADERS, expect, settled, test } from "./fixtures";
 
 test("a playlist is built, reordered, trimmed and deleted", async ({
   page,
@@ -80,6 +80,7 @@ test("a playlist is built, reordered, trimmed and deleted", async ({
   await expect(
     page.getByRole("heading", { name: "Weekend mix", level: 3 })
   ).toHaveCount(0);
+  await settled(page);
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Evening set", level: 3 })

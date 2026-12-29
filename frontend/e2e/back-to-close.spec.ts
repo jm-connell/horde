@@ -1,5 +1,5 @@
 import { devices, type Page } from "@playwright/test";
-import { expect, morphDone, test, videoCard } from "./fixtures";
+import { expect, morphDone, settled, test, videoCard } from "./fixtures";
 
 /**
  * Back closes the topmost open dialog, sheet or panel, and leaves the page
@@ -45,12 +45,6 @@ async function onYoutube(page: Page, name: string) {
     route.fulfill({ json: { live: null } })
   );
 }
-
-/** What was closed took its history entry along (a moment later). */
-const settled = (page: Page) =>
-  expect
-    .poll(() => page.evaluate(() => window.history.state?.layers ?? 0))
-    .toBe(0);
 
 async function askToDelete(page: Page) {
   const select = page.getByRole("button", { name: "Select", exact: true });

@@ -4,6 +4,7 @@ import {
   CSRF_HEADERS,
   expect,
   saveToDevice,
+  settled,
   signInWithForm,
   test,
 } from "./fixtures";
@@ -96,6 +97,7 @@ async function confirmUnlockSetup(page: Page, password: string) {
   await dialog.getByLabel("Your password").fill(password);
   await dialog.getByRole("button", { name: "Confirm" }).click();
   await expect(dialog).toHaveCount(0);
+  await settled(page);
 }
 
 /** Save the video for offline viewing from the watch page. */
@@ -254,6 +256,7 @@ test.describe("sharing offline downloads between accounts", () => {
     await expect(dialog.getByText("That isn’t your password.")).toBeVisible();
     await dialog.getByRole("button", { name: "Not now" }).click();
     await expect(dialog).toHaveCount(0);
+    await settled(page);
     expect(await verifierOf(page, "admin")).toBeUndefined();
     expect((await savedVideos(page)).map((v) => v.status)).toEqual([
       "complete",

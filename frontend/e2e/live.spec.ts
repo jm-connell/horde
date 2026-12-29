@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { CSRF_HEADERS, expect, test } from "./fixtures";
+import { CSRF_HEADERS, expect, settled, test } from "./fixtures";
 
 /**
  * Subscribed channels and the sidebar's live list. The e2e server seeds one
@@ -63,7 +63,9 @@ test("unsubscribing removes the live entry", async ({ page }) => {
     .getByRole("switch", { name: "Subscribe to this channel" })
     .click();
   await sheet.getByRole("button", { name: "Close channel settings" }).click();
+  await expect(sheet).toHaveCount(0);
   await expect(card).toHaveCount(0);
+  await settled(page);
   await page.goto("/");
   await expect(page.locator("[data-horde='video-card']").first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Live now" })).toHaveCount(0);
