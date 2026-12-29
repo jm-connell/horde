@@ -7,6 +7,25 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-29
+
+**In short**
+
+- **YouTube downloads and streams are far more reliable.** They recover when
+  YouTube refuses them or the connection drops, and streams start sooner.
+- **Downloaded videos with subtitles play on iOS 27 again**, and long ones play
+  offline on an iPhone.
+- **One Download button on every video**, for the library or this device.
+- **Whole channels download properly**, one video at a time, in a queue you can
+  reorder.
+- **Backups you can restore on a new Horde**, on a schedule if you like.
+- **Better recommendations**, and a "More like this" that goes on as you scroll.
+
+**When upgrading** there is nothing you must do. The new scheduled backups take
+over from the nightly database copy and its settings; old `horde-nightly-*.db`
+files can be removed by hand. Library videos with a title YouTube translated take
+the translated one at their next metadata sync, unless you renamed them.
+
 ### Added
 
 - **A long download queue folds up.** Running downloads stay as cards; more
@@ -2230,7 +2249,8 @@ level. Detailed per-area entries are added by the maintainer at release time.
 - The committed `backend/static` build output and the empty root
   `package-lock.json`.
 
-[Unreleased]: https://github.com/jm-connell/horde/compare/v1.5.2...main
+[Unreleased]: https://github.com/jm-connell/horde/compare/v1.6.0...main
+[1.6.0]: https://github.com/jm-connell/horde/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/jm-connell/horde/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/jm-connell/horde/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/jm-connell/horde/compare/v1.4.2...v1.5.0
