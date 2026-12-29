@@ -71,7 +71,7 @@ Cheap URL/bulk enqueue does not wait on yt-dlp. This worker fills title, channel
 Each cycle:
 
 1. Select videos due for resync (`metadata_synced_at` older than interval).
-2. Process a **batch of 20** stale videos.
+2. Process a **batch of 20** stale videos. One that fails (deleted from YouTube, made private) waits the interval too, so it never takes the others' place.
 3. Refresh stale channel catalogs when enabled.
 4. Rescan **subscribed YouTube playlists** (flat extract; download missing ids; attach existing library matches; keep YouTube order).
 5. Sleep until the next interval (interval re-read from settings so UI changes apply without restart).

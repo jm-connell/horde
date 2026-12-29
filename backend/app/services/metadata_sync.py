@@ -357,13 +357,23 @@ def run_periodic_sync(
     worker: BackgroundWorker, interval_hours: int = 24, batch_size: int = 20
 ) -> None:
     """Worker loop: refresh stale metadata for all syncable videos, hourly."""
+    #: When each video last failed (deleted from YouTube, made private). It waits the
+    #: interval like one that worked: tried again every hour, a batch of them was
+    #: asked for around the clock and no other video got its turn.
+    failed_at: dict[int, datetime] = {}
     while not worker.stopping:
+        cutoff = datetime.now(UTC) - timedelta(hours=interval_hours)
         with _sync_lock:
             with Session(get_engine()) as session:
                 all_videos = session.exec(
                     select(Video).where(col(Video.source_url).is_not(None))
                 ).all()
-                stale = [v for v in all_videos if _should_sync(v, interval_hours)]
+                stale = [
+                    v
+                    for v in all_videos
+                    if _should_sync(v, interval_hours)
+                    and failed_at.get(require_id(v), cutoff) <= cutoff
+                ]
 
             batch = stale[:batch_size]
             if batch:
@@ -383,6 +393,7 @@ def run_periodic_sync(
                         try:
                             refresh_video_metadata(require_id(video))
                         except Exception as exc:  # noqa: BLE001 - logged by _log_refresh_failure
+                            failed_at[require_id(video)] = datetime.now(UTC)
                             _log_refresh_failure(
                                 "periodic metadata refresh", video.id, exc
                             )
