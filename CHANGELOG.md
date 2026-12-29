@@ -85,6 +85,10 @@ All notable changes to Horde are documented here. The format follows
   was pressed too.
 - **A failed or cancelled download is no longer called "Working…".** One that
   ended before its title was known shows its link.
+- **Resync metadata says what it did.** Resyncing selected videos always said
+  "Synced 0 videos"; now it says how many were synced once that is known, and
+  why others were not: no source link, YouTube refusing the server, or a sync
+  that runs already.
 
 ## [1.6.0] - 2026-12-29
 

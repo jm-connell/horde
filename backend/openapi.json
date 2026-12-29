@@ -10018,6 +10018,17 @@
             ],
             "title": "Last Error"
           },
+          "last_error_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Kind"
+          },
           "running": {
             "default": false,
             "title": "Running",

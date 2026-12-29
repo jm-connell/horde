@@ -40,6 +40,7 @@ _job_state: dict[str, Any] = {
     "current_video_id": None,
     "fields": [],
     "last_error": None,
+    "last_error_kind": None,
     "finished_at": None,
 }
 
@@ -242,20 +243,7 @@ def _should_sync(video: Video, min_interval_hours: int = 24) -> bool:
     return synced < cutoff
 
 
-def _run_bulk_job(video_ids: list[int], fields: list[str]) -> None:
-    want = sorted(_normalize_fields(fields))
-    _set_job(
-        running=True,
-        total=len(video_ids),
-        done=0,
-        failed=0,
-        skipped=0,
-        current_title=None,
-        current_video_id=None,
-        fields=want,
-        last_error=None,
-        finished_at=None,
-    )
+def _run_bulk_job(video_ids: list[int], want: list[str]) -> None:
     act = activity.start(
         "metadata_sync",
         "Syncing video metadata",
@@ -289,6 +277,7 @@ def _run_bulk_job(video_ids: list[int], fields: list[str]) -> None:
                 _set_job(
                     failed=_job_state["failed"] + 1,
                     last_error=str(exc),
+                    last_error_kind=classify_ytdlp_error(exc)[0],
                 )
         act.finish(
             detail=(
@@ -315,17 +304,20 @@ def start_bulk_sync(
     fields: list[str] | None = None,
 ) -> dict[str, Any]:
     """Queue a background bulk metadata sync. Returns immediate status."""
-    with _job_lock:
-        if _job_state["running"]:
-            return {
-                "started": False,
-                "detail": "Metadata sync already running",
-                **dict(_job_state),
-            }
-
     with Session(get_engine()) as session:
         if video_ids:
-            ids = [vid for vid in video_ids if session.get(Video, vid) is not None]
+            chosen = [video for vid in video_ids if (video := session.get(Video, vid))]
+            ids = [require_id(video) for video in chosen]
+            if chosen and not any(video.source_url for video in chosen):
+                return {
+                    "started": False,
+                    "detail": (
+                        "The selected video has no source link to sync from"
+                        if len(chosen) == 1
+                        else "None of the selected videos has a source link to sync from"
+                    ),
+                    "total": 0,
+                }
         else:
             ids = [
                 vid
@@ -334,12 +326,34 @@ def start_bulk_sync(
                 ).all()
                 if vid is not None
             ]
-            ids = [vid for vid in ids if vid is not None]
 
     if not ids:
         return {"started": False, "detail": "No videos to sync", "total": 0}
 
-    want = list(_normalize_fields(fields))
+    want = sorted(_normalize_fields(fields))
+    with _job_lock:
+        if _job_state["running"]:
+            return {
+                "started": False,
+                "detail": "Metadata sync already running",
+                **dict(_job_state),
+            }
+        # Running from here on, not from when the thread gets going: whoever
+        # started it asks how it went, and two must not start side by side.
+        _job_state.update(
+            running=True,
+            total=len(ids),
+            done=0,
+            failed=0,
+            skipped=0,
+            current_title=None,
+            current_video_id=None,
+            fields=want,
+            last_error=None,
+            last_error_kind=None,
+            finished_at=None,
+        )
+
     t = threading.Thread(
         target=_run_bulk_job,
         args=(ids, want),

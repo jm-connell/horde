@@ -57,7 +57,7 @@ Click **Select** in the toolbar to enter multi-select:
 |--------|--------|
 | **Add to playlist** | Append selected videos to a playlist |
 | **Notes** | Apply the same note text to all selected |
-| **Resync** | Refresh metadata (titles, thumbnails, captions, etc.) |
+| **Resync metadata** | Refresh titles, thumbnails, captions and so on from the source, in the background; a message then says how many were synced and why others were not (administrators only) |
 | **Download** | Queue undownloaded / catalog items for download |
 | **Delete** | Remove selected videos from the library and move their files to the [trash](#trash) |
 

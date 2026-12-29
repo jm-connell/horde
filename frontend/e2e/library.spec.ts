@@ -399,6 +399,77 @@ test("shift-click selects a range of cards and delete removes them", async ({
   await expect(cards).toHaveCount(titles.length - 2);
 });
 
+test("resyncing the selected videos says what came of it", async ({ page }) => {
+  await page.goto("/");
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  const resync = page.getByRole("button", { name: "Resync metadata" });
+  await select.click();
+  await videoCard(page, "Kiln fire").click();
+  // The seeded videos came from files: there is nothing to sync them with.
+  await resync.click();
+  await expect(
+    page.getByText("The selected video has no source link to sync from")
+  ).toBeVisible();
+  await expect(page.getByText("1 selected")).toBeVisible();
+
+  // The server works in the background: the result is only known later.
+  const status = {
+    running: true,
+    total: 3,
+    done: 1,
+    failed: 0,
+    skipped: 0,
+    fields: [],
+  };
+  let asked = 0;
+  await page.route(/\/api\/videos\/refresh-metadata$/, (route) =>
+    route.fulfill({
+      json: { started: true, detail: "Syncing 3 video(s)", total: 3 },
+    })
+  );
+  await page.route(/\/api\/videos\/refresh-metadata\/status$/, (route) => {
+    asked += 1;
+    return route.fulfill({
+      json:
+        asked < 2
+          ? status
+          : {
+              ...status,
+              running: false,
+              failed: 1,
+              skipped: 1,
+              last_error: "Sign in to confirm you're not a bot",
+              last_error_kind: "bot",
+            },
+    });
+  });
+  await resync.click();
+  await expect(
+    page.getByText("Syncing 3 videos in the background")
+  ).toBeVisible();
+  await expect(page.getByText("1 selected")).toHaveCount(0);
+  await expect(
+    page.getByText(
+      "Synced 1 video. Could not sync 1 video: YouTube is refusing this server for now. Skipped 1 video without a source link"
+    )
+  ).toBeVisible();
+
+  // One that runs already is not started again.
+  await page.route(/\/api\/videos\/refresh-metadata$/, (route) =>
+    route.fulfill({
+      json: {
+        started: false,
+        detail: "Metadata sync already running",
+        total: 3,
+      },
+    })
+  );
+  await select.click();
+  await videoCard(page, "Kiln fire").click();
+  await resync.click();
+  await expect(page.getByText("Metadata sync already running")).toBeVisible();
+});
+
 test("an in-app change of the ?tag= link replaces the open tag", async ({
   page,
 }) => {

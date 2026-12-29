@@ -1042,6 +1042,8 @@ class MetadataSyncStatus(BaseModel):
     current_video_id: int | None = None
     fields: list[str] = []
     last_error: str | None = None
+    #: What kind of failure that was, as on a download (``bot``, ``network``, ...).
+    last_error_kind: str | None = None
     finished_at: str | None = None
 
 

@@ -133,7 +133,7 @@ From Library → Metadata and video lists:
 1. Choose fields: **Everything**, **Views**, **Thumbnails**, **Captions**, **Titles & descriptions**.
 2. Click **Resync metadata** to pull fresh data from each video’s source URL.
 
-Progress also appears under [System → Background activity](system.md#background-activity).
+Progress also appears under [System → Background activity](system.md#background-activity). When it is done, a message says how many videos were synced, and why others were not.
 
 ### Media-server files
 

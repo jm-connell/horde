@@ -8959,6 +8959,8 @@ export interface components {
             finished_at?: string | null;
             /** Last Error */
             last_error?: string | null;
+            /** Last Error Kind */
+            last_error_kind?: string | null;
             /**
              * Running
              * @default false
