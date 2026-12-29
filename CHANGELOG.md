@@ -72,6 +72,8 @@ All notable changes to Horde are documented here. The format follows
   open channel is, so Back and Forward go in and out of it too.
 - **A custom theme with a light background is readable.** Its text goes dark and
   its panels and boxes get visible edges, as in the built-in light themes.
+- **Back returns to your place on a long channel page**, with the same tab, sort
+  and search, instead of the top of its first videos.
 
 ## [1.6.0] - 2026-12-29
 

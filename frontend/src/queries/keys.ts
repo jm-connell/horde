@@ -1,3 +1,5 @@
+import type { ChannelTab } from "../api";
+
 /**
  * Query keys, one place. A key starts with the area so `invalidateQueries({
  * queryKey: queryKeys.videos.all })` hits every list and detail of that area.
@@ -67,6 +69,10 @@ export const queryKeys = {
     youtubeSearch: (q: string) => ["channels", "youtube-search", q] as const,
     preview: (q: string) => ["channels", "preview", q] as const,
     autodownload: (url: string) => ["channels", "autodownload", url] as const,
+    /** What a channel page had loaded, and its own controls, for Back. */
+    feeds: ["channels", "feed"] as const,
+    feed: (channel: string, part: ChannelTab | "library" | "controls") =>
+      ["channels", "feed", channel, part] as const,
     retention: (channel: string) => ["channels", "retention", channel] as const,
     retentionPreview: (channel: string, limits: unknown) =>
       ["channels", "retention-preview", channel, limits] as const,

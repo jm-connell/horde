@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useNavigationType } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, type ChannelTab } from "../api";
 import ChannelDownloadPanel from "./ChannelDownloadPanel";
 import ChannelFeedCard from "./ChannelFeedCard";
@@ -6,6 +15,7 @@ import LoadingIndicator from "./LoadingIndicator";
 import { useChannelDownloadQueue } from "../hooks/useChannelDownloadQueue";
 import { useSettings } from "../hooks/useSettings";
 import { useConfirm } from "../context/ConfirmContext";
+import { queryKeys } from "../queries/keys";
 import {
   isLongStream,
   isPastStream,
@@ -35,6 +45,14 @@ type FeedLayout = "grid" | "list";
 const PAGE_SIZE = 30;
 const NO_LIVE_ENTRIES: ChannelFeedEntry[] = [];
 const NO_VIEWERS: Record<string, number> = {};
+
+/** The feed a channel page had loaded when it was left. */
+interface SavedFeed {
+  channelUrl: string | null;
+  entries: ChannelFeedEntry[];
+  hasMore: boolean;
+  fromCatalog: boolean;
+}
 
 function isAbortError(err: unknown): boolean {
   return err instanceof DOMException && err.name === "AbortError";
@@ -239,6 +257,7 @@ export default function ChannelFeed({
         offset: 0,
         limit: PAGE_SIZE,
         live: true,
+        tab,
       });
       if (gen !== liveRefreshGen.current) return;
       setEntries((prev) => {
@@ -255,7 +274,7 @@ export default function ChannelFeed({
     } catch {
       /* keep catalog paint */
     }
-  }, [channel, channelUrl]);
+  }, [channel, channelUrl, tab]);
 
   /** Re-fetch catalog page so background view/vote enrichments show up. */
   const softMetaRefresh = useCallback(async () => {
@@ -365,17 +384,30 @@ export default function ChannelFeed({
     [channel, channelUrl, tab, streamsTab, softLiveRefresh, softMetaRefresh]
   );
 
-  useEffect(() => {
+  // Back to a channel page shows what it had loaded at once, as the library
+  // and Recommended do, so the browser finds the place it was left at. Opened
+  // any other way it starts over at the top.
+  const queryClient = useQueryClient();
+  const wentBack = useRef(false);
+  wentBack.current = useNavigationType() === "POP";
+  const loaded = useRef<SavedFeed>(null!);
+  loaded.current = { channelUrl, entries, hasMore, fromCatalog };
+
+  useLayoutEffect(() => {
     let cancelled = false;
-    setLibraryEntries([]);
+    const key = queryKeys.channels.feed(channel, "library");
+    const saved = wentBack.current
+      ? queryClient.getQueryData<ChannelFeedEntry[]>(key)
+      : undefined;
+    setLibraryEntries(saved ?? []);
     api
       .listVideos({ channel })
       .then((videos) => {
         if (cancelled) return;
         // Shorts can be downloaded one at a time, but the feed never lists them.
-        setLibraryEntries(
-          videos.filter((v) => !v.is_short).map(videoToFeedEntry)
-        );
+        const listed = videos.filter((v) => !v.is_short).map(videoToFeedEntry);
+        setLibraryEntries(listed);
+        queryClient.setQueryData(key, listed);
       })
       .catch(() => {
         if (!cancelled) setLibraryEntries([]);
@@ -383,26 +415,40 @@ export default function ChannelFeed({
     return () => {
       cancelled = true;
     };
-  }, [channel]);
+  }, [channel, queryClient]);
 
-  useEffect(() => {
-    setEntries([]);
+  useLayoutEffect(() => {
+    const key = queryKeys.channels.feed(channel, tab);
+    let saved = wentBack.current
+      ? queryClient.getQueryData<SavedFeed>(key)
+      : undefined;
+    // Two channels can share a name.
+    if (channelUrl && saved?.channelUrl && saved.channelUrl !== channelUrl)
+      saved = undefined;
+    setEntries(saved?.entries ?? []);
     setSearchEntries(null);
     setLibrarySearchEntries(null);
     setYoutubeEntries([]);
     setYoutubeLoading(false);
     setSearchPhase("idle");
     setSearchError(null);
-    setHasMore(false);
-    setFromCatalog(false);
+    setHasMore(saved?.hasMore ?? false);
+    setFromCatalog(saved?.fromCatalog ?? false);
     liveRefreshGen.current += 1;
     loadGen.current += 1;
     if (!channelUrl) {
       setLoading(false);
-      return;
+    } else if (saved) {
+      setLoading(false);
+      void softLiveRefresh();
+    } else {
+      void loadPage(0, false);
     }
-    void loadPage(0, false);
-  }, [channel, channelUrl, loadPage]);
+    return () => {
+      if (loaded.current.entries.length > 0)
+        queryClient.setQueryData(key, loaded.current);
+    };
+  }, [channel, channelUrl, tab, loadPage, softLiveRefresh, queryClient]);
 
   useEffect(() => {
     const q = feedSearch.trim();

@@ -2,6 +2,7 @@ import {
   CSRF_HEADERS,
   ensureNavVisible,
   expect,
+  feedCard,
   hasChannelRail,
   openChannel,
   openNav,
@@ -168,6 +169,101 @@ test("a channel opened from the rail survives a reload and Back", async ({
   await expect(page).toHaveURL("/?q=Aurora");
   await expect(videoCard(page, "Aurora Drift").first()).toBeVisible();
   await expect(title("Kiln")).toHaveCount(0);
+});
+
+/** Kiln as a YouTube channel with `count` uploads, handed over 30 at a time;
+ *  returns the offsets asked for. The suite is offline. */
+async function stubLongChannel(page: import("@playwright/test").Page) {
+  const url = "https://www.youtube.com/@kiln";
+  const uploads = Array.from({ length: 150 }, (_, i) => {
+    const id = `kiln${String(i).padStart(7, "0")}`;
+    return {
+      id,
+      url: `https://www.youtube.com/watch?v=${id}`,
+      title: `Kiln upload ${i + 1}.`,
+      duration: 600,
+      in_library: false,
+      // As popular as they are new, so both sorts give this order.
+      view_count: 1000 - i,
+      like_count: 1,
+      dislike_count: 0,
+      published_at: new Date(Date.UTC(2024, 0, 200 - i)).toISOString(),
+    };
+  });
+  await page.route(/\/api\/channels(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    const rows = (await response.json()) as { channel: string }[];
+    await route.fulfill({
+      response,
+      json: rows.map((row) =>
+        row.channel === "Kiln" ? { ...row, channel_url: url } : row
+      ),
+    });
+  });
+  const offsets: number[] = [];
+  await page.route(/\/api\/channels\/feed\?/, async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const offset = Number(params.get("offset") ?? 0);
+    offsets.push(offset);
+    await route.fulfill({
+      json: {
+        channel: "Kiln",
+        channel_url: url,
+        entries: uploads.slice(offset, offset + 30),
+        has_more: offset + 30 < uploads.length,
+        from_catalog: true,
+      },
+    });
+  });
+  await page.route(/\/api\/downloads\/preview\?/, (route) =>
+    route.fulfill({ status: 502, json: { detail: "offline", code: "x" } })
+  );
+  return offsets;
+}
+
+test("Back returns to the place in a long channel page", async ({ page }) => {
+  const offsets = await stubLongChannel(page);
+  await page.goto("/");
+  await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
+  if (hasChannelRail(page)) await openChannel(page, "Kiln");
+  else await page.goto("/?channel=Kiln");
+  await expect(feedCard(page, "Kiln upload 1.")).toBeVisible();
+  const sort = page.getByRole("button", { name: "Feed sort" });
+  await sort.click();
+  await page.getByRole("option", { name: "Popular" }).click();
+  const reach = async (title: string) => {
+    await expect(async () => {
+      await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight)
+      );
+      await expect(feedCard(page, title)).toHaveCount(1, { timeout: 500 });
+    }).toPass();
+  };
+  await reach("Kiln upload 95.");
+  const card = feedCard(page, "Kiln upload 80.");
+  await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const top = () =>
+    card.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const left = await top();
+  await card.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/watch\?/);
+  await expect(page.locator("[data-horde='feed-card']")).toHaveCount(0);
+
+  const pages = offsets.filter((o) => o > 0).length;
+  await page.goBack();
+  await expect(card).toBeInViewport();
+  await expect(sort).toContainText("Popular");
+  expect(Math.abs((await top()) - left)).toBeLessThan(80);
+  // Shown from what was loaded, not asked for page by page again.
+  expect(offsets.filter((o) => o > 0).length).toBe(pages);
+
+  // Opened again, not gone back to: it starts at the top, like any page.
+  if (!hasChannelRail(page)) return;
+  await page.getByRole("button", { name: "All channels" }).click();
+  await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
+  await openChannel(page, "Kiln");
+  await expect(sort).toContainText("Recent");
+  await expect(page.locator("[data-horde='feed-card']")).toHaveCount(31);
 });
 
 test("a modified click on Home leaves this tab's channel open", async ({
