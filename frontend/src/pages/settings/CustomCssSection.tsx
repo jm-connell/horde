@@ -68,6 +68,20 @@ export default function CustomCssSection() {
       </p>
       <Collapse open={settings.customCssEnabled}>
         <div className="space-y-3 pt-4">
+          {BASE_PATH && (
+            <p
+              role="status"
+              className={`text-xs ${missesBase ? "text-warning" : "text-muted"}`}
+            >
+              {missesBase
+                ? `An address in this CSS leaves out ${BASE_PATH}, so its picture or font will not load. Write it as `
+                : `This server has Horde at ${BASE_PATH}. If your CSS uses a picture or font from Horde, write its address as `}
+              <span className="font-mono text-gray-400">
+                url({BASE_PATH}/api/…)
+              </span>
+              .
+            </p>
+          )}
           <textarea
             value={settings.customCss}
             onChange={(e) => update({ customCss: e.target.value })}
@@ -93,23 +107,6 @@ export default function CustomCssSection() {
               Clear
             </button>
           </div>
-          {BASE_PATH && (
-            <p
-              role="status"
-              className={`text-xs ${missesBase ? "text-warning" : "text-muted"}`}
-            >
-              {missesBase
-                ? `An address in this CSS leaves out ${BASE_PATH}, so its picture or font will not load. `
-                : ""}
-              Horde is at{" "}
-              <span className="font-mono text-gray-400">{BASE_PATH}</span> on
-              this server: start the address of its own files with that, as in{" "}
-              <span className="font-mono text-gray-400">
-                url({BASE_PATH}/api/backgrounds/…)
-              </span>
-              .
-            </p>
-          )}
           <p className="text-xs text-muted">
             Prefer CSS variables and{" "}
             <span className="font-mono text-gray-400">data-horde</span> /{" "}

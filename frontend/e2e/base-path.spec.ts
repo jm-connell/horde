@@ -287,6 +287,19 @@ test("uploads and server-made pictures come back from the base path", async ({
   expect(unexpected(front)).toEqual([]);
 });
 
+test("a theme keeps its page background at the base path", async ({
+  signedIn: page,
+  front,
+}) => {
+  await page.goto(`${front.origin}${BASE}/`);
+  await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
+  await page.addStyleTag({ content: ":root { --ink-950: 250 240 230; }" });
+  await expect(page.locator("body")).toHaveCSS(
+    "background-color",
+    "rgb(250, 240, 230)"
+  );
+});
+
 test("the links Horde hands out carry the base path", async ({
   signedIn: page,
   front,
@@ -321,8 +334,8 @@ test("the custom CSS editor names the base path, and warns when an address leave
   await page.goto(`${front.origin}${BASE}/settings?tab=appearance`);
   await page.getByRole("switch", { name: "Enable custom CSS" }).click();
   const box = page.getByLabel("Custom CSS", { exact: true });
-  const note = page.getByRole("status").filter({ hasText: "Horde is at" });
-  await expect(note).toHaveText(/^Horde is at \/horde on this server/);
+  const note = page.getByRole("status").filter({ hasText: "/horde/api/" });
+  await expect(note).toHaveText(/^This server has Horde at \/horde\./);
   await box.fill("body { background: url(/api/backgrounds/x.webp); }");
   await expect(note).toHaveText(/^An address in this CSS leaves out \/horde/);
   // It is not Horde that is asked for that picture.
@@ -331,7 +344,7 @@ test("the custom CSS editor names the base path, and warns when an address leave
     .toEqual(["GET /api/backgrounds/x.webp"]);
   front.strays.length = 0;
   await box.fill("body { background: url(/horde/api/backgrounds/x.webp); }");
-  await expect(note).toHaveText(/^Horde is at \/horde on this server/);
+  await expect(note).toHaveText(/^This server has Horde at \/horde\./);
 });
 
 /** Wait until the service worker answers for the page. */

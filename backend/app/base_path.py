@@ -68,10 +68,10 @@ def _unless_started(html: str, text: str) -> str:
     return html.replace(
         "</head>",
         "  <style>@keyframes horde-hint{to{visibility:visible}}"
-        f'#root:empty::after{{content:"{css}";display:block;max-width:32rem;'
-        "margin:4rem auto;padding:0 1rem;font:16px/1.5 system-ui,sans-serif;"
-        "color:#d1d5db;visibility:hidden;animation:horde-hint 0s 8s forwards}"
-        "body{background:#08090c}</style>\n  </head>",
+        f'#root:empty::after{{content:"{css}";position:fixed;inset:0;'
+        "padding:4rem max(1rem,50vw - 16rem);font:16px/1.5 system-ui,sans-serif;"
+        "color:#d1d5db;background:#08090c;visibility:hidden;"
+        "animation:horde-hint 0s 8s forwards}</style>\n  </head>",
         1,
     )
 
