@@ -284,6 +284,32 @@ def test_bulk_delete_and_notes(client, add_video):
     assert client.get(f"/api/videos/{c.id}").status_code == 200
 
 
+def test_a_bulk_note_is_added_to_the_notes_already_there(client, add_video):
+    noted = add_video(title="A", notes="From the attic box")
+    blank = add_video(title="B")
+
+    def bulk(note: str) -> None:
+        resp = client.patch(
+            "/api/videos/bulk-notes",
+            json={"video_ids": [noted.id, blank.id], "notes": note},
+        )
+        assert resp.status_code == 204
+
+    def notes() -> list[str | None]:
+        return [
+            client.get(f"/api/videos/{v.id}").json()["notes"] for v in (noted, blank)
+        ]
+
+    bulk("Holidays")
+    assert notes() == ["From the attic box\nHolidays", "Holidays"]
+    bulk("Holidays")  # sent twice: once is enough
+    assert notes() == ["From the attic box\nHolidays", "Holidays"]
+    bulk("Holi")  # part of a line is not that line
+    assert notes() == ["From the attic box\nHolidays\nHoli", "Holidays\nHoli"]
+    bulk("")
+    assert notes() == [None, None]
+
+
 def test_stream_range_and_missing_file(client, add_video):
     payload = b"ABCDEFGHIJ" * 20  # 200 bytes
     video = add_video(title="Stream me", write_file=True, file_bytes=payload)
