@@ -129,6 +129,12 @@ async function scrubBox(page: Page) {
   return box;
 }
 
+const play = (page: Page) =>
+  page
+    .locator("video")
+    .first()
+    .evaluate((v: HTMLVideoElement) => v.play());
+
 test.describe("player keyboard shortcuts", () => {
   test.beforeEach(async ({ page }) => {
     await openPlayer(page);
@@ -595,12 +601,6 @@ test.describe("player behaviour across state changes", () => {
       .getByRole("slider", { name: "Seek" })
       .locator("xpath=ancestor::div[contains(@class,'bg-linear-to-t')][1]");
   }
-  const play = (page: Page) =>
-    page
-      .locator("video")
-      .first()
-      .evaluate((v: HTMLVideoElement) => v.play());
-
   test("controls auto-hide while playing and stay up with a menu open", async ({
     page,
   }) => {
@@ -653,48 +653,6 @@ test.describe("player behaviour across state changes", () => {
     expect((await videoState(page)).paused).toBe(false);
   });
 
-  test("picture in picture switches captions to native cues and back", async ({
-    page,
-  }) => {
-    await openPlayer(page, {
-      // As YouTube's automatic captions come, for the whole video.
-      vtt: "WEBVTT\n\n00:00:00.000 --> 00:00:19.000 align:start position:0%\n \nThey're<00:00:01.200><c> all</c><00:00:01.600><c> lab-made</c>\n",
-    });
-    await revealControls(page);
-    await play(page);
-    const modes = () =>
-      page
-        .locator("video")
-        .first()
-        .evaluate((v: HTMLVideoElement) =>
-          Array.from(v.textTracks).map((t) => t.mode)
-        );
-    await page.keyboard.press("c");
-    await expect.poll(modes).toEqual(["hidden"]);
-    const fire = (type: string) =>
-      page
-        .locator("video")
-        .first()
-        .evaluate((v, t) => v.dispatchEvent(new Event(t)), type);
-    await fire("enterpictureinpicture");
-    await expect.poll(modes).toEqual(["showing"]);
-    // One line, all of it readable: a phone's own player never lights up the
-    // words, and draws a box around the empty line.
-    await expect
-      .poll(() =>
-        page
-          .locator("video")
-          .first()
-          .evaluate((v: HTMLVideoElement) => {
-            const cue = v.textTracks[0].cues?.[0] as VTTCue | undefined;
-            return cue && [cue.align, cue.getCueAsHTML().textContent];
-          })
-      )
-      .toEqual(["center", "They're all lab-made"]);
-    await fire("leavepictureinpicture");
-    await expect.poll(modes).toEqual(["hidden"]);
-  });
-
   test("volume survives and a pending skip prompt is dropped on a source change", async ({
     page,
   }) => {
@@ -720,5 +678,65 @@ test.describe("player behaviour across state changes", () => {
       .toBeGreaterThan(5);
     expect((await videoState(page)).volume).toBe(0.4);
     await expect(prompt).toHaveCount(0);
+  });
+});
+
+test.describe("captions painted by the browser", () => {
+  // The worker fetches past page.route: the captions here are not the server's.
+  test.use({ serviceWorkers: "block" });
+
+  test("picture in picture switches captions to native cues and back", async ({
+    page,
+  }) => {
+    await openPlayer(page, {
+      // As YouTube's automatic captions come, for the whole video.
+      vtt: `WEBVTT
+
+00:00:00.000 --> 00:00:00.300 align:start position:0%
+ 
+Gone<00:00:00.200><c> already</c>
+
+00:00:00.300 --> 00:00:19.000 align:start position:0%
+Gone already
+They're<00:00:00.400><c> all</c><00:00:18.000><c> lab-made</c>
+`,
+    });
+    await revealControls(page);
+    await play(page);
+    const modes = () =>
+      page
+        .locator("video")
+        .first()
+        .evaluate((v: HTMLVideoElement) =>
+          Array.from(v.textTracks).map((t) => t.mode)
+        );
+    await page.keyboard.press("c");
+    await expect.poll(modes).toEqual(["hidden"]);
+    const fire = (type: string) =>
+      page
+        .locator("video")
+        .first()
+        .evaluate((v, t) => v.dispatchEvent(new Event(t)), type);
+    await fire("enterpictureinpicture");
+    await expect.poll(modes).toEqual(["showing"]);
+    // Only the line being spoken, up to the word being spoken: a phone's own
+    // player shows YouTube's two rolling lines and never moves the highlight.
+    await expect
+      .poll(() =>
+        page
+          .locator("video")
+          .first()
+          .evaluate((v: HTMLVideoElement) =>
+            Array.from(v.textTracks[0].activeCues ?? [], (c) => {
+              const cue = c as VTTCue;
+              const html = cue.getCueAsHTML();
+              html.querySelector(".later")?.remove();
+              return [cue.align, html.textContent];
+            })
+          )
+      )
+      .toEqual([["center", "They're all"]]);
+    await fire("leavepictureinpicture");
+    await expect.poll(modes).toEqual(["hidden"]);
   });
 });

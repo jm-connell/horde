@@ -7,7 +7,7 @@ import {
   type RefObject,
 } from "react";
 import type { ShakaPlayer } from "shaka-player/dist/shaka-player.dash.js";
-import { plainCueText } from "../../utils/vtt";
+import { useNativeCues } from "./useNativeCues";
 import type { StreamType, SubtitleSource, ViewMode } from "../videoPlayerTypes";
 
 interface Options {
@@ -27,20 +27,6 @@ interface Options {
   setCaptionLang: (lang: string | null) => void;
   subtitlesPending: boolean;
   onSubtitlesRefresh?: () => void;
-}
-
-/**
- * YouTube's captions ask for the left edge (`align:start position:0%`) and time
- * each word. The overlay reads the file itself; the browser's own captions
- * would follow the cues as they are.
- */
-function tidyCues(cues: TextTrackCueList | null) {
-  for (const cue of Array.from(cues ?? []) as VTTCue[]) {
-    cue.align = "center";
-    cue.position = "auto";
-    const text = plainCueText(cue.text);
-    if (text !== cue.text) cue.text = text;
-  }
 }
 
 /**
@@ -251,20 +237,6 @@ export function useCaptions({
     // so re-bind to the element that exists now.
   }, [videoRef, effectiveStreamType]);
 
-  useEffect(() => {
-    const v = videoRef.current;
-    if (!v || !nativeTextActive) return;
-    const textTracks = Array.from(v.textTracks);
-    // The cues there are, then those still loading as each one's turn comes.
-    const onCue = (e: Event) => tidyCues((e.target as TextTrack).activeCues);
-    for (const track of textTracks) {
-      tidyCues(track.cues);
-      track.addEventListener("cuechange", onCue);
-    }
-    return () =>
-      textTracks.forEach((t) => t.removeEventListener("cuechange", onCue));
-  }, [videoRef, nativeTextActive, tracksMounted, captionLang]);
-
   // Block iOS native fullscreen hijack unless the user tapped Fullscreen.
   // When it does enter, fall back to native cue painting.
   useEffect(() => {
@@ -300,6 +272,7 @@ export function useCaptions({
             t.lang.toLowerCase().split("-")[0] ===
               captionLang.toLowerCase().split("-")[0]
         )?.src ?? null);
+  useNativeCues(videoRef, nativeTextActive ? activeSubtitleSrc : null);
 
   return {
     nativeTextActive,
