@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { describe, expect, it, vi } from "vitest";
-import { moveUnderBase, withBase, withoutBase } from "./basePath";
+import { giveWay, moveUnderBase, withBase, withoutBase } from "./basePath";
 
 describe("withBase", () => {
   it("changes nothing at the root", () => {
@@ -25,6 +25,78 @@ describe("withBase", () => {
       "data:image/png;base64,/9j/",
     ])
       expect(withBase(url, "/horde")).toBe(url);
+  });
+});
+
+describe("giveWay", () => {
+  const horde = (base = "") =>
+    `<head>${base && `<meta name="horde-base-path" content="${base}" />`}<title>Horde</title>`;
+  /** A browser whose worker shows this page, and what the address answers. */
+  function browser(
+    answers: Record<string, [number, string, string?]>,
+    controlled = true
+  ) {
+    const registration = {
+      scope: "http://h/",
+      unregister: vi.fn(() => Promise.resolve(true)),
+    };
+    const reload = vi.fn();
+    const win = {
+      location: { href: "http://h/notes/", origin: "http://h", reload },
+      navigator: {
+        serviceWorker: {
+          controller: controlled ? {} : null,
+          getRegistrations: () => Promise.resolve([registration]),
+        },
+      },
+      fetch: (url: string) => {
+        const answer = answers[new URL(url, "http://h").pathname];
+        if (!answer) return Promise.reject(new TypeError("no connection"));
+        const [status, body, type = "text/html"] = answer;
+        return Promise.resolve(
+          new Response(body, { status, headers: { "Content-Type": type } })
+        );
+      },
+    };
+    return { win: win as unknown as Window, registration, reload };
+  }
+
+  it("ends the worker when another site is at the address", async () => {
+    for (const answers of [
+      { "/notes/": [200, "<title>Notes</title>"] },
+      { "/notes/": [404, "gone"], "/": [200, "<title>Start</title>"] },
+      { "/notes/": [200, horde("/notes")] },
+    ] as Record<string, [number, string]>[]) {
+      const b = browser(answers);
+      expect(await giveWay("", b.win)).toBe(true);
+      expect(b.registration.unregister).toHaveBeenCalled();
+      expect(b.reload).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("stays while Horde may only be down", async () => {
+    const down: Record<string, [number, string, string?]>[] = [
+      {},
+      { "/notes/": [502, "<h1>Bad gateway</h1>"], "/": [502, "<h1>Bad</h1>"] },
+      // Traefik, when the container is stopped.
+      {
+        "/notes/": [404, "404", "text/plain"],
+        "/": [404, "404", "text/plain"],
+      },
+      { "/notes/": [200, horde()] },
+    ];
+    for (const answers of down) {
+      const b = browser(answers);
+      expect(await giveWay("", b.win)).toBe(false);
+      expect(b.registration.unregister).not.toHaveBeenCalled();
+      expect(b.reload).not.toHaveBeenCalled();
+    }
+  });
+
+  it("never reloads a page that came from the server", async () => {
+    const b = browser({ "/notes/": [200, "<title>Notes</title>"] }, false);
+    expect(await giveWay("", b.win)).toBe(false);
+    expect(b.reload).not.toHaveBeenCalled();
   });
 });
 

@@ -36,12 +36,18 @@ _OWN_FILE = re.compile(r'\b(href|src)="/(?!/)')
 _DOCS = frozenset({"/docs", "/redoc", "/openapi.json"})
 
 
+def _refused() -> str:
+    """The value of ``HORDE_BASE_PATH`` when it is no path Horde can use."""
+    given = os.environ.get("HORDE_BASE_PATH", "").strip()
+    return given if given.strip("/") and not config.BASE_PATH else ""
+
+
 def report() -> None:
     """Say in the log which path is in use, or that the setting was no path."""
-    given = os.environ.get("HORDE_BASE_PATH", "").strip()
+    given = _refused()
     if config.BASE_PATH:
         logger.info("Serving Horde at the path %s (HORDE_BASE_PATH)", config.BASE_PATH)
-    elif given.strip("/"):
+    elif given:
         logger.warning(
             "Ignoring HORDE_BASE_PATH %r: it must be a path such as /horde, of "
             "letters, digits, dots, dashes and underscores, and not begin with a "
@@ -93,6 +99,14 @@ def page(html: str) -> str:
 def strange_page(html: str, path: str) -> str:
     """``index.html`` for an address that is none of the app's, at the root. It may
     be the path a proxy serves Horde at, with nobody having told Horde."""
+    if given := _refused():
+        return _unless_started(
+            html,
+            f"Horde cannot use the path in HORDE_BASE_PATH, {given[:40]}. It has to be "
+            "one such as /horde, of letters, digits, dots, dashes and underscores, and "
+            "not one of its own such as /api or /watch. Change it, in the reverse "
+            "proxy too, and restart Horde.",
+        )
     first = path.strip("/").split("/")[0]
     if not first or first.lower() in config.RESERVED_BASE_PATHS:
         return html
@@ -151,6 +165,11 @@ class BasePathMiddleware:
             raw: bytes = scope.get("raw_path") or b""
             if raw.startswith(base.encode()):
                 scope["raw_path"] = raw[len(base) :] or b"/"
+        elif path.startswith("//"):
+            # nginx takes the path off this way with "location /horde" and a slash
+            # after the port.
+            scope["path"] = path = "/" + path.lstrip("/")
+            scope["raw_path"] = b"/" + (scope.get("raw_path") or b"").lstrip(b"/")
         if path in _DOCS:
             scope["root_path"] = base
         host = Headers(scope=scope).get("host", "")

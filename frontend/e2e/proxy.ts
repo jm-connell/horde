@@ -38,7 +38,7 @@ export async function startProxy(first: Route): Promise<PathProxy> {
       url.startsWith(base) && /^([/?]|$)/.test(url.slice(base.length));
     if (!under && !also.includes(url)) {
       strays.push(`${req.method} ${url}`);
-      res.writeHead(404, { "Content-Type": "text/html" });
+      res.writeHead(url === "/" ? 200 : 404, { "Content-Type": "text/html" });
       res.end("<title>Another app</title>Another app");
       return;
     }

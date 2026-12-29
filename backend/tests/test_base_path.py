@@ -275,6 +275,24 @@ def test_a_path_nobody_told_horde_about_is_explained(client):
     assert odd.count("</style>") == 1 and "<script>" not in odd
 
 
+@pytest.mark.usefixtures("frontend")
+@pytest.mark.parametrize("given", ["/my horde", "/watch"])
+def test_a_path_horde_cannot_use_is_explained(client, monkeypatch, given):
+    """The page gave no reason, or advised the refused path once more."""
+    monkeypatch.setenv("HORDE_BASE_PATH", given)
+    page = client.get(f"{given}/").text
+    assert f"cannot use the path in HORDE_BASE_PATH, {given}." in page
+    assert "set HORDE_BASE_PATH to" not in page
+
+
+@pytest.mark.usefixtures("frontend", "under_horde")
+def test_a_second_slash_from_the_proxy_does_no_harm(client):
+    """nginx's ``location /horde`` with a slash after the port: ``//api/ping``."""
+    # A client takes "//api" for a host name, hence the full address.
+    assert client.get("http://testserver//api/ping").json()["ok"] is True
+    assert "horde-base-path" in client.get("http://testserver//history").text
+
+
 @pytest.mark.usefixtures("frontend", "under_horde")
 def test_a_proxy_with_another_path_is_explained(client):
     # /horde2 at the proxy: Horde sees that, or nothing when it is taken off.

@@ -491,6 +491,37 @@ test.describe("a browser that knew Horde elsewhere at the address", () => {
     front.strays.length = 0;
   });
 
+  test("finds the other app also when the proxy lacks that rule", async ({
+    page,
+    front,
+  }) => {
+    front.route(atRoot);
+    await settleIn(page, `${front.origin}/`);
+    front.route({ target: server, base: BASE });
+
+    // Wherever they go first at the address, Horde steps aside.
+    await page.goto(`${front.origin}/`);
+    await expect(page).toHaveTitle("Another app");
+    expect(await workers(page)).toEqual([]);
+    await page.goto(`${front.origin}${BASE}/`);
+    await expect(page.locator('meta[name="horde-base-path"]')).toHaveCount(1);
+    await expect(page.getByLabel("Username")).toBeVisible();
+    front.strays.length = 0;
+  });
+
+  test("finds the path itself when the proxy lacks that rule", async ({
+    page,
+    front,
+  }) => {
+    front.route(atRoot);
+    await settleIn(page, `${front.origin}/`);
+    front.route({ target: server, base: BASE });
+    await page.goto(`${front.origin}${BASE}/`);
+    await expect(page.locator('meta[name="horde-base-path"]')).toHaveCount(1);
+    await expect(page.getByLabel("Username")).toBeVisible();
+    front.strays.length = 0;
+  });
+
   test("is led to the path on Horde's own port", async ({ page, front }) => {
     front.route(atRoot);
     await settleIn(page, `${front.origin}/`);

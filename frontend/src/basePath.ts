@@ -32,8 +32,8 @@ function isUnder(path: string, base: string): boolean {
   return path.startsWith(base) && /^([/?#]|$)/.test(path.slice(base.length));
 }
 
-/** What Horde's worker at the root keeps in its cache `horde-sw-meta` (sw.ts). */
-const ROOT_WORKER = "/__horde-shell-versions";
+/** What Horde's worker keeps in its cache `horde-sw-meta`, below its own path (sw.ts). */
+const WORKER_MARK = "__horde-shell-versions";
 
 /**
  * Horde was opened without its base path: on its own port, say, past the proxy.
@@ -69,14 +69,49 @@ export function moveUnderBase(base = BASE_PATH, win: Window = window): boolean {
  */
 async function leaveRootWorker(win: Window, check = false): Promise<void> {
   try {
-    if (check && !(await win.caches?.match(ROOT_WORKER))) return;
-    const found = await win.navigator.serviceWorker?.getRegistrations();
-    const root = `${win.location.origin}/`;
-    await Promise.all(
-      (found ?? []).filter((r) => r.scope === root).map((r) => r.unregister())
-    );
-    await (await win.caches?.open("horde-sw-meta"))?.delete(ROOT_WORKER);
+    if (check && !(await win.caches?.match(`/${WORKER_MARK}`))) return;
+    await endWorker(win, "/");
   } catch (err) {
     console.warn("Could not remove the old service worker", err);
   }
+}
+
+/** End the service worker that answers for `path` and all below it. */
+async function endWorker(win: Window, path: string): Promise<void> {
+  const found = await win.navigator.serviceWorker?.getRegistrations();
+  const scope = win.location.origin + path;
+  await Promise.all(
+    (found ?? []).filter((r) => r.scope === scope).map((r) => r.unregister())
+  );
+  await (await win.caches?.open("horde-sw-meta"))?.delete(path + WORKER_MARK);
+}
+
+/**
+ * Another site answers at this address now, since Horde moved, but our service
+ * worker still shows this page for all of it, the other apps' too. Ends the
+ * worker and loads what is there. Returns false when it is this Horde after all,
+ * or when no page answers: Horde may just be down, and offline videos need the
+ * worker.
+ */
+export async function giveWay(
+  base = BASE_PATH,
+  win: Window = window
+): Promise<boolean> {
+  if (!win.navigator.serviceWorker?.controller) return false;
+  const home = withBase("/", base);
+  for (const url of [win.location.href, home]) {
+    const answer = await win
+      .fetch(url, { cache: "no-store" })
+      .catch(() => null);
+    const type = answer?.headers.get("content-type") ?? "";
+    if (!answer?.ok || !type.includes("html")) continue;
+    const html = await answer.text();
+    const at = /<meta name="horde-base-path" content="([^"]*)"/.exec(html)?.[1];
+    if (html.includes("<title>Horde</title>") && (at ?? "") === base)
+      return false;
+    await endWorker(win, home);
+    win.location.reload();
+    return true;
+  }
+  return false;
 }

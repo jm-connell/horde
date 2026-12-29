@@ -37,7 +37,7 @@ import { getJson, removeItem, setJson } from "../storage";
 import { clearHelpChatStorage } from "../components/helpChat";
 import { useToast } from "./ToastContext";
 import { button } from "../components/buttons";
-import { withBase } from "../basePath";
+import { giveWay, withBase } from "../basePath";
 
 /** Last state that came from the server, so the installed app still opens offline. */
 const CACHE_KEY = "horde-auth-state";
@@ -165,6 +165,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setState(cached);
         setFailed(false);
       } else {
+        // Something answered, but not as Horde does.
+        if (!unreachable && (await giveWay())) return;
         setFailed(true);
       }
     }
@@ -281,7 +283,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             Can’t reach Horde
           </h1>
           <p className="mb-4 text-sm text-gray-400">
-            The server didn’t answer. Check that it is running and try again.
+            It didn’t answer at this address. Check that it is running and try
+            again. If it has moved, open its new address.
           </p>
           <button
             type="button"
