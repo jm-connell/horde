@@ -55,6 +55,9 @@ All notable changes to Horde are documented here. The format follows
 - **The player's speed menu closes when you pick a speed,** as the quality menu
   does; its slider stays open for finding one. Picked with the keyboard, a speed
   or a quality leaves the focus on the menu's button.
+- **H.264 and HEVC videos in an .mkv file play again** in browsers that can play
+  them. Horde said "This device can't decode H.264 video" and offered a copy it
+  then would not make.
 
 ## [1.6.0] - 2026-12-29
 

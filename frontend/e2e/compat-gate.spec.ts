@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test, videoCard } from "./fixtures";
+import { CSRF_HEADERS, expect, test, videoCard } from "./fixtures";
+import { H264_MKV } from "./library-media";
 import { appDownloads } from "./runtime";
 
 // page.route cannot intercept <video> media requests, so these specs change the
@@ -37,6 +38,41 @@ test("an original the browser cannot decode shows the compat gate", async ({
   await videoCard(page, "Paper Kites").first().click();
   await expect(page.getByText(/This device couldn.t play/)).toBeVisible();
   await expect(page.getByText("This video could not be played")).toHaveCount(0);
+});
+
+// Chromium answers "no" for H.264 in WebM, which is what an .mkv was taken for,
+// though it plays it.
+test("an H.264 .mkv plays without asking for a copy", async ({ page }) => {
+  const mkv = path.join(appDownloads, "Northwind/2024/Pier at noon.mkv");
+  fs.writeFileSync(mkv, H264_MKV);
+  try {
+    const scan = await page.request.post("/api/review/scan", {
+      headers: CSRF_HEADERS,
+    });
+    expect(scan.ok()).toBeTruthy();
+    const { items } = await (await page.request.get("/api/review")).json();
+    const video = items.find(
+      (v: { title: string }) => v.title === "Pier at noon"
+    );
+    expect(video).toMatchObject({
+      vcodec: "h264",
+      codec_string: expect.stringMatching(/^avc1/),
+    });
+
+    await page.goto(`/watch/${video.id}`);
+
+    await expect
+      .poll(() =>
+        page
+          .locator("video")
+          .first()
+          .evaluate((v: HTMLVideoElement) => v.videoWidth && v.currentTime)
+      )
+      .toBeGreaterThan(0);
+    await expect(page.getByText(/This device can.t decode/)).toHaveCount(0);
+  } finally {
+    fs.rmSync(mkv);
+  }
 });
 
 // A phone can lose its decoder for a moment (a call, the app in the background)
