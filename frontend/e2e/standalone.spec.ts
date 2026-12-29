@@ -206,6 +206,27 @@ test("a swipe closes the dialog or sheet on top before it goes back", async ({
   await expect(page).toHaveURL(/\/$/);
 });
 
+test("the Home tab goes to the top, also from under Ask", async ({ page }) => {
+  await launch(page, "/");
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+  const bar = page.locator("[data-horde='tab-bar']");
+  const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await scrollUpABit(page);
+  await bar.getByRole("button", { name: "Ask" }).click();
+  await expect(page.locator("[data-horde='help-chat']")).toBeVisible();
+  // The tab bar is away while the question box has the focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  expect(await scrolled()).toBeGreaterThan(500);
+  await bar.getByRole("link", { name: "Home" }).click();
+  await expect(page.locator("[data-horde='help-chat']")).toHaveCount(0);
+  await expect.poll(scrolled).toBe(0);
+  // It is not taken back down as Ask's history entry goes.
+  await page.waitForTimeout(300);
+  expect(await scrolled()).toBe(0);
+});
+
 test("a browser tab has no edge swipe", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, "standalone", {

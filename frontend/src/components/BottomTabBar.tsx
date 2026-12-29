@@ -146,7 +146,11 @@ export default function BottomTabBar() {
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
-    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    window.scrollTo({
+      top: 0,
+      // Closing Ask goes back over its history entry, which would stop a glide.
+      behavior: reduce || chatOpen ? "auto" : "smooth",
+    });
   };
 
   const renderTab = (item: TabBarItem) => {

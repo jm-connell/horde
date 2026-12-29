@@ -371,4 +371,22 @@ describe("BackStack", () => {
     await settle();
     expect(tab.scrollY).toBe(200);
   });
+
+  it("returns to where a page was left under a panel", async () => {
+    const { dialog, router } = await open();
+    const panel = dialog();
+    await settle();
+    tab.scrollY = 200;
+    router.push("/watch/1");
+    panel.remove();
+    tab.scrollY = 0;
+    // The browser goes back to where the page was when the panel opened.
+    tab.listeners.push(() => (tab.scrollY = 50));
+    await tab.press(-1);
+    expect(tab.scrollY).toBe(200);
+    // Left the usual way, it is the browser's to put back.
+    router.push("/watch/2");
+    await tab.press(-1);
+    expect(tab.scrollY).toBe(50);
+  });
 });

@@ -254,33 +254,6 @@ test("Back leaves a panel beside the page alone", async ({ page }) => {
   await expect(ask).toBeVisible();
 });
 
-test("closing a panel keeps the page where it was scrolled to", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1200, height: 420 });
-  await openLibrary(page);
-  const ask = page.locator("[data-horde='help-chat']");
-  const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
-  for (const close of [
-    () => ask.getByRole("button", { name: "Close", exact: false }).click(),
-    () => page.goBack(),
-  ]) {
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
-    await expect(ask).toBeVisible();
-    // It is not modal: the page goes on scrolling under it.
-    await page.evaluate(() => window.scrollTo(0, 200));
-    await expect.poll(scrolled).toBe(200);
-    await close();
-    await expect(ask).toHaveCount(0);
-    await settled(page);
-    await page.waitForTimeout(100);
-    expect(await scrolled()).toBe(200);
-  }
-  await page.goBack();
-  await onPlaylists(page);
-});
-
 test.describe("on a phone", () => {
   test.use({
     viewport: { width: 390, height: 844 },
@@ -356,5 +329,44 @@ test.describe("on a phone", () => {
     await expect(panel).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(video);
+  });
+
+  test("the page stays where it is under Ask, and is found there again", async ({
+    page,
+  }) => {
+    await openLibrary(page);
+    const ask = page.locator("[data-horde='help-chat']");
+    const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+    const openAsk = async () => {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByRole("button", { name: "Ask", exact: true }).click();
+      await expect(ask).toBeVisible();
+      // It is not modal: the page goes on scrolling over it.
+      await page.evaluate(() => window.scrollTo(0, 200));
+      await expect.poll(scrolled).toBe(200);
+    };
+    for (const close of [
+      () => ask.getByRole("button", { name: "Close", exact: false }).click(),
+      () => page.goBack(),
+    ]) {
+      await openAsk();
+      await close();
+      await expect(ask).toHaveCount(0);
+      await settled(page);
+      await page.waitForTimeout(100);
+      expect(await scrolled()).toBe(200);
+    }
+    await openAsk();
+    const card = page.locator('main a[href^="/watch/"]:visible');
+    await card.first().evaluate((a: HTMLElement) => a.click());
+    await expect(page).toHaveURL(/\/watch\//);
+    await morphDone(page);
+    await page.goBack();
+    await expect(ask).toHaveCount(0);
+    await page.goBack();
+    await expect(videoCard(page, "Kiln fire")).toBeVisible();
+    await expect.poll(scrolled).toBe(200);
+    await page.goBack();
+    await onPlaylists(page);
   });
 });

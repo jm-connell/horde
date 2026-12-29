@@ -72,6 +72,9 @@ export class BackStack {
   /** Addresses replaced over open layers, by page: the entries below, down to
    *  the page's own, still have the old one. */
   private replaced = new Map<unknown, Navigation>();
+  /** Where a page was scrolled to when it was left from a layer: the browser
+   *  goes back to where it was when the layer opened. */
+  private left = new Map<unknown, [x: number, y: number]>();
 
   constructor(private readonly real: Window) {
     const { state } = real.history;
@@ -181,8 +184,8 @@ export class BackStack {
     const samePage = page !== undefined && page === this.page;
     this.page = page;
     this.replaceBelow();
-    if (samePage) this.keepScroll();
-    else this.router?.(event);
+    if (!samePage) this.router?.(event);
+    if (samePage || this.left.has(page)) this.keepScroll();
     // Forward onto the entry of a closed one returns from it. One that had to
     // stay gets its entry back at the next touch.
     this.sync();
@@ -208,29 +211,39 @@ export class BackStack {
   }
 
   /** The browser scrolls to where the page was when the layer opened, but the
-   *  page can be scrolled under a panel: leave it where it is. */
+   *  page can be scrolled under a panel: leave it where it is, or was left. */
   private keepScroll() {
-    const { scrollX, scrollY } = this.real;
+    const { scrollX, scrollY, history } = this.real;
+    const [x, y] = this.left.get(this.page) ?? [scrollX, scrollY];
+    if (layersOf(history.state) === 0) this.left.delete(this.page);
     this.real.requestAnimationFrame(() => {
-      if (this.real.scrollY !== scrollY) this.real.scrollTo(scrollX, scrollY);
+      if (this.real.scrollY !== y) this.real.scrollTo(x, y);
     });
   }
 
   /** The router's push or replace. */
   private navigate(to: Navigation) {
+    const { history, scrollX, scrollY } = this.real;
+    const count = layersOf(history.state);
+    const from = this.page;
     this.page = pageOf(to.state);
+    if (!to.replace) {
+      // The entries of a page that was here before are gone.
+      this.replaced.delete(this.page);
+      this.left.delete(this.page);
+      // (One that was held is here for the second time.)
+      if (count > 0 && from !== this.page)
+        this.left.set(from, [scrollX, scrollY]);
+    }
     if (this.moving) {
       this.held.push(to);
       return;
     }
-    const { history } = this.real;
-    const count = layersOf(history.state);
     if (to.replace) {
       history.replaceState(withLayers(to.state, count), "", to.url);
       if (count > 0) this.replaced.set(this.page, to);
       return;
     }
-    this.replaced.delete(this.page); // a page that was here before
     // From a layer: its entry becomes the new page's.
     if (count > 0) history.replaceState(to.state, "", to.url);
     else history.pushState(to.state, "", to.url);
