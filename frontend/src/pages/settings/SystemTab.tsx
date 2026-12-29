@@ -59,6 +59,9 @@ export default function SystemTab() {
         hidden={
           !match(
             "resources",
+            "memory",
+            "none detected",
+            "passthrough",
             "cpu",
             "ram",
             "gpu",
@@ -392,7 +395,16 @@ export default function SystemTab() {
       <Section
         anchor="reset"
         title="Reset Horde"
-        hidden={!match("reset", "factory", "wipe", "erase", "setup wizard")}
+        hidden={
+          !match(
+            "reset",
+            "factory",
+            "wipe",
+            "erase",
+            "restore defaults",
+            "setup wizard"
+          )
+        }
       >
         <ResetHordePanel storage={storage} health={health} />
       </Section>

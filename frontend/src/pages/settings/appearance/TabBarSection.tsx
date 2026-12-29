@@ -48,6 +48,8 @@ export default function TabBarSection() {
         !!q &&
         !match(
           "tab bar",
+          "pwa",
+          "order",
           "tabs",
           "bottom bar",
           "island",

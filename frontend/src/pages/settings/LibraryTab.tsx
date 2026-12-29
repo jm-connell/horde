@@ -38,6 +38,7 @@ const EXPIRY_TERMS = ["progress expiry", "inactivity", "days"];
 const YOUTUBE_HISTORY_TERMS = [
   "youtube history",
   "google takeout",
+  "playlists",
   "takeout",
   "import",
   "subscriptions",
@@ -48,6 +49,7 @@ const YOUTUBE_HISTORY_TERMS = [
 const ASK_CHANNEL_TERMS = [
   "ask",
   "channels ask can answer from",
+  "newest videos",
   "channel indexing",
   "ask channels",
   "captions",
@@ -96,6 +98,7 @@ const COMPAT_TERMS = [
   "h265",
   "hevc",
   "codec",
+  "format",
   "transcode",
   "sidecar",
   "gpu",
@@ -140,6 +143,12 @@ export default function LibraryTab() {
         hidden={
           !match(
             "homepage",
+            "library videos",
+            "color",
+            "outline",
+            "recommended",
+            "legend",
+            "source",
             "continue watching",
             "live streams",
             "followed channels",
@@ -497,6 +506,9 @@ export default function LibraryTab() {
           !isAdmin ||
           !match(
             "library metadata",
+            "top comments",
+            "replies",
+            "listed",
             "resync",
             "thumbnails",
             "captions",

@@ -28,6 +28,9 @@ export default function MotionSection({
         !!q &&
         !match(
           "interface motion",
+          "cards",
+          "controls",
+          "spotlight",
           "ui",
           "navigation indicator",
           "nav",

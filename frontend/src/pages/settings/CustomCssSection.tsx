@@ -32,6 +32,9 @@ export default function CustomCssSection() {
         !!q &&
         !match(
           "custom css",
+          "variables",
+          "data-horde",
+          "data-page",
           "css",
           "stylesheet",
           "selector",

@@ -43,6 +43,21 @@ export default function PlaybackTab() {
         hidden={
           !match(
             "watch page",
+            "sidebar",
+            "under the video",
+            "beside",
+            "below",
+            "next part",
+            "series",
+            "undownloaded",
+            "show undownloaded",
+            "channel feed",
+            "stream quality",
+            "resolution",
+            "720p",
+            "1080p",
+            "4k",
+            "streaming",
             "description",
             "related videos",
             "live chat",
@@ -106,7 +121,13 @@ export default function PlaybackTab() {
             description="Beside the video or under it, in standard view and theater. Fit window keeps it beside the picture; on a phone it stays under the video."
             hidden={
               !!q &&
-              !match("live chat", "chat position", "under the video", "beside")
+              !match(
+                "live chat",
+                "chat position",
+                "under the video",
+                "beside",
+                "below"
+              )
             }
             control={
               <ThemedSelect
@@ -123,7 +144,7 @@ export default function PlaybackTab() {
           <SettingRow
             title="Autoplay related"
             description="When a video ends and the queue is empty, count down and play the next part of a series, or else a related video. Also available in the player controls."
-            hidden={!!q && !match("autoplay related")}
+            hidden={!!q && !match("autoplay related", "next part", "series")}
             control={
               <Toggle
                 checked={settings.autoplayRelated}
@@ -178,7 +199,14 @@ export default function PlaybackTab() {
             title="Default stream quality"
             hidden={
               !!q &&
-              !match("stream quality", "resolution", "4k", "1080p", "streaming")
+              !match(
+                "stream quality",
+                "resolution",
+                "4k",
+                "1080p",
+                "720p",
+                "streaming"
+              )
             }
             control={
               <ThemedSelect
@@ -206,6 +234,11 @@ export default function PlaybackTab() {
         hidden={
           !match(
             "thumbnail previews",
+            "mute",
+            "audio",
+            "sound",
+            "desktop",
+            "mobile",
             "hover preview",
             "preview on hover",
             "autoplay previews",
@@ -303,7 +336,15 @@ export default function PlaybackTab() {
               ? "Connecting…"
               : "Only show videos that have been saved for offline playback."
         }
-        hidden={!match("offline mode", "offline", "connection", "airplane")}
+        hidden={
+          !match(
+            "offline mode",
+            "go offline",
+            "connection",
+            "airplane",
+            "reconnect"
+          )
+        }
         action={
           <Toggle
             label="Offline mode"
