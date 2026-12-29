@@ -4,9 +4,30 @@ import {
   findCaptionLineIndex,
   parseVttLines,
   parseVttTimestamp,
+  plainCueText,
   revealedWordCount,
   shouldHoldCaption,
 } from "./vtt";
+
+describe("plainCueText", () => {
+  it("leaves no empty line and no word times for the browser's captions", () => {
+    // YouTube's automatic captions: a first line, then one that scrolled up.
+    expect(
+      plainCueText(
+        " \nThey're<00:00:01.200><c> all</c><00:00:01.600><c> lab-made</c>"
+      )
+    ).toBe("They're<c> all</c><c> lab-made</c>");
+    expect(plainCueText("They're all lab-made\n ")).toBe(
+      "They're all lab-made"
+    );
+    expect(plainCueText("&nbsp;\nHello")).toBe("Hello");
+  });
+
+  it("keeps written captions as they are", () => {
+    const text = "<i>Hello</i> &amp; welcome\n- to the show at 5:30";
+    expect(plainCueText(text)).toBe(text);
+  });
+});
 
 describe("vtt", () => {
   it("parses timestamps", () => {
