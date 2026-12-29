@@ -176,7 +176,10 @@ export default function TopNav() {
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
+      if (e.key !== "Escape") return;
+      if (menuPanelRef.current?.contains(document.activeElement))
+        menuBtnRef.current?.focus();
+      setMenuOpen(false);
     };
     const onPointer = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -726,37 +729,42 @@ export default function TopNav() {
                 }`}
               >
                 <LiquidGlass legible edges={["bottom"]} />
-                <LiquidNav
-                  className="mx-auto flex max-w-[1920px] flex-col gap-1 px-3 py-3 md:px-6"
-                  dependency={location.pathname}
+                <div
+                  className="relative overflow-y-auto overscroll-contain"
+                  style={{ maxHeight: `calc(100dvh - ${navOffset})` }}
                 >
-                  {NAV_LINKS.map((link) => {
-                    const active = isLinkActive(
-                      location.pathname,
-                      link.to,
-                      link.end
-                    );
-                    return (
-                      <NavLink
-                        key={link.to}
-                        to={link.to}
-                        end={link.end}
-                        onClick={link.to === "/" ? onHomeClick : undefined}
-                        className={mobileLinkClass}
-                        data-liquid-active={active ? "true" : undefined}
-                      >
-                        <span className="flex items-center gap-2">
-                          {link.label}
-                          {linkBadge(link.label)}
-                        </span>
-                      </NavLink>
-                    );
-                  })}
-                </LiquidNav>
-                <AccountMenu
-                  variant="list"
-                  onNavigate={() => setMenuOpen(false)}
-                />
+                  <LiquidNav
+                    className="mx-auto flex max-w-[1920px] flex-col gap-1 px-3 py-3 md:px-6"
+                    dependency={location.pathname}
+                  >
+                    {NAV_LINKS.map((link) => {
+                      const active = isLinkActive(
+                        location.pathname,
+                        link.to,
+                        link.end
+                      );
+                      return (
+                        <NavLink
+                          key={link.to}
+                          to={link.to}
+                          end={link.end}
+                          onClick={link.to === "/" ? onHomeClick : undefined}
+                          className={mobileLinkClass}
+                          data-liquid-active={active ? "true" : undefined}
+                        >
+                          <span className="flex items-center gap-2">
+                            {link.label}
+                            {linkBadge(link.label)}
+                          </span>
+                        </NavLink>
+                      );
+                    })}
+                  </LiquidNav>
+                  <AccountMenu
+                    variant="list"
+                    onNavigate={() => setMenuOpen(false)}
+                  />
+                </div>
               </div>
             </Collapse>
           </nav>

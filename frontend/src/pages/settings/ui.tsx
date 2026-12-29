@@ -190,7 +190,15 @@ export function Chip({
       title={title}
       aria-label={ariaLabel}
       aria-pressed={active}
-      onClick={onClick}
+      // A chip that acts on the press has no press by keyboard: a click without
+      // a pointer stands for it.
+      onClick={
+        onPointerDown
+          ? (e) => {
+              if (e.detail === 0) onPointerDown();
+            }
+          : onClick
+      }
       onPointerDown={
         onPointerDown
           ? (e) => {

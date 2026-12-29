@@ -207,14 +207,12 @@ test.describe("player keyboard shortcuts", () => {
     expect((await videoBox()).height).toBeLessThanOrEqual(cap + 1);
 
     await page.keyboard.press("t");
-    // `hover:text-accent` is on every button; the active one has it bare.
-    const active = /(^|\s)text-accent(\s|$)/;
-    await expect(theater).toHaveClass(active);
+    await expect(theater).toHaveAttribute("aria-pressed", "true");
     await expect
       .poll(async () => (await videoBox()).height)
       .toBeCloseTo(cap, 0);
     await page.keyboard.press("t");
-    await expect(theater).not.toHaveClass(active);
+    await expect(theater).toHaveAttribute("aria-pressed", "false");
 
     await page.keyboard.press("f");
     await expect(fit).toHaveAttribute("aria-pressed", "true");

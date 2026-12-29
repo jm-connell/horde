@@ -84,7 +84,7 @@ export default function ChannelHeader({
             <p className="truncate text-xs text-muted">{meta}</p>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
           {indexChip && (
             <ChipButton
               chip={indexChip}

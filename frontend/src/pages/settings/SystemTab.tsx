@@ -211,7 +211,7 @@ export default function SystemTab() {
                     }}
                     className={
                       PANEL_BTN +
-                      " px-2.5! py-1! text-xs! border-ink-600! text-gray-400! hover:text-gray-200!"
+                      " px-2.5! py-1! text-xs! border-ink-600! text-muted!"
                     }
                   >
                     Full relist…

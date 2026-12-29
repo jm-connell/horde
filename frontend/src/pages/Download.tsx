@@ -798,7 +798,10 @@ export default function Download() {
             <p className="mt-1 text-xs text-muted">Reading link…</p>
           )}
           {!previewing && previewError && (
-            <div className="mt-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+            <div
+              role="alert"
+              className="mt-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
+            >
               <p className="font-medium">
                 {downloadErrorLabel(previewError.kind)}
               </p>
@@ -1061,7 +1064,11 @@ export default function Download() {
           </button>
         )}
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
         {importMessage && (
           <p className="text-sm text-accent">
             {importMessage}

@@ -63,7 +63,7 @@ test("watch page shows metadata, chapters, and player controls", async ({
   if (hasDesktopPlayerChrome(page)) {
     await page.getByRole("button", { name: "Theater", exact: true }).click();
     const theater = page.getByRole("button", { name: "Theater", exact: true });
-    await expect(theater).toHaveClass(/text-accent/);
+    await expect(theater).toHaveAttribute("aria-pressed", "true");
     await expect(theater).not.toHaveClass(/text-gray-200/);
   }
 

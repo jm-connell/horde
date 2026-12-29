@@ -18,6 +18,7 @@ const THEME_CSS_VARS = [
   "--text-strong",
   "--text-muted",
   "--accent-text",
+  "--video-accent",
   "--on-accent",
   "--danger",
   "--warning",
@@ -92,9 +93,14 @@ function applyCustomColors(colors: CustomColors): void {
       "--text-strong",
       rgbString(mutedTextFor(surfaces, [15, 23, 42]))
     );
+    root.style.setProperty(
+      "--video-accent",
+      rgbString(mutedTextFor([black], accent))
+    );
   } else {
     delete root.dataset.customLight;
     root.style.removeProperty("--text-strong");
+    root.style.removeProperty("--video-accent");
   }
   // Secondary text that stays AA-legible on whatever background was picked.
   root.style.setProperty(

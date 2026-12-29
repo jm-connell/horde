@@ -89,6 +89,12 @@ All notable changes to Horde are documented here. The format follows
   says what is wrong with it.
 - **A custom theme with a light background is readable.** Its text goes dark and
   its panels and boxes get visible edges, as in the built-in light themes.
+- **More of Horde works with the keyboard alone.** The size settings take Enter and
+  Space, Tab brings the player's hidden controls back, Theater and Fit keep the
+  focus, a question opened from a menu gives it back to the menu's button, and the
+  Download page's errors are read out.
+- **Large text and zoom hide less.** The menu scrolls when it is taller than the
+  window, and a channel's buttons wrap on a phone.
 - **The player's controls can be read in light themes.** They are on the video,
   which is dark, but turned dark with the page's text.
 - **Selects are as see-through as the controls beside them.** The library's sort

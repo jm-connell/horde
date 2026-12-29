@@ -26,7 +26,7 @@
   /* Text and icons on an accent fill (primary buttons, pills). */
   --color-on-accent: rgb(var(--on-accent));
   /* The accent as text on a video, which is dark on a light page too. */
-  --color-video-accent: var(--video-accent);
+  --color-video-accent: rgb(var(--video-accent));
 
   /* Status roles: failures and destructive actions, waiting/held/warning
      states, success. Tuned per theme to 4.5:1 as text on every surface,
@@ -245,7 +245,7 @@ select.ui-select-chevron {
   --text-muted: 135 138 145;
   --accent-text: 34 211 238;
   --accent-deep: 8 145 178;
-  --video-accent: rgb(var(--accent-text));
+  --video-accent: var(--accent-text);
   /* Dark themes put the page color on the accent; light ones override. */
   --on-accent: var(--ink-950);
   /* Status roles for dark themes; mid-tone and light themes override. */
@@ -456,12 +456,16 @@ select.ui-select-chevron {
   color-scheme: light;
 }
 
+/* On a video, which is dark on a light page too: the accent itself where it is
+   bright enough (4.5:1 on black), else a lighter one. For a custom theme
+   applyToDom.ts works it out. */
 [data-theme="light"],
-[data-theme="earthy"],
 [data-theme="frozen"],
-[data-theme="mocha"],
-[data-custom-light] {
-  --video-accent: color-mix(in srgb, rgb(var(--accent)) 50%, white);
+[data-theme="mocha"] {
+  --video-accent: var(--accent);
+}
+[data-theme="earthy"] {
+  --video-accent: 217 140 64;
 }
 
 html,
@@ -612,6 +616,18 @@ body {
     color: rgb(var(--text-muted));
   }
 
+  /* The button of a file input, in the input's own text color. */
+  :is(
+      [data-theme="light"],
+      [data-theme="earthy"],
+      [data-theme="frozen"],
+      [data-theme="mocha"],
+      [data-custom-light]
+    )
+    .file\:text-gray-200::file-selector-button {
+    color: inherit;
+  }
+
   /* Accent used as TEXT colour: the raw accent can fail AA on some surfaces
      (teal on white, indigo on dark navy), so text uses a per-theme adjusted
      --accent-text that keeps the hue. Fills, rings and borders keep --accent. */
@@ -655,6 +671,13 @@ input[type="range"].accent-scrubber {
   border-radius: 9999px;
   background: rgb(var(--ink-600));
   cursor: pointer;
+}
+
+/* The player's own sliders, on the video, where a dark accent is lost. */
+:is([data-theme="earthy"], [data-custom-light])
+  .player-controlbar
+  input[type="range"].accent-scrubber:not(.ui-menu *) {
+  --accent: var(--video-accent);
 }
 
 /* The volume level left of the thumb, tinted with the accent (subtle, so the

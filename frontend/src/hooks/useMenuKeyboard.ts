@@ -35,7 +35,7 @@ function items(root: HTMLElement) {
  * Keyboard behaviour for an open menu/popup (WAI-ARIA APG menu button):
  * focus moves in on open; Arrow/Home/End navigate menus; Escape closes and
  * returns focus to the trigger; Tab closes (menus) or closes when leaving the
- * popup's first/last control.
+ * popup's first/last control. An item chosen by keyboard returns it too.
  *
  * Keys are handled in the capture phase and stopped, so global shortcuts (the
  * player's arrow-key seek, Escape-to-leave-theater) do not also fire.
@@ -140,6 +140,17 @@ export function useMenuKeyboard(
     };
 
     document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      // An item chosen by keyboard goes away with the menu. Its button takes
+      // the focus first, so that a dialog the item opens can give it back.
+      const current = document.activeElement;
+      if (
+        current &&
+        root.contains(current) &&
+        current.matches(":focus-visible")
+      )
+        behaviorRef.current?.triggerRef.current?.focus({ preventScroll: true });
+    };
   }, [enabled, rootRef]);
 }

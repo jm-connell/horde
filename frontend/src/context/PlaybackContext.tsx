@@ -395,9 +395,21 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       (prevState === "dock" && nextState === "windowed") ||
       (prevState === "windowed" && nextState === "dock");
     const beforeRect = shouldFlip ? host.getBoundingClientRect() : null;
+    // A node that is moved loses the focus inside it, also when it is put
+    // where it already was: only move it when it has to, and give focus back.
+    const moveTo = (parent: HTMLElement) => {
+      if (host.parentElement === parent && prevState === nextState) return;
+      const focused = document.activeElement;
+      const shown =
+        focused instanceof HTMLElement &&
+        host.contains(focused) &&
+        focused.matches(":focus-visible");
+      parent.appendChild(host);
+      if (shown) focused.focus({ preventScroll: true });
+    };
 
     if (nextState === "windowed") {
-      document.body.appendChild(host);
+      moveTo(document.body);
       host.className = "fixed inset-0 z-50";
       host.style.width = "";
       host.style.maxWidth = "";
@@ -406,7 +418,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       host.style.right = "";
       host.style.bottom = "";
     } else if (nextState === "dock") {
-      dock!.appendChild(host);
+      moveTo(dock!);
       host.className = "h-full w-full";
       host.style.width = "";
       host.style.maxWidth = "";
@@ -416,7 +428,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       host.style.bottom = "";
       host.style.height = "";
     } else if (nextState === "mini") {
-      document.body.appendChild(host);
+      moveTo(document.body);
       const defaultWidth = isMobile
         ? DEFAULT_MINI_WIDTH_MOBILE
         : DEFAULT_MINI_WIDTH_DESKTOP;

@@ -658,6 +658,10 @@ export default function VideoPlayer({
             : undefined
         }
         onMouseLeave={onPlayerMouseLeave}
+        // Tab reaches the controls while they are hidden: show where it is.
+        onFocus={(e) => {
+          if (e.target.matches(":focus-visible")) onPlayerMouseMove();
+        }}
         onTouchStart={
           isMini
             ? revealMiniControls

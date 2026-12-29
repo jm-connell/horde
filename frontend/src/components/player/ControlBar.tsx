@@ -277,6 +277,7 @@ export default function ControlBar({
                 type="button"
                 onClick={onToggleTheater}
                 className={playerChromeBtn(mode === "theater")}
+                aria-pressed={mode === "theater"}
                 title="Theater mode (t)"
               >
                 Theater
