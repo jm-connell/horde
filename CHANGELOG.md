@@ -77,8 +77,9 @@ All notable changes to Horde are documented here. The format follows
   longer starts on seek previews for it each time you open it.
 - **Back closes what is open first.** A dialog, question, sheet or the phone's
   menu closes, topmost first, instead of the page behind it going away; so do
-  Ask and any open list or menu on a phone. The iPhone app's swipe from the left
-  edge does the same.
+  Ask on a phone and any open list or menu on a phone or tablet. The iPhone app's
+  swipe from the left edge does the same.
+- **A finger can move the mini player** on a tablet. It stopped after a few pixels.
 - **Back returns to your place on a long channel page**, with the same tab, sort
   and search, instead of the top of its first videos.
 - **A search survives a reload.** It is in the page's address now (`/?q=…`), as an

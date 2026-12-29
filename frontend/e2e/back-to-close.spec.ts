@@ -440,3 +440,69 @@ test.describe("on a phone", () => {
     await expect(box).toHaveCount(0);
   });
 });
+
+test.describe("on a tablet", () => {
+  test.use({
+    viewport: { width: 820, height: 1180 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("Back closes an open list or menu there too", async ({ page }) => {
+    await openLibrary(page);
+    await page.getByRole("button", { name: "Sort" }).first().tap();
+    const list = page.getByRole("listbox");
+    await expect(list).toBeVisible();
+    await page.goBack();
+    await expect(list).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+
+    await videoCard(page, "Kiln fire").tap();
+    await page.getByRole("button", { name: "More actions" }).tap();
+    const menu = page.getByRole("menu", { name: "Video actions" });
+    await expect(menu).toBeVisible();
+    await page.goBack();
+    await expect(menu).toHaveCount(0);
+    await expect(page).toHaveURL(/\/watch\//);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test("a finger moves the mini player", async ({ page }) => {
+    await page.goto("/");
+    await videoCard(page, "Aurora Drift").first().tap();
+    await expect(page).toHaveURL(/\/watch\//);
+    const video = page.locator("video").first();
+    await video.evaluate((v: HTMLVideoElement) => {
+      v.muted = true;
+      v.loop = true;
+      return v.play();
+    });
+    await page.goBack();
+    const mini = page.locator(".player-mini");
+    await expect(mini).toBeVisible();
+    // Its way to the corner is over.
+    let box = (await mini.boundingBox())!;
+    await expect
+      .poll(async () => {
+        const before = box;
+        box = (await mini.boundingBox())!;
+        return box.y === before.y && box.x === before.x;
+      })
+      .toBe(true);
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: string, dy?: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type: type as "touchStart",
+        touchPoints: dy === undefined ? [] : [{ x, y: y - dy }],
+      });
+    await touch("touchStart", 0);
+    for (let dy = 20; dy <= 300; dy += 20) await touch("touchMove", dy);
+    await touch("touchEnd");
+    await expect
+      .poll(async () => box.y - (await mini.boundingBox())!.y)
+      .toBeGreaterThan(250);
+  });
+});

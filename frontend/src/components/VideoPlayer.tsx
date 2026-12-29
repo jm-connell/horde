@@ -644,7 +644,8 @@ export default function VideoPlayer({
         className={`${innerClass}${showAside ? " min-w-0" : ""}${
           !isMini && playing && !controlsVisible ? " cursor-none" : ""
         }`}
-        style={{ touchAction: "manipulation" }}
+        // Dragging the mini player with a finger is not scrolling the page.
+        style={{ touchAction: isMini && onMiniMove ? "none" : "manipulation" }}
         // After a tap, browsers send a mouse move that never happened, which
         // brought back the controls that the tap had just hidden. A pointer
         // event says what moved.
