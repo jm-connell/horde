@@ -42,7 +42,10 @@ logger = logging.getLogger(__name__)
 STARTUP_DELAY_SEC = 20
 RATE_LIMIT_BACKOFF_SEC = 30 * 60
 #: A live entry not confirmed for this long (failed checks) is dropped.
-STALE_LIVE_SEC = max(20 * 60, 2 * LIVE_POLL_SEC)
+STALE_LIVE_SEC = 20 * 60
+#: A channel that is live is checked at least this often, however long
+#: ``LIVE_POLL_SEC`` is: so it neither drops off the list nor stays on it once over.
+CONFIRM_LIVE_SEC = STALE_LIVE_SEC // 2
 #: How long after they last asked somebody still counts as looking. An open page
 #: asks every minute.
 LOOKING_SEC = 5 * 60
@@ -52,6 +55,8 @@ OFTEN_FOR_SEC = 30 * 86_400
 RARE_POLL_SEC = 6 * 3600
 #: Checks before the worker reads again who follows what and who is looking.
 CHECKS_PER_PASS = 20
+#: How often what was learned is written down (``memory``), and when stopping.
+REMEMBER_EVERY_SEC = 10 * 60
 
 
 @dataclass(frozen=True)
@@ -110,6 +115,10 @@ class LiveDirectory:
         with self._lock:
             return self._states.get(channel_url)
 
+    def states(self) -> list[ChannelLiveState]:
+        with self._lock:
+            return list(self._states.values())
+
     def live(self, channel_urls: set[str] | None = None) -> list[ChannelLiveState]:
         now = time.time()
         with self._lock:
@@ -143,8 +152,10 @@ class LiveDirectory:
             prev = self._states.get(channel_url)
             if broadcast is not None:
                 last_live_at = now
-            elif last_live_at is None and prev is not None:
-                last_live_at = prev.last_live_at
+            elif prev is not None and prev.last_live_at is not None:
+                # A page can say less than was seen: a past stream taken down, or
+                # not listed yet.
+                last_live_at = max(prev.last_live_at, last_live_at or 0.0)
             self._states[channel_url] = ChannelLiveState(
                 channel_url=channel_url,
                 channel_name=(broadcast.channel_name if broadcast else None)
@@ -159,13 +170,15 @@ class LiveDirectory:
         self, channel_url: str, channel_name: str | None, *, gone: bool = False
     ) -> None:
         """A failed check keeps the last answer (until it goes stale). ``gone``:
-        YouTube has no such channel, so it is not going live either."""
+        YouTube has no such channel, so one never seen live is not going to be."""
         now = time.time()
         with self._lock:
             prev = self._states.get(channel_url) or ChannelLiveState(
                 channel_url, channel_name, None, now
             )
-            last = 0.0 if gone else prev.last_live_at
+            last = prev.last_live_at
+            if last is None and gone:
+                last = 0.0
             self._states[channel_url] = replace(prev, checked_at=now, last_live_at=last)
 
     def retain(self, channel_urls: set[str]) -> None:
@@ -184,29 +197,46 @@ class LiveDirectory:
         """
         now = time.time()
         with self._lock:
-            states = dict(self._states)
-
-        def overdue(url: str) -> float:
-            state = states.get(url)
-            if state is None:
-                return float("inf")
-            wait = interval if state.streams_often else max(interval, RARE_POLL_SEC)
-            return (now - state.checked_at) / max(wait, 1.0)
+            states = {url: self._states.get(url) for url in targets}
+        overdue = {url: self._overdue(s, interval, now) for url, s in states.items()}
 
         def is_live(url: str) -> bool:
-            state = states.get(url)
+            state = states[url]
             return state is not None and state.broadcast is not None
 
-        due = [u for u in targets if overdue(u) >= 1.0]
-        due.sort(key=lambda u: (not is_live(u), -overdue(u)))
+        due = [u for u in targets if overdue[u] >= 1.0]
+        due.sort(key=lambda u: (not is_live(u), -overdue[u]))
         return due
 
+    def _overdue(
+        self, state: ChannelLiveState | None, interval: float, now: float
+    ) -> float:
+        """How many of its intervals ago the channel was checked: due from 1."""
+        if state is None:
+            return float("inf")
+        since = self.announcing_since
+        if since is not None and state.checked_at < since:
+            # What is live now has to be known before anything after it is news.
+            return float("inf")
+        if state.broadcast is not None:
+            wait = min(interval, CONFIRM_LIVE_SEC)
+        elif state.streams_often:
+            wait = interval
+        else:
+            wait = max(interval, RARE_POLL_SEC)
+        return (now - state.checked_at) / max(wait, 1.0)
+
     def catching_up(self, channel_urls: set[str], interval: float) -> bool:
-        """Whether channels that may well be live now are waiting for a check, as
-        when somebody opens Horde after a while."""
-        due = self.due(dict.fromkeys(channel_urls), interval)
-        states = [self.get(url) for url in due]
-        return any(state is not None and state.streams_often for state in states)
+        """Whether channels that may well be live are long past their check, or never
+        had one, as when somebody opens Horde after a while."""
+        now = time.time()
+        with self._lock:
+            states = [self._states.get(url) for url in channel_urls]
+        return any(
+            (state is None or state.streams_often)
+            and self._overdue(state, interval, now) >= 2.0
+            for state in states
+        )
 
     def seed(self, states: list[ChannelLiveState]) -> None:
         """Put entries in directly (the browser suite has no network)."""
@@ -307,6 +337,20 @@ def also_live(channel_url: str, broadcast: LiveBroadcast) -> tuple[LiveBroadcast
     return tuple(others)
 
 
+def record_check(
+    directory: LiveDirectory, channel_url: str, name: str | None, found: LiveCheck
+) -> None:
+    """Take in a followed channel's check, and notify when it is news."""
+    _announce_if_new(
+        directory.announcing_since,
+        directory.get(channel_url),
+        channel_url,
+        name,
+        found.broadcast,
+    )
+    directory.record(channel_url, name, found.broadcast, found.last_live_at)
+
+
 def _announce_if_new(
     since: float | None,
     previous: ChannelLiveState | None,
@@ -383,14 +427,7 @@ def poll_due_channels(
         name = targets.get(channel_url)
         try:
             found = check_channel(channel_url)
-            _announce_if_new(
-                directory.announcing_since,
-                directory.get(channel_url),
-                channel_url,
-                name,
-                found.broadcast,
-            )
-            directory.record(channel_url, name, found.broadcast, found.last_live_at)
+            record_check(directory, channel_url, name, found)
         except UrlFetchError as exc:
             directory.record_failure(channel_url, name, gone=exc.status == 404)
             if "429" in str(exc):
@@ -413,19 +450,36 @@ def poll_due_channels(
 
 
 def _worker_loop(worker: BackgroundWorker) -> None:
+    from . import memory
+
+    directory = current().live.directory
+    memory.load(directory)
+    try:
+        _check_until_stopped(worker, directory)
+    finally:
+        memory.save(directory)
+
+
+def _check_until_stopped(worker: BackgroundWorker, directory: LiveDirectory) -> None:
+    from . import memory
+
     if worker.sleep(STARTUP_DELAY_SEC):
         return
+    remembered = time.time()
     while not worker.stopping:
         more = False
         try:
             more = poll_due_channels(
-                current().live.directory,
+                directory,
                 worker.sleep,
                 interval=LIVE_POLL_SEC,
                 spacing=LIVE_POLL_SPACING_SEC,
             )
         except Exception:
             logger.warning("live poller pass failed", exc_info=True)
+        if time.time() - remembered >= REMEMBER_EVERY_SEC:
+            remembered = time.time()
+            memory.save(directory)
         # Wake early for a new follow, or somebody who starts looking.
         if not more and worker.wait_for_wake(min(60.0, LIVE_POLL_SEC)):
             return

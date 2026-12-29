@@ -27,6 +27,8 @@ All notable changes to Horde are documented here. The format follows
 
 - **Live channels no longer drop off the list between checks** when
   `HORDE_LIVE_POLL_SEC` is set to more than 20 minutes.
+- **A channel opened while the server is offline is no longer shown as empty** for
+  the next five minutes. Horde says that it could not load it.
 
 - **Live checks no longer flood your DNS server.** Every check of a subscribed
   channel, every five minutes, went through up to three redirects (in the EU,
@@ -35,9 +37,10 @@ All notable changes to Horde are documented here. The format follows
 - **Videos deleted from YouTube no longer hold up the others.** The daily refresh
   of titles, views and captions tried them again every hour, and twenty of them
   kept every other video from being refreshed at all.
-- **Fewer pointless requests to YouTube.** A channel Ask can't list is tried again
-  after an hour, then less and less often, instead of every hour for good, and
-  automatic downloads slow down while YouTube refuses to answer.
+- **Fewer pointless requests to YouTube.** A channel that is gone is no longer
+  tried again every hour by Ask, for good. While YouTube refuses to answer, Horde
+  asks once in a while instead of about every channel and video, and picks up where
+  it left off when YouTube answers again.
 
 ## [1.6.0] - 2026-12-29
 

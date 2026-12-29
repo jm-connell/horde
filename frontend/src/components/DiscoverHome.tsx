@@ -470,10 +470,22 @@ export default function DiscoverHome({
   };
 
   // The live list is re-read every minute: its counts keep the live cards'
-  // viewers current while the feed stays as it was loaded.
-  const { live: liveNow } = useLiveNow({
-    enabled: items.some((i) => i.reason.kind === "live"),
-  });
+  // viewers current while the feed stays as it was loaded. Asking for it also
+  // keeps the server checking who is live: on a phone nothing else does.
+  const { live: liveNow } = useLiveNow({ enabled: category === null });
+  // Horde checks only while somebody looks, so a broadcast may turn up just
+  // after the feed was loaded without it: load it again, once, unless the user
+  // is further down the list already.
+  const missesLive =
+    liveNow.length > 0 && !items.some((i) => i.reason.kind === "live");
+  const reloadedForLive = useRef(false);
+  useEffect(() => {
+    if (!missesLive || loading || reloadedForLive.current) return;
+    reloadedForLive.current = true;
+    if (window.scrollY > 200) return;
+    quietLoad.current = true;
+    setReloadKey((k) => k + 1);
+  }, [missesLive, loading]);
   const liveViewers = useMemo(
     () => new Map(liveNow.map((b) => [b.video_id, b.viewers ?? null])),
     [liveNow]

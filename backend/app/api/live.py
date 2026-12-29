@@ -48,8 +48,11 @@ from ..services.live.directory import (
     RATE_LIMIT_BACKOFF_SEC,
     STALE_LIVE_SEC,
     ChannelLiveState,
+    LiveCheck,
+    LiveDirectory,
     also_live,
     check_channel,
+    record_check,
 )
 from ..services.live.page import LiveBroadcast
 from ..services.live.sessions import (
@@ -126,6 +129,21 @@ def live_now(
     return LiveListResponse(items=items, enabled=LIVE_POLL_SEC > 0, checking=checking)
 
 
+def _take_in(
+    session: Session,
+    directory: LiveDirectory,
+    channel_url: str,
+    name: str | None,
+    found: LiveCheck,
+) -> None:
+    """Keep what a channel page's check found. For a followed channel it may be the
+    first to see a broadcast somebody wants to be told about."""
+    if channel_url in follows.all_followed_urls(session):
+        record_check(directory, channel_url, name, found)
+    else:
+        directory.record(channel_url, name, found.broadcast, found.last_live_at)
+
+
 def _live_read(state: ChannelLiveState) -> LiveChannelRead | None:
     if state.broadcast is None:
         return None
@@ -150,6 +168,7 @@ def _broadcast_read(state: ChannelLiveState, b: LiveBroadcast) -> LiveChannelRea
 async def channel_live(
     request: Request,
     url: str = Query(..., max_length=2048, description="The channel's URL"),
+    session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
     """Whether one channel is live right now, and with which broadcasts (for its
@@ -199,7 +218,9 @@ async def channel_live(
             directory.record_failure(channel_url, name)
             logger.warning("live check failed for %s", channel_url, exc_info=True)
         else:
-            directory.record(channel_url, name, found.broadcast, found.last_live_at)
+            await run_in_threadpool(
+                _take_in, session, directory, channel_url, name, found
+            )
         state = directory.get(channel_url)
     if state is None or time.time() - state.confirmed_at > STALE_LIVE_SEC:
         # Never confirmed, or failed checks kept an old answer too long.

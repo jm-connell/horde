@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
 import time
-from pathlib import Path
+
+import pytest
 
 from app.models import ChannelFollow
 from app.services import follows, notifications
 from app.services.live import directory as live_dir
+from app.services.live import memory
 from app.services.live.directory import LiveCheck, LiveDirectory, poll_due_channels
 from app.services.live.page import LiveBroadcast
 from app.services.url_safety import UnsafeUrlError, UrlFetchError
@@ -292,7 +291,9 @@ def test_a_went_live_notification_keeps_the_checks_going(
         notifications, "emit", lambda _event, payload, **_k: told.append(payload)
     )
     live: list[LiveBroadcast | None] = [None]
-    monkeypatch.setattr(live_dir, "check_channel", lambda url: LiveCheck(live[0]))
+    monkeypatch.setattr(
+        live_dir, "check_channel", lambda url: LiveCheck(live[0], last_live_at=0.0)
+    )
     d = LiveDirectory()
     now = [time.time()]
     monkeypatch.setattr(time, "time", lambda: now[0])
@@ -301,7 +302,7 @@ def test_a_went_live_notification_keeps_the_checks_going(
         now[0] += 600
         poll_due_channels(d, _no_stop, interval=60, spacing=0.0)
 
-    d.record(A, None, None)  # from when somebody last looked
+    d.record(A, None, None, 0.0)  # from when somebody last looked
     _notify_when_live()
     live[0] = _b()
     poll_later()
@@ -336,9 +337,9 @@ def test_channels_that_stream_are_checked_often_and_the_rest_rarely(monkeypatch)
     now[0] += live_dir.RARE_POLL_SEC
     assert set(d.due(targets, 300)) == set(urls)
     # A channel YouTube has no more is one of the rare ones.
-    d.record_failure("weeks", None, gone=True)
+    d.record_failure("gone", None, gone=True)
     now[0] += 300
-    assert "weeks" not in d.due(targets, 300)
+    assert "gone" not in d.due({"gone": None}, 300)
     # Somebody who asked for rarer checks than that gets them for all.
     assert d.due(targets, 10 * day) == []
 
@@ -381,17 +382,87 @@ def test_live_channels_are_rechecked_during_a_long_pass(
     assert all(b - a <= 12 for a, b in zip(gaps, gaps[1:], strict=False))
 
 
-def test_a_live_channel_stays_listed_until_its_next_check():
-    """``HORDE_LIVE_POLL_SEC=1800`` took it off the list for ten minutes of
-    every thirty."""
-    code = "from app.services.live.directory import STALE_LIVE_SEC as s; print(s)"
-    env = {**os.environ, "HORDE_LIVE_POLL_SEC": "1800"}
-    out = subprocess.run(
-        [sys.executable, "-c", code],
-        env=env,
-        cwd=Path(__file__).resolve().parents[1],
-        capture_output=True,
-        text=True,
-        check=True,
+def test_what_was_seen_counts_more_than_a_page_that_says_less(monkeypatch):
+    now = [1_000_000_000.0]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    d = LiveDirectory()
+    d.record(A, None, _b())
+    now[0] += 300
+    d.record(A, None, None, 0.0)  # the past stream was taken down
+    d.record(B, None, _b())
+    d.record_failure(B, None, gone=True)  # one 404 while it is live
+    now[0] += 300
+    assert set(d.due({A: None, B: None}, 300)) == {A, B}
+
+
+def test_the_page_is_told_to_ask_again_soon_only_when_that_helps(monkeypatch):
+    now = [1_000_000_000.0]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    d = LiveDirectory()
+    assert d.catching_up({A}, 300)  # never checked, as after an import
+    d.record(A, None, None, now[0] - 86_400)
+    d.record(B, None, None, 0.0)
+    now[0] += 330  # due, as it is every five minutes
+    assert d.due({A: None}, 300) and not d.catching_up({A, B}, 300)
+    now[0] += 3600
+    assert d.catching_up({A, B}, 300)
+    assert not d.catching_up({B}, 300)
+
+
+def test_what_was_learned_outlives_a_restart(init_db, monkeypatch):
+    """The channels that stream are still the first to be checked."""
+    now = [1_000_000_000.0]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    before = LiveDirectory()
+    before.record(A, "Alpha", None, 0.0)
+    before.record(B, "Bravo", _b())
+    memory.save(before)
+
+    now[0] += 3600
+    after = LiveDirectory()
+    memory.load(after)
+    assert after.live() == []  # an hour ago is not now
+    assert after.due({A: None, B: None}, 300) == [B]
+    assert after.catching_up({A, B}, 300)
+
+    memory.path().write_text("[broken", encoding="utf-8")
+    memory.load(LiveDirectory())  # no harm done
+
+
+def test_a_channel_page_can_be_the_first_to_see_a_broadcast(
+    client, session, admin_user, monkeypatch
+):
+    """Somebody opens the channel before the next check: the others are told."""
+    told: list[str] = []
+    monkeypatch.setattr(
+        notifications,
+        "emit",
+        lambda _event, payload, **_k: told.append(payload["channel_url"]),
     )
-    assert float(out.stdout) >= 2 * 1800
+    now = [time.time()]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    d = client.app.state.ctx.live.directory
+    d.announcing_since = now[0]
+    _follow(session, admin_user, A)
+    d.record(A, None, None, 0.0)
+    d.record(B, None, None, 0.0)
+    now[0] += 3600
+    monkeypatch.setattr("app.api.live.check_channel", lambda url: LiveCheck(_b()))
+    monkeypatch.setattr("app.api.live.also_live", lambda *_a: ())
+    for url in (A, B):  # nobody follows B
+        client.get("/api/live/channel", params={"url": url})
+    assert told == [A]
+
+
+@pytest.mark.parametrize("interval", [30, 300, 1800, 86_400])
+def test_a_live_channel_is_confirmed_whatever_the_interval(interval, monkeypatch):
+    """With ``HORDE_LIVE_POLL_SEC=1800`` it was off the list for ten minutes of every
+    thirty. Nor may it stay listed for a day once it is over."""
+    now = [1_000_000_000.0]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    d = LiveDirectory()
+    d.record(A, None, _b())
+    while not d.due({A: None}, interval):
+        now[0] += 10
+    assert d.live(), "dropped before it was due again"
+    assert now[0] - 1_000_000_000.0 <= live_dir.STALE_LIVE_SEC

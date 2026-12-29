@@ -55,6 +55,10 @@ _UNIT_SEC = {
     "month": 30 * _DAY_SEC,
     "year": 365 * _DAY_SEC,
 }
+#: A channel's page, whichever of its tabs it shows.
+_CHANNEL_PAGE_RE = re.compile(
+    r'<link rel="canonical" href="https://www\.youtube\.com/channel/UC'
+)
 _OG_TITLE_RE = re.compile(r'<meta property="og:title" content="([^"]*)"')
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
@@ -254,7 +258,10 @@ def last_live_at(html: str, now: float) -> float | None:
     ]
     if ages:
         return now - min(ages)
-    return None if '/streams"' in html else 0.0
+    # Only a channel's own page without a Live tab says "never": not a consent
+    # page, a "traffic from your network" page or half an answer.
+    never = _CHANNEL_PAGE_RE.search(html) and '/streams"' not in html
+    return 0.0 if never else None
 
 
 def parse_channel_name(html: str) -> str | None:

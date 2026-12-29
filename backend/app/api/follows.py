@@ -179,6 +179,7 @@ def follow_channel(
 @router.patch("", response_model=FollowedChannelRead)
 def update_follow(
     payload: FollowUpdate,
+    request: Request,
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
@@ -191,6 +192,7 @@ def update_follow(
     )
     if item is None:
         raise CodedHTTPException(404, "You do not follow this channel", "not_followed")
+    _wake_poller(request)  # hidden ones are not checked
     return _read(item)
 
 

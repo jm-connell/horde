@@ -115,7 +115,7 @@ To restore snapshots:
 3. Start Horde and confirm `/api/health`, then open the library.
 4. If you wiped embeddings or changed models, run **Re-embed everything** ([Maintenance](maintenance.md)).
 
-These can be left out of a snapshot and rebuilt: `data/thumbnails/` (for YouTube videos), `data/sprites/`, `feed_meta_cache.json`, and the embeddings inside `horde.db` (**Re-embed everything**).
+These can be left out of a snapshot and rebuilt: `data/thumbnails/` (for YouTube videos), `data/sprites/`, `feed_meta_cache.json`, `live_channels.json`, and the embeddings inside `horde.db` (**Re-embed everything**).
 
 ## Related
 

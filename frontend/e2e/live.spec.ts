@@ -106,6 +106,48 @@ test("viewers move to the thumbnail when the channel's name is too long", async 
   }
 });
 
+test("on a phone, Recommended picks up a stream found after it opened", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const url = "https://youtube.com/@hordelive";
+  await page.request.put("/api/follows", {
+    headers: CSRF_HEADERS,
+    data: { channel_url: url, channel_name: null },
+  });
+  // The server looks for live streams only while somebody asks who is live, so
+  // the feed knows of none until then.
+  let asked = 0;
+  await page.route(/\/api\/live$/, (route) => {
+    asked += 1;
+    return route.fallback();
+  });
+  await page.route(/\/api\/discover\/feed/, async (route) => {
+    const response = await route.fetch();
+    const feed = (await response.json()) as {
+      items: { reason: { kind: string } }[];
+    };
+    if (asked === 0)
+      feed.items = feed.items.filter((i) => i.reason.kind !== "live");
+    return route.fulfill({ response, json: feed });
+  });
+  try {
+    await page.addInitScript(() =>
+      localStorage.setItem("horde.home.tab", "recommended")
+    );
+    await page.goto("/");
+    await expect(
+      page.locator(".group\\/rec").filter({ hasText: "Late night speedruns" })
+    ).toBeVisible();
+    expect(asked).toBeGreaterThan(0);
+  } finally {
+    await page.request.delete(
+      `/api/follows?channel_url=${encodeURIComponent(url)}`,
+      { headers: CSRF_HEADERS }
+    );
+  }
+});
+
 test("a live card can hide a channel's live streams without unfollowing", async ({
   page,
 }) => {

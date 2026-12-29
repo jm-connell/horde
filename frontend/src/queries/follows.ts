@@ -159,7 +159,8 @@ export function useLiveNow({ enabled }: { enabled: boolean }) {
     queryFn: ({ signal }) => api.getLiveNow({ signal }),
     enabled,
     staleTime: 30_000,
-    refetchInterval: (q) => (q.state.data?.checking ? 5_000 : 60_000),
+    refetchInterval: (q) =>
+      q.state.data?.checking && q.state.status === "success" ? 5_000 : 60_000,
     refetchIntervalInBackground: false,
   });
   return { ...query, live: query.data?.items ?? NO_LIVE };

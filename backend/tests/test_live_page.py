@@ -264,7 +264,16 @@ def test_the_page_says_when_a_channel_was_last_live(html, days_ago):
 
 
 def test_a_channel_without_a_live_tab_never_streamed():
-    assert last_live_at('"/@a/videos" "3 weeks ago"', 2_000_000_000.0) == 0.0
+    page = (
+        '<link rel="canonical" href="https://www.youtube.com/channel/UCabc">'
+        '"/@a/videos" "3 weeks ago"'
+    )
+    assert last_live_at(page, 2_000_000_000.0) == 0.0
+
+
+@pytest.mark.parametrize("html", ["", "Before you continue to YouTube", "<html>"])
+def test_a_page_that_is_no_channel_says_nothing(html):
+    assert last_live_at(html, 2_000_000_000.0) is None
 
 
 def test_a_live_tab_that_says_nothing_we_know_is_unknown():

@@ -195,8 +195,8 @@ def _wipe_library_caches() -> None:
     _wipe_dir_contents(get_paths().sprites)
     # Trashed videos' thumbnails; their media went with the downloads folder.
     _wipe_dir_contents(get_paths().data / "trash")
-    cache = get_paths().data / "feed_meta_cache.json"
-    cache.unlink(missing_ok=True)
+    for cache in ("feed_meta_cache.json", "live_channels.json"):
+        (get_paths().data / cache).unlink(missing_ok=True)
     get_paths().ensure()
 
 
