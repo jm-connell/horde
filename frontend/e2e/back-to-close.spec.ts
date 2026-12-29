@@ -5,6 +5,7 @@ import { expect, morphDone, settled, test, videoCard } from "./fixtures";
  * Back closes the topmost open dialog, sheet or panel, and leaves the page
  * only when none is open, as phones do it. However one was closed, the
  * browser's history is left as if it had never been open: one Back, one page.
+ * `goBack` here is not quite the browser's button: see browser-back.spec.ts.
  */
 
 /** Playlists, then the library: Back from the library is Playlists. */
@@ -199,6 +200,9 @@ test("a sheet opened by the address closes for good", async ({ page }) => {
   const sheet = page.getByRole("dialog", { name: "Channel settings" });
   await expect(sheet).toBeVisible();
   await expect(page).toHaveURL(/\?channel=Northwind$/);
+  // It has a history entry once the page has been touched.
+  await sheet.getByRole("heading", { name: "Channel settings" }).click();
+  await settled(page, 1);
   await page.goBack();
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\?channel=Northwind$/);
@@ -226,6 +230,12 @@ async function openAlgorithm(page: Page) {
   await expect(panel).toBeVisible();
   return panel;
 }
+
+const openFirstRecommended = async (page: Page) => {
+  await page.locator("[data-rec-key]").first().locator("a").first().click();
+  await expect(page).toHaveURL(/\/watch/);
+  await morphDone(page);
+};
 
 test("Back leaves a panel beside the page alone", async ({ page }) => {
   await openLibrary(page);
@@ -332,5 +342,19 @@ test.describe("on a phone", () => {
     await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await onPlaylists(page);
+  });
+
+  test("Forward still works from a page whose panel comes back with it", async ({
+    page,
+  }) => {
+    await openLibrary(page);
+    const panel = await openAlgorithm(page);
+    await openFirstRecommended(page);
+    await settled(page);
+    const video = page.url();
+    await page.goBack();
+    await expect(panel).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(video);
   });
 });

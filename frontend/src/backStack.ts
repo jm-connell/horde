@@ -6,7 +6,13 @@
  * its page's: the same address and router state, plus how many layers are open
  * there. Back onto a lower number closes the layers above it. A layer closed
  * any other way takes its entry along (we go back over it), and a page opened
- * from a layer takes the layer's entry, so there is never one left over.
+ * from a layer takes the layer's entry. (Of two layers open together one entry
+ * stays, which only Forward meets: ADR 0065.)
+ *
+ * A layer gets its entry only once the person has touched the page since it
+ * loaded or since the browser went back. Browsers skip an entry made without
+ * that when their Back button is pressed, and Chrome skips every page of the
+ * app before it too, so Back would leave Horde.
  *
  * The router must not see any of this, or closing a dialog would count as a
  * navigation. It is given `window` below instead of the real one: that keeps
@@ -18,6 +24,9 @@
 const LAYERS = "layers";
 /** A move of ours that never arrives must not hold the router up for good. */
 const MOVE_TIMEOUT_MS = 3000;
+
+/** Input that counts as a touch, if the browser takes it for one. */
+const TOUCHES = ["mousedown", "pointerup", "keydown", "click"];
 
 /** Closes the layer; `false` when it has to stay (it is busy). */
 export type CloseLayer = () => void | false;
@@ -49,6 +58,10 @@ export class BackStack {
 
   /** Open layers, the topmost last. */
   private layers: { close: CloseLayer }[] = [];
+  /** How many of them the entry we are on stands for. */
+  private raised = 0;
+  /** The page was touched since it loaded or the browser went back. */
+  private touched = false;
   private page: unknown;
   private router: ((event: PopStateEvent) => void) | null = null;
   private syncing: ReturnType<typeof setTimeout> | null = null;
@@ -64,6 +77,8 @@ export class BackStack {
     const { state } = real.history;
     this.page = pageOf(state);
     real.addEventListener("popstate", this.onPop);
+    for (const type of TOUCHES)
+      real.addEventListener(type, this.onTouch, { capture: true });
     this.window = this.routerWindow();
     // A reload with a layer open: it is gone, its entry is not.
     if (layersOf(state) > 0) {
@@ -78,7 +93,7 @@ export class BackStack {
 
   /** Whether Back would close something. */
   get open(): boolean {
-    return this.layers.length > 0;
+    return this.raised > 0;
   }
 
   /** Put a layer on top. Returns what to call when it is gone. */
@@ -106,12 +121,21 @@ export class BackStack {
     }, 0);
   }
 
+  private onTouch = () => {
+    if (this.touched) return;
+    // Escape, say, is no input to the browser.
+    if (this.real.navigator.userActivation?.isActive === false) return;
+    this.touched = true;
+    this.raise();
+  };
+
   /** Entries for the layers that have none. */
   private raise() {
-    if (this.moving) return; // `arrive` syncs
+    if (this.moving || !this.touched) return; // see `arrive`, `onTouch`
     const { history } = this.real;
     for (let n = layersOf(history.state) + 1; n <= this.layers.length; n += 1)
       history.pushState(withLayers(history.state, n), "");
+    this.raised = layersOf(history.state);
   }
 
   /** Back over the entries of layers that are gone. */
@@ -141,8 +165,12 @@ export class BackStack {
       }
       // Back was pressed at the same moment, and this is where that led.
     }
-    const wanted = layersOf(state);
-    while (this.layers.length > wanted) {
+    this.touched = false;
+    // One without an entry yet is not what Back was for: it stays, or goes
+    // with its page.
+    let gone = this.raised - layersOf(state);
+    this.raised = layersOf(state);
+    for (; gone > 0 && this.layers.length > 0; gone -= 1) {
       const top = this.layers.pop()!;
       if (top.close() === false) {
         this.layers.push(top);
@@ -155,12 +183,13 @@ export class BackStack {
     this.replaceBelow();
     if (samePage) this.keepScroll();
     else this.router?.(event);
-    // One that had to stay gets its entry back; Forward onto the entry of a
-    // closed one returns from it.
+    // Forward onto the entry of a closed one returns from it. One that had to
+    // stay gets its entry back at the next touch.
     this.sync();
   };
 
   private arrive() {
+    this.raised = layersOf(this.real.history.state);
     this.replaceBelow();
     const held = this.held;
     this.held = [];
@@ -170,11 +199,12 @@ export class BackStack {
 
   private replaceBelow() {
     const { history } = this.real;
-    const to = this.replaced.get(pageOf(history.state));
+    const page = pageOf(history.state);
+    const to = this.replaced.get(page);
     if (!to) return;
     const count = layersOf(history.state);
     history.replaceState(withLayers(to.state, count), "", to.url);
-    if (count === 0) this.replaced.delete(this.page);
+    if (count === 0) this.replaced.delete(page);
   }
 
   /** The browser scrolls to where the page was when the layer opened, but the
@@ -204,6 +234,7 @@ export class BackStack {
     // From a layer: its entry becomes the new page's.
     if (count > 0) history.replaceState(to.state, "", to.url);
     else history.pushState(to.state, "", to.url);
+    this.raised = 0;
     // Layers that stay open (Ask) are over the new page now.
     this.sync();
   }

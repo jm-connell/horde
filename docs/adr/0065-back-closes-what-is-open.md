@@ -11,6 +11,7 @@ React Router can hold a navigation up (`useBlocker`) only with its data router, 
 ## Decision
 
 - **Every open layer has an entry of its own** above its page's, with the same address and router state plus the number of layers open there (`frontend/src/backStack.ts`). Back onto a lower number closes the topmost ones.
+- **Only once the page has been touched** (clicked, tapped or typed in) since it loaded or since the browser went back. Browsers pass over an entry that a page made without that when their Back button is pressed, and Chrome passes over the app's earlier pages with it: Back would leave Horde. A dialog that appears by itself gets its entry at the first touch.
 - **It leaves none behind.** A layer closed any other way is gone back over at once. A page opened from a layer takes the layer's entry. After a reload, which closes a dialog, the app steps off the dialog's entry.
 - **The router does not see it.** It is given a `window` of ours, which passes on pops between pages only and holds the router's own navigations for the few milliseconds in which one of our moves is under way.
 - **It is done in the shared parts.** Every dialog and sheet with a focus trap has it from `useFocusTrap`: Back does what Escape does. The Download panel, the phone's menu, the narrow channel list and, on a phone, the Ask and Algorithm panel call `useBackToClose`. On a wider screen that panel is beside the page, floating, docked or folded: a part of the window that stays from one page to the next, so Back leaves it alone.
@@ -18,5 +19,9 @@ React Router can hold a navigation up (`useBlocker`) only with its data router, 
 ## Consequences
 
 - A new dialog that uses `useFocusTrap` with `onEscape` closes on Back with nothing else to do. One that cannot close now returns `false` from it.
-- After a layer closes, Forward is enabled in the browser until the next navigation, and does nothing.
+- **Opening a layer drops the pages ahead**, as opening a page does: after Back to a page and a dialog there, Forward no longer leads where it did. Once the layer closes, Forward is enabled in the browser until the next navigation, and does nothing.
+- **Before the first touch, Back goes back a page**, as it did before, with a dialog that appeared by itself still open. It does not answer such a dialog: one of the page goes with it, one of the app ("Restore finished") stays.
+- Back is Escape. On a dialog where Escape gives an answer, as "Not now" on "Restore finished", so does Back.
+- Left out on purpose: Forward after a link in one of two layers that were open together (Ask and the menu on a phone, a sheet and its question). It stops at the page before the link, or returns there. Putting it right means holding each such link until the browser has gone back over both, while the page it opens already reads its address.
 - Dropdown menus, the phone's search box and select mode do not close on Back.
+- Only the browser's own button passes over entries, not `history.back()` or Playwright's `goBack`. `frontend/e2e/browser-back.spec.ts` presses it through a small extension.

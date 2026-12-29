@@ -11,6 +11,9 @@ class Tab {
   /** Set to make `history.go` do nothing. */
   stuck = false;
   listeners: ((e: PopStateEvent) => void)[] = [];
+  /** What input is heard by, and whether the browser counts it as such. */
+  inputs: (() => void)[] = [];
+  navigator = { userActivation: { isActive: true } };
   scrollX = 0;
   scrollY = 0;
   document = {};
@@ -19,8 +22,11 @@ class Tab {
     return new URL(this.entries[this.at].url);
   }
   get history() {
+    const current = () => this.entries[this.at];
     return {
-      state: this.entries[this.at].state,
+      get state() {
+        return current().state;
+      },
       pushState: (state: never, _: string, url?: string) => {
         const to = new URL(url ?? this.location, this.location).href;
         this.entries.splice(this.at + 1, Infinity, { state, url: to });
@@ -39,8 +45,13 @@ class Tab {
         }, 10),
     };
   }
-  addEventListener(_: string, listener: (e: PopStateEvent) => void) {
-    this.listeners.push(listener);
+  addEventListener(type: string, listener: (e: PopStateEvent) => void) {
+    if (type === "popstate") this.listeners.push(listener);
+    if (type === "mousedown") this.inputs.push(listener as () => void);
+  }
+  /** The person touches the page. */
+  touch() {
+    this.inputs.forEach((l) => l());
   }
   requestAnimationFrame(callback: () => void) {
     setTimeout(callback, 0);
@@ -53,6 +64,7 @@ class Tab {
   /** The app starting in this tab (again, after a reload). */
   load() {
     this.listeners = [];
+    this.inputs = [];
     const stack = new BackStack(this as unknown as Window);
     const router = createBrowserHistory({
       window: stack.window,
@@ -83,24 +95,30 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+/** A dialog, registered as useBackToClose does. */
+function appear(stack: BackStack) {
+  const state = { open: true, busy: false, remove: () => {} };
+  const remove = stack.add(() => {
+    if (state.busy) return false;
+    state.open = false;
+  });
+  state.remove = () => {
+    state.open = false;
+    remove();
+  };
+  return state;
+}
+
 /** Playlists, then the library. */
 async function open() {
   const app = tab.load();
   app.router.push("/");
   await settle();
   app.visited.length = 0;
-  /** A dialog, registered as useBackToClose does. */
+  /** One that the person opens. */
   const dialog = () => {
-    const state = { open: true, busy: false, remove: () => {} };
-    const remove = app.stack.add(() => {
-      if (state.busy) return false;
-      state.open = false;
-    });
-    state.remove = () => {
-      state.open = false;
-      remove();
-    };
-    return state;
+    tab.touch();
+    return appear(app.stack);
   };
   return { ...app, dialog };
 }
@@ -194,10 +212,62 @@ describe("BackStack", () => {
     d.busy = true;
     await tab.press(-1);
     expect(d.open).toBe(true);
+    // Not before the next touch: the browser would skip it.
+    expect(tab.at).toBe(1);
+    tab.touch();
+    await settle();
+    expect(tab.at).toBe(2);
     d.busy = false;
     await tab.press(-1);
     expect(d.open).toBe(false);
     expect(visited).toEqual([]);
+  });
+
+  it("makes no entry before the page is touched", async () => {
+    await open();
+    const { stack, visited } = tab.load();
+    const d = appear(stack);
+    await settle();
+    expect(tab.entries.length).toBe(2);
+    expect(stack.open).toBe(false);
+    // Input the browser does not count (Escape) does not help.
+    tab.navigator.userActivation.isActive = false;
+    tab.touch();
+    await settle();
+    expect(tab.entries.length).toBe(2);
+    tab.navigator.userActivation.isActive = true;
+    tab.touch();
+    await settle();
+    expect(tab.entries.length).toBe(3);
+    await tab.press(-1);
+    expect(d.open).toBe(false);
+    expect(visited).toEqual([]);
+  });
+
+  it("does not answer a dialog by leaving a page nobody touched", async () => {
+    await open();
+    const { stack, visited } = tab.load();
+    const d = appear(stack);
+    await settle();
+    await tab.press(-1);
+    expect(visited).toEqual(["/playlists"]);
+    expect(d.open).toBe(true);
+  });
+
+  it("keeps Forward for a panel that is back with its page", async () => {
+    const { dialog, router, stack, visited } = await open();
+    const shown = dialog();
+    await settle();
+    router.push("/watch/1");
+    shown.remove();
+    await settle();
+    await tab.press(-1);
+    const panel = appear(stack);
+    await settle();
+    visited.length = 0;
+    await tab.press(1);
+    expect(visited).toEqual(["/watch/1"]);
+    expect(panel.open).toBe(true);
   });
 
   it("carries an address replaced under a dialog to the page's entry", async () => {
