@@ -39,8 +39,8 @@ export default function ShareDownloadsField({
         {checked
           ? "Applies on every device. Anyone signed in on that device can watch them, even offline."
           : own
-            ? "Applies on every device. Your saved videos stay private to you; your password unlocks them offline."
-            : "Applies on every device. Its saved videos stay private to it; its password unlocks them offline."}
+            ? "Applies on every device. Other accounts cannot watch your saved videos there; your password unlocks them offline. Administrators see your downloads in the download list."
+            : "Applies on every device. Other accounts cannot watch its saved videos there; its password unlocks them offline. Administrators see its downloads in the download list."}
       </p>
     </div>
   );

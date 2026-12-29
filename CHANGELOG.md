@@ -84,6 +84,8 @@ All notable changes to Horde are documented here. The format follows
   and search, instead of the top of its first videos.
 - **A search survives a reload.** It is in the page's address now (`/?q=…`), as an
   open channel is, so Back and Forward go in and out of it too.
+- **"Keep my downloads private" says what it does not cover.** Administrators see
+  downloads to a device in the download list, private or not.
 - **Clearer words for a link that does not work.** A page without a video was
   called removed or private, and text that is no link "not a valid URL". Horde now
   says what is wrong with it.
