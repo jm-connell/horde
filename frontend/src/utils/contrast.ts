@@ -20,7 +20,7 @@ export function contrastRatio(a: Rgb, b: Rgb): number {
 /**
  * Muted-text colour for a custom theme: the smallest step from `base`
  * towards `toward` (by default black or white, whichever contrasts more with
- * `base`) that reaches `min` against every given surface.
+ * the first surface) that reaches `min` against every given surface.
  */
 export function mutedTextFor(
   surfaces: readonly Rgb[],
@@ -32,7 +32,9 @@ export function mutedTextFor(
   const black: Rgb = [0, 0, 0];
   const target =
     toward ??
-    (contrastRatio(white, base) >= contrastRatio(black, base) ? white : black);
+    (contrastRatio(white, surfaces[0]) >= contrastRatio(black, surfaces[0])
+      ? white
+      : black);
   for (let step = 0; step <= 100; step += 1) {
     const t = step / 100;
     const c = base.map((v, i) => Math.round(v + (target[i] - v) * t)) as Rgb;
