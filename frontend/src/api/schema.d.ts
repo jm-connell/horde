@@ -2445,6 +2445,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/{job_id}/subtitles/{lang}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Device Subtitles
+         * @description Subtitles of a finished device-destination download, kept with its file.
+         */
+        get: operations["device_subtitles_api_downloads__job_id__subtitles__lang__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/{job_id}/thumbnail": {
         parameters: {
             query?: never;
@@ -7807,6 +7827,11 @@ export interface components {
             requested_by?: string | null;
             status: components["schemas"]["JobStatus"];
             subscribe_prompt?: components["schemas"]["SubscribePrompt"] | null;
+            /**
+             * Subtitles
+             * @default []
+             */
+            subtitles: components["schemas"]["SubtitleTrack"][];
             /**
              * Superseded
              * @default false
@@ -17764,6 +17789,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadJobRead"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    device_subtitles_api_downloads__job_id__subtitles__lang__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+                lang: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description WebVTT subtitles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/vtt": string;
                 };
             };
             /** @description Validation error */

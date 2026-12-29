@@ -103,6 +103,10 @@ export function deviceDownloadFileUrl(jobId: number): string {
   return `/api/downloads/${jobId}/file`;
 }
 
+export function deviceSubtitleUrl(jobId: number, lang: string): string {
+  return `/api/downloads/${jobId}/subtitles/${encodeURIComponent(lang)}`;
+}
+
 export function triggerBrowserDownload(url: string): void {
   const a = document.createElement("a");
   a.href = url;

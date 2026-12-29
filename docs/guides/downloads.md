@@ -197,7 +197,7 @@ If the disk runs out **while** a download writes (`No space left on device`), th
 3. Choose a preset (and optional volume normalize).
 4. Choose a **destination**:
    - **Library** (default) — archives on the server under Channel/Year and appears in Library.
-   - **This device** — Horde still fetches/merges on the server into a temporary folder, then sends the file to this device, which saves it into [offline storage](offline.md) and plays it from the **Offline** page. It is **not** kept in the library; dismissing the job card deletes the server's temp file (the offline copy stays). Without HTTPS the browser saves a video file instead, and the choice says so.
+   - **This device** — Horde still fetches/merges on the server into a temporary folder, then sends the file to this device, which saves it into [offline storage](offline.md), with its English subtitles when it has them, and plays it from the **Offline** page. It is **not** kept in the library; dismissing the job card deletes the server's temp file (the offline copy stays). Without HTTPS the browser saves a video file instead, and the choice says so.
 5. Press **Download** (it shows the approximate size, or reads **Download to this device**) — cards appear immediately (`Working…` until metadata fills; a download that fails or is cancelled before that shows its link). Already queued, downloading, or library videos toast instead of adding a second job.
 
 Completed library downloads land in the [Library](library.md), organized by channel/year on disk ([storage layout](../ops/storage-layout.md)). Device jobs show **Watch** once saved offline, and a **Save file** action to also save the raw file to the device.

@@ -207,6 +207,10 @@ def test_a_private_device_job_is_a_404_for_other_members(
     _share(init_db, member_user, False)
 
     assert other_client.get(f"/api/downloads/{job_id}/file").status_code == 404
+    subtitles = init_db["downloads"] / f"_device/{job_id}/Clip.en.vtt"
+    subtitles.write_text("WEBVTT")
+    assert other_client.get(f"/api/downloads/{job_id}/subtitles/en").status_code == 404
+    assert member_client.get(f"/api/downloads/{job_id}/subtitles/en").status_code == 200
     assert other_client.get(f"/api/downloads/{job_id}").status_code == 404
     assert job_id not in _listed_ids(other_client)
     assert other_client.delete(f"/api/downloads/{job_id}").status_code == 404

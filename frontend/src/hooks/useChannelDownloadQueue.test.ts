@@ -51,6 +51,7 @@ function job(patch: Partial<DownloadJob> & { url: string }): DownloadJob {
     looked_up: true,
     video_missing: false,
     superseded: false,
+    subtitles: [],
     ...patch,
   };
 }

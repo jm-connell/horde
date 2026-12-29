@@ -234,6 +234,7 @@ def complete_download(task: PostprocessTask) -> int | None:
     if spec.is_device:
         # Before the job is done: the device asks for it as soon as it hears so.
         fetch_to(info.get("thumbnail"), device_thumbnail_path(spec.job_id))
+        subtitles.write_known_subtitles(media.final_path, info)
         if task.cancel_event.is_set():
             raise DownloadCancelled()
         _complete_device(spec, info, media.final_path, facts, warnings)

@@ -17,6 +17,8 @@ URL
     -> optional loudnorm / h264_convert re-encode (ffmpeg slot; bar uses out_time)
     -> library only: FFmpegSubtitlesConvertor -> .vtt, thumbnails + sprites, Video row
     -> device: browser GET /api/downloads/{id}/file; delete on dismiss
+       (its thumbnail and English .vtt, from the lookup the download made, are
+       kept beside it: /thumbnail, /subtitles/{lang})
     -> library: optional AI enqueue (embed / tags / summary)
     -> sidecar mode: queue the H.264 copy (compat job, see below)
 ```

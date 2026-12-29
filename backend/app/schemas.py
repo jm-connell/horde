@@ -418,6 +418,9 @@ class DownloadJobRead(BaseModel):
     error_kind: str | None = None
     destination: DownloadDestination = DownloadDestination.library
     device_file_path: str | None = None
+    #: Of a finished download to a device, kept with its file. A library video has
+    #: its own.
+    subtitles: list[SubtitleTrack] = []
     video_id: int | None
     replace_video_id: int | None = None
     file_size: int | None

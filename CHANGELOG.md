@@ -102,6 +102,9 @@ All notable changes to Horde are documented here. The format follows
 - **Private videos of a removed account can be deleted from a shared phone.**
   Only their owner could, who can no longer sign in. The Offline page now offers
   it to whoever uses the device, without showing what they were.
+- **Videos saved straight to a device have subtitles.** Only library videos did.
+  The English ones come along with one more request to the site; videos saved
+  before have to be saved again.
 
 ## [1.6.0] - 2026-12-29
 

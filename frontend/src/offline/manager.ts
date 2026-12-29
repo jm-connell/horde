@@ -16,6 +16,7 @@ import {
   ApiError,
   OFFLINE_PROGRESS_EVENT,
   api,
+  deviceSubtitleUrl,
   listThumbnailUrl,
   streamUrl,
   subtitleUrl,
@@ -104,7 +105,8 @@ export function videoFromJob(job: DownloadJob): Video {
     source_url: job.url,
     has_thumbnail: Boolean(job.thumbnail_url),
     has_sprites: false,
-    subtitles: [],
+    // Absent from a server that is older than this page.
+    subtitles: job.subtitles ?? [],
     file_path: job.device_file_path ?? "",
     duration_sec: null,
     file_size: job.file_size,
@@ -682,14 +684,19 @@ class OfflineManager {
         await store(full);
         await store(listThumbnailUrl(v.id));
       }
-      for (const track of v.subtitles ?? []) {
-        await store(subtitleUrl(v.id, track.lang));
-      }
     } else {
       const thumb = item.thumbnailSource;
       if (thumb) {
         await store(`/api/thumbnails/${item.videoId}`, thumb);
       }
+    }
+    for (const { lang } of v.subtitles ?? []) {
+      // The player asks for every video's in the same place.
+      const url = subtitleUrl(item.videoId, lang);
+      await store(
+        url,
+        item.videoId > 0 ? url : deviceSubtitleUrl(-item.videoId, lang)
+      );
     }
     const sponsorSegments = await fetchSponsorSegments(v, signal);
     return this.patch(item.videoId, { extras, sponsorSegments }, signal);

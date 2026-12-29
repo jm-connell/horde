@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
@@ -35,7 +36,13 @@ from ..models import (
     Video,
     require_id,
 )
-from ..openapi_responses import EVENT_STREAM, FILE_DOWNLOAD, IMAGE_JPEG, RAW
+from ..openapi_responses import (
+    EVENT_STREAM,
+    FILE_DOWNLOAD,
+    IMAGE_JPEG,
+    RAW,
+    SUBTITLES,
+)
 from ..parental_guard import NOT_ALLOWED
 from ..schemas import (
     ClipCreate,
@@ -53,6 +60,7 @@ from ..schemas import (
     DownloadsChanged,
     DownloadsCleared,
     SubscribePrompt,
+    SubtitleTrack,
 )
 from ..services import follows, parental, playlists, ytdlp_extract, ytdlp_formats
 from ..services.auth.accounts import AuthUser
@@ -63,6 +71,7 @@ from ..services.downloads import jobs as download_jobs
 from ..services.downloads import progress as download_progress
 from ..services.downloads import staging as download_staging
 from ..services.downloads.queue import download_queue, queue_rank
+from ..services.downloads.subtitles import collect_subtitles
 from ..services.limits import ExtractionGate, extraction_gate, ytdlp_slot
 from ..services.paths import safe_filename
 from ..services.playlist_listings import job_fields
@@ -122,6 +131,20 @@ def _visible_job(session: Session, user: AuthUser, job_id: int) -> DownloadJob:
     if job is None or not device_access.can_access(session, user, job):
         raise HTTPException(status_code=404, detail="Job not found")
     return job
+
+
+def _device_subtitles(job: DownloadJob) -> dict[str, Path]:
+    """The subtitles kept with a finished device download, by language."""
+    rel = (job.device_file_path or "").replace("\\", "/")
+    if job.status != JobStatus.completed or not download_staging.is_device_staging_path(
+        rel
+    ):
+        return {}
+    downloads = get_paths().downloads
+    return {
+        track["lang"]: downloads / track["path"]
+        for track in collect_subtitles(downloads / rel)
+    }
 
 
 def _subscribe_prompts(
@@ -261,6 +284,9 @@ def _enrich_jobs(
                     else None,
                     "mine": mine,
                     "requested_by": requester if user.is_admin and not mine else None,
+                    "subtitles": [
+                        SubtitleTrack(lang=lang) for lang in _device_subtitles(j)
+                    ],
                     "video_missing": video_missing,
                     "looked_up": j.status != JobStatus.queued
                     or bool(j.available_presets_json)
@@ -1035,6 +1061,25 @@ def device_thumbnail(
     if not path.is_file():
         raise HTTPException(status_code=404, detail="No thumbnail")
     return FileResponse(path, media_type="image/jpeg")
+
+
+@router.get(
+    "/{job_id}/subtitles/{lang}",
+    response_class=RAW,
+    responses=SUBTITLES,
+    dependencies=[Depends(require_permission("offline_download"))],
+)
+def device_subtitles(
+    job_id: int,
+    lang: str,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
+):
+    """Subtitles of a finished device-destination download, kept with its file."""
+    path = _device_subtitles(_visible_job(session, user, job_id)).get(lang)
+    if path is None or not path.is_file():
+        raise HTTPException(status_code=404, detail="Subtitle not found")
+    return FileResponse(path, media_type="text/vtt")
 
 
 _TERMINAL_STATUSES = (JobStatus.completed, JobStatus.error, JobStatus.cancelled)

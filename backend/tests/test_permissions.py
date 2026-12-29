@@ -172,6 +172,7 @@ GATES: dict[tuple[str, str], str] = {
     # --- offline_download ---
     ("GET", "/api/downloads/{job_id}/file"): "offline_download",
     ("GET", "/api/downloads/{job_id}/thumbnail"): "offline_download",
+    ("GET", "/api/downloads/{job_id}/subtitles/{lang}"): "offline_download",
     ("GET", "/api/videos/{video_id}/file"): "offline_download",
     # --- edit_metadata ---
     **{
