@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { Settings } from "../../hooks/useSettings";
 
 const NARROW_BELOW_PX = 1100;
+/** Tailwind's `md`: neither the rail nor its overlay shows on a phone. */
+const SHOWN_FROM_PX = 768;
 
 /**
  * The channel rail: collapsed or expanded on wide screens, an overlay opened
@@ -26,7 +28,7 @@ export function useSidebar(
       const narrow = width < NARROW_BELOW_PX;
       setViewportWidth(width);
       setNarrowViewport(narrow);
-      if (!narrow) {
+      if (!narrow || width < SHOWN_FROM_PX) {
         setSidebarOverlayOpen(false);
         setSidebarOverlayVisible(false);
       }

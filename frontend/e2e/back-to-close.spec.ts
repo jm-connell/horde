@@ -254,6 +254,30 @@ test("Back leaves a panel beside the page alone", async ({ page }) => {
   await expect(ask).toBeVisible();
 });
 
+test("the channel list over the page closes on Back, and with the room for it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await openLibrary(page);
+  const list = page.getByRole("button", { name: "Close channels" });
+  const openList = async () => {
+    await page.getByRole("button", { name: "Expand channels" }).click();
+    await expect(list).toBeVisible();
+    await settled(page, 1);
+  };
+  await openList();
+  await page.goBack();
+  await expect(list).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
+  await openList();
+  // Too narrow for it, as when a tablet is turned: nothing to close.
+  await page.setViewportSize({ width: 600, height: 1100 });
+  await expect(list).toBeHidden();
+  await settled(page);
+  await page.goBack();
+  await onPlaylists(page);
+});
+
 test.describe("on a phone", () => {
   test.use({
     viewport: { width: 390, height: 844 },
