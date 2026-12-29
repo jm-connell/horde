@@ -75,19 +75,16 @@ function OnlineLibrary() {
   } = useLibraryQuery(settings, update);
   const { homeTab, setHomeTab } = useHomeTab(search);
 
-  // The nav search searches the whole library from any page. A channel opened
-  // from the sidebar is page state, not a URL the nav can leave, so typing
-  // there closes it here (channel pages search their feed in their own box).
-  // Opening a channel while a search is still in the box (a channel link on a
-  // watch page reached from search results) clears the search instead.
+  // The nav search searches the whole library from any page: typing on a
+  // channel page leaves it (TopNav goes home; channel pages search their feed in
+  // their own box). Opening a channel while a search is still in the box (a
+  // channel link on a watch page reached from search results) clears the search.
   const lastSearchRef = useRef(search);
   useEffect(() => {
     const typed = search !== lastSearchRef.current;
     lastSearchRef.current = search;
-    if (!search.trim() || !activeChannel) return;
-    if (typed) setActiveChannel(null);
-    else clearSearch();
-  }, [search, activeChannel, setActiveChannel, clearSearch]);
+    if (search.trim() && activeChannel && !typed) clearSearch();
+  }, [search, activeChannel, clearSearch]);
 
   const isHome = !activeChannel && !activeTag && !missingOnly;
   // On the Library tab, load Recommended ahead so it opens at once.
@@ -140,8 +137,8 @@ function OnlineLibrary() {
     exitSelectMode: selection.exit,
     refreshLibrary,
   });
-  // The logo and Home ask for the base home page: drop the channel (from the
-  // rail it never reaches the URL), the tag, the tag drawer and select mode.
+  // The logo and Home ask for the base home page. Their link drops the channel;
+  // the tag, the tag drawer and select mode are dropped here.
   // The home tab is a saved choice, so Recommended stays put.
   const { resetKey: homeResetKey } = useHomeReset();
   const seenHomeReset = useRef(homeResetKey);
@@ -149,18 +146,11 @@ function OnlineLibrary() {
   useEffect(() => {
     if (seenHomeReset.current === homeResetKey) return;
     seenHomeReset.current = homeResetKey;
-    setActiveChannel(null);
     setActiveTag(null);
     setShowTags(false);
     setShowAllChannels(false);
     exitSelection();
-  }, [
-    homeResetKey,
-    setActiveChannel,
-    setActiveTag,
-    setShowTags,
-    exitSelection,
-  ]);
+  }, [homeResetKey, setActiveTag, setShowTags, exitSelection]);
 
   const globalSearch = useGlobalSearch({
     debouncedSearch,
