@@ -47,6 +47,11 @@ All notable changes to Horde are documented here. The format follows
 - **A video keeps playing when you open another page.** Going to Playlists,
   Subscriptions, Download or Import paused it; it now goes on in the mini
   player on every page.
+- **The player no longer shrinks just after a video starts.** In the normal view
+  it keeps the room for "More like this" from the start, also when there is
+  nothing to list, and a vertical video gets its shape at once. In a window too
+  narrow for a side column, "More like this" is under the player again instead
+  of missing.
 
 ## [1.6.0] - 2026-12-29
 

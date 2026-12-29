@@ -58,6 +58,7 @@ export default function VideoPlayer({
   storyboard = null,
   mimeType = "video/mp4",
   poster = null,
+  aspect = null,
   mode,
   onModeChange,
   tracks = [],
@@ -154,7 +155,13 @@ export default function VideoPlayer({
   } = useFullscreen(playerRootRef, videoRef);
   const { requestPiP } = usePictureInPicture(videoRef, isMobile);
   usePlayerBodyFlags(playing, isMini, mode);
-  const [videoAspect, setVideoAspect] = useState<number | null>(null);
+  // The file's own shape once it is read; until then the one it should have,
+  // never the shape of the file that played before it.
+  const [measured, setMeasured] = useState<{
+    src: string;
+    aspect: number;
+  } | null>(null);
+  const videoAspect = measured?.src === src ? measured.aspect : aspect;
 
   useFrameInset(onFrameInsetChange, videoRef, {
     isMini,
@@ -519,7 +526,7 @@ export default function VideoPlayer({
     setPlaying,
     setCurrent,
     setDuration,
-    setVideoAspect,
+    setVideoAspect: (value) => setMeasured({ src, aspect: value }),
     setMediaError,
     setLoadedSrc,
     dropTracks,

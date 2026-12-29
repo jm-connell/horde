@@ -349,11 +349,15 @@ export default function Watch() {
   }
 
   const isWide = !isMobile && mode === "theater";
-  const showRelatedRight =
+  // Normal view on a wide window: "More like this" has its column beside the
+  // player from the start, before it is known what goes in it and also when
+  // nothing does, so the player never changes size under the viewer. (A video
+  // saved only to this device, a negative id, never has any.)
+  const relatedRight =
     !isMobile &&
-    mode === "standard" &&
+    chatLayout.wide &&
     settings.showRelatedVideos &&
-    relatedItems.length > 0;
+    !(video && video.id < 0);
   const queueVisible = queue.length > 0;
   // Theater: "More like this" beside the comments, under the chapters, then
   // across the width (the queue, when there is one, has that column).
@@ -394,7 +398,7 @@ export default function Watch() {
   // the page apart until the chat had folded, then snap shut.)
   const leavesHere = (place: "sidebar" | "inline") =>
     pageChatLeaving === place &&
-    (place === "inline" || showRelatedRight || chatPlace === "sidebar");
+    (place === "inline" || relatedRight || chatPlace === "sidebar");
   const pageChat = (place: "sidebar" | "inline") =>
     chatReady && (pageChatAt === place || leavesHere(place)) ? (
       <ChatReplayPanel
@@ -427,7 +431,7 @@ export default function Watch() {
       </>
     ) : null;
   const chatInSidebar = sidebarChat != null;
-  const sidebarShown = showRelatedRight || chatInSidebar;
+  const sidebarShown = relatedRight || chatInSidebar;
   // Theater puts the player full-bleed, so the column only holds the details
   // under it: keep it at a readable width, centred under the video.
   const contentClass = sidebarShown
@@ -528,7 +532,7 @@ export default function Watch() {
               )
             }
           />
-          {!showRelatedRight && !relatedBeside && relatedItems.length > 0 && (
+          {!relatedRight && !relatedBeside && relatedItems.length > 0 && (
             <RelatedGrid feed={related} />
           )}
         </WatchPlayerSection>
@@ -536,7 +540,7 @@ export default function Watch() {
         {sidebarShown && (
           <WatchSidebar
             chat={sidebarChat ?? undefined}
-            items={showRelatedRight ? relatedItems : []}
+            related={relatedRight ? relatedItems : null}
             feed={related}
             hasQueue={queueVisible}
           />

@@ -1,5 +1,16 @@
-import { CSRF_HEADERS, expect, test, videoCard } from "./fixtures";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  CSRF_HEADERS,
+  expect,
+  morphDone,
+  openNav,
+  test,
+  videoCard,
+} from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
+import { PORTRAIT_MP4 } from "./library-media";
+import { appDownloads } from "./runtime";
 
 /** The seeded id of the library video called `title`. */
 async function videoId(page: Page, title: string): Promise<number> {
@@ -441,4 +452,140 @@ test("the mini player stays hidden while the next video loads and on a missing v
   });
   await expect(page.getByText("Video not found")).toBeVisible();
   await expect(mini).toHaveCount(0);
+});
+
+/** Every size the player has on a watch page from here on, in order. */
+async function recordPlayerSizes(page: Page) {
+  await page.evaluate(() => {
+    const sizes: string[] = [];
+    (window as unknown as { __sizes: string[] }).__sizes = sizes;
+    const look = () => {
+      const video = document.querySelector("[data-watch-player] video");
+      if (video) {
+        const { width, height } = video.getBoundingClientRect();
+        const size = `${Math.round(width)}x${Math.round(height)}`;
+        if (width > 0 && sizes.at(-1) !== size) sizes.push(size);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { __sizes: string[] }).__sizes);
+}
+
+test("the player has its final size from the start, whatever comes beside it", async ({
+  page,
+}) => {
+  const [a, b] = [
+    await videoId(page, "Aurora Drift"),
+    await videoId(page, "Harbor Lights"),
+  ];
+  const other = await (await page.request.get(`/api/videos/${a}`)).json();
+  let related: unknown[] = [];
+  await page.route(/\/api\/videos\/\d+\/related/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.fulfill({ json: related });
+  });
+  // Straight to a video, and to the next one with this one in the mini player.
+  const open = async (id: number, title: string) => {
+    await page.evaluate((to) => {
+      window.history.pushState({}, "", to);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, `/watch/${id}`);
+    await expect(
+      page.getByRole("heading", { name: title, level: 1 })
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator("video")
+          .evaluate((v: HTMLVideoElement) => v.videoWidth && v.currentTime)
+      )
+      .toBeGreaterThan(0);
+  };
+  const aside = page.locator("aside");
+
+  for (const [width, player] of [
+    // Beside the 24rem column: 1392 less the column and its gap.
+    [1440, "984x554"],
+    // No room beside it: what is related goes under it.
+    [1100, "1024x576"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const sizes = await recordPlayerSizes(page);
+
+    related = [other];
+    await open(b, "Harbor Lights");
+    await expect(
+      page
+        .getByRole("heading", { name: "More like this" })
+        .locator("visible=true")
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Aurora Drift/ }).locator("visible=true")
+    ).not.toHaveCount(0);
+    expect(await sizes(), `at ${width}px`).toEqual([player]);
+
+    // The next one has nothing like it.
+    related = [];
+    await openNav(page, "Home");
+    await expect(page.locator(".player-mini")).toBeVisible();
+    const empty = page.waitForResponse(/\/related/);
+    await open(a, "Aurora Drift");
+    await empty;
+    if (width >= 1280) {
+      await expect(aside).toContainText("Nothing yet.");
+    } else {
+      await expect(aside).toHaveCount(0);
+    }
+    expect(await sizes(), `at ${width}px`).toEqual([player]);
+  }
+
+  // Not wanted beside the player: it is wide from the start too.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "horde.settings",
+      JSON.stringify({ showRelatedVideos: false })
+    )
+  );
+  await page.goto("/");
+  const sizes = await recordPlayerSizes(page);
+  related = [other];
+  await open(b, "Harbor Lights");
+  await expect(
+    page.getByRole("heading", { name: "More like this" })
+  ).toBeVisible();
+  expect(await sizes()).toEqual(["1152x648"]);
+});
+
+test("a vertical video's player has its shape before the file is read", async ({
+  page,
+}) => {
+  const file = path.join(appDownloads, "Northwind/2024/Harbor Lights.mp4");
+  const original = fs.readFileSync(file);
+  try {
+    fs.writeFileSync(file, PORTRAIT_MP4);
+    const id = await videoId(page, "Harbor Lights");
+    await patchVideoDetail(page, id, { width_px: 1080, height_px: 1920 });
+    await page.goto("/");
+    await videoCard(page, "Aurora Drift").first().click();
+    await morphDone(page);
+    await openNav(page, "Home");
+    const sizes = await recordPlayerSizes(page);
+    await videoCard(page, "Harbor Lights").first().click();
+    await expect
+      .poll(() =>
+        page
+          .locator("video")
+          .evaluate((v: HTMLVideoElement) => v.videoWidth / v.videoHeight)
+      )
+      .toBeCloseTo(9 / 16);
+    // As tall as a player may be: 85% of the window.
+    expect(await sizes()).toEqual(["984x765"]);
+  } finally {
+    fs.writeFileSync(file, original);
+  }
 });

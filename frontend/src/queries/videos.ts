@@ -225,16 +225,21 @@ export function useRelatedVideos(videoId: number | undefined, most: number) {
     }
     return out;
   }, [query.data]);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const { hasNextPage, isLoadingError, isFetchingNextPage, fetchNextPage } =
+    query;
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+    // Also the first page again, when that is what failed.
+    if ((hasNextPage || isLoadingError) && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  }, [hasNextPage, isLoadingError, isFetchingNextPage, fetchNextPage]);
   return {
     videos,
+    loading: query.isPending,
     /** Every download there is to list is in `videos`. */
     complete: !!query.data && !hasNextPage,
     loadingMore: isFetchingNextPage,
-    failed: query.isFetchNextPageError,
+    failed: query.isFetchNextPageError || isLoadingError,
     loadMore,
   };
 }

@@ -1154,6 +1154,11 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         }
         onSourceError={libraryRendition.handleOriginalError}
         poster={thumbnailUrl(current)}
+        aspect={
+          current.width_px && current.height_px
+            ? current.width_px / current.height_px
+            : null
+        }
         mode={effectiveMode}
         onModeChange={setMode}
         variant={dock ? "full" : "mini"}
