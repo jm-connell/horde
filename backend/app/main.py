@@ -217,7 +217,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     registry.start(ffmpeg_progress.children_worker())
     health = _health_cache(app_)
     if health.pot_base_url:
-        registry.start(health.create_pot_worker())
+        registry.start(health.create_pot_worker(ctx))
     registry.start(download_queue)
     registry.start(ctx.ffmpeg_queue)
     registry.start(download_queue.create_reaper())

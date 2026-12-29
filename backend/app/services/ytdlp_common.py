@@ -19,6 +19,7 @@ from ..config import (
     YTDLP_JS_RUNTIME,
     YTDLP_POT_BASE_URL,
 )
+from ..context import current
 from .ytdlp_ranges import read_more_from_youtube
 
 logger = logging.getLogger(__name__)
@@ -502,7 +503,9 @@ def classify_ytdlp_error(
         )
 
     if _BOT_MESSAGE.search(raw):
-        if pot_provider_configured():
+        if refused := _refused("bot check", raw):
+            msg = refused
+        elif pot_provider_configured():
             msg = (
                 "YouTube bot check — check that the PO token provider is healthy. "
                 "Horde does not send cookies for bot checks."
@@ -516,7 +519,9 @@ def classify_ytdlp_error(
         return _finish(ERROR_KIND_BOT, msg)
 
     if _POT_MESSAGE.search(raw):
-        if pot_provider_configured():
+        if refused := _refused("PO token check", raw):
+            msg = refused
+        elif pot_provider_configured():
             msg = (
                 "PO token / player challenge failed — check that bgutil-pot is "
                 "reachable from the Horde container."
@@ -563,7 +568,8 @@ def classify_ytdlp_error(
             )
         return _finish(
             ERROR_KIND_POT,
-            "YouTube rejected the media URL (HTTP 403). Usually a stale "
+            _refused("HTTP 403", raw)
+            or "YouTube rejected the media URL (HTTP 403). Usually a stale "
             "player client or missing PO token — update yt-dlp and check "
             "the POT sidecar.",
         )
@@ -571,7 +577,8 @@ def classify_ytdlp_error(
     if _RATE_LIMIT_MESSAGE.search(raw):
         return _finish(
             ERROR_KIND_RATE_LIMIT,
-            "Rate limited by the source — wait and retry; avoid bursty extracts.",
+            "The site is refusing this server for now (too many requests). "
+            "Wait a while, then try again.",
         )
 
     if _VIDEO_GONE_MESSAGE.search(raw) or _NOTHING_TO_PLAY_MESSAGE.search(raw):
@@ -593,6 +600,28 @@ def classify_ytdlp_error(
         )
 
     return _finish(ERROR_KIND_UNKNOWN, raw)
+
+
+def _refused(what: str, raw: str) -> str | None:
+    """What to say when YouTube turns this server away, by whether the PO token
+    provider answers. None when that is not known, or there is no provider."""
+    if not pot_provider_configured():
+        return None
+    up = current().pot_provider_up
+    if "error reaching" in raw.lower():
+        up = False  # yt-dlp just asked it
+    if up is None:
+        return None
+    if up:
+        return (
+            f"YouTube is refusing this server for now ({what}). "
+            "Wait a while, then try again."
+        )
+    return (
+        f"YouTube refused this server ({what}), and the PO token provider is not "
+        "answering. Check that bgutil-pot is running (Settings → System), then "
+        "try again."
+    )
 
 
 def _about_the_video(kind: str, message: str) -> bool:

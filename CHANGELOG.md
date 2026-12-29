@@ -96,6 +96,9 @@ All notable changes to Horde are documented here. The format follows
 - **No AI jobs pile up while AI is not set up.** Following a channel queued
   hundreds that waited for good. They are taken off the queue, and what needs
   embedding is found once you set a provider up.
+- **When YouTube refuses your server, Horde says so.** The message no longer
+  sends you to a PO token provider that works, and a stream or a pasted link
+  that failed has a **Retry** button.
 
 ## [1.6.0] - 2026-12-29
 

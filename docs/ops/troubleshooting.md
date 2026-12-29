@@ -4,7 +4,9 @@
 
 **Symptoms:** downloads fail with bot, PO token, or “sign in” style errors; previews hang; feed cards never load metadata. Download cards may show a typed label such as **Bot check**, **PO token**, or **Age-restricted / private** (`error_kind` on the job).
 
-**Checks:**
+"YouTube is refusing this server for now" means that the PO token provider works and YouTube turned the server away anyway: wait a while, then press **Retry**.
+
+**Checks**, when it does not pass or the message is another one:
 
 1. Is `bgutil-pot` running? Health → `pot_provider` should be `ok` (`GET /api/health`). The desktop app starts its own copy; lines from it in `horde.log` begin with `[helper]`.
 2. `YTDLP_POT_BASE_URL` reachable from the Horde container (`http://bgutil-pot:4416` in Compose).

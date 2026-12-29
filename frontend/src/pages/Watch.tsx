@@ -57,6 +57,7 @@ import { useStreamStarted } from "./watch/useStreamStarted";
 import { useWatchActions } from "./watch/useWatchActions";
 import { useWatchAi } from "./watch/useWatchAi";
 import { useWatchVideo } from "./watch/useWatchVideo";
+import { button } from "../components/buttons";
 import { ArrowIcon } from "../components/icons";
 
 /**
@@ -95,7 +96,7 @@ export default function Watch() {
   const { mode, queue, fileMissingId } = usePlaybackSession();
 
   const libraryValid = Number.isFinite(libraryId) && libraryId !== 0;
-  const { source, setSource, loading, error, setVideo } = useWatchVideo({
+  const { source, setSource, loading, error, retry, setVideo } = useWatchVideo({
     libraryId,
     libraryValid,
     streamUrlParam,
@@ -347,13 +348,20 @@ export default function Watch() {
     return (
       <div className="mx-auto max-w-lg space-y-4 py-16 text-center">
         <p className="text-gray-300">{error || "Video unavailable"}</p>
-        <Link
-          to={backHref}
-          className="inline-flex items-center gap-1 text-sm text-accent hover:underline"
-        >
-          <ArrowIcon />
-          Back
-        </Link>
+        {retry && (
+          <button type="button" onClick={retry} className={button("primary")}>
+            Retry
+          </button>
+        )}
+        <div>
+          <Link
+            to={backHref}
+            className="inline-flex items-center gap-1 text-sm text-accent hover:underline"
+          >
+            <ArrowIcon />
+            Back
+          </Link>
+        </div>
       </div>
     );
   }

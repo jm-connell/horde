@@ -10,6 +10,7 @@ import httpx
 import pytest
 import yt_dlp.version  # noqa: F401 - importing yt-dlp may fork; do it before forking is forbidden
 
+from app.context import current
 from app.services import health as health_svc
 from app.services import storage_check
 from app.services.workers import BackgroundWorker, WorkerRegistry
@@ -94,6 +95,31 @@ def test_pot_probe_reports_errors(monkeypatch):
     status = cache.pot_status()
     assert status["status"] == "error"
     assert "refused" in status["detail"]
+
+
+def test_the_probe_tells_the_context_whether_the_provider_answers(
+    tmp_dirs, monkeypatch
+):
+    """Error messages for YouTube's refusals go by it."""
+    ctx = current()
+    assert ctx.pot_provider_up is None
+    answers = iter([200, 500, 200])
+    seen: list[bool | None] = []
+
+    def fake_get(url, timeout):
+        return httpx.Response(next(answers), json={}, request=httpx.Request("GET", url))
+
+    class ThreePings:
+        def sleep(self, _seconds: float) -> bool:
+            seen.append(ctx.pot_provider_up)
+            return len(seen) == 3
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    worker = health_svc.HealthCache(pot_base_url="http://pot:4416").create_pot_worker(
+        ctx
+    )
+    worker._target(ThreePings())
+    assert seen == [True, False, True]
 
 
 def test_no_pot_sidecar_means_no_pot_block():

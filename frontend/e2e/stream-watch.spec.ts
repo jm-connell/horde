@@ -1077,3 +1077,45 @@ test("a live broadcast offers no chapters or caption-based AI", async ({
     page.getByRole("button", { name: "Generate chapters" })
   ).toHaveCount(0);
 });
+
+test("a stream YouTube refused can be tried again, a private one cannot", async ({
+  page,
+}) => {
+  await mockStream(page);
+  let refusal: { kind: string; why: string } | null = {
+    kind: "bot",
+    why: "YouTube is refusing this server for now (bot check).",
+  };
+  let asked = 0;
+  await page.route(/\/api\/preview\/meta\?/, (route) => {
+    asked += 1;
+    if (!refusal) return route.fallback();
+    return route.fulfill({
+      status: 400,
+      json: {
+        detail: `Could not load preview: ${refusal.why}`,
+        code: "extract_failed",
+        extra: { error_kind: refusal.kind },
+      },
+    });
+  });
+  await page.goto(WATCH);
+  const retry = page.getByRole("button", { name: "Retry", exact: true });
+  await expect(page.getByText(/refusing this server for now/)).toBeVisible();
+  await retry.click();
+  await expect.poll(() => asked).toBe(2);
+  await expect(page.getByText(/refusing this server for now/)).toBeVisible();
+
+  refusal = null;
+  await retry.click();
+  await expect(
+    page.getByRole("heading", { name: META.title, level: 1 })
+  ).toBeVisible();
+
+  // Asking again does not change what is private.
+  refusal = { kind: "cookies", why: "This looks like a private video." };
+  await page.goto(`${WATCH}&again=1`);
+  await expect(page.getByText(/This looks like a private video/)).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Back" })).toBeVisible();
+});

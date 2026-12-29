@@ -21,7 +21,11 @@ import { useSettings } from "../hooks/useSettings";
 import { useToast } from "../context/ToastContext";
 import { queueRank } from "../queueOrder";
 import { sharedUrlFromParams } from "../shareTarget";
-import { downloadErrorHint, downloadErrorLabel } from "../downloadErrors";
+import {
+  canRetryLookup,
+  downloadErrorHint,
+  downloadErrorLabel,
+} from "../downloadErrors";
 import {
   formatApproxSize,
   defaultPresetFor,
@@ -130,7 +134,10 @@ export default function Download() {
   const [previewError, setPreviewError] = useState<{
     message: string;
     kind?: string;
+    canRetry: boolean;
   } | null>(null);
+  /** Read the link again after it could not be read. */
+  const [attempt, setAttempt] = useState(0);
 
   const [title, setTitle] = useState("");
   /** The title filled in from the link, as opposed to one that was typed. */
@@ -153,7 +160,10 @@ export default function Download() {
     Record<string, Record<string, number>>
   >({});
   const [loadingPlaylist, setLoadingPlaylist] = useState(false);
-  const [playlistError, setPlaylistError] = useState<string | null>(null);
+  const [playlistError, setPlaylistError] = useState<{
+    message: string;
+    canRetry: boolean;
+  } | null>(null);
   const [pickedMode, setPickedMode] = useState<PlaylistMode>("import");
   /** Of a pasted channel: subscribe to it. */
   const [subscribeToo, setSubscribeToo] = useState(false);
@@ -253,16 +263,11 @@ export default function Download() {
         .catch((err: unknown) => {
           if (stale) return;
           setPreview(null);
-          if (err instanceof ApiError) {
-            setPreviewError({
-              message: err.message,
-              kind: err.errorKind,
-            });
-          } else if (err instanceof Error) {
-            setPreviewError({ message: err.message });
-          } else {
-            setPreviewError({ message: "Could not read link" });
-          }
+          setPreviewError({
+            message: err instanceof Error ? err.message : "Could not read link",
+            kind: err instanceof ApiError ? err.errorKind : undefined,
+            canRetry: canRetryLookup(err),
+          });
         })
         .finally(() => {
           if (!stale) setPreviewing(false);
@@ -273,7 +278,7 @@ export default function Download() {
       clearTimeout(id);
       setPreviewing(false);
     };
-  }, [url]);
+  }, [url, attempt]);
 
   useEffect(() => {
     const trimmed = url.trim();
@@ -297,9 +302,11 @@ export default function Download() {
       })
       .catch((err: unknown) => {
         if (stale) return;
-        setPlaylistError(
-          err instanceof Error ? err.message : "Could not read this list"
-        );
+        setPlaylistError({
+          message:
+            err instanceof Error ? err.message : "Could not read this list",
+          canRetry: canRetryLookup(err),
+        });
         setPlaylistEntries([]);
         setSelectedUrls(new Set());
       })
@@ -310,7 +317,7 @@ export default function Download() {
       stale = true;
       setLoadingPlaylist(false);
     };
-  }, [url, preview?.is_playlist]);
+  }, [url, attempt, preview?.is_playlist]);
 
   useEffect(() => {
     if (
@@ -795,6 +802,15 @@ export default function Download() {
                   {downloadErrorHint(previewError.kind)}
                 </p>
               )}
+              {previewError.canRetry && (
+                <button
+                  type="button"
+                  onClick={() => setAttempt((n) => n + 1)}
+                  className={`${button("secondary", "xs")} mt-2`}
+                >
+                  Retry
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -937,11 +953,22 @@ export default function Download() {
                 />
               </>
             ) : (
-              <p
-                className={`text-xs ${playlistError ? "text-danger" : "text-gray-400"}`}
-              >
-                {playlistError ?? "No videos found."}
-              </p>
+              <div className="space-y-2">
+                <p
+                  className={`text-xs ${playlistError ? "text-danger" : "text-gray-400"}`}
+                >
+                  {playlistError?.message ?? "No videos found."}
+                </p>
+                {playlistError?.canRetry && (
+                  <button
+                    type="button"
+                    onClick={() => setAttempt((n) => n + 1)}
+                    className={button("secondary", "xs")}
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </Collapse>

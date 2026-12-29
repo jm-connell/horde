@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
+import { canRetryLookup } from "../../downloadErrors";
 import { preloadDashPlayer } from "../../hooks/useShakaDash";
 import { queryKeys } from "../../queries/keys";
 import { WARM_REPEAT_MS } from "../../queries/streamWarmup";
@@ -48,6 +49,8 @@ export function useWatchVideo({
   } = usePlaybackActions();
   const [source, setSource] = useState<WatchSource | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The failure may pass: offer to read the stream again. */
+  const [canRetry, setCanRetry] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // --- Load library video ---
@@ -171,6 +174,13 @@ export function useWatchVideo({
     setSource(null);
   }, [streamUrlParam, libraryValid, suspendPlaybackMedia]);
 
+  const { refetch: readMeta } = metaQuery;
+  const retry = () => {
+    setLoading(true);
+    setError(null);
+    void readMeta();
+  };
+
   // A stream opened from a link and found finished is a watch of its
   // recording, also while the player still holds the live broadcast it was
   // (left in the mini player): that playback is over. Expanding the mini
@@ -205,6 +215,7 @@ export function useWatchVideo({
     if (metaQuery.isLoadingError) {
       const err = metaQuery.error;
       setError(err instanceof Error ? err.message : "Could not load stream");
+      setCanRetry(canRetryLookup(err));
       setLoading(false);
       return;
     }
@@ -278,5 +289,12 @@ export function useWatchVideo({
     [updateCurrentVideo, queryClient]
   );
 
-  return { source, setSource, loading, error, setVideo };
+  return {
+    source,
+    setSource,
+    loading,
+    error,
+    retry: streamMode && canRetry ? retry : null,
+    setVideo,
+  };
 }
