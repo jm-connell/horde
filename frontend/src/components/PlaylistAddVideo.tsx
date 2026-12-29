@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { clipboardEventToText, clipboardTextToUrl } from "../clipboard";
+import { useAuth } from "../context/AuthContext";
 import type { PlaylistDetail, Video } from "../types";
 import { formatPublishedAt, joinDotList } from "../utils";
 import Collapse from "./Collapse";
@@ -32,6 +33,9 @@ export default function PlaylistAddVideo({
   active: boolean;
   onAdded: (next: PlaylistDetail) => void;
 }) {
+  const { can } = useAuth();
+  // Reading a link needs it, adding one does not.
+  const mayDownload = can("download");
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -84,7 +88,12 @@ export default function PlaylistAddVideo({
   }, [library, query]);
 
   useEffect(() => {
-    if (!open || !looksLikeDownloadUrl(query) || libraryUrlHit) {
+    if (
+      !open ||
+      !looksLikeDownloadUrl(query) ||
+      libraryUrlHit ||
+      !mayDownload
+    ) {
       setLinkPreview(null);
       setLinkPreviewing(false);
       return;
@@ -115,7 +124,7 @@ export default function PlaylistAddVideo({
     return () => {
       cancelled = true;
     };
-  }, [open, query, libraryUrlHit]);
+  }, [open, query, libraryUrlHit, mayDownload]);
 
   const suggestions = useMemo((): PlaylistAddSuggestion[] => {
     const raw = query.trim();

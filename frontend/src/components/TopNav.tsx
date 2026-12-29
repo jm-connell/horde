@@ -7,6 +7,7 @@ import {
   useNavigationType,
 } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "../context/AuthContext";
 import { useDownloads } from "../context/DownloadContext";
 import {
   usePlaybackLayout,
@@ -55,7 +56,11 @@ const ICON_BTN =
 
 export default function TopNav() {
   const queryClient = useQueryClient();
-  const importCount = useReviewCount({ interval: 30_000 }).data ?? 0;
+  const { can, user } = useAuth();
+  // Import lists every channel's files: not for an account limited to some.
+  const mayImport = can("download") && user?.allowed_channels == null;
+  const reviewCount = useReviewCount({ interval: 30_000, enabled: mayImport });
+  const importCount = (mayImport && reviewCount.data) || 0;
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuRendered, setMenuRendered] = useState(false);
   const [menuShown, setMenuShown] = useState(false);

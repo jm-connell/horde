@@ -109,6 +109,9 @@ All notable changes to Horde are documented here. The format follows
 - **No AI jobs pile up while AI is not set up.** Following a channel queued
   hundreds that waited for good. They are taken off the queue, and what needs
   embedding is found once you set a provider up.
+- **No refusals for things you did not do.** An account that may not download, or
+  is limited to some channels, got a red message on nearly every page, from
+  requests Horde made by itself. It no longer makes them.
 - **Private videos of a removed account can be deleted from a shared phone.**
   Only their owner could, who can no longer sign in. The Offline page now offers
   it to whoever uses the device, without showing what they were.

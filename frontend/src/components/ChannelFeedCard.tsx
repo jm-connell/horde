@@ -349,6 +349,7 @@ export default function ChannelFeedCard({
   onChannelClick?: (hit: { name: string; url: string | null }) => void;
 }) {
   const { can } = useAuth();
+  const mayDownload = can("download");
   const isLive = entry.live_status === "is_live";
   const thumbSrc = youtubeThumbnailUrl(entry.id, entry.thumbnail_url);
   const duration = formatDuration(entry.duration);
@@ -450,7 +451,7 @@ export default function ChannelFeedCard({
       setMaxRes(cachedRes);
       return;
     }
-    if (skipRemotePreview || inLibrary) return;
+    if (skipRemotePreview || inLibrary || !mayDownload) return;
 
     const el = cardRef.current;
     if (!el) return;
@@ -486,6 +487,7 @@ export default function ChannelFeedCard({
     entry.max_height,
     skipRemotePreview,
     inLibrary,
+    mayDownload,
   ]);
 
   const cardInner =
