@@ -7,7 +7,11 @@ const watchPath = (url: string) => `/watch?url=${encodeURIComponent(url)}`;
 const TITLE = "Rebuilding a whole homelab in one weekend, from the rack up";
 
 /** A streamed video whose media never loads (no yt-dlp here), sizes known. */
-async function openStream(page: Page, channel = "Northwind") {
+async function openStream(
+  page: Page,
+  channel = "Northwind",
+  channel_url: string | null = null
+) {
   const available_presets = ["1080p", "720p", "480p", "audio"];
   await page.route(/\/api\/preview\/meta\?/, (route) => {
     const other = decodeURIComponent(route.request().url()).includes(OTHER);
@@ -16,7 +20,7 @@ async function openStream(page: Page, channel = "Northwind") {
         id: other ? "dlpanel0002" : "dlpanel0001",
         title: other ? "Another stream" : TITLE,
         channel,
-        channel_url: null,
+        channel_url,
         description: "",
         duration: 600,
         thumbnail_url: null,
@@ -128,6 +132,41 @@ test("a stream downloads to the library from the panel, and the button shows how
   await expect(panel.getByRole("button", { name: /^720p/ })).toHaveCount(0);
   await panel.getByRole("button", { name: "Cancel download" }).click();
   await expect(button(page)).toHaveAttribute("data-status", "none");
+});
+
+test("the panel offers a subscription to a YouTube channel, quietly", async ({
+  page,
+}) => {
+  const line = panelOf(page).getByText("Not subscribed to Panel Pottery");
+  await openStream(page, "Panel Pottery", "https://www.youtube.com/@panelpots");
+  await button(page).click();
+  await expect(line).toBeVisible();
+  // Downloading needs no answer to it.
+  await expect(
+    panelOf(page).getByRole("button", { name: /^Download/ })
+  ).toBeEnabled();
+  await panelOf(page).getByRole("button", { name: "Subscribe" }).click();
+  await expect(page.getByText("Subscribed to Panel Pottery")).toBeVisible();
+  await expect(line).toBeHidden();
+
+  // Turned down (or unsubscribed from): not offered again.
+  await page.request.delete(
+    `/api/follows?channel_url=${encodeURIComponent("https://www.youtube.com/@panelpots")}`,
+    { headers: { "X-Horde-Request": "1" } }
+  );
+  await page.reload();
+  await button(page).click();
+  await expect(panelOf(page)).toBeVisible();
+  await expect(line).toBeHidden();
+});
+
+test("the panel offers no subscription where there is none to have", async ({
+  page,
+}) => {
+  await openStream(page, "Someone", "https://x.com/someone");
+  await button(page).click();
+  await expect(panelOf(page)).toBeVisible();
+  await expect(panelOf(page).getByText("Not subscribed")).toHaveCount(0);
 });
 
 test("the panel grows out of its button and goes back into it", async ({

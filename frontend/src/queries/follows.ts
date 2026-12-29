@@ -33,6 +33,32 @@ export function useFollows(enabled = true) {
   return { ...query, follows: query.data?.items ?? NO_FOLLOWS };
 }
 
+/**
+ * Whether to offer a subscription beside a download from this channel: it is a
+ * YouTube channel, not subscribed to and never turned down, and the
+ * administrator chose to ask (`follows.new_channel_mode`).
+ */
+export function useSubscribeOffer(
+  channelUrl: string | null | undefined,
+  channelName: string | null | undefined
+): boolean {
+  const { can, isAdmin } = useAuth();
+  const settings = useQuery(appSettingsQuery()).data;
+  const asked =
+    isYoutubeChannelUrl(channelUrl) &&
+    can("manage_subscriptions") &&
+    settings?.new_channel_subscribe === "ask" &&
+    (isAdmin || settings.new_channel_subscribe_members);
+  const { data, follows } = useFollows(asked);
+  if (!asked || !channelUrl || !data) return false;
+  const url = normalizeChannelUrl(channelUrl);
+  return (
+    url !== null &&
+    !followOf(follows, url, channelName ?? null) &&
+    !(data.declined ?? []).includes(url)
+  );
+}
+
 /** The Subscriptions page: follows, automatic downloads and cleanup rules. */
 export function useSubscriptions() {
   const query = useQuery({

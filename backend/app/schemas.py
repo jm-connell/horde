@@ -1390,6 +1390,8 @@ class FollowListResponse(BaseModel):
 
     items: list[FollowedChannelRead] = []
     next_cursor: str | None = None
+    #: Channels unfollowed, or turned down when offered: not offered again.
+    declined: list[str] = []
 
 
 class FollowRequest(BaseModel):

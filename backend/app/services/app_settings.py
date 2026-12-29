@@ -235,7 +235,7 @@ DEFAULTS: dict[str, Any] = {
     # A finished download from a channel its requester does not subscribe to:
     # always subscribe them, ask on the download card, or never
     # (services/follows.new_channel_mode); and whether members' downloads count.
-    "new_channel_subscribe": "always",
+    "new_channel_subscribe": "ask",
     "new_channel_subscribe_members": True,
     "direct_youtube_search": True,
     "youtube_video_search": True,

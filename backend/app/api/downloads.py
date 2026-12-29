@@ -129,7 +129,8 @@ def _subscribe_prompts(
     video_by_id: dict[int, Video],
 ) -> dict[int, SubscribePrompt]:
     """Finished downloads the caller queued from channels new to them, when the
-    administrator chose to ask about new channels: job id -> its channel."""
+    administrator chose to ask about new channels: job id -> its channel. A channel
+    is on its newest download only."""
     if follows.new_channel_mode(user.is_admin, user.permissions) != "ask":
         return {}
     done = {
@@ -149,7 +150,7 @@ def _subscribe_prompts(
     )
     known = follows.known_urls(session, user.id)
     out: dict[int, SubscribePrompt] = {}
-    for job_id, job in done.items():
+    for job_id, job in sorted(done.items(), reverse=True):
         if job_id not in mine or job.video_id is None:
             continue
         video = video_by_id[job.video_id]
@@ -161,6 +162,7 @@ def _subscribe_prompts(
             and not follows.is_known(session, user.id, url, video.channel)
         ):
             out[job_id] = SubscribePrompt(channel_url=url, channel_name=video.channel)
+            known.add(url)
     return out
 
 

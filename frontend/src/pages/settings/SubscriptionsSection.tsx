@@ -9,8 +9,8 @@ import { useSettingsPage } from "./context";
 import { Chip, SettingRow, Toggle } from "./ui";
 
 const MODES: { value: NewChannelMode; label: string }[] = [
-  { value: "always", label: "Subscribe" },
   { value: "ask", label: "Ask on the download" },
+  { value: "always", label: "Subscribe" },
   { value: "never", label: "Never" },
 ];
 
@@ -29,7 +29,7 @@ export default function SubscriptionsSection() {
     enabled: isAdmin,
   }).data;
   const hasMembers = (users ?? []).some((u) => !u.is_admin);
-  const mode = settings?.new_channel_subscribe ?? "always";
+  const mode = settings?.new_channel_subscribe ?? "ask";
 
   const change = (patch: Parameters<typeof save>[0]) =>
     save(patch).catch((err: unknown) =>

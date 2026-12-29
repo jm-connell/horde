@@ -56,16 +56,16 @@ def _prompt(c, job_id: int):
 
 def test_setting_defaults_and_round_trips(client, member_client):
     body = client.get("/api/settings").json()
-    assert body["new_channel_subscribe"] == "always"
+    assert body["new_channel_subscribe"] == "ask"
     assert body["new_channel_subscribe_members"] is True
     resp = client.patch(
         "/api/settings",
-        json={"new_channel_subscribe": "ask", "new_channel_subscribe_members": False},
+        json={"new_channel_subscribe": "never", "new_channel_subscribe_members": False},
     )
     assert resp.status_code == 200
     # Members read it (the download card depends on it) but may not change it.
     body = member_client.get("/api/settings").json()
-    assert body["new_channel_subscribe"] == "ask"
+    assert body["new_channel_subscribe"] == "never"
     assert body["new_channel_subscribe_members"] is False
     assert (
         member_client.patch(
@@ -81,9 +81,46 @@ def test_setting_defaults_and_round_trips(client, member_client):
 # --- what a finished download does ---------------------------------------------
 
 
+def test_a_download_subscribes_nobody_by_itself(
+    client, session, admin_user, add_video, init_db
+):
+    job_id = _finished_download(session, admin_user.id, add_video)
+    assert _followed(init_db["engine"], admin_user.id) == []
+    assert _prompt(client, job_id) == {"channel_url": NORMAL, "channel_name": "Dl Chan"}
+    # Nor does a restart, for somebody with a library and no subscriptions.
+    assert follows.seed_administrators() == 0
+    assert _followed(init_db["engine"], admin_user.id) == []
+
+
+def test_a_channel_is_offered_once_however_many_of_its_videos_finish(
+    client, session, admin_user, add_video
+):
+    jobs = [_finished_download(session, admin_user.id, add_video) for _ in range(3)]
+    offered = [job_id for job_id in jobs if _prompt(client, job_id)]
+    assert offered == [jobs[-1]]  # the newest: it is at the top of the page
+
+
+def test_a_channel_that_cannot_be_subscribed_to_is_never_offered(
+    client, session, admin_user, add_video
+):
+    video = add_video(channel="Someone", channel_url="https://x.com/someone")
+    job = DownloadJob(
+        url="https://x.com/someone/status/1",
+        status=JobStatus.completed,
+        video_id=video.id,
+    )
+    session.add(job)
+    session.commit()
+    session.refresh(job)
+    follows.record_requester(session, job.id, admin_user.id)
+    session.commit()
+    assert _prompt(client, job.id) is None
+
+
 def test_always_subscribes_without_a_prompt(
     client, session, admin_user, add_video, init_db
 ):
+    _setting("always")
     job_id = _finished_download(session, admin_user.id, add_video)
     [row] = _followed(init_db["engine"], admin_user.id)
     assert row.followed and row.channel_url == NORMAL
@@ -280,13 +317,24 @@ def test_member_left_out_may_not_index(
     assert channel_size["seen"] == []
 
 
-def test_never_also_skips_the_administrators_library_seed(
+def test_only_always_seeds_the_administrator_from_the_library(
     session, admin_user, add_video
 ):
     add_video(channel="One", channel_url="https://www.youtube.com/@one")
-    _setting("never")
-    assert follows.seed_administrators() == 0
-    assert follows.list_follows(session, admin_user.id) == []
+    for mode in ("never", "ask"):
+        _setting(mode)
+        assert follows.seed_administrators() == 0
+        assert follows.list_follows(session, admin_user.id) == []
+    _setting("always")
+    assert follows.seed_administrators() == 1
+
+
+def test_the_list_says_which_channels_were_declined(client, session, admin_user):
+    follows.follow(session, admin_user.id, NORMAL, "Dl Chan")
+    assert client.get("/api/follows").json()["declined"] == []
+    client.delete("/api/follows", params={"channel_url": CHANNEL})
+    body = client.get("/api/follows").json()
+    assert (body["items"], body["declined"]) == ([], [NORMAL])
 
 
 # --- a download that subscribes also turns Ask on ------------------------------
@@ -295,6 +343,7 @@ def test_never_also_skips_the_administrators_library_seed(
 def test_auto_subscribe_indexes_the_channel(
     session, admin_user, add_video, channel_size, init_db
 ):
+    _setting("always")
     channel_size["count"] = 2400
     _finished_download(session, admin_user.id, add_video)
     [kb] = _kb(init_db["engine"])
@@ -314,6 +363,7 @@ def test_no_auto_subscribe_no_index(
 def test_included_member_auto_subscribe_indexes_too(
     session, member_user, add_video, channel_size, init_db
 ):
+    _setting("always")
     _finished_download(session, member_user.id, add_video)
     assert len(_kb(init_db["engine"])) == 1
 
@@ -321,6 +371,8 @@ def test_included_member_auto_subscribe_indexes_too(
 def test_a_failed_lookup_keeps_the_subscription(
     session, admin_user, add_video, monkeypatch, init_db
 ):
+    _setting("always")
+
     def broken(url: str) -> listing.Preview:
         raise RuntimeError("YouTube is down")
 

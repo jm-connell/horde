@@ -7604,6 +7604,14 @@
       "FollowListResponse": {
         "description": "Every channel the signed-in user follows (one page; ``next_cursor`` is null).",
         "properties": {
+          "declined": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Declined",
+            "type": "array"
+          },
           "items": {
             "default": [],
             "items": {

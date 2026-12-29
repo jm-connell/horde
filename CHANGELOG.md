@@ -9,6 +9,11 @@ All notable changes to Horde are documented here. The format follows
 
 ### Changed
 
+- **Downloading a video no longer subscribes you to its channel.** Horde offers it
+  instead, on the download's card and as a small line in the **Download** menu,
+  once per channel and never for sites without channels to subscribe to. A server
+  that already has its settings saved keeps what it does now; an administrator can
+  change it under Settings → Library → Subscriptions.
 - **Horde asks YouTube who is live only while somebody wants to know.** Before, it
   asked about every subscribed channel every five minutes, day and night. Now it
   does while Horde is open somewhere, or when you turned on the **Subscribed

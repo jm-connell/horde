@@ -8044,6 +8044,11 @@ export interface components {
          */
         FollowListResponse: {
             /**
+             * Declined
+             * @default []
+             */
+            declined: string[];
+            /**
              * Items
              * @default []
              */

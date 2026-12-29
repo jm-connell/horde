@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { button } from "../buttons";
 import Collapse from "../Collapse";
 import { DownloadStateIcon } from "../downloadIcons";
@@ -26,11 +26,14 @@ const CARD_FILL = "bg-linear-to-r from-ink-800/50 to-ink-800/50";
 export default function DownloadMenu({
   places,
   onShow,
+  children,
 }: {
   /** At least one. */
   places: DownloadPlace[];
   /** The place on show while the panel is open (null: closed). */
   onShow?: (place: PlaceId | null) => void;
+  /** Under the panel's buttons. */
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<PlaceId | null>(null);
@@ -206,6 +209,7 @@ export default function DownloadMenu({
             {place.action.label}
           </button>
         </div>
+        {children}
       </DropSheet>
     </div>
   );

@@ -4,6 +4,7 @@ import AddToPlaylist from "../../components/AddToPlaylist";
 import { button } from "../../components/buttons";
 import DownloadMenu from "../../components/download/DownloadMenu";
 import type { PlaceId } from "../../components/download/places";
+import SubscribeLine from "../../components/download/SubscribeLine";
 import { ArrowIcon } from "../../components/icons";
 import VideoActionsMenu from "../../components/VideoActionsMenu";
 import VideoEditForm from "../../components/VideoEditForm";
@@ -64,7 +65,14 @@ export function LibraryButtons({
   return (
     <Row back="/" backLabel="Back to library">
       {video.id > 0 && <AddToPlaylist videoId={video.id} />}
-      {useful && <DownloadMenu places={places} onShow={setShown} />}
+      {useful && (
+        <DownloadMenu places={places} onShow={setShown}>
+          <SubscribeLine
+            channelUrl={video.channel_url}
+            channel={video.channel}
+          />
+        </DownloadMenu>
+      )}
       {video.id > 0 && (
         <VideoActionsMenu
           video={video}
@@ -109,7 +117,14 @@ export function StreamButtons({
       backLabel="Back"
     >
       {!live && <AddToPlaylist streamUrl={source.url} />}
-      {!live && places.length > 0 && <DownloadMenu places={places} />}
+      {!live && places.length > 0 && (
+        <DownloadMenu places={places}>
+          <SubscribeLine
+            channelUrl={source.meta.channel_url}
+            channel={source.meta.channel}
+          />
+        </DownloadMenu>
+      )}
       <StreamMenu url={source.url} meta={source.meta} onSaveClip={onSaveClip} />
     </Row>
   );

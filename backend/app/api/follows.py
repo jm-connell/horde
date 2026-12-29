@@ -84,7 +84,8 @@ def list_follows(
     user: AuthUser = Depends(current_user),
 ):
     return FollowListResponse(
-        items=[_read(f) for f in follows.list_follows(session, user.id)]
+        items=[_read(f) for f in follows.list_follows(session, user.id)],
+        declined=follows.declined_urls(session, user.id),
     )
 
 
