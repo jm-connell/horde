@@ -8,17 +8,23 @@ from typing import Any
 
 import pytest
 
+from app.context import current
 from app.models import (
     ChannelAutodownload,
     ChannelCatalog,
     ChannelCatalogStatus,
     ChannelCatalogVideo,
+    utcnow,
 )
 from app.services import channel_autodownload as ad
 from app.services.channel_catalog import index as idx
+from app.services.channel_catalog import runtime
+from app.services.channel_catalog.pause import CatalogPause
+from app.services.extract_failure import youtube_resume_at
 
 # Bound before the fixtures stub it.
 _REAL_AFTER_CATALOG_UPDATE = ad.after_catalog_update
+_REAL_DESCRIPTION_PASS = idx._run_description_pass
 
 URL = "https://www.youtube.com/@alpha"
 
@@ -417,3 +423,116 @@ def test_a_listing_cut_short_by_a_restart_is_queued_again(client, session):
     stuck = _status(client)
     assert stuck is not None and stuck["status"] == "queued"
     assert recover_catalog_jobs() == 0
+
+
+# --- backing off when YouTube refuses (bot check, rate limit) --------------------
+
+BOT = "ERROR: [youtube] v: Sign in to confirm you're not a bot"
+
+
+@pytest.fixture
+def refusing(channel, monkeypatch):
+    """The real description pass over a channel whose videos YouTube may refuse."""
+    monkeypatch.setattr(idx, "_run_description_pass", _REAL_DESCRIPTION_PASS)
+    state: dict[str, Any] = {"asked": [], "refuse": lambda _url: True}
+
+    def fake_extract(url: str, _opts: dict, **_kwargs: Any) -> dict[str, Any]:
+        state["asked"].append(url)
+        if state["refuse"](url):
+            raise RuntimeError(BOT)
+        return {"description": "words"}
+
+    monkeypatch.setattr(idx, "extract_info_gated", fake_extract)
+    channel["uploads"] = _entries(5)
+    return state
+
+
+def test_a_bot_check_ends_the_description_pass_and_pauses_it(
+    session, refusing, init_db
+):
+    catalog = _catalog(session)
+    idx.index_catalog(catalog.id)
+
+    session.refresh(catalog)
+    assert len(refusing["asked"]) == 1
+    assert (catalog.status, catalog.indexed_count) == (ChannelCatalogStatus.ready, 5)
+    ctx = init_db["ctx"]
+    assert 1700 < ctx.catalog_pause.seconds_paused() <= 1800
+    assert youtube_resume_at(ctx) is not None
+
+    # A channel followed meanwhile is listed, without asking about its videos.
+    other = ChannelCatalog(
+        channel_url="https://www.youtube.com/@beta",
+        status=ChannelCatalogStatus.queued,
+    )
+    session.add(other)
+    session.commit()
+    idx.index_catalog(other.id)
+    session.refresh(other)
+    assert (other.status, other.indexed_count) == (ChannelCatalogStatus.ready, 5)
+    assert len(refusing["asked"]) == 1
+
+
+def test_details_cut_short_are_fetched_once_the_pause_is_over(
+    session, refusing, init_db
+):
+    first = _entries(1)[0]["url"]
+    refusing["refuse"] = lambda url: url == first
+    catalog = _catalog(session)
+    idx.index_catalog(catalog.id)
+    refresh = ChannelCatalog(
+        channel_url="https://www.youtube.com/@beta",
+        status=ChannelCatalogStatus.queued,
+        finished_at=utcnow(),
+        indexed_count=3,
+    )
+    session.add(refresh)
+    session.commit()
+
+    # A refresh is put aside, listed as before, so its feed keeps working.
+    assert runtime.next_job(session) is None
+    session.refresh(refresh)
+    assert refresh.status == ChannelCatalogStatus.ready
+
+    init_db["ctx"].catalog_pause.end()
+    picked = {runtime.next_job(session)}
+    session.refresh(refresh)
+    session.refresh(catalog)
+    assert picked <= {catalog.id, refresh.id}
+    assert catalog.status == refresh.status == ChannelCatalogStatus.queued
+
+    # The refused video is not asked again: it must not hold up the others.
+    idx.index_catalog(catalog.id)
+    assert refusing["asked"].count(first) == 1
+    assert len(refusing["asked"]) == 5
+    assert init_db["ctx"].catalog_pause.seconds_paused() == 0
+
+
+def test_a_refused_listing_pauses_too_and_is_tried_again(session, channel, monkeypatch):
+    def refused(_url: str):
+        raise RuntimeError(BOT)
+
+    monkeypatch.setattr(idx, "_flat_pages", refused)
+    catalog = _catalog(session)
+    idx.index_catalog(catalog.id)
+    session.refresh(catalog)
+    pause = current().catalog_pause
+    assert catalog.status == ChannelCatalogStatus.error
+    assert pause.seconds_paused() > 0
+
+    pause.end()
+    assert runtime.next_job(session) == catalog.id
+
+
+def test_the_pause_doubles_until_a_request_works():
+    pause = CatalogPause()
+    lengths = []
+    for _ in range(7):
+        assert pause.push_back()
+        assert not pause.push_back()  # still the same pause
+        lengths.append(round(pause.seconds_paused() / 60))
+        pause.end()
+    assert lengths == [30, 60, 120, 240, 480, 720, 720]
+    pause.succeeded()
+    pause.push_back()
+    assert round(pause.seconds_paused() / 60) == 30

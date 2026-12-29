@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from .services.ai.state import AiRuntimeState
     from .services.auth.runtime import AuthRuntime
     from .services.backup.state import BackupState
+    from .services.channel_catalog.pause import CatalogPause
     from .services.chat_replay.live_runtime import LiveChatRuntime
     from .services.chat_replay.runtime import ChatReplayRuntime
     from .services.comments.runtime import CommentsRuntime
@@ -153,6 +154,8 @@ class AppContext:
     knowledge: KnowledgeRuntime = field(default_factory=lambda: _new_knowledge())
     #: Saved comments: the fetcher's wake event and pause, live fetches in memory.
     comments: CommentsRuntime = field(default_factory=lambda: _new_comments())
+    #: Channel video lists: the pause after YouTube refused, and what waits for it.
+    catalog_pause: CatalogPause = field(default_factory=lambda: _new_catalog_pause())
     #: Chat replay: open chats, fetched chunks and the rate-limit pause, in memory.
     chat_replay: ChatReplayRuntime = field(default_factory=lambda: _new_chat_replay())
     #: Live chat: one poller and buffer per broadcast that is live now.
@@ -262,6 +265,12 @@ def _new_comments() -> CommentsRuntime:
     from .services.comments.runtime import CommentsRuntime
 
     return CommentsRuntime()
+
+
+def _new_catalog_pause() -> CatalogPause:
+    from .services.channel_catalog.pause import CatalogPause
+
+    return CatalogPause()
 
 
 def _new_chat_replay() -> ChatReplayRuntime:
