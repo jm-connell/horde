@@ -109,7 +109,8 @@ const at = (page: Page) => {
   return pathname + search;
 };
 
-/** Every picture on the page has loaded, if it was asked for. */
+/** Pictures of Horde's that did not load. Some of the seeded videos have none:
+ *  the page drops those a moment later. */
 const brokenPictures = (page: Page) =>
   page.evaluate(() =>
     [...document.images]
@@ -164,7 +165,7 @@ for (const strip of [false, true]) {
             page.getByRole("heading", { name: heading, level: 1 }).first()
           ).toBeVisible();
           await expect.poll(() => new URL(page.url()).pathname).toBe(where);
-          expect(await brokenPictures(page)).toEqual([]);
+          await expect.poll(() => brokenPictures(page)).toEqual([]);
         }
 
         await videoCard(page, "Cedar Notes").first().click();
@@ -193,7 +194,14 @@ for (const strip of [false, true]) {
         signedIn: page,
         front,
       }) => {
-        await videoCard(page, "Aurora Drift").first().click();
+        // A press on a card already asks for the video, before the click.
+        const card = videoCard(page, "Aurora Drift").first();
+        const box = (await card.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + 60);
+        const asked = page.waitForRequest(/\/horde\/api\/videos\/\d+$/);
+        await page.mouse.down();
+        await asked;
+        await page.mouse.up();
         const video = page.locator("video").first();
         await expect
           .poll(() =>
@@ -268,14 +276,14 @@ test("uploads and server-made pictures come back from the base path", async ({
   await expect(
     page.getByText("Moved “Harbor Lights” to the trash")
   ).toBeVisible();
-  // The page of the video that is gone asked for it once more.
-  front.refused.length = 0;
   await page.goto(`${front.origin}${BASE}/settings?tab=library&find=trash`);
+  // The page of the video that is gone asked for it once more, while it left.
+  front.refused.length = 0;
   await page.getByRole("button", { name: "Show videos in the trash" }).click();
   await expect(
     page.getByRole("list", { name: "Videos in the trash" })
   ).toContainText("Harbor Lights");
-  expect(await brokenPictures(page)).toEqual([]);
+  await expect.poll(() => brokenPictures(page)).toEqual([]);
   expect(unexpected(front)).toEqual([]);
 });
 
@@ -375,6 +383,32 @@ test("Horde's own port still works: it leads to the base path", async ({
   await page.goto(server);
   await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
   expect(at(page)).toBe("/horde/");
+});
+
+test("a path that Horde was not told about says so on the page", async ({
+  page,
+  front,
+}) => {
+  const hint = () =>
+    page.evaluate(() => {
+      const { visibility, content } = getComputedStyle(
+        document.getElementById("root")!,
+        "::after"
+      );
+      return visibility === "visible" ? content : null;
+    });
+  // Horde at the root of its port, and the proxy serves it at a path.
+  front.route({ target: `http://127.0.0.1:${appPort}`, base: "/video" });
+  await page.goto(`${front.origin}/video/`);
+  expect(await hint()).toBeNull();
+  await expect.poll(hint).toContain("set HORDE_BASE_PATH to /video");
+  // Set to one path, served at another that the proxy takes off.
+  front.route({ target: server, base: "/video", strip: true });
+  await page.goto(`${front.origin}/video/`);
+  await expect.poll(hint).toContain(`it is set to ${BASE} `);
+  // Its scripts were looked for where they are not.
+  expect(front.strays.length).toBeGreaterThan(0);
+  front.strays.length = 0;
 });
 
 /**

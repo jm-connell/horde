@@ -71,11 +71,21 @@ def under_horde(monkeypatch):
     ],
 )
 def test_the_setting(monkeypatch, caplog, raw, base):
+    from app import base_path
+
     monkeypatch.setenv("HORDE_BASE_PATH", raw)
     assert config._base_path() == base
-    ignored = bool(raw.strip().strip("/")) and not base
-    warned = any("HORDE_BASE_PATH" in r.getMessage() for r in caplog.records)
-    assert warned == ignored
+    # The log of a start says which path is in use, or why there is none.
+    monkeypatch.setattr(config, "BASE_PATH", base)
+    caplog.set_level("INFO", "app.base_path")
+    base_path.report()
+    levels = [r.levelname for r in caplog.records]
+    if base:
+        assert levels == ["INFO"] and f"at the path {base} " in caplog.text
+    elif raw.strip().strip("/"):
+        assert levels == ["WARNING"] and "Ignoring HORDE_BASE_PATH" in caplog.text
+    else:
+        assert levels == []
 
 
 def test_every_page_of_the_app_is_reserved():
@@ -96,8 +106,8 @@ def test_every_page_of_the_app_is_reserved():
 def test_without_it_nothing_changes(client):
     assert client.get("/").text == INDEX
     assert client.get("/manifest.json").json() == MANIFEST
-    assert client.get("/horde/api/ping").status_code == 200  # the page, for any path
-    assert client.get("/horde/api/ping").text == INDEX
+    for page in ("/watch/5", "/settings?tab=system", "/Login", "/index.html"):
+        assert client.get(page).text == INDEX
     moved = client.get("/wiki/guides", follow_redirects=False)
     assert moved.headers["location"] == "http://testserver/wiki/guides/"
     assert client.get("/sw.js").text == 'const SET_BASE = "__HORDE_BASE_PATH__";'
@@ -242,3 +252,39 @@ def test_the_cookie_of_the_longest_path_counts(anon_client, client):
     ]:
         state = anon_client.get("/api/auth/state", headers={"Cookie": cookies})
         assert state.json()["authenticated"] is known, cookies
+
+
+@pytest.mark.usefixtures("frontend")
+def test_a_path_nobody_told_horde_about_is_explained(client):
+    """A proxy that serves Horde at a path it does not know leaves the page
+    without its scripts: it was white, and neither it nor the log said why."""
+    page = client.get("/video/")
+    assert page.headers["cache-control"] == "no-cache"
+    assert "set HORDE_BASE_PATH to /video and restart" in page.text
+    # Only the hint is new, and it shows only while the app has not started.
+    hint = page.text[page.text.index("  <style>") : page.text.index("</head>")]
+    assert page.text.replace(hint, "") == INDEX
+    assert "#root:empty::after" in hint
+    # Whatever is in the address stays text.
+    odd = client.get("/%22%7D%3C%2Fstyle%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E/x").text
+    assert odd.count("</style>") == 1 and "<script>" not in odd
+
+
+@pytest.mark.usefixtures("frontend", "under_horde")
+def test_a_proxy_with_another_path_is_explained(client):
+    # /horde2 at the proxy: Horde sees that, or nothing when it is taken off.
+    for path in ("/horde2/", "/"):
+        assert "it is set to /horde " in client.get(path).text
+
+
+def test_a_signed_in_browser_gets_its_cookies_for_the_base_path(
+    client, anon_client, monkeypatch
+):
+    """One that used Horde before it moved has them for the whole address."""
+    assert "set-cookie" not in client.get("/api/auth/state").headers
+    monkeypatch.setattr(config, "BASE_PATH", "/horde")
+    assert _cookies(client.get("/horde/api/auth/state")) == {
+        ("horde_session", "/horde"): True,
+        ("horde_session", "/"): False,
+    }
+    assert "set-cookie" not in anon_client.get("/horde/api/auth/state").headers

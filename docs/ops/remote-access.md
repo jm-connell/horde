@@ -61,7 +61,9 @@ If Caddy runs in Docker on the same Compose network, `reverse_proxy horde:8080` 
 
 A proxy can tell apps apart by name (`horde.example.com`, `photos.example.com`) or by path (`example.com/horde`, `example.com/photos`). **A name of its own is the better choice for Horde**: it needs nothing here, and keeps Horde apart from the other apps in the browser ([what sharing means](#base-path-limits)). When you have one name only, give Horde a path:
 
-1. Set `HORDE_BASE_PATH` to the path in `.env` (or in the stack's environment in Portainer), without a slash at the end, and recreate the container:
+**Does this name open Horde now, without a path?** Then read [Moving](#base-path-move) first: browsers that know it there need one more rule in the proxy, or they are locked out of everything at the name.
+
+1. Set `HORDE_BASE_PATH` to the path in `.env` (or in the stack's environment in Portainer), and recreate the container. The log then says `Serving Horde at the path /horde`, or why it ignored the setting:
 
     ```bash
     HORDE_BASE_PATH=/horde
@@ -106,15 +108,17 @@ A proxy can tell apps apart by name (`horde.example.com`, `photos.example.com`) 
           - traefik.http.services.horde.loadbalancer.server.port=8080
         ```
 
-3. Open `https://example.com/horde/`. For a public name, also follow the [checklist](internet-exposure.md): `HORDE_TRUST_PROXY` and `HORDE_ALLOWED_HOSTS` are the same, and the proxy rules there that name a path (the sign-in [rate limit](internet-exposure.md#rate-limit)) need the path in front, `/horde/api/auth/login`.
+3. Open `https://example.com/horde/`. As behind any proxy, set `HORDE_TRUST_PROXY=1` when the proxy is the only way in, `HORDE_ALLOWED_HOSTS` when the name is not a local one, and `HORDE_PUBLIC_URL` for links in notifications (with or without the path). For a public name follow the [checklist](internet-exposure.md) too; its sign-in [rate limit](internet-exposure.md#rate-limit) has to name the path.
+
+**A white page, or a line saying that Horde is still loading?** The path in `HORDE_BASE_PATH` and the one in the proxy are not the same (capitals count), or only one of the two is set.
 
 A proxy that takes the path off on the way (`proxy_pass http://127.0.0.1:8686/;` with a slash, Caddy's `handle_path`, Traefik's `StripPrefix`) works as well: Horde answers with and without it. Its own port goes on working too, and leads to the same path: `http://192.168.1.10:8686` opens `http://192.168.1.10:8686/horde/`. Health checks and monitoring can keep using `/api/ping` and `/api/metrics` there. A script that signs in with a user name has to use the path (`/horde/api/…`) throughout, since the session cookie applies there only.
 
 ### Moving a Horde that people use already {#base-path-move}
 
-On its **own port** nothing needs doing: browsers and phones that open the old address are led to the new one.
+On its **own port** nothing needs doing: browsers and phones that open the old address are led to the new one, at the latest the second time.
 
-When Horde had the **whole name before** (`https://example.com/`) and now gets a path of it, browsers that used it keep a helper (the service worker behind offline videos) that goes on answering for the whole name, with the old Horde, for the other apps too. It removes itself as soon as it can look for its update, so send that one file to Horde for a few weeks:
+When Horde had the **whole name before** (`https://example.com/`) and now gets a path of it, browsers that used it keep a helper (the service worker behind offline videos) that goes on answering for the whole name. Everything there, the other apps too, then says **"Can't reach Horde"**. The helper removes itself once it gets its update from Horde, so send that one file there for a few weeks:
 
 === "nginx"
 
@@ -130,13 +134,17 @@ When Horde had the **whole name before** (`https://example.com/`) and now gets a
     }
     ```
 
-If another app at the root needs `/sw.js` itself, people have to clear the site's data for that name in their browser once.
+The first visit may still say "Can't reach Horde" for a few seconds before it goes on by itself. Without the rule it stays; then clear the site's data for that name in the browser, which also removes videos saved offline there. If another app at the root has a `/sw.js` of its own, that one takes the old helper's place instead, once the browser has been closed and opened again.
+
+What else changes for people at the same name: they stay signed in, and their offline videos are listed at the new path. Bookmarks, the app on the home screen, the "send links" bookmark or iPhone Shortcut and invite links that were sent already have the old address: make them again. If the name was served over HTTPS, browsers go on insisting on HTTPS for it, on every port, for up to a year: Horde told them to when it had the name to itself.
+
+**Taking the path away again** needs nothing in browsers. Old `/horde/…` bookmarks open a page that says so, with a link to the library.
 
 ### What to know {#base-path-limits}
 
-- **Apps on one name are not separated in the browser.** For the browser they are one site, so a script in another app under `example.com` can use Horde as you while you are signed in, and reads what Horde keeps in the browser. Only share the name with apps you trust as much as Horde. The session cookie is limited to the path, so the other apps' servers do not receive it.
+- **Apps on one name are not separated in the browser.** For the browser they are one site, so a script in another app under `example.com` can use Horde as you while you are signed in, and reads what Horde keeps in the browser. Only share the name with apps you trust as much as Horde. The session cookie is limited to the path, so the other apps' servers do not receive it (a browser that was signed in before a move has its cookie changed when it opens Horde there).
 - **One Horde per name.** Two of them (`/horde` and `/horde2`) would mix up their settings and offline videos in the browser.
-- **A new address starts afresh in the browser.** After moving to the path: sign in again, install the app on your phone again, make the bookmark for sending links again, and save offline videos again (the old ones stay under the old address until you remove them there).
+- **Another name or port starts afresh in the browser**: sign in there, install the app on your phone and save offline videos again. The old ones stay under the old address until you remove them there. (The same name with a path: [see above](#base-path-move).)
 - **Custom CSS** that uses one of Horde's own files needs the path in it: `url(/horde/api/backgrounds/…)`.
 - **HTTPS only for the name is up to the proxy.** Horde sends no `Strict-Transport-Security` under a path, since that would also apply to other apps at the same name, on every port.
 - The path is read when Horde starts, and is the same for everybody.

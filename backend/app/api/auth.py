@@ -118,6 +118,32 @@ def _drop_root_cookie(response: Response, name: str) -> None:
         response.delete_cookie(name, path="/")
 
 
+def _narrow_cookies(request: Request, response: Response) -> None:
+    """Give a browser that is signed in its cookies again, for the base path only.
+
+    From before Horde moved there they hold for the whole address, so the other
+    apps at it receive them. The request does not say which kind it carries.
+    """
+    runtime = _runtime(request)
+    for name, max_age in (
+        (accounts.SESSION_COOKIE, int(accounts.SESSION_TTL / timedelta(seconds=1))),
+        (device_cookie.COOKIE, device_cookie.MAX_AGE_SEC),
+    ):
+        value = base_path.first_cookie(request, name)
+        if value is None:
+            continue
+        response.set_cookie(
+            name,
+            value,
+            max_age=max_age,
+            httponly=True,
+            samesite="lax",
+            secure=runtime.is_https(request),
+            path=base_path.cookie_path(),
+        )
+        _drop_root_cookie(response, name)
+
+
 def _end_session_cookie(response: Response) -> None:
     response.delete_cookie(accounts.SESSION_COOKIE, path=base_path.cookie_path())
     _drop_root_cookie(response, accounts.SESSION_COOKIE)
@@ -164,9 +190,13 @@ def _open_session(
 
 
 @router.get("/state", response_model=AuthState)
-def auth_state(request: Request, session: Session = Depends(get_session)):
+def auth_state(
+    request: Request, response: Response, session: Session = Depends(get_session)
+):
     """What the SPA needs to decide between setup, sign-in and the app."""
     user: AuthUser | None = getattr(request.state, "user", None)
+    if config.BASE_PATH and user:
+        _narrow_cookies(request, response)
     return AuthState(
         users_exist=accounts.count_users(session) > 0,
         authenticated=user is not None,

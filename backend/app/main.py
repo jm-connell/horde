@@ -365,6 +365,7 @@ async def lifespan(app: FastAPI):
                 if app.state.auth.config.trusted_user_header
                 else "",
             )
+        base_path.report()
         host_warning = host_policy_warning(app.state.host_policy, app.state.auth.config)
         if host_warning:
             logger.warning(host_warning)
@@ -826,7 +827,13 @@ def mount_frontend(target: FastAPI, frontend_dir: Path, wiki_dir: Path) -> None:
             # Unknown API routes / missing worker must not look like a page:
             # the service worker would cache index.html as JSON or a script.
             return error_response(404, "Not Found", "not_found")
-        return _spa_file_response(frontend_dir / "index.html")
+        page = frontend_dir / "index.html"
+        if not config.BASE_PATH:
+            html = page.read_text(encoding="utf-8")
+            strange = base_path.strange_page(html, full_path)
+            if strange != html:
+                return HTMLResponse(strange, headers={"Cache-Control": "no-cache"})
+        return _spa_file_response(page)
 
 
 if FRONTEND_DIR.exists():

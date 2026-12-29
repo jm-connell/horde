@@ -16,6 +16,9 @@ A reverse proxy can give each app a path of one name (`example.com/horde`). Hord
 - **The first part of the path cannot be one of Horde's own** (`/api`, `/watch`, …), so a path with the prefix is never taken for one without it.
 - **No HSTS under a path.** It would apply to the whole name and all its ports, which are not Horde's to decide about.
 
+- **A mismatch explains itself.** When the proxy and Horde do not agree on the path, the page's scripts are not found and nothing of the app can say so. The page carries a line in its styles that shows while `#root` has stayed empty for eight seconds. At the root it is there only for addresses that are none of the app's.
+- **Cookies from before a move** hold for the whole address. `GET /api/auth/state`, which every page load asks for, sets them again for the path and ends the old ones.
+
 ## Consequences
 
 - With the setting empty nothing changes: the built page is the same, and `withBase` returns what it was given.

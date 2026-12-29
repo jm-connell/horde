@@ -159,13 +159,7 @@ def _base_path() -> str:
         )
         or raw.split("/")[0].lower() in RESERVED_BASE_PATHS
     ):
-        logger.warning(
-            "Ignoring HORDE_BASE_PATH %r: it must be a path such as /horde, of "
-            "letters, digits, dots, dashes and underscores, and not begin with a "
-            "path Horde uses itself (such as /api or /watch)",
-            raw,
-        )
-        return ""
+        return ""  # base_path.report() says so once logging is set up
     return f"/{raw}"
 
 

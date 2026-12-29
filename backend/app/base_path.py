@@ -16,6 +16,8 @@ signed in sends its cookie under the prefix only.)
 from __future__ import annotations
 
 import json
+import logging
+import os
 import re
 from typing import Any
 from urllib.parse import urlsplit
@@ -26,10 +28,26 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import config
 
+logger = logging.getLogger(__name__)
+
 #: The page's paths of its own files. Links to other sites have a scheme.
 _OWN_FILE = re.compile(r'\b(href|src)="/(?!/)')
 #: FastAPI's pages, which find the schema through ``root_path``.
 _DOCS = frozenset({"/docs", "/redoc", "/openapi.json"})
+
+
+def report() -> None:
+    """Say in the log which path is in use, or that the setting was no path."""
+    given = os.environ.get("HORDE_BASE_PATH", "").strip()
+    if config.BASE_PATH:
+        logger.info("Serving Horde at the path %s (HORDE_BASE_PATH)", config.BASE_PATH)
+    elif given.strip("/"):
+        logger.warning(
+            "Ignoring HORDE_BASE_PATH %r: it must be a path such as /horde, of "
+            "letters, digits, dots, dashes and underscores, and not begin with a "
+            "path Horde uses itself (such as /api or /watch)",
+            given,
+        )
 
 
 def public_path(path: str) -> str:
@@ -42,12 +60,47 @@ def cookie_path() -> str:
     return config.BASE_PATH or "/"
 
 
+def _unless_started(html: str, text: str) -> str:
+    """The page with a hint that shows only while the app has not: where the
+    proxy and Horde do not agree on the path, its scripts are not found, and
+    without this the page stays white."""
+    css = "".join(c if c.isalnum() or c in " .,:/_-()" else " " for c in text)
+    return html.replace(
+        "</head>",
+        "  <style>@keyframes horde-hint{to{visibility:visible}}"
+        f'#root:empty::after{{content:"{css}";display:block;max-width:32rem;'
+        "margin:4rem auto;padding:0 1rem;font:16px/1.5 system-ui,sans-serif;"
+        "color:#d1d5db;visibility:hidden;animation:horde-hint 0s 8s forwards}"
+        "body{background:#08090c}</style>\n  </head>",
+        1,
+    )
+
+
 def page(html: str) -> str:
     """``index.html`` for the base path, which it also names for the frontend."""
     base = config.BASE_PATH
     html = _OWN_FILE.sub(rf'\1="{base}/', html)
-    return html.replace(
+    html = html.replace(
         "<head>", f'<head>\n    <meta name="horde-base-path" content="{base}" />', 1
+    )
+    return _unless_started(
+        html,
+        f"Horde is still loading. If nothing else shows up: it is set to {base} "
+        "(HORDE_BASE_PATH), and the reverse proxy has to serve it at that same path.",
+    )
+
+
+def strange_page(html: str, path: str) -> str:
+    """``index.html`` for an address that is none of the app's, at the root. It may
+    be the path a proxy serves Horde at, with nobody having told Horde."""
+    first = path.strip("/").split("/")[0]
+    if not first or first.lower() in config.RESERVED_BASE_PATHS:
+        return html
+    return _unless_started(
+        html,
+        f"Horde was opened at /{first[:40]} and cannot find its files there. If a "
+        f"reverse proxy serves it at that path, set HORDE_BASE_PATH to /{first[:40]} "
+        "and restart Horde.",
     )
 
 

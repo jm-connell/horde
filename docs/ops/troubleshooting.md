@@ -151,6 +151,12 @@ To avoid the overlay, set Settings → Library → **Playback compatibility** to
 
 **If it still fails:** the source may only offer VP9 (Safari has no VP9-in-MP4). Re-download so the AV1 (or H.264) selector runs, or create a compatible copy. DevTools device mode still uses the desktop decoder and cannot reproduce this.
 
+## A white page, or "Can't reach Horde", behind a proxy { #proxy-path }
+
+- **A white page at `example.com/horde/`** (after a few seconds with a line about `HORDE_BASE_PATH`): Horde and the proxy do not agree on the path. Set `HORDE_BASE_PATH` to exactly the path the proxy serves Horde at, capitals included, and recreate the container. The log says which path is in use at every start. See [Under a path](remote-access.md#base-path).
+- **"Can't reach Horde" for every app at the name, though Horde runs**: this browser knew Horde there without a path. See [Moving a Horde that people use already](remote-access.md#base-path-move).
+- **"Origin does not match this server" when signing in**: the proxy passes a host without its port on. Use `proxy_set_header Host $http_host;` in nginx, not `$host`, in every `location` that leads to Horde.
+
 ## Stale UI after update
 
 After pulling a new image or rebuilding the frontend, browsers may keep old hashed assets incorrectly, or service workers/cache may serve a previous shell.
