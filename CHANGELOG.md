@@ -29,7 +29,6 @@ All notable changes to Horde are documented here. The format follows
   `HORDE_LIVE_POLL_SEC` is set to more than 20 minutes.
 - **A channel opened while the server is offline is no longer shown as empty** for
   the next five minutes. Horde says that it could not load it.
-
 - **Live checks no longer flood your DNS server.** Every check of a subscribed
   channel, every five minutes, went through up to three redirects (in the EU,
   by way of YouTube's consent page), each with its own request and DNS lookup.
@@ -41,9 +40,6 @@ All notable changes to Horde are documented here. The format follows
   tried again every hour by Ask, for good. While YouTube refuses to answer, Horde
   asks once in a while instead of about every channel and video, and picks up where
   it left off when YouTube answers again.
-- **Fewer pointless requests to YouTube.** A channel Ask can't list is tried again
-  after an hour, then less and less often, instead of every hour for good, and
-  automatic downloads slow down while YouTube refuses to answer.
 - **A video keeps playing when you open another page.** Going to Playlists,
   Subscriptions, Download or Import paused it; it now goes on in the mini
   player on every page.
