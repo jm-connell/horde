@@ -76,7 +76,7 @@ export default function LibraryHeader({
 
       <div
         data-header-filters
-        className={`ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2 md:w-auto md:flex-1 md:basis-auto md:flex-nowrap ${
+        className={`ml-auto flex min-w-0 items-center justify-end gap-1.5 sm:gap-2 md:w-auto md:flex-1 md:basis-auto ${
           onRecommended ? "flex-1" : "w-full basis-full"
         }`}
       >

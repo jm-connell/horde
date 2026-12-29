@@ -42,6 +42,9 @@ interface Props<T extends string> {
   /** Shown when `value` is none of the options (a menu that acts, not a choice). */
   placeholder?: string;
   defaultOpen?: boolean;
+  /** As wide as its longest option, so picking another one moves nothing
+   *  beside it. Without it the control follows the current label or its box. */
+  fitOptions?: boolean;
 }
 
 export default function ThemedSelect<T extends string>({
@@ -59,6 +62,7 @@ export default function ThemedSelect<T extends string>({
   searchPlaceholder = "Search…",
   placeholder,
   defaultOpen = false,
+  fitOptions = false,
 }: Props<T>) {
   const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
@@ -299,8 +303,21 @@ export default function ThemedSelect<T extends string>({
               : "gap-2 rounded-lg px-3 py-2 text-sm text-gray-100"
           } ${buttonClassName}`}
         >
-          <span className="min-w-0 truncate">
-            {selected?.label ?? placeholder ?? value}
+          <span className="grid min-w-0 grid-cols-[minmax(0,auto)]">
+            <span className="truncate">
+              {selected?.label ?? placeholder ?? value}
+            </span>
+            {/* Every label sets the width without showing (generated content,
+                so it is not in the control's text either). */}
+            {fitOptions &&
+              options.map((o) => (
+                <span
+                  key={o.value}
+                  aria-hidden
+                  data-label={o.label}
+                  className="invisible h-0 overflow-hidden whitespace-nowrap before:content-[attr(data-label)]"
+                />
+              ))}
           </span>
           {selected?.hint ? (
             <span

@@ -42,13 +42,15 @@ export default function HomeControls({
             value={sort}
             options={[...LIBRARY_SORT_OPTIONS]}
             onChange={onSortChange}
-            className="min-w-0 w-[min(12.5rem,100%)] max-md:flex-1 md:min-w-50 md:shrink-0"
-            buttonClassName="w-full sm:px-3"
+            className="min-w-0"
+            fitOptions
             align="right"
           />
+          {/* On a phone the controls have a row of their own: the sort at its
+              start, Select at its end. */}
           <button
             onClick={onToggleOrder}
-            className="ui-panel ui-interactive shrink-0 rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-2 text-sm text-gray-100 hover:border-accent sm:px-3"
+            className="ui-panel ui-interactive shrink-0 rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-2 text-sm text-gray-100 hover:border-accent max-md:mr-auto sm:px-3"
             title={
               sort === "random" ? "Shuffle again" : "Toggle sort direction"
             }

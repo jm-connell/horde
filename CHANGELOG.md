@@ -66,6 +66,8 @@ All notable changes to Horde are documented here. The format follows
   automatic downloads slow down while YouTube refuses to answer.
 - **Selects are as see-through as the controls beside them.** The library's sort
   select, and every other one, had a more solid fill than the buttons next to it.
+- **The library's sort select fits its text.** It no longer has empty space after
+  "Recently added", and stays the same width whichever sort you pick.
 
 ## [1.6.0] - 2026-12-29
 

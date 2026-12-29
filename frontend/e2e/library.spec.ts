@@ -206,6 +206,45 @@ test("the sort select is as see-through as the buttons beside it", async ({
   }
 });
 
+test("the sort select fits its text and keeps its width for every sort", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const row = page.locator("[data-header-filters]");
+  const sort = page.getByRole("button", { name: "Sort library" });
+  await expect(sort).toContainText("Recently added");
+  const boxes = () =>
+    row.getByRole("button").evaluateAll((all) =>
+      all.map((el) => {
+        const { x, width } = el.getBoundingClientRect();
+        return [Math.round(x), Math.round(width)];
+      })
+    );
+  // The space from the text to the arrow, and from the arrow to the edge.
+  const gaps = () =>
+    sort.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      const words = text.getClientRects()[0];
+      const arrow = el.querySelector("svg")!.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return [arrow.left - words.right, box.right - arrow.right];
+    });
+  const before = await boxes();
+  const [toArrow, toEdge] = await gaps();
+  expect(toArrow).toBeLessThan(16);
+  expect(toEdge).toBeLessThan(16);
+
+  for (const name of ["Title", "File size", "Random", "Recently added"]) {
+    await sort.click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await expect(sort).toContainText(name);
+    expect(await boxes()).toEqual(before);
+    // The arrow stays at the edge, as in any select.
+    expect((await gaps())[1]).toBeCloseTo(toEdge, 0);
+  }
+});
+
 test("continue watching dismisses from the row", async ({ page }) => {
   await page.goto("/");
   const row = page.locator("section").filter({

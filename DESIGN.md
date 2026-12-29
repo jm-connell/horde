@@ -404,7 +404,9 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
 - **Home tabs and Recommended header.** Library / Recommended is a real
   tablist (`role="tab"`, `aria-selected`, arrow keys, as on Settings), 40px
   tall on coarse pointers. Library's Sort and Select sit on the tabs' row in
-  the header's right-hand slot. Recommended's row below it is the category
+  the header's right-hand slot. On phones they take the row under the tabs,
+  Sort at its start and Select at its end. Sort is as wide as its longest
+  option (`ThemedSelect`'s `fitOptions`), so another choice moves nothing. Recommended's row below it is the category
   row: "For you" and the user's categories as chips that scroll sideways
   (with arrow buttons when they overflow), then a 1px `ink-700` rule and
   Algorithm and Refresh at the right end, as text buttons from `md` and 40px
