@@ -254,6 +254,21 @@ describe("BackStack", () => {
     expect(d.open).toBe(true);
   });
 
+  it("does not take over a spent entry for one that waits for its own", async () => {
+    const { dialog, router, stack, visited } = await open();
+    dialog();
+    await settle();
+    await tab.press(-1);
+    const waiting = appear(stack);
+    router.replace("/?q=cedar");
+    await settle();
+    visited.length = 0;
+    await tab.press(1);
+    expect(tab.paths[tab.at]).toBe("/?q=cedar");
+    expect(visited).toEqual([]);
+    expect(waiting.open).toBe(true);
+  });
+
   it("keeps Forward for a panel that is back with its page", async () => {
     const { dialog, router, stack, visited } = await open();
     const shown = dialog();

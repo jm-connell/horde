@@ -144,7 +144,7 @@ export class BackStack {
   /** Back over the entries of layers that are gone. */
   private lower() {
     const { history } = this.real;
-    const wanted = this.layers.length;
+    const wanted = Math.min(this.layers.length, this.raised);
     const current = layersOf(history.state);
     if (this.moving || current <= wanted) return;
     this.moving = setTimeout(() => {
@@ -171,8 +171,9 @@ export class BackStack {
     this.touched = false;
     // One without an entry yet is not what Back was for: it stays, or goes
     // with its page.
-    let gone = this.raised - layersOf(state);
-    this.raised = layersOf(state);
+    const raised = Math.min(this.raised, layersOf(state));
+    let gone = this.raised - raised;
+    this.raised = raised;
     for (; gone > 0 && this.layers.length > 0; gone -= 1) {
       const top = this.layers.pop()!;
       if (top.close() === false) {
