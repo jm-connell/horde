@@ -81,20 +81,6 @@ export function decodeVttEntities(raw: string): string {
   return out;
 }
 
-/**
- * A cue for the browser's own captions. YouTube's automatic ones come as two
- * lines, the upper one empty when nothing scrolled up, with a time for each
- * word. iOS draws a box around the empty line too, and in its fullscreen player
- * leaves the words after the first one grey: it never gets to their times.
- */
-export function plainCueText(text: string): string {
-  return text
-    .replace(/<[\d:.]+>/g, "")
-    .split("\n")
-    .filter((line) => stripTags(line) !== "")
-    .join("\n");
-}
-
 function stripTags(raw: string): string {
   return decodeVttEntities(raw)
     .replace(/<[^>]+>/g, "")
@@ -302,4 +288,45 @@ export function revealedWordCount(line: CaptionLine, t: number): number {
   // Showing an empty boxed line for those few ms reads as a flicker.
   if (n === 0 && line.words.length > 0 && t >= line.startSec) return 1;
   return n;
+}
+
+export interface NativeCue {
+  startSec: number;
+  endSec: number;
+  /** Cue text: the words still to come are in a class of their own. */
+  text: string;
+}
+
+const escapeCue = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * The lines as cues for the browser's own captions (picture in picture, the
+ * iPhone's fullscreen). Its player shows two of YouTube's rolling lines at once
+ * and never moves the highlight, so each word gets a cue of its own: the line
+ * being spoken, with the words to come there but unseen (`.later`), which keeps
+ * the line from moving as they appear.
+ */
+export function nativeCues(lines: CaptionLine[]): NativeCue[] {
+  return lines.flatMap((line, at) => {
+    const { words } = line;
+    const timed = words[words.length - 1].startSec > words[0].startSec;
+    if (!timed) {
+      const { startSec, endSec } = line;
+      return [{ startSec, endSec, text: escapeCue(line.text) }];
+    }
+    const next = lines[at + 1]?.startSec ?? Infinity;
+    const lineEnd = Math.min(line.endSec, next);
+    return words.flatMap((word, i) => {
+      const startSec = i === 0 ? line.startSec : word.startSec;
+      const endSec = Math.min(words[i + 1]?.startSec ?? lineEnd, lineEnd);
+      if (endSec <= startSec) return [];
+      const join = (part: CaptionWord[]) =>
+        escapeCue(part.map((w) => w.text).join(" "));
+      const later = join(words.slice(i + 1));
+      const said = join(words.slice(0, i + 1));
+      const text = later ? `${said}<c.later> ${later}</c>` : said;
+      return [{ startSec, endSec, text }];
+    });
+  });
 }

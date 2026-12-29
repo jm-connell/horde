@@ -693,6 +693,12 @@ video::cue {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 
+/* Words of the line that are still to be spoken (see useNativeCues). */
+video::cue(.later) {
+  color: transparent;
+  text-shadow: none;
+}
+
 /* iOS draws a box of its own behind the whole caption: ours, one per line,
    would be a second one inside it. */
 @supports (-webkit-touch-callout: none) {

@@ -265,7 +265,12 @@ the translated one at their next metadata sync, unless you renamed them.
 - **Turning a phone on its side and back no longer loses the header** on a page
   too short to scroll, such as a downloaded video's.
 - **Captions in the iPhone's own fullscreen player** are centred and larger, on
-  one background that fits them. Automatic captions no longer stay half grey.
+  one background. Automatic captions show the line being spoken, word by word,
+  instead of the last two lines, half of them grey.
+- **A vertical video's mini player stays on the screen.** It could be taller than
+  the window, with its Close button out of reach. In theater mode such a video no
+  longer squeezes the top bar into itself.
+- **The comments' scroll bar** sits at the edge of their box.
 - **Dailymotion links download again.** The site turns away anything but a
   browser, and Horde now ships what yt-dlp needs to pass for one.
 - **A refusal by another site is no longer blamed on YouTube**, nor on the PO
