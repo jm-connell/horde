@@ -521,6 +521,53 @@ test.describe("mini player", () => {
     await expect(page.locator("video")).toHaveCount(0);
   });
 
+  test("a playing video goes on in the mini player on every page", async ({
+    page,
+  }) => {
+    await openPlayer(page);
+    const video = page.locator("video").first();
+    await video.evaluate((v: HTMLVideoElement) => {
+      v.loop = true;
+      v.dataset.pauses = "0";
+      v.addEventListener("pause", () => {
+        v.dataset.pauses = String(Number(v.dataset.pauses) + 1);
+      });
+      return v.play();
+    });
+    // Each page's code loads on its first visit here, as after a page load.
+    for (const label of [
+      "Home",
+      "Playlists",
+      "Subscriptions",
+      "History",
+      "Download",
+      "Import",
+      "Settings",
+    ] as const) {
+      await openNav(page, label);
+      await expect(page).not.toHaveURL(/\/watch\//);
+      const mini = page.locator(".player-mini");
+      await expect(mini).toBeVisible();
+      await expect(
+        page.getByRole("status").filter({ hasText: /^Loading$/ })
+      ).toHaveCount(0);
+      const at = (await videoState(page)).currentTime;
+      await expect
+        .poll(() => videoState(page).then((s) => s.currentTime), {
+          message: `still playing on ${label}`,
+        })
+        .not.toBe(at);
+      await expect(
+        video,
+        `never paused on the way to ${label}`
+      ).toHaveAttribute("data-pauses", "0");
+      await mini.hover();
+      await mini.getByRole("button", { name: "Expand" }).click();
+      await expect(page).toHaveURL(/\/watch\//);
+      await expect(mini).toHaveCount(0);
+    }
+  });
+
   test("closing the mini player mid-drag leaves no window listeners behind", async ({
     page,
   }) => {

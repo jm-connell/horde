@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -362,10 +363,13 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   // Move the persistent player node into the watch dock, body (windowed), or a
   // floating mini-player while browsing. Using appendChild (not portal
   // re-targeting) keeps the <video> element alive so playback never restarts.
+  // A layout effect, as is the dock's registration (Watch.tsx): leaving the
+  // watch page takes the dock out of the document with the player in it, and
+  // the browser pauses a video that is still out when the task ends.
   const prevHostStateRef = useRef<
     "windowed" | "dock" | "mini" | "hidden" | null
   >(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const host = hostRef.current!;
     const nextState: "windowed" | "dock" | "mini" | "hidden" =
       !isMobile && mode === "windowed" && activeSession

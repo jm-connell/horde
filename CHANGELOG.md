@@ -41,6 +41,12 @@ All notable changes to Horde are documented here. The format follows
   tried again every hour by Ask, for good. While YouTube refuses to answer, Horde
   asks once in a while instead of about every channel and video, and picks up where
   it left off when YouTube answers again.
+- **Fewer pointless requests to YouTube.** A channel Ask can't list is tried again
+  after an hour, then less and less often, instead of every hour for good, and
+  automatic downloads slow down while YouTube refuses to answer.
+- **A video keeps playing when you open another page.** Going to Playlists,
+  Subscriptions, Download or Import paused it; it now goes on in the mini
+  player on every page.
 
 ## [1.6.0] - 2026-12-29
 

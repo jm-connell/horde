@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   Link,
@@ -282,9 +289,11 @@ export default function Watch() {
 
   // Registered here, above the early returns: the loading and error views must
   // not unregister the dock, or the player would jump to the mini player.
+  // A layout effect: the player moves in and out with the page itself, not a
+  // moment later (see where PlaybackContext moves it).
   const { registerDock, setAsideOpener } = usePlaybackActions();
   const dockRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!source) return;
     registerDock(dockRef.current);
     return () => registerDock(null);
