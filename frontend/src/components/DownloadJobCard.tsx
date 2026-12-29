@@ -608,7 +608,9 @@ function DownloadJobCard({
               }
               title={
                 completed || failed || cancelled
-                  ? "Remove from list (video stays in library)"
+                  ? completed
+                    ? "Remove from list (video stays in library)"
+                    : "Remove from list"
                   : "Cancel download"
               }
               aria-label={
@@ -796,7 +798,7 @@ function DownloadJobCard({
                     : "Superseded by a newer download"}
                 </span>
               )}
-              {failed && (
+              {(failed || cancelled) && (
                 <button
                   type="button"
                   onClick={onRetry}
@@ -896,9 +898,11 @@ function DownloadJobCard({
         <ConfirmDialog
           title="Remove this card?"
           body={
-            isDeviceJob
-              ? "The temporary file on the server will be deleted."
-              : "The video stays in your library. To delete the file, use Delete."
+            !completed
+              ? "Nothing was saved, so no video is lost."
+              : isDeviceJob
+                ? "The temporary file on the server will be deleted."
+                : "The video stays in your library. To delete the file, use Delete."
           }
           confirmLabel="Remove"
           onCancel={() => setDismissConfirm(false)}

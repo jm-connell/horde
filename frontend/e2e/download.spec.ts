@@ -353,6 +353,12 @@ test("a queued download can be renamed, cancelled and cleared; a failed one retr
       async () => (await jobs()).find((j) => j.url.includes("e2eclip"))?.status
     )
     .toBe("cancelled");
+  // It can be asked for again, and taking its card away loses no video.
+  await expect(renamed.getByRole("button", { name: "Retry" })).toBeVisible();
+  await renamed.getByRole("button", { name: "Remove from list" }).click();
+  const remove = page.getByRole("dialog", { name: "Remove this card?" });
+  await expect(remove).toContainText("Nothing was saved");
+  await remove.getByRole("button", { name: "Cancel" }).click();
 
   // The seeded bot-check failure is put back in the queue and moves up to
   // the active downloads.
