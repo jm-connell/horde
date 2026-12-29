@@ -109,6 +109,8 @@ describe("playerLayout", () => {
       "cursor-grab"
     );
     expect(playerLayout(base).miniStyle).toBeUndefined();
+    // A vertical video stays on the screen, with its buttons.
+    expect(playerLayout(mini).wrapperClass).toContain("max-h-");
   });
 });
 

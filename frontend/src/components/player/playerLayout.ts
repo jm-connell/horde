@@ -24,7 +24,7 @@ export function playerLayout({
   subtitleSize,
 }: LayoutInput) {
   const wrapperClass = isMini
-    ? `player-mini relative w-full overflow-hidden bg-black leading-none${canMoveMini ? " cursor-grab active:cursor-grabbing" : ""}`
+    ? `player-mini relative max-h-[60vh] w-full overflow-hidden bg-black leading-none${canMoveMini ? " cursor-grab active:cursor-grabbing" : ""}`
     : isNativeFullscreen
       ? "relative flex h-full w-full items-center justify-center overflow-hidden bg-black leading-none"
       : mode === "windowed"
@@ -32,7 +32,7 @@ export function playerLayout({
         : "relative w-full overflow-hidden bg-black leading-none";
 
   const innerClass = `${
-    !isMini && (mode === "windowed" || isNativeFullscreen)
+    isMini || mode === "windowed" || isNativeFullscreen
       ? "relative h-full w-full leading-none"
       : "relative w-full leading-none"
   }${isMobile && !isMini ? " player-touch" : ""}`;
