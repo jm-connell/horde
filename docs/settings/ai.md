@@ -121,6 +121,8 @@ Live queue status appears here and on System:
 | `timer` | Periodically embed videos that have no embeddings |
 | `set_time` | Run once per day at `schedule_time` |
 
+Without a provider nothing is queued, and nothing is lost: once an embedding model is set, videos and channel lists that have no embeddings yet are found within a minute (with `timer` and `set_time`, library videos at the next run; with `on_request`, when you run it).
+
 Backend-only bookkeeping: `last_daily_run` (`YYYY-MM-DD` when `set_time` last ran) — not shown as an editable control.
 
 ### Catch-up & process actions

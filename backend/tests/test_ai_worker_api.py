@@ -269,6 +269,7 @@ def test_process_actions_queue_the_matching_jobs(client, serve_ai, add_video, se
 
 
 def test_job_controls_cancel_retry_and_clear(client, add_video, session):
+    app_settings.save({"ai": {"base_url": GPU, "chat_model": "chat-m"}})
     video = add_video()
     queued = AiJob(kind=AiJobKind.embed_video, video_id=video.id)
     failed = AiJob(

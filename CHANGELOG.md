@@ -93,6 +93,9 @@ All notable changes to Horde are documented here. The format follows
   that runs already.
 - **A download to somebody else's device no longer says "To this device".** It
   says whose or which device, as far as you may know.
+- **No AI jobs pile up while AI is not set up.** Following a channel queued
+  hundreds that waited for good. They are taken off the queue, and what needs
+  embedding is found once you set a provider up.
 
 ## [1.6.0] - 2026-12-29
 

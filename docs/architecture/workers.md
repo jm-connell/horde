@@ -90,6 +90,7 @@ The loop itself ticks about hourly; playlist membership is cheap compared to per
 | Retries | Up to **3** attempts; backoff `run_after` ≈ **2 × attempts** minutes |
 | Pause | Settings `ai.paused` or the AI weekly budget hard stop |
 | Schedule | `on_download` enqueue (plus idle catch-up of missing search indexes) vs timed sweeps |
+| No provider set up | Nothing is queued that could not run (`enqueue_job` checks what a kind needs), and the timer drops waiting embed jobs. Once an embedding model is set, the timer finds what is not embedded: library videos as the schedule says, channel video lists right away, Ask passages through `knowledge.embed.ensure_jobs()`. A provider that is set up but away is waited for |
 | Cleanup | The timer deletes **completed** jobs older than 7 days, hourly; failed and cancelled ones stay for retry and review |
 
 Design note: [Single-flight AI](../design/single-flight-ai.md).

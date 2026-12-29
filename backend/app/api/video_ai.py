@@ -35,8 +35,13 @@ def refresh_video_tags(
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
     try:
+        from ..services.ai.provider import llm_configured
         from ..services.ai.worker import enqueue_video_tag_refresh
 
+        if not llm_configured():
+            raise HTTPException(
+                status_code=400, detail="No chat model is set (Settings → AI)"
+            )
         ok = enqueue_video_tag_refresh(video_id)
         if not ok:
             raise HTTPException(status_code=400, detail="Could not queue tag refresh")

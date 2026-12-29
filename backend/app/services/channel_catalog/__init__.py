@@ -1,7 +1,7 @@
 """Channel catalog package — public API matches the former module."""
 
 from .documents import catalog_content_hash, catalog_document
-from .index import schedule_feed_head_sync, sync_feed_head
+from .index import enqueue_missing_embeds, schedule_feed_head_sync, sync_feed_head
 from .query import (
     catalog_feed_page,
     catalog_progress,
@@ -39,6 +39,7 @@ __all__ = [
     "catalog_progress",
     "enqueue_all_library_channels",
     "enqueue_channel",
+    "enqueue_missing_embeds",
     "get_catalog_by_url",
     "get_runtime_status",
     "is_skipped",
