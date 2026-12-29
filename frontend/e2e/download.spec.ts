@@ -409,3 +409,45 @@ test("saving a library video to the device downloads its file", async ({
   expect(file.headers()["content-disposition"]).toMatch(/^attachment/);
   expect((await file.body()).length).toBeGreaterThan(100);
 });
+
+test("a link that cannot be read does not keep the last video's title", async ({
+  page,
+}) => {
+  await page.route(/\/api\/downloads\/preview\?.*unreadable/, (route) =>
+    route.fulfill({
+      status: 400,
+      json: { detail: "Could not read link", code: "extract_failed" },
+    })
+  );
+  await page.goto("/download");
+  const url = page.getByLabel("Video URL");
+  const title = page.getByPlaceholder("Auto-detected").first();
+  await url.fill("https://example.invalid/watch?v=e2eclip");
+  await expect(title).toHaveValue("E2E preview clip", { timeout: 15_000 });
+  await url.fill("https://example.invalid/unreadable");
+  await expect(page.getByText("Could not read link")).toBeVisible();
+  await expect(title).toHaveValue("");
+});
+
+test("two links pasted on two lines are both kept", async ({ page }) => {
+  await page.goto("/download");
+  const url = page.getByLabel("Video URL");
+  await url.focus();
+  await url.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData(
+      "text/plain",
+      "https://youtu.be/aaaaaaaaaaa\nhttps://youtu.be/bbbbbbbbbbb"
+    );
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  });
+  await expect(url).toHaveValue(
+    "https://youtu.be/aaaaaaaaaaa, https://youtu.be/bbbbbbbbbbb"
+  );
+});

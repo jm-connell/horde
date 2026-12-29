@@ -30,12 +30,15 @@ export function firstHttpUrl(text: string): string {
   return urlFromChunk(text);
 }
 
-/** Comma-separated download paste. Keeps the full list, unlike clipboardTextToUrl. */
+/**
+ * Every link of a download paste, split at commas and before each new link.
+ * Keeps the full list, unlike clipboardTextToUrl.
+ */
 export function parseDownloadUrlList(text: string): string[] {
   const trimmed = text.trim();
   if (!trimmed) return [];
   const parts = trimmed
-    .split(",")
+    .split(/,|\s+(?=https?:\/\/)/i)
     .map((part) => part.trim())
     .filter(Boolean);
   const urls: string[] = [];
