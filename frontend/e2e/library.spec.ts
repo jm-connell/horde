@@ -1,4 +1,5 @@
 import {
+  CSRF_HEADERS,
   expect,
   feedCard,
   hasChannelRail,
@@ -140,6 +141,69 @@ test("sort control changes the library order", async ({ page }) => {
   await expect(grid.locator("[data-horde='video-card']").last()).toContainText(
     "Paper Kites"
   );
+});
+
+/** Every built-in theme's `data-theme` (the default theme sets none). */
+const THEME_ATTRS = [
+  "",
+  "oled",
+  "terminal",
+  "nord",
+  "light",
+  "indigo",
+  "cyber",
+  "sunset",
+  "forest",
+  "slate",
+  "earthy",
+  "frozen",
+  "mocha",
+];
+
+test("the sort select is as see-through as the buttons beside it", async ({
+  page,
+}) => {
+  for (const [look, ui] of Object.entries({
+    "see-through panels": { translucent_panel_strength: 0.5 },
+    "opaque panels": { translucent_panel_strength: 0 },
+    "tinted panels": {
+      translucent_panel_strength: 0.5,
+      translucent_panel_tint_enabled: true,
+    },
+    "liquid glass": {
+      translucent_panel_strength: 0.5,
+      translucent_panel_tint_enabled: false,
+      liquid_glass: true,
+    },
+  })) {
+    const saved = await page.request.patch("/api/settings", {
+      headers: CSRF_HEADERS,
+      data: { ui },
+    });
+    expect(saved.ok()).toBe(true);
+    await page.goto("/");
+    await expect(
+      page.getByRole("button", { name: "Sort library" })
+    ).toBeVisible();
+    await page.addStyleTag({ content: "* { transition: none !important; }" });
+    const surfaces = await page.evaluate((themes) => {
+      const row = document.querySelector("[data-header-filters]")!;
+      const root = document.documentElement;
+      return themes.map((theme) => {
+        if (theme) root.dataset.theme = theme;
+        else delete root.dataset.theme;
+        return Array.from(row.querySelectorAll("button"), (button) => {
+          const css = getComputedStyle(button);
+          return [css.backgroundColor, css.backdropFilter, css.borderColor];
+        });
+      });
+    }, THEME_ATTRS);
+    surfaces.forEach(([sort, ...others], i) => {
+      expect(others.length).toBe(2);
+      for (const other of others)
+        expect(sort, `${THEME_ATTRS[i] || "default"}, ${look}`).toEqual(other);
+    });
+  }
 });
 
 test("continue watching dismisses from the row", async ({ page }) => {

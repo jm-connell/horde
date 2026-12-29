@@ -223,7 +223,7 @@ export default function ThemedSelect<T extends string>({
     <div ref={anchorRef} className={`relative inline-block ${className}`}>
       {searchable ? (
         <div
-          className={`ui-panel ui-menu ui-interactive inline-flex max-w-full items-center border border-ink-700 bg-ink-900 text-left outline-hidden focus-within:border-accent ${
+          className={`ui-panel ui-interactive inline-flex max-w-full items-center border border-ink-700 bg-ink-900 text-left outline-hidden focus-within:border-accent ${
             compact
               ? "gap-1 rounded-sm px-1.5 py-0.5"
               : "gap-2 rounded-lg px-3 py-2"
@@ -293,7 +293,7 @@ export default function ThemedSelect<T extends string>({
           aria-controls={listId}
           onClick={() => !disabled && setOpen((v) => !v)}
           onKeyDown={onTriggerKeyDown}
-          className={`ui-panel ui-menu ui-interactive inline-flex max-w-full items-center border border-ink-700 bg-ink-900 text-left outline-hidden hover:border-accent focus:border-accent disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`ui-panel ui-interactive inline-flex max-w-full items-center border border-ink-700 bg-ink-900 text-left outline-hidden hover:border-accent focus:border-accent disabled:cursor-not-allowed disabled:opacity-50 ${
             compact
               ? "gap-1 rounded-sm px-1.5 py-0.5 text-xs text-gray-400"
               : "gap-2 rounded-lg px-3 py-2 text-sm text-gray-100"

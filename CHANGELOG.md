@@ -61,6 +61,11 @@ All notable changes to Horde are documented here. The format follows
 - **A video downloaded as audio only looks like audio.** The player shows its
   thumbnail with an "Audio only" badge instead of a black box, and Horde no
   longer starts on seek previews for it each time you open it.
+- **Fewer pointless requests to YouTube.** A channel Ask can't list is tried again
+  after an hour, then less and less often, instead of every hour for good, and
+  automatic downloads slow down while YouTube refuses to answer.
+- **Selects are as see-through as the controls beside them.** The library's sort
+  select, and every other one, had a more solid fill than the buttons next to it.
 
 ## [1.6.0] - 2026-12-29
 

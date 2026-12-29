@@ -526,7 +526,8 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   its row on `ink-950`. Scrolled away from the top while following, new lines
   wait above and an accent pill near the top says how many.
 - **Inputs and selects.** `ink-800` fill, `ink-700` ring, accent focus ring;
-  `ThemedSelect` for custom option lists.
+  `ThemedSelect` for custom option lists. Its control is a plain `ui-panel`,
+  as see-through as the buttons beside it; only the open list is a `ui-menu`.
 - **Menus and dialogs.** `ui-menu` / `MenuFlyout` drop from their trigger in
   150ms; dialogs centre. Both trap focus and close on Escape. An open menu
   follows its trigger when the page moves, and changes sides only once it no
