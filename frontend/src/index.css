@@ -693,6 +693,14 @@ video::cue {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 
+/* iOS draws a box of its own behind the whole caption: ours, one per line,
+   would be a second one inside it. */
+@supports (-webkit-touch-callout: none) {
+  video::cue {
+    background: transparent;
+  }
+}
+
 /* Browsers size these by the picture's height, which on a phone held upright
    is a third of the screen's: larger than the overlay's own steps. */
 video.sub-small::cue {
