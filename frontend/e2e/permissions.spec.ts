@@ -129,3 +129,48 @@ test("a member whose permission was revoked mid-session sees the server's reason
   ).toBeVisible();
   await ctx.close();
 });
+
+test("a member without the download right watches a stream without an error", async ({
+  request,
+  browser,
+  baseURL,
+}) => {
+  await setMemberPermissions(request, []);
+  const ctx = await contextAs(browser, baseURL, "member");
+  const member = await ctx.newPage();
+  const refused: string[] = [];
+  member.on("response", (r) => {
+    if (r.status() === 403) refused.push(r.url());
+  });
+  await member.route(/\/api\/preview\/meta\?/, (route) =>
+    route.fulfill({
+      json: {
+        id: "memberstrm1",
+        title: "A stream for everyone",
+        channel: "Northwind",
+        channel_url: null,
+        description: "",
+        duration: 600,
+        thumbnail_url: null,
+        source_url: "https://www.youtube.com/watch?v=memberstrm1",
+        library_video_id: null,
+        subtitles: [],
+        available_presets: ["720p"],
+        view_count: 1,
+        published_at: null,
+      },
+    })
+  );
+  // Asked for once the stream has started, like the download sizes.
+  const started = member.waitForRequest(/\/api\/(preview\/related|comments)/);
+  await member.goto(
+    `/watch?url=${encodeURIComponent("https://www.youtube.com/watch?v=memberstrm1")}`
+  );
+  await expect(
+    member.getByRole("heading", { name: "A stream for everyone", level: 1 })
+  ).toBeVisible();
+  await started;
+  await member.waitForTimeout(500);
+  expect(refused).toEqual([]);
+  await ctx.close();
+});
