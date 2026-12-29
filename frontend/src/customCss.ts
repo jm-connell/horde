@@ -1,5 +1,6 @@
 /** User-authored CSS overlay (Jellyfin-style) plus stable theming hooks. */
 
+import { BASE_PATH, withBase } from "./basePath";
 import { getItem, removeItem, setItem } from "./storage";
 
 export const CUSTOM_CSS_STYLE_ID = "horde-custom-css";
@@ -537,6 +538,16 @@ export function stripRemoteCss(input: string): string {
 export function sanitizeCustomCss(css: string): string {
   return stripRemoteCss(css).replace(/<\/style/gi, (match) =>
     match.replace("/", "\\/")
+  );
+}
+
+/**
+ * Whether the CSS names one of Horde's own files without the base path. The
+ * browser would ask another app at the address for it.
+ */
+export function cssMissesBase(css: string, base = BASE_PATH): boolean {
+  return [...css.matchAll(/url\(\s*["']?(\/[^"')\s]*)/gi)].some(
+    ([, path]) => withBase(path, base) !== path
   );
 }
 

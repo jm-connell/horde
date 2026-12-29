@@ -453,6 +453,18 @@ def test_css_questions_get_the_reference_and_the_users_css(
     assert "custom CSS (on)" not in help_env[1]["system"]
 
 
+def test_css_answers_know_the_base_path(client, help_env, monkeypatch):
+    from app import config
+
+    question = {"message": "write css with my background picture"}
+    client.post("/api/ai/help/chat", json=question)
+    monkeypatch.setattr(config, "BASE_PATH", "/horde")
+    client.post("/api/ai/help/chat", json=question)
+    root, under = (call["system"] for call in help_env)
+    assert "served at the path" not in root
+    assert "url(/horde/api/backgrounds/...)" in under
+
+
 def test_local_consent_does_not_cover_a_cloud_provider(
     client, help_env, add_video, monkeypatch
 ):

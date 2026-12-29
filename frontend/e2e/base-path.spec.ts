@@ -314,6 +314,26 @@ test("the links Horde hands out carry the base path", async ({
   });
 });
 
+test("the custom CSS editor names the base path, and warns when an address leaves it out", async ({
+  signedIn: page,
+  front,
+}) => {
+  await page.goto(`${front.origin}${BASE}/settings?tab=appearance`);
+  await page.getByRole("switch", { name: "Enable custom CSS" }).click();
+  const box = page.getByLabel("Custom CSS", { exact: true });
+  const note = page.getByRole("status").filter({ hasText: "Horde is at" });
+  await expect(note).toHaveText(/^Horde is at \/horde on this server/);
+  await box.fill("body { background: url(/api/backgrounds/x.webp); }");
+  await expect(note).toHaveText(/^An address in this CSS leaves out \/horde/);
+  // It is not Horde that is asked for that picture.
+  await expect
+    .poll(() => front.strays)
+    .toEqual(["GET /api/backgrounds/x.webp"]);
+  front.strays.length = 0;
+  await box.fill("body { background: url(/horde/api/backgrounds/x.webp); }");
+  await expect(note).toHaveText(/^Horde is at \/horde on this server/);
+});
+
 /** Wait until the service worker answers for the page. */
 async function workerInCharge(page: Page) {
   await page.evaluate(() => navigator.serviceWorker.ready);

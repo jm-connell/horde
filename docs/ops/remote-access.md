@@ -145,7 +145,7 @@ What else changes for people at the same name: they stay signed in, and their of
 - **Apps on one name are not separated in the browser.** For the browser they are one site, so a script in another app under `example.com` can use Horde as you while you are signed in, and reads what Horde keeps in the browser. Only share the name with apps you trust as much as Horde. The session cookie is limited to the path, so the other apps' servers do not receive it (a browser that was signed in before a move has its cookie changed when it opens Horde there).
 - **One Horde per name.** Two of them (`/horde` and `/horde2`) would mix up their settings and offline videos in the browser.
 - **Another name or port starts afresh in the browser**: sign in there, install the app on your phone and save offline videos again. The old ones stay under the old address until you remove them there. (The same name with a path: [see above](#base-path-move).)
-- **Custom CSS** that uses one of Horde's own files needs the path in it: `url(/horde/api/backgrounds/…)`.
+- **Custom CSS** that uses one of Horde's own files needs the path in it: `url(/horde/api/backgrounds/…)`. The editor says so, and warns when an address leaves it out.
 - **HTTPS only for the name is up to the proxy.** Horde sends no `Strict-Transport-Security` under a path, since that would also apply to other apps at the same name, on every port.
 - The path is read when Horde starts, and is the same for everybody.
 

@@ -95,6 +95,7 @@ services:
       - HORDE_MAX_UPLOAD_GB=${HORDE_MAX_UPLOAD_GB:-}
       - HORDE_PUBLIC_URL=${HORDE_PUBLIC_URL:-}
       # Behind a proxy that gives Horde a path: /horde for https://host/horde.
+      # Read docs/ops/remote-access.md#base-path before you set it.
       - HORDE_BASE_PATH=${HORDE_BASE_PATH:-}
       - HORDE_MIN_FREE_GB=${HORDE_MIN_FREE_GB:-}
       # Accounts behind a reverse proxy (see docs/ops/authentication.md). All optional.

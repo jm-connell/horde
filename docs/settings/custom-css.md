@@ -127,7 +127,7 @@ Rounder library cards:
 }
 ```
 
-Custom CSS cannot load anything from another site. When you save, Horde removes `@import` rules and replaces with `none` every `url()`, `image-set()`, `image()`, `cross-fade()` or `src()` that points elsewhere (a scheme such as `https:`, or a `//host` prefix), that is malformed, or that takes its address from `var()`, `env()` or `attr()`. `data:` URLs and same-origin paths such as an uploaded background (`url(/api/backgrounds/...)`) keep working. To use another typeface, add it under [Appearance → Fonts](appearance.md#fonts) instead of importing it.
+Custom CSS cannot load anything from another site. When you save, Horde removes `@import` rules and replaces with `none` every `url()`, `image-set()`, `image()`, `cross-fade()` or `src()` that points elsewhere (a scheme such as `https:`, or a `//host` prefix), that is malformed, or that takes its address from `var()`, `env()` or `attr()`. `data:` URLs and same-origin paths such as an uploaded background (`url(/api/backgrounds/...)`) keep working. When Horde is served [under a path](../ops/remote-access.md#base-path), those addresses start with it (`url(/horde/api/backgrounds/...)`); the editor says so, and warns when one does not. To use another typeface, add it under [Appearance → Fonts](appearance.md#fonts) instead of importing it.
 
 ## Saved themes
 

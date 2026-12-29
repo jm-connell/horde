@@ -26,6 +26,7 @@ from typing import Any
 
 from sqlmodel import Session
 
+from ... import config
 from ... import context as app_context
 from ...context import get_engine
 from ...models import utcnow
@@ -776,6 +777,12 @@ class _HelpChat:
             reference = css_reference(index.root)
             if reference:
                 extra.append(f"Custom CSS reference ({_CSS_DOC}):\n{reference}")
+            if config.BASE_PATH:
+                extra.append(
+                    f"This Horde is served at the path {config.BASE_PATH}: in CSS, the "
+                    "address of one of its own files starts with it, as in "
+                    f"url({config.BASE_PATH}/api/backgrounds/...)."
+                )
         if asks_css(question, self._history, _OWN_CSS_WORDS):
             ui = user_settings.effective_ui(session, self._user.id)
             css = str(ui.get("custom_css") or "").strip()

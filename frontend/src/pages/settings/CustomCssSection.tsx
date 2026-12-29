@@ -5,16 +5,18 @@ import {
   CSS_VARIABLES,
   CUSTOM_CSS_MAX_CHARS,
   CUSTOM_CSS_PLACEHOLDER,
+  cssMissesBase,
 } from "../../customCss";
 import { PANEL_BTN } from "./constants";
 import { Section, Toggle } from "./ui";
 import { useSettingsPage } from "./context";
-import { withBase } from "../../basePath";
+import { BASE_PATH, withBase } from "../../basePath";
 
 export default function CustomCssSection() {
   const { q, match, settings, update } = useSettingsPage();
   const helpChat = useHelpChat();
   const length = settings.customCss.length;
+  const missesBase = cssMissesBase(settings.customCss);
 
   return (
     <Section
@@ -91,6 +93,23 @@ export default function CustomCssSection() {
               Clear
             </button>
           </div>
+          {BASE_PATH && (
+            <p
+              role="status"
+              className={`text-xs ${missesBase ? "text-warning" : "text-muted"}`}
+            >
+              {missesBase
+                ? `An address in this CSS leaves out ${BASE_PATH}, so its picture or font will not load. `
+                : ""}
+              Horde is at{" "}
+              <span className="font-mono text-gray-400">{BASE_PATH}</span> on
+              this server: start the address of its own files with that, as in{" "}
+              <span className="font-mono text-gray-400">
+                url({BASE_PATH}/api/backgrounds/…)
+              </span>
+              .
+            </p>
+          )}
           <p className="text-xs text-muted">
             Prefer CSS variables and{" "}
             <span className="font-mono text-gray-400">data-horde</span> /{" "}
