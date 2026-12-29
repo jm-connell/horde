@@ -151,6 +151,32 @@ function RetentionForm({
     );
   };
 
+  const toggle = () => {
+    if (!rule.enabled) {
+      setEnabled((v) => !v);
+      return;
+    }
+    // Off takes effect at once (the rule removes videos), and leaves the saved
+    // limits as they are. Turning it on waits for Save.
+    setError(null);
+    save.mutate(
+      {
+        channel,
+        enabled: false,
+        keep_latest: rule.keep_latest ?? null,
+        max_age_days: rule.max_age_days ?? null,
+        remove_watched_after_days: rule.remove_watched_after_days ?? null,
+      },
+      {
+        onSuccess: () => {
+          setEnabled(false);
+          showToast("Cleanup turned off");
+        },
+        onError: (err) => setError(describeError(err, "Could not save")),
+      }
+    );
+  };
+
   return (
     <div className="space-y-4">
       {!rule.trash_enabled && (
@@ -166,8 +192,8 @@ function RetentionForm({
         </span>
         <Toggle
           checked={enabled}
-          disabled={!editable}
-          onChange={() => setEnabled((v) => !v)}
+          disabled={!editable || save.isPending}
+          onChange={toggle}
         />
       </label>
 

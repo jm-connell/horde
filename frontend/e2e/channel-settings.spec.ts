@@ -176,6 +176,38 @@ test("turning automatic downloads off needs no Save", async ({ page }) => {
   ).toHaveCount(0);
 });
 
+test("turning the cleanup off needs no Save", async ({ page }) => {
+  const url = "/api/channels/retention?channel=Kiln";
+  const rule = async () =>
+    (await (await page.request.get(url)).json()) as Record<string, unknown>;
+  const set = await page.request.put("/api/channels/retention", {
+    headers: CSRF_HEADERS,
+    data: {
+      channel: "Kiln",
+      enabled: true,
+      keep_latest: 40,
+      max_age_days: null,
+      remove_watched_after_days: null,
+    },
+  });
+  expect(set.ok()).toBe(true);
+
+  await page.goto("/?channel=Kiln");
+  await page.getByRole("button", { name: "Channel settings" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "Channel settings" });
+  const cleanup = sheet.getByRole("switch", {
+    name: "Clean up this channel automatically",
+  });
+  await expect(cleanup).toBeChecked();
+  await cleanup.click();
+  await expect(page.getByText("Cleanup turned off")).toBeVisible();
+  await expect(cleanup).not.toBeChecked();
+  // Closed without Save: off all the same, with its limit kept.
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  expect(await rule()).toMatchObject({ enabled: false, keep_latest: 40 });
+});
+
 test("a subscription saved by its handle is seen on the channel-id page", async ({
   page,
 }) => {
