@@ -6,6 +6,7 @@ import { queryKeys } from "../../queries/keys";
 import { videoDetailQuery } from "../../queries/videos";
 import { isActiveJob, useDownloads } from "../../context/DownloadContext";
 import { usePlaybackActions } from "../../context/PlaybackContext";
+import { useAuth } from "../../context/AuthContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
 import { useSettings } from "../../hooks/useSettings";
@@ -42,6 +43,7 @@ export function useStreamDownload({
 }) {
   const navigate = useNavigate();
   const [settings] = useSettings();
+  const { can } = useAuth();
   const defaultPreset = settings.defaultDownloadPreset;
   // Read by the reset below, which runs per stream: a default changed in
   // another tab must not throw away a quality picked here.
@@ -84,7 +86,7 @@ export function useStreamDownload({
     queryFn: ({ signal }) =>
       api.previewDownload(streamSource?.url ?? "", { signal }),
     // The qualities come with the stream's details; this adds their sizes.
-    enabled: !!streamSource && streamStarted,
+    enabled: !!streamSource && streamStarted && can("download"),
   });
   const streamMetaPresets = streamSource?.meta.available_presets;
   const streamPreviewData = streamPreview.data;
