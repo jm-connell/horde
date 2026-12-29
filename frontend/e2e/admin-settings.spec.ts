@@ -451,8 +451,9 @@ test("the administrator chooses what downloads from new channels do", async ({
 }) => {
   await page.goto("/settings?tab=library&find=new-channel-subscribe");
   const choice = page.locator('[data-setting="new-channel-subscribe"]');
+  // A download subscribes nobody unless the administrator says so.
   await expect(
-    choice.getByRole("button", { name: "Subscribe", exact: true })
+    choice.getByRole("button", { name: "Ask on the download" })
   ).toHaveAttribute("aria-pressed", "true");
   // There are members here, so whether they count is offered too.
   const members = page.getByRole("switch", {
@@ -466,18 +467,18 @@ test("the administrator chooses what downloads from new channels do", async ({
       r.request().method() === "PATCH" &&
       r.ok()
   );
-  await choice.getByRole("button", { name: "Ask on the download" }).click();
+  await choice.getByRole("button", { name: "Subscribe", exact: true }).click();
   expect((await saved).request().postDataJSON()).toEqual({
-    new_channel_subscribe: "ask",
+    new_channel_subscribe: "always",
   });
   await expect(
-    choice.getByRole("button", { name: "Ask on the download" })
+    choice.getByRole("button", { name: "Subscribe", exact: true })
   ).toHaveAttribute("aria-pressed", "true");
 
   // Never leaves nothing for members to be included in.
   await choice.getByRole("button", { name: "Never" }).click();
   await expect(members).toHaveCount(0);
-  await choice.getByRole("button", { name: "Subscribe", exact: true }).click();
+  await choice.getByRole("button", { name: "Ask on the download" }).click();
   await expect(members).toBeVisible();
 });
 
