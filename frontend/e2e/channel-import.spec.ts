@@ -187,7 +187,8 @@ test("subscribing to a channel downloads nothing", async ({ page }) => {
   await expect(newUploadsSwitch(page)).not.toBeChecked();
   await subscribeSwitch(page).click();
   await expect(newUploadsSwitch(page)).not.toBeChecked();
-  await page.getByRole("button", { name: "Deselect all" }).click();
+  // The videos that came ticked are not part of it.
+  await expect(page.getByText("0 of 3 selected")).toBeVisible();
   await page.getByRole("button", { name: "Subscribe", exact: true }).click();
 
   await expect(
@@ -207,7 +208,8 @@ test("a channel's new uploads can be downloaded without subscribing", async ({
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
   await newUploadsSwitch(page).click();
   await expect(subscribeSwitch(page)).not.toBeChecked();
-  await page.getByRole("button", { name: "Deselect all" }).click();
+  // The videos that came ticked are not part of it.
+  await expect(page.getByText("0 of 3 selected")).toBeVisible();
   await page
     .getByRole("button", { name: "Download new uploads", exact: true })
     .click();
@@ -233,6 +235,7 @@ test("a channel's videos and its new uploads go in one step", async ({
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
   await subscribeSwitch(page).click();
   await newUploadsSwitch(page).click();
+  await page.getByRole("button", { name: "Select all" }).click();
   await page
     .getByRole("button", { name: "Download 3 videos and subscribe" })
     .click();
@@ -257,7 +260,8 @@ test("a channel whose new uploads are downloaded already says so", async ({
 
   // Subscribing is still on offer, and leaves the downloads as they are.
   await subscribeSwitch(page).click();
-  await page.getByRole("button", { name: "Deselect all" }).click();
+  // The videos that came ticked are not part of it.
+  await expect(page.getByText("0 of 3 selected")).toBeVisible();
   await page.getByRole("button", { name: "Subscribe", exact: true }).click();
   await expect(
     page.getByText("Subscribed to Northwind", { exact: true })
@@ -279,6 +283,7 @@ test("a channel you subscribe to only offers its new uploads", async ({
   ).toBeVisible();
   await expect(subscribeSwitch(page)).toHaveCount(0);
   await newUploadsSwitch(page).click();
+  await page.getByRole("button", { name: "Select all" }).click();
   await page.getByRole("button", { name: "Download 3 videos" }).click();
   await expect(page.getByText("No new downloads — 1 skipped.")).toBeVisible();
   expect(sent.downloads).toHaveLength(1);

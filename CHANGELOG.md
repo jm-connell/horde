@@ -24,7 +24,8 @@ All notable changes to Horde are documented here. The format follows
   [ADR 0064](docs/adr/0064-live-checks-only-while-somebody-looks.md).
 - **Subscribe to a pasted channel without downloading its uploads.** The Download
   page has two switches now, **Subscribe** and **Download new uploads**, and each
-  does only what it says.
+  does only what it says: the channel's older videos are left out unless you pick
+  them.
 - **Clearing the downloads list clears your own.** An administrator is asked
   before other people's finished downloads go too; for everybody else they stay.
 

@@ -155,7 +155,9 @@ export default function Download() {
     PlaylistPreviewEntry[]
   >([]);
   const [playlistName, setPlaylistName] = useState("");
-  const [selectedUrls, setSelectedUrls] = useState<Set<string>>(new Set());
+  /** The ticked videos of a list: all of them, until some are unticked. */
+  const [tickedUrls, setTickedUrls] = useState<Set<string>>(new Set());
+  const [tickedByHand, setTickedByHand] = useState(false);
   const [playlistSizes, setPlaylistSizes] = useState<
     Record<string, Record<string, number>>
   >({});
@@ -286,7 +288,7 @@ export default function Download() {
     if (!trimmed || !preview?.is_playlist) {
       setPlaylistEntries([]);
       setPlaylistName("");
-      setSelectedUrls(new Set());
+      setTickedUrls(new Set());
       setPlaylistSizes({});
       return;
     }
@@ -298,7 +300,8 @@ export default function Download() {
         if (stale) return;
         setPlaylistEntries(data.entries);
         setPlaylistName(data.title ?? "");
-        setSelectedUrls(new Set(data.entries.map((e) => e.url)));
+        setTickedUrls(new Set(data.entries.map((e) => e.url)));
+        setTickedByHand(false);
       })
       .catch((err: unknown) => {
         if (stale) return;
@@ -308,7 +311,7 @@ export default function Download() {
           canRetry: canRetryLookup(err),
         });
         setPlaylistEntries([]);
-        setSelectedUrls(new Set());
+        setTickedUrls(new Set());
       })
       .finally(() => {
         if (!stale) setLoadingPlaylist(false);
@@ -369,6 +372,13 @@ export default function Download() {
 
   const isPlaylist = !isBulkList && (preview?.is_playlist ?? false);
   const isChannel = isPlaylist && isYoutubeChannelLink(urlList[0] ?? "");
+  // Somebody who turns a switch on wants the channel, not a thousand old
+  // videos that nobody ticked: those count once picked by hand.
+  const selectedUrls = useMemo(
+    () =>
+      isChannel && keepUp && !tickedByHand ? new Set<string>() : tickedUrls,
+    [isChannel, keepUp, tickedByHand, tickedUrls]
+  );
   // A channel's videos are in the library under the channel already.
   const playlistMode = isChannel ? "videos" : pickedMode;
   const channelUrl = preview?.channel_url ?? urlList[0] ?? "";
@@ -459,22 +469,20 @@ export default function Download() {
   const allPlaylistSelected =
     playlistEntries.length > 0 && selectedUrls.size === playlistEntries.length;
 
-  const togglePlaylistEntry = (entryUrl: string) => {
-    setSelectedUrls((prev) => {
-      const next = new Set(prev);
-      if (next.has(entryUrl)) next.delete(entryUrl);
-      else next.add(entryUrl);
-      return next;
-    });
+  const tick = (urls: Set<string>) => {
+    setTickedUrls(urls);
+    setTickedByHand(true);
   };
 
-  const toggleAllPlaylistEntries = () => {
-    if (allPlaylistSelected) {
-      setSelectedUrls(new Set());
-    } else {
-      setSelectedUrls(new Set(playlistEntries.map((e) => e.url)));
-    }
+  const togglePlaylistEntry = (entryUrl: string) => {
+    const next = new Set(selectedUrls);
+    if (next.has(entryUrl)) next.delete(entryUrl);
+    else next.add(entryUrl);
+    tick(next);
   };
+
+  const toggleAllPlaylistEntries = () =>
+    tick(new Set(allPlaylistSelected ? [] : playlistEntries.map((e) => e.url)));
 
   const applyClipboardText = useCallback((text: string) => {
     const urls = parseDownloadUrlList(text);
@@ -671,7 +679,7 @@ export default function Download() {
         setPreview(null);
         setPreviewError(null);
         setPlaylistEntries([]);
-        setSelectedUrls(new Set());
+        setTickedUrls(new Set());
         setPlaylistName("");
         setPickedMode("import");
         return;
@@ -691,7 +699,7 @@ export default function Download() {
       setPreview(null);
       setPreviewError(null);
       setPlaylistEntries([]);
-      setSelectedUrls(new Set());
+      setTickedUrls(new Set());
       setPlaylistName("");
       setPickedMode("import");
     } catch (err) {
