@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { MenuFlyout } from "../MenuFlyout";
 import { SPEED_STEPS } from "./constants";
 import { playerChromeBtn, playerMenuItem } from "./playerChrome";
+import { closeAfterPick } from "./usePlayerMenu";
 
 interface Props {
   open: boolean;
@@ -11,7 +12,8 @@ interface Props {
   onRateChange: (rate: number) => void;
 }
 
-/** Playback speed chip with preset buttons and a fine slider. */
+/** Playback speed chip with preset buttons, which close the menu, and a fine
+ * slider, which does not. */
 export default function SpeedMenu({
   open,
   onToggle,
@@ -49,7 +51,10 @@ export default function SpeedMenu({
               <button
                 type="button"
                 key={s}
-                onClick={() => onRateChange(s)}
+                onClick={(e) => {
+                  onRateChange(s);
+                  closeAfterPick(e, onClose, triggerRef);
+                }}
                 aria-pressed={rate === s}
                 className={`${playerMenuItem(rate === s)} tabular-nums`}
               >

@@ -52,6 +52,9 @@ All notable changes to Horde are documented here. The format follows
   nothing to list, and a vertical video gets its shape at once. In a window too
   narrow for a side column, "More like this" is under the player again instead
   of missing.
+- **The player's speed menu closes when you pick a speed,** as the quality menu
+  does; its slider stays open for finding one. Picked with the keyboard, a speed
+  or a quality leaves the focus on the menu's button.
 
 ## [1.6.0] - 2026-12-29
 

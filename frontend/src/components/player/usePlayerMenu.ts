@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type RefObject } from "react";
 
 export type PlayerMenu = "speed" | "quality";
 
@@ -12,4 +12,18 @@ export function usePlayerMenu() {
     setOpenMenu((open) => (open === menu ? null : open));
   }, []);
   return { openMenu, menuOpen: openMenu !== null, toggleMenu, closeMenu };
+}
+
+/**
+ * Something was picked from a menu: close it. Picked with the keyboard (a
+ * click with no pointer), the menu's button takes the focus back; after a
+ * real click it does not, so Space still plays and pauses.
+ */
+export function closeAfterPick(
+  e: { detail: number },
+  onClose: () => void,
+  triggerRef: RefObject<HTMLElement | null>
+) {
+  onClose();
+  if (e.detail === 0) triggerRef.current?.focus({ preventScroll: true });
 }

@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { MenuFlyout } from "../MenuFlyout";
 import { qualityMenuLabel, type QualityChoice } from "../videoPlayerQuality";
 import { playerChromeBtn, playerMenuItem } from "./playerChrome";
+import { closeAfterPick } from "./usePlayerMenu";
 
 interface Props {
   open: boolean;
@@ -56,9 +57,9 @@ export default function QualityMenu({
             type="button"
             role="menuitemradio"
             aria-checked={choice === "auto"}
-            onClick={() => {
+            onClick={(e) => {
               onPick("auto");
-              onClose();
+              closeAfterPick(e, onClose, triggerRef);
             }}
             className={`${playerMenuItem(choice === "auto")} text-left`}
           >
@@ -73,9 +74,9 @@ export default function QualityMenu({
               type="button"
               role="menuitemradio"
               aria-checked={choice === h}
-              onClick={() => {
+              onClick={(e) => {
                 onPick(h);
-                onClose();
+                closeAfterPick(e, onClose, triggerRef);
               }}
               className={`${playerMenuItem(choice === h)} text-left tabular-nums`}
             >

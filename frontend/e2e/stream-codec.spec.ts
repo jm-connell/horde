@@ -229,3 +229,26 @@ test("a quality YouTube refuses is left out, not a reason to play at 360p", asyn
   expect(asked.webm).toBeGreaterThan(0);
   expect(compat).toEqual([]);
 });
+
+test("a quality picked with the keyboard leaves the focus on its button", async ({
+  page,
+}) => {
+  await stubDecoding(page, true);
+  await serveStream(page);
+  await open(page);
+
+  await page.getByRole("button", { name: "Auto · 4K" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("menuitemradio", { name: "Auto · 4K" })
+  ).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("menu", { name: "Stream quality" })).toHaveCount(
+    0
+  );
+  const button = page.getByTitle("Stream quality");
+  await expect(button).toHaveText("4K");
+  await expect(button).toBeFocused();
+});

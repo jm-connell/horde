@@ -341,20 +341,40 @@ test.describe("player controls", () => {
     await expect.poll(() => videoState(page).then((s) => s.muted)).toBe(true);
   });
 
-  test("the speed menu applies a rate and closes on Escape", async ({
-    page,
-  }) => {
-    await page.getByTitle("Playback speed").click();
-    await page.getByRole("button", { name: "2x", exact: true }).click();
-    await expect.poll(() => videoState(page).then((s) => s.rate)).toBe(2);
-    await page.getByRole("slider", { name: "Playback speed" }).fill("0.5");
-    await expect.poll(() => videoState(page).then((s) => s.rate)).toBe(0.5);
+  test("the speed menu applies a rate and closes", async ({ page }) => {
+    const button = page.getByTitle("Playback speed");
+    const menu = page.getByRole("dialog", { name: "Playback speed" });
+    const slider = menu.getByRole("slider", { name: "Playback speed" });
+    const rate = () => videoState(page).then((s) => s.rate);
+
+    await button.click();
+    await menu.getByRole("button", { name: "2x", exact: true }).click();
+    await expect.poll(rate).toBe(2);
+    await expect(menu).toHaveCount(0);
+    // Space is the player's again, not the menu button's.
+    await page.keyboard.press("Space");
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+    await expect(menu).toHaveCount(0);
+
+    // With the keyboard, the button it was opened from has the focus again.
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu.getByRole("button", { name: "0.25x" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect.poll(rate).toBe(0.5);
+    await expect(menu).toHaveCount(0);
+    await expect(button).toBeFocused();
+
+    // The slider is for finding a speed: it stays until it is done with.
+    await button.click();
+    await slider.fill("0.75");
+    await slider.press("ArrowRight");
+    await expect.poll(rate).toBe(0.8);
+    await expect(slider).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByTitle("Playback speed")).toHaveAttribute(
-      "aria-expanded",
-      "false"
-    );
-    await expect(page.getByTitle("Playback speed")).toBeFocused();
+    await expect(menu).toHaveCount(0);
+    await expect(button).toBeFocused();
   });
 
   test("the fullscreen button enters and leaves fullscreen", async ({
