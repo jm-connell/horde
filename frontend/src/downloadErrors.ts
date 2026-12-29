@@ -37,7 +37,8 @@ const HINTS: Record<string, string> = {
     "Member videos can’t be downloaded without a signed-in account that has membership.",
   cookies:
     "Horde retries this video with cookies after an anonymous block. If it still failed, the signed-in account does not have access.",
-  unavailable: "The source may have removed or geo-blocked this video.",
+  unavailable:
+    "The video may be gone or blocked in the server's country, or the link is not one to a video.",
   postprocess:
     "Check that ffmpeg is installed on the server and the disk is writable, then retry.",
   disk_full:

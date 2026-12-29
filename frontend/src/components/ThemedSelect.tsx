@@ -73,16 +73,15 @@ export default function ThemedSelect<T extends string>({
     options.find((o) => o.value === value) ??
     (placeholder ? undefined : options[0]);
   const compact = size === "compact";
-  const { flip, anchorRef } = useFlipMenu(open, compact ? 200 : 320);
-  const visible = useMemo(
-    () => (searchable ? filterThemedSelectOptions(options, query) : options),
-    [searchable, options, query]
-  );
-
   const close = () => {
     setOpen(false);
     setQuery("");
   };
+  const { flip, anchorRef } = useFlipMenu(open, close, compact ? 200 : 320);
+  const visible = useMemo(
+    () => (searchable ? filterThemedSelectOptions(options, query) : options),
+    [searchable, options, query]
+  );
 
   useEffect(() => {
     if (!open) return;

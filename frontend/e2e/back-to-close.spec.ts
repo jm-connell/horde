@@ -393,4 +393,50 @@ test.describe("on a phone", () => {
     await page.goBack();
     await onPlaylists(page);
   });
+
+  test("Back closes an open list or menu, and what was typed stays", async ({
+    page,
+  }) => {
+    await openLibrary(page);
+    await page.goto("/download");
+    const link = page.getByPlaceholder(/YouTube link/);
+    await link.fill("https://example.com/watch/1");
+    const quality = page.getByRole("button", { name: /quality/i }).first();
+    await quality.click();
+    const list = page.getByRole("listbox");
+    await expect(list).toBeVisible();
+    await page.goBack();
+    await expect(list).toHaveCount(0);
+    await expect(page).toHaveURL(/\/download$/);
+    await expect(link).toHaveValue("https://example.com/watch/1");
+
+    // A question asked from a menu: Back closes the question, not the page.
+    await page.goto("/");
+    await videoCard(page, "Kiln fire").click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: /Delete/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await settled(page, 1);
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/watch\//);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test("a reloaded search says what was searched for", async ({ page }) => {
+    await page.goto("/?q=kiln");
+    const box = page.getByLabel("Search library");
+    await expect(box).toHaveValue("kiln");
+    // Without the keyboard coming up over the results.
+    await expect(box).not.toBeFocused();
+    await videoCard(page, "Kiln fire").click();
+    await expect(page).toHaveURL(/\/watch\//);
+    await page.goBack();
+    await expect(box).toHaveValue("kiln");
+    // Put away, it stays away.
+    await page.getByRole("button", { name: "Close search" }).click();
+    await expect(box).toHaveCount(0);
+  });
 });

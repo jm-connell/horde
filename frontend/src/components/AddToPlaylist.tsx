@@ -29,7 +29,7 @@ export default function AddToPlaylist({
   const { editable: playlists } = usePlaylists(open);
   const [status, setStatus] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
-  const { flip, anchorRef } = useFlipMenu(open, 320);
+  const { flip, anchorRef } = useFlipMenu(open, () => setOpen(false), 320);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {

@@ -51,7 +51,7 @@ export default function VideoActionsMenu({
   const [open, setOpen] = useState(false);
   const [settings, update] = useSettings();
   const { showToast, showError } = useToast();
-  const { flip, anchorRef } = useFlipMenu(open, 360);
+  const { flip, anchorRef } = useFlipMenu(open, () => setOpen(false), 360);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const canNormalize =
     can("download") && Boolean(effectiveSourceUrl(video) && onNormalizeVolume);

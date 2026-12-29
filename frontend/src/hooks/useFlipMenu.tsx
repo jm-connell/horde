@@ -9,6 +9,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { MenuFlyout, useMenuPresence } from "../components/MenuFlyout";
+import { useBackToClose } from "./useBackToClose";
+import { useIsMobile } from "./useIsMobile";
 import type { MenuBehavior } from "./useMenuKeyboard";
 
 type Flip = "down" | "up";
@@ -20,13 +22,17 @@ const MENU_EDGE_PX = 8;
 /**
  * Prefer opening up unless there is clearly enough space below.
  * Attach `anchorRef` to the relative menu wrapper so measurement works.
+ * On a phone, Back closes the menu instead of leaving the page.
  */
 export function useFlipMenu(
   open: boolean,
+  onClose: () => void,
   estimatedHeight = 280
 ): { flip: Flip; anchorRef: RefObject<HTMLDivElement | null> } {
   const [flip, setFlip] = useState<Flip>("up");
   const anchorRef = useRef<HTMLDivElement>(null!);
+  const isMobile = useIsMobile();
+  useBackToClose(open && isMobile, onClose);
 
   useLayoutEffect(() => {
     if (!open) return;

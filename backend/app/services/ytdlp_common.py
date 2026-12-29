@@ -92,16 +92,12 @@ _VIDEO_GONE_MESSAGE = re.compile(
     r"|not available in your country"
     r")"
 )
-# Nothing to play, or not a video link: also how YouTube withholding formats
-# from a blocked client looks.
+# Nothing to play: also how YouTube withholding formats from a blocked client looks.
 _NOTHING_TO_PLAY_MESSAGE = re.compile(
-    r"(?i)("
-    r"no video formats found"
-    r"|requested format is not available"
-    r"|unsupported url"
-    r"|is not a valid url"
-    r")"
+    r"(?i)(no video formats found|requested format is not available)"
 )
+# A web page, or no link at all.
+_NOT_A_VIDEO_MESSAGE = re.compile(r"(?i)(unsupported url|is not a valid url)")
 # A video that is not out yet: a premiere or a scheduled live stream.
 _NOT_STARTED_MESSAGE = re.compile(
     r"(?i)("
@@ -579,6 +575,11 @@ def classify_ytdlp_error(
             ERROR_KIND_RATE_LIMIT,
             "The site is refusing this server for now (too many requests). "
             "Wait a while, then try again.",
+        )
+
+    if _NOT_A_VIDEO_MESSAGE.search(raw):
+        return _finish(
+            ERROR_KIND_UNAVAILABLE, "There is no video Horde can download at this link."
         )
 
     if _VIDEO_GONE_MESSAGE.search(raw) or _NOTHING_TO_PLAY_MESSAGE.search(raw):

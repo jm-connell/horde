@@ -17,7 +17,7 @@ export default function HistoryMenu({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { flip, anchorRef } = useFlipMenu(open, 100);
+  const { flip, anchorRef } = useFlipMenu(open, () => setOpen(false), 100);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {

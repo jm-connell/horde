@@ -138,6 +138,18 @@ export default function TopNav() {
     if (location.pathname !== "/") setSearchOpen(false);
   }, [location.pathname]);
 
+  // A search in the address (after a reload, or Back to the results) shows its
+  // words. Nobody tapped the box, so it does not take the focus: on a phone that
+  // would raise the keyboard over the results.
+  const searchedFor =
+    location.pathname === "/"
+      ? new URLSearchParams(location.search).get("q")
+      : null;
+  const typing = useRef(false);
+  useEffect(() => {
+    if (searchedFor) setSearchOpen(true);
+  }, [searchedFor]);
+
   useEffect(() => {
     if (!useHamburger) {
       setMenuRendered(false);
@@ -182,7 +194,10 @@ export default function TopNav() {
       if (e.key === "Escape") setSearchOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    const id = window.setTimeout(() => searchInputRef.current?.focus(), 0);
+    const id = window.setTimeout(() => {
+      if (typing.current) searchInputRef.current?.focus();
+      typing.current = false;
+    }, 0);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.clearTimeout(id);
@@ -256,6 +271,7 @@ export default function TopNav() {
   ]);
 
   const openSearch = () => {
+    typing.current = true;
     // Render the box and focus it within the tap: iOS only raises the
     // keyboard for a focus made while handling the user's gesture.
     flushSync(() => {
@@ -354,6 +370,7 @@ export default function TopNav() {
         // stray key press does not pull the user off the watch page.
         setMenuOpen(false);
         showNav();
+        typing.current = true;
         setSearchOpen(true);
       } else {
         desktopSearchRef.current?.focus();

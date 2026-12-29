@@ -953,6 +953,7 @@ function DownloadJobCard({
           title="Cancel this download?"
           body="The download will stop. You can retry it later from this page."
           confirmLabel="Cancel download"
+          cancelLabel="Keep downloading"
           danger
           onCancel={() => setCancelConfirm(false)}
           onConfirm={() => void confirmCancel()}

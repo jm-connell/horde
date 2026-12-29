@@ -20,7 +20,10 @@ export default function SubscribeLine({
 
   const onSubscribe = () =>
     subscribe(channelUrl, channel).then(
-      () => showToast(`Subscribed to ${channel}`),
+      () =>
+        showToast(
+          `Subscribed to ${channel}. New videos show up in Recommended.`
+        ),
       (err: unknown) => showError(`Could not subscribe: ${describeError(err)}`)
     );
 

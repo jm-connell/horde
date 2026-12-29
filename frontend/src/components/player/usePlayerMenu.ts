@@ -1,8 +1,11 @@
 import { useCallback, useState, type RefObject } from "react";
+import { useBackToClose } from "../../hooks/useBackToClose";
+import { useIsMobile } from "../../hooks/useIsMobile";
 
 export type PlayerMenu = "speed" | "quality";
 
-/** At most one control-bar popup (speed or quality) is open at a time. */
+/** At most one control-bar popup (speed or quality) is open at a time. On a
+ *  phone, Back closes it. */
 export function usePlayerMenu() {
   const [openMenu, setOpenMenu] = useState<PlayerMenu | null>(null);
   const toggleMenu = useCallback((menu: PlayerMenu) => {
@@ -11,6 +14,8 @@ export function usePlayerMenu() {
   const closeMenu = useCallback((menu: PlayerMenu) => {
     setOpenMenu((open) => (open === menu ? null : open));
   }, []);
+  const isMobile = useIsMobile();
+  useBackToClose(openMenu !== null && isMobile, () => setOpenMenu(null));
   return { openMenu, menuOpen: openMenu !== null, toggleMenu, closeMenu };
 }
 

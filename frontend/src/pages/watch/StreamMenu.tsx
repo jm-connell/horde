@@ -26,7 +26,7 @@ export default function StreamMenu({
   const [open, setOpen] = useState(false);
   const { addToQueue } = usePlaybackActions();
   const { showToast, showError } = useToast();
-  const { flip, anchorRef } = useFlipMenu(open, 220);
+  const { flip, anchorRef } = useFlipMenu(open, () => setOpen(false), 220);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const link = safeHref(meta.source_url ?? url);
   const onYouTube = Boolean(link && extractYouTubeId(link, ""));
