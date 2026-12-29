@@ -294,3 +294,14 @@ test.describe("on a phone", () => {
     expect((await panel.boundingBox())!.y).toBeGreaterThan(0);
   });
 });
+
+test("the player keeps its place while a stream loads", async ({ page }) => {
+  await openStream(page); // Its media never comes.
+  const video = page.locator("video");
+  await expect(video).toBeVisible();
+  const box = (await video.boundingBox())!;
+  expect(box.height).toBeGreaterThan(300);
+  // The bar lines up with the picture in theater mode; none is known yet.
+  const brand = page.locator("header").getByRole("link", { name: "HORDE" });
+  expect((await brand.boundingBox())!.x).toBeLessThan(60);
+});

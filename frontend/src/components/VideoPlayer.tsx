@@ -565,16 +565,22 @@ export default function VideoPlayer({
     asideOpenerRef.current?.focus({ preventScroll: true });
   }, [asideOpener]);
 
-  const { wrapperClass, innerClass, miniStyle, videoClass, subtitleClass } =
-    playerLayout({
-      isMini,
-      isMobile,
-      isNativeFullscreen,
-      mode,
-      videoAspect,
-      canMoveMini: Boolean(onMiniMove),
-      subtitleSize,
-    });
+  const {
+    wrapperClass,
+    innerClass,
+    miniStyle,
+    videoClass,
+    videoStyle,
+    subtitleClass,
+  } = playerLayout({
+    isMini,
+    isMobile,
+    isNativeFullscreen,
+    mode,
+    videoAspect,
+    canMoveMini: Boolean(onMiniMove),
+    subtitleSize,
+  });
 
   // Live: the seek bar spans the DVR window, 0 = its oldest segment.
   const liveStart = liveWindow?.start ?? 0;
@@ -671,6 +677,7 @@ export default function VideoPlayer({
           onPointerCancel={isMini ? undefined : onVideoPointerCancel}
           onMouseLeave={isMini ? undefined : endHold}
           className={`${videoClass} ${subtitleClass}`}
+          style={videoStyle}
         >
           {/* Kept for PiP / iOS native-fullscreen fallback; overlay paints normally. */}
           {tracksMounted &&
