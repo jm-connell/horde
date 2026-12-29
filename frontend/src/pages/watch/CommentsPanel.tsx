@@ -379,7 +379,8 @@ export default function CommentsPanel({
 
           {items.length > 0 && youtubeId && (
             // The same overlay thumb as the description and chapters.
-            <div className="group relative">
+            // It reaches into the box's padding, so the thumb is at its edge.
+            <div className="group relative -mr-4">
               <div
                 ref={threadsRef}
                 // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
@@ -388,7 +389,7 @@ export default function CommentsPanel({
                 data-horde="comment-threads-scroll"
                 // Theater sets the variable to end the comments level with
                 // the cards beside them (`TheaterRelated`).
-                className="horde-meta-scrollbar max-h-[var(--horde-comments-fit,min(36rem,70vh))] overflow-y-auto rounded-md pr-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="horde-meta-scrollbar max-h-[var(--horde-comments-fit,min(36rem,70vh))] overflow-y-auto rounded-md pr-7 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <ol data-horde="comment-threads" className="space-y-4">
                   {items.slice(0, shown).map((c) => (
