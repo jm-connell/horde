@@ -92,7 +92,7 @@ export default function Watch() {
   const startParam = parseStartParam(searchParams.get("t"));
   const [settings, updateSettings] = useSettings();
   const isMobile = useIsMobile();
-  const { mode, queue } = usePlaybackSession();
+  const { mode, queue, fileMissingId } = usePlaybackSession();
 
   const libraryValid = Number.isFinite(libraryId) && libraryId !== 0;
   const { source, setSource, loading, error, setVideo } = useWatchVideo({
@@ -112,7 +112,17 @@ export default function Watch() {
     channelParam,
     streamStarted,
   });
-  const video = source?.kind === "library" ? source.video : null;
+  const loaded = source?.kind === "library" ? source.video : null;
+  // Its file turned out to be gone as it was to play: from here on the page
+  // treats it like one restored without its file.
+  const fileMissing = loaded != null && loaded.id === fileMissingId;
+  const video = useMemo(
+    () =>
+      loaded && fileMissing
+        ? { ...loaded, status: "missing" as const }
+        : loaded,
+    [loaded, fileMissing]
+  );
   const actions = useWatchActions({ video, setSource });
   // The chat answers questions about this video from its channel (Ask).
   const location = useLocation();
@@ -377,7 +387,7 @@ export default function Watch() {
     source.kind === "library" ? (
       <LibraryButtons
         key={source.video.id}
-        video={source.video}
+        video={video ?? source.video}
         actions={actions}
         onVideoUpdated={setVideo}
         onSaveClip={openClip}

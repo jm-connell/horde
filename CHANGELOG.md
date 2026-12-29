@@ -58,6 +58,10 @@ All notable changes to Horde are documented here. The format follows
 - **H.264 and HEVC videos in an .mkv file play again** in browsers that can play
   them. Horde said "This device can't decode H.264 video" and offered a copy it
   then would not make.
+- **A video whose file is gone says so.** When a file was moved, renamed or
+  deleted outside Horde, the watch page said to check your connection. It now
+  says the file isn't there and where it belongs, with **Download again** where
+  there is a link.
 
 ## [1.6.0] - 2026-12-29
 

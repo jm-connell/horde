@@ -81,6 +81,7 @@ import {
 } from "../hooks/useStreamWatchReporter";
 import { useAccountPosition } from "../hooks/useAccountPosition";
 import { getItem, getJson, removeItem, setItem, setJson } from "../storage";
+import { useToast } from "./ToastContext";
 export interface StreamSession {
   url: string;
   title: string;
@@ -144,6 +145,11 @@ export interface PlaybackSession {
   mode: ViewMode;
   /** True when the floating mini-player is showing (browsing away from Watch). */
   miniPlayerActive: boolean;
+  /**
+   * The library video that could not play because its file is not on the
+   * server's disk (null once anything plays): the watch page says so.
+   */
+  fileMissingId: number | null;
 }
 
 export interface PlaybackLayout {
@@ -279,6 +285,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const [videoFrameInset, setVideoFrameInset] = useState(0);
   const [playerAside, setPlayerAside] = useState<HTMLElement | null>(null);
   const [mediaSuspended, setMediaSuspended] = useState(false);
+  const [fileMissingId, setFileMissingId] = useState<number | null>(null);
 
   const setMiniWidth = useCallback((w: number | null) => {
     setMiniWidthState(w);
@@ -545,6 +552,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           ? opened
           : { ...opened, last_position_sec: from };
       setMediaSuspended(false);
+      setFileMissingId(null);
       setCurrent((prev) => {
         if (prev?.id != null && prev.id !== video.id) {
           recentWatchedRef.current = [
@@ -641,6 +649,20 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     setMiniPos(null);
     setMiniCornerAnchor(true);
   }, [setMiniPos]);
+
+  // The watch page takes it from here; anywhere else the player just goes, so
+  // say why.
+  const { showError } = useToast();
+  const handleFileMissing = useCallback(
+    (video: Video) => {
+      close();
+      setFileMissingId(video.id);
+      if (!dock) {
+        showError(`“${video.title}” stopped: its file isn't on this server.`);
+      }
+    },
+    [close, dock, showError]
+  );
 
   // A deleted video stops at once, wherever it is playing.
   useEffect(() => {
@@ -952,8 +974,17 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       queue,
       mode: shownMode,
       miniPlayerActive,
+      fileMissingId,
     }),
-    [current, stream, streamReady, queue, shownMode, miniPlayerActive]
+    [
+      current,
+      stream,
+      streamReady,
+      queue,
+      shownMode,
+      miniPlayerActive,
+      fileMissingId,
+    ]
   );
   const layout = useMemo<PlaybackLayout>(
     () => ({
@@ -1087,7 +1118,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const libraryRendition = useLibraryRendition(
     current,
     settings.downloadVideoCodec,
-    updateCurrentVideo
+    updateCurrentVideo,
+    handleFileMissing
   );
 
   // Query params bust the browser cache when the stored file is replaced.

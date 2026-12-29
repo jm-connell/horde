@@ -98,8 +98,10 @@ For API clients: the `204` of `DELETE /api/videos/{id}?delete_file=true` and of 
 After a [restore](../ops/backup-restore.md#restore), videos whose file isn't on this server stay in the library as **Not on disk** entries: a muted thumbnail with a **Not on disk** badge. They keep their title, notes, tags, watch history, playlist places and AI data, and they show up in search and playlists like any other video.
 
 - **See only them**: **Settings → System → Backup → Last restore → Show in library** opens the library filtered to them (`/?missing=1`). The **Not on disk** chip beside the title clears the filter.
-- **Opening one** shows why there is nothing to play instead of the player. **Download again** gets the file back for anyone who may download videos, when the video has a link to download it from. An imported video whose file wasn't in the backup can't be downloaded again; remove it, or put its file back yourself.
+- **Opening one** shows why there is nothing to play instead of the player. **Download again** gets the file back for anyone who may download videos, when the video has a link to download it from. A video without a link, such as an import, can't be downloaded again; remove it, or put its file back yourself.
 - **When the file lands**, downloaded again or copied into its old place under the downloads folder, the entry turns into a normal video.
+
+The [watch page](watching.md) says the same of any video whose file was moved, renamed or deleted outside Horde, with the place the file belongs. Such a video keeps its normal card, because a drive that is only not mounted looks the same: once the file is back in its place, the video plays the next time you open it.
 
 To download them all at once, or remove the ones that can't come back, use **Last restore** in Settings → System → Backup.
 
