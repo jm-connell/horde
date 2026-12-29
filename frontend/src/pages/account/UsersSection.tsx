@@ -59,7 +59,7 @@ export default function UsersSection() {
   const remove = async (u: UserAccount) => {
     const ok = await confirm({
       title: `Delete ${u.username}?`,
-      body: "Their account, watch history, AI chats and saved preferences are removed. Videos and playlists stay.",
+      body: "Their account, watch history, AI chats, private playlists and saved preferences are removed. Videos and App-wide playlists stay.",
       confirmLabel: "Delete user",
       danger: true,
     });
