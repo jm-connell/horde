@@ -241,7 +241,9 @@ def check_url(url: str) -> CheckedUrl:
     except ValueError as exc:
         raise UnsafeUrlError("Not a valid URL") from exc
     if parts.scheme.lower() not in ALLOWED_SCHEMES:
-        raise UnsafeUrlError("That is not a web link. It should start with http:// or https://.")
+        raise UnsafeUrlError(
+            "That is not a web link. It should start with http:// or https://."
+        )
     if not host:
         raise UnsafeUrlError("URL has no host")
     if parts.username is not None or parts.password is not None:
