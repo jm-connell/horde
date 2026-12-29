@@ -210,7 +210,12 @@ Playlist and channel URLs are library-only (device destination is hidden). For a
 | **Subscribe** | Sync with the YouTube playlist and download new videos as they appear |
 | **Download videos** | Download like regular videos, without organizing into a playlist |
 
-A **channel** is a list of its videos to pick from; they download like any other video. **Subscribe and download new uploads** also [subscribes](channels.md#subscriptions) you to it and downloads what it uploads from now on, at the chosen resolution (it needs the **Manage subscriptions** permission). To have only the new ones, deselect all, or press **Subscribe** while the list is still being read.
+A **channel** is a list of its videos to pick from; they download like any other video. Two switches, both off, do more with the channel, each on its own:
+
+- **Subscribe** [subscribes](channels.md#subscriptions) you to it, and downloads nothing by itself (it needs the **Manage subscriptions** permission).
+- **Download new uploads** downloads what the channel uploads from now on, at the chosen resolution, whether you subscribe or not. Like in the channel's settings, this is one setting for everyone on the server.
+
+To use only the switches, deselect all videos, or press the button while the list is still being read. What is on already is said in place of its switch.
 
 **Max resolution for all videos** applies to the whole playlist or channel. In the queue, **Up next** changes it for everything that waits (a member: for their own downloads), and each row for one video.
 

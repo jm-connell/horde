@@ -155,9 +155,12 @@ export default function Download() {
   const [loadingPlaylist, setLoadingPlaylist] = useState(false);
   const [playlistError, setPlaylistError] = useState<string | null>(null);
   const [pickedMode, setPickedMode] = useState<PlaylistMode>("import");
-  /** Of a pasted channel: subscribe, and have its new uploads downloaded. */
-  const [keepUp, setKeepUp] = useState(false);
-  const { subscribeAndDownload } = useSubscribe();
+  /** Of a pasted channel: subscribe to it. */
+  const [subscribeToo, setSubscribeToo] = useState(false);
+  /** Of a pasted channel: have its new uploads downloaded (for everyone). */
+  const [newUploads, setNewUploads] = useState(false);
+  const keepUp = subscribeToo || newUploads;
+  const { subscribeAndDownload, downloadNewUploads } = useSubscribe();
 
   /** Waiting downloads opened from the Up next list into full cards. */
   const [openedJobs, setOpenedJobs] = useState<Set<number>>(new Set());
@@ -213,7 +216,8 @@ export default function Download() {
 
   useEffect(() => {
     setPickedMode("import");
-    setKeepUp(false);
+    setSubscribeToo(false);
+    setNewUploads(false);
     // A title read from the last link does not belong to this one.
     const lastRead = readTitleRef.current;
     readTitleRef.current = "";
@@ -362,7 +366,7 @@ export default function Download() {
   const playlistMode = isChannel ? "videos" : pickedMode;
   const channelUrl = preview?.channel_url ?? urlList[0] ?? "";
   const channelName = preview?.channel ?? preview?.title ?? "this channel";
-  const { follows } = useFollows(isChannel);
+  const { follows, isFetched: followsRead } = useFollows(isChannel);
   const alreadyFollowed =
     isChannel &&
     !!followOf(follows, normalizeChannelUrl(channelUrl) ?? "", channelName);
@@ -416,7 +420,7 @@ export default function Download() {
   const importButtonLabel = useMemo(() => {
     if (submitting) return "Starting…";
     if (keepUp && selectedUrls.size === 0) {
-      return alreadyFollowed ? "Download new uploads" : "Subscribe";
+      return subscribeToo ? "Subscribe" : "Download new uploads";
     }
     if (playlistMode === "subscribe") {
       const count = playlistEntries.length;
@@ -432,13 +436,13 @@ export default function Download() {
       count === 0
         ? "Download videos"
         : `Download ${count} video${count === 1 ? "" : "s"}${
-            keepUp && !alreadyFollowed ? " and subscribe" : ""
+            subscribeToo ? " and subscribe" : ""
           }`;
     return approx ? `${base} (${approx})` : base;
   }, [
     submitting,
     keepUp,
-    alreadyFollowed,
+    subscribeToo,
     playlistMode,
     playlistEntries.length,
     selectedUrls.size,
@@ -602,11 +606,17 @@ export default function Download() {
     setImportedPlaylist(null);
     try {
       if (keepUp) {
-        await subscribeAndDownload(channelUrl, channelName, {
-          indexAsk: true,
-          preset,
-        });
-        setKeepUp(false); // Done, should the downloads fail and be tried again.
+        if (subscribeToo) {
+          await subscribeAndDownload(channelUrl, channelName, {
+            indexAsk: true,
+            preset: newUploads ? preset : null,
+          });
+        } else {
+          await downloadNewUploads(channelUrl, channelName, preset);
+        }
+        // Done, should the downloads fail and be tried again.
+        setSubscribeToo(false);
+        setNewUploads(false);
         if (selected.length === 0) {
           setUrl("");
           setPreview(null);
@@ -806,24 +816,38 @@ export default function Download() {
                 <p className="text-sm font-medium text-gray-300">
                   Videos from {channelName}
                 </p>
-                {autodownload?.enabled ? (
-                  <p className="text-xs text-muted">
-                    New uploads of this channel are downloaded already.
-                  </p>
-                ) : (
-                  autodownload &&
-                  can("manage_subscriptions") && (
-                    <label className="flex items-center gap-2.5 text-sm text-gray-200">
-                      <Toggle
-                        checked={keepUp}
-                        onChange={() => setKeepUp((v) => !v)}
-                      />
-                      {alreadyFollowed
-                        ? "Also download new uploads"
-                        : "Subscribe and download new uploads"}
-                    </label>
-                  )
+                {(alreadyFollowed || autodownload?.enabled) && (
+                  <div className="space-y-1 text-xs text-muted">
+                    {alreadyFollowed && (
+                      <p>You subscribe to this channel already.</p>
+                    )}
+                    {autodownload?.enabled && (
+                      <p>New uploads of this channel are downloaded already.</p>
+                    )}
+                  </div>
                 )}
+                <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-200 empty:hidden">
+                  {followsRead &&
+                    !alreadyFollowed &&
+                    can("manage_subscriptions") && (
+                      <label className="flex items-center gap-2.5">
+                        <Toggle
+                          checked={subscribeToo}
+                          onChange={() => setSubscribeToo((v) => !v)}
+                        />
+                        Subscribe
+                      </label>
+                    )}
+                  {autodownload && !autodownload.enabled && (
+                    <label className="flex items-center gap-2.5">
+                      <Toggle
+                        checked={newUploads}
+                        onChange={() => setNewUploads((v) => !v)}
+                      />
+                      Download new uploads
+                    </label>
+                  )}
+                </div>
               </>
             ) : (
               <PlaylistModePicker

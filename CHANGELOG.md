@@ -22,6 +22,9 @@ All notable changes to Horde are documented here. The format follows
   subscriptions that is about 2,300 requests on a usual day instead of 37,000.
   Opening Horde after a while, the live list takes a few seconds to fill. See
   [ADR 0064](docs/adr/0064-live-checks-only-while-somebody-looks.md).
+- **Subscribe to a pasted channel without downloading its uploads.** The Download
+  page has two switches now, **Subscribe** and **Download new uploads**, and each
+  does only what it says.
 
 ### Fixed
 

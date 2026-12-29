@@ -296,9 +296,35 @@ export function useSubscribe() {
   };
 
   /**
-   * Subscribe and, with a preset, have the channel's new uploads downloaded.
-   * That is one setting for everyone: where it is on already, it stays as it is.
+   * Have a channel's new uploads downloaded, for everyone and whether or not
+   * this account subscribes to it. Where that is on already it stays as it is.
    */
+  const turnOnDownloads = async (
+    url: string,
+    channel: string,
+    preset: string
+  ) => {
+    const current = await api.getChannelAutodownload({ url });
+    if (!current.enabled) {
+      await api.updateChannelAutodownload({
+        url,
+        channel,
+        enabled: true,
+        previous_mode: "none",
+        quality_preset: preset,
+        include_completed_streams: false,
+      });
+    }
+    // Subscribing read the list before automatic downloads were on.
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.follows.subscriptions,
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["channels", "autodownload"],
+    });
+  };
+
+  /** Subscribe and, with a preset, have the channel's new uploads downloaded. */
   const subscribeAndDownload = async (
     url: string,
     name: string,
@@ -306,37 +332,28 @@ export function useSubscribe() {
   ) => {
     const followed = await subscribe(url, name, { indexAsk });
     const channel = followed.channel_name ?? name;
-    if (preset) {
-      const current = await api.getChannelAutodownload({
-        url: followed.channel_url,
-      });
-      if (!current.enabled) {
-        await api.updateChannelAutodownload({
-          url: followed.channel_url,
-          channel,
-          enabled: true,
-          previous_mode: "none",
-          quality_preset: preset,
-          include_completed_streams: false,
-        });
-      }
-    }
+    if (preset) await turnOnDownloads(followed.channel_url, channel, preset);
     showToast(
       preset
         ? `Subscribed to ${channel}; new uploads will download by themselves`
         : `Subscribed to ${channel}`
     );
-    if (preset) {
-      // Subscribing read the list before automatic downloads were on.
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.follows.subscriptions,
-      });
-    }
+  };
+
+  /** Have a channel's new uploads downloaded without subscribing to it. */
+  const downloadNewUploads = async (
+    url: string,
+    name: string,
+    preset: string
+  ) => {
+    await turnOnDownloads(url, name, preset);
+    showToast(`New uploads of ${name} will download by themselves`);
   };
 
   return {
     subscribe,
     subscribeAndDownload,
+    downloadNewUploads,
     pending: follow.isPending,
     mayIndex,
   };
