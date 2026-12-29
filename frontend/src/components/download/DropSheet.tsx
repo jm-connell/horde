@@ -291,7 +291,8 @@ export default function DropSheet({
         aria-hidden
         data-horde="download-backdrop"
         onClick={onClose}
-        className={`fixed inset-0 z-50 touch-none ${open ? "" : "pointer-events-none"}`}
+        // The page does not scroll under it; the iPhone app's swipe back works.
+        className={`fixed inset-0 z-50 touch-pan-x ${open ? "" : "pointer-events-none"}`}
       >
         <div
           className={`absolute inset-x-0 bottom-0 transition-colors duration-200 starting:bg-transparent ${

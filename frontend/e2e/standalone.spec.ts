@@ -195,12 +195,15 @@ test("a swipe closes the dialog or sheet on top before it goes back", async ({
   await swipe();
   await expect(dialog).toHaveCount(0);
 
-  await page.locator("[data-horde='download-button']").click();
   const sheet = page.getByRole("dialog", { name: "Download" });
-  await expect(sheet).toBeVisible();
-  await swipe();
-  await expect(sheet).toHaveCount(0);
-  await expect(page).toHaveURL(/\/watch\//);
+  // On the sheet, and on the dimmed page above it.
+  for (const y of [760, 300]) {
+    await page.locator("[data-horde='download-button']").click();
+    await expect(sheet).toBeVisible();
+    await drag(cdp, [[4, y], ...rightwards(4, 200, y)]);
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/watch\//);
+  }
 
   await swipe();
   await expect(page).toHaveURL(/\/$/);
