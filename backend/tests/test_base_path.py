@@ -241,9 +241,14 @@ def test_https_is_not_demanded_of_a_name_shared_with_other_apps(monkeypatch):
     assert "Strict-Transport-Security" not in security_headers("/", https=True)
 
 
-def test_the_cookie_of_the_longest_path_counts(anon_client, client):
-    """Browsers send it first; one left from another path comes after it."""
+def test_the_cookie_of_the_longest_path_counts(anon_client, client, monkeypatch):
+    """Browsers send it first; one left from another path comes after it. Without
+    a base path there is one path only, and the last one counts as it always did."""
     fresh = client.cookies["horde_session"]
+    twice = {"Cookie": f"horde_session=stale; horde_session={fresh}"}
+    state = anon_client.get("/api/auth/state", headers=twice)
+    assert state.json()["authenticated"]
+    monkeypatch.setattr(config, "BASE_PATH", "/horde")
     for cookies, known in [
         (f"horde_session={fresh}; horde_session=stale", True),
         (f"other=1; horde_session={fresh}", True),

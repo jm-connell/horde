@@ -121,8 +121,10 @@ def worker(script: str) -> str:
 
 
 def first_cookie(request: Request, name: str) -> str | None:
-    """The cookie ``name`` for the longest path, which browsers send first. One
-    left from another path of this address comes after it."""
+    """The cookie ``name``. Under a base path, the one for the longest path, which
+    browsers send first: one left from another path of this address comes after it."""
+    if not config.BASE_PATH:
+        return request.cookies.get(name)
     for line in request.headers.getlist("cookie"):
         for pair in line.split(";"):
             value = cookie_parser(pair).get(name)
