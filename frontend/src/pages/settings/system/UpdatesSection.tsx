@@ -10,6 +10,7 @@ import { Section } from "../ui";
 import type { SystemState } from "../useSystemState";
 import type { UpdateTone } from "./updateView";
 import { button } from "../../../components/buttons";
+import { withBase } from "../../../basePath";
 
 const TONE_CLASS: Record<UpdateTone, string> = {
   progress: "text-gray-200",
@@ -270,7 +271,7 @@ export default function UpdatesSection({ system }: { system: SystemState }) {
         {health?.wiki_available && (
           <p className="text-xs text-muted">
             <a
-              href="/wiki/getting-started/updating/"
+              href={withBase("/wiki/getting-started/updating/")}
               target="_blank"
               rel="noreferrer"
               className="text-accent underline underline-offset-2"

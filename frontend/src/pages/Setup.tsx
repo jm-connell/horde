@@ -33,6 +33,7 @@ import {
 import { button } from "../components/buttons";
 import { probeDecodeSupport } from "../utils/decodeCapability";
 import { STEPS, wizardSteps, type Step } from "./setupSteps";
+import { withBase } from "../basePath";
 
 type AiChoice = "skip" | "connect" | "bundled";
 
@@ -104,7 +105,7 @@ export default function Setup() {
   const heightRef = useRef<number | null>(null);
 
   useEffect(() => {
-    fetch("/api/health")
+    fetch(withBase("/api/health"))
       .then((r) => r.json())
       .then(setHealth)
       .catch(() => undefined);
@@ -447,7 +448,7 @@ function WizardPanel({
               <p className="text-xs text-muted">
                 Docs stay available at{" "}
                 <a
-                  href="/wiki/"
+                  href={withBase("/wiki/")}
                   target="_blank"
                   rel="noreferrer"
                   className="text-accent hover:underline"
@@ -700,7 +701,7 @@ function WizardPanel({
                       {" "}
                       (
                       <a
-                        href="/wiki/ops/ai-setup/#gpu-templates"
+                        href={withBase("/wiki/ops/ai-setup/#gpu-templates")}
                         target="_blank"
                         rel="noreferrer"
                         className="text-accent hover:underline"

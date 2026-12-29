@@ -34,6 +34,7 @@ import { CheckIcon } from "./icons";
 import RollingNumber from "./RollingNumber";
 import { secondsText } from "./rollingNumber";
 import ThemedSelect from "./ThemedSelect";
+import { withBase } from "../basePath";
 
 const CHIP =
   "inline-flex max-w-full items-baseline gap-1 rounded-md border border-ink-700 bg-ink-950 px-1.5 py-px align-baseline text-[0.95em] font-medium text-accent hover:border-accent focus-visible:border-accent";
@@ -87,7 +88,12 @@ export function HelpTokenLink({
     // The wiki is served beside the app, not by its router.
     if (page.path.startsWith("/wiki")) {
       return (
-        <a href={page.path} target="_blank" rel="noreferrer" className={CHIP}>
+        <a
+          href={withBase(page.path)}
+          target="_blank"
+          rel="noreferrer"
+          className={CHIP}
+        >
           {page.label}
         </a>
       );

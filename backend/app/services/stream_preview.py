@@ -23,6 +23,7 @@ from xml.sax.saxutils import quoteattr
 
 import httpx
 
+from ..base_path import public_path
 from .media_info import vp9_level
 from .url_clean import youtube_video_id
 from .url_safety import UnsafeUrlError, UrlFetchError, fetch_bytes
@@ -1161,7 +1162,10 @@ def _attr(value: Any) -> str:
 def _media_base_url(token: str, itag: str) -> str:
     """The proxied BaseURL for one representation, as XML element text."""
     return xml_escape(
-        f"/api/preview/media?token={quote(token, safe='')}&itag={quote(itag, safe='')}"
+        public_path(
+            f"/api/preview/media?token={quote(token, safe='')}"
+            f"&itag={quote(itag, safe='')}"
+        )
     )
 
 

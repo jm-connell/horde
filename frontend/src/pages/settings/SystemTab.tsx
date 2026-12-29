@@ -19,6 +19,7 @@ import SecuritySection from "./system/SecuritySection";
 import MonitoringSection from "./system/MonitoringSection";
 import SystemStatsSnippet from "./SystemStatsSnippet";
 import RollingNumber from "../../components/RollingNumber";
+import { withBase } from "../../basePath";
 
 export default function SystemTab() {
   const confirm = useConfirm();
@@ -373,7 +374,7 @@ export default function SystemTab() {
           </p>
           <div className="flex flex-wrap gap-3">
             <a
-              href="/wiki/"
+              href={withBase("/wiki/")}
               target="_blank"
               rel="noreferrer"
               className={PANEL_BTN}
@@ -381,7 +382,7 @@ export default function SystemTab() {
               Wiki
             </a>
             <a
-              href="/docs"
+              href={withBase("/docs")}
               target="_blank"
               rel="noreferrer"
               className={PANEL_BTN}

@@ -119,6 +119,60 @@ def _valid_public_url(raw: str) -> str | None:
     return raw
 
 
+#: What the first part of ``HORDE_BASE_PATH`` cannot be: Horde's own paths, so an
+#: address with the prefix is never mistaken for one without it.
+RESERVED_BASE_PATHS = frozenset(
+    [
+        "account",
+        "api",
+        "assets",
+        "docs",
+        "download",
+        "history",
+        "import",
+        "join",
+        "login",
+        "logs",
+        "offline",
+        "openapi.json",
+        "playlists",
+        "preview",
+        "redoc",
+        "review",
+        "settings",
+        "setup",
+        "subscriptions",
+        "watch",
+        "wiki",
+    ]
+)
+
+
+def _base_path() -> str:
+    """``HORDE_BASE_PATH`` as ``/path`` without a trailing slash; empty for the root."""
+    raw = os.environ.get("HORDE_BASE_PATH", "").strip().strip("/")
+    if not raw:
+        return ""
+    if (
+        not all(
+            re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", p) for p in raw.split("/")
+        )
+        or raw.split("/")[0].lower() in RESERVED_BASE_PATHS
+    ):
+        logger.warning(
+            "Ignoring HORDE_BASE_PATH %r: it must be a path such as /horde, of "
+            "letters, digits, dots, dashes and underscores, and not begin with a "
+            "path Horde uses itself (such as /api or /watch)",
+            raw,
+        )
+        return ""
+    return f"/{raw}"
+
+
+# The path of a shared address that a reverse proxy gives Horde (base_path.py).
+BASE_PATH: str = _base_path()
+
+
 def _public_url() -> str:
     """``HORDE_PUBLIC_URL`` without a trailing slash; empty unless it is a usable http(s) URL."""
     raw = os.environ.get("HORDE_PUBLIC_URL", "").strip().rstrip("/")

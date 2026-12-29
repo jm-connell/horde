@@ -57,6 +57,68 @@ horde.example.com {
 
 If Caddy runs in Docker on the same Compose network, `reverse_proxy horde:8080` instead of `127.0.0.1:8686`.
 
+## Under a path of a shared address {#base-path}
+
+A proxy can tell apps apart by name (`horde.example.com`, `photos.example.com`) or by path (`example.com/horde`, `example.com/photos`). **A name of its own is the better choice for Horde**: it needs nothing here, and keeps Horde apart from the other apps in the browser ([what sharing means](#base-path-limits)). When you have one name only, give Horde a path:
+
+1. Set `HORDE_BASE_PATH` to the path in `.env` (or in the stack's environment in Portainer), without a slash at the end, and recreate the container:
+
+    ```bash
+    HORDE_BASE_PATH=/horde
+    ```
+
+2. Send that path to Horde, as it is. No rewriting of pages is needed; remove any (`sub_filter` and the like) you had.
+
+    === "nginx"
+
+        ```nginx
+        # In the server block of the shared name.
+        location /horde/ {
+            # No slash or path after the port: Horde gets /horde/... as it came.
+            proxy_pass http://127.0.0.1:8686;
+            proxy_set_header Host              $http_host;
+            proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_http_version 1.1;
+            proxy_buffering off;       # progress and Ask answers arrive as they come
+            proxy_read_timeout 1h;
+            client_max_body_size 0;    # uploads and imports can be large
+        }
+        ```
+
+    === "Caddy"
+
+        ```caddyfile
+        example.com {
+                redir /horde /horde/
+                handle /horde/* {
+                        reverse_proxy 127.0.0.1:8686
+                }
+        }
+        ```
+
+    === "Traefik (labels)"
+
+        ```yaml
+        labels:
+          - traefik.enable=true
+          - traefik.http.routers.horde.rule=Host(`example.com`) && PathPrefix(`/horde`)
+          - traefik.http.services.horde.loadbalancer.server.port=8080
+        ```
+
+3. Open `https://example.com/horde/`. For a public name, also set `HORDE_TRUST_PROXY` and `HORDE_ALLOWED_HOSTS` as in the [checklist](internet-exposure.md).
+
+A proxy that takes the path off on the way (`proxy_pass http://127.0.0.1:8686/;` with a slash, Caddy's `handle_path`, Traefik's `StripPrefix`) works as well: Horde answers with and without it. Its own port goes on working too, and leads to the same path: `http://192.168.1.10:8686` opens `http://192.168.1.10:8686/horde/`. Health checks and monitoring can keep using `/api/ping` and `/api/metrics` there.
+
+### What to know {#base-path-limits}
+
+- **Apps on one name are not separated in the browser.** For the browser they are one site, so a script in another app under `example.com` can use Horde as you while you are signed in, and reads what Horde keeps in the browser. Only share the name with apps you trust as much as Horde. The session cookie is limited to the path, so the other apps' servers do not receive it.
+- **One Horde per name.** Two of them (`/horde` and `/horde2`) would mix up their settings and offline videos in the browser.
+- **A new address starts afresh in the browser.** After moving to the path: sign in again, install the app on your phone again, make the bookmark for sending links again, and save offline videos again (the old ones stay under the old address until you remove them there).
+- **Custom CSS** that uses one of Horde's own files needs the path in it: `url(/horde/api/backgrounds/…)`.
+- **HTTPS only for the name is up to the proxy.** Horde sends no `Strict-Transport-Security` under a path, since that would also apply to other apps at the same name, on every port.
+- The path is read when Horde starts, and is the same for everybody.
+
 ## SSO (Authelia, Authentik, Cloudflare Access)
 
 Put your existing SSO / identity gateway in front of Horde the same way as Caddy: terminate TLS and auth on the gateway, then reverse-proxy to Horde on localhost or the Docker network.

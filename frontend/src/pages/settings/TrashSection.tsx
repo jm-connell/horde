@@ -24,6 +24,7 @@ import { formatSize } from "../../utils";
 import { useSettingsPage } from "./context";
 import { Section } from "./ui";
 import { button } from "../../components/buttons";
+import { withBase } from "../../basePath";
 
 const TRASH_TERMS = [
   "trash",
@@ -295,7 +296,7 @@ function TrashRow({
         <div className="flex aspect-video w-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-ink-800 sm:w-24">
           {item.thumbnail_url ? (
             <FadeImage
-              src={item.thumbnail_url}
+              src={withBase(item.thumbnail_url)}
               alt=""
               loading="lazy"
               className="h-full w-full object-cover opacity-80"

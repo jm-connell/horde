@@ -1,4 +1,5 @@
 import { connectivity } from "../offline/connectivity";
+import { withBase } from "../basePath";
 
 /** One entry of a 422 response's `fields`: where the problem is and what it is. */
 export interface ApiErrorField {
@@ -167,7 +168,7 @@ export async function send(
   let resp: Response;
   const t0 = performance.now();
   try {
-    resp = await fetch(url, withCsrf(init));
+    resp = await fetch(withBase(url), withCsrf(init));
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw err;
@@ -214,7 +215,7 @@ export async function postEventStream(
   opts: ChatStreamOptions
 ): Promise<void> {
   const resp = await fetch(
-    url,
+    withBase(url),
     withCsrf({
       method: "POST",
       headers: {

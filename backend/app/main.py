@@ -12,10 +12,16 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    Response,
+)
 from fastapi.staticfiles import StaticFiles
 
-from . import config
+from . import base_path, config
 from .api import (
     ai,
     app_settings,
@@ -755,8 +761,17 @@ class _ImmutableStaticFiles(StaticFiles):
 _REVALIDATE_FILES = {"index.html", "sw.js", "manifest.json"}
 
 
-def _spa_file_response(path: Path) -> FileResponse:
-    response = FileResponse(path)
+def _spa_file_response(path: Path) -> Response:
+    response: Response
+    if config.BASE_PATH and path.name == "index.html":
+        response = HTMLResponse(base_path.page(path.read_text(encoding="utf-8")))
+    elif config.BASE_PATH and path.name == "manifest.json":
+        response = Response(
+            base_path.web_manifest(path.read_text(encoding="utf-8")),
+            media_type="application/json",
+        )
+    else:
+        response = FileResponse(path)
     if path.name in _REVALIDATE_FILES:
         response.headers["Cache-Control"] = "no-cache"
     else:

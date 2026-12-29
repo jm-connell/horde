@@ -22,6 +22,7 @@ import { providerKindLabel } from "../aiProviderUsage";
 import { providerLabel } from "../aiProviders";
 import EndpointFields from "./EndpointFields";
 import ModelField from "./ModelField";
+import { withBase } from "../../../basePath";
 
 /** One OpenAI-compatible connection for chat (and embeddings unless split). */
 export default function ConnectionPane() {
@@ -150,7 +151,7 @@ export default function ConnectionPane() {
             <code>/v1</code> added (no port: Ollama’s 11434). See{" "}
             <a
               className="underline underline-offset-2 hover:text-gray-300"
-              href="/wiki/ops/ai-setup/"
+              href={withBase("/wiki/ops/ai-setup/")}
               target="_blank"
               rel="noreferrer"
             >

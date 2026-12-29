@@ -11,6 +11,7 @@ import type { SystemStats } from "../../types";
 import { formatSize } from "../../utils";
 import { probeDecodeSupport } from "../../utils/decodeCapability";
 import { CHIP, CHIP_ACTIVE, PANEL_BTN } from "./constants";
+import { withBase } from "../../basePath";
 
 type Level = "low" | "mid" | "high";
 
@@ -213,7 +214,7 @@ export default function PlaybackCompatPicker({
         devices but not on older iPads, iPhones, Macs and TVs. Pick how Horde
         balances storage, server work and device support.{" "}
         <a
-          href="/wiki/guides/downloads/#compatibility-codecs"
+          href={withBase("/wiki/guides/downloads/#compatibility-codecs")}
           className="text-accent underline underline-offset-2"
         >
           Learn more

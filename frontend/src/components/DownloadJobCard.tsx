@@ -63,6 +63,7 @@ import DownloadBar from "./DownloadBar";
 import { ArrowIcon, CheckIcon, CloseIcon, ToTopIcon } from "./icons";
 import RollingNumber from "./RollingNumber";
 import { percentText } from "./rollingNumber";
+import { withBase } from "../basePath";
 interface Props {
   job: DownloadJob;
   live?: ProgressEvent;
@@ -457,7 +458,7 @@ function DownloadJobCard({
   const thumbFallbacks = [
     completed && videoId ? listThumbnailUrl(videoId) : null,
     remoteList,
-    completed && videoId ? `/api/thumbnails/${videoId}` : null,
+    completed && videoId ? withBase(`/api/thumbnails/${videoId}`) : null,
     job.thumbnail_url,
   ].filter((u, i, arr): u is string => !!u && arr.indexOf(u) === i);
   const thumbSrc = thumbFallbacks[0] ?? null;

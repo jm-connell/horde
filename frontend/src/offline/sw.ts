@@ -20,6 +20,7 @@ import {
 import { chunkSlices, parseRange, type ByteRange } from "./ranges";
 import { matchPreferCurrent } from "./cacheLookup";
 import { isServerOnlyPath } from "./serverPaths";
+import { withBase, withoutBase } from "../basePath";
 
 declare const __PRECACHE__: string[];
 declare const __SW_VERSION__: string;
@@ -45,6 +46,10 @@ interface SwScope {
 }
 const sw = self as unknown as SwScope;
 
+/** Horde's base path: the worker has no page to read it from, but is served
+ *  under it. */
+const BASE = new URL(".", sw.location.href).pathname.slice(0, -1);
+
 // Bump when the shape of runtime-cached responses changes; activation deletes
 // every other horde-runtime-* cache.
 const RUNTIME_VERSION = 2;
@@ -54,11 +59,11 @@ const SHELL_PREFIX = "horde-shell-";
 const SHELL_CACHE = `${SHELL_PREFIX}${__SW_VERSION__}`;
 /** Remembers which shell caches were activated, oldest first. */
 const META_CACHE = "horde-sw-meta";
-const VERSIONS_URL = "/__horde-shell-versions";
+const VERSIONS_URL = withBase("/__horde-shell-versions", BASE);
 /** Shell generations kept after activation: this release plus the previous. */
 const SHELL_GENERATIONS_KEPT = 2;
 const RUNTIME_MAX_ENTRIES = 60;
-const INDEX_URL = "/index.html";
+const INDEX_URL = withBase("/index.html", BASE);
 
 /*
  * Update lifecycle
@@ -83,7 +88,9 @@ sw.addEventListener("install", (event) => {
       // `reload` bypasses the HTTP cache so a new version never precaches
       // stale files.
       await cache.addAll(
-        __PRECACHE__.map((u) => new Request(u, { cache: "reload" }))
+        __PRECACHE__.map(
+          (u) => new Request(withBase(u, BASE), { cache: "reload" })
+        )
       );
     })()
   );
@@ -153,7 +160,7 @@ sw.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== sw.location.origin) return;
-  const path = url.pathname;
+  const path = withoutBase(url.pathname, BASE);
 
   if (req.mode === "navigate" && !isServerOnlyPath(path)) {
     event.respondWith(shellNavigation(req));

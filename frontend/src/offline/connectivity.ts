@@ -1,4 +1,5 @@
 import { safeStorage } from "../storage";
+import { withBase } from "../basePath";
 
 /**
  * Connection state for the nav status tag and offline mode.
@@ -27,7 +28,7 @@ export interface ConnectivityState {
   latencyMs: number | null;
 }
 
-export const PING_URL = "/api/ping";
+export const PING_URL = withBase("/api/ping");
 /** Offer the offline switch after this long without a first response. */
 export const OFFER_AFTER_MS = 5_000;
 /** Give up waiting and switch to offline mode automatically. */

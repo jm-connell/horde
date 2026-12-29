@@ -1,4 +1,5 @@
 import type { ProgressEvent } from "../types";
+import { withBase } from "../basePath";
 
 function parseFrame(data: string): ProgressEvent | null {
   try {
@@ -14,7 +15,7 @@ export function subscribeToJob(
   jobId: number,
   onEvent: (event: ProgressEvent) => void
 ): () => void {
-  const source = new EventSource(`/api/downloads/${jobId}/events`);
+  const source = new EventSource(withBase(`/api/downloads/${jobId}/events`));
   source.onmessage = (e) => {
     const parsed = parseFrame(e.data);
     if (!parsed) return;
@@ -40,7 +41,7 @@ export function subscribeToQueue(
   onEvent: (event: ProgressEvent) => void,
   onConnection?: (open: boolean) => void
 ): () => void {
-  const source = new EventSource("/api/downloads/events");
+  const source = new EventSource(withBase("/api/downloads/events"));
   source.onmessage = (e) => {
     const parsed = parseFrame(e.data);
     if (parsed) onEvent(parsed);

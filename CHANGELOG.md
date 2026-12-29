@@ -7,6 +7,15 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Horde can live at a path of a shared address,** such as
+  `https://example.com/horde`. Set `HORDE_BASE_PATH=/horde` and point your reverse
+  proxy's path at Horde; no rewriting of pages is needed any more. Sign-in, videos,
+  live streams, the wiki, the installed app and offline videos all work there. A
+  name of its own (`horde.example.com`) is still the better choice when you have
+  one: [how, and what to know](docs/ops/remote-access.md#base-path) (#276).
+
 ### Changed
 
 - **Downloading a video no longer subscribes you to its channel.** Horde offers it

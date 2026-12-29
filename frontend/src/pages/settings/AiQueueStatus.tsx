@@ -13,6 +13,7 @@ import {
 import { plural } from "./helpers";
 import RollingNumber from "../../components/RollingNumber";
 import { percentText } from "../../components/rollingNumber";
+import { withBase } from "../../basePath";
 
 function CurrentAiJob({ job }: { job: AiCurrentJob | string }) {
   if (typeof job === "string") {
@@ -60,7 +61,7 @@ function CurrentAiJob({ job }: { job: AiCurrentJob | string }) {
             decoding="async"
             width={112}
             height={63}
-            src={`/api/thumbnails/${job.video_id}`}
+            src={withBase(`/api/thumbnails/${job.video_id}`)}
             alt=""
             className="aspect-video w-28 shrink-0 rounded-sm object-cover ring-1 ring-ink-700"
           />

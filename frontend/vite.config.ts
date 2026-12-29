@@ -11,6 +11,13 @@ export default defineConfig({
     // Playwright specs live next to the app but are not Vitest tests.
     exclude: ["e2e/**", "**/node_modules/**", "**/dist/**"],
   },
+  experimental: {
+    // The server may have to serve the app under a path (HORDE_BASE_PATH), known
+    // only when it runs. Scripts and styles find each other relative to
+    // themselves; the page's own links are absolute, and the server adds the path.
+    renderBuiltUrl: (filename, { hostType }) =>
+      hostType === "html" ? `/${filename}` : { relative: true },
+  },
   build: {
     rollupOptions: {
       output: {

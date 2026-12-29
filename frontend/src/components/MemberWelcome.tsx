@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../hooks/useSettings";
 import { button } from "./buttons";
+import { withBase } from "../basePath";
 
 /**
  * A member's first look at Home: what is theirs, what is shared and where to
@@ -42,7 +43,7 @@ export default function MemberWelcome() {
         <li>
           On a phone, add Horde to your home screen for the installed app (
           <a
-            href="/wiki/guides/offline/"
+            href={withBase("/wiki/guides/offline/")}
             className="text-accent hover:underline"
           >
             how

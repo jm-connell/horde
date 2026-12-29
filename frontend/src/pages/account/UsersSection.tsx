@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import ParentalControls from "./ParentalControls";
-import { api } from "../../api";
+import { absoluteUrl, api } from "../../api";
 import { Field, FormError } from "../../components/auth/AuthForm";
 import UserAvatar from "../../components/auth/UserAvatar";
 import { useAuth } from "../../context/AuthContext";
@@ -172,7 +172,7 @@ export default function UsersSection() {
 }
 
 function inviteUrl(token: string): string {
-  return `${window.location.origin}/join?token=${encodeURIComponent(token)}`;
+  return absoluteUrl(`/join?token=${encodeURIComponent(token)}`);
 }
 
 /** One-time links that let someone pick their own username and password. */

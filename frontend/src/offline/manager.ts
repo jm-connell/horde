@@ -56,6 +56,7 @@ import {
   StorageQuotaError,
   type OfflineQuotaDetail,
 } from "./quota";
+import { withBase } from "../basePath";
 
 export interface OfflineSnapshot {
   /** The saved videos the signed-in account may see (see `offline/accounts`). */
@@ -546,7 +547,7 @@ class OfflineManager {
       video = await api.getVideo(item.videoId).catch(() => item.video);
     }
     await this.ensureSafariReady(item.videoId, signal);
-    const resp = await fetch(item.sourceUrl, {
+    const resp = await fetch(withBase(item.sourceUrl), {
       headers: { Range: "bytes=0-0" },
       cache: "no-store",
       signal,
@@ -628,7 +629,7 @@ class OfflineManager {
     end: number,
     signal: AbortSignal
   ): Promise<Blob> {
-    const resp = await fetch(item.sourceUrl, {
+    const resp = await fetch(withBase(item.sourceUrl), {
       headers: { Range: `bytes=${start}-${end}` },
       cache: "no-store",
       signal,
@@ -668,7 +669,7 @@ class OfflineManager {
     const extras: string[] = [];
     const store = async (url: string, source = url) => {
       try {
-        const resp = await fetch(source, { signal });
+        const resp = await fetch(withBase(source), { signal });
         if (!resp.ok) return;
         await cache.put(url, resp);
         extras.push(url);
@@ -687,7 +688,7 @@ class OfflineManager {
     } else {
       const thumb = item.thumbnailSource;
       if (thumb) {
-        await store(`/api/thumbnails/${item.videoId}`, thumb);
+        await store(withBase(`/api/thumbnails/${item.videoId}`), thumb);
       }
     }
     for (const { lang } of v.subtitles ?? []) {

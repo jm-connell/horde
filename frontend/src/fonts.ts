@@ -1,3 +1,5 @@
+import { withBase } from "./basePath";
+
 /** UI font presets + permanently saved custom fonts (URL or server file). */
 
 export type BuiltinFontId =
@@ -282,7 +284,7 @@ async function registerServerFont(id: string): Promise<string | null> {
   const family = faceFamilyForId(id);
   const face = new FontFace(
     family,
-    `url(/api/fonts/${encodeURIComponent(id)})`
+    `url(${withBase(`/api/fonts/${encodeURIComponent(id)}`)})`
   );
   try {
     await face.load();

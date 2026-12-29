@@ -5,6 +5,7 @@ import { formatDuration, formatResolution, formatSize } from "../utils";
 import ChannelPicker from "./ChannelPicker";
 import { ChevronIcon } from "./icons";
 import { button } from "./buttons";
+import { withBase } from "../basePath";
 
 interface DraftState {
   title: string;
@@ -302,7 +303,7 @@ export default function VideoEditForm({
 
   const activeCand = candidates[candIndex];
   const previewSrc = activeCand
-    ? `${activeCand.url}?v=${candVersion}`
+    ? withBase(`${activeCand.url}?v=${candVersion}`)
     : thumb
       ? `${thumb}?v=${thumbVersion}`
       : null;

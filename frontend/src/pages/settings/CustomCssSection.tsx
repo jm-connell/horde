@@ -9,6 +9,7 @@ import {
 import { PANEL_BTN } from "./constants";
 import { Section, Toggle } from "./ui";
 import { useSettingsPage } from "./context";
+import { withBase } from "../../basePath";
 
 export default function CustomCssSection() {
   const { q, match, settings, update } = useSettingsPage();
@@ -110,7 +111,7 @@ export default function CustomCssSection() {
                 This is a short, stable catalog — not a dump of every DOM node.
                 Inspect the running page for one-off targeting. Full notes:{" "}
                 <a
-                  href="/wiki/settings/custom-css/"
+                  href={withBase("/wiki/settings/custom-css/")}
                   className="text-accent underline underline-offset-2"
                 >
                   Custom CSS wiki

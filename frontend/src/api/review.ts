@@ -14,6 +14,7 @@ import {
   type ReadOptions,
   request,
 } from "./client";
+import { withBase } from "../basePath";
 
 export const reviewApi = {
   listDuplicateGroups(): Promise<DuplicateGroup[]> {
@@ -80,7 +81,7 @@ export const reviewApi = {
   ): Promise<Video> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/review/upload");
+      xhr.open("POST", withBase("/api/review/upload"));
       xhr.setRequestHeader(CSRF_HEADER, "1");
       xhr.responseType = "json";
       xhr.upload.onprogress = (e) => {

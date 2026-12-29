@@ -13,6 +13,7 @@ import {
   DIALOG_BACKDROP_ENTER,
   DIALOG_PANEL_ENTER,
 } from "../../../components/dialogMotion";
+import { withBase } from "../../../basePath";
 
 export default function ResetHordePanel({
   storage,
@@ -54,7 +55,7 @@ export default function ResetHordePanel({
     try {
       await api.resetApp(eraseMedia, confirmText.trim());
       clearHordeBrowserState();
-      window.location.assign("/setup");
+      window.location.assign(withBase("/setup"));
     } catch (err) {
       setResetting(false);
       showToast(err instanceof Error ? err.message : "Reset failed");

@@ -32,12 +32,13 @@ import { offlineManager } from "../offline/manager";
 import HttpsHelp from "../components/HttpsHelp";
 import { formatDuration, formatSize } from "../utils";
 import { button } from "../components/buttons";
+import { withBase } from "../basePath";
 
 /** Both sizes are saved with a library video; a device download has only one. */
 function thumbUrl(item: OfflineItem, small: boolean): string {
   return small && item.videoId > 0
     ? listThumbnailUrl(item.videoId)
-    : `/api/thumbnails/${item.videoId}`;
+    : withBase(`/api/thumbnails/${item.videoId}`);
 }
 
 function Thumb({

@@ -2,13 +2,14 @@ import { useState } from "react";
 
 import { getItem, setItem } from "../storage";
 import { CloseIcon, ExternalIcon } from "./icons";
+import { withBase } from "../basePath";
 /**
  * Plain-language explanation of why offline features need HTTPS, with setup
  * pointers. Shown on the Offline page, when tapping Download over plain
  * http, and once as a dismissible notice on Home.
  */
 
-export const HTTPS_DOCS_URL = "/wiki/guides/offline/#https";
+export const HTTPS_DOCS_URL = withBase("/wiki/guides/offline/#https");
 
 /** False on plain http (LAN IP, Tailscale IP); localhost counts as secure. */
 export function isSecure(): boolean {

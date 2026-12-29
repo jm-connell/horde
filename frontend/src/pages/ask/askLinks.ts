@@ -1,5 +1,6 @@
 import type { AskChannel, AskSearchHit } from "../../types";
 import { normalizeChannelUrl } from "../../utils/followUrl";
+import { withoutBase } from "../../basePath";
 
 /**
  * Where an Ask reference opens: the library copy when it is downloaded,
@@ -26,7 +27,8 @@ const MARK_END = String.fromCharCode(3);
  * player would not move: seek it directly instead.
  */
 export function seekIfOpen(path: string): void {
-  const here = window.location.pathname + window.location.search;
+  const { pathname, search } = window.location;
+  const here = withoutBase(pathname) + search;
   if (here !== path) return;
   const t = Number(new URL(path, window.location.origin).searchParams.get("t"));
   if (Number.isFinite(t)) {

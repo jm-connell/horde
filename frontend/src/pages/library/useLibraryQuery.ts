@@ -30,6 +30,7 @@ import {
   withoutTabParam,
   withSearch,
 } from "./libraryQuery";
+import { withoutBase } from "../../basePath";
 
 /**
  * The state that decides which videos the library lists: the channel, the
@@ -92,7 +93,7 @@ export function useLibraryQuery(
     if (search.trim() === debouncedSearch) return;
     const id = setTimeout(() => {
       // A video was opened meanwhile, and this page stays up until it shows.
-      if (window.location.pathname !== "/") return;
+      if (withoutBase(window.location.pathname) !== "/") return;
       setSearchParams(withSearch(searchParams, search, activeTag), {
         replace: Boolean(debouncedSearch) || fromBox,
         state: FROM_SEARCH_BOX,

@@ -1,0 +1,375 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  test as base,
+  expect,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
+import { ACCOUNTS } from "./accounts";
+import { CSRF_HEADERS, saveToDevice, videoCard } from "./fixtures";
+import { startProxy, type PathProxy } from "./proxy";
+import { appPort } from "./runtime";
+
+/**
+ * Horde at a path of a shared address (`HORDE_BASE_PATH=/horde`), behind a proxy
+ * that has nothing else to serve: every request that leaves the path is noted,
+ * and is a page, picture or video that another app would have been asked for.
+ */
+
+const BASE = "/horde";
+const port = appPort + 1000;
+const server = `http://127.0.0.1:${port}`;
+const repoRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../.."
+);
+
+const test = base.extend<
+  { strip: boolean; front: PathProxy; signedIn: Page },
+  { horde: ChildProcess }
+>({
+  horde: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright wants a pattern, and this needs no other fixture
+    async ({}, use) => {
+      const child = spawn(
+        process.env.E2E_PYTHON || "python3",
+        ["e2e/serve.py", "--mode", "app", "--port", String(port)],
+        {
+          cwd: repoRoot,
+          env: { ...process.env, HORDE_BASE_PATH: `${BASE}/` },
+          stdio: "ignore",
+        }
+      );
+      await expect
+        .poll(
+          () =>
+            fetch(`${server}/api/ping`).then(
+              (r) => r.ok,
+              () => false
+            ),
+          {
+            timeout: 60_000,
+          }
+        )
+        .toBe(true);
+      await use(child);
+      child.kill();
+    },
+    { scope: "worker" },
+  ],
+  strip: [false, { option: true }],
+  front: async ({ horde, strip }, use) => {
+    void horde;
+    const reset = await fetch(`${server}/api/e2e/reset`, {
+      method: "POST",
+      headers: CSRF_HEADERS,
+    });
+    expect(reset.ok).toBe(true);
+    const front = await startProxy(server, BASE, { strip });
+    await use(front);
+    await front.close();
+    expect(front.strays, "requests outside the base path").toEqual([]);
+  },
+  // Not the shared sign-ins: this server has its own, for its own path.
+  storageState: { cookies: [], origins: [] },
+  signedIn: async ({ page, front }, use) => {
+    await page.goto(`${front.origin}${BASE}/`);
+    await signIn(page);
+    await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
+    await use(page);
+  },
+});
+
+async function signIn(page: Page) {
+  await page.getByLabel("Username").fill(ACCOUNTS.admin.username);
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill(ACCOUNTS.admin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+/** Answers a Horde at the root does not give in the same steps: asked before
+ *  signing in, or for a picture the seeded library does not have. */
+const unexpected = (front: PathProxy) =>
+  front.refused.filter(
+    (r) =>
+      !/^401 GET \/horde\/api\/(settings|auth\/\w+)$/.test(r) &&
+      !/^404 GET \/horde\/api\/(videos\/\d+\/sprites\/meta|thumbnails\/\d+(\?size=sm)?)$/.test(
+        r
+      )
+  );
+
+const at = (page: Page) => {
+  const { pathname, search } = new URL(page.url());
+  return pathname + search;
+};
+
+/** Every picture on the page has loaded, if it was asked for. */
+const brokenPictures = (page: Page) =>
+  page.evaluate(() =>
+    [...document.images]
+      .filter((img) => img.src && img.complete && img.naturalWidth === 0)
+      .map((img) => img.src)
+  );
+
+for (const strip of [false, true]) {
+  test.describe(
+    strip ? "a proxy that takes it off" : "a proxy that passes it on",
+    () => {
+      test.use({ strip });
+
+      test("signs in, opens every page, survives a reload and signs out", async ({
+        page,
+        front,
+        context,
+      }) => {
+        // As people type it, without the slash; then a link from elsewhere.
+        await page.goto(`${front.origin}${BASE}`);
+        await expect(page.getByLabel("Username")).toBeVisible();
+        await expect.poll(() => at(page)).toBe("/horde/login?next=%2F");
+        await page.goto(`${front.origin}${BASE}/history?range=all`);
+        await signIn(page);
+        await expect(
+          page.getByRole("heading", { name: "History", level: 1 })
+        ).toBeVisible();
+        expect(at(page)).toMatch(/^\/horde\/history/);
+
+        const cookies = await context.cookies(`${front.origin}${BASE}/`);
+        expect(cookies.map((c) => [c.name, c.path])).toContainEqual([
+          "horde_session",
+          BASE,
+        ]);
+        // Not for the other apps at this address.
+        expect(await context.cookies(`${front.origin}/other`)).toEqual([]);
+
+        for (const [link, heading, where] of [
+          ["Playlists", "Playlists", "/horde/playlists"],
+          ["Subscriptions", "Subscriptions", "/horde/subscriptions"],
+          ["Download", "Download", "/horde/download"],
+          ["Import", /Import/, "/horde/import"],
+          ["Settings", "Settings", "/horde/settings"],
+          ["Home", "Home", "/horde/"],
+        ] as const) {
+          await page
+            .locator("header")
+            .getByRole("link", { name: link })
+            .first()
+            .click();
+          await expect(
+            page.getByRole("heading", { name: heading, level: 1 }).first()
+          ).toBeVisible();
+          await expect.poll(() => new URL(page.url()).pathname).toBe(where);
+          expect(await brokenPictures(page)).toEqual([]);
+        }
+
+        await videoCard(page, "Cedar Notes").first().click();
+        await expect(
+          page.getByRole("heading", { name: "Cedar Notes", level: 1 })
+        ).toBeVisible();
+        expect(at(page)).toMatch(/^\/horde\/watch\/\d+$/);
+        await page.reload();
+        await expect(
+          page.getByRole("heading", { name: "Cedar Notes", level: 1 })
+        ).toBeVisible();
+        await page.goBack();
+        await expect.poll(() => at(page)).toBe("/horde/");
+
+        await page.locator("[data-horde='account-menu']").click();
+        await page.getByRole("menuitem", { name: "Sign out" }).click();
+        await expect(page.getByLabel("Username")).toBeVisible();
+        expect(at(page)).toMatch(/^\/horde\/login/);
+        expect(
+          (await context.cookies(`${front.origin}${BASE}/`)).map((c) => c.name)
+        ).not.toContain("horde_session");
+        expect(unexpected(front)).toEqual([]);
+      });
+
+      test("plays a video, with its picture, subtitles and seek previews", async ({
+        signedIn: page,
+        front,
+      }) => {
+        await videoCard(page, "Aurora Drift").first().click();
+        const video = page.locator("video").first();
+        await expect
+          .poll(() =>
+            video.evaluate((v: HTMLVideoElement) => {
+              v.muted = true;
+              void v.play();
+              return v.currentTime;
+            })
+          )
+          .toBeGreaterThan(0.3);
+        expect(
+          await video.evaluate(
+            (v: HTMLVideoElement) => new URL(v.currentSrc).pathname
+          )
+        ).toMatch(/^\/horde\/api\/videos\/\d+\/stream$/);
+        // In the mini player on another page, and back through it.
+        await page
+          .locator("header")
+          .getByRole("link", { name: "Home" })
+          .click();
+        const mini = page.locator(".player-mini");
+        await expect(mini).toBeVisible();
+        await mini.hover();
+        await mini.getByRole("button", { name: "Expand" }).click();
+        await expect.poll(() => at(page)).toMatch(/^\/horde\/watch\/\d+/);
+        expect(unexpected(front)).toEqual([]);
+      });
+
+      test("opens the wiki, whichever way it is linked", async ({
+        signedIn: page,
+        front,
+      }) => {
+        const link = page.getByRole("link", { name: "Docs" });
+        await expect(link).toHaveAttribute("href", "/horde/wiki/");
+        // The folder without its slash is a redirect of the server's own.
+        const moved = await page.request.get(`${front.origin}${BASE}/wiki`, {
+          maxRedirects: 0,
+        });
+        if (moved.status() !== 200)
+          expect(moved.headers()["location"]).toBe("/horde/wiki/");
+      });
+    }
+  );
+}
+
+test("uploads and server-made pictures come back from the base path", async ({
+  signedIn: page,
+  front,
+}) => {
+  await page.goto(`${front.origin}${BASE}/account`);
+  // The smallest PNG there is.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64"
+  );
+  const profile = page.getByRole("region", { name: "Profile" });
+  await profile
+    .getByLabel("Profile picture file")
+    .setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("Profile picture updated")).toBeVisible();
+  const picture = profile.locator("img[src^='/horde/api/auth/avatar/']");
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(256);
+
+  // A deleted video's picture is an address the server made.
+  await page.goto(`${front.origin}${BASE}/`);
+  await videoCard(page, "Harbor Lights").first().click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: /Delete/ }).click();
+  await page.getByRole("dialog").getByRole("button").last().click();
+  await expect(
+    page.getByText("Moved “Harbor Lights” to the trash")
+  ).toBeVisible();
+  // The page of the video that is gone asked for it once more.
+  front.refused.length = 0;
+  await page.goto(`${front.origin}${BASE}/settings?tab=library&find=trash`);
+  await page.getByRole("button", { name: "Show videos in the trash" }).click();
+  await expect(
+    page.getByRole("list", { name: "Videos in the trash" })
+  ).toContainText("Harbor Lights");
+  expect(await brokenPictures(page)).toEqual([]);
+  expect(unexpected(front)).toEqual([]);
+});
+
+test("the links Horde hands out carry the base path", async ({
+  signedIn: page,
+  front,
+}) => {
+  const home = `${front.origin}${BASE}`;
+  await page.goto(`${home}/account`);
+  await page.getByRole("button", { name: "Make an invite link" }).click();
+  await page.getByRole("button", { name: "Make link" }).click();
+  await expect(page.getByLabel("Invite link", { exact: true })).toHaveValue(
+    new RegExp(`^${home}/join\\?token=.+`)
+  );
+
+  await page.goto(`${home}/download`);
+  await page.getByRole("button", { name: "Send links via bookmark" }).click();
+  expect(
+    await page.getByRole("link", { name: "Send to Horde" }).getAttribute("href")
+  ).toContain(`${home}/download?url=`);
+
+  const manifest = await page.request.get(`${home}/manifest.json`);
+  expect(await manifest.json()).toMatchObject({
+    id: "/horde/",
+    start_url: "/horde/",
+    scope: "/horde/",
+    share_target: { action: "/horde/download" },
+  });
+});
+
+/** Wait until the service worker answers for the page. */
+async function workerInCharge(page: Page) {
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
+    .toBe(true);
+}
+
+async function goOffline(context: BrowserContext, front: PathProxy) {
+  await context.setOffline(true);
+  await front.close();
+}
+
+test("a video saved to the device plays without a connection", async ({
+  signedIn: page,
+  front,
+  context,
+}) => {
+  await expect(videoCard(page, "Harbor Lights").first()).toBeVisible();
+  await workerInCharge(page);
+  const worker = await page.evaluate(async () =>
+    (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope)
+  );
+  expect(worker).toEqual([`${front.origin}${BASE}/`]);
+
+  await videoCard(page, "Harbor Lights").first().click();
+  const button = page.locator("[data-horde='download-button']");
+  await expect(button).toHaveAttribute("data-status", "none");
+  await saveToDevice(page);
+  await expect(button).toHaveAttribute("data-status", "saved", {
+    timeout: 45_000,
+  });
+  await page.goto(`${front.origin}${BASE}/offline`);
+  const saved = page.locator('a[href^="/horde/watch/"]').first();
+  await expect(saved).toBeVisible();
+
+  await goOffline(context, front);
+  await page.reload();
+  await expect(saved).toBeVisible();
+  await saved.click();
+  await expect
+    .poll(() =>
+      page
+        .locator("video")
+        .first()
+        .evaluate((v: HTMLVideoElement) => {
+          v.muted = true;
+          void v.play();
+          return v.currentTime;
+        })
+    )
+    .toBeGreaterThan(0.2);
+  expect(at(page)).toMatch(/^\/horde\/watch\/\d+/);
+});
+
+test("Horde's own port still works: it leads to the base path", async ({
+  page,
+  front,
+}) => {
+  void front;
+  await page.goto(`${server}/watch/1?t=3`);
+  await expect(page.getByLabel("Username")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/horde/login");
+  await signIn(page);
+  await expect.poll(() => at(page)).toMatch(/^\/horde\/watch\/1\?t=3/);
+  await page.goto(server);
+  await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
+  expect(at(page)).toBe("/horde/");
+});

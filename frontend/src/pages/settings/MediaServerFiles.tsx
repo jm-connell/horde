@@ -1,5 +1,6 @@
 import { PANEL_BTN } from "./constants";
 import { Toggle } from "./ui";
+import { withBase } from "../../basePath";
 
 /**
  * The switch for the Jellyfin / Kodi / Plex files Horde can write beside the
@@ -28,7 +29,7 @@ export default function MediaServerFiles({
             Write .nfo files and thumbnails next to your videos so Jellyfin,
             Kodi or Plex show proper titles, descriptions and artwork.{" "}
             <a
-              href="/wiki/guides/media-servers/"
+              href={withBase("/wiki/guides/media-servers/")}
               className="text-accent underline underline-offset-2"
             >
               Setup guide

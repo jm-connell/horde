@@ -63,7 +63,11 @@ def absolute_link(path: str | None) -> str | None:
     """``path`` on this Horde's public address; None when no address is configured."""
     if not path or not config.PUBLIC_URL:
         return None
-    return config.PUBLIC_URL + path
+    public = config.PUBLIC_URL
+    if not urlsplit(public).path.endswith(config.BASE_PATH):
+        # Only the host was given; the path is in HORDE_BASE_PATH.
+        public += config.BASE_PATH
+    return public + path
 
 
 def _header_text(value: str) -> str:

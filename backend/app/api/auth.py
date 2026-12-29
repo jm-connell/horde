@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
+from .. import base_path, config
 from ..auth import (
     CodedHTTPException,
     current_user,
@@ -105,8 +106,21 @@ def _set_session_cookie(
         httponly=True,
         samesite="lax",
         secure=runtime.is_https(request),
-        path="/",
+        path=base_path.cookie_path(),
     )
+    _drop_root_cookie(response, accounts.SESSION_COOKIE)
+
+
+def _drop_root_cookie(response: Response, name: str) -> None:
+    """Under a base path, end the cookie from before it was set: the browser
+    sends both, and the old one would win."""
+    if config.BASE_PATH:
+        response.delete_cookie(name, path="/")
+
+
+def _end_session_cookie(response: Response) -> None:
+    response.delete_cookie(accounts.SESSION_COOKIE, path=base_path.cookie_path())
+    _drop_root_cookie(response, accounts.SESSION_COOKIE)
 
 
 def _announce_new_device(
@@ -240,8 +254,9 @@ def _remember_device(
         httponly=True,
         samesite="lax",
         secure=runtime.is_https(request),
-        path="/",
+        path=base_path.cookie_path(),
     )
+    _drop_root_cookie(response, device_cookie.COOKIE)
 
 
 def _note_failed_sign_in(
@@ -411,7 +426,7 @@ def logout(
     if token:
         accounts.end_session(session, token)
     response = Response(status_code=204)
-    response.delete_cookie(accounts.SESSION_COOKIE, path="/")
+    _end_session_cookie(response)
     return response
 
 
@@ -888,7 +903,7 @@ def revoke_my_session(
     response = Response(status_code=204)
     token = request.cookies.get(accounts.SESSION_COOKIE)
     if token and accounts.hash_token(token) == revoked:
-        response.delete_cookie(accounts.SESSION_COOKIE, path="/")
+        _end_session_cookie(response)
     return response
 
 

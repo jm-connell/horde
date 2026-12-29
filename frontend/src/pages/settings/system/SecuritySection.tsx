@@ -7,6 +7,7 @@ import type { SecurityCheckItem, TwoFactorRequirement } from "../../../types";
 import { Chip, Section } from "../ui";
 import { useSettingsPage } from "../context";
 import { CheckIcon } from "../../../components/icons";
+import { withBase } from "../../../basePath";
 
 const REQUIREMENTS: { value: TwoFactorRequirement; label: string }[] = [
   { value: "off", label: "Optional" },
@@ -145,7 +146,7 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
                       {item.detail}{" "}
                       {wiki && (
                         <a
-                          href={`/wiki/${item.docs}`}
+                          href={withBase(`/wiki/${item.docs}`)}
                           target="_blank"
                           rel="noreferrer"
                           className="text-accent underline underline-offset-2"

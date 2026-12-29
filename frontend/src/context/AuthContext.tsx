@@ -37,6 +37,7 @@ import { getJson, removeItem, setJson } from "../storage";
 import { clearHelpChatStorage } from "../components/helpChat";
 import { useToast } from "./ToastContext";
 import { button } from "../components/buttons";
+import { withBase } from "../basePath";
 
 /** Last state that came from the server, so the installed app still opens offline. */
 const CACHE_KEY = "horde-auth-state";
@@ -240,7 +241,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     pendingProgress.setOwner(null);
     deviceResume.setOwner(null);
     deviceAccounts.setViewer(null);
-    window.location.assign(to);
+    window.location.assign(withBase(to));
   }, []);
 
   const unlockOffline = useCallback(

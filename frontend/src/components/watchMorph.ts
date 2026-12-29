@@ -17,6 +17,7 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { queryKeys } from "../queries/keys";
 import { videoDetailQuery } from "../queries/videos";
 import { streamUrlFromHref, watchKey } from "../utils/watchHref";
+import { withoutBase } from "../basePath";
 
 /**
  * Opening a video from a card (DESIGN.md "Motion"): a view transition grows
@@ -84,7 +85,7 @@ function detailsLoaded(client: QueryClient, href: string): boolean {
 function shownPlayer(href: string, key: string): HTMLElement | null {
   const { pathname, search } = window.location;
   const el = document.querySelector<HTMLElement>(
-    pathname + search === href
+    withoutBase(pathname) + search === href
       ? `[data-watch-player="${CSS.escape(key)}"]`
       : "[data-watch-player]"
   );
@@ -196,7 +197,7 @@ export function useWatchMorph() {
       e.preventDefault();
       // As a Link does: opening the page already shown replaces it.
       const { pathname, search, hash } = window.location;
-      const replace = pathname + search + hash === href;
+      const replace = withoutBase(pathname) + search + hash === href;
       morphInto(thumb, href, key, () => navigate(href, { replace }));
     },
     [client, navigate, windowed]

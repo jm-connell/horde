@@ -12,6 +12,7 @@ import {
   type ReadOptions,
   request,
 } from "./client";
+import { withBase } from "../basePath";
 
 export const takeoutApi = {
   /** The signed-in account's imported YouTube watch history, summed up. */
@@ -34,7 +35,7 @@ export const takeoutApi = {
   ): Promise<TakeoutImportResult> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/takeout/import");
+      xhr.open("POST", withBase("/api/takeout/import"));
       xhr.setRequestHeader(CSRF_HEADER, "1");
       xhr.responseType = "json";
       xhr.upload.onprogress = (e) => {

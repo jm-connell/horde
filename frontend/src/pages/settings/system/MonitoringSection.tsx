@@ -10,6 +10,7 @@ import { formatRelative, parseApiDate } from "../../../utils";
 import { PANEL_BTN } from "../constants";
 import { useSettingsPage } from "../context";
 import { Section } from "../ui";
+import { withBase } from "../../../basePath";
 
 /** The token just made or rotated: the only time it can be read. */
 function NewToken({ token, onDone }: { token: string; onDone: () => void }) {
@@ -215,7 +216,7 @@ export default function MonitoringSection({ wiki }: { wiki: boolean }) {
       {wiki && (
         <p className="mt-3 text-xs text-muted">
           <a
-            href="/wiki/ops/monitoring/"
+            href={withBase("/wiki/ops/monitoring/")}
             target="_blank"
             rel="noreferrer"
             className="text-accent underline underline-offset-2"

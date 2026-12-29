@@ -76,6 +76,7 @@ The middleware list is defined in exactly one place, `build_stack()` in `app/sec
 
 ```text
 request
+  |  BasePathMiddleware          takes HORDE_BASE_PATH off the path, puts it on redirects
   |  SecurityHeadersMiddleware   CSP, nosniff, referrer, framing (wraps rejections too)
   |  RequestIdMiddleware         X-Request-ID in/out, log context, request counters
   |  HostAllowlistMiddleware     400 for an unexpected Host (DNS rebinding)

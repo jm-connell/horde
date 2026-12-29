@@ -1,5 +1,6 @@
 import { useHealth } from "../queries/health";
 import { bugReportUrl, REPO_URL } from "./bugReport";
+import { withBase } from "../basePath";
 
 const LINK =
   "rounded-sm text-muted underline-offset-2 hover:text-accent hover:underline";
@@ -19,7 +20,12 @@ export default function AppFooter() {
       data-horde="footer"
       className="relative mx-auto mt-auto flex w-full max-w-[1920px] flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-ink-800 px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 text-xs md:px-6"
     >
-      <a href="/wiki/" target="_blank" rel="noreferrer" className={LINK}>
+      <a
+        href={withBase("/wiki/")}
+        target="_blank"
+        rel="noreferrer"
+        className={LINK}
+      >
         Docs
       </a>
       <a

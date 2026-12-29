@@ -1,6 +1,7 @@
 import { getJson, setJson } from "../../storage";
 import { normalizeSettings } from "./migrations";
 import type { Settings } from "./types";
+import { withBase } from "../../basePath";
 
 /**
  * The look of the last account signed in on this browser, worn by its sign-in
@@ -165,7 +166,7 @@ export async function syncLoginLookImage(
   fetchImage: (url: string, init: RequestInit) => Promise<Response> = (
     url,
     init
-  ) => fetch(url, init)
+  ) => fetch(withBase(url), init)
 ): Promise<void> {
   const id = imageIdOf(look);
   const stored = await store.get();

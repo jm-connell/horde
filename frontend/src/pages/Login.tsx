@@ -14,6 +14,7 @@ import { clearLocalSettings } from "../hooks/useSettings";
 import { deviceAccounts } from "../offline/accounts";
 import { looksLikeRecoveryCode } from "../utils/twoFactor";
 import type { AuthUser } from "../types";
+import { withBase } from "../basePath";
 
 const LINK =
   "text-sm text-gray-400 underline-offset-2 hover:text-accent hover:underline";
@@ -54,7 +55,7 @@ function SignInForms() {
   const enterApp = () => {
     // A full load starts the app from a clean slate for this user.
     clearLocalSettings();
-    window.location.assign(safeNextPath(params.get("next")));
+    window.location.assign(withBase(safeNextPath(params.get("next"))));
   };
 
   const startSecondStep = (pendingToken: string, forPassword: string) => {

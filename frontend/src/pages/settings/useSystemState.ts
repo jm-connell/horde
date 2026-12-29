@@ -9,6 +9,7 @@ import {
 } from "../../queries/status";
 import type { HealthStats, UpdateCheck } from "../../types";
 import { useUpdateRun } from "./system/useUpdateRun";
+import { withBase } from "../../basePath";
 
 /** State and polling of the System tab: versions, storage, catalog and job activity. */
 export function useSystemState() {
@@ -20,7 +21,7 @@ export function useSystemState() {
   const updateRun = useUpdateRun();
 
   useEffect(() => {
-    fetch("/api/health")
+    fetch(withBase("/api/health"))
       .then((r) => r.json())
       .then(setHealth)
       .catch(() => undefined);
