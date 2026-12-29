@@ -9,7 +9,7 @@ import time
 import pytest
 from sqlmodel import Session
 
-from app.models import Video
+from app.models import Video, utcnow
 from app.services import activity, metadata
 from app.services.sprites import enqueue_sprite_generation, sprites_in_progress
 
@@ -137,3 +137,37 @@ def test_an_audio_only_file_gets_no_sprite_sheet_and_no_ffmpeg_runs(
 
     assert metadata.generate_sprite_sheet(audio, tmp_path / "sprites", 1) is None
     assert ran == []
+
+
+def test_seek_previews_are_never_started_for_a_file_without_a_picture(
+    client, add_video, monkeypatch
+):
+    """The player asks each time such a file is opened, and each time "Building
+    seek previews" showed up in the background activity."""
+    built: list[int] = []
+    monkeypatch.setattr(
+        "app.services.sprites.generate_sprite_sheet",
+        lambda _path, _dir, video_id, **_k: built.append(video_id),
+    )
+    probed = {"write_file": True, "media_probed_at": utcnow(), "acodec": "aac"}
+    song = add_video(title="A song alone", vcodec=None, **probed)
+    clip = add_video(title="A clip", vcodec="vp9", **probed)
+
+    def ask(video_id: int) -> str:
+        res = client.post(f"/api/videos/{video_id}/sprites/generate")
+        return res.json()["status"]
+
+    assert ask(song.id) == "none"
+    assert ask(clip.id) == "generating"
+    # A finished download and the folder scanner queue one without asking.
+    enqueue_sprite_generation(song.id)
+    _wait_sprite_worker(song.id)
+    _wait_sprite_worker(clip.id)
+
+    assert built == [clip.id]
+    # The activity list is the process's own: earlier tests' videos are on it too.
+    titles = [
+        t["detail"] for t in activity.snapshot()["recent"] if t["kind"] == "sprites"
+    ]
+    assert "A clip" in titles
+    assert "A song alone" not in titles

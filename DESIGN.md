@@ -385,6 +385,11 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   turns accent under the mouse, like "+ Queue". A button laid over a card from
   outside it (⋯, a ✕) shares a `group ui-card-hover-area` box with the card, so
   the card keeps its hover under it.
+- **Audio-only file.** The player shows its thumbnail (contained, on black)
+  where the picture would be, with an **Audio only** badge: a note icon and
+  11px text on `black/80`, `rounded-sm`, top left, or bottom left in the mini
+  player, whose buttons are along the top (`AudioCover`). Without a thumbnail
+  the badge stands alone. Presses go through to the player.
 - **Recommendation source marks.** Off by default (Settings → Library →
   **Color-code Recommended**, `showRecommendedSources`). When on, in Recommended, a
   1px accent outline over each card says where it comes from: solid `accent`

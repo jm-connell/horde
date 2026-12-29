@@ -70,6 +70,7 @@ import {
   miniRectFromHost,
 } from "./playback/miniHost";
 import {
+  isAudioOnly,
   mimeFromPath,
   streamExpandPath,
   withPlayingPosition,
@@ -1186,6 +1187,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         }
         onSourceError={libraryRendition.handleOriginalError}
         poster={thumbnailUrl(current)}
+        audioOnly={isAudioOnly(current)}
         aspect={
           current.width_px && current.height_px
             ? current.width_px / current.height_px

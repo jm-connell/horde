@@ -21,7 +21,7 @@ Every download you start uses your **Default quality** (Settings → Library →
 
 After metadata loads, the UI may limit the preset list to formats actually available for that URL and show approximate sizes when known. A smaller audio choice is offered only when the site has a smaller audio track, and it saves that track: nothing is re-encoded. Sites that only offer sound and picture together (Dailymotion, for example) have no audio choice. Downloads pick the **original-language** audio track when YouTube also offers autodubs (same scoring as stream preview). Existing library files are not rewritten.
 
-An audio download saved **to this device** keeps its audio file (usually `.m4a`). One saved **to the library** is stored as an audio-only `.mp4`, which plays in the normal player with the thumbnail as its picture and has no seek-preview sprites.
+An audio download saved **to this device** keeps its audio file (usually `.m4a`). One saved **to the library** is stored as an audio-only `.mp4`, which plays in the normal player with the thumbnail as its picture and an **Audio only** badge, and has no seek previews.
 
 When you queue with **Best available** (the default for downloads from a channel's feed), Horde still fetches the highest source tier, but the download queue stores and shows that **actual resolution** (for example **4K**) instead of the “best” label. Finished cards use the probed file height, never **Best available**.
 

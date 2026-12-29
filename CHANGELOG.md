@@ -62,6 +62,9 @@ All notable changes to Horde are documented here. The format follows
   deleted outside Horde, the watch page said to check your connection. It now
   says the file isn't there and where it belongs, with **Download again** where
   there is a link.
+- **A video downloaded as audio only looks like audio.** The player shows its
+  thumbnail with an "Audio only" badge instead of a black box, and Horde no
+  longer starts on seek previews for it each time you open it.
 
 ## [1.6.0] - 2026-12-29
 

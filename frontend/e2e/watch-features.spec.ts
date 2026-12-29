@@ -9,7 +9,7 @@ import {
   videoCard,
 } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
-import { PORTRAIT_MP4 } from "./library-media";
+import { AUDIO_MP4, PORTRAIT_MP4 } from "./library-media";
 import { appDownloads } from "./runtime";
 
 /** The seeded id of the library video called `title`. */
@@ -588,4 +588,83 @@ test("a vertical video's player has its shape before the file is read", async ({
   } finally {
     fs.writeFileSync(file, original);
   }
+});
+
+test("a file with sound only shows its thumbnail and says it is audio", async ({
+  page,
+}) => {
+  const file = path.join(appDownloads, "Northwind/2024/Harbor Lights.mp4");
+  const original = fs.readFileSync(file);
+  try {
+    fs.writeFileSync(file, AUDIO_MP4);
+    const id = await videoId(page, "Harbor Lights");
+    const sound = {
+      vcodec: null,
+      acodec: "aac",
+      codec_string: null,
+      width_px: null,
+      height_px: null,
+    };
+    await page.route(new RegExp(`/api/thumbnails/${id}\\b`), (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="teal"/></svg>',
+      })
+    );
+    await patchVideoDetail(page, id, { ...sound, has_thumbnail: true });
+    await page.goto(`/watch/${id}`);
+
+    const cover = page.locator("[data-horde='audio-cover']");
+    const picture = cover.locator("img");
+    await expect(cover).toContainText("Audio only");
+    await expect
+      .poll(() => picture.evaluate((i: HTMLImageElement) => i.naturalWidth))
+      .toBe(320);
+    // In the player's box, and a press still goes to the player under it.
+    const video = page.locator("[data-watch-player] video");
+    expect(await cover.boundingBox()).toEqual(await video.boundingBox());
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeGreaterThan(0);
+    const paused = () => video.evaluate((v: HTMLVideoElement) => v.paused);
+    const before = await paused();
+    await cover.click({ force: true });
+    await expect.poll(paused).toBe(!before);
+
+    // Also in the mini player.
+    await openNav(page, "Home");
+    await expect(
+      page.locator(".player-mini [data-horde='audio-cover'] img")
+    ).toBeVisible();
+
+    // Without a thumbnail it still says so. A video says nothing of the sort.
+    await patchVideoDetail(page, id, { ...sound, has_thumbnail: false });
+    await page.goto(`/watch/${id}`);
+    await expect(cover).toContainText("Audio only");
+    await expect(picture).toHaveCount(0);
+    await page.goto(`/watch/${await videoId(page, "Aurora Drift")}`);
+    await expect(video).toBeVisible();
+    await expect(cover).toHaveCount(0);
+  } finally {
+    fs.writeFileSync(file, original);
+  }
+});
+
+test("the player does not wait for seek previews that will never come", async ({
+  page,
+}) => {
+  const id = await videoId(page, "Harbor Lights");
+  let asked = 0;
+  await page.route(/\/api\/videos\/\d+\/sprites\/meta/, (route) => {
+    asked += 1;
+    return route.fulfill({ status: 404, json: { detail: "no", code: "x" } });
+  });
+  await page.route(/\/api\/videos\/\d+\/sprites\/generate/, (route) =>
+    route.fulfill({ json: { status: "none" } })
+  );
+  await page.goto(`/watch/${id}`);
+  await expect.poll(() => asked).toBe(1);
+  // It asked again every 2 s for a minute.
+  await page.waitForTimeout(5000);
+  expect(asked).toBe(1);
 });

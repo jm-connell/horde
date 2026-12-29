@@ -29,6 +29,7 @@ from ..services import desktop_status, library, media_sidecars, uploads
 from ..services.auth import media_token as media_token_svc
 from ..services.auth.accounts import AuthUser
 from ..services.limits import ConcurrencyLimit, thumbnail_grab_limit
+from ..services.media_info import is_audio_only
 from ..services.metadata import (
     load_sprite_meta,
     sprite_image_path,
@@ -251,6 +252,8 @@ def generate_sprites(video_id: int, session: Session = Depends(get_session)):
     video = session.get(Video, video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
+    if is_audio_only(video):
+        return {"status": "none"}
     status = enqueue_sprite_generation(
         video_id,
         reason="You opened this video in the player",

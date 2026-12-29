@@ -64,6 +64,8 @@ export interface VideoPlayerProps {
   storyboard?: Storyboard | null;
   mimeType?: string;
   poster?: string | null;
+  /** Sound and no picture: show the poster in its place and say so. */
+  audioOnly?: boolean;
   /** Width / height of the picture, when known before the file is read. */
   aspect?: number | null;
   mode: ViewMode;

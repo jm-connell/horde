@@ -10493,7 +10493,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "ready" | "generating";
+            status: "ready" | "generating" | "none";
         };
         /** SpriteMetaRead */
         SpriteMetaRead: {

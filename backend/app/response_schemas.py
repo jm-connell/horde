@@ -174,7 +174,8 @@ class SpriteMetaRead(BaseModel):
 
 
 class SpriteGenerateResult(BaseModel):
-    status: Literal["ready", "generating"]
+    # "none": the file has sound only, so there will never be any.
+    status: Literal["ready", "generating", "none"]
 
 
 class ThumbnailCandidate(BaseModel):

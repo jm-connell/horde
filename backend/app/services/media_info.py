@@ -256,6 +256,11 @@ def apply_stream_info(video: Video, info: StreamInfo | None) -> None:
     video.is_hdr = info.is_hdr
 
 
+def is_audio_only(video: Video) -> bool:
+    """True when the probe found sound and no picture (an "Audio only" download)."""
+    return bool(video.acodec) and not video.vcodec
+
+
 def needs_compat(video: Video, cap: int = 1080) -> bool:
     """True when an 8-bit H.264 copy (short side ≤ ``cap``) would widen device support.
 

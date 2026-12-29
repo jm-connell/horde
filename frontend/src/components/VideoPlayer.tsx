@@ -41,6 +41,7 @@ import type { ShakaPlayer } from "shaka-player/dist/shaka-player.dash.js";
 
 import type { VideoPlayerProps } from "./videoPlayerTypes";
 import { resolveHotkeys } from "../hotkeys";
+import AudioCover from "./player/AudioCover";
 import UpNextOverlay from "./player/UpNextOverlay";
 import { ArrowIcon, PauseIcon, PlayIcon } from "./icons";
 
@@ -58,6 +59,7 @@ export default function VideoPlayer({
   storyboard = null,
   mimeType = "video/mp4",
   poster = null,
+  audioOnly = false,
   aspect = null,
   mode,
   onModeChange,
@@ -698,6 +700,8 @@ export default function VideoPlayer({
               />
             ))}
         </video>
+
+        {audioOnly && <AudioCover poster={poster} isMini={isMini} />}
 
         {activeSubtitleSrc && !nativeTextActive && !chromecastCasting && (
           <SubtitleOverlay

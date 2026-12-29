@@ -14200,7 +14200,8 @@
           "status": {
             "enum": [
               "ready",
-              "generating"
+              "generating",
+              "none"
             ],
             "title": "Status",
             "type": "string"
