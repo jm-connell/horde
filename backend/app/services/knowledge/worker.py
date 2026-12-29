@@ -2,8 +2,8 @@
 
 Each pass does one unit of work, in this order:
 
-1. list a channel that is new, failed listing an hour ago, or was last listed a
-   day ago (new uploads join this way);
+1. list a channel that is new, was last listed a day ago (new uploads join this
+   way), or failed listing (after an hour, doubling up to a day);
 2. fetch the next video's captions, newest uploads first and channels in
    turn (each channel's newest, then each one's next), videos that failed
    before after all the others. A rate limit pauses every caption fetch for
@@ -60,6 +60,12 @@ def recover() -> int:
         return len(rows)
 
 
+def _retry_listing_after(channel: KbChannel) -> timedelta:
+    """How long a channel that failed waits: YouTube has some of them no more."""
+    failures = current().knowledge.listing_failures.get(require_id(channel), 1)
+    return min(RELIST_AFTER, RETRY_LISTING_AFTER * (1 << min(failures - 1, 5)))
+
+
 def _channel_due_for_listing(session: Session) -> KbChannel | None:
     now = datetime.now(UTC)
     for channel in session.exec(
@@ -69,7 +75,7 @@ def _channel_due_for_listing(session: Session) -> KbChannel | None:
         if channel.status == KbChannelStatus.queued:
             return channel
         if channel.status == KbChannelStatus.error:
-            if now - as_utc(channel.updated_at) >= RETRY_LISTING_AFTER:
+            if now - as_utc(channel.updated_at) >= _retry_listing_after(channel):
                 return channel
         elif channel.status in _ACTIVE and (
             listed is None or now - listed >= RELIST_AFTER
@@ -93,6 +99,7 @@ def list_due_channel() -> bool:
         channel.status = KbChannelStatus.listing
         session.add(channel)
         session.commit()
+    failures = current().knowledge.listing_failures
     try:
         with activity.track(
             "ask", "Listing a channel for Ask", engine="yt-dlp", detail=name
@@ -105,6 +112,7 @@ def list_due_channel() -> bool:
         if isinstance(exc, listing.ChannelNotFound):
             message = "YouTube has no channel at this address"
         logger.warning("Ask: listing %s failed", url, exc_info=True)
+        failures[channel_id] = failures.get(channel_id, 0) + 1
         with Session(get_engine()) as session:
             channel = session.get(KbChannel, channel_id)
             if channel is not None:
@@ -114,6 +122,7 @@ def list_due_channel() -> bool:
                 session.add(channel)
                 session.commit()
         return True
+    failures.pop(channel_id, None)
     with Session(get_engine()) as session:
         channel = session.get(KbChannel, channel_id)
         # Removed, paused or its streams choice changed while listing.

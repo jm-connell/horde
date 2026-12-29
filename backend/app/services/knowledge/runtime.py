@@ -47,3 +47,5 @@ class KnowledgeRuntime:
     vectors: VectorCache = field(default_factory=VectorCache)
     #: Spacing of SponsorBlock requests.
     sponsor: SponsorPacer = field(default_factory=SponsorPacer)
+    #: How many times in a row listing each channel failed (worker thread only).
+    listing_failures: dict[int, int] = field(default_factory=dict)
