@@ -548,15 +548,20 @@ test("the Recommended actions end the category row", async ({ page }) => {
   const forYou = row.getByRole("button", { name: "For you", exact: true });
   await expect(algorithm).toBeVisible();
   await expect(row.getByRole("button", { name: "Refresh" })).toBeVisible();
-  const tabsBox = (await tabs.boundingBox())!;
-  const algoBox = (await algorithm.boundingBox())!;
-  const chipBox = (await forYou.boundingBox())!;
+  // What is above still settles while the page loads: measure until it has.
+  await expect(async () => {
+    const tabsBox = (await tabs.boundingBox())!;
+    const algoBox = (await algorithm.boundingBox())!;
+    const chipBox = (await forYou.boundingBox())!;
+    expect(algoBox.y).toBeGreaterThan(tabsBox.y + tabsBox.height - 1);
+    expect(
+      Math.abs(
+        algoBox.y + algoBox.height / 2 - (chipBox.y + chipBox.height / 2)
+      )
+    ).toBeLessThan(8);
+    expect(chipBox.x).toBeLessThan(algoBox.x);
+  }).toPass({ timeout: 5000 });
   const rowBox = (await row.boundingBox())!;
-  expect(algoBox.y).toBeGreaterThan(tabsBox.y + tabsBox.height - 1);
-  expect(
-    Math.abs(algoBox.y + algoBox.height / 2 - (chipBox.y + chipBox.height / 2))
-  ).toBeLessThan(8);
-  expect(chipBox.x).toBeLessThan(algoBox.x);
   // Right aligned: Refresh ends where the row does.
   const refreshBox = (await row
     .getByRole("button", { name: "Refresh" })

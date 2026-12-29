@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, openNav, test } from "./fixtures";
+import { expect, openNav, settled, test } from "./fixtures";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -129,6 +129,7 @@ test("imports a Takeout export and lets the user pick what to keep", async ({
   ).toBeVisible();
 
   // Re-importing the same export adds nothing twice.
+  await settled(page);
   const again = await openImport(page);
   await again.getByLabel("Choose export").setInputFiles(exportFiles());
   await again.getByRole("button", { name: "Import", exact: true }).click();
