@@ -33186,6 +33186,7 @@
     },
     "/api/videos/bulk-notes": {
       "patch": {
+        "description": "Add a note to each video, below the one it has. An empty note clears them.",
         "operationId": "bulk_update_notes_api_videos_bulk_notes_patch",
         "requestBody": {
           "content": {

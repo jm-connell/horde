@@ -420,13 +420,18 @@ def bulk_update_notes(
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
-    note = payload.notes.strip() or None
+    """Add a note to each video, below the one it has. An empty note clears them."""
+    note = payload.notes.strip()
     for vid_id in payload.video_ids:
         video = session.get(Video, vid_id)
         if video is None:
             continue
         before = channel_retention.Exposure.of(video)
-        video.notes = note
+        old = (video.notes or "").rstrip()
+        if not note:
+            video.notes = None
+        elif f"\n{note}\n" not in f"\n{old}\n":
+            video.notes = f"{old}\n{note}" if old else note
         channel_retention.keep_if_exposed(
             session, video, before, may_delete=user.can("delete_videos")
         )

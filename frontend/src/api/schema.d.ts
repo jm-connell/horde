@@ -4728,7 +4728,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Bulk Update Notes */
+        /**
+         * Bulk Update Notes
+         * @description Add a note to each video, below the one it has. An empty note clears them.
+         */
         patch: operations["bulk_update_notes_api_videos_bulk_notes_patch"];
         trace?: never;
     };

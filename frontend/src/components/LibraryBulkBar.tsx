@@ -157,7 +157,7 @@ export default function LibraryBulkBar({
                     value={bulkNote}
                     onChange={(e) => onNoteChange(e.target.value)}
                     rows={3}
-                    placeholder="Note to apply to all selected…"
+                    placeholder="Note to add to all selected…"
                     className="w-full rounded-lg border border-ink-700 bg-ink-950 px-3 py-2 text-sm text-gray-100 outline-hidden focus:border-accent"
                     ref={focusOnMount}
                   />
@@ -166,7 +166,7 @@ export default function LibraryBulkBar({
                     disabled={!bulkNote.trim()}
                     className={`${button("primary", "sm")} mt-2 w-full`}
                   >
-                    Apply to {selectedCount} video
+                    Add to {selectedCount} video
                     {selectedCount === 1 ? "" : "s"}
                   </button>
                 </div>
