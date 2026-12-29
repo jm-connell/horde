@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api } from "../../../api";
+import { api, triggerBrowserDownload } from "../../../api";
 import { describeError } from "../../../apiErrors";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import { useBackupEstimate } from "../../../queries/backup";
@@ -42,7 +42,9 @@ export default function CreateBackupDialog({
     setBusy(true);
     try {
       const url = await api.backupDownloadUrl(mode, protect ? first : null);
-      window.location.href = url;
+      // Not a navigation, which the dialog closing (its history entry goes)
+      // would call off.
+      triggerBrowserDownload(url);
       showToast("Your backup is downloading");
       onClose();
     } catch (err) {

@@ -45,7 +45,8 @@ export default function ConfirmDialog({
 
   useFocusTrap(panelRef, {
     onEscape: () => {
-      if (!busyRef.current) onCancelRef.current();
+      if (busyRef.current) return false;
+      onCancelRef.current();
     },
   });
 

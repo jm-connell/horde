@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { useBackToClose } from "../../hooks/useBackToClose";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useMenuKeyboard } from "../../hooks/useMenuKeyboard";
 import { EASE_FLUID } from "../../motion";
@@ -81,6 +82,8 @@ export default function DropSheet({
     onClose,
     triggerRef,
   });
+
+  useBackToClose(open, onClose);
 
   /** Out of the button's lower edge, all of it at one scale: nothing is bent. */
   const seed = useCallback(

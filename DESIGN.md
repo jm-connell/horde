@@ -534,7 +534,9 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   `ThemedSelect` for custom option lists. Its control is a plain `ui-panel`,
   as see-through as the buttons beside it; only the open list is a `ui-menu`.
 - **Menus and dialogs.** `ui-menu` / `MenuFlyout` drop from their trigger in
-  150ms; dialogs centre. Both trap focus and close on Escape. An open menu
+  150ms; dialogs centre. Both trap focus and close on Escape. Dialogs, sheets
+  and floating panels also close on Back, the topmost first, before Back leaves
+  the page (`useFocusTrap`, `useBackToClose`). An open menu
   follows its trigger when the page moves, and changes sides only once it no
   longer fits on the one it is on.
 - **Ask in the top bar.** Left of the search box: a square outlined

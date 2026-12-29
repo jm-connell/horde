@@ -31,31 +31,22 @@ export default function ResetHordePanel({
   const expectedPhrase = eraseMedia ? "ERASE MEDIA" : "RESET";
   const canReset = confirmText.trim() === expectedPhrase;
   const resetDialogRef = useRef<HTMLDivElement>(null);
-  // Escape is handled below (it must also respect `resetting`).
-  useFocusTrap(resetDialogRef, { active: open });
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !resetting) {
-        setOpen(false);
-        setConfirmText("");
-      }
-    };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKey);
     };
-  }, [open, resetting]);
+  }, [open]);
 
   const close = () => {
-    if (resetting) return;
+    if (resetting) return false;
     setOpen(false);
     setConfirmText("");
   };
+  useFocusTrap(resetDialogRef, { active: open, onEscape: close });
 
   const runReset = async () => {
     if (resetting || !canReset) return;

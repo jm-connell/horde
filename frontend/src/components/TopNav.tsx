@@ -14,6 +14,7 @@ import {
 } from "../context/PlaybackContext";
 import { useSearch } from "../context/SearchContext";
 import { useHomeReset } from "../context/HomeResetContext";
+import { useBackToClose } from "../hooks/useBackToClose";
 import { useHiddenOnScroll } from "../hooks/useHiddenOnScroll";
 import { useInstalledApp } from "../hooks/useInstalledApp";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -378,6 +379,8 @@ export default function TopNav() {
     setSearchOpen(false);
     resetHome();
   };
+
+  useBackToClose(menuOpen && useHamburger, () => setMenuOpen(false));
 
   const toggleMenu = () => {
     setSearchOpen(false);

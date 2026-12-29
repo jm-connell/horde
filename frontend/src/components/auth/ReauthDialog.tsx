@@ -34,7 +34,8 @@ export default function ReauthDialog({
 
   useFocusTrap(panelRef, {
     onEscape: () => {
-      if (!busyRef.current) onDoneRef.current(false);
+      if (busyRef.current) return false;
+      onDoneRef.current(false);
     },
   });
 

@@ -1,0 +1,319 @@
+import { devices, type Page } from "@playwright/test";
+import { expect, morphDone, test, videoCard } from "./fixtures";
+
+/**
+ * Back closes the topmost open dialog, sheet or panel, and leaves the page
+ * only when none is open, as phones do it. However one was closed, the
+ * browser's history is left as if it had never been open: one Back, one page.
+ */
+
+/** Playlists, then the library: Back from the library is Playlists. */
+async function openLibrary(page: Page) {
+  await page.goto("/playlists");
+  await expect(
+    page.getByRole("heading", { name: "Playlists", level: 1 })
+  ).toBeVisible();
+  await page.getByRole("link", { name: "HORDE" }).click();
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+}
+const onPlaylists = async (page: Page) => {
+  await expect(page).toHaveURL(/\/playlists$/);
+  await expect(
+    page.getByRole("heading", { name: "Playlists", level: 1 })
+  ).toBeVisible();
+};
+
+/** Give a seeded channel its YouTube address; the suite is offline. */
+async function onYoutube(page: Page, name: string) {
+  const url = `https://youtube.com/@${name.toLowerCase()}`;
+  await page.route(/\/api\/channels(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    const rows = (await response.json()) as { channel: string }[];
+    await route.fulfill({
+      response,
+      json: rows.map((row) =>
+        row.channel === name ? { ...row, channel_url: url } : row
+      ),
+    });
+  });
+  await page.route(/\/api\/channels\/feed\?/, (route) =>
+    route.fulfill({
+      json: { channel: name, channel_url: url, entries: [], has_more: false },
+    })
+  );
+  await page.route(/\/api\/live\/channel\?/, (route) =>
+    route.fulfill({ json: { live: null } })
+  );
+}
+
+/** What was closed took its history entry along (a moment later). */
+const settled = (page: Page) =>
+  expect
+    .poll(() => page.evaluate(() => window.history.state?.layers ?? 0))
+    .toBe(0);
+
+async function askToDelete(page: Page) {
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  if (await select.isVisible()) {
+    await select.click();
+    await videoCard(page, "Kiln fire").click();
+  }
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test("Back closes a question without answering it, then leaves the page", async ({
+  page,
+}) => {
+  await openLibrary(page);
+  const dialog = await askToDelete(page);
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+  // Still selecting, and nothing was deleted.
+  await expect(page.getByText("1 selected")).toBeVisible();
+  await page.goBack();
+  await onPlaylists(page);
+  await page.goForward();
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+});
+
+test("a dialog closed any other way leaves nothing behind for Back", async ({
+  page,
+}) => {
+  await openLibrary(page);
+  for (const close of [
+    (d: ReturnType<Page["getByRole"]>) =>
+      d.getByRole("button", { name: "Cancel" }).click(),
+    () => page.keyboard.press("Escape"),
+    () => page.mouse.click(5, 450),
+  ]) {
+    const dialog = await askToDelete(page);
+    await close(dialog);
+    await expect(dialog).toHaveCount(0);
+    await settled(page);
+  }
+  await page.goBack();
+  await onPlaylists(page);
+  await page.goForward();
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a reload with a dialog open leaves nothing behind for Back", async ({
+  page,
+}) => {
+  await openLibrary(page);
+  await askToDelete(page);
+  await page.reload();
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await settled(page);
+  await page.goBack();
+  await onPlaylists(page);
+});
+
+test("a dialog whose answer leaves the page is not in the way of Back", async ({
+  page,
+}) => {
+  await openLibrary(page);
+  await videoCard(page, "Kiln fire").click();
+  await expect(
+    page.getByRole("heading", { name: "Kiln fire", level: 1 })
+  ).toBeVisible();
+  await morphDone(page);
+  await page.getByTitle("More actions").click();
+  await page.getByRole("menuitem", { name: /^Delete/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /trash|^Delete/ })
+    .click();
+  // Deleted, and home again.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/watch\/\d+$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goBack();
+  await onPlaylists(page);
+});
+
+test("Back goes through a sheet and the question over it one at a time", async ({
+  page,
+}) => {
+  await onYoutube(page, "Northwind");
+  await openLibrary(page);
+  await page
+    .getByRole("button", { name: /Northwind/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\?channel=Northwind$/);
+  const sheet = page.getByRole("dialog", { name: "Channel settings" });
+  const openSheet = async () => {
+    await page.getByRole("button", { name: /indexed$/ }).click();
+    await expect(sheet).toBeVisible();
+  };
+  await openSheet();
+  await sheet.getByLabel("Newest videos to index").fill("100");
+  await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  const question = page.getByRole("dialog", { name: /^Index only/ });
+  await expect(question).toBeVisible();
+  await page.goBack();
+  await expect(question).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\?channel=Northwind$/);
+
+  // A link in it opens its page; Back from there is the channel, and Forward
+  // the page again.
+  await openSheet();
+  await sheet.getByRole("link", { name: "Manage in Settings" }).click();
+  const settings = page.getByRole("heading", { name: "Settings", level: 1 });
+  await expect(settings).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\?channel=Northwind$/);
+  await expect(settings).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  await page.goForward();
+  await expect(settings).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\?channel=Northwind$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+  await page.goBack();
+  await onPlaylists(page);
+});
+
+test("a sheet opened by the address closes for good", async ({ page }) => {
+  await openLibrary(page);
+  // As the Subscriptions page links it.
+  await page.evaluate(() => {
+    window.history.pushState(
+      { ...window.history.state, idx: 9, key: "link" },
+      "",
+      "/?channel=Northwind&settings=ask"
+    );
+    window.location.reload();
+  });
+  const sheet = page.getByRole("dialog", { name: "Channel settings" });
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(/\?channel=Northwind$/);
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\?channel=Northwind$/);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: /^Northwind/, level: 1 })
+  ).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+});
+
+test("Back closes the panel a dialog opened, not the dialog again", async ({
+  page,
+}) => {
+  await openLibrary(page);
+  await page.getByRole("tab", { name: "Recommended" }).click();
+  await page
+    .locator("[data-rec-key]")
+    .first()
+    .getByRole("button", { name: "Tune recommendations" })
+    .click();
+  await page.getByRole("menuitem", { name: /^Why/ }).click();
+  const why = page.getByRole("dialog", { name: "Why this video?" });
+  await expect(why).toBeVisible();
+  await why.getByRole("button", { name: /algorithm/i }).click();
+  await expect(why).toHaveCount(0);
+  const panel = page.locator("[data-horde='side-panel']");
+  await expect(panel).toBeVisible();
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+  await page.goBack();
+  await onPlaylists(page);
+});
+
+test("closing a panel keeps the page where it was scrolled to", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1200, height: 420 });
+  await openLibrary(page);
+  const ask = page.locator("[data-horde='help-chat']");
+  const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+  for (const close of [
+    () => ask.getByRole("button", { name: "Close", exact: false }).click(),
+    () => page.goBack(),
+  ]) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await expect(ask).toBeVisible();
+    // It is not modal: the page goes on scrolling under it.
+    await page.evaluate(() => window.scrollTo(0, 200));
+    await expect.poll(scrolled).toBe(200);
+    await close();
+    await expect(ask).toHaveCount(0);
+    await settled(page);
+    await page.waitForTimeout(100);
+    expect(await scrolled()).toBe(200);
+  }
+  await page.goBack();
+  await onPlaylists(page);
+});
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    userAgent: devices["Pixel 7"].userAgent,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test("Back closes the download sheet, the Ask sheet and the menu", async ({
+    page,
+  }) => {
+    await openLibrary(page);
+    await videoCard(page, "Kiln fire").click();
+    const title = page.getByRole("heading", { name: "Kiln fire", level: 1 });
+    await expect(title).toBeVisible();
+    await morphDone(page);
+    const url = page.url();
+
+    await page.locator("[data-horde='download-button']").click();
+    const sheet = page.getByRole("dialog", { name: "Download" });
+    await expect(sheet).toBeVisible();
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(url);
+
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    const ask = page.locator("[data-horde='help-chat']");
+    await expect(ask).toBeVisible();
+    await page.goBack();
+    await expect(ask).toHaveCount(0);
+    await expect(page).toHaveURL(url);
+
+    const toggle = page.getByRole("button", { name: "Toggle navigation menu" });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await page.goBack();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page).toHaveURL(url);
+
+    // The menu's links are pages like any other.
+    await toggle.click();
+    await page.getByRole("link", { name: "History", exact: true }).click();
+    await expect(page).toHaveURL(/\/history$/);
+    await page.goBack();
+    await expect(title).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goBack();
+    await onPlaylists(page);
+  });
+});

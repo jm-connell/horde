@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { BackStackContext } from "../hooks/useBackToClose";
 import { useSettings } from "../hooks/useSettings";
 import LiquidGlass from "./LiquidGlass";
 
@@ -27,11 +28,12 @@ function canGoBack(): boolean {
 /** Touches the page would lose to a swipe: anything that takes horizontal
  *  drags itself (sliders, the scrub bar, resize handles and other surfaces
  *  that turn off panning with `touch-action`), a row scrolled away from its
- *  start, and fixed layers over the page (mini player, sheets, bars). A
- *  dialog or fullscreen covers the page that would be left. */
-function blocksSwipe(target: EventTarget | null): boolean {
+ *  start, and fixed layers over the page (mini player, bars), unless the
+ *  swipe closes such a layer (`closes`: a dialog, a sheet). Fullscreen
+ *  covers the page that would be left. */
+function blocksSwipe(target: EventTarget | null, closes: boolean): boolean {
   if (document.fullscreenElement) return true;
-  if (document.querySelector('[aria-modal="true"]')) return true;
+  if (!closes && document.querySelector('[aria-modal="true"]')) return true;
   for (
     let el = target instanceof Element ? target : null;
     el && el !== document.body;
@@ -45,19 +47,21 @@ function blocksSwipe(target: EventTarget | null): boolean {
     if (pan !== "auto" && pan !== "manipulation" && !pan.includes("pan-x")) {
       return true;
     }
-    if (style.position === "fixed" || el.scrollLeft > 0) return true;
+    if ((style.position === "fixed" && !closes) || el.scrollLeft > 0)
+      return true;
   }
   return false;
 }
 
 /**
- * Swipe right from the left edge to go back, as in a native iOS app. Only in
- * the installed iOS app; a chevron follows the finger and lights up once
- * letting go will go back.
+ * Swipe right from the left edge to go back (or close the dialog or sheet on
+ * top), as in a native iOS app. Only in the installed iOS app; a chevron
+ * follows the finger and lights up once letting go will go back.
  */
 export default function EdgeSwipeBack() {
   const navigate = useNavigate();
   const [settings] = useSettings();
+  const backStack = useContext(BackStackContext);
   const [drag, setDrag] = useState<{ dx: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -80,7 +84,8 @@ export default function EdgeSwipeBack() {
       }
       const t = e.touches[0];
       if (e.touches.length !== 1 || t.clientX > EDGE_PX) return;
-      if (!canGoBack() || blocksSwipe(e.target)) return;
+      const closes = backStack?.open ?? false;
+      if (!(closes || canGoBack()) || blocksSwipe(e.target, closes)) return;
       start = { x: t.clientX, y: t.clientY, id: t.identifier };
     };
 
@@ -126,7 +131,7 @@ export default function EdgeSwipeBack() {
       window.removeEventListener("touchend", onEnd);
       window.removeEventListener("touchcancel", reset);
     };
-  }, [navigate]);
+  }, [navigate, backStack]);
 
   if (!drag) return null;
   const progress = Math.min(drag.dx / COMMIT_PX, 1);
@@ -140,7 +145,7 @@ export default function EdgeSwipeBack() {
       aria-hidden
       data-horde="edge-swipe-back"
       data-ready={ready ? "true" : undefined}
-      className={`ui-glass-host pointer-events-none fixed left-0 z-50 flex h-10 w-10 items-center justify-center rounded-full shadow-xl ring-1 transition-colors duration-150 ${
+      className={`ui-glass-host pointer-events-none fixed left-0 z-100 flex h-10 w-10 items-center justify-center rounded-full shadow-xl ring-1 transition-colors duration-150 ${
         glass
           ? ready
             ? "text-accent"

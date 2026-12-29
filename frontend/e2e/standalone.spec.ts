@@ -182,6 +182,30 @@ test("the first page of the app has nothing to swipe back to", async ({
   await expect(page).toHaveURL(/\/history$/);
 });
 
+test("a swipe closes the dialog or sheet on top before it goes back", async ({
+  page,
+}) => {
+  await openFirstVideo(page);
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = () => drag(cdp, [[4, 760], ...rightwards(4, 200, 760)]);
+  await page.getByTitle("More actions").click();
+  await page.getByRole("menuitem", { name: /^Delete/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await swipe();
+  await expect(dialog).toHaveCount(0);
+
+  await page.locator("[data-horde='download-button']").click();
+  const sheet = page.getByRole("dialog", { name: "Download" });
+  await expect(sheet).toBeVisible();
+  await swipe();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/watch\//);
+
+  await swipe();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test("a browser tab has no edge swipe", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, "standalone", {

@@ -1,4 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
+import type { CloseLayer } from "../backStack";
+import { useBackToClose } from "./useBackToClose";
 
 const FOCUSABLE = [
   "a[href]",
@@ -26,8 +28,11 @@ function isTopmostModal(root: HTMLElement): boolean {
 export interface FocusTrapOptions {
   /** Trap only while true (for dialogs that stay mounted while closed). */
   active?: boolean;
-  /** Called when Escape is pressed inside the topmost modal. */
-  onEscape?: () => void;
+  /**
+   * Closes the modal: on Escape inside the topmost one, and on Back. Returns
+   * `false` when it cannot close now (it is busy).
+   */
+  onEscape?: CloseLayer;
   /**
    * Element to focus on open. Defaults to the first `[data-autofocus]` child,
    * else the container itself (give it tabIndex={-1}).
@@ -37,8 +42,8 @@ export interface FocusTrapOptions {
 
 /**
  * Modal focus management without a dependency: moves focus into `containerRef`
- * on open, keeps Tab/Shift+Tab inside it, closes on Escape and gives focus back
- * to whatever had it before when the modal closes or unmounts.
+ * on open, keeps Tab/Shift+Tab inside it, closes on Escape and on Back, and
+ * gives focus back to whatever had it before when the modal closes or unmounts.
  */
 export function useFocusTrap(
   containerRef: RefObject<HTMLElement | null>,
@@ -48,6 +53,7 @@ export function useFocusTrap(
   onEscapeRef.current = onEscape;
   const initialFocusRef = useRef(initialFocus);
   initialFocusRef.current = initialFocus;
+  useBackToClose(active && onEscape !== undefined, () => onEscape?.());
 
   useEffect(() => {
     const root = containerRef.current;

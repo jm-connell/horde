@@ -72,6 +72,9 @@ All notable changes to Horde are documented here. The format follows
   open channel is, so Back and Forward go in and out of it too.
 - **A custom theme with a light background is readable.** Its text goes dark and
   its panels and boxes get visible edges, as in the built-in light themes.
+- **Back closes what is open first.** A dialog, question, sheet, side panel or
+  the phone's menu closes, topmost first, instead of the page behind it going
+  away. The iPhone app's swipe from the left edge does the same.
 - **Back returns to your place on a long channel page**, with the same tab, sort
   and search, instead of the top of its first videos.
 

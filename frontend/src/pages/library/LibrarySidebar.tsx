@@ -1,5 +1,6 @@
 import ChannelSidebar from "../../components/ChannelSidebar";
 import type { ChannelStat } from "../../types";
+import { useBackToClose } from "../../hooks/useBackToClose";
 import type { Settings } from "../../hooks/useSettings";
 import { ChevronIcon } from "../../components/icons";
 
@@ -35,6 +36,7 @@ export default function LibrarySidebar({
   onOpen: () => void;
   onClose: () => void;
 }) {
+  useBackToClose(narrowViewport && overlayOpen, onClose);
   const sidebar = (
     <ChannelSidebar
       channels={channels}

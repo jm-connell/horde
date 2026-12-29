@@ -70,6 +70,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0062](0062-streams-start-from-what-youtube-already-said.md) | A stream's manifest is built from the byte ranges YouTube lists, a first segment is not thrown away for a change of quality, and its first bytes are asked for before the player asks | Accepted |
 | [0063](0063-library-video-is-answered-in-full.md) | A library video's range is always answered in full; slow starts behind an HTTP/2 proxy are solved by HTTP/1.1, not by shorter or slower answers | Accepted |
 | [0064](0064-live-checks-only-while-somebody-looks.md) | YouTube is asked who is live only while somebody looks or wants to be told, and mostly about channels that stream | Accepted |
+| [0065](0065-back-closes-what-is-open.md) | Back closes the topmost open dialog, sheet or panel, through history entries of their own that the router does not see | Accepted |
 
 ## Writing a new record
 

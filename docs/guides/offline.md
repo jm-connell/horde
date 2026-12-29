@@ -28,7 +28,9 @@ The installed app behaves more like a native app than a browser tab:
   the top. Choose the tabs and their order in **Settings → Appearance → Tab
   bar**; everything else is still in the menu at the top right.
 - On iPhone and iPad, swipe right from the left edge of the screen to go
-  back, since apps added to the Home Screen have no back button.
+  back, since apps added to the Home Screen have no back button. Like Back
+  anywhere else (a phone's back gesture, a browser's Back button), it first
+  closes the dialog, sheet or panel that is open.
 - On a phone or tablet, pull a page down from its top to refresh it: a
   refresh mark drops in under the top bar and lights up once letting go will
   reload. On **Recommended** the pull reshuffles the feed, like **Refresh**.
