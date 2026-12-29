@@ -539,11 +539,23 @@ def apply_audio_format_id(chain: list[str], audio_id: str) -> list[str]:
 
 def pin_original_audio(spec: str, preset: str, info: dict[str, Any] | None) -> str:
     """``spec`` with the original-language track in it: for a capped audio preset
-    the best one within the cap, or the best one when none is that small."""
+    the best one within the cap, or the best one when none is that small.
+
+    A download may be listed other formats than ``info`` has (YouTube's clients
+    differ), so another small track of that language stands in for a capped one.
+    """
+    best = pick_original_audio_format(info)
+    pinned = apply_audio_format_id([spec], str((best or {}).get("format_id") or ""))[0]
     tier = next((t for t in AUDIO_ABR_TIERS if preset == f"audio-{t}"), None)
-    fmt = tier and pick_original_audio_format(info, max_abr=_abr_cap(tier))
-    fmt = fmt or pick_original_audio_format(info)
-    return apply_audio_format_id([spec], str((fmt or {}).get("format_id") or ""))[0]
+    if tier is None or spec != QUALITY_FORMATS[preset]:
+        return pinned
+    cap = _abr_cap(tier)
+    small = pick_original_audio_format(info, max_abr=cap)
+    if small is None:
+        return pinned
+    language = small.get("language")
+    within = f"[abr<={cap}]" + (f"[language='{language}']" if language else "")
+    return f"{small['format_id']}/ba{_AAC}{within}/ba{within}/{pinned}"
 
 
 # Underscore aliases for existing call sites / tests.
