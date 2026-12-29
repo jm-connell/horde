@@ -99,6 +99,8 @@ export interface DeviceAccount {
   /** What the account may do, so it can be acted as offline once unlocked. */
   isAdmin: boolean;
   permissions: Permission[];
+  /** The server has no such account any more: nobody can sign in to it. */
+  removed?: boolean;
 }
 
 /** One account's place in one video, as recorded on this device. */

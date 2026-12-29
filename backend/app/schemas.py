@@ -1164,6 +1164,10 @@ class AuthState(BaseModel):
     setup_completed: bool
 
 
+class RemovedAccounts(BaseModel):
+    removed: list[int]
+
+
 class LoginRequest(BaseModel):
     username: str = Field(max_length=200)
     password: str = Field(max_length=2000)

@@ -871,6 +871,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/removed-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Removed Accounts
+         * @description Which of these accounts no longer exist.
+         *
+         *     A browser that several people use asks about those that saved private downloads
+         *     in it: only the owner may remove those, so once the account is gone the others
+         *     may. It tells nothing else about an account.
+         */
+        get: operations["removed_accounts_api_auth_removed_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/reset": {
         parameters: {
             query?: never;
@@ -9968,6 +9992,11 @@ export interface components {
             active: string;
             custom?: components["schemas"]["Tuning-Input"] | null;
         };
+        /** RemovedAccounts */
+        RemovedAccounts: {
+            /** Removed */
+            removed: number[];
+        };
         /**
          * ReportQuestion
          * @description An Ask question as it was asked: from its video's page, or over its
@@ -13950,6 +13979,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removed_accounts_api_auth_removed_accounts_get: {
+        parameters: {
+            query?: {
+                id?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovedAccounts"];
+                };
             };
             /** @description Validation error */
             422: {

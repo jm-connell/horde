@@ -126,6 +126,8 @@ export interface HiddenGroup {
   count: number;
   /** The device can check this account's password (unlock with no connection). */
   unlockable: boolean;
+  /** The account is gone, so whoever uses the device may delete them. */
+  removed?: boolean;
 }
 
 /** The items `viewer` may not see, counted per owner. */
@@ -148,6 +150,7 @@ export function hiddenGroups(
       name: account?.username ?? item.ownerName ?? "another account",
       count: 1,
       unlockable: account?.verifier !== undefined,
+      ...(account?.removed ? { removed: true } : {}),
     });
   }
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -158,6 +161,7 @@ function sameAccount(a: DeviceAccount, b: DeviceAccount): boolean {
     a.username === b.username &&
     a.shareDownloads === b.shareDownloads &&
     a.isAdmin === b.isAdmin &&
+    a.removed === b.removed &&
     a.verifier === b.verifier &&
     a.permissions.length === b.permissions.length &&
     a.permissions.every((p, i) => p === b.permissions[i])
@@ -324,6 +328,22 @@ export class DeviceAccounts {
     const without: DeviceAccount = { ...account };
     delete without.verifier;
     await this.put(without);
+  }
+
+  /** Note whether the server still has this account. */
+  async setRemoved(userId: number, removed: boolean): Promise<void> {
+    await this.load();
+    const account = this.accounts.get(userId);
+    if (!account || Boolean(account.removed) === removed) return;
+    const next: DeviceAccount = { ...account };
+    if (removed) {
+      next.removed = true;
+      // Nobody may act as it any more, here either.
+      delete next.verifier;
+    } else {
+      delete next.removed;
+    }
+    await this.put(next);
   }
 
   private async tryCreateVerifier(

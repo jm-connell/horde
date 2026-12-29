@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test";
 import { ACCOUNTS } from "./accounts";
-import { expect, saveToDevice, signInWithForm, test } from "./fixtures";
+import {
+  CSRF_HEADERS,
+  expect,
+  saveToDevice,
+  signInWithForm,
+  test,
+} from "./fixtures";
 
 const TITLE = "Harbor Lights";
 const ADMIN = ACCOUNTS.admin;
@@ -343,6 +349,68 @@ test.describe("sharing offline downloads between accounts", () => {
       .click();
     await page.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(offlinePage.getByText(TITLE)).toHaveCount(0);
+  });
+
+  test("the private downloads of a removed account can be deleted unseen", async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const id = await videoId(page);
+    const kid = { username: "kid", password: "kid-password-1" };
+    const created = await page.request.post("/api/users", {
+      headers: CSRF_HEADERS,
+      data: { ...kid, share_downloads: false },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    const kidId = ((await created.json()) as { id: number }).id;
+
+    await signOut(page);
+    await signInAs(page, kid);
+    await page.goto("/");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await saveForOffline(page, id);
+    await confirmUnlockSetup(page, kid.password);
+    await signOut(page);
+
+    // While the account exists, only its owner may delete them.
+    await signInAs(page, MEMBER);
+    await page.goto("/offline");
+    const offlinePage = page.locator("[data-horde='offline-page']");
+    const notice = page.locator("[data-horde='private-downloads-notice']");
+    await expect(notice).toContainText("Switch to kid to watch it.");
+    await expect(notice.getByRole("button", { name: "Delete" })).toHaveCount(0);
+    await signOut(page);
+
+    await signInAs(page, ADMIN);
+    const removed = await page.request.delete(`/api/users/${kidId}`, {
+      headers: CSRF_HEADERS,
+    });
+    expect(removed.ok(), await removed.text()).toBeTruthy();
+    await signOut(page);
+
+    await signInAs(page, MEMBER);
+    await page.goto("/offline");
+    await expect(notice).toContainText(
+      "1 private video on this device is left from kid, whose account was removed."
+    );
+    await expect(
+      notice.getByRole("button", { name: "Switch account" })
+    ).toHaveCount(0);
+    expect(await verifierOf(page, "kid")).toBeUndefined();
+    // Still not theirs to see.
+    await expect(offlinePage.getByText(TITLE)).toHaveCount(0);
+
+    await notice.getByRole("button", { name: "Delete" }).click();
+    const ask = page.getByRole("dialog", { name: "Delete 1 private video?" });
+    await expect(ask).not.toContainText(TITLE);
+    await ask.getByRole("button", { name: "Delete" }).click();
+    await expect(notice).toHaveCount(0);
+    expect(await savedVideos(page)).toEqual([]);
+    const cached = await page.evaluate(async () => {
+      const cache = await caches.open("horde-offline-media-v1");
+      return (await cache.keys()).length;
+    });
+    expect(cached).toBe(0);
   });
 
   test("turning sharing off asks for the right password", async ({ page }) => {

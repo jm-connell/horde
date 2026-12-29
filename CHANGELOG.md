@@ -99,6 +99,9 @@ All notable changes to Horde are documented here. The format follows
 - **When YouTube refuses your server, Horde says so.** The message no longer
   sends you to a PO token provider that works, and a stream or a pasted link
   that failed has a **Retry** button.
+- **Private videos of a removed account can be deleted from a shared phone.**
+  Only their owner could, who can no longer sign in. The Offline page now offers
+  it to whoever uses the device, without showing what they were.
 
 ## [1.6.0] - 2026-12-29
 

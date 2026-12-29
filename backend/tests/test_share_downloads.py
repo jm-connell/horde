@@ -122,6 +122,26 @@ def test_anonymous_cannot_change_it(anon_client):
     assert resp.status_code == 401
 
 
+# --- accounts that are gone ----------------------------------------------------
+
+
+def test_a_device_can_ask_which_of_its_accounts_were_removed(
+    client, member_client, anon_client, member_user, other_user
+):
+    """Their private downloads are stuck on the device otherwise."""
+    url = "/api/auth/removed-accounts"
+    asked = {"id": [member_user.id, other_user.id]}
+    assert member_client.get(url, params=asked).json() == {"removed": []}
+    # A disabled account can come back: its downloads are still its own.
+    client.patch(f"/api/users/{other_user.id}", json={"disabled": True})
+    assert member_client.get(url, params=asked).json() == {"removed": []}
+
+    assert client.delete(f"/api/users/{other_user.id}").status_code == 204
+    assert member_client.get(url, params=asked).json() == {"removed": [other_user.id]}
+    assert anon_client.get(url, params=asked).status_code == 401
+    assert member_client.get(url).json() == {"removed": []}
+
+
 # --- device jobs -------------------------------------------------------------
 
 

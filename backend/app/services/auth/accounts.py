@@ -439,6 +439,17 @@ def update_user(
     return user
 
 
+def existing_ids(session: Session, user_ids: list[int]) -> set[int]:
+    """Those of ``user_ids`` that are accounts, disabled ones too."""
+    return {
+        found
+        for found in session.scalars(
+            select(col(User.id)).where(col(User.id).in_(user_ids))
+        )
+        if found is not None
+    }
+
+
 def delete_user(
     session: Session, user_id: int, *, successor_id: int | None = None
 ) -> None:

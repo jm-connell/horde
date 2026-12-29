@@ -16,6 +16,7 @@ import type {
   UserUpdateInput,
 } from "../types";
 import { jsonInit, type ReadOptions, request } from "./client";
+import type { ApiResponse } from "./typed";
 
 export const authApi = {
   getAuthState(): Promise<AuthState> {
@@ -115,6 +116,14 @@ export const authApi = {
         current_password: currentPassword,
       })
     );
+  },
+
+  /** Which of these accounts no longer exist. */
+  getRemovedAccounts(
+    ids: number[]
+  ): Promise<ApiResponse<"/api/auth/removed-accounts", "get">> {
+    const query = new URLSearchParams(ids.map((id) => ["id", String(id)]));
+    return request(`/api/auth/removed-accounts?${query}`);
   },
 
   logout(): Promise<void> {

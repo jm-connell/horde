@@ -12824,6 +12824,22 @@
         "title": "RecTuningWrite",
         "type": "object"
       },
+      "RemovedAccounts": {
+        "properties": {
+          "removed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "title": "RemovedAccounts",
+        "type": "object"
+      },
       "ReportQuestion": {
         "description": "An Ask question as it was asked: from its video's page, or over its\nchannel.",
         "properties": {
@@ -20868,6 +20884,64 @@
           }
         },
         "summary": "Reauthenticate",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/removed-accounts": {
+      "get": {
+        "description": "Which of these accounts no longer exist.\n\nA browser that several people use asks about those that saved private downloads\nin it: only the owner may remove those, so once the account is gone the others\nmay. It tells nothing else about an account.",
+        "operationId": "removed_accounts_api_auth_removed_accounts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 100,
+              "title": "Id",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedAccounts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Removed Accounts",
         "tags": [
           "auth"
         ]

@@ -7,7 +7,7 @@ from dataclasses import asdict
 from datetime import timedelta
 from typing import cast
 
-from fastapi import APIRouter, Depends, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
@@ -37,6 +37,7 @@ from ..schemas import (
     PasswordResetRequest,
     PasswordVerify,
     ReauthRequest,
+    RemovedAccounts,
     SessionList,
     SessionRead,
     TotpLoginRequest,
@@ -683,6 +684,21 @@ def update_me(
         _verify_current_password(request, session, user, payload.current_password)
     row = accounts.set_share_downloads(session, user.id, payload.share_downloads)
     return user_read(AuthUser.of(row))
+
+
+@router.get("/removed-accounts", response_model=RemovedAccounts)
+def removed_accounts(
+    ids: list[int] = Query(default=[], alias="id", max_length=100),
+    session: Session = Depends(get_session),
+):
+    """Which of these accounts no longer exist.
+
+    A browser that several people use asks about those that saved private downloads
+    in it: only the owner may remove those, so once the account is gone the others
+    may. It tells nothing else about an account.
+    """
+    existing = accounts.existing_ids(session, ids)
+    return RemovedAccounts(removed=sorted(set(ids) - existing))
 
 
 # --- Two-step sign-in -----------------------------------------------------------

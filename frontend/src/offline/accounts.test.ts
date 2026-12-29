@@ -93,6 +93,15 @@ describe("hiddenGroups", () => {
     ]);
   });
 
+  it("says when the owner's account was removed from the server", () => {
+    const accounts = registry(account(JON, "jon", false, { removed: true }));
+    expect(hiddenGroups([saved(1, JON)], KID, accounts)).toEqual([
+      { owner: JON, name: "jon", count: 1, unlockable: false, removed: true },
+    ]);
+    // Removed or not, they stay private.
+    expect(isVisible(saved(1, JON), KID, accounts)).toBe(false);
+  });
+
   it("names an owner by the username stored with the video if unknown", () => {
     expect(hiddenGroups([saved(1, 7, "mia")], KID, registry())).toEqual([]);
     // Unknown owners count as sharing, so nothing is hidden; a known one is named.
@@ -288,6 +297,24 @@ describe("DeviceAccounts", () => {
     expect(await accounts.canSee(saved(1, JON))).toBe(false);
     accounts.setViewer({ id: JON, username: "jon" });
     expect(await accounts.canSee(saved(1, JON))).toBe(true);
+  });
+
+  it("remembers a removed account, until the server knows it again", async () => {
+    const { store, stored } = memoryStore();
+    const devices = new DeviceAccounts(store, FAST, HAS_ITEMS);
+    await devices.record(user(JON, "jon", false), "jon-password");
+    await devices.setRemoved(JON, true);
+    expect(stored.get(JON)?.removed).toBe(true);
+    // Its password opens nothing here any more.
+    expect(stored.get(JON)?.verifier).toBeUndefined();
+    expect(await devices.unlock(JON, "jon-password")).toBeNull();
+    await devices.setRemoved(JON, false);
+    expect(stored.get(JON)?.removed).toBeUndefined();
+    await devices.setRemoved(JON, true);
+    await devices.record(user(JON, "jon", false));
+    expect(stored.get(JON)?.removed).toBeUndefined();
+    await devices.setRemoved(99, true);
+    expect(stored.has(99)).toBe(false);
   });
 
   it("tells listeners when the registry or the viewer changes", async () => {

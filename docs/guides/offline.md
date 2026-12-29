@@ -104,7 +104,10 @@ uses the same device could see them. Each account decides whether they do:
   Offline page tells them how many there are (*"3 videos saved by jon on this
   device are private. Switch to jon to watch them."*) with a **Switch account**
   button that signs out and opens the sign-in page with the name filled in.
-  Only you can remove a private download.
+  Only you can remove a private download, as long as your account exists. Once
+  an administrator has removed it, the Offline page says so and offers whoever
+  uses the device to **Delete** what is left, without showing what it was (the
+  device has to have been online since).
 
 Set it under **Account settings → Downloads on shared devices** (turning
 sharing off asks for your password). Administrators choose it when they add a

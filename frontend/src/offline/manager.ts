@@ -258,11 +258,32 @@ class OfflineManager {
 
   /**
    * Remove a saved video. Anyone may remove one they can see (the device is
-   * shared); another account's private download only its owner can.
+   * shared); another account's private download only its owner can, while that
+   * account exists (see `removeOrphans`).
    */
   async remove(videoId: number): Promise<void> {
     const item = this.visible(videoId);
-    if (!item) return;
+    if (item) await this.discard(item);
+  }
+
+  /** Remove everything a since removed account saved here. */
+  async removeOrphans(owner: number): Promise<void> {
+    if (!deviceAccounts.getAccounts().get(owner)?.removed) return;
+    for (const item of [...this.items.values()]) {
+      if (item.owner === owner) await this.discard(item);
+    }
+  }
+
+  /** Ask the server which owners of the hidden videos are gone. */
+  async checkOwners(owners: number[]): Promise<void> {
+    const removed = new Set((await api.getRemovedAccounts(owners)).removed);
+    for (const owner of owners) {
+      await deviceAccounts.setRemoved(owner, removed.has(owner));
+    }
+  }
+
+  private async discard(item: OfflineItem): Promise<void> {
+    const { videoId } = item;
     if (this.active?.videoId === videoId) {
       this.active.ctrl.abort(new AbortReason("remove"));
     }
