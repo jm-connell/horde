@@ -28,3 +28,19 @@ test("playlists expand, create, and keep the subscribe form closed", async ({
     .fill("https://example.invalid/playlist?list=e2e");
   await expect(page.getByRole("button", { name: "Subscribe" })).toBeEnabled();
 });
+
+test("a double click on Create makes one playlist", async ({ page }) => {
+  let created = 0;
+  await page.route(/\/api\/playlists$/, async (route) => {
+    if (route.request().method() === "POST") created += 1;
+    await route.continue();
+  });
+  await page.goto("/playlists");
+  await page.getByPlaceholder("Playlist name").fill("Clicked twice");
+  await page.getByRole("button", { name: "Create" }).dblclick();
+  await expect(page).toHaveURL(/open=\d+/);
+  await expect(
+    page.getByRole("heading", { name: "Clicked twice", level: 3 })
+  ).toHaveCount(1);
+  expect(created).toBe(1);
+});
