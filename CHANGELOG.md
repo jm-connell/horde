@@ -80,6 +80,9 @@ All notable changes to Horde are documented here. The format follows
   away. The iPhone app's swipe from the left edge does the same.
 - **Back returns to your place on a long channel page**, with the same tab, sort
   and search, instead of the top of its first videos.
+- **Turning a channel's automatic downloads off works right away.** The switch
+  in the channel's settings was forgotten unless **Save automatic downloads**
+  was pressed too.
 
 ## [1.6.0] - 2026-12-29
 

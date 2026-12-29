@@ -98,7 +98,7 @@ Click the download arrow on a video in a channel's feed and a small toast appear
 
 ### Autodownload
 
-On a YouTube channel, **Channel settings → Automatic downloads** turns automatic library downloads on or off for that channel: switch on **Download new uploads automatically**, choose the options and **Save automatic downloads**.
+On a YouTube channel, **Channel settings → Automatic downloads** turns automatic library downloads on or off for that channel: switch on **Download new uploads automatically**, choose the options and **Save automatic downloads**. Switching it off takes effect right away.
 
 | Setting | Behavior |
 |---------|----------|
@@ -110,7 +110,7 @@ On a YouTube channel, **Channel settings → Automatic downloads** turns automat
 
 The section always warns that this can use a lot of storage. **All listed videos** is limited by the [catalog max videos](#max-videos-per-channel) cap (default 1000) and says so.
 
-While autodownload is on, the header shows an **Auto-download on · 1080p** chip that opens this section. Switching it off and saving does **not** cancel jobs already in the download queue.
+While autodownload is on, the header shows an **Auto-download on · 1080p** chip that opens this section. Switching it off does **not** cancel jobs already in the download queue.
 
 Horde finds new uploads from the channel catalog (opening the feed, periodic catalog refresh, and a dedicated autodownload poll every 15 minutes). YouTube Shorts are not autodownloaded.
 

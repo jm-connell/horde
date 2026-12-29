@@ -104,6 +104,78 @@ test("saving an auto-download change shows its chip", async ({ page }) => {
   ).toBeFocused();
 });
 
+test("turning automatic downloads off needs no Save", async ({ page }) => {
+  await giveKilnAYoutubeUrl(page);
+  let policy: Record<string, unknown> = {
+    configured: true,
+    enabled: true,
+    previous_mode: "count",
+    previous_count: 25,
+    quality_preset: "720p",
+    include_completed_streams: true,
+    channel_url: CHANNEL_URL,
+    channel_name: "Kiln",
+    pending_estimate: 0,
+    catalog_max_videos: 1000,
+  };
+  const puts: Record<string, unknown>[] = [];
+  let broken = true;
+  await page.route(/\/api\/channels\/autodownload(\?.*)?$/, async (route) => {
+    if (route.request().method() === "PUT") {
+      const sent = route.request().postDataJSON() as Record<string, unknown>;
+      puts.push(sent);
+      if (broken) {
+        return route.fulfill({
+          status: 503,
+          json: { detail: "The database is busy", code: "service_unavailable" },
+        });
+      }
+      policy = { ...policy, ...sent };
+    }
+    return route.fulfill({ json: policy });
+  });
+  await page.goto("/?channel=Kiln");
+  await page.getByRole("button", { name: "Auto-download on · 720p" }).click();
+  const sheet = page.getByRole("dialog", { name: "Channel settings" });
+  const auto = sheet.getByRole("switch", {
+    name: "Download new uploads automatically",
+  });
+  const save = sheet.getByRole("button", { name: "Save automatic downloads" });
+  // An option that was changed but not saved is not saved along with it.
+  await sheet.getByRole("radio", { name: "All listed videos" }).check();
+
+  // It stays on when the server does not take it.
+  await auto.click();
+  await expect(page.getByText("The database is busy")).toBeVisible();
+  await expect(auto).toBeChecked();
+
+  broken = false;
+  await auto.click();
+  await expect(page.getByText("Automatic downloads turned off")).toBeVisible();
+  await expect(auto).not.toBeChecked();
+  await expect(save).not.toBeInViewport(); // folded away
+  expect(puts).toHaveLength(2);
+  expect(puts[1]).toMatchObject({
+    enabled: false,
+    previous_mode: "count",
+    previous_count: 25,
+    quality_preset: "720p",
+    include_completed_streams: true,
+  });
+
+  // Turning it on has options to choose first, so that waits for Save.
+  await auto.click();
+  await expect(save).toBeInViewport();
+  await expect(save).toBeEnabled();
+  expect(puts).toHaveLength(2);
+
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^Auto-download on/ })
+  ).toHaveCount(0);
+});
+
 test("a subscription saved by its handle is seen on the channel-id page", async ({
   page,
 }) => {

@@ -69,7 +69,9 @@ function AutoDownloadForm({
   editable: boolean;
   onSave: (payload: AutodownloadPayload) => void;
 }) {
-  const [enabled, setEnabled] = useState(policy.enabled);
+  /** Switched on here, but not saved yet: its options come first. */
+  const [turningOn, setTurningOn] = useState(false);
+  const enabled = policy.enabled || turningOn;
   const [previousMode, setPreviousMode] = useState<PreviousMode>(
     policy.previous_mode
   );
@@ -92,18 +94,34 @@ function AutoDownloadForm({
     Math.min(500, parseInt(previousCount, 10) || 10)
   );
   const payload: AutodownloadPayload = {
-    enabled,
+    enabled: true,
     previous_mode: previousMode,
     previous_count: countNum,
     quality_preset: quality,
     include_completed_streams: includeStreams,
   };
   const dirty =
-    enabled !== policy.enabled ||
+    !policy.enabled ||
     previousMode !== policy.previous_mode ||
     (previousMode === "count" && countNum !== policy.previous_count) ||
     quality !== policy.quality_preset ||
     includeStreams !== policy.include_completed_streams;
+
+  const toggle = () => {
+    if (!policy.enabled) {
+      setTurningOn((v) => !v);
+      return;
+    }
+    // Off takes effect at once, and leaves the saved options as they are.
+    setTurningOn(false);
+    onSave({
+      enabled: false,
+      previous_mode: policy.previous_mode,
+      previous_count: policy.previous_count ?? countNum,
+      quality_preset: policy.quality_preset,
+      include_completed_streams: policy.include_completed_streams,
+    });
+  };
 
   return (
     <div className="space-y-4">
@@ -113,8 +131,8 @@ function AutoDownloadForm({
         </span>
         <Toggle
           checked={enabled}
-          disabled={!editable}
-          onChange={() => setEnabled((v) => !v)}
+          disabled={!editable || saving}
+          onChange={toggle}
         />
       </label>
 
@@ -201,19 +219,19 @@ function AutoDownloadForm({
                 policy.pending_estimate === 1 ? "" : "s"
               } not in your library would be queued now.`}
           </p>
+
+          {editable && (
+            <button
+              type="button"
+              onClick={() => onSave(payload)}
+              disabled={saving || !dirty}
+              className={button("primary")}
+            >
+              {saving ? "Saving…" : "Save automatic downloads"}
+            </button>
+          )}
         </div>
       </Collapse>
-
-      {editable && (
-        <button
-          type="button"
-          onClick={() => onSave(payload)}
-          disabled={saving || !dirty}
-          className={button("primary")}
-        >
-          {saving ? "Saving…" : "Save automatic downloads"}
-        </button>
-      )}
     </div>
   );
 }

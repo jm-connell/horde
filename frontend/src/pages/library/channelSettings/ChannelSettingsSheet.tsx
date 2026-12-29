@@ -113,7 +113,17 @@ export default function ChannelSettingsSheet({
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]"
         >
           <AutoDownloadSection
-            key={JSON.stringify(catalog.autodownload)}
+            // The form starts over from saved options, not on just on or off.
+            key={
+              catalog.autodownload &&
+              JSON.stringify([
+                policy.channel_url,
+                policy.previous_mode,
+                policy.previous_count,
+                policy.quality_preset,
+                policy.include_completed_streams,
+              ])
+            }
             youtube={youtube}
             policy={policy}
             saving={catalog.autodownloadSaving}
