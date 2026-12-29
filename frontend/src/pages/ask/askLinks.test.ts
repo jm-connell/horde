@@ -37,9 +37,9 @@ describe("askIndexedLabel", () => {
 
   it("covers a channel Ask does not have, one just added and a paused one", () => {
     expect(askIndexedLabel(null)).toBe("Not indexed");
-    // Nothing is under way while Ask waits for AI.
+    // Nothing is under way while reading captions is turned off.
     expect(
-      askIndexedLabel(channel({ videos: 0, status: "queued" }), true)
+      askIndexedLabel(channel({ videos: 0, status: "queued" }), false)
     ).toBe("Not indexed");
     expect(askIndexedLabel(channel({ videos: 0, status: "queued" }))).toBe(
       "Indexing…"

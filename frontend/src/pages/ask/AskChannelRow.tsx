@@ -15,11 +15,11 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function AskChannelRow({
   channel,
-  waiting,
+  reading,
 }: {
   channel: AskChannel;
-  /** Nothing is fetched until AI is set up. */
-  waiting: boolean;
+  /** False while an administrator has turned fetching captions off. */
+  reading: boolean;
 }) {
   const confirm = useConfirm();
   const { pause, resume, remove, setStreams } = useAskChannelActions();
@@ -63,8 +63,8 @@ export default function AskChannelRow({
             {name}
           </a>
           <p className="text-sm text-muted">
-            {waiting && isAskChannelBusy(channel)
-              ? "Waiting for AI"
+            {!reading && isAskChannelBusy(channel)
+              ? "Waiting: reading captions is off"
               : (STATUS_LABEL[channel.status] ?? channel.status)}
             {channel.include_streams && " · includes live streams"}
           </p>

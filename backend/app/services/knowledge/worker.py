@@ -1,8 +1,7 @@
 """The Ask worker: lists channels' uploads and fetches their captions, one at a time.
 
-Nothing is asked of YouTube until there is an AI model to answer with, unless an
-administrator wants the captions for search alone (``channels.waiting_for_ai``).
-Then each pass does one unit of work, in this order:
+Unless an administrator turned it off (``channels.reading``), each pass does one
+unit of work, in this order:
 
 1. list a channel that is new, was last listed a day ago (new uploads join this
    way), or failed listing (after an hour, doubling up to a day). When YouTube
@@ -258,7 +257,7 @@ def _queue_embedding() -> None:
 
 
 def _work_once() -> bool:
-    if kb_channels.waiting_for_ai():
+    if not kb_channels.reading():
         return False
     return list_due_channel() or fetch_next_video() or sponsorblock.step()
 
@@ -290,10 +289,10 @@ def _loop(worker: BackgroundWorker) -> None:
             embeddings_checked = time.monotonic()
             _queue_embedding()
         wait: float = IDLE_POLL_SEC
-        waiting = kb_channels.waiting_for_ai()
-        if not waiting and _has_pending():
+        reading = kb_channels.reading()
+        if reading and _has_pending():
             wait = min(wait, current().timedtext.seconds_until_background())
-        if not waiting and sponsorblock.has_due():
+        if reading and sponsorblock.has_due():
             wait = min(wait, current().knowledge.sponsor.seconds_until_free())
         if worker.wait_for_wake(max(1.0, wait)):
             return

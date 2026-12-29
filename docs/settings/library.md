@@ -170,9 +170,9 @@ Whether Ask may read your own downloads, library, watch history and playlists (`
 
 Shown to anyone with the `manage_ask` permission (**Manage channel indexing**) and administrators. Subscribing to a channel, by hand or through a download, adds it here by itself (see [Subscriptions](../guides/channels.md#subscriptions)). The YouTube channels whose captions [Ask](../guides/ask.md) indexes, each with its status, a progress bar and how many videos are indexed, have no captions or could not be fetched. **Add channel** looks a channel up by link or `@handle` and starts indexing it (with **Index past live streams** when it has any). Per channel: **Pause** / **Resume**, **Turn off** (deletes everything indexed for it, after a confirm) and **Index past live streams**. A channel's own settings sheet has the same switch in its **Ask** section. What these channels said is searched from the search bar (**Said in videos**) by everyone, and Ask answers from them when a question names one, or from a channel's page.
 
-### Read captions without AI
+### Reading captions
 
-Administrators only (`ask_without_ai`, default off), above the channel list while no AI is set up. Ask fetches no captions from YouTube until a chat model is set up under **Settings → AI**. The search bar can use them without one (**Said in videos**): turn this on to have them fetched for that.
+On by default (`ask_read_captions`), with or without AI, and not shown while it is on. An administrator can have Ask turn it off for every channel (*"stop reading captions in the background"*); the section then says that it is off and offers **Turn on**. See [Ask](../guides/ask.md#how-much-of-a-channel-is-indexed).
 
 ### Videos indexed per channel
 

@@ -123,7 +123,7 @@ def list_channels(
     return AskChannelList(
         items=items,
         available=kb_search.fts_available(session),
-        waiting_for_ai=kb_channels.waiting_for_ai(),
+        reading=kb_channels.reading(),
     )
 
 

@@ -22,12 +22,10 @@ All notable changes to Horde are documented here. The format follows
   subscriptions that is about 2,300 requests on a usual day instead of 37,000.
   Opening Horde after a while, the live list takes a few seconds to fill. See
   [ADR 0064](docs/adr/0064-live-checks-only-while-somebody-looks.md).
-- **Ask reads captions only once AI is set up.** It fetched the captions of up to
-  500 videos of every subscribed channel, some 5,700 requests to YouTube a day for
-  days or weeks, also on servers without AI. Channels now wait until a chat model
-  is set up. If you use **Said in videos** in the search bar without AI, turn on
-  **Read captions without AI** under Settings → Library → Ask. See
-  [ADR 0066](docs/adr/0066-ask-waits-for-ai.md).
+- **Ask can turn off reading captions.** Horde fetches the captions of your
+  channels' newest videos from YouTube in the background, for Ask and for **Said in
+  videos** in the search bar. An administrator who does not want that can tell Ask
+  to stop it for every channel; what is indexed already still works.
 - **Subscribe to a pasted channel without downloading its uploads.** The Download
   page has two switches now, **Subscribe** and **Download new uploads**, and each
   does only what it says: the channel's older videos are left out unless you pick

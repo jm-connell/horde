@@ -22,7 +22,6 @@ from ...models import (
     utcnow,
 )
 from .. import app_settings
-from ..ai.provider import llm_configured
 from ..follows import normalize_channel_url
 from ..ytdlp_common import classify_ytdlp_error
 from . import captions, indexing, listing
@@ -173,10 +172,9 @@ def default_limit() -> int:
     return app_settings.clamp_ask_max_videos(app_settings.load().get("ask_max_videos"))
 
 
-def waiting_for_ai() -> bool:
-    """Whether nothing is fetched yet: there is no AI model to answer from the
-    captions, and nobody asked for them without one (search uses them too)."""
-    return not (llm_configured() or app_settings.load().get("ask_without_ai"))
+def reading() -> bool:
+    """Whether captions are fetched at all, for Ask and the search bar."""
+    return bool(app_settings.load().get("ask_read_captions", True))
 
 
 def effective_limit(channel: KbChannel) -> int:

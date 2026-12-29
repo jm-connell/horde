@@ -129,8 +129,8 @@ class AppSettingsRead(BaseModel):
     channel_catalog_max_videos: int = 1000
     # Newest uploads Ask indexes per channel, unless the channel has its own limit.
     ask_max_videos: int = 500
-    # Ask reads captions with no AI set up too, for the search bar.
-    ask_without_ai: bool = False
+    # Whether captions are fetched for Ask and the search bar.
+    ask_read_captions: bool = True
     direct_youtube_search: bool = True
     youtube_video_search: bool = True
     # Recommended looks for videos on YouTube (needs youtube_video_search too).
@@ -171,7 +171,7 @@ class AppSettingsUpdate(BaseModel):
         ge=app_settings.ASK_MAX_VIDEOS_MIN,
         le=app_settings.ASK_MAX_VIDEOS_MAX,
     )
-    ask_without_ai: bool | None = None
+    ask_read_captions: bool | None = None
     direct_youtube_search: bool | None = None
     youtube_video_search: bool | None = None
     discovery_enabled: bool | None = None
@@ -216,7 +216,7 @@ MEMBER_HIDDEN_FIELDS = (
     "channel_catalog_enabled",
     "channel_catalog_max_videos",
     "ask_max_videos",
-    "ask_without_ai",
+    "ask_read_captions",
     "max_library_bytes",
     "media_server_sidecars",
     "require_two_factor",
@@ -334,7 +334,7 @@ def _settings_read(
             data.get("channel_catalog_max_videos")
         ),
         ask_max_videos=app_settings.clamp_ask_max_videos(data.get("ask_max_videos")),
-        ask_without_ai=bool(data.get("ask_without_ai")),
+        ask_read_captions=bool(data.get("ask_read_captions", True)),
         direct_youtube_search=app_settings.direct_youtube_search_system(data),
         youtube_video_search=app_settings.youtube_video_search_system(data),
         discovery_enabled=bool(data.get("discovery_enabled", True)),
@@ -410,8 +410,8 @@ def update_settings(
         )
     if payload.ask_max_videos is not None:
         updates["ask_max_videos"] = payload.ask_max_videos
-    if payload.ask_without_ai is not None:
-        updates["ask_without_ai"] = payload.ask_without_ai
+    if payload.ask_read_captions is not None:
+        updates["ask_read_captions"] = payload.ask_read_captions
     if payload.direct_youtube_search is not None:
         updates["direct_youtube_search"] = bool(payload.direct_youtube_search)
     if payload.youtube_video_search is not None:
@@ -497,8 +497,7 @@ def update_settings(
     data = app_settings.save(updates) if updates else app_settings.load()
     if ask_limit_changed:
         kb_channels.default_limit_changed(session)
-    if "ai" in updates or "ask_without_ai" in updates:
-        # What it waited for may be there now.
+    if updates.get("ask_read_captions") is True:
         ctx.knowledge.wake.set()
     if turned_on:
         ctx.sidecars.write_all()

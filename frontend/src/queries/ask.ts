@@ -32,8 +32,8 @@ export function useAskChannels(enabled = true, { poll = false } = {}) {
     enabled,
     refetchInterval: (query) => {
       const data = query.state.data;
-      if (!poll || !data || data.waiting_for_ai) return false;
-      return data.items.some(isAskChannelBusy) ? 5000 : false;
+      const busy = data?.reading && data.items.some(isAskChannelBusy);
+      return poll && busy ? 5000 : false;
     },
   });
 }

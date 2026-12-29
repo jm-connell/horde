@@ -8,7 +8,7 @@ import { button } from "../components/buttons";
 import { MoreIcon } from "../components/icons";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { isAskChannelBusy, useAskChannels } from "../queries/ask";
+import { useAskChannels } from "../queries/ask";
 import {
   useChannelAvatar,
   useSubscribe,
@@ -274,12 +274,7 @@ function SubscriptionSettings({
 export default function Subscriptions() {
   const { can } = useAuth();
   const { items, isLoading, isError, error } = useSubscriptions();
-  const ask = useAskChannels(true).data;
-  // One that waits for AI with nothing indexed yet is not on in any way that
-  // shows.
-  const askChannels = (ask?.items ?? []).filter(
-    (c) => !(ask?.waiting_for_ai && isAskChannelBusy(c) && c.passages === 0)
-  );
+  const askChannels = useAskChannels(true).data?.items ?? [];
   const [open, setOpen] = useState<Subscription | null>(null);
   const [typed, setTyped] = useState("");
   const allMine = items.filter((s) => s.following);

@@ -71,7 +71,6 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0063](0063-library-video-is-answered-in-full.md) | A library video's range is always answered in full; slow starts behind an HTTP/2 proxy are solved by HTTP/1.1, not by shorter or slower answers | Accepted |
 | [0064](0064-live-checks-only-while-somebody-looks.md) | YouTube is asked who is live only while somebody looks or wants to be told, and mostly about channels that stream | Accepted |
 | [0065](0065-back-closes-what-is-open.md) | Back closes the topmost open dialog, sheet or panel, through history entries of their own that the router does not see | Accepted |
-| [0066](0066-ask-waits-for-ai.md) | Ask fetches no captions until a chat model is set up, unless an administrator wants them for search alone | Accepted |
 
 ## Writing a new record
 

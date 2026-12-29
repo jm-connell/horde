@@ -307,6 +307,33 @@ test("a setting link opens its tab and rings it, and Apply changes it", async ({
   await expect(panel).toBeVisible();
 });
 
+test("Ask turns reading captions off, and the Ask settings on again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/settings?tab=library&find=ask-channels");
+  const section = page.locator('[data-setting="ask-channels"]');
+  await expect(section.getByRole("listitem").first()).toBeVisible();
+  // On, it is not something the settings mention.
+  const off = section.getByText("Reading captions is turned off");
+  await expect(off).toHaveCount(0);
+
+  await stubAnswer(page, "I can stop that: [[set:ask-read-captions=false]]");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const panel = await ask(page, "stop fetching captions from YouTube");
+  await panel.getByRole("button", { name: "Apply" }).click();
+  await expect(panel.getByRole("status")).toContainText(
+    "Read captions in the background is now"
+  );
+
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toHaveCount(0);
+  await page.goto("/settings?tab=library&find=ask-channels");
+  await expect(off).toBeVisible();
+  await section.getByRole("button", { name: "Turn on" }).click();
+  await expect(off).toHaveCount(0);
+});
+
 test("an unknown ?find= searches Settings for the words", async ({ page }) => {
   await page.goto("/settings?tab=playback&find=sponsor");
   await expect(

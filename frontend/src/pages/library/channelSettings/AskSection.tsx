@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
-import { isAskChannelBusy, useAskChannels } from "../../../queries/ask";
+import { useAskChannels } from "../../../queries/ask";
 import AddAskChannel from "../../ask/AddAskChannel";
 import { askProgressText, findAskChannel } from "../../ask/askLinks";
 import AskLimit from "./AskLimit";
@@ -33,9 +33,6 @@ export default function AskSection({
         <>
           <p className="text-sm text-gray-300">
             On · {askProgressText(found)}.
-            {channels.data?.waiting_for_ai &&
-              isAskChannelBusy(found) &&
-              " Waiting until AI is set up."}
             {manage && (
               <>
                 {" "}

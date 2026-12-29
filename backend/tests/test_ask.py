@@ -957,23 +957,18 @@ def test_a_subscription_ask_already_has_under_another_address_is_dropped(
     assert session.exec(select(KbVideo)).all() == []
 
 
-def test_ask_says_that_it_waits_for_ai(client, session, init_db):
+def test_reading_captions_can_be_turned_off(client, session, init_db):
     from app.context import current
 
     _channel(session)
-    assert client.get("/api/ask/channels").json()["waiting_for_ai"] is True
+    assert client.get("/api/settings").json()["ask_read_captions"] is True
+    assert client.get("/api/ask/channels").json()["reading"] is True
 
-    # For the search bar alone, which needs no AI.
+    client.patch("/api/settings", json={"ask_read_captions": False})
+    assert client.get("/api/ask/channels").json()["reading"] is False
+
     wake = current().knowledge.wake
     wake.clear()
-    r = client.patch("/api/settings", json={"ask_without_ai": True})
-    assert r.json()["ask_without_ai"] is True
-    assert client.get("/api/ask/channels").json()["waiting_for_ai"] is False
-    assert wake.is_set()
-
-    client.patch("/api/settings", json={"ask_without_ai": False})
-    wake.clear()
-    ai = {"base_url": "http://127.0.0.1:9/v1", "chat_model": "some-model"}
-    assert client.patch("/api/settings", json={"ai": ai}).status_code == 200
-    assert client.get("/api/ask/channels").json()["waiting_for_ai"] is False
+    client.patch("/api/settings", json={"ask_read_captions": True})
+    assert client.get("/api/ask/channels").json()["reading"] is True
     assert wake.is_set()
