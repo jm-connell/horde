@@ -67,7 +67,8 @@ export function useShownSection(shown: boolean): void {
 export function NoSettingsMatch({ query }: { query: string }) {
   const shown = useContext(SectionCountContext);
   const text = query.trim();
-  const none = text !== "" && shown === 0;
+  if (!text) return null;
+  const none = shown === 0;
   return (
     <p role="status" className={none ? "text-sm text-muted" : "sr-only"}>
       {none ? `No settings match "${text}".` : ""}
