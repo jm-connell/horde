@@ -43,6 +43,7 @@ from .ytdlp_formats import (
     format_chain,
     format_sort_for,
     is_audio_preset,
+    pin_original_audio,
 )
 
 logger = logging.getLogger(__name__)
@@ -213,7 +214,9 @@ def _estimate_preset_sizes(info: dict[str, Any], presets: list[str]) -> dict[str
             size: int | None = None
             for format_spec in format_chain(preset, codec):
                 try:
-                    size = _estimate_preset_bytes(ydl, work, format_spec)
+                    # The track a download pins: a dub may be smaller or larger.
+                    pinned = pin_original_audio(format_spec, preset, info)
+                    size = _estimate_preset_bytes(ydl, work, pinned)
                 except Exception:
                     logger.debug(
                         "size estimate failed for format %s", format_spec, exc_info=True

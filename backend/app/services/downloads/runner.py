@@ -57,11 +57,10 @@ from ..ytdlp_extract import estimate_download_bytes, is_youtube_short_entry
 from ..ytdlp_formats import (
     PRESET_MAX_HEIGHT,
     accepts_audio_only,
-    apply_audio_format_id,
     format_chain,
     format_sort_for,
     has_audio,
-    pick_original_audio_format,
+    pin_original_audio,
     video_heights,
 )
 from ..ytdlp_ranges import read_more_from_youtube
@@ -481,9 +480,7 @@ class DownloadRun:
                 )
             ydl_opts = {**ydl_opts, **clips.download_range_opts(*clip)}
         self.base_opts["outtmpl"] = outtmpl
-        audio_fmt = pick_original_audio_format(self.metadata_info)
-        audio_id = str(audio_fmt.get("format_id") or "") if audio_fmt else ""
-        fmt_spec = apply_audio_format_id([fmt], audio_id)[0] if audio_id else fmt
+        fmt_spec = pin_original_audio(fmt, self.spec.quality_preset, self.metadata_info)
         opts = {**ydl_opts, "outtmpl": outtmpl, "format": fmt_spec}
         return apply_cookie_opts(opts) if self.used_cookies else opts
 

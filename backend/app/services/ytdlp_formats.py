@@ -13,6 +13,13 @@ logger = logging.getLogger(__name__)
 # Audio-only bitrate caps (kbps). Shown as labeled presets when the source has audio.
 AUDIO_ABR_TIERS: tuple[int, ...] = (160, 128, 64)
 
+
+def _abr_cap(tier: int) -> int:
+    """The highest bitrate that counts as ``tier``. Sites name tracks by a round
+    number and send slightly more: YouTube's 128 kbps track is about 129.5."""
+    return tier * 11 // 10
+
+
 # Prefer AV1 + AAC so archives stay 4K/HDR and remux to a Safari-playable MP4
 # without an H.264 transcode. VP9 often wins on raw vbr otherwise.
 _AV1 = "[vcodec~='^(av01|av1)']"
@@ -116,7 +123,7 @@ QUALITY_FORMATS = {
     "audio": f"ba{_AAC}/ba/b",
     **{
         f"audio-{abr}": (
-            f"ba{_AAC}[abr<={abr}]/ba[abr<={abr}]/bestaudio[abr<={abr}]/ba/b"
+            f"ba{_AAC}[abr<={_abr_cap(abr)}]/ba[abr<={_abr_cap(abr)}]/ba/b"
         )
         for abr in AUDIO_ABR_TIERS
     },
@@ -280,24 +287,49 @@ def accepts_audio_only(preset: str, info: dict[str, Any] | None) -> bool:
     return not video_heights(info) and has_audio(info)
 
 
-def audio_abrs(info: dict[str, Any]) -> list[float]:
-    """Collect known audio bitrates (kbps) from format metadata."""
-    abrs: list[float] = []
-    for fmt in info.get("formats") or []:
-        if fmt.get("acodec") in (None, "none"):
+def offers_sound_alone(info: dict[str, Any]) -> bool:
+    """A format with sound and no known picture. Where every format has both
+    (Dailymotion), an audio download would save the whole video."""
+    return any(
+        fmt.get("acodec") not in (None, "none")
+        and fmt.get("vcodec") in (None, "none")
+        and not fmt.get("height")
+        for fmt in info.get("formats") or []
+    )
+
+
+def _known_abr(fmt: dict[str, Any] | None) -> float | None:
+    """An audio-only format's bitrate (kbps), when the site says."""
+    if fmt is None:
+        return None
+    raw = fmt.get("abr") or fmt.get("tbr")
+    try:
+        abr = float(raw) if raw is not None else 0.0
+    except TypeError, ValueError:
+        return None
+    return abr if abr > 0 else None
+
+
+def _audio_tiers(info: dict[str, Any]) -> list[int]:
+    """The bitrate tiers that save a smaller file than "audio" does, largest first.
+
+    Each names the track it takes by the lowest tier that fits it, so no two
+    choices give the same file.
+    """
+    smallest = _known_abr(pick_original_audio_format(info))
+    if smallest is None:
+        return []
+    tiers: list[int] = []
+    for tier in AUDIO_ABR_TIERS:
+        abr = _known_abr(pick_original_audio_format(info, max_abr=_abr_cap(tier)))
+        if abr is None:
             continue
-        raw = fmt.get("abr")
-        if raw is None and fmt.get("vcodec") in (None, "none"):
-            raw = fmt.get("tbr")
-        if raw is None:
-            continue
-        try:
-            abr = float(raw)
-        except TypeError, ValueError:
-            continue
-        if abr > 0:
-            abrs.append(abr)
-    return abrs
+        if abr < smallest:
+            tiers.append(tier)
+            smallest = abr
+        elif tiers and abr == smallest:
+            tiers[-1] = tier
+    return tiers
 
 
 def height_to_tier(height: int) -> int:
@@ -320,19 +352,9 @@ def available_presets(info: dict[str, Any]) -> list[str]:
     for tier in STANDARD_HEIGHTS:
         if tier in tiers_present:
             presets.append(f"{tier}p")
-    if has_audio(info):
+    if offers_sound_alone(info):
         presets.append("audio")
-        abrs = audio_abrs(info)
-        best_abr = max(abrs) if abrs else None
-        if best_abr is None:
-            # No abr metadata — still offer the standard caps.
-            presets.extend(f"audio-{abr}" for abr in AUDIO_ABR_TIERS)
-        else:
-            for abr in AUDIO_ABR_TIERS:
-                # Skip caps at/above the best known stream — "audio" already covers that.
-                if best_abr <= abr:
-                    continue
-                presets.append(f"audio-{abr}")
+        presets.extend(f"audio-{tier}" for tier in _audio_tiers(info))
     return presets
 
 
@@ -444,8 +466,13 @@ def pick_original_audio_format(
     info: dict[str, Any] | None,
     *,
     require_mp4: bool = False,
+    max_abr: int | None = None,
 ) -> dict[str, Any] | None:
-    """Choose the original-language audio track when YouTube offers autodubs."""
+    """Choose the original-language audio track when YouTube offers autodubs.
+
+    With ``max_abr``, the best track of that same language within the bitrate, or
+    None when there is none.
+    """
     if not isinstance(info, dict):
         return None
     original_lang = original_language(info)
@@ -480,22 +507,43 @@ def pick_original_audio_format(
     if not candidates:
         return None
     candidates.sort(key=lambda item: item[0], reverse=True)
-    return candidates[0][1]
+    best = candidates[0][1]
+    if max_abr is None:
+        return best
+    for _score, fmt in candidates:
+        abr = _known_abr(fmt)
+        if (
+            abr is not None
+            and abr <= max_abr
+            and fmt.get("language") == best.get("language")
+        ):
+            return fmt
+    return None
 
 
 def apply_audio_format_id(chain: list[str], audio_id: str) -> list[str]:
-    """Pin a concrete audio format id in place of ``ba``, not ``bestaudio``."""
+    """Pin a concrete audio format id in place of ``ba`` and its filters, not
+    ``bestaudio``."""
     aid = (audio_id or "").strip()
     if not aid:
         return chain
     out: list[str] = []
-    ba_plus = re.compile(r"\+ba(?:\[[^\]]*\])?")
-    ba_token = re.compile(r"(?<![A-Za-z0-9_+])ba(?![A-Za-z0-9_])(?:\[[^\]]*\])?")
+    ba_plus = re.compile(r"\+ba(?:\[[^\]]*\])*")
+    ba_token = re.compile(r"(?<![A-Za-z0-9_+])ba(?![A-Za-z0-9_])(?:\[[^\]]*\])*")
     for spec in chain:
         pinned = ba_plus.sub(f"+{aid}", spec)
         pinned = ba_token.sub(aid, pinned)
         out.append(pinned)
     return out
+
+
+def pin_original_audio(spec: str, preset: str, info: dict[str, Any] | None) -> str:
+    """``spec`` with the original-language track in it: for a capped audio preset
+    the best one within the cap, or the best one when none is that small."""
+    tier = next((t for t in AUDIO_ABR_TIERS if preset == f"audio-{t}"), None)
+    fmt = tier and pick_original_audio_format(info, max_abr=_abr_cap(tier))
+    fmt = fmt or pick_original_audio_format(info)
+    return apply_audio_format_id([spec], str((fmt or {}).get("format_id") or ""))[0]
 
 
 # Underscore aliases for existing call sites / tests.
