@@ -82,7 +82,14 @@ interface DownloadContextValue {
   /** Put a waiting download right after another one (null: first). */
   moveJob: (jobId: number, afterId: number | null) => Promise<void>;
   dismissJob: (jobId: number) => Promise<void>;
-  dismissFinishedJobs: () => Promise<void>;
+  /**
+   * Clear one's own finished downloads (and automatic ones) off the list; with
+   * `everyone`, other people's too. How many went and how many of other people
+   * are left (told to an administrator only); null when it failed.
+   */
+  dismissFinishedJobs: (
+    everyone?: boolean
+  ) => Promise<{ cleared: number; others: number } | null>;
   pauseQueue: () => Promise<void>;
   resumeQueue: () => Promise<void>;
   /** Settles once the list is read. */
@@ -694,9 +701,10 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
   });
 
   const { mutateAsync: dismissFinishedAsync } = useMutation({
-    mutationFn: () => api.dismissFinished(),
+    mutationFn: (everyone: boolean) => api.dismissFinished(everyone),
     onSuccess: () => {
-      setJobs((prev) => prev.filter((j) => !TERMINAL.has(j.status)));
+      // The server knows whose is whose.
+      rereadJobs();
       setProgress((prev) => {
         const next = { ...prev };
         for (const key of Object.keys(next)) {
@@ -829,7 +837,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     [dismissAsync]
   );
   const dismissFinishedJobs = useCallback(
-    () => dismissFinishedAsync().then(noop, noop),
+    (everyone = false) => dismissFinishedAsync(everyone).catch(() => null),
     [dismissFinishedAsync]
   );
   const pauseQueue = useCallback(

@@ -6682,6 +6682,17 @@
             ],
             "title": "Replace Video Id"
           },
+          "requested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By"
+          },
           "status": {
             "$ref": "#/components/schemas/JobStatus"
           },
@@ -7097,6 +7108,24 @@
           "changed"
         ],
         "title": "DownloadsChanged",
+        "type": "object"
+      },
+      "DownloadsCleared": {
+        "properties": {
+          "cleared": {
+            "title": "Cleared",
+            "type": "integer"
+          },
+          "others": {
+            "default": 0,
+            "title": "Others",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cleared"
+        ],
+        "title": "DownloadsCleared",
         "type": "object"
       },
       "DuplicateGroupPage": {
@@ -24993,10 +25022,29 @@
     },
     "/api/downloads/dismiss-finished": {
       "post": {
-        "description": "Remove completed, failed, and cancelled jobs from the list.\n\nAnother account's private device downloads stay.",
+        "description": "Remove completed, failed, and cancelled jobs from the list.\n\nThose other people asked for stay, unless an administrator says ``everyone``.",
         "operationId": "dismiss_finished_jobs_api_downloads_dismiss_finished_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "everyone",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Everyone",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadsCleared"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {

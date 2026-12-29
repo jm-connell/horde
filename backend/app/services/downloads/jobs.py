@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections.abc import Iterable
 from typing import Any
 
 from sqlalchemy import bindparam, update
@@ -171,6 +172,28 @@ def move_in_queue(session: Session, job_id: int, after_id: int | None) -> bool:
     return True
 
 
+def _owners(session: Session, jobs: Iterable[DownloadJob]) -> dict[int, int]:
+    """Whose each job is (job id -> user id): who asked for it, or whose playlist it
+    is from. Automatic ones are nobody's."""
+    requested_by = dict(
+        session.exec(select(DownloadRequester.job_id, DownloadRequester.user_id)).all()
+    )
+    playlist_owner = dict(
+        session.exec(select(Playlist.id, Playlist.owner_user_id)).all()
+    )
+    owners: dict[int, int] = {}
+    for job in jobs:
+        job_id = require_id(job)
+        owner = requested_by.get(job_id)
+        # An import also takes over jobs that were waiting already: those of somebody
+        # else, and automatic ones, are not the playlist owner's.
+        if owner is None and job.origin != JobOrigin.channel_autodownload.value:
+            owner = playlist_owner.get(job.playlist_id)
+        if owner is not None:
+            owners[job_id] = owner
+    return owners
+
+
 def _waiting_of(session: Session, user: AuthUser) -> list[DownloadJob]:
     """The waiting jobs this user may act on all at once.
 
@@ -184,26 +207,45 @@ def _waiting_of(session: Session, user: AuthUser) -> list[DownloadJob]:
     )
     if user.is_admin:
         return waiting
-    playlists = set(
-        session.exec(select(Playlist.id).where(Playlist.owner_user_id == user.id)).all()
-    )
-    requested_by = dict(
-        session.exec(select(DownloadRequester.job_id, DownloadRequester.user_id)).all()
-    )
-    # An import also takes over jobs that were waiting already: those of somebody
-    # else, and automatic ones, are not the member's.
-    return [
-        job
-        for job in waiting
-        if requested_by.get(require_id(job), user.id) == user.id
-        and (
-            job.id in requested_by
-            or (
-                job.playlist_id in playlists
-                and job.origin != JobOrigin.channel_autodownload.value
+    owners = _owners(session, waiting)
+    return [job for job in waiting if owners.get(require_id(job)) == user.id]
+
+
+def clear_finished(
+    session: Session, user: AuthUser, *, everyone: bool = False
+) -> tuple[int, int]:
+    """Take finished, failed and cancelled jobs off the list: the user's own and those
+    nobody asked for, or with ``everyone`` (an administrator) other people's too.
+
+    Returns how many went, and how many of other people an administrator left.
+    """
+    finished = list(
+        session.exec(
+            select(DownloadJob).where(
+                col(DownloadJob.status).in_(
+                    [JobStatus.completed, JobStatus.error, JobStatus.cancelled]
+                )
             )
-        )
-    ]
+        ).all()
+    )
+    hidden = device_access.hidden_job_ids(session, user, finished)
+    owners = _owners(session, finished)
+    others = {
+        job_id
+        for job in finished
+        if owners.get(job_id := require_id(job), user.id) != user.id
+    }
+    keep = hidden if everyone and user.is_admin else hidden | others
+    cleared = [job for job in finished if job.id not in keep]
+    for job in cleared:
+        job_id = require_id(job)
+        if job.destination == DownloadDestination.device.value:
+            cleanup_device_job_files(job_id, job.device_file_path)
+        progress_store.pop(job_id, None)
+        session.delete(job)
+    session.commit()
+    left = len(finished) - len(cleared) if user.is_admin else 0
+    return len(cleared), left
 
 
 def change_waiting_quality(

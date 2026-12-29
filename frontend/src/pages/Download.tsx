@@ -528,6 +528,28 @@ export default function Download() {
     setOpenedJobs((prev) => new Set(prev).add(id));
     setFocusJob(id);
   }, []);
+  const clearFinished = async () => {
+    const result = await dismissFinishedJobs();
+    if (!result) return;
+    if (result.others > 0) {
+      const n = result.others;
+      const ok = await confirm({
+        title: "Clear other people’s downloads too?",
+        body: `${n} finished download${n === 1 ? "" : "s"} of other people ${
+          n === 1 ? "is" : "are"
+        } still in the list. This takes ${
+          n === 1 ? "it" : "them"
+        } off everybody’s list. Videos in the library stay, but a file that somebody’s device has not saved yet is deleted.`,
+        confirmLabel: "Clear for everybody",
+        cancelLabel: "Keep them",
+        danger: true,
+      });
+      if (ok) await dismissFinishedJobs(true);
+    } else if (!isAdmin && result.cleared === 0) {
+      showToast("None of these downloads are yours");
+    }
+  };
+
   const closeJob = (id: number) => {
     document.getElementById(UP_NEXT_TOGGLE_ID)?.focus();
     setOpenedJobs((prev) => new Set([...prev].filter((other) => other !== id)));
@@ -1172,10 +1194,10 @@ export default function Download() {
             ) && (
               <button
                 type="button"
-                onClick={dismissFinishedJobs}
+                onClick={() => void clearFinished()}
                 className="text-xs text-muted hover:text-accent"
               >
-                Clear all
+                {isAdmin ? "Clear all" : "Clear yours"}
               </button>
             )}
           </div>

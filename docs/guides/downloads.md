@@ -262,7 +262,7 @@ The queue panel shows status, percentage, and errors. After the file is on disk,
 
 Failed jobs can be retried from the card. Retry **requeues the same job** (it does not create a second queue entry), so extra clicks while it is already queued or downloading are ignored. Active download paths are marked so the [import scanner](import-review.md) does not race the same files.
 
-Completed jobs stay in **Recent downloads**.
+Completed jobs stay in **Recent downloads**. **Clear all** takes your own finished, failed and cancelled ones and the automatic ones off the list. An administrator is then asked whether to clear other people's too; a member's button says **Clear yours**, and other people's stay. A download to a device says whose: **To this device**, **To your device** (another of yours), or another account's (administrators see its name).
 
 | Control | What it does |
 |---------|----------------|

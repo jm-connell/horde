@@ -23,9 +23,17 @@ const isAsked = (value: unknown): value is Asked[] =>
 let unsaved: Asked[] = [];
 
 const read = (): Asked[] => [...getJson(KEY, isAsked, []), ...unsaved];
+const listeners = new Set<() => void>();
 const write = (all: Asked[]) => {
   unsaved = setJson(KEY, all) ? [] : all;
+  listeners.forEach((listener) => listener());
 };
+
+/** Hear when this page asks for one, or is done with one. */
+export function subscribeAskedHere(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 export function askHere(jobIds: number[], user: number): void {
   if (jobIds.length === 0) return;

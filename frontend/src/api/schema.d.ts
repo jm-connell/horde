@@ -2141,7 +2141,7 @@ export interface paths {
          * Dismiss Finished Jobs
          * @description Remove completed, failed, and cancelled jobs from the list.
          *
-         *     Another account's private device downloads stay.
+         *     Those other people asked for stay, unless an administrator says ``everyone``.
          */
         post: operations["dismiss_finished_jobs_api_downloads_dismiss_finished_post"];
         delete?: never;
@@ -7779,6 +7779,8 @@ export interface components {
             queue_rank?: number | null;
             /** Replace Video Id */
             replace_video_id?: number | null;
+            /** Requested By */
+            requested_by?: string | null;
             status: components["schemas"]["JobStatus"];
             subscribe_prompt?: components["schemas"]["SubscribePrompt"] | null;
             /**
@@ -7898,6 +7900,16 @@ export interface components {
         DownloadsChanged: {
             /** Changed */
             changed: number;
+        };
+        /** DownloadsCleared */
+        DownloadsCleared: {
+            /** Cleared */
+            cleared: number;
+            /**
+             * Others
+             * @default 0
+             */
+            others: number;
         };
         /** DuplicateGroupPage */
         DuplicateGroupPage: {
@@ -17019,7 +17031,9 @@ export interface operations {
     };
     dismiss_finished_jobs_api_downloads_dismiss_finished_post: {
         parameters: {
-            query?: never;
+            query?: {
+                everyone?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17027,11 +17041,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DownloadsCleared"];
+                };
             };
             /** @description Validation error */
             422: {

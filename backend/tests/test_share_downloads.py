@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
-from app.models import DownloadDestination, DownloadJob, JobStatus, User
+from app.models import DownloadDestination, DownloadJob, JobStatus, Playlist, User
 from app.services import follows
 from app.services.auth import accounts
 from tests.conftest import CSRF, MEMBER_PASSWORD, _session_cookie
@@ -231,10 +231,81 @@ def test_dismiss_finished_leaves_another_accounts_private_jobs(
     _share(init_db, member_user, False)
     mine = _device_job(init_db, None, title="Mine")
 
-    assert other_client.post("/api/downloads/dismiss-finished").status_code == 204
+    _clear(other_client)
     assert private in _listed_ids(member_client)
     assert mine not in _listed_ids(member_client)
     assert (init_db["downloads"] / f"_device/{private}/Private.mp4").exists()
+
+
+def _clear(c: TestClient, **params: bool) -> dict[str, int]:
+    resp = c.post("/api/downloads/dismiss-finished", params=params)
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def test_clearing_the_list_leaves_what_other_people_asked_for(
+    init_db, admin_user, member_user, other_user, client, member_client, other_client
+):
+    theirs = _library_job(init_db, other_user)
+    shared = _device_job(init_db, other_user, title="Shared")
+    own = _library_job(init_db, member_user)
+    nobodys = _device_job(init_db, None, title="Automatic")
+
+    # A member is not told how many downloads of others there are.
+    assert _clear(member_client) == {"cleared": 2, "others": 0}
+    assert _listed_ids(other_client) == {theirs, shared}
+    assert not {own, nobodys} & _listed_ids(client)
+    # Only an administrator may clear those, also when a member asks for it.
+    assert _clear(member_client, everyone=True) == {"cleared": 0, "others": 0}
+    assert _listed_ids(other_client) == {theirs, shared}
+
+    # An administrator is told of them first, and clears them on request.
+    admins = _library_job(init_db, admin_user)
+    assert _clear(client) == {"cleared": 1, "others": 2}
+    assert _listed_ids(client) == {theirs, shared}
+    assert (init_db["downloads"] / f"_device/{shared}/Shared.mp4").exists()
+    assert _clear(client, everyone=True) == {"cleared": 2, "others": 0}
+    assert _listed_ids(client) == set()
+    assert not (init_db["downloads"] / f"_device/{shared}/Shared.mp4").exists()
+    assert admins not in _listed_ids(other_client)
+
+
+def test_downloads_of_somebodys_playlist_are_theirs(
+    init_db, member_user, member_client, other_client
+):
+    """A subscribed playlist queues its new videos without a requester."""
+    with Session(init_db["engine"]) as s:
+        playlist = Playlist(name="Weekly", owner_user_id=member_user.id)
+        s.add(playlist)
+        s.commit()
+        job = DownloadJob(
+            url="https://www.youtube.com/watch?v=ccccccccccc",
+            quality_preset="best",
+            status=JobStatus.completed,
+            playlist_id=playlist.id,
+        )
+        s.add(job)
+        s.commit()
+        job_id = job.id
+    assert _clear(other_client)["cleared"] == 0
+    assert job_id in _listed_ids(member_client)
+    assert _clear(member_client)["cleared"] == 1
+
+
+def test_only_an_administrator_is_told_who_asked_for_a_download(
+    init_db, admin_user, member_user, client, member_client, other_client
+):
+    job_id = _device_job(init_db, member_user)
+
+    def requested_by(c: TestClient) -> str | None:
+        return c.get(f"/api/downloads/{job_id}").json()["requested_by"]
+
+    assert requested_by(client) == "member"
+    assert requested_by(other_client) is None
+    # Their own is theirs: "mine" says so.
+    assert requested_by(member_client) is None
+    own = _device_job(init_db, admin_user, title="Own")
+    assert client.get(f"/api/downloads/{own}").json()["requested_by"] is None
 
 
 # --- a private job is invisible through every route that takes a job id -----

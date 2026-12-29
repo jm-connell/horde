@@ -25,6 +25,8 @@ All notable changes to Horde are documented here. The format follows
 - **Subscribe to a pasted channel without downloading its uploads.** The Download
   page has two switches now, **Subscribe** and **Download new uploads**, and each
   does only what it says.
+- **Clearing the downloads list clears your own.** An administrator is asked
+  before other people's finished downloads go too; for everybody else they stay.
 
 ### Fixed
 
@@ -89,6 +91,8 @@ All notable changes to Horde are documented here. The format follows
   "Synced 0 videos"; now it says how many were synced once that is known, and
   why others were not: no source link, YouTube refusing the server, or a sync
   that runs already.
+- **A download to somebody else's device no longer says "To this device".** It
+  says whose or which device, as far as you may know.
 
 ## [1.6.0] - 2026-12-29
 

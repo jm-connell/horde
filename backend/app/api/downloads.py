@@ -31,6 +31,7 @@ from ..models import (
     DownloadRequester,
     JobStatus,
     Playlist,
+    User,
     Video,
     require_id,
 )
@@ -50,6 +51,7 @@ from ..schemas import (
     DownloadQueueStatus,
     DownloadsCancelled,
     DownloadsChanged,
+    DownloadsCleared,
     SubscribePrompt,
 )
 from ..services import follows, parental, playlists, ytdlp_extract, ytdlp_formats
@@ -224,17 +226,19 @@ def _enrich_jobs(
             if prev is None or job_id > prev:
                 latest_by_url[url_key] = job_id
 
-    mine = set(
-        session.exec(
-            select(DownloadRequester.job_id).where(
-                col(DownloadRequester.job_id).in_([j.id for j in jobs]),
-                DownloadRequester.user_id == user.id,
-            )
+    requesters = {
+        job_id: (user_id, username)
+        for job_id, user_id, username in session.exec(
+            select(DownloadRequester.job_id, User.id, User.username)
+            .join(User, col(User.id) == col(DownloadRequester.user_id))
+            .where(col(DownloadRequester.job_id).in_([j.id for j in jobs]))
         ).all()
-    )
+    }
     lookups = current().lookups
     out: list[DownloadJobRead] = []
     for j in jobs:
+        requester_id, requester = requesters.get(require_id(j), (None, None))
+        mine = requester_id == user.id
         # Deleting a video nulls job.video_id (ON DELETE SET NULL); a finished
         # library job always had one, so a missing id means the video is gone.
         video_missing = (j.video_id is not None and j.video_id not in existing) or (
@@ -255,7 +259,8 @@ def _enrich_jobs(
                     "playlist_id": j.playlist_id
                     if j.playlist_id in seen_playlists
                     else None,
-                    "mine": j.id in mine,
+                    "mine": mine,
+                    "requested_by": requester if user.is_admin and not mine else None,
                     "video_missing": video_missing,
                     "looked_up": j.status != JobStatus.queued
                     or bool(j.available_presets_json)
@@ -893,34 +898,20 @@ def move_job(
 
 @router.post(
     "/dismiss-finished",
-    status_code=204,
+    response_model=DownloadsCleared,
     dependencies=[Depends(require_permission("download"))],
 )
 def dismiss_finished_jobs(
-    session: Session = Depends(get_session), user: AuthUser = Depends(current_user)
+    everyone: bool = False,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
 ):
     """Remove completed, failed, and cancelled jobs from the list.
 
-    Another account's private device downloads stay.
+    Those other people asked for stay, unless an administrator says ``everyone``.
     """
-    statement = select(DownloadJob).where(
-        col(DownloadJob.status).in_(
-            [JobStatus.completed, JobStatus.error, JobStatus.cancelled]
-        )
-    )
-    jobs = list(session.exec(statement).all())
-    hidden = device_access.hidden_job_ids(session, user, jobs)
-    for job in jobs:
-        if job.id in hidden:
-            continue
-        if job.destination == DownloadDestination.device.value:
-            download_staging.cleanup_device_job_files(
-                require_id(job), job.device_file_path
-            )
-        download_progress.progress_store.pop(require_id(job), None)
-        session.delete(job)
-    session.commit()
-    return Response(status_code=204)
+    cleared, others = download_jobs.clear_finished(session, user, everyone=everyone)
+    return DownloadsCleared(cleared=cleared, others=others)
 
 
 @router.delete(

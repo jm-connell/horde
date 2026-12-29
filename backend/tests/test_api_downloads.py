@@ -537,7 +537,8 @@ def test_dismiss_finished_includes_cancelled(client, init_db):
         json={"url": "https://www.youtube.com/watch?v=stillqueuedxx"},
     ).json()
     resp = client.post("/api/downloads/dismiss-finished")
-    assert resp.status_code == 204
+    assert resp.status_code == 200
+    assert resp.json() == {"cleared": 2, "others": 0}
     listed = client.get("/api/downloads").json()
     ids = {row["id"] for row in listed}
     assert cancelled_id not in ids

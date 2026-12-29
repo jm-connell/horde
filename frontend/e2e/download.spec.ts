@@ -1,4 +1,12 @@
-import { expect, queuedJobId, streamQueueEvents, test } from "./fixtures";
+import type { APIRequestContext, Page } from "@playwright/test";
+import {
+  contextAs,
+  CSRF_HEADERS,
+  expect,
+  queuedJobId,
+  streamQueueEvents,
+  test,
+} from "./fixtures";
 
 test("download form previews a link and switches destination", async ({
   page,
@@ -494,4 +502,69 @@ test("a download that ended before its title was known shows its link", async ({
   await expect(page.getByText("Untitled video", { exact: true })).toBeVisible();
   // Only what still waits or runs is being worked on.
   await expect(page.getByText("Working…")).toHaveCount(1);
+});
+
+test("other people's downloads are named as theirs, and cleared only on request", async ({
+  page,
+  request,
+  browser,
+  baseURL,
+}) => {
+  const member = await contextAs(browser, baseURL, "member");
+  /** A download to a device that was cancelled, so it is in the recent ones. */
+  const deviceJob = async (api: APIRequestContext, name: string) => {
+    const added = await api.post("/api/downloads", {
+      headers: CSRF_HEADERS,
+      data: {
+        url: `https://example.invalid/watch?v=${name}`,
+        quality_preset: "720p",
+        destination: "device",
+        title_override: name,
+      },
+    });
+    expect(added.ok(), await added.text()).toBeTruthy();
+    const { id } = (await added.json()) as Job;
+    const ended = await api.post(`/api/downloads/${id}/cancel`, {
+      headers: CSRF_HEADERS,
+    });
+    expect(ended.ok()).toBeTruthy();
+  };
+  await deviceJob(member.request, "Members clip");
+  await deviceJob(request, "Admins clip");
+
+  // The administrator is told whose device; nobody else is.
+  const card = (on: Page, title: string) =>
+    on.locator(".ui-panel").filter({ hasText: title }).last();
+  await page.goto("/download");
+  await expect(card(page, "Members clip")).toContainText("To member’s device");
+  await expect(card(page, "Admins clip")).toContainText("To your device");
+  const theirs = await member.newPage();
+  await theirs.goto("/download");
+  await expect(card(theirs, "Members clip")).toContainText("To your device");
+  await expect(card(theirs, "Admins clip")).toContainText("To another device");
+
+  // A member clears their own list only.
+  await theirs.getByRole("button", { name: "Clear yours" }).click();
+  await expect(theirs.getByText("Members clip")).toHaveCount(0);
+  await expect(theirs.getByText("Admins clip")).toBeVisible();
+  await theirs.getByRole("button", { name: "Clear yours" }).click();
+  await expect(
+    theirs.getByText("None of these downloads are yours")
+  ).toBeVisible();
+
+  // An administrator too, unless they say it is for everybody.
+  await deviceJob(member.request, "Members second clip");
+  await page.reload();
+  await page.getByRole("button", { name: "Clear all" }).click();
+  const ask = page.getByRole("dialog", {
+    name: "Clear other people’s downloads too?",
+  });
+  await expect(ask).toContainText("1 finished download of other people");
+  await ask.getByRole("button", { name: "Keep them" }).click();
+  await expect(page.getByText("Admins clip")).toHaveCount(0);
+  await expect(page.getByText("Members second clip")).toBeVisible();
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await ask.getByRole("button", { name: "Clear for everybody" }).click();
+  await expect(page.getByText("Members second clip")).toHaveCount(0);
+  await member.close();
 });

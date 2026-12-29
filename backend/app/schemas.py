@@ -404,6 +404,8 @@ class DownloadJobRead(BaseModel):
     status: JobStatus
     #: The caller asked for it (a finished one is then saved on their device).
     mine: bool = False
+    #: The other account that asked for it. For administrators only.
+    requested_by: str | None = None
     progress: float
     title: str | None
     title_override: str | None
@@ -485,6 +487,13 @@ class DownloadsCancelled(BaseModel):
 
 class DownloadsChanged(BaseModel):
     changed: int
+
+
+class DownloadsCleared(BaseModel):
+    cleared: int
+    #: Finished ones of other people, which stay. Only counted for an administrator,
+    #: who may clear them too (``everyone=true``).
+    others: int = 0
 
 
 class DownloadMove(BaseModel):

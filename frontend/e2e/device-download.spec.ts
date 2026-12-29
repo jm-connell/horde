@@ -110,6 +110,9 @@ test("a device download is saved only on the device that asked for it", async ({
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("horde.deviceJobs")))
       .toContain(`"job":${JOB}`);
+    await expect(
+      page.getByText("To this device", { exact: true })
+    ).toBeVisible();
     // Away while the server finishes it.
     await page.goto("about:blank");
     status = "completed";
