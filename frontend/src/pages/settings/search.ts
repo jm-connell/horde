@@ -1,5 +1,6 @@
 import { BACKGROUND_EFFECT_OPTIONS } from "../../effects";
 import { EFFECT_CONTROLS } from "../../effects/controls";
+import { HOTKEYS } from "../../hotkeys";
 import { LOADING_STYLE_SEARCH_KEYWORDS } from "../../loadingStyles";
 import type { Permission } from "../../types";
 import { TABS } from "./constants";
@@ -39,15 +40,22 @@ export const BACKGROUND_EFFECT_WORDS = [
 /** Search keywords / synonyms → tab. Used for cross-tab search + auto-switch. */
 export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   // Appearance
-  { tab: "appearance", keywords: "theme color palette chrome custom" },
   {
     tab: "appearance",
-    keywords:
-      "font typeface typography google fonts jetbrains roboto ubuntu space grotesk ibm plex inconsolata oxanium source sans electrolize custom font upload font size small medium large xl text size",
+    keywords: "theme color palette chrome custom dark light",
   },
   {
     tab: "appearance",
-    keywords: `interface motion navigation indicator nav liquid jelly underline fade dot focus glow lift spotlight hover motion cards controls translucent panels panel transparency blur frost glass tint legibility ${LOADING_STYLE_SEARCH_KEYWORDS}`,
+    keywords:
+      "font typeface typography google fonts jetbrains roboto ubuntu space grotesk ibm plex inconsolata oxanium source sans electrolize custom font upload font size small medium large xl text size interface size ui size card size zoom scale",
+  },
+  {
+    tab: "appearance",
+    keywords: "top bar nav bar navigation menu links header desktop",
+  },
+  {
+    tab: "appearance",
+    keywords: `interface motion navigation indicator nav liquid jelly underline fade dot focus glow lift spotlight hover motion cards controls translucent panels panel transparency blur frost liquid glass tint legibility ${LOADING_STYLE_SEARCH_KEYWORDS}`,
   },
   {
     tab: "appearance",
@@ -76,7 +84,8 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   },
   {
     tab: "library",
-    keywords: "homepage continue watching progress bar dates video cards",
+    keywords:
+      "homepage continue watching progress bar dates video cards library videos color-code color outline recommended legend source",
   },
   {
     tab: "library",
@@ -91,6 +100,15 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "library",
     keywords: "default video sort sort library",
+  },
+  {
+    tab: "library",
+    keywords: "ask about horde ask: use my data assistant chat privacy consent",
+  },
+  {
+    tab: "library",
+    access: "admin",
+    keywords: "media server jellyfin kodi plex nfo sidecar artwork",
   },
   {
     tab: "library",
@@ -121,12 +139,12 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "playback",
     keywords:
-      "watch page description related videos autoplay sidebar next part series live chat replay stream chat position beside under below ambient light theater glow ambilight",
+      "watch page description related videos autoplay sidebar next part series live chat replay stream chat position beside under the video below ambient light theater glow ambilight",
   },
   {
     tab: "playback",
     keywords:
-      "thumbnail previews hover preview preview on hover preview when centered autoplay thumbnail card preview mute audio sound desktop mobile phone",
+      "thumbnail previews hover preview preview on hover preview when centered autoplay previews thumbnail card preview mute audio sound desktop mobile phone",
   },
   {
     tab: "playback",
@@ -154,12 +172,16 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "playback",
     keywords: "offline mode offline go offline connection airplane reconnect",
   },
+  {
+    tab: "playback",
+    keywords: `hotkeys shortcuts keyboard keys single ${HOTKEYS.map((h) => h.label.toLowerCase()).join(" ")}`,
+  },
   // Downloads (legacy tab, redirected to library)
   {
     tab: "library",
     access: "download",
     keywords:
-      "download count navigation badge normalize volume loudness downloads",
+      "download count navigation badge normalize volume loudness downloads default quality resolution",
   },
   {
     tab: "library",
@@ -172,7 +194,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "ai",
     pane: "providers",
     keywords:
-      "provider ollama openai lm studio llama.cpp vllm groq gemini mistral connection enable ai base url test queue embedded features gpu vram workload light normal heavy general openrouter api key privacy",
+      "provider ollama openai lm studio llama.cpp vllm groq gemini mistral connection enable ai base url test gpu vram workload light normal heavy general openrouter api key privacy",
   },
   {
     tab: "ai",
@@ -190,7 +212,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "ai",
     pane: "jobs",
     keywords:
-      "when to run schedule process run all recent full embeds embeddings rebuild re-embed tags categories timer automatic catch up run now queue pause resume individual steps whole library gpu jobs embedded idle embed missing index missing reindex rebuild indexes",
+      "when to run set time on request schedule process run all recent full embeds embeddings rebuild re-embed tags categories timer automatic catch up run now queue pause resume individual steps whole library gpu jobs embedded idle embed missing index missing reindex rebuild indexes",
   },
   {
     tab: "ai",
@@ -202,7 +224,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "ai",
     pane: "features",
     keywords:
-      "features ai video chat ask conversation subtitles enrich tags duplicate confirmation llm category match strictness score summary summarize captions chapters timestamps transcript short medium long length 3 minutes lyrics on download watch page generate automatic button",
+      "use subtitles in embeddings re-check tags after rescan tag days ai video chat ask conversation subtitles enrich tags duplicate confirmation llm category match strictness score summary summarize captions chapters timestamps transcript short medium long length 3 minutes lyrics on download watch page generate automatic button",
   },
   // System
   {
@@ -222,6 +244,25 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "system",
     keywords:
       "health yt-dlp ollama disk import review downloads gpu system status horde version po token cookies openrouter catalog queue video list queue ai queue",
+  },
+  {
+    tab: "system",
+    keywords:
+      "updates update upgrade version release cron truenas github git pull docker rebuild",
+  },
+  {
+    tab: "system",
+    keywords: "backup restore export import move migrate passphrase",
+  },
+  {
+    tab: "system",
+    keywords:
+      "security two-step two factor 2fa totp authenticator https internet exposure checklist",
+  },
+  {
+    tab: "system",
+    keywords:
+      "monitoring token api token bearer prometheus metrics homepage grafana dashboard stats",
   },
   {
     tab: "system",
@@ -252,9 +293,14 @@ export function matchesQuery(
   if (!query) return true;
   const hay = parts.filter(Boolean).join(" ").toLowerCase();
   if (hay.includes(query)) return true;
-  // Also match when every query token appears in the haystack (order-independent).
-  const tokens = query.split(/\s+/).filter(Boolean);
-  return tokens.length > 1 && tokens.every((t) => hay.includes(t));
+  // Also match when every query token starts a word of the haystack, in any
+  // order ("top bar" is not "desktop" and "sidebar").
+  const words = hay.split(/[^\p{L}\p{N}]+/u);
+  const tokens = query.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return (
+    tokens.length > 1 &&
+    tokens.every((t) => words.some((word) => word.startsWith(t)))
+  );
 }
 
 export function tabMatchesQuery(

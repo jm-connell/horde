@@ -32,6 +32,9 @@ export default function ThemeSection({
         !!q &&
         !match(
           "theme",
+          "appearance",
+          "dark",
+          "light",
           "color palette",
           "chrome",
           "custom",

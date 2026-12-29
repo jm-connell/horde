@@ -1,4 +1,5 @@
 import { CHIP, CHIP_ACTIVE, PANEL_BTN } from "./constants";
+import { useShownSection } from "./context";
 
 export function Toggle({
   checked,
@@ -124,6 +125,7 @@ export function Section({
   /** `data-setting` id that `?find=` links (and Ask) jump to. */
   anchor?: string;
 }) {
+  useShownSection(!hidden);
   if (hidden) return null;
   const heading = title ? (
     <h2

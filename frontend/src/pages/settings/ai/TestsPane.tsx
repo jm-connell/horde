@@ -25,7 +25,7 @@ import type {
 } from "../../../types";
 import { formatUsdCost } from "../../../utils";
 import { INPUT_COMPACT, PANEL_BTN } from "../constants";
-import { useSettingsPage } from "../context";
+import { useSettingsPage, useShownSection } from "../context";
 import { Section, Toggle } from "../ui";
 import BasicCompare from "./BasicCompare";
 import ModelField from "./ModelField";
@@ -77,6 +77,7 @@ export default function TestsPane() {
     if (runId !== null || view) window.scrollTo({ top: 0 });
   }, [runId, view]);
   const { showToast, showError } = useSettingsPage();
+  useShownSection(true); // The search does not hide this pane.
   const { aiDraft, aiStatus } = useAiPage();
   const tests = useModelTests();
   const overview = tests.overview;

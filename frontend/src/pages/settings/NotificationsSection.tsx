@@ -30,6 +30,8 @@ const TERMS = [
   "webhook",
   "message",
   "failed download",
+  "disk full",
+  "send test",
 ];
 
 const SMALL_BTN = button("secondary", "xs");

@@ -82,6 +82,15 @@ export default function FontSection({
           "ubuntu",
           "oxanium",
           "source sans",
+          "electrolize",
+          "space grotesk",
+          "ibm plex",
+          "inconsolata",
+          "custom font",
+          "small",
+          "medium",
+          "large",
+          "xl",
           "font size",
           "text size",
           "interface size",
@@ -106,7 +115,11 @@ export default function FontSection({
               "ubuntu",
               "oxanium",
               "source sans",
-              "electrolize"
+              "electrolize",
+              "space grotesk",
+              "ibm plex",
+              "inconsolata",
+              "custom font"
             )
               ? undefined
               : q

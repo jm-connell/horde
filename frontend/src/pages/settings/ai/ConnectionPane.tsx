@@ -66,6 +66,13 @@ export default function ConnectionPane() {
           !!q &&
           !match(
             "provider",
+            "lm studio",
+            "llama.cpp",
+            "vllm",
+            "groq",
+            "gemini",
+            "mistral",
+            "privacy",
             "connection",
             "base url",
             "api key",

@@ -20,7 +20,15 @@ export default function ProvidersPane() {
         description="How much work AI jobs do, whatever the provider."
         hidden={
           !!q &&
-          !match("workload", "light", "normal", "heavy", "gpu", "general")
+          !match(
+            "workload",
+            "light",
+            "normal",
+            "heavy",
+            "gpu",
+            "vram",
+            "general"
+          )
         }
       >
         <div className="space-y-2">

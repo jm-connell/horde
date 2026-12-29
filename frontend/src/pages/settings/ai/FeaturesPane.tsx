@@ -20,7 +20,9 @@ export default function FeaturesPane() {
       title="Features"
       hidden={
         !match(
-          "features",
+          "lyrics",
+          "3 minutes",
+          "summary",
           "use subtitles in embeddings",
           "embeddings",
           "ai video summaries",
@@ -162,7 +164,15 @@ export default function FeaturesPane() {
             title="Summary length"
             hidden={
               !!q &&
-              !match("Summary length", "summarize", "short", "medium", "long")
+              !match(
+                "Summary length",
+                "summarize",
+                "short",
+                "medium",
+                "long",
+                "3 minutes",
+                "lyrics"
+              )
             }
             control={
               <div className="flex items-center gap-2">

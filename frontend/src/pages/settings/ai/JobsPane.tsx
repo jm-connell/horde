@@ -40,6 +40,7 @@ export default function JobsPane() {
         hidden={
           !match(
             "queue",
+            "idle",
             "embedded",
             "pause",
             "resume",
@@ -299,6 +300,9 @@ export default function JobsPane() {
           !match(
             "process",
             "run all",
+            "individual steps",
+            "whole library",
+            "reindex",
             "recent",
             "full",
             "embeds",

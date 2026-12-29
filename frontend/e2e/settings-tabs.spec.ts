@@ -49,6 +49,30 @@ test("a deep link opens the AI jobs pane and a search jumps to another tab", asy
   ).toBeVisible();
 });
 
+test("the settings search never leaves the panel blank", async ({ page }) => {
+  await page.goto("/settings?tab=appearance");
+  const search = page.getByLabel("Search settings");
+  const panel = page.getByRole("tabpanel");
+  for (const [word, heading] of [
+    ["backup", "Backup"],
+    ["hotkeys", "Hotkeys"],
+    ["two-step", "Security"],
+    ["quality", "Downloads"],
+    ["stream quality", "Watch page"],
+    ["top bar", "Top bar"],
+  ]) {
+    await search.fill(word);
+    await expect(
+      panel.getByRole("heading", { name: heading, exact: true })
+    ).toBeVisible();
+    await expect(panel.getByText("No settings match")).toHaveCount(0);
+  }
+  await search.fill("xyzzy");
+  await expect(panel.getByText('No settings match "xyzzy".')).toBeVisible();
+  await search.fill("");
+  await expect(panel.getByText("No settings match")).toHaveCount(0);
+});
+
 test("a theme saved on the appearance tab can be applied and deleted", async ({
   page,
 }) => {

@@ -15,6 +15,7 @@ import { useAiPaneState } from "./settings/ai/useAiPaneState";
 import { AiTab, SystemTab } from "./settings/lazy";
 import { ADMIN_ONLY_TABS, TAB_STORAGE_KEY, TABS } from "./settings/constants";
 import {
+  NoSettingsMatch,
   SettingsPageProvider,
   type SettingsPageContextValue,
 } from "./settings/context";
@@ -195,6 +196,7 @@ export default function Settings() {
           <Suspense fallback={<LoadingIndicator label="Loading" />}>
             {tab === "ai" && <AiTab paneState={paneState} />}
             {tab === "system" && <SystemTab />}
+            <NoSettingsMatch query={searchQuery} />
           </Suspense>
         </div>
       </SettingsPageProvider>
