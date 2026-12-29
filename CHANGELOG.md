@@ -22,7 +22,7 @@ All notable changes to Horde are documented here. The format follows
 
 ## [1.6.0] - 2026-12-29
 
-**In short**
+**TL;DR**
 
 - **YouTube downloads and streams are far more reliable.** They recover when
   YouTube refuses them or the connection drops, and streams start sooner.
@@ -34,10 +34,29 @@ All notable changes to Horde are documented here. The format follows
 - **Backups you can restore on a new Horde**, on a schedule if you like.
 - **Better recommendations**, and a "More like this" that goes on as you scroll.
 
-**When upgrading** there is nothing you must do. The new scheduled backups take
-over from the nightly database copy and its settings; old `horde-nightly-*.db`
-files can be removed by hand. Library videos with a title YouTube translated take
-the translated one at their next metadata sync, unless you renamed them.
+**Upgrading to v1.6.0 does not require any additional action after upgrade.**
+The new scheduled backups take over from the nightly database copy and its
+settings; old `horde-nightly-*.db` files can be removed by hand. Library videos
+with a title YouTube translated take the translated one at their next metadata
+sync, unless you renamed them.
+
+### Reported issues fixed in this version
+
+- **[#264](https://github.com/jm-connell/horde/issues/264): downloaded videos
+  did not play in Horde on an iPhone**, in AV1 or H.264, though the same files
+  opened on their own in Safari. iOS 27 refuses a video whose English subtitles
+  are attached before it has loaded. They are now attached after.
+- **[#277](https://github.com/jm-connell/horde/issues/277): downloading a
+  channel hung at the first video it could not get.** Each video is now a
+  download of its own, so one that fails or is cancelled leaves the rest alone.
+- **[#280](https://github.com/jm-connell/horde/issues/280): channels showed
+  twice in Subscriptions or lost track of themselves.** A channel's two YouTube
+  addresses now count as one, unsubscribing removes it, Channel settings agree,
+  and Back returns to the channel you came from.
+
+Thank you for the reports! I'm happy to see Horde being used and look forward to
+hearing from more users. If any of these issues are not resolved with v1.6.0,
+please say so on the issue or open a new issue.
 
 ### Added
 
