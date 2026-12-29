@@ -50,8 +50,12 @@ export function moveUnderBase(base = BASE_PATH, win: Window = window): boolean {
     return false;
   }
   if (isUnder(pathname, base)) return false;
+  // Some proxies take "/Horde/" for "/horde/" too. The app has one spelling.
+  const rest = isUnder(pathname.toLowerCase(), base.toLowerCase())
+    ? pathname.slice(base.length)
+    : pathname;
   void leaveRootWorker(win).finally(() =>
-    win.location.replace(base + pathname + search + hash)
+    win.location.replace(base + rest + search + hash)
   );
   return true;
 }

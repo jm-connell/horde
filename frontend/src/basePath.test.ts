@@ -108,6 +108,14 @@ describe("moveUnderBase", () => {
     expect(b.registrations[0].unregister).toHaveBeenCalled();
     expect(b.registrations[1].unregister).not.toHaveBeenCalled();
   });
+
+  it("corrects capitals in the base path", async () => {
+    const b = browser("http://h/Horde/watch/5?t=3");
+    expect(moveUnderBase("/horde", b.win)).toBe(true);
+    await vi.waitFor(() =>
+      expect(b.location.replace).toHaveBeenCalledWith("/horde/watch/5?t=3")
+    );
+  });
 });
 
 /**

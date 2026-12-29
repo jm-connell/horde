@@ -383,6 +383,10 @@ test("Horde's own port still works: it leads to the base path", async ({
   await page.goto(server);
   await expect(videoCard(page, "Cedar Notes").first()).toBeVisible();
   expect(at(page)).toBe("/horde/");
+
+  // Capitals in the path are corrected, and a wrong address is named in full.
+  await page.goto(`${server}/Horde/nothing`);
+  await expect(page.getByText("/horde/nothing", { exact: true })).toBeVisible();
 });
 
 test("a path that Horde was not told about says so on the page", async ({
