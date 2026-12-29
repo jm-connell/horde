@@ -75,9 +75,9 @@ rest in a box that scrolls.
 
 To save the raw file to the device's Downloads folder instead, use **•••** →
 **Save as a video file** on a library video, the file icon beside a saved video
-on the **Offline** page, **Save as video files** in library select mode, or
-**Save file** on device download job cards. Over plain HTTP, where a browser
-has no storage for the app, **This device** saves the file too.
+on the **Offline** page, or **Save file** on device download job cards. Over
+plain HTTP, where a browser has no storage for the app, **This device** and
+**Save to this device** save the files too.
 
 !!! note "Storage full"
     If the device runs out of space during a download, Horde removes the
