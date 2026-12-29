@@ -87,6 +87,8 @@ All notable changes to Horde are documented here. The format follows
   says what is wrong with it.
 - **A custom theme with a light background is readable.** Its text goes dark and
   its panels and boxes get visible edges, as in the built-in light themes.
+- **The player's controls can be read in light themes.** They are on the video,
+  which is dark, but turned dark with the page's text.
 - **Selects are as see-through as the controls beside them.** The library's sort
   select, and every other one, had a more solid fill than the buttons next to it.
 - **The library's sort select fits its text.** It no longer has empty space after

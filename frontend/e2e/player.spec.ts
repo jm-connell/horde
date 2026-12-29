@@ -502,6 +502,57 @@ test.describe("SponsorBlock skipping", () => {
   });
 });
 
+// The video stays dark on a light page, so what is written on it stays light.
+for (const [theme, settings] of [
+  ["light", { theme: "light" }],
+  ["earthy", { theme: "earthy" }],
+  [
+    "a light custom",
+    {
+      theme: "custom",
+      customColors: { background: "#f5e6c8", accent: "#7c2d12" },
+    },
+  ],
+] as const) {
+  test(`the player's controls can be read in ${theme} theme`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (value) => localStorage.setItem("horde.settings", value),
+      JSON.stringify(settings)
+    );
+    await openPlayer(page);
+    await page.keyboard.press("t"); // Theater is on: a chip in the accent
+    await expect(page.getByRole("button", { name: "Theater" })).toBeVisible();
+    await expect
+      .poll(() =>
+        page.locator(".player-controlbar").evaluate((bar) => {
+          const pen = document.createElement("canvas").getContext("2d")!;
+          const dim: string[] = [];
+          for (const el of bar.querySelectorAll("button, span")) {
+            if (!el.textContent?.trim() && !el.querySelector("svg")) continue;
+            pen.fillStyle = "#000";
+            pen.fillRect(0, 0, 1, 1);
+            pen.fillStyle = getComputedStyle(el).color;
+            pen.fillRect(0, 0, 1, 1);
+            const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map(
+              (v) => {
+                const c = v / 255;
+                return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+              }
+            );
+            const onBlack =
+              (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) / 0.05;
+            if (onBlack < 4.5)
+              dim.push(el.getAttribute("title") ?? el.textContent ?? "");
+          }
+          return dim;
+        })
+      )
+      .toEqual([]);
+  });
+}
+
 test.describe("mini player", () => {
   async function toMiniPlayer(page: Page) {
     await openPlayer(page);

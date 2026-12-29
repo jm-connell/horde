@@ -335,13 +335,13 @@ export default function ScrubBar({
             <span
               className={`rounded bg-black/90 px-1.5 py-0.5 text-xs ${
                 hoveredChapter
-                  ? "max-w-[min(280px,70vw)] whitespace-normal text-center text-gray-100"
-                  : "font-mono text-accent"
+                  ? "max-w-[min(280px,70vw)] whitespace-normal text-center text-white/95"
+                  : "font-mono text-video-accent"
               }`}
             >
               {hoveredChapter ? (
                 <>
-                  <span className="font-mono text-accent">
+                  <span className="font-mono text-video-accent">
                     {formatTimestamp(hoveredChapter.startSec)}
                   </span>{" "}
                   {hoveredChapter.title}

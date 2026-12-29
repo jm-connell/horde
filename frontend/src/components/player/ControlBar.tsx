@@ -171,11 +171,11 @@ export default function ControlBar({
           {ccNotice}
         </div>
       )}
-      <div className="mt-2 flex flex-nowrap items-center gap-x-3 text-gray-100 max-sm:gap-x-2">
+      <div className="mt-2 flex flex-nowrap items-center gap-x-3 text-white/95 max-sm:gap-x-2">
         <button
           type="button"
           onClick={togglePlay}
-          className="ui-player-chrome shrink-0 text-xl leading-none hover:text-accent"
+          className="ui-player-chrome shrink-0 text-xl leading-none hover:text-video-accent"
           aria-label={playing ? "Pause" : "Play"}
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
@@ -196,12 +196,12 @@ export default function ControlBar({
         {live ? (
           <LiveReadout live={live} />
         ) : (
-          <span className="flex min-w-0 items-center whitespace-nowrap text-xs tabular-nums text-gray-300">
+          <span className="flex min-w-0 items-center whitespace-nowrap text-xs tabular-nums text-white/85">
             <span className="shrink-0">
               {formatDuration(current)} / {formatDuration(duration)}
             </span>
             {activeChapter && (
-              <span className="ml-2 min-w-0 max-w-[140px] truncate text-gray-400">
+              <span className="ml-2 min-w-0 max-w-[140px] truncate text-white/65">
                 · {activeChapter.title}
               </span>
             )}
@@ -306,7 +306,7 @@ export default function ControlBar({
 /** "LIVE" at the edge; behind it, how far, and a click jumps back to live. */
 function LiveReadout({ live }: { live: LiveControl }) {
   if (!live.isLive) {
-    return <span className="text-xs text-gray-400">Stream ended</span>;
+    return <span className="text-xs text-white/65">Stream ended</span>;
   }
   const atEdge = live.behindSec <= LIVE_EDGE_TOLERANCE_SEC;
   return (
@@ -314,7 +314,7 @@ function LiveReadout({ live }: { live: LiveControl }) {
       type="button"
       onClick={live.onGoLive}
       disabled={atEdge}
-      className="ui-player-chrome flex items-center gap-1.5 text-xs tabular-nums text-gray-300 enabled:hover:text-white"
+      className="ui-player-chrome flex items-center gap-1.5 text-xs tabular-nums text-white/85 enabled:hover:text-white"
       title={atEdge ? "Watching live" : "Jump to live"}
       aria-label={
         atEdge
@@ -326,9 +326,9 @@ function LiveReadout({ live }: { live: LiveControl }) {
         aria-hidden
         className={`h-1.5 w-1.5 rounded-full ${atEdge ? "bg-red-500" : "bg-gray-500"}`}
       />
-      <span className={atEdge ? "text-gray-200" : undefined}>LIVE</span>
+      <span className={atEdge ? "text-white/90" : undefined}>LIVE</span>
       {!atEdge && (
-        <span className="text-gray-400">
+        <span className="text-white/65">
           -{formatTimestamp(live.behindSec)}
         </span>
       )}

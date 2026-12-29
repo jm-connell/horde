@@ -37,7 +37,7 @@ export default function MiniPlayerFrame({
         />
       )}
       <div
-        className={`absolute inset-x-0 top-0 z-10 flex items-center gap-1 bg-linear-to-b from-black/90 to-transparent px-2 pb-3 pt-1.5 text-gray-100 transition-opacity duration-300 ${
+        className={`absolute inset-x-0 top-0 z-10 flex items-center gap-1 bg-linear-to-b from-black/90 to-transparent px-2 pb-3 pt-1.5 text-white/95 transition-opacity duration-300 ${
           controlsVisible
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none opacity-0"
@@ -46,12 +46,12 @@ export default function MiniPlayerFrame({
         <button
           type="button"
           onClick={togglePlay}
-          className="flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center text-2xl leading-none hover:text-accent"
+          className="flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center text-2xl leading-none hover:text-video-accent"
           aria-label={playing ? "Pause" : "Play"}
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
-        <span className="min-w-0 flex-1 truncate text-sm text-gray-200">
+        <span className="min-w-0 flex-1 truncate text-sm text-white/90">
           {title}
         </span>
         {!isMobile &&
@@ -61,7 +61,7 @@ export default function MiniPlayerFrame({
               type="button"
               data-mini-no-drag
               onClick={onTogglePiP}
-              className="flex min-h-[44px] shrink-0 touch-manipulation items-center justify-center rounded-sm px-2 text-xs font-medium hover:text-accent"
+              className="flex min-h-[44px] shrink-0 touch-manipulation items-center justify-center rounded-sm px-2 text-xs font-medium hover:text-video-accent"
               title="Picture in picture"
               aria-label="Picture in picture"
             >
@@ -71,7 +71,7 @@ export default function MiniPlayerFrame({
         <button
           type="button"
           onClick={onExpand}
-          className="flex min-h-[44px] min-w-[44px] shrink-0 touch-manipulation items-center justify-center text-lg hover:text-accent"
+          className="flex min-h-[44px] min-w-[44px] shrink-0 touch-manipulation items-center justify-center text-lg hover:text-video-accent"
           title="Expand"
           aria-label="Expand"
         >
@@ -80,7 +80,7 @@ export default function MiniPlayerFrame({
         <button
           type="button"
           onClick={onClose}
-          className="flex min-h-[44px] min-w-[44px] shrink-0 touch-manipulation items-center justify-center text-lg hover:text-accent"
+          className="flex min-h-[44px] min-w-[44px] shrink-0 touch-manipulation items-center justify-center text-lg hover:text-video-accent"
           title="Close"
           aria-label="Close"
         >

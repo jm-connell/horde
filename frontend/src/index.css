@@ -25,6 +25,8 @@
   --color-accent-deep: rgb(var(--accent-deep));
   /* Text and icons on an accent fill (primary buttons, pills). */
   --color-on-accent: rgb(var(--on-accent));
+  /* The accent as text on a video, which is dark on a light page too. */
+  --color-video-accent: var(--video-accent);
 
   /* Status roles: failures and destructive actions, waiting/held/warning
      states, success. Tuned per theme to 4.5:1 as text on every surface,
@@ -243,6 +245,7 @@ select.ui-select-chevron {
   --text-muted: 135 138 145;
   --accent-text: 34 211 238;
   --accent-deep: 8 145 178;
+  --video-accent: rgb(var(--accent-text));
   /* Dark themes put the page color on the accent; light ones override. */
   --on-accent: var(--ink-950);
   /* Status roles for dark themes; mid-tone and light themes override. */
@@ -451,6 +454,14 @@ select.ui-select-chevron {
 /* ─── Custom, on a light background (applyToDom.ts sets the colors) ─── */
 [data-custom-light] {
   color-scheme: light;
+}
+
+[data-theme="light"],
+[data-theme="earthy"],
+[data-theme="frozen"],
+[data-theme="mocha"],
+[data-custom-light] {
+  --video-accent: color-mix(in srgb, rgb(var(--accent)) 50%, white);
 }
 
 html,

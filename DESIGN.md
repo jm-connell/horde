@@ -153,6 +153,10 @@ reads them through `@theme inline` (`bg-ink-900`, `text-accent`, `text-muted`).
   `text-gray-*` classes for the built-in light themes, and for a custom theme
   with a light background (`data-custom-light` on the root) to colors worked
   out to read on it (`applyToDom.ts`).
+- **On a video**: the picture and the scrims over it are dark in every theme, so
+  text there is `text-white/90` (`/85` and `/65` for less of it) and
+  `text-video-accent`, never the grays or `text-accent`, which follow the page.
+  A menu or panel opened over the video has a theme surface and theme colors.
 - **Status**: three roles, tuned per theme like `text-muted` so they read
   at 4.5:1 as text on every surface (light themes use deep red, brown and
   green): `danger` (#f87171) for failures and destructive actions, `warning`

@@ -70,7 +70,7 @@ export default function VolumeControl({
     <div className="flex items-center gap-2">
       <button
         onClick={toggleMute}
-        className="ui-nav-icon ui-player-chrome flex items-center justify-center hover:text-accent"
+        className="ui-nav-icon ui-player-chrome flex items-center justify-center hover:text-video-accent"
         title={silent ? "Unmute" : "Mute"}
         aria-label={silent ? "Unmute" : "Mute"}
       >

@@ -758,7 +758,7 @@ export default function VideoPlayer({
             onClick={asideOpener.open}
             aria-label={asideOpener.label}
             title={asideOpener.label}
-            className={`absolute right-3 top-3 z-6 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white transition-opacity duration-300 hover:text-accent focus-visible:opacity-100 ${
+            className={`absolute right-3 top-3 z-6 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white transition-opacity duration-300 hover:text-video-accent focus-visible:opacity-100 ${
               controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
             }`}
           >
