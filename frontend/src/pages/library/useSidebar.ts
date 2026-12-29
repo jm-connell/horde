@@ -37,13 +37,6 @@ export function useSidebar(
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // On narrow viewports, keep the rail collapsed; expand opens as overlay.
-  useEffect(() => {
-    if (narrowViewport && !settings.sidebarCollapsed && !sidebarOverlayOpen) {
-      update({ sidebarCollapsed: true });
-    }
-  }, [narrowViewport]); // eslint-disable-line react-hooks/exhaustive-deps -- collapse only when the viewport becomes narrow; later setting changes must not re-collapse the rail
-
   const openSidebar = () => {
     if (narrowViewport) {
       setSidebarOverlayVisible(true);
@@ -57,8 +50,8 @@ export function useSidebar(
   };
 
   const closeSidebar = () => {
-    setSidebarOverlayOpen(false);
-    update({ sidebarCollapsed: true });
+    if (narrowViewport) setSidebarOverlayOpen(false);
+    else update({ sidebarCollapsed: true });
   };
 
   // Unmount overlay after exit transition completes.
@@ -87,6 +80,9 @@ export function useSidebar(
   }, [narrowViewport]);
 
   return {
+    // Always collapsed on a narrow screen, which says nothing about how the
+    // person wants it on a wide one.
+    sidebarCollapsed: narrowViewport || settings.sidebarCollapsed,
     narrowViewport,
     viewportWidth,
     sidebarOverlayOpen,

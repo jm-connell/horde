@@ -262,14 +262,14 @@ function OnlineLibrary() {
 
   const queueDock = useQueueDock({
     selectMode: selection.selectMode,
-    sidebarCollapsed: settings.sidebarCollapsed,
+    sidebarCollapsed: sidebar.sidebarCollapsed,
     videoCount: videos.length,
     showContinueRow,
     loading,
   });
 
   const grid: LibraryGridOptions = {
-    sidebarCollapsed: settings.sidebarCollapsed,
+    sidebarCollapsed: sidebar.sidebarCollapsed,
     showViewCount: sort === "view_count",
     showProgress: settings.showProgressOnAllVideos,
     selectMode: selection.selectMode,
@@ -294,7 +294,7 @@ function OnlineLibrary() {
         channels={sidebarChannels}
         activeChannel={activeChannel}
         channelSort={settings.channelSort}
-        sidebarCollapsed={settings.sidebarCollapsed}
+        sidebarCollapsed={sidebar.sidebarCollapsed}
         narrowViewport={sidebar.narrowViewport}
         overlayOpen={sidebar.sidebarOverlayOpen}
         overlayVisible={sidebar.sidebarOverlayVisible}
@@ -452,13 +452,14 @@ function OnlineLibrary() {
               liveViewers={channelLive.viewers}
               catalogIndexing={Boolean(catalog.catalogProgress?.indexing)}
               queueDockedBottom={queueDock.dockedBottom}
+              sidebarCollapsed={sidebar.sidebarCollapsed}
               directYoutubeSearch={
                 catalog.catalogProgress?.youtubeSearchEffective ?? true
               }
             />
           ) : onRecommendedTab && !debouncedSearch ? (
             <DiscoverHome
-              sidebarCollapsed={settings.sidebarCollapsed}
+              sidebarCollapsed={sidebar.sidebarCollapsed}
               onChannelClick={channelNav.openFeedChannel}
             />
           ) : loading ? (

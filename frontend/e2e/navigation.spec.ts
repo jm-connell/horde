@@ -7,6 +7,7 @@ import {
   openChannel,
   openNav,
   openSearchBox,
+  settled,
   test,
   videoCard,
 } from "./fixtures";
@@ -315,6 +316,29 @@ test("Back finds the place after a stream said where its channel lives", async (
 
   await page.goBack();
   await expect(card).toBeInViewport();
+});
+
+test("a window made narrow and wide again keeps the channel rail open", async ({
+  page,
+}) => {
+  test.skip(!hasChannelRail(page), "the channel rail is desktop only");
+  await page.goto("/");
+  const rail = page.getByPlaceholder("Search channels");
+  await expect(rail).toBeVisible();
+  const wide = page.viewportSize()!;
+  await page.setViewportSize({ width: 1000, height: wide.height });
+  await expect(rail).toBeHidden();
+  await page.getByRole("button", { name: "Expand channels" }).click();
+  await expect(rail).toBeVisible();
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(rail).toBeHidden();
+
+  await page.setViewportSize(wide);
+  await expect(rail).toBeVisible();
+  // Nor was it saved for the next visit.
+  await settled(page);
+  await page.reload();
+  await expect(rail).toBeVisible();
 });
 
 test("a modified click on Home leaves this tab's channel open", async ({

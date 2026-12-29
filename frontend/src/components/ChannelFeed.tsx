@@ -13,7 +13,6 @@ import ChannelDownloadPanel from "./ChannelDownloadPanel";
 import ChannelFeedCard from "./ChannelFeedCard";
 import LoadingIndicator from "./LoadingIndicator";
 import { useChannelDownloadQueue } from "../hooks/useChannelDownloadQueue";
-import { useSettings } from "../hooks/useSettings";
 import { useConfirm } from "../context/ConfirmContext";
 import { queryKeys } from "../queries/keys";
 import {
@@ -172,6 +171,7 @@ export default function ChannelFeed({
   catalogIndexing = false,
   queueDockedBottom = false,
   directYoutubeSearch = false,
+  sidebarCollapsed,
 }: {
   channel: string;
   channelUrl: string | null;
@@ -190,8 +190,8 @@ export default function ChannelFeed({
   catalogIndexing?: boolean;
   queueDockedBottom?: boolean;
   directYoutubeSearch?: boolean;
+  sidebarCollapsed: boolean;
 }) {
-  const [settings] = useSettings();
   const [entries, setEntries] = useState<ChannelFeedEntry[]>([]);
   const [libraryEntries, setLibraryEntries] = useState<ChannelFeedEntry[]>([]);
   const [searchEntries, setSearchEntries] = useState<ChannelFeedEntry[] | null>(
@@ -790,7 +790,7 @@ export default function ChannelFeed({
           <div
             className={
               feedLayout === "grid"
-                ? videoGridClassName(settings.sidebarCollapsed)
+                ? videoGridClassName(sidebarCollapsed)
                 : "mx-auto flex w-full max-w-3xl flex-col gap-2"
             }
           >
