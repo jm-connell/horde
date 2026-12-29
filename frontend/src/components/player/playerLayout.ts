@@ -51,6 +51,20 @@ export function playerLayout({
       : isMobile
         ? "mx-auto block max-h-[70vh] w-full bg-black object-contain"
         : "mx-auto block max-h-[85vh] w-full bg-black object-contain";
+  // Before a stream's first picture (and while it loads again) the element has
+  // no shape of its own and would shrink to a strip; `auto` lets the video's
+  // own shape win as soon as it is known.
+  const videoStyle =
+    isMini || isNativeFullscreen || mode === "windowed"
+      ? undefined
+      : { aspectRatio: `auto ${videoAspect ?? "16 / 9"}` };
   const subtitleClass = `sub-${subtitleSize}`;
-  return { wrapperClass, innerClass, miniStyle, videoClass, subtitleClass };
+  return {
+    wrapperClass,
+    innerClass,
+    miniStyle,
+    videoClass,
+    videoStyle,
+    subtitleClass,
+  };
 }
