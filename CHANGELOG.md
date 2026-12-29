@@ -30,10 +30,6 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
-- **Live channels no longer drop off the list between checks** when
-  `HORDE_LIVE_POLL_SEC` is set to more than 20 minutes.
-- **A channel opened while the server is offline is no longer shown as empty** for
-  the next five minutes. Horde says that it could not load it.
 - **Live checks no longer flood your DNS server.** Every check of a subscribed
   channel, every five minutes, went through up to three redirects (in the EU,
   by way of YouTube's consent page), each with its own request and DNS lookup.
@@ -45,6 +41,13 @@ All notable changes to Horde are documented here. The format follows
   tried again every hour by Ask, for good. While YouTube refuses to answer, Horde
   asks once in a while instead of about every channel and video, and picks up where
   it left off when YouTube answers again.
+- **When YouTube refuses your server, Horde says so.** The message no longer
+  sends you to a PO token provider that works, and a stream or a pasted link
+  that failed has a **Retry** button.
+- **A channel opened while the server is offline is no longer shown as empty** for
+  the next five minutes. Horde says that it could not load it.
+- **Live channels no longer drop off the list between checks** when
+  `HORDE_LIVE_POLL_SEC` is set to more than 20 minutes.
 - **A video keeps playing when you open another page.** Going to Playlists,
   Subscriptions, Download or Import paused it; it now goes on in the mini
   player on every page.
@@ -66,25 +69,22 @@ All notable changes to Horde are documented here. The format follows
 - **A video downloaded as audio only looks like audio.** The player shows its
   thumbnail with an "Audio only" badge instead of a black box, and Horde no
   longer starts on seek previews for it each time you open it.
-- **Fewer pointless requests to YouTube.** A channel Ask can't list is tried again
-  after an hour, then less and less often, instead of every hour for good, and
-  automatic downloads slow down while YouTube refuses to answer.
-- **Selects are as see-through as the controls beside them.** The library's sort
-  select, and every other one, had a more solid fill than the buttons next to it.
-- **The library's sort select fits its text.** It no longer has empty space after
-  "Recently added", and stays the same width whichever sort you pick.
-- **A search survives a reload.** It is in the page's address now (`/?q=…`), as an
-  open channel is, so Back and Forward go in and out of it too.
-- **A custom theme with a light background is readable.** Its text goes dark and
-  its panels and boxes get visible edges, as in the built-in light themes.
 - **Back closes what is open first.** A dialog, question, sheet, side panel or
   the phone's menu closes, topmost first, instead of the page behind it going
   away. The iPhone app's swipe from the left edge does the same.
 - **Back returns to your place on a long channel page**, with the same tab, sort
   and search, instead of the top of its first videos.
-- **Turning a channel's automatic downloads off works right away.** The switch
-  in the channel's settings was forgotten unless **Save automatic downloads**
-  was pressed too.
+- **A search survives a reload.** It is in the page's address now (`/?q=…`), as an
+  open channel is, so Back and Forward go in and out of it too.
+- **A custom theme with a light background is readable.** Its text goes dark and
+  its panels and boxes get visible edges, as in the built-in light themes.
+- **Selects are as see-through as the controls beside them.** The library's sort
+  select, and every other one, had a more solid fill than the buttons next to it.
+- **The library's sort select fits its text.** It no longer has empty space after
+  "Recently added", and stays the same width whichever sort you pick.
+- **Turning a channel's automatic downloads or cleanup off works right away.** The
+  switches in the channel's settings were forgotten unless **Save** was pressed
+  too, so a cleanup you had turned off went on moving videos to the trash.
 - **A failed or cancelled download is no longer called "Working…".** One that
   ended before its title was known shows its link.
 - **Resync metadata says what it did.** Resyncing selected videos always said
@@ -96,9 +96,6 @@ All notable changes to Horde are documented here. The format follows
 - **No AI jobs pile up while AI is not set up.** Following a channel queued
   hundreds that waited for good. They are taken off the queue, and what needs
   embedding is found once you set a provider up.
-- **When YouTube refuses your server, Horde says so.** The message no longer
-  sends you to a PO token provider that works, and a stream or a pasted link
-  that failed has a **Retry** button.
 - **Private videos of a removed account can be deleted from a shared phone.**
   Only their owner could, who can no longer sign in. The Offline page now offers
   it to whoever uses the device, without showing what they were.
