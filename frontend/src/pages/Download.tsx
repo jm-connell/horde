@@ -133,6 +133,8 @@ export default function Download() {
   } | null>(null);
 
   const [title, setTitle] = useState("");
+  /** The title filled in from the link, as opposed to one that was typed. */
+  const readTitleRef = useRef("");
   const [channel, setChannel] = useState("");
   const [channels, setChannels] = useState<ChannelStat[]>([]);
 
@@ -212,6 +214,10 @@ export default function Download() {
   useEffect(() => {
     setPickedMode("import");
     setKeepUp(false);
+    // A title read from the last link does not belong to this one.
+    const lastRead = readTitleRef.current;
+    readTitleRef.current = "";
+    if (lastRead) setTitle((typed) => (typed === lastRead ? "" : typed));
     const urls = parseDownloadUrlList(url);
     if (urls.length > 1) {
       setPreview(null);
@@ -236,7 +242,8 @@ export default function Download() {
           if (stale) return;
           setPreview(p);
           setPreviewError(null);
-          setTitle(p.title ?? "");
+          readTitleRef.current = p.title ?? "";
+          setTitle(readTitleRef.current);
           // Leave channel empty so the picker stays on "Auto-detected".
         })
         .catch((err: unknown) => {
@@ -680,6 +687,13 @@ export default function Download() {
               onChange={(e) => {
                 setPasteHint("");
                 setUrl(e.target.value);
+              }}
+              onPaste={(e) => {
+                // This one-line box would drop the breaks between links.
+                const text = clipboardEventToText(e.clipboardData);
+                if (parseDownloadUrlList(text).length < 2) return;
+                e.preventDefault();
+                applyClipboardText(text);
               }}
               placeholder="YouTube link, playlist, channel, etc. (accepts comma-separated links)"
               className="min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-950 px-4 py-2.5 text-sm text-gray-100 placeholder-muted outline-hidden focus:border-accent"
