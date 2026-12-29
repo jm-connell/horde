@@ -11,11 +11,13 @@ budget only for requests somebody needs, never to get the test green.
 
 from __future__ import annotations
 
+import importlib
+import pkgutil
 import socket
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -69,7 +71,7 @@ BUDGETS = {
 }
 #: The most any of them makes in a day while YouTube refuses to answer: asking on
 #: at the usual pace only makes that last longer.
-WHILE_REFUSED = 100
+WHILE_REFUSED = 150
 #: Workers with nothing to ask YouTube.
 NO_REQUESTS = {
     "codec-probe-backfill",
@@ -93,6 +95,10 @@ class _TimeIsUp(BaseException):
     """Ends a worker's loop. Not an ``Exception``: the loops log those and go on."""
 
 
+class _Spinning(BaseException):
+    pass
+
+
 class Clock:
     """Time that passes only when the test's thread waits, so a day takes seconds.
 
@@ -103,7 +109,8 @@ class Clock:
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.now = time.time() - 30 * DAY
         self._ends = float("inf")
-        owner = threading.current_thread()
+        self._reads = 0
+        owner = self._owner = threading.current_thread()
         real_wait, real_sleep = threading.Event.wait, time.sleep
 
         def wait(event: threading.Event, timeout: float | None = None) -> bool:
@@ -129,13 +136,21 @@ class Clock:
 
         monkeypatch.setattr(threading.Event, "wait", wait)
         monkeypatch.setattr(time, "sleep", sleep)
-        monkeypatch.setattr(time, "time", lambda: self.now)
-        monkeypatch.setattr(time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(time, "time", self._read)
+        monkeypatch.setattr(time, "monotonic", self._read)
         for name, module in list(sys.modules.items()):
             if name.startswith("app.") and vars(module).get("datetime") is datetime:
                 monkeypatch.setattr(module, "datetime", SimulatedDatetime)
 
+    def _read(self) -> float:
+        # A loop that never waits would otherwise go on for good.
+        self._reads += 1
+        if threading.current_thread() is self._owner and self._reads > 200_000:
+            raise _Spinning("the worker goes round and round without a pause")
+        return self.now
+
     def _pass(self, seconds: float) -> None:
+        self._reads = 0
         self.now += max(seconds, 0.001)
         if self.now >= self._ends:
             raise _TimeIsUp
@@ -157,6 +172,7 @@ class FakeYouTube:
         import yt_dlp
 
         self.asked: list[str] = []
+        self.on_ask: Callable[[str], None] = self.asked.append
         #: Address path -> the page's HTML, where it matters.
         self.pages: dict[str, str] = {}
         failure = {
@@ -166,18 +182,18 @@ class FakeYouTube:
         status = {"answering": 200, "gone": 404, "refusing": 429}[mood]
 
         def extract_info(_ydl: Any, url: str, *_a: Any, **_k: Any) -> dict[str, Any]:
-            self.asked.append(url)
+            self.on_ask(url)
             if failure:
                 raise yt_dlp.utils.DownloadError(failure)
             return {"id": "x", "title": "Title", "channel": "Channel", "entries": []}
 
         def urlopen(_ydl: Any, request: Any) -> None:
-            self.asked.append(str(getattr(request, "url", request)))
+            self.on_ask(str(getattr(request, "url", request)))
             raise yt_dlp.networking.exceptions.TransportError("no network in tests")
 
         def handle_request(_t: Any, request: httpx.Request) -> httpx.Response:
             host = request.headers["host"]
-            self.asked.append(f"https://{host}{request.url.path}")
+            self.on_ask(f"https://{host}{request.url.path}")
             www = f"https://www.youtube.com{request.url.path}"
             # As in the EU: any other host redirects to ``www``, which sends a
             # visitor without the consent cookie on a detour.
@@ -211,9 +227,13 @@ class FakeYouTube:
 
 @pytest.fixture
 def clock(monkeypatch) -> Clock:
-    from app import main  # noqa: F401 - loads every module whose clock is replaced
+    from app import main, services  # noqa: F401 - main loads the app
     from app.services import ytdlp_common, ytdlp_extract
 
+    # Some workers' modules are only loaded when they start: with the real clock,
+    # as only the modules that are there now get the simulated one.
+    for module in pkgutil.walk_packages(services.__path__, "app.services."):
+        importlib.import_module(module.name)
     # Module state that holds times or answers from another test.
     ytdlp_common.ensure_plugins_loaded()
     monkeypatch.setattr(ytdlp_common, "_info_cache", {})
@@ -306,9 +326,54 @@ def test_an_idle_day_stays_within_budget(workers, clock, monkeypatch, name, mood
     youtube = FakeYouTube(mood, monkeypatch)
     clock.run(workers[name], DAY)
     budget = BUDGETS[name]
-    if mood == "refusing":
-        budget = min(budget, WHILE_REFUSED)
+    if mood == "refusing" and budget:
+        budget = WHILE_REFUSED
     assert len(youtube.asked) <= budget, youtube.asked[-10:]
+
+
+def _asked_after_an_outage(
+    name: str,
+    hours: float,
+    workers: dict[str, BackgroundWorker],
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> set[str]:
+    """What the worker asks for in the 70 minutes after YouTube answers again."""
+    asked: set[str] = set()
+    with monkeypatch.context() as during:
+        FakeYouTube("refusing", during)
+        back_at = clock.now + hours * HOUR
+        real_pass = clock._pass
+
+        def passes(seconds: float) -> None:
+            real_pass(seconds)
+            if clock.now >= back_at and not asked:
+                asked.add("")
+                youtube = FakeYouTube("answering", during)
+                youtube.on_ask = asked.add
+
+        during.setattr(clock, "_pass", passes)
+        clock.run(workers[name], hours * HOUR + 70 * 60)
+    return asked - {""}
+
+
+@pytest.mark.parametrize(
+    ("name", "hours", "wanted"),
+    [
+        ("metadata-sync", 1, "/watch?v="),
+        ("ask", 8, "/@asked"),
+        ("ask", 16, "/@asked"),
+        ("autodownload-poller", 3, "/@automatic"),
+    ],
+)
+def test_work_goes_on_soon_after_an_outage(
+    workers, clock, monkeypatch, name, hours, wanted
+):
+    """Backing off is for what is gone, not for YouTube refusing for a while."""
+    asked = _asked_after_an_outage(name, hours, workers, clock, monkeypatch)
+    count = len({url for url in asked if wanted in url})
+    # A metadata pass takes 20 videos; the others go in the next one.
+    assert count >= (20 if name == "metadata-sync" else EACH)
 
 
 def test_videos_that_fail_do_not_hold_up_the_rest(workers, clock, monkeypatch):
@@ -337,6 +402,9 @@ def test_live_checks_go_to_the_channels_that_stream(
     youtube = FakeYouTube("answering", monkeypatch)
     youtube.pages["/@subscribed0/live"] = '"/@a/streams" "Streamed 2 days ago"'
     youtube.pages["/@subscribed1/live"] = '"/@b/streams" "Streamed 2 years ago"'
+    youtube.pages["/@subscribed2/live"] = (
+        f'<link rel="canonical" href="{WWW}/channel/UCneverlive">'
+    )
     clock.run(workers["live-poller"], DAY)
 
     asked = [youtube.asked.count(f"{WWW}/@subscribed{n}/live") for n in range(EACH)]

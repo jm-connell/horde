@@ -3,7 +3,8 @@
 Each pass does one unit of work, in this order:
 
 1. list a channel that is new, was last listed a day ago (new uploads join this
-   way), or failed listing (after an hour, doubling up to a day);
+   way), or failed listing (after an hour, doubling up to a day). When YouTube
+   refuses or cannot be reached, only what somebody asks for is listed for an hour;
 2. fetch the next video's captions, newest uploads first and channels in
    turn (each channel's newest, then each one's next), videos that failed
    before after all the others. A rate limit pauses every caption fetch for
@@ -27,10 +28,11 @@ from sqlmodel import Session, col, or_, select
 from ...context import current, get_engine
 from ...models import KbChannel, KbChannelStatus, KbVideo, as_utc, require_id, utcnow
 from .. import activity
+from ..extract_failure import PAUSING_KINDS
 from ..follows import normalize_channel_url
 from ..subtitle_retry import BACKOFF_SECONDS, next_due_video
 from ..workers import BackgroundWorker
-from ..ytdlp_common import classify_ytdlp_error
+from ..ytdlp_common import ERROR_KIND_NETWORK, classify_ytdlp_error
 from . import captions, embed, indexing, listing, sponsorblock, subscriptions
 from . import channels as kb_channels
 
@@ -68,12 +70,18 @@ def _retry_listing_after(channel: KbChannel) -> timedelta:
 
 def _channel_due_for_listing(session: Session) -> KbChannel | None:
     now = datetime.now(UTC)
+    paused = time.monotonic() < current().knowledge.listing_paused_until
     for channel in session.exec(
-        select(KbChannel).order_by(col(KbChannel.created_at))
+        # One that failed goes last, so it never holds up the others.
+        select(KbChannel).order_by(
+            col(KbChannel.status) == KbChannelStatus.error, col(KbChannel.created_at)
+        )
     ).all():
         listed = as_utc(channel.last_listed_at)
         if channel.status == KbChannelStatus.queued:
             return channel
+        if paused:
+            continue
         if channel.status == KbChannelStatus.error:
             if now - as_utc(channel.updated_at) >= _retry_listing_after(channel):
                 return channel
@@ -99,7 +107,7 @@ def list_due_channel() -> bool:
         channel.status = KbChannelStatus.listing
         session.add(channel)
         session.commit()
-    failures = current().knowledge.listing_failures
+    runtime = current().knowledge
     try:
         with activity.track(
             "ask", "Listing a channel for Ask", engine="yt-dlp", detail=name
@@ -108,11 +116,18 @@ def list_due_channel() -> bool:
                 url, include_streams=include_streams, max_videos=max_videos
             )
     except Exception as exc:
-        _, message = classify_ytdlp_error(exc, url=url)
+        kind, message = classify_ytdlp_error(exc, url=url)
+        if kind in PAUSING_KINDS or kind == ERROR_KIND_NETWORK:
+            runtime.listing_paused_until = (
+                time.monotonic() + RETRY_LISTING_AFTER.total_seconds()
+            )
+        else:
+            runtime.listing_failures[channel_id] = (
+                runtime.listing_failures.get(channel_id, 0) + 1
+            )
         if isinstance(exc, listing.ChannelNotFound):
             message = "YouTube has no channel at this address"
         logger.warning("Ask: listing %s failed", url, exc_info=True)
-        failures[channel_id] = failures.get(channel_id, 0) + 1
         with Session(get_engine()) as session:
             channel = session.get(KbChannel, channel_id)
             if channel is not None:
@@ -122,7 +137,7 @@ def list_due_channel() -> bool:
                 session.add(channel)
                 session.commit()
         return True
-    failures.pop(channel_id, None)
+    runtime.listing_failures.pop(channel_id, None)
     with Session(get_engine()) as session:
         channel = session.get(KbChannel, channel_id)
         # Removed, paused or its streams choice changed while listing.
