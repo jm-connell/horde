@@ -253,3 +253,31 @@ def test_list_thumbnail_non_youtube_picks_closest_widescreen():
         ],
     }
     assert list_thumbnail_url(info) == "https://cdn.example/mid.jpg"
+
+
+def test_audio_sizes_are_those_of_the_original_track():
+    def audio(format_id: str, abr: float, size: int, lang: str, note: str = ""):
+        return _fmt(
+            format_id=format_id,
+            ext="m4a",
+            vcodec="none",
+            acodec="mp4a.40.2",
+            abr=abr,
+            tbr=abr,
+            filesize=size,
+            language=lang,
+            format_note=note,
+        )
+
+    info = {
+        "duration": 60,
+        "language": "en",
+        "formats": [
+            audio("139", 48.8, 366_000, "en"),
+            audio("139-1", 60.0, 450_000, "pt", "dubbed"),
+            audio("140", 129.5, 971_000, "en"),
+            audio("140-1", 192.0, 1_440_000, "pt", "dubbed"),
+        ],
+    }
+    sizes = _estimate_preset_sizes(info, ["audio", "audio-64"])
+    assert sizes == {"audio": 971_000, "audio-64": 366_000}
