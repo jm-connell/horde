@@ -7,7 +7,21 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Horde asks YouTube who is live only while somebody wants to know.** Before, it
+  asked about every subscribed channel every five minutes, day and night. Now it
+  does while Horde is open somewhere, or when you turned on the **Subscribed
+  channel went live** notification. Channels that streamed in the last month are
+  checked every five minutes, the others every six hours. With 1,000
+  subscriptions that is about 2,300 requests on a usual day instead of 37,000.
+  Opening Horde after a while, the live list takes a few seconds to fill. See
+  [ADR 0064](docs/adr/0064-live-checks-only-while-somebody-looks.md).
+
 ### Fixed
+
+- **Live channels no longer drop off the list between checks** when
+  `HORDE_LIVE_POLL_SEC` is set to more than 20 minutes.
 
 - **Live checks no longer flood your DNS server.** Every check of a subscribed
   channel, every five minutes, went through up to three redirects (in the EU,

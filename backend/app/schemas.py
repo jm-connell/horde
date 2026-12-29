@@ -1468,6 +1468,8 @@ class LiveListResponse(BaseModel):
     next_cursor: str | None = None
     #: False when the server's live checks are turned off (``HORDE_LIVE_POLL_SEC=0``).
     enabled: bool = True
+    #: Channels that may be live are still being looked at: ask again in a moment.
+    checking: bool = False
 
 
 class LiveViewersRead(BaseModel):

@@ -2711,7 +2711,8 @@ export interface paths {
         };
         /**
          * Live Now
-         * @description Followed channels that are live right now (from the background checks).
+         * @description Followed channels that are live right now (from the background checks, which
+         *     run while somebody asks for this).
          */
         get: operations["live_now_api_live_get"];
         put?: never;
@@ -8787,6 +8788,11 @@ export interface components {
          * @description Followed channels that are live now (one page; ``next_cursor`` is null).
          */
         LiveListResponse: {
+            /**
+             * Checking
+             * @default false
+             */
+            checking: boolean;
             /**
              * Enabled
              * @default true

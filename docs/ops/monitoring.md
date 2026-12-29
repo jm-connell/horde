@@ -82,7 +82,7 @@ Treat the token like a read-only password for your stats. Anyone who has it can 
 | `downloads.paused` | The queue is paused. |
 | `downloads.held_code` | Why queued downloads wait for disk space (`library_full`, `would_exceed`, `low_disk` or `disk_full`), `null` when they do not. |
 | `live.followed_channels` | Channels anyone follows, each counted once. |
-| `live.live_now` | Followed channels live at their last check. |
+| `live.live_now` | Followed channels live at their last check. Horde only checks while somebody has it open or wants "Subscribed channel went live" [notifications](notifications.md), so without either this drops to 0 after 20 minutes. |
 | `live.recording_now` | Live broadcasts Horde is relaying right now (someone is watching them through Horde, which buffers them for rewind). Horde does not record whole broadcasts. |
 | `watch.watch_seconds_7d`, `watch.videos_finished_7d` | Time watched and videos played to the end in the last 7 days, every account together. |
 | `ai.jobs_queued`, `ai.jobs_running` | The AI queue. |

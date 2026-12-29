@@ -9679,6 +9679,11 @@
       "LiveListResponse": {
         "description": "Followed channels that are live now (one page; ``next_cursor`` is null).",
         "properties": {
+          "checking": {
+            "default": false,
+            "title": "Checking",
+            "type": "boolean"
+          },
           "enabled": {
             "default": true,
             "title": "Enabled",
@@ -26800,7 +26805,7 @@
     },
     "/api/live": {
       "get": {
-        "description": "Followed channels that are live right now (from the background checks).",
+        "description": "Followed channels that are live right now (from the background checks, which\nrun while somebody asks for this).",
         "operationId": "live_now_api_live_get",
         "responses": {
           "200": {

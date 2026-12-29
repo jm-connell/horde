@@ -34,6 +34,7 @@ from app.models import (
 )
 from app.services.workers import BackgroundWorker
 
+WWW = "https://www.youtube.com"
 HOUR = 3600.0
 DAY = 24 * HOUR
 
@@ -52,8 +53,8 @@ BUDGETS = {
     "horde-channel-catalog": EACH * 3,
     # New uploads of each channel, every 15 minutes.
     "autodownload-poller": EACH * 96,
-    # Each subscribed channel, every ``HORDE_LIVE_POLL_SEC`` (5 minutes).
-    "live-poller": EACH * 288,
+    # Nobody is looking at what is live, and nobody asked to be told.
+    "live-poller": 0,
     # A failing video waits up to an hour, and the others wait with it.
     "subtitle-retry": 2 * VIDEOS,
     # Ask lists its own channels and the subscribed ones once a day; one that
@@ -156,6 +157,8 @@ class FakeYouTube:
         import yt_dlp
 
         self.asked: list[str] = []
+        #: Address path -> the page's HTML, where it matters.
+        self.pages: dict[str, str] = {}
         failure = {
             "gone": "ERROR: [youtube] x: Video unavailable",
             "refusing": "ERROR: [youtube] x: HTTP Error 429: Too Many Requests",
@@ -185,7 +188,8 @@ class FakeYouTube:
             if "cookie" not in request.headers and not request.url.query:
                 consent = f"https://consent.youtube.com{request.url.path}"
                 return httpx.Response(302, headers={"Location": consent})
-            return httpx.Response(status, text="<html></html>")
+            page = self.pages.get(request.url.path, "<html></html>")
+            return httpx.Response(status, text=page)
 
         monkeypatch.setattr(yt_dlp.YoutubeDL, "extract_info", extract_info)
         monkeypatch.setattr(yt_dlp.YoutubeDL, "urlopen", urlopen)
@@ -313,3 +317,29 @@ def test_videos_that_fail_do_not_hold_up_the_rest(workers, clock, monkeypatch):
     clock.run(workers["metadata-sync"], 3 * HOUR)
     videos = [url for url in youtube.asked if "/watch?v=" in url]
     assert len(videos) == len(set(videos)) == VIDEOS
+
+
+@pytest.mark.parametrize("because", ["somebody looks", "a notification"])
+def test_live_checks_go_to_the_channels_that_stream(
+    workers, clock, monkeypatch, init_db, admin_user, because
+):
+    """A whole day with Horde open, or with "went live" notifications on: only the
+    channel that streamed this month is asked about every five minutes."""
+    from app.services import notifications
+
+    if because == "a notification":
+        monkeypatch.setattr(
+            notifications.targets, "subscribers", lambda _event, _payload: ["phone"]
+        )
+    else:
+        directory = init_db["ctx"].live.directory
+        monkeypatch.setattr(directory, "looking", lambda: [admin_user.id])
+    youtube = FakeYouTube("answering", monkeypatch)
+    youtube.pages["/@subscribed0/live"] = '"/@a/streams" "Streamed 2 days ago"'
+    youtube.pages["/@subscribed1/live"] = '"/@b/streams" "Streamed 2 years ago"'
+    clock.run(workers["live-poller"], DAY)
+
+    asked = [youtube.asked.count(f"{WWW}/@subscribed{n}/live") for n in range(EACH)]
+    assert sum(asked) == len(youtube.asked)
+    assert 200 <= asked[0] <= 288
+    assert all(3 <= count <= 5 for count in asked[1:])

@@ -99,9 +99,18 @@ def live_now(
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
-    """Followed channels that are live right now (from the background checks)."""
+    """Followed channels that are live right now (from the background checks, which
+    run while somebody asks for this)."""
     followed = follows.live_urls(session, user.id)
-    directory = get_ctx(request).live.directory
+    live = get_ctx(request).live
+    live.look(user.id)
+    directory = live.directory
+    checking = (
+        LIVE_POLL_SEC > 0
+        and time.time() >= directory.paused_until
+        and not e2e_mode.enabled()
+        and directory.catching_up(followed, LIVE_POLL_SEC)
+    )
     items: list[LiveChannelRead] = []
     seen: set[str] = set()
     for state in directory.live(followed):
@@ -114,7 +123,7 @@ def live_now(
             continue
         seen.add(item.video_id)
         items.append(item)
-    return LiveListResponse(items=items, enabled=LIVE_POLL_SEC > 0)
+    return LiveListResponse(items=items, enabled=LIVE_POLL_SEC > 0, checking=checking)
 
 
 def _live_read(state: ChannelLiveState) -> LiveChannelRead | None:
@@ -171,7 +180,7 @@ async def channel_live(
         name = state.channel_name if state else None
         try:
             async with request.app.state.ytdlp_slots.slot():
-                broadcast = await run_in_threadpool(check_channel, channel_url)
+                found = await run_in_threadpool(check_channel, channel_url)
         except UrlFetchError as exc:
             directory.record_failure(channel_url, name)
             if "429" in str(exc):
@@ -190,7 +199,7 @@ async def channel_live(
             directory.record_failure(channel_url, name)
             logger.warning("live check failed for %s", channel_url, exc_info=True)
         else:
-            directory.record(channel_url, name, broadcast)
+            directory.record(channel_url, name, found.broadcast, found.last_live_at)
         state = directory.get(channel_url)
     if state is None or time.time() - state.confirmed_at > STALE_LIVE_SEC:
         # Never confirmed, or failed checks kept an old answer too long.

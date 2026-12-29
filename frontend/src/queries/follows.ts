@@ -124,7 +124,8 @@ export function useChannelFollow(
 
 /**
  * Followed channels that are live. Polls every minute while the tab is
- * visible; with `enabled: false` nothing is fetched at all.
+ * visible, and more often while the server is catching up: it checks channels
+ * only while somebody asks here. With `enabled: false` nothing is fetched at all.
  */
 export function useLiveNow({ enabled }: { enabled: boolean }) {
   const query = useQuery({
@@ -132,7 +133,7 @@ export function useLiveNow({ enabled }: { enabled: boolean }) {
     queryFn: ({ signal }) => api.getLiveNow({ signal }),
     enabled,
     staleTime: 30_000,
-    refetchInterval: 60_000,
+    refetchInterval: (q) => (q.state.data?.checking ? 5_000 : 60_000),
     refetchIntervalInBackground: false,
   });
   return { ...query, live: query.data?.items ?? NO_LIVE };

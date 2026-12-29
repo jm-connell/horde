@@ -43,6 +43,18 @@ PAGE_HEADERS = {
 _CANONICAL_RE = re.compile(
     r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})"'
 )
+#: The Live tab's label of a past stream: "Streamed 3 weeks ago".
+_STREAMED_RE = re.compile(r"Streamed (\d+) (\w+?)s? ago")
+_DAY_SEC = 86_400.0
+_UNIT_SEC = {
+    "second": 1.0,
+    "minute": 60.0,
+    "hour": 3600.0,
+    "day": _DAY_SEC,
+    "week": 7 * _DAY_SEC,
+    "month": 30 * _DAY_SEC,
+    "year": 365 * _DAY_SEC,
+}
 _OG_TITLE_RE = re.compile(r'<meta property="og:title" content="([^"]*)"')
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
@@ -224,6 +236,25 @@ def parse_live_page(html: str) -> LiveBroadcast | None:
         viewers=_viewers(initial),
         started_at=_started_at(player),
     )
+
+
+def last_live_at(html: str, now: float) -> float | None:
+    """When the channel was last live, from its ``/live`` page: 0 when it never was,
+    None when the page does not say.
+
+    A channel that is not live answers with its Live tab, newest stream first (or
+    its home page, when it has no such tab).
+    """
+    if _CANONICAL_RE.search(html):
+        return now  # a broadcast: live, about to start, or just over
+    ages = [
+        int(count) * _UNIT_SEC[unit]
+        for count, unit in _STREAMED_RE.findall(html)
+        if unit in _UNIT_SEC
+    ]
+    if ages:
+        return now - min(ages)
+    return None if '/streams"' in html else 0.0
 
 
 def parse_channel_name(html: str) -> str | None:

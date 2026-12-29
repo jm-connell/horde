@@ -29,7 +29,12 @@ from ..services.channel_catalog.runtime import is_youtube_channel_url
 from ..services.knowledge import channels as kb_channels
 from ..services.knowledge import search as kb_search
 from ..services.limits import ytdlp_slot
-from ..services.live.page import fetch_live_page, parse_channel_name, parse_live_page
+from ..services.live.page import (
+    fetch_live_page,
+    last_live_at,
+    parse_channel_name,
+    parse_live_page,
+)
 from ..services.url_safety import UnsafeUrlError, UrlFetchError, validate_public_url
 
 router = APIRouter(prefix="/api/follows", tags=["follows"])
@@ -161,7 +166,7 @@ def follow_channel(
             broadcast = None
         name = name or (broadcast.channel_name if broadcast else None)
         name = name or parse_channel_name(html)
-        directory.record(url, name, broadcast)
+        directory.record(url, name, broadcast, last_live_at(html, time.time()))
     try:
         item = follows.follow(session, user.id, url, name)
     except ValueError as exc:
