@@ -15,6 +15,7 @@ const THEME_CSS_VARS = [
   "--accent",
   "--accent-soft",
   "--accent-deep",
+  "--text-strong",
   "--text-muted",
   "--accent-text",
   "--on-accent",
@@ -58,6 +59,7 @@ function clearCustomThemeVars(): void {
   for (const prop of THEME_CSS_VARS) {
     root.style.removeProperty(prop);
   }
+  delete root.dataset.customLight;
 }
 
 function applyCustomColors(colors: CustomColors): void {
@@ -67,16 +69,37 @@ function applyCustomColors(colors: CustomColors): void {
   const white: Rgb = [255, 255, 255];
   const black: Rgb = [0, 0, 0];
 
-  const surfaces = [
-    bg,
-    mixRgb(bg, white, 0.08),
-    mixRgb(bg, white, 0.14),
-    mixRgb(bg, white, 0.22),
-  ];
+  // Dark text reads better on this background: a light theme.
+  const light = contrastRatio(black, bg) > contrastRatio(white, bg);
+  // ink-900 to ink-600: panels, raised controls, borders. On a dark page each
+  // step is lighter. On a light one that would leave no edges to see, so, as
+  // in the built-in light themes, panels are lighter and the rest darker
+  // (unless the page is so grey that text would hardly read on darker steps).
+  const steps =
+    light && contrastRatio(black, mixRgb(bg, black, 0.12)) >= 7
+      ? [
+          mixRgb(bg, white, 0.4),
+          mixRgb(bg, black, 0.05),
+          mixRgb(bg, black, 0.12),
+          mixRgb(bg, black, 0.35),
+        ]
+      : [0.08, 0.14, 0.22, 0.35].map((t) => mixRgb(bg, white, t));
+  const surfaces = [bg, ...steps.slice(0, 3)];
+  if (light) {
+    // index.css turns the grey text dark under this attribute.
+    root.dataset.customLight = "";
+    root.style.setProperty(
+      "--text-strong",
+      rgbString(mutedTextFor(surfaces, [15, 23, 42]))
+    );
+  } else {
+    delete root.dataset.customLight;
+    root.style.removeProperty("--text-strong");
+  }
   // Secondary text that stays AA-legible on whatever background was picked.
   root.style.setProperty(
     "--text-muted",
-    rgbString(mutedTextFor(surfaces, mixRgb(bg, white, 0.22)))
+    rgbString(mutedTextFor(surfaces, surfaces[3]))
   );
   // Accent as text colour, adjusted to stay readable on the chosen surfaces.
   root.style.setProperty(
@@ -85,8 +108,11 @@ function applyCustomColors(colors: CustomColors): void {
       mutedTextFor(
         [
           ...surfaces,
-          mixRgb(surfaces[1], accent, 0.15),
-          mixRgb(surfaces[3], accent, 0.15),
+          // On its own tint too (selected rows). A light page's tint is
+          // darker than its panels'.
+          ...(light ? surfaces : [surfaces[1], surfaces[3]]).map((s) =>
+            mixRgb(s, accent, 0.15)
+          ),
         ],
         accent
       )
@@ -95,7 +121,6 @@ function applyCustomColors(colors: CustomColors): void {
   // Status colours (red, amber, emerald 400), lightened on dark backgrounds
   // and darkened on light ones until they read on the surfaces text sits on
   // (page, panel, raised) and on their own tinted panels.
-  const lighten = contrastRatio(white, bg) >= contrastRatio(black, bg);
   const statusBases: [string, Rgb][] = [
     ["--danger", [248, 113, 113]],
     ["--warning", [251, 191, 36]],
@@ -104,14 +129,14 @@ function applyCustomColors(colors: CustomColors): void {
   for (const [prop, base] of statusBases) {
     root.style.setProperty(
       prop,
-      rgbString(statusTextFor(surfaces.slice(0, 3), base, lighten))
+      rgbString(statusTextFor(surfaces.slice(0, 3), base, !light))
     );
   }
   root.style.setProperty("--ink-950", rgbString(bg));
-  root.style.setProperty("--ink-900", rgbString(mixRgb(bg, white, 0.08)));
-  root.style.setProperty("--ink-800", rgbString(mixRgb(bg, white, 0.14)));
-  root.style.setProperty("--ink-700", rgbString(mixRgb(bg, white, 0.22)));
-  root.style.setProperty("--ink-600", rgbString(mixRgb(bg, white, 0.35)));
+  root.style.setProperty("--ink-900", rgbString(steps[0]));
+  root.style.setProperty("--ink-800", rgbString(steps[1]));
+  root.style.setProperty("--ink-700", rgbString(steps[2]));
+  root.style.setProperty("--ink-600", rgbString(steps[3]));
   root.style.setProperty("--accent", rgbString(accent));
   root.style.setProperty(
     "--accent-soft",

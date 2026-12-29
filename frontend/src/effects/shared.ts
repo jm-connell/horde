@@ -68,8 +68,12 @@ export function parseHexColor(hex: string): Rgb | null {
 const LIGHT_THEMES = new Set(["light", "earthy", "frozen", "mocha"]);
 
 export function isLightTheme(): boolean {
-  const theme = document.documentElement.getAttribute("data-theme");
-  return theme !== null && LIGHT_THEMES.has(theme);
+  const root = document.documentElement;
+  const theme = root.getAttribute("data-theme");
+  return (
+    (theme !== null && LIGHT_THEMES.has(theme)) ||
+    root.dataset.customLight !== undefined
+  );
 }
 
 export function rgba(rgb: Rgb, a: number): string {

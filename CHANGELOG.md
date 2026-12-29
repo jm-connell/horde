@@ -70,6 +70,8 @@ All notable changes to Horde are documented here. The format follows
   "Recently added", and stays the same width whichever sort you pick.
 - **A search survives a reload.** It is in the page's address now (`/?q=…`), as an
   open channel is, so Back and Forward go in and out of it too.
+- **A custom theme with a light background is readable.** Its text goes dark and
+  its panels and boxes get visible edges, as in the built-in light themes.
 
 ## [1.6.0] - 2026-12-29
 

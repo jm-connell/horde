@@ -448,6 +448,11 @@ select.ui-select-chevron {
   --success: 6 95 70;
 }
 
+/* ─── Custom, on a light background (applyToDom.ts sets the colors) ─── */
+[data-custom-light] {
+  color-scheme: light;
+}
+
 html,
 body,
 #root {
@@ -498,6 +503,10 @@ body {
 
 [data-theme="mocha"] body {
   color: #374151;
+}
+
+[data-custom-light] body {
+  color: rgb(var(--text-strong));
 }
 
 /* These rules override utility classes, so they sit in the utilities layer:
@@ -573,6 +582,23 @@ body {
   [data-theme="mocha"] .hover\:text-gray-100:hover,
   [data-theme="mocha"] .hover\:text-gray-200:hover {
     color: #374151;
+  }
+
+  /* A custom theme's light background can be any color, so its dark text is
+     worked out to read on it. */
+  [data-custom-light] .text-gray-100,
+  [data-custom-light] .text-gray-200,
+  [data-custom-light] .text-gray-300,
+  [data-custom-light] .hover\:text-gray-100:hover,
+  [data-custom-light] .hover\:text-gray-200:hover,
+  [data-custom-light] .hover\:text-gray-300:hover {
+    color: rgb(var(--text-strong));
+  }
+
+  [data-custom-light] .text-gray-400,
+  [data-custom-light] .hover\:text-gray-400:hover,
+  [data-custom-light] ::placeholder {
+    color: rgb(var(--text-muted));
   }
 
   /* Accent used as TEXT colour: the raw accent can fail AA on some surfaces

@@ -149,7 +149,10 @@ reads them through `@theme inline` (`bg-ink-900`, `text-accent`, `text-muted`).
 - **Usher** (#2a313f, `ink-600`): hovered borders, strongest neutral.
 - **Text**: `gray-100` (#f3f4f6) for headings and titles, `gray-200` (#e5e7eb)
   for body, `gray-300` for secondary, `text-muted` (#878a91, theme-tuned) for
-  metadata.
+  metadata. The grays go dark on light pages: `index.css` remaps the
+  `text-gray-*` classes for the built-in light themes, and for a custom theme
+  with a light background (`data-custom-light` on the root) to colors worked
+  out to read on it (`applyToDom.ts`).
 - **Status**: three roles, tuned per theme like `text-muted` so they read
   at 4.5:1 as text on every surface (light themes use deep red, brown and
   green): `danger` (#f87171) for failures and destructive actions, `warning`

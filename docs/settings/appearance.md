@@ -36,7 +36,7 @@ When theme is `custom`, `customColors` supplies:
 | Field | Default | Notes |
 |-------|---------|--------|
 | `accent` | `#22d3ee` | Accent / interactive chrome |
-| `background` | `#08090c` | Page background |
+| `background` | `#08090c` | Page background. On a light one the text goes dark and the borders darker than the page, as in the built-in light themes |
 
 ### Saved custom theme presets
 
