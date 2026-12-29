@@ -83,6 +83,8 @@ All notable changes to Horde are documented here. The format follows
 - **Turning a channel's automatic downloads off works right away.** The switch
   in the channel's settings was forgotten unless **Save automatic downloads**
   was pressed too.
+- **A failed or cancelled download is no longer called "Working…".** One that
+  ended before its title was known shows its link.
 
 ## [1.6.0] - 2026-12-29
 

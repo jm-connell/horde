@@ -451,3 +451,47 @@ test("two links pasted on two lines are both kept", async ({ page }) => {
     "https://youtu.be/aaaaaaaaaaa, https://youtu.be/bbbbbbbbbbb"
   );
 });
+
+test("a download that ended before its title was known shows its link", async ({
+  page,
+}) => {
+  await page.route(/\/api\/downloads$/, async (route) => {
+    const response = await route.fetch();
+    const [seed] = (await response.json()) as Record<string, unknown>[];
+    const untitled = { ...seed, title: null, title_override: null };
+    await route.fulfill({
+      response,
+      json: [
+        {
+          ...untitled,
+          id: 9101,
+          status: "error",
+          url: "https://www.youtube.com/watch?v=e2efailed01",
+        },
+        {
+          ...untitled,
+          id: 9102,
+          status: "cancelled",
+          url: "https://vimeo.com/76979871",
+        },
+        { ...untitled, id: 9103, status: "cancelled", url: "" },
+        {
+          ...untitled,
+          id: 9104,
+          status: "queued",
+          url: "https://example.invalid/waiting",
+        },
+      ],
+    });
+  });
+  await page.goto("/download");
+  await expect(
+    page.getByText("youtube.com/watch?v=e2efailed01", { exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText("vimeo.com/76979871", { exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("Untitled video", { exact: true })).toBeVisible();
+  // Only what still waits or runs is being worked on.
+  await expect(page.getByText("Working…")).toHaveCount(1);
+});

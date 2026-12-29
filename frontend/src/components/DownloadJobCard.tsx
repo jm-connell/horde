@@ -54,6 +54,7 @@ import {
   heldReasonFor,
   isLibraryVideoGone,
   showsWorkingSheen,
+  untitledDownloadName,
 } from "./downloadJobCardState";
 
 import { getItem, setItem } from "../storage";
@@ -542,9 +543,13 @@ function DownloadJobCard({
                   // Pointer shortcut; keyboard users use the "Edit title" button.
                   role="presentation"
                   onClick={startTitleEdit}
-                  title={title || undefined}
+                  title={title || job.url || undefined}
                 >
-                  {title || "Working…"}
+                  {title ||
+                    untitledDownloadName(
+                      completed || failed || cancelled,
+                      job.url
+                    )}
                 </span>
                 {canEditTitle && (
                   <button

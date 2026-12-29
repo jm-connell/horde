@@ -1,3 +1,12 @@
+/**
+ * What a card calls a download whose title is not known: work in progress
+ * while it waits or runs, then its link (without the parts every link has).
+ */
+export function untitledDownloadName(ended: boolean, url: string): string {
+  if (!ended) return "Working…";
+  return url.replace(/^https?:\/\/(www\.)?/i, "") || "Untitled video";
+}
+
 /** Recent-download card: the library video was deleted or replaced. */
 export function isLibraryVideoGone(
   isDeviceJob: boolean,
