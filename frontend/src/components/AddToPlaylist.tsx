@@ -64,14 +64,18 @@ export default function AddToPlaylist({
     }
   };
 
+  const creating = useRef(false);
   const createAndAdd = async () => {
-    if (!newName.trim()) return;
+    if (!newName.trim() || creating.current) return;
+    creating.current = true;
     try {
       const pl = await api.createPlaylist(newName.trim());
       setNewName("");
       await add(pl.id, pl.name);
     } catch {
       setStatus("Failed to create");
+    } finally {
+      creating.current = false;
     }
   };
 

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "../../api";
 import { describeError } from "../../apiErrors";
@@ -75,6 +75,8 @@ export default function NewPlaylist({
         `Could not ${subscribes ? "subscribe to" : "create"} playlist: ${describeError(err)}`
       ),
   });
+  // Two clicks in a row both come before the pending state is drawn.
+  const submitting = useRef(false);
   const ready =
     text.trim() !== "" && !elsewhere && (!subscribes || canDownload);
 
@@ -82,7 +84,13 @@ export default function NewPlaylist({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready && !create.isPending) create.mutate();
+        if (!ready || submitting.current) return;
+        submitting.current = true;
+        create.mutate(undefined, {
+          onSettled: () => {
+            submitting.current = false;
+          },
+        });
       }}
       className="ui-panel relative z-10 mb-6 flex flex-wrap items-start gap-x-8 gap-y-4 rounded-xl bg-ink-900 p-5 ring-1 ring-ink-700"
     >
