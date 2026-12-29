@@ -3,6 +3,7 @@ import { getItem, getJson, removeItem, setItem, setJson } from "../storage";
 const FEED_LAYOUT_KEY = "horde.channelFeed.layout";
 const HOME_TAB_KEY = "horde.home.tab";
 const CHANNEL_URLS_KEY = "horde.channelUrls";
+const MAX_CHANNEL_URLS = 500;
 
 export type HomeTab = "library" | "recommended";
 
@@ -40,7 +41,11 @@ export function loadChannelUrlMap(): Record<string, string> {
 }
 
 export function saveChannelUrl(name: string, url: string) {
-  setJson(CHANNEL_URLS_KEY, { ...loadChannelUrlMap(), [name]: url });
+  const { [name]: known, ...others } = loadChannelUrlMap();
+  if (known === url) return;
+  // The newest last: every streamed video's channel is kept, up to a limit.
+  const kept = Object.entries(others).slice(-(MAX_CHANNEL_URLS - 1));
+  setJson(CHANNEL_URLS_KEY, { ...Object.fromEntries(kept), [name]: url });
 }
 
 export { FEED_LAYOUT_KEY, HOME_TAB_KEY, CHANNEL_URLS_KEY };

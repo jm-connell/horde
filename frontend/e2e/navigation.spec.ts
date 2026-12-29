@@ -122,16 +122,52 @@ test("Home leaves a channel opened from the rail", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: /^Kiln/, level: 1 })
   ).toBeVisible();
-  // The rail opens a channel in page state, so the address still says home.
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/\?channel=Kiln$/);
 
   await openNav(page, "Home");
+  await expect(page).toHaveURL(/\/$/);
   await expect(
     page.getByRole("heading", { name: "Home", level: 1 })
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /^Kiln/, level: 1 })
   ).toHaveCount(0);
+});
+
+// Part of issue 280: the rail opened a channel in page state only, so a reload
+// or Back landed on the home page.
+test("a channel opened from the rail survives a reload and Back", async ({
+  page,
+}) => {
+  test.skip(!hasChannelRail(page), "the channel rail is desktop only");
+  const title = (name: string) =>
+    page.getByRole("heading", { name: new RegExp(`^${name}`), level: 1 });
+  await page.goto("/");
+  await openChannel(page, "Kiln");
+  await expect(title("Kiln")).toBeVisible();
+  await page.reload();
+  await expect(title("Kiln")).toBeVisible();
+
+  // Back from another page, then from another channel.
+  await openNav(page, "History");
+  await expect(title("History")).toBeVisible();
+  await page.goBack();
+  await expect(title("Kiln")).toBeVisible();
+  await openChannel(page, "Northwind");
+  await expect(title("Northwind")).toBeVisible();
+  await page.goBack();
+  await expect(title("Kiln")).toBeVisible();
+
+  // Both ways out leave no channel in the address.
+  await page.getByRole("button", { name: "All channels" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(title("Home")).toBeVisible();
+  await openChannel(page, "Kiln");
+  await expect(title("Kiln")).toBeVisible();
+  await (await openSearchBox(page)).fill("Aurora");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(videoCard(page, "Aurora Drift").first()).toBeVisible();
+  await expect(title("Kiln")).toHaveCount(0);
 });
 
 test("a modified click on Home leaves this tab's channel open", async ({

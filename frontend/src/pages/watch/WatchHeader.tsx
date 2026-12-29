@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   formatDate,
@@ -12,6 +12,8 @@ import {
 import { extractYouTubeId } from "../../hooks/useSponsorBlock";
 import { useLiveViewers } from "../../queries/follows";
 import RollingNumber from "../../components/RollingNumber";
+import { isYoutubeChannelUrl } from "../../utils/followUrl";
+import { saveChannelUrl } from "../libraryStorage";
 import type { WatchSource } from "./useWatchVideo";
 import { ExternalIcon } from "../../components/icons";
 
@@ -45,6 +47,17 @@ export default function WatchHeader({
   const channelName = isLibrary
     ? source.video.channel
     : source.meta.channel || channelParam;
+  // The library cannot say where a streamed video's channel lives, so its page
+  // finds the address here (#280).
+  const streamChannelUrl = isLibrary ? null : source.meta.channel_url;
+  useEffect(() => {
+    if (
+      channelName &&
+      streamChannelUrl &&
+      isYoutubeChannelUrl(streamChannelUrl)
+    )
+      saveChannelUrl(channelName, streamChannelUrl);
+  }, [channelName, streamChannelUrl]);
   // When it was posted, as relative time with the date as its tooltip. A live
   // broadcast has none to show: it is live now.
   const publishedAt = isLibrary

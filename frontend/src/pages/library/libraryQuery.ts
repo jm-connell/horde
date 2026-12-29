@@ -12,7 +12,7 @@ export interface LibraryParams {
 }
 
 export function readLibraryParams(params: URLSearchParams): LibraryParams {
-  const channel = params.get("channel");
+  const channel = params.get("channel") || null;
   return {
     channel,
     tag: params.get("tag"),
@@ -24,6 +24,20 @@ export function readLibraryParams(params: URLSearchParams): LibraryParams {
 export function withoutTabParam(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(params);
   next.delete("tab");
+  return next;
+}
+
+/** The address with `channel` open (null: none), or null when it already says so. */
+export function withChannel(
+  params: URLSearchParams,
+  channel: string | null
+): URLSearchParams | null {
+  if (readLibraryParams(params).channel === channel) return null;
+  const next = withoutTabParam(params);
+  // Opening another channel starts without the tag the old address named.
+  next.delete("tag");
+  if (channel) next.set("channel", channel);
+  else next.delete("channel");
   return next;
 }
 

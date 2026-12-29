@@ -371,6 +371,31 @@ test("the channel link on a stream reached from a search opens the channel", asy
   }
 });
 
+test("a channel first met on a stream opens with its videos and Subscribe", async ({
+  page,
+}) => {
+  await mockStream(page);
+  const channelUrl = "https://www.youtube.com/@testchannel";
+  await page.route(/\/api\/preview\/meta\?/, (route) =>
+    route.fulfill({ json: { ...META, channel_url: channelUrl } })
+  );
+  await page.route(/\/api\/channels\/feed\?/, (route) =>
+    route.fulfill({ status: 404, json: { detail: "no feed", code: "x" } })
+  );
+  await page.goto(WATCH);
+  const asked = page.waitForRequest(
+    (r) =>
+      r.url().includes("/api/channels/feed?") &&
+      new URL(r.url()).searchParams.get("url") === channelUrl
+  );
+  await page.getByRole("link", { name: "Test Channel" }).click();
+  await asked;
+  await expect(
+    page.getByRole("button", { name: "Subscribe", exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("Channel feed unavailable")).toHaveCount(0);
+});
+
 test("when a stream ends, the next part of its series comes up next", async ({
   page,
 }) => {

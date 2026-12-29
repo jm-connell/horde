@@ -5,6 +5,7 @@ import {
   readLibraryParams,
   sortAfterChange,
   sortAfterToggle,
+  withChannel,
   withoutTabParam,
 } from "./libraryQuery";
 
@@ -127,5 +128,24 @@ describe("buildVideoFilters", () => {
       seed: 3,
     });
     expect(buildVideoFilters({ ...base, sort: "title" }).seed).toBeUndefined();
+  });
+});
+
+describe("withChannel", () => {
+  const at = (search: string, channel: string | null) =>
+    withChannel(new URLSearchParams(search), channel)?.toString();
+
+  it("opens, changes and closes the channel in the address", () => {
+    expect(at("", "Kiln")).toBe("channel=Kiln");
+    expect(at("channel=Kiln", "Northwind & Co")).toBe(
+      "channel=Northwind+%26+Co"
+    );
+    expect(at("channel=Kiln", null)).toBe("");
+    expect(at("tag=craft&missing=1", "Kiln")).toBe("missing=1&channel=Kiln");
+  });
+
+  it("is no navigation when the address already says so", () => {
+    expect(at("channel=Kiln", "Kiln")).toBeUndefined();
+    expect(at("tag=craft", null)).toBeUndefined();
   });
 });

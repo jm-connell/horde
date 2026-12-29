@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigationType, useSearchParams } from "react-router-dom";
 import { useSearch } from "../../context/SearchContext";
 import {
   loadSavedLibrarySort,
@@ -14,13 +14,14 @@ import {
   readLibraryParams,
   sortAfterChange,
   sortAfterToggle,
+  withChannel,
   withoutTabParam,
 } from "./libraryQuery";
 
 /**
  * The state that decides which videos the library lists: the channel and tag
- * (from the address, and set by clicks), the Not on disk filter (address only),
- * the sort and the typed search.
+ * (from the address; a tag is also set by clicks), the Not on disk filter
+ * (address only), the sort and the typed search.
  */
 export function useLibraryQuery(
   settings: Settings,
@@ -28,8 +29,15 @@ export function useLibraryQuery(
 ) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { search } = useSearch();
-  const [activeChannel, setActiveChannel] = useState<string | null>(
-    searchParams.get("channel")
+  const navigationType = useNavigationType();
+  // The open channel is the address's, so a reload and Back keep it.
+  const activeChannel = readLibraryParams(searchParams).channel;
+  const setActiveChannel = useCallback(
+    (channel: string | null, { replace = false } = {}) => {
+      const next = withChannel(searchParams, channel);
+      if (next) setSearchParams(next, { replace });
+    },
+    [searchParams, setSearchParams]
   );
   const [activeTag, setActiveTag] = useState<string | null>(
     searchParams.get("tag")
@@ -50,8 +58,8 @@ export function useLibraryQuery(
 
   useEffect(() => {
     const params = readLibraryParams(searchParams);
-    setActiveTag(params.tag);
-    setActiveChannel(params.channel);
+    // Replaced, not opened (a renamed channel): the picked tag stays.
+    if (navigationType !== "REPLACE") setActiveTag(params.tag);
     if (params.legacyFeedTab) {
       update({ showUndownloadedOnChannel: true });
       setSearchParams(withoutTabParam(searchParams), { replace: true });
