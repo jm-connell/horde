@@ -81,6 +81,20 @@ export function decodeVttEntities(raw: string): string {
   return out;
 }
 
+/**
+ * A cue for the browser's own captions. YouTube's automatic ones come as two
+ * lines, the upper one empty when nothing scrolled up, with a time for each
+ * word. iOS draws a box around the empty line too, and in its fullscreen player
+ * leaves the words after the first one grey: it never gets to their times.
+ */
+export function plainCueText(text: string): string {
+  return text
+    .replace(/<[\d:.]+>/g, "")
+    .split("\n")
+    .filter((line) => stripTags(line) !== "")
+    .join("\n");
+}
+
 function stripTags(raw: string): string {
   return decodeVttEntities(raw)
     .replace(/<[^>]+>/g, "")

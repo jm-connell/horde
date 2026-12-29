@@ -21,6 +21,7 @@ const VTT = "WEBVTT\n\n00:00:00.000 --> 00:00:19.000\nHello from the test\n";
 interface PlayerOptions {
   sponsor?: { startSec: number; endSec: number; category: string }[];
   skipMode?: "auto" | "prompt";
+  vtt?: string;
 }
 
 async function openPlayer(page: Page, opts: PlayerOptions = {}) {
@@ -42,7 +43,7 @@ async function openPlayer(page: Page, opts: PlayerOptions = {}) {
     return route.fulfill({ response: res, json: body });
   });
   await page.route(/\/api\/videos\/\d+\/subtitles\/en/, (route) =>
-    route.fulfill({ contentType: "text/vtt", body: VTT })
+    route.fulfill({ contentType: "text/vtt", body: opts.vtt ?? VTT })
   );
   await page.route(/sponsor\.ajay\.app\/api\/skipSegments/, (route) =>
     route.fulfill({
@@ -655,7 +656,10 @@ test.describe("player behaviour across state changes", () => {
   test("picture in picture switches captions to native cues and back", async ({
     page,
   }) => {
-    await openPlayer(page);
+    await openPlayer(page, {
+      // As YouTube's automatic captions come, for the whole video.
+      vtt: "WEBVTT\n\n00:00:00.000 --> 00:00:19.000 align:start position:0%\n \nThey're<00:00:01.200><c> all</c><00:00:01.600><c> lab-made</c>\n",
+    });
     await revealControls(page);
     await play(page);
     const modes = () =>
@@ -674,6 +678,19 @@ test.describe("player behaviour across state changes", () => {
         .evaluate((v, t) => v.dispatchEvent(new Event(t)), type);
     await fire("enterpictureinpicture");
     await expect.poll(modes).toEqual(["showing"]);
+    // One line, all of it readable: a phone's own player never lights up the
+    // words, and draws a box around the empty line.
+    await expect
+      .poll(() =>
+        page
+          .locator("video")
+          .first()
+          .evaluate((v: HTMLVideoElement) => {
+            const cue = v.textTracks[0].cues?.[0] as VTTCue | undefined;
+            return cue && [cue.align, cue.getCueAsHTML().textContent];
+          })
+      )
+      .toEqual(["center", "They're all lab-made"]);
     await fire("leavepictureinpicture");
     await expect.poll(modes).toEqual(["hidden"]);
   });

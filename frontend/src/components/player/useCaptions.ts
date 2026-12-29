@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react";
 import type { ShakaPlayer } from "shaka-player/dist/shaka-player.dash.js";
+import { plainCueText } from "../../utils/vtt";
 import type { StreamType, SubtitleSource, ViewMode } from "../videoPlayerTypes";
 
 interface Options {
@@ -29,13 +30,16 @@ interface Options {
 }
 
 /**
- * YouTube's captions ask for the left edge (`align:start position:0%`). The
- * overlay ignores that; the browser's own captions would follow it.
+ * YouTube's captions ask for the left edge (`align:start position:0%`) and time
+ * each word. The overlay reads the file itself; the browser's own captions
+ * would follow the cues as they are.
  */
-function centerCues(cues: TextTrackCueList | null) {
+function tidyCues(cues: TextTrackCueList | null) {
   for (const cue of Array.from(cues ?? []) as VTTCue[]) {
     cue.align = "center";
     cue.position = "auto";
+    const text = plainCueText(cue.text);
+    if (text !== cue.text) cue.text = text;
   }
 }
 
@@ -252,9 +256,9 @@ export function useCaptions({
     if (!v || !nativeTextActive) return;
     const textTracks = Array.from(v.textTracks);
     // The cues there are, then those still loading as each one's turn comes.
-    const onCue = (e: Event) => centerCues((e.target as TextTrack).activeCues);
+    const onCue = (e: Event) => tidyCues((e.target as TextTrack).activeCues);
     for (const track of textTracks) {
-      centerCues(track.cues);
+      tidyCues(track.cues);
       track.addEventListener("cuechange", onCue);
     }
     return () =>

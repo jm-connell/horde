@@ -245,8 +245,8 @@ All notable changes to Horde are documented here. The format follows
   empty comments box.
 - **Turning a phone on its side and back no longer loses the header** on a page
   too short to scroll, such as a downloaded video's.
-- **Captions in the iPhone's own fullscreen player** are centred and larger,
-  and have one background instead of two.
+- **Captions in the iPhone's own fullscreen player** are centred and larger, on
+  one background that fits them. Automatic captions no longer stay half grey.
 - **Dailymotion links download again.** The site turns away anything but a
   browser, and Horde now ships what yt-dlp needs to pass for one.
 - **A refusal by another site is no longer blamed on YouTube**, nor on the PO
