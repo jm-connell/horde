@@ -15,7 +15,7 @@ import time
 from urllib.parse import urlsplit
 
 from ..context import current
-from .live.page import PAGE_HEADERS
+from .live.page import PAGE_HEADERS, www_url
 from .url_safety import UnsafeUrlError, UrlFetchError, fetch_bytes
 
 FOUND_TTL_SEC = 7 * 24 * 3600
@@ -75,7 +75,10 @@ def read_channel_page(channel_url: str) -> str:
     """The HTML of a channel's page. Raises AvatarUnreadable when it cannot be read."""
     try:
         result = fetch_bytes(
-            channel_url, max_bytes=_MAX_PAGE_BYTES, timeout=15.0, headers=PAGE_HEADERS
+            www_url(channel_url),
+            max_bytes=_MAX_PAGE_BYTES,
+            timeout=15.0,
+            headers=PAGE_HEADERS,
         )
     except (UrlFetchError, UnsafeUrlError) as exc:
         raise AvatarUnreadable(channel_url) from exc

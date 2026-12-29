@@ -23,6 +23,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from ..url_safety import fetch_bytes
 
@@ -68,8 +69,22 @@ class LiveBroadcast:
         return f"https://i.ytimg.com/vi/{self.video_id}/hqdefault_live.jpg"
 
 
+def www_url(channel_url: str) -> str:
+    """``channel_url`` on ``www.youtube.com``, the host that serves the page.
+
+    Follows are stored without ``www.``, and YouTube answers that with a redirect.
+    A redirect to another host drops the cookie in ``PAGE_HEADERS``, so in the EU
+    the consent page came next: four requests, each with its DNS lookup, for every
+    page read.
+    """
+    parts = urlsplit(channel_url)
+    if parts.hostname in ("youtube.com", "m.youtube.com"):
+        return parts._replace(netloc="www.youtube.com").geturl()
+    return channel_url
+
+
 def live_page_url(channel_url: str) -> str:
-    return channel_url.rstrip("/") + "/live"
+    return www_url(channel_url).rstrip("/") + "/live"
 
 
 def _json_after(html: str, marker: str) -> dict[str, Any] | None:

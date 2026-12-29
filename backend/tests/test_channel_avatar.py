@@ -46,7 +46,7 @@ def test_avatar_is_read_once_and_sized_for_the_header(client, pages):
     }
     again = client.get("/api/channels/avatar", params={"url": CHANNEL + "/"})
     assert again.json() == first.json()
-    assert pages.fetched == ["https://youtube.com/@kilnworks"]
+    assert pages.fetched == ["https://www.youtube.com/@kilnworks"]
 
 
 def test_a_page_without_a_youtube_avatar_answers_null(client, pages):

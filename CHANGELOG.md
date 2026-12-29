@@ -7,6 +7,13 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Live checks no longer flood your DNS server.** Every check of a subscribed
+  channel, every five minutes, went through up to three redirects (in the EU,
+  by way of YouTube's consent page), each with its own request and DNS lookup.
+  It is one request now (#275).
+
 ## [1.6.0] - 2026-12-29
 
 **In short**

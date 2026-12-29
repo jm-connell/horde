@@ -6,11 +6,14 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 import pytest
 
+from app.services import channel_avatar, url_safety
 from app.services.live.page import (
     LiveBroadcast,
     LivePageUnreadable,
+    fetch_live_page,
     parse_channel_name,
     parse_live_page,
 )
@@ -231,3 +234,45 @@ def test_parse_channel_name_unescapes_entities():
 def test_parse_channel_name_missing_or_blank():
     assert parse_channel_name("<html></html>") is None
     assert parse_channel_name('<meta property="og:title" content="  ">') is None
+
+
+@pytest.fixture
+def eu_youtube(monkeypatch):
+    """YouTube as seen from the EU; the hosts asked, in order.
+
+    The bare and mobile hosts redirect to ``www``, which sends a visitor without
+    the consent cookie through ``consent.youtube.com`` and back.
+    """
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        host = request.headers["host"]
+        asked.append(host)
+        path = request.url.path
+        www = f"https://www.youtube.com{path}"
+        if host == "consent.youtube.com":
+            return httpx.Response(302, headers={"Location": f"{www}?ucbcb=1"})
+        if host != "www.youtube.com":
+            return httpx.Response(301, headers={"Location": www})
+        if "SOCS=" not in request.headers.get("cookie", "") and not request.url.query:
+            consent = f"https://consent.youtube.com{path}"
+            return httpx.Response(302, headers={"Location": consent})
+        return httpx.Response(200, text=f"page {path}")
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        url_safety.httpx,
+        "Client",
+        lambda **kw: real_client(transport=httpx.MockTransport(answer), **kw),
+    )
+    return asked
+
+
+@pytest.mark.parametrize("host", ["youtube.com", "m.youtube.com", "www.youtube.com"])
+def test_a_channel_is_read_in_one_request(eu_youtube, host):
+    """Follows are stored without ``www.``. Each redirect was one more request and
+    DNS lookup for every channel on every live check (#275)."""
+    assert fetch_live_page(f"https://{host}/@some") == "page /@some/live"
+    assert channel_avatar.read_channel_page(f"https://{host}/@some") == "page /@some"
+
+    assert eu_youtube == ["www.youtube.com", "www.youtube.com"]
