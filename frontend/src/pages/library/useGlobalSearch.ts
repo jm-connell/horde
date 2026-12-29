@@ -12,6 +12,9 @@ import type { ChannelFeedEntry, Video } from "../../types";
 import { YOUTUBE_SEARCH_PAGE_SIZE } from "../libraryCatalogProgress";
 import { useSettings } from "../../hooks/useSettings";
 
+/** One empty list: clearing it at each letter must not draw the results again. */
+const NO_ENTRIES: ChannelFeedEntry[] = [];
+
 /**
  * Results beyond the library for a home-page search: videos from indexed
  * channels that can be streamed, and (when switched on) a live YouTube search.
@@ -39,7 +42,8 @@ export function useGlobalSearch(input: {
   const [streamDownloading, setStreamDownloading] = useState<Set<string>>(
     () => new Set()
   );
-  const [youtubeResults, setYoutubeResults] = useState<ChannelFeedEntry[]>([]);
+  const [youtubeResults, setYoutubeResults] =
+    useState<ChannelFeedEntry[]>(NO_ENTRIES);
   const [youtubeLoading, setYoutubeLoading] = useState(false);
   const [youtubeHasMore, setYoutubeHasMore] = useState(false);
   const [youtubeLoadingMore, setYoutubeLoadingMore] = useState(false);
@@ -99,7 +103,7 @@ export function useGlobalSearch(input: {
       q.length >= 2 &&
       q === search.trim();
     if (!live) {
-      setYoutubeResults([]);
+      setYoutubeResults(NO_ENTRIES);
       setYoutubeResultsFor("");
       setYoutubeHasMore(false);
       setYoutubeLoading(false);
@@ -108,7 +112,7 @@ export function useGlobalSearch(input: {
       return;
     }
     const ac = new AbortController();
-    setYoutubeResults([]);
+    setYoutubeResults(NO_ENTRIES);
     setYoutubeResultsFor("");
     setYoutubeHasMore(false);
     setYoutubeLoading(true);
@@ -123,7 +127,7 @@ export function useGlobalSearch(input: {
       .then((page) => {
         if (page.youtube_video_search_effective === false) {
           setYoutubeVideoSearch(false);
-          setYoutubeResults([]);
+          setYoutubeResults(NO_ENTRIES);
           setYoutubeHasMore(false);
           return;
         }
@@ -134,7 +138,7 @@ export function useGlobalSearch(input: {
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setYoutubeResults([]);
+        setYoutubeResults(NO_ENTRIES);
         setYoutubeResultsFor(q);
         setYoutubeHasMore(false);
       })

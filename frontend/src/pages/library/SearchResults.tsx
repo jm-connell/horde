@@ -326,14 +326,18 @@ export default function SearchResults({
     [selectableOrder]
   );
 
-  if (mixed) {
-    const mixedLoading = layout === null;
+  // The same list until the results change, so its cards are not drawn again.
+  const { shownIds, rest } = useMemo(() => {
     const shownIds = new Set(
       mixedItems.flatMap((item) =>
         item.kind === "library" ? [item.video.id] : []
       )
     );
-    const rest = otherVideos.filter((v) => !shownIds.has(v.id));
+    return { shownIds, rest: otherVideos.filter((v) => !shownIds.has(v.id)) };
+  }, [mixedItems, otherVideos]);
+
+  if (mixed) {
+    const mixedLoading = layout === null;
     const results = mixedItems.filter((item) => item.kind !== "slot").length;
     return (
       <div className="space-y-8">

@@ -1,5 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import {
+  CSRF_HEADERS,
+  expect,
+  openSearchBox,
+  test,
+  videoCard,
+} from "./fixtures";
 
 /**
  * Typing in a search box must stay instant however much the page lists, and
@@ -11,12 +17,13 @@ import { expect, test } from "./fixtures";
 const LONGEST_BLOCK_MS = 1500;
 const CPU_SLOWDOWN = 4;
 const CHANNELS = 1000;
+const VIDEOS = 600;
 
 const WORDS = ["Pottery", "Trail", "Glaze", "Signal", "Garden", "Copper"];
 const channelName = (i: number) => `${WORDS[i % WORDS.length]} Channel ${i}`;
 const channelUrl = (i: number) => `https://youtube.com/@channel${i}`;
 
-/** Many subscriptions, Ask on for each, and a YouTube that finds nothing. */
+/** Many channels, all subscribed to, Ask on for each, and a YouTube that finds nothing. */
 async function manyChannels(page: Page) {
   const each = <T>(make: (i: number) => T) =>
     Array.from({ length: CHANNELS }, (_, i) => make(i));
@@ -55,6 +62,14 @@ async function manyChannels(page: Page) {
       available: true,
       reading: true,
     },
+    "/api/channels": each((i) => ({
+      channel: channelName(i),
+      channel_url: channelUrl(i),
+      count: 1,
+      last_download_at: "2026-12-01T10:00:00Z",
+      subscriber_count: null,
+      retention: null,
+    })),
     "/api/channels/avatar": { url: null },
     "/api/channels/search": { results: [] },
   };
@@ -167,4 +182,32 @@ test("subscriptions narrow and YouTube is asked once typing pauses, not at each 
   await page.clock.runFor(100);
   await expect(subscriptionCards(page)).toHaveCount(CHANNELS);
   await expect(box).toBeFocused();
+});
+
+test("typing in the search bar is not held up by a large library", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await manyChannels(page);
+  const added = await page.request.post(
+    `/api/e2e/bulk-videos?count=${VIDEOS}`,
+    { headers: CSRF_HEADERS }
+  );
+  expect(added.ok()).toBeTruthy();
+  await page.goto("/");
+  const cards = page.locator("[data-horde='video-card']", {
+    hasText: "Bulk video",
+  });
+  await expect(cards).toHaveCount(VIDEOS);
+  // The page's clock stands still, so this is the letters alone.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  const box = await openSearchBox(page);
+  const block = await longestBlockTyping(page, box, "kiln fire", async () => {
+    await expect(cards).toHaveCount(VIDEOS);
+  });
+  expect(block).toBeLessThan(LONGEST_BLOCK_MS);
+
+  await page.clock.resume();
+  await expect(page).toHaveURL(/q=kiln\+fire/);
+  await expect(videoCard(page, "Kiln fire").first()).toBeVisible();
 });

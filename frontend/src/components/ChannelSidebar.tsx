@@ -45,6 +45,10 @@ export default function ChannelSidebar({
   const [remoteHits, setRemoteHits] = useState<ChannelSearchHit[]>([]);
   const [searching, setSearching] = useState(false);
   const debounced = useMemo(() => query.trim().toLowerCase(), [query]);
+  // The folded rows are drawn when they are first asked for: there can be
+  // hundreds, and typing in the search bar would draw them again.
+  const [unfolded, setUnfolded] = useState(showAllChannels);
+  if (showAllChannels && !unfolded) setUnfolded(true);
 
   // A subscribed channel with no downloads opens as a remote one: its page
   // is its YouTube feed.
@@ -187,9 +191,10 @@ export default function ChannelSidebar({
               <Collapse open={showAllChannels}>
                 <ul className="space-y-0.5">
                   {/* Pictures load once the rows are shown. */}
-                  {channels
-                    .slice(CHANNEL_SIDEBAR_LIMIT)
-                    .map((c) => row(c, showAllChannels))}
+                  {unfolded &&
+                    channels
+                      .slice(CHANNEL_SIDEBAR_LIMIT)
+                      .map((c) => row(c, showAllChannels))}
                 </ul>
               </Collapse>
             )}

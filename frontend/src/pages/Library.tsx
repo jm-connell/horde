@@ -268,14 +268,22 @@ function OnlineLibrary() {
     loading,
   });
 
-  const grid: LibraryGridOptions = {
-    sidebarCollapsed: sidebar.sidebarCollapsed,
-    showViewCount: sort === "view_count",
-    showProgress: settings.showProgressOnAllVideos,
-    selectMode: selection.selectMode,
-    selectedIds: selection.selectedIds,
-    onToggle: selection.toggle,
-  };
+  // The same object while nothing in it changes: this page renders at each
+  // letter typed in the search bar, and the cards must not.
+  const { sidebarCollapsed } = sidebar;
+  const { selectMode, selectedIds, toggle } = selection;
+  const showProgress = settings.showProgressOnAllVideos;
+  const grid = useMemo<LibraryGridOptions>(
+    () => ({
+      sidebarCollapsed,
+      showViewCount: sort === "view_count",
+      showProgress,
+      selectMode,
+      selectedIds,
+      onToggle: toggle,
+    }),
+    [sidebarCollapsed, sort, showProgress, selectMode, selectedIds, toggle]
+  );
 
   const headline = activeChannel
     ? activeChannel

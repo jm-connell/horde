@@ -241,15 +241,17 @@ export function parseApiDate(iso: string): Date {
   return new Date(trimmed);
 }
 
+// Kept, because making one takes longer than drawing a whole video card.
+const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+});
+
 export function formatDate(iso: string | null): string {
   if (!iso) return "";
   const d = parseApiDate(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return Number.isNaN(d.getTime()) ? "" : DATE_FORMAT.format(d);
 }
 
 const RELATIVE_AGO_RE =
