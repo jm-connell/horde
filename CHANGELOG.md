@@ -13,6 +13,12 @@ All notable changes to Horde are documented here. The format follows
   channel, every five minutes, went through up to three redirects (in the EU,
   by way of YouTube's consent page), each with its own request and DNS lookup.
   It is one request now (#275).
+- **Videos deleted from YouTube no longer hold up the others.** The daily refresh
+  of titles, views and captions tried them again every hour, and twenty of them
+  kept every other video from being refreshed at all.
+- **Fewer pointless requests to YouTube.** A channel Ask can't list is tried again
+  after an hour, then less and less often, instead of every hour for good, and
+  automatic downloads slow down while YouTube refuses to answer.
 
 ## [1.6.0] - 2026-12-29
 
