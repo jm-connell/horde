@@ -790,7 +790,7 @@ export default function PlaylistRow({
                   views.map((v, i) => {
                     const body = (
                       <>
-                        <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-sm bg-ink-800">
+                        <div className="relative h-14 w-24 max-w-[25vw] shrink-0 overflow-hidden rounded-sm bg-ink-800">
                           {v.thumb && (
                             <img
                               loading="lazy"
@@ -807,7 +807,7 @@ export default function PlaylistRow({
                         </div>
                         <div className="min-w-0">
                           <p
-                            className="truncate text-sm font-medium text-gray-100"
+                            className="line-clamp-2 break-words text-sm font-medium text-gray-100 sm:line-clamp-1"
                             title={v.title}
                           >
                             {v.title}
@@ -877,51 +877,59 @@ export default function PlaylistRow({
                         <span className="w-6 shrink-0 text-center text-sm text-muted">
                           {i + 1}
                         </span>
-                        {v.href ? (
-                          <Link
-                            to={v.href}
-                            {...warmup(v.href)}
-                            className="flex min-w-0 flex-1 items-center gap-3"
-                          >
-                            {body}
-                          </Link>
-                        ) : (
-                          <div className="flex min-w-0 flex-1 items-center gap-3">
-                            {body}
-                          </div>
-                        )}
-                        {/* The one marker of a streamed entry: Download where the
-                            viewer may, otherwise a plain label. */}
-                        {!v.downloaded &&
-                          (entry.url && canEdit && can("download") ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                downloadEntryMutation.mutate(entry.url ?? "")
-                              }
-                              disabled={downloadEntryMutation.isPending}
-                              className="shrink-0 rounded-md border border-accent/50 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent/20 disabled:opacity-50"
-                              title="Not downloaded: download it to the server"
+                        {/* The buttons go under the title where it would have
+                            no room beside them. */}
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-2">
+                          {v.href ? (
+                            <Link
+                              to={v.href}
+                              {...warmup(v.href)}
+                              className="flex min-w-0 flex-1 basis-64 items-center gap-3"
                             >
-                              Download
-                            </button>
+                              {body}
+                            </Link>
                           ) : (
-                            <span className="shrink-0 px-2 text-xs text-muted">
-                              Not downloaded
-                            </span>
-                          ))}
-                        {v.queueEntry && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              v.queueEntry && addToQueue(v.queueEntry)
-                            }
-                            className="shrink-0 rounded-sm px-2 py-1 text-xs text-gray-400 hover:text-accent"
-                            title="Add to queue"
-                          >
-                            + Queue
-                          </button>
-                        )}
+                            <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
+                              {body}
+                            </div>
+                          )}
+                          <div className="flex items-center gap-1">
+                            {/* The one marker of a streamed entry: Download where the
+                                viewer may, otherwise a plain label. */}
+                            {!v.downloaded &&
+                              (entry.url && canEdit && can("download") ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadEntryMutation.mutate(
+                                      entry.url ?? ""
+                                    )
+                                  }
+                                  disabled={downloadEntryMutation.isPending}
+                                  className="shrink-0 rounded-md border border-accent/50 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent/20 disabled:opacity-50"
+                                  title="Not downloaded: download it to the server"
+                                >
+                                  Download
+                                </button>
+                              ) : (
+                                <span className="shrink-0 px-2 text-xs text-muted">
+                                  Not downloaded
+                                </span>
+                              ))}
+                            {v.queueEntry && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  v.queueEntry && addToQueue(v.queueEntry)
+                                }
+                                className="shrink-0 rounded-sm px-2 py-1 text-xs text-gray-400 hover:text-accent"
+                                title="Add to queue"
+                              >
+                                + Queue
+                              </button>
+                            )}
+                          </div>
+                        </div>
                         {canEdit && (
                           <button
                             type="button"

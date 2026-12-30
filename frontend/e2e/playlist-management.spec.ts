@@ -361,6 +361,48 @@ test("the buttons of an open playlist never lie on top of each other", async ({
   }
 });
 
+test("a video's title in an open playlist can be read on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/playlists");
+  await page.getByRole("heading", { name: "Watch later", level: 3 }).click();
+  const entries = page.locator("[data-horde='playlist-entry']");
+  // One that is not downloaded has the most buttons.
+  await expect(
+    entries
+      .filter({ hasText: "Ridge walk" })
+      .getByRole("button", { name: "Download", exact: true })
+  ).toBeVisible();
+  // As it is, and with the largest interface and text size (applyToDom.ts).
+  for (const scale of [1, 1.25]) {
+    await page.evaluate((by) => {
+      const root = document.documentElement.style;
+      root.fontSize = `${16 * by}px`;
+      root.setProperty("--ui-text-scale", String(by));
+    }, scale);
+    for (const title of ["Ridge walk", "Cedar Notes"])
+      await expect
+        .poll(
+          () =>
+            entries
+              .getByText(title, { exact: true })
+              .evaluate(
+                (el) =>
+                  el.scrollWidth <= el.clientWidth &&
+                  el.scrollHeight <= el.clientHeight
+              ),
+          { message: `"${title}" at ${scale}` }
+        )
+        .toBe(true);
+    // Nothing sticks out to the side to make room for it.
+    for (const button of await entries.getByRole("button").all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+  }
+});
+
 test("the arrow keys move a playlist's video, and the order is saved", async ({
   page,
 }) => {
