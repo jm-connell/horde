@@ -88,7 +88,7 @@ A member's editor under **Users** has **Parental controls**: turn on **Limit …
 Under **Hide**, two switches go further for that member, saved with the same button:
 
 - **Comments and live chat**: YouTube comments, live chat and the chat replay of past streams, which strangers wrote. The server does not hand them out, and search neither finds nor quotes a comment.
-- **Links to other sites**: *Open on YouTube*, *Copy YouTube link* and the like, the links at the bottom of the page, and every address in descriptions, comments and chat. Those are cut out of the text, whatever site they name (a short link does not say where it leads), and a line that only names one goes as a whole. Only the page leaves them out: playing a stream needs its address, so the address bar and the API still have it. To keep a child off YouTube itself, block it on the device or the network too.
+- **Links to other sites**: *Open on YouTube*, *Copy YouTube link* and the like, the links to this wiki and at the bottom of the page, and every address in descriptions, chapter names, comments and chat. Those are cut out of the text, whatever site they name (a short link does not say where it leads), and a line that only names one goes as a whole. Only the page leaves them out: playing a stream needs its address, so the address bar and the API still have it. To keep a child off YouTube itself, block it on the device or the network too.
 
 Both start switched on when you limit a member for the first time. A member who was limited before Horde had these switches keeps seeing both until you choose. The choice is kept while the controls are off. Horde 1.6.0 and older do not know it: after going back to one, the channels still count, but comments and links show again.
 
