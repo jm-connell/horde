@@ -25,6 +25,16 @@ export function filterThemedSelectOptions<T extends string>(
   );
 }
 
+/** Scroll the list to its chosen option. Not `scrollIntoView`: that also moves
+ *  the menu around the list, which is still unfolding. */
+function showChosen(option: HTMLElement | null) {
+  const list = option?.closest(".horde-meta-scrollbar");
+  if (!option || !list) return;
+  const row = option.getBoundingClientRect();
+  const box = list.getBoundingClientRect();
+  list.scrollTop += (row.top + row.bottom - box.top - box.bottom) / 2;
+}
+
 interface Props<T extends string> {
   value: T;
   options: ThemedSelectOption<T>[];
@@ -77,7 +87,16 @@ export default function ThemedSelect<T extends string>({
     setOpen(false);
     setQuery("");
   };
-  const { flip, anchorRef } = useFlipMenu(open, close, compact ? 200 : 320);
+  // The arrow keys apply each option as they reach it: Escape and Back put the
+  // one from before them back.
+  const before = useRef<T | null>(null);
+  const cancel = () => {
+    if (before.current !== null) onChange(before.current);
+    close();
+  };
+  const cancelRef = useRef(cancel);
+  cancelRef.current = cancel;
+  const { flip, anchorRef } = useFlipMenu(open, cancel, compact ? 200 : 320);
   const visible = useMemo(
     () => (searchable ? filterThemedSelectOptions(options, query) : options),
     [searchable, options, query]
@@ -92,6 +111,7 @@ export default function ThemedSelect<T extends string>({
 
   useEffect(() => {
     if (!open) return;
+    before.current = null;
     const onDoc = (e: MouseEvent) => {
       const t = e.target as Node;
       if (anchorRef.current?.contains(t)) return;
@@ -99,7 +119,7 @@ export default function ThemedSelect<T extends string>({
       close();
     };
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") cancelRef.current();
     };
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
@@ -122,7 +142,10 @@ export default function ThemedSelect<T extends string>({
     }
     const idx = options.findIndex((o) => o.value === value);
     const next = options[(idx + dir + options.length) % options.length];
-    if (next) onChange(next.value);
+    if (!next) return;
+    // A menu that acts has no choice to go back to.
+    if (idx >= 0) before.current ??= value;
+    onChange(next.value);
   };
 
   const listClass = listClassName || (compact ? "max-h-56" : "max-h-64");
@@ -156,7 +179,12 @@ export default function ThemedSelect<T extends string>({
                   {opt.group}
                 </li>
               ) : null}
-              <li role="option" aria-selected={active} id={optId}>
+              <li
+                ref={open && active && !searchable ? showChosen : undefined}
+                role="option"
+                aria-selected={active}
+                id={optId}
+              >
                 <button
                   type="button"
                   className={`flex w-full items-start gap-3 px-3 py-2 text-left transition-colors ${

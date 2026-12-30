@@ -6,7 +6,7 @@ You can change a great deal about how Horde looks without knowing how to code: e
 
 ## Themes
 
-Built-in `data-theme` values (plus **Custom**). The palette dropdown lists the dark palettes first, then the light ones, then Custom.
+Built-in `data-theme` values (plus **Custom**). The palette dropdown lists the dark palettes first, then the light ones, then Custom, and opens at the current one. With the keyboard, the up and down arrows put each palette on the page as they reach it: **Enter** keeps it, **Escape** (or Back on a phone) brings back the one from before the list was opened.
 
 | Value | Label | Group |
 |-------|--------|-------|

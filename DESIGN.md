@@ -541,6 +541,8 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
 - **Inputs and selects.** `ink-800` fill, `ink-700` ring, accent focus ring;
   `ThemedSelect` for custom option lists. Its control is a plain `ui-panel`,
   as see-through as the buttons beside it; only the open list is a `ui-menu`.
+  The list opens at the chosen option. Arrow keys apply each option as they
+  reach it; Escape and Back put the one from before back.
 - **Menus and dialogs.** `ui-menu` / `MenuFlyout` drop from their trigger in
   150ms; dialogs centre. Both trap focus and close on Escape. Dialogs, sheets
   and panels over the page also close on Back, the topmost first, before Back

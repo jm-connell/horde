@@ -112,6 +112,56 @@ test("a theme picked with the mouse grows from its option; keys just switch", as
   expect((await log()).reveals).toHaveLength(1);
 });
 
+test("the theme list shows the current theme, and Escape and Back bring it back", async ({
+  page,
+}) => {
+  // Back closes a list where there is no room for a mouse.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/settings?tab=appearance");
+  const html = page.locator("html");
+  const trigger = page.getByRole("button", { name: "Theme" });
+  const list = page.getByRole("listbox");
+  const chosen = list.locator("[aria-selected='true']");
+  await trigger.click();
+  await page.getByRole("option", { name: "Minimal Neutrals + Teal" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(list).toHaveCount(0);
+
+  // It is below the first ones the list has room for.
+  await trigger.press("Enter");
+  await expect(chosen).toHaveText("Minimal Neutrals + Teal");
+  await expect(chosen).toBeInViewport({ ratio: 1 });
+  for (const close of [
+    () => page.keyboard.press("Escape"),
+    () => page.goBack(),
+  ]) {
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(html).toHaveAttribute("data-theme", "mocha");
+    await expect(chosen).toBeInViewport({ ratio: 1 });
+    await close();
+    await expect(html).toHaveAttribute("data-theme", "light");
+    await expect(list).toHaveCount(0);
+    await expect(page).toHaveURL(/\/settings/);
+    await trigger.press("Enter");
+    await expect(chosen).toBeInViewport({ ratio: 1 });
+  }
+
+  // Enter keeps the one the keys stopped at, and Escape has nothing to undo
+  // when the list was only opened again.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(list).toHaveCount(0);
+  await expect(html).not.toHaveAttribute("data-theme", "light");
+  const kept = await html.getAttribute("data-theme");
+  await trigger.press("Enter");
+  await expect(chosen).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(html).toHaveAttribute("data-theme", kept!);
+});
+
 test("a background shows only its own controls, and they stick", async ({
   page,
 }) => {
