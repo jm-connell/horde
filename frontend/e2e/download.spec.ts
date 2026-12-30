@@ -359,6 +359,10 @@ test("a queued download can be renamed, cancelled and cleared; a failed one retr
 
   // Cancelling asks first, then stops the job.
   await renamed.getByRole("button", { name: "Cancel download" }).click();
+  // The other answer is not a second "Cancel".
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Keep downloading" })
+  ).toBeVisible();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Cancel download" })

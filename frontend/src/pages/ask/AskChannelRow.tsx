@@ -43,6 +43,7 @@ export default function AskChannelRow({
         title: "Stop indexing live streams?",
         body: "Captions already indexed from this channel's live streams are deleted.",
         confirmLabel: "Stop",
+        cancelLabel: "Keep indexing",
         danger: true,
       });
       if (!ok) return;
