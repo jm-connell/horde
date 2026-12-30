@@ -447,40 +447,36 @@ def _finished_on(
         col(UserVideoState.finished_at),
         col(UserStreamState.finished_at),
     )
+    timed = [
+        select(key, hour)
+        .join(UserWatchTime, col(UserWatchTime.video_id) == col(Video.id))
+        .where(col(UserWatchTime.user_id) == user_id, finished),
+        select(col(UserWatchTime.yt_id), hour).where(
+            col(UserWatchTime.user_id) == user_id,
+            col(UserWatchTime.yt_id).is_not(None),
+            finished,
+        ),
+    ]
+    # From before watch time was kept, and only those: this date moves on when a
+    # finished video is opened again.
+    untimed = [
+        select(key, library)
+        .join(UserVideoState, col(UserVideoState.video_id) == col(Video.id))
+        .where(col(UserVideoState.user_id) == user_id, library.is_not(None)),
+        select(col(UserStreamState.yt_id), streamed).where(
+            col(UserStreamState.user_id) == user_id, streamed.is_not(None)
+        ),
+    ]
     found: dict[date, set[str]] = defaultdict(set)
-    for query, stamp in (
-        (
-            select(key, hour)
-            .join(UserWatchTime, col(UserWatchTime.video_id) == col(Video.id))
-            .where(col(UserWatchTime.user_id) == user_id, finished),
-            hour,
-        ),
-        (
-            select(col(UserWatchTime.yt_id), hour).where(
-                col(UserWatchTime.user_id) == user_id,
-                col(UserWatchTime.yt_id).is_not(None),
-                finished,
-            ),
-            hour,
-        ),
-        (
-            select(key, library)
-            .join(UserVideoState, col(UserVideoState.video_id) == col(Video.id))
-            .where(col(UserVideoState.user_id) == user_id, library.is_not(None)),
-            library,
-        ),
-        (
-            select(col(UserStreamState.yt_id), streamed).where(
-                col(UserStreamState.user_id) == user_id, streamed.is_not(None)
-            ),
-            streamed,
-        ),
-    ):
-        if since is not None:
-            query = query.where(stamp >= since)
-        for video, at in session.exec(query).all():
-            when = as_utc(at)
-            if video and when:
+    known: set[str] = set()
+    for queries in (timed, untimed):
+        rows = [row for query in queries for row in session.exec(query).all()]
+        fresh = [(video, as_utc(at)) for video, at in rows if video not in known]
+        for video, when in fresh:
+            if not video or not when:
+                continue
+            known.add(video)
+            if since is None or when >= as_utc(since):
                 found[when.astimezone(zone).date()].add(video)
     return found
 

@@ -9,7 +9,7 @@ import pytest
 from sqlmodel import Session, select
 
 from app import config
-from app.models import UserWatchTime, Video
+from app.models import UserVideoState, UserWatchTime, Video
 from app.services import watch_stats
 
 T0 = datetime(2026, 3, 10, 12, 0, tzinfo=UTC)
@@ -314,6 +314,29 @@ def test_a_video_finished_twice_counts_once_in_the_chart_too(
     stats = _stats(session, admin_user)
     assert stats.totals.videos_finished == 2
     assert [d.finished for d in stats.days] == [0, 1, 0, 0, 0, 1, 1]
+
+
+def test_opening_a_finished_video_again_is_no_finish(
+    client, session, admin_user, add_video, set_watch
+):
+    video = add_video(title="Long", channel="Kiln", duration_sec=600)
+    session.add(
+        UserWatchTime(
+            user_id=admin_user.id,
+            video_id=video.id,
+            hour_start=_hours_ago(24 * 40),
+            seconds=600,
+            finished=1,
+        )
+    )
+    session.commit()
+    set_watch(admin_user, video, 20.0, NOW)
+    state = session.exec(select(UserVideoState)).one()
+    state.finished_at = NOW
+    session.add(state)
+    session.commit()
+    assert _stats(session, admin_user, "30d").totals.videos_finished == 0
+    assert _stats(session, admin_user, "all").totals.videos_finished == 1
 
 
 def test_stats_add_up_the_range(session, seeded, admin_user):

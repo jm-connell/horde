@@ -58,5 +58,9 @@ def read_title(video: Video, title: str) -> None:
 
 def read_description(video: Video, description: str | None) -> None:
     before, video.source_description = video.source_description, description
-    if before and before != description and video.description_is_custom:
+    if (
+        before is not None
+        and before != (description or "")
+        and video.description_is_custom
+    ):
         _mark(require_id(video), "description", True)
