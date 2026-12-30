@@ -14,6 +14,8 @@ test("an invite link lets a new member join and greets them", async ({
     .inputValue();
   expect(link).toMatch(/\/join\?token=/);
   const pending = page.locator('[data-setting="invites"]');
+  // These tests open Horde at 127.0.0.1, where nobody else can follow the link.
+  await expect(pending).toContainText("This link only works on this computer");
   await expect(pending.getByText("Mum", { exact: true })).toBeVisible();
 
   const ctx = await anonymousContext(browser, baseURL);

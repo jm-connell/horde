@@ -73,6 +73,11 @@ export function absoluteUrl(path: string): string {
   return new URL(withBase(path), window.location.origin).href;
 }
 
+/** Whether a host name means the computer itself, which no other device can open. */
+export function isLoopbackHost(hostname: string): boolean {
+  return /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/i.test(hostname);
+}
+
 export type Rendition = "original" | "compat";
 
 export function streamUrl(

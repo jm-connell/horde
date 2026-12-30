@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import ParentalControls from "./ParentalControls";
-import { absoluteUrl, api } from "../../api";
+import { absoluteUrl, api, isLoopbackHost } from "../../api";
 import { Field, FormError } from "../../components/auth/AuthForm";
 import UserAvatar from "../../components/auth/UserAvatar";
 import { useAuth } from "../../context/AuthContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
+import { useRuntime } from "../../queries/health";
 import ShareDownloadsField from "../../components/auth/ShareDownloadsField";
 import type {
   DeviceSession,
@@ -192,6 +193,7 @@ function InviteLinks({ catalog }: { catalog: PermissionInfo[] }) {
   const [granted, setGranted] = useState<Permission[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<string | null>(null);
+  const desktop = useRuntime() === "desktop";
   const effective = granted ?? defaultsOf(catalog);
 
   const reload = useCallback(async () => {
@@ -314,6 +316,15 @@ function InviteLinks({ catalog }: { catalog: PermissionInfo[] }) {
               Copy
             </button>
           </div>
+          {isLoopbackHost(window.location.hostname) && (
+            <p className="mt-2 text-xs text-warning">
+              This link only works on this computer: it starts with{" "}
+              {window.location.hostname}.{" "}
+              {desktop
+                ? "Turn on “Share on my home network” in the tray menu, open Horde in a browser at the address it shows, and make the link there."
+                : "Open Horde at the address the others use and make the link there."}
+            </p>
+          )}
         </div>
       )}
       {invites && invites.length > 0 && (
