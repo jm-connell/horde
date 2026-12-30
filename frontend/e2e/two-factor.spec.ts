@@ -39,6 +39,10 @@ async function enroll(page: Page) {
   const secret = (
     await section.locator('[data-horde="totp-secret"]').innerText()
   ).replace(/\s+/g, "");
+  // Said before it happens, and after.
+  await expect(
+    section.getByText("Turning it on signs out your other browsers.")
+  ).toBeVisible();
   await section.getByLabel("6-digit code").fill(totpCode(secret));
   await section
     .getByRole("button", { name: "Turn on two-step sign-in" })
@@ -46,6 +50,9 @@ async function enroll(page: Page) {
   await expect(section.getByRole("status").first()).toHaveText(
     "Two-step sign-in is on."
   );
+  await expect(
+    section.getByText("Your other browsers were signed out.")
+  ).toBeVisible();
   const codes = await section
     .getByRole("list", { name: "Recovery codes" })
     .getByRole("listitem")

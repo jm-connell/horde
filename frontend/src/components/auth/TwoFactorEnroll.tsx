@@ -70,8 +70,11 @@ export default function TwoFactorEnroll({
   if (codes) {
     return (
       <div>
-        <p className="mb-3 text-sm font-medium text-success" role="status">
+        <p className="text-sm font-medium text-success" role="status">
           Two-step sign-in is on.
+        </p>
+        <p className="mb-3 text-sm text-gray-300">
+          Your other browsers were signed out.
         </p>
         <RecoveryCodes username={username} codes={codes} />
         <button
@@ -117,6 +120,7 @@ export default function TwoFactorEnroll({
           onChange={setCode}
           autoComplete="one-time-code"
           inputMode="numeric"
+          hint="Turning it on signs out your other browsers."
           focusOnMount
         />
         <FormError message={error} />
