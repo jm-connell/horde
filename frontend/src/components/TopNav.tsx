@@ -155,10 +155,15 @@ export default function TopNav() {
       : null;
   const typing = useRef(false);
   const navigationType = useNavigationType();
+  const lastSearchedFor = useRef(searchedFor);
   useEffect(() => {
+    const left = lastSearchedFor.current;
+    lastSearchedFor.current = searchedFor;
     if (searchedFor) setSearchOpen(true);
-    // Back out of the results: the box goes with them.
-    else if (navigationType === "POP") setSearchOpen(false);
+    // Back out of the results, or on to a tab: the box goes with them. (Emptied
+    // by hand, which replaces the address, it stays.)
+    else if (navigationType === "POP" || (left && navigationType === "PUSH"))
+      setSearchOpen(false);
   }, [searchedFor, navigationType]);
 
   useEffect(() => {
@@ -420,8 +425,11 @@ export default function TopNav() {
     onClose: () => setMenuOpen(false),
     triggerRef: menuBtnRef,
   });
-  // With results under it, Back leaves both.
-  useBackToClose(searchOpen && useHamburger && !searchedFor, closeSearch);
+  // With results under it, or on their way, Back leaves both.
+  useBackToClose(
+    searchOpen && useHamburger && !searchedFor && !search.trim(),
+    closeSearch
+  );
 
   const toggleMenu = () => {
     setSearchOpen(false);
