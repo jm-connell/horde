@@ -211,7 +211,7 @@ test.describe("sharing offline downloads between accounts", () => {
       await page.getByLabel("Password for admin").fill(ADMIN.password);
       await page.getByRole("button", { name: "Unlock", exact: true }).click();
       await expect(offlinePage.getByText(TITLE)).toBeVisible();
-      await expect(notice).toHaveCount(0);
+      await expect(notice).toContainText("Unlocked for admin");
       await expect(page.locator('[data-horde="account-menu"]')).toContainText(
         "admin (offline)"
       );
@@ -702,7 +702,9 @@ test.describe("parental limits and the videos saved on a device", () => {
     await signInAs(page, MEMBER);
     await page.goto("/offline");
     const notice = page.locator("[data-horde='private-downloads-notice']");
-    await expect(page.getByText(/^No downloads/)).toBeVisible();
+    await expect(
+      page.getByText("Nothing saved here that you can watch")
+    ).toBeVisible();
     // Online the owner signs in: the video is not mentioned at all.
     await expect(notice).toHaveCount(0);
 
@@ -715,6 +717,23 @@ test.describe("parental limits and the videos saved on a device", () => {
     await page.getByLabel("Password for admin").fill(ADMIN.password);
     await page.getByRole("button", { name: "Unlock", exact: true }).click();
     await expect(saved(page, TITLE)).toBeVisible();
+
+    // And hands the device back.
+    const menu = page.locator('[data-horde="account-menu"]');
+    await expect(menu).toContainText("admin (offline)");
+    await notice.getByRole("button", { name: "Lock again" }).click();
+    await expect(menu).toHaveText(/member$/);
+    await expect(saved(page, TITLE)).toHaveCount(0);
+    await expect(notice).toContainText("Unlock admin");
+
+    // Only the server can end a session: nobody is shut out meanwhile.
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await expect(
+      page.getByText("Signing out needs a connection to Horde")
+    ).toBeVisible();
+    await expect(menu).toHaveText(/member$/);
+    await expect(notice).toBeVisible();
   });
 
   /** Leave no room to store anything more (what is stored stays). */

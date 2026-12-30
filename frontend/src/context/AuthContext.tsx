@@ -11,7 +11,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import {
   api,
   AUTH_REQUIRED_EVENT,
-  isOfflineError,
+  isNetworkFailure,
   PERMISSION_DENIED_EVENT,
 } from "../api";
 import LoadingIndicator from "../components/LoadingIndicator";
@@ -108,11 +108,14 @@ interface AuthContextValue {
   refresh: () => Promise<void>;
   /**
    * Ends the session and reloads, so no state of this user survives. Goes to
-   * the sign-in page, or to `to` (e.g. with a username filled in).
+   * the sign-in page, or to `to` (e.g. with a username filled in). Only the
+   * server can end it: without a connection it says so, and nothing changes.
    */
   signOut: (to?: string) => Promise<void>;
   /** Username of the account unlocked on this device with no connection. */
   offlineAs: string | null;
+  /** Ends that: back to whoever is signed in, as far as the device knows. */
+  lockOffline: () => Promise<void>;
   /**
    * With no connection: act as an account that keeps its downloads private,
    * after checking its password against this device. False if it is wrong.
@@ -153,7 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (next.authenticated) void offlineManager.flushPendingProgress();
     } catch (err) {
       const cached = readCachedState();
-      const unreachable = isOfflineError(err) || err instanceof TypeError;
+      const unreachable = isNetworkFailure(err);
       const id = unreachable ? unlockedAccountId() : null;
       if (id !== null) await deviceAccounts.load();
       const unlocked =
@@ -232,26 +235,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, [refresh]);
 
-  const signOut = useCallback(async (to = "/login") => {
-    try {
-      await api.logout();
-    } catch {
-      // Already signed out (401) or unreachable: leave anyway.
-    }
-    writeCachedState(null);
+  const signOut = useCallback(
+    async (to = "/login") => {
+      try {
+        await api.logout();
+      } catch (err) {
+        // The session would still be there once the connection returns, and the
+        // sign-in page would shut everybody out of what is saved here till then.
+        if (isNetworkFailure(err)) {
+          showError(
+            "Signing out needs a connection to Horde. You are still signed in."
+          );
+          return;
+        }
+        // Already signed out (401): leave.
+      }
+      writeCachedState(null);
+      clearUnlockedAccount();
+      clearLocalSettings();
+      clearHelpChatStorage();
+      pendingProgress.setOwner(null);
+      deviceResume.setOwner(null);
+      // Before the page goes: the service worker outlives it.
+      await deviceAccounts.setViewer(null);
+      // A browser can keep this page whole and show it again on Back, to whoever
+      // has signed in since: leave it blank, to be loaded anew.
+      document.body.style.display = "none";
+      window.addEventListener("pageshow", () => window.location.reload());
+      window.location.assign(withBase(to));
+    },
+    [showError]
+  );
+
+  const lockOffline = useCallback(async () => {
     clearUnlockedAccount();
-    clearLocalSettings();
-    clearHelpChatStorage();
-    pendingProgress.setOwner(null);
-    deviceResume.setOwner(null);
-    // Before the page goes: the service worker outlives it.
-    await deviceAccounts.setViewer(null);
-    // A browser can keep this page whole and show it again on Back, to whoever
-    // has signed in since: leave it blank, to be loaded anew.
-    document.body.style.display = "none";
-    window.addEventListener("pageshow", () => window.location.reload());
-    window.location.assign(withBase(to));
-  }, []);
+    setOfflineAs(null);
+    await refresh();
+  }, [refresh]);
 
   const unlockOffline = useCallback(
     async (userId: number, password: string) => {
@@ -280,9 +300,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       refresh,
       signOut,
       offlineAs,
+      lockOffline,
       unlockOffline,
     };
-  }, [state, refresh, signOut, offlineAs, unlockOffline]);
+  }, [state, refresh, signOut, offlineAs, lockOffline, unlockOffline]);
 
   if (!value) {
     if (failed) {

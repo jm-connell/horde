@@ -170,14 +170,15 @@ function Notice({ group }: { group: HiddenGroup }) {
 
 /**
  * Saved videos of other accounts that keep their downloads private: how many
- * there are, and how to get at them (switch account online, unlock offline), or
- * to delete them once the account is gone.
+ * there are, and how to get at them (switch account online, unlock offline, and
+ * lock again), or to delete them once the account is gone.
  */
 export default function PrivateDownloadsNotice({
   groups,
 }: {
   groups: readonly HiddenGroup[];
 }) {
+  const { offlineAs, lockOffline } = useAuth();
   const offline = useConnectivity().status === "offline";
   const owners = groups.map((g) => g.owner).join(",");
   useEffect(() => {
@@ -188,6 +189,23 @@ export default function PrivateDownloadsNotice({
   }, [offline, owners]);
   return (
     <>
+      {offlineAs && (
+        <div data-horde="private-downloads-notice" className={PANEL}>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1 text-sm text-gray-200">
+              Unlocked for {offlineAs}. Lock again before you hand this device
+              on.
+            </p>
+            <button
+              type="button"
+              className={BTN}
+              onClick={() => void lockOffline()}
+            >
+              Lock again
+            </button>
+          </div>
+        </div>
+      )}
       {groups.map((g) =>
         g.removed ? (
           <OrphanNotice key={g.owner} group={g} />

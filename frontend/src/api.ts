@@ -6,6 +6,7 @@ export {
   PERMISSION_DENIED_EVENT,
   PROXY_TOO_LARGE,
   REAUTH_REQUIRED_EVENT,
+  isNetworkFailure,
   isOfflineError,
   offlineError,
   withCsrf,

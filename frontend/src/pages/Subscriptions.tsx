@@ -17,6 +17,7 @@ import {
   useSubscriptions,
 } from "../queries/follows";
 import { queryKeys } from "../queries/keys";
+import { useChannels } from "../queries/videos";
 import type { AskChannel, LiveChannel, Subscription } from "../types";
 import { formatCompactCount, formatRelative } from "../utils";
 import { askChannelFinder } from "./ask/askLinks";
@@ -200,6 +201,41 @@ const SubscriptionCard = memo(function SubscriptionCard({
   );
 });
 
+/**
+ * Parental controls: the channels this account may watch, as the server lists
+ * them. A phone has no other list, and one nobody has saved a video from is on
+ * no other page.
+ */
+function AllowedChannels() {
+  const channels = useChannels("alphabetical", "asc").data ?? [];
+  if (channels.length === 0) return null;
+  return (
+    <section className="mt-8">
+      <h2
+        id="allowed-channels"
+        className="mb-2 text-sm font-medium text-gray-200"
+      >
+        Channels you can watch
+      </h2>
+      <ul className="flex flex-wrap gap-2" aria-labelledby="allowed-channels">
+        {channels.map((c) => (
+          <li key={c.channel} className="min-w-0">
+            <Link
+              to={`/?${new URLSearchParams({ channel: c.channel })}`}
+              onClick={() =>
+                c.channel_url && saveChannelUrl(c.channel, c.channel_url)
+              }
+              className={`${button("secondary", "sm")} block max-w-full truncate`}
+            >
+              {c.channel}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** A channel that downloads or cleans up for everyone but you do not subscribe to. */
 function ServerChannelRow({
   sub,
@@ -370,7 +406,7 @@ export default function Subscriptions() {
               </p>
               <p className="mt-1 text-sm">
                 {limited
-                  ? "The channels chosen for your account are on Home."
+                  ? "You can watch the channels below all the same."
                   : can("manage_subscriptions")
                     ? "Search for a channel above, or open one from the library and press Subscribe."
                     : "Your account can’t subscribe to channels. An administrator can allow it."}
@@ -392,6 +428,7 @@ export default function Subscriptions() {
               ))}
             </ul>
           )}
+          {limited && <AllowedChannels />}
           {server.length > 0 && (
             <section className="mt-8" aria-labelledby="server-channels">
               <h2

@@ -13,7 +13,7 @@ export default function RequirePermission({
   permission: Permission | "admin";
   children: React.ReactNode;
 }) {
-  const { can, isAdmin } = useAuth();
+  const { can, isAdmin, user } = useAuth();
   if (permission === "admin" ? isAdmin : can(permission))
     return <>{children}</>;
   return (
@@ -24,7 +24,9 @@ export default function RequirePermission({
       <p className="mb-4 text-sm text-gray-400">
         {permission === "admin"
           ? "Only an administrator can open this."
-          : "An administrator can give your account access to this."}
+          : user?.allowed_channels != null
+            ? "It is turned off for accounts that may only watch chosen channels."
+            : "An administrator can give your account access to this."}
       </p>
       <Link to="/" className="text-sm text-accent hover:underline">
         Back to the library

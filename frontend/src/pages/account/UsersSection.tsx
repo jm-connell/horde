@@ -120,6 +120,14 @@ export default function UsersSection() {
                   <span className="rounded-sm bg-ink-800 px-1.5 py-0.5 text-xs text-gray-300">
                     {u.is_admin ? "Admin" : "Member"}
                   </span>
+                  {u.allowed_channels != null && (
+                    <span
+                      className="rounded-sm bg-ink-800 px-1.5 py-0.5 text-xs text-gray-300"
+                      title="Parental controls: may only watch chosen channels"
+                    >
+                      Limited
+                    </span>
+                  )}
                   {u.two_factor_enabled && (
                     <span
                       className="rounded-sm bg-ink-800 px-1.5 py-0.5 text-xs text-success"

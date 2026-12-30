@@ -180,6 +180,16 @@ test("a member can be given a channel nobody downloaded from", async ({
     await member.getByRole("button", { name: /NASA/ }).click();
     await expect(feedCard(member, "Liftoff")).toBeVisible();
     expect(new Set(feeds)).toEqual(new Set(["https://youtube.com/@nasa"]));
+    // A phone has no list of channels on Home: the way there is a link.
+    await member.goto("/");
+    await member
+      .getByRole("link", { name: "Open the channels you can watch" })
+      .click();
+    await member
+      .getByRole("list", { name: "Channels you can watch" })
+      .getByRole("link", { name: "NASA" })
+      .click();
+    await expect(feedCard(member, "Liftoff")).toBeVisible();
   } finally {
     await ctx.close();
   }

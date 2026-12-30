@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import ChannelFeed from "../components/ChannelFeed";
 import GettingStarted from "../components/GettingStarted";
 import MemberWelcome from "../components/MemberWelcome";
@@ -530,7 +530,21 @@ function OnlineLibrary() {
               <p className="text-lg">Every video's file is on disk.</p>
             </div>
           ) : !debouncedSearch && videos.length === 0 && !activeTag ? (
-            <GettingStarted />
+            limits ? (
+              <div className="py-20 text-center text-muted">
+                <p className="text-lg">
+                  Nobody has saved a video from your channels yet.
+                </p>
+                <Link
+                  to="/subscriptions"
+                  className="mt-1 inline-block text-sm text-accent hover:underline"
+                >
+                  Open the channels you can watch
+                </Link>
+              </div>
+            ) : (
+              <GettingStarted />
+            )
           ) : !debouncedSearch && videos.length === 0 ? (
             <div className="py-20 text-center text-muted">
               <p className="text-lg">No videos with this tag.</p>

@@ -148,14 +148,15 @@ then you go camping with no signal. Open the Offline page: it says your videos
 are private and offers **Unlock**. Enter your password and the app acts as you
 on this device until the connection returns, so you can watch your downloads
 and your watch positions stay yours. The account menu shows *<name> (offline)*
-meanwhile. When Horde can reach the server again, whoever the server says is
+meanwhile. Before you hand the device back, press **Lock again**, there or on the
+Offline page. When Horde can reach the server again, whoever the server says is
 signed in takes over again, and the positions you saved offline wait for your
 next sign-in (as they do for any account).
 
 This also works when your kid's account has
 [parental controls](#parental-controls): it is not told how many videos you
-saved or what they are, only that you can unlock yours. Once you have, whoever
-holds the device sees what you see until the connection returns. It takes
+saved or what they are, only that you can unlock yours. Until you lock again or
+the connection returns, whoever holds the device sees what you see. It takes
 private downloads, though: if you share yours (the default), there is nothing
 to unlock, and your videos of channels the kid may not watch come back only
 when you are online and sign in yourself.
@@ -185,6 +186,10 @@ your account**:
 - If your password changes elsewhere, sign in again on each device with the new
   one. Unlock appears only for accounts the device has such a value for, so on
   a device where you have not set it up, switch to your account while online.
+
+Signing out takes a connection: only the server can end a session. Without one
+Horde says so and you stay signed in, since the sign-in page could not let
+anybody back in to what is saved here.
 
 !!! note "Privacy between household accounts, not encryption"
     Private downloads are hidden in the app; the files are not encrypted.

@@ -115,6 +115,13 @@ All notable changes to Horde are documented here. The format follows
 - **Private downloads can be unlocked while a child is signed in.** Without a
   connection the Offline page left the unlock out for an account with parental
   controls, so a parent could not get at their own videos.
+- **A shared phone can be handed back without a connection.** After unlocking your
+  private downloads, **Lock again** returns to the account before. Signing out there
+  shut everybody out of the saved videos until the connection was back, and then
+  you were still signed in; Horde now says that it takes a connection.
+- **A child with parental controls finds every chosen channel on a phone.** The
+  Subscriptions page lists them, also those nobody has saved a video from. The
+  list of users marks limited accounts.
 - **Saved videos play on a device without free space** where an account with
   parental controls had signed in. A download to the device also waits when
   another account signs in, instead of failing.

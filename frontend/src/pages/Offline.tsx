@@ -78,12 +78,13 @@ function savedBy(
   return `Saved by ${accounts.get(item.owner)?.username ?? item.ownerName ?? "another account"}`;
 }
 
-function useRemove() {
+function useRemove(viewer: number | undefined, accounts: AccountRegistry) {
   const confirm = useConfirm();
   return async (item: OfflineItem) => {
+    const other = savedBy(item, viewer, accounts);
     const ok = await confirm({
       title: "Remove offline download?",
-      body: `"${item.video.title}" will be removed from this device.`,
+      body: `"${item.video.title}" will be removed from this device${other ? `, for everybody. ${other}.` : "."}`,
       confirmLabel: "Remove",
       danger: true,
     });
@@ -364,7 +365,8 @@ export default function OfflinePage({
   // A copy plays without asking the server, so ask here what the account may
   // watch by now (parental controls).
   useEffect(() => void refresh(), [refresh]);
-  const remove = useRemove();
+  const limited = user?.allowed_channels != null;
+  const remove = useRemove(viewer, accounts);
   const { jobs } = useDownloads();
   /** The server's file of a saved video: the library's, or its download's. */
   const fileUrl = (item: OfflineItem): string | null => {
@@ -498,7 +500,9 @@ export default function OfflinePage({
           <p className="text-lg text-gray-200">
             {snap.hidden.some((group) => group.count > 0)
               ? "No downloads for this account yet"
-              : "No downloads yet"}
+              : limited
+                ? "Nothing saved here that you can watch"
+                : "No downloads yet"}
           </p>
           <p className="mt-1 text-sm text-muted">
             Tap Download on any video to save it for offline viewing.
