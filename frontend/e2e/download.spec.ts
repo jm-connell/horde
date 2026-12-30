@@ -150,6 +150,11 @@ test("the Download link rings the progress of running downloads", async ({
   // Only queued: the count, but nothing is running yet.
   await expect(link).toContainText("1");
   await expect(ring).toHaveCount(0);
+  const barHeight = () =>
+    page
+      .locator("header[data-horde='nav']")
+      .evaluate((bar) => bar.getBoundingClientRect().height);
+  const height = await barHeight();
 
   frames = [
     {
@@ -161,6 +166,8 @@ test("the Download link rings the progress of running downloads", async ({
     },
   ];
   await expect(ring).toHaveAttribute("data-current-value", "40");
+  // The ring is taller than the count: the bar, and the page under it, stay.
+  expect(await barHeight()).toBe(height);
 
   // The ring goes with the count when the count is turned off.
   await page.goto("/settings?tab=library");

@@ -450,7 +450,7 @@ export default function TopNav() {
     <AnimatedCircularProgressBar
       value={runningPercent ?? 0}
       strokeWidth={9}
-      className="relative h-6 w-6 shrink-0"
+      className="relative -my-0.5 h-6 w-6 shrink-0"
     >
       <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-on-accent">
         <RollingNumber value={activeCount} />
