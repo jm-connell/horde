@@ -9,6 +9,9 @@ export const CUSTOM_CSS_MAX_CHARS = 64_000;
 
 export const CUSTOM_CSS_PLACEHOLDER = `:root {
   --accent: 255 120 40;
+  --accent-text: 255 120 40;
+  --accent-soft: 255 170 110;
+  --accent-deep: 200 80 20;
 }
 
 .ui-card {
@@ -33,6 +36,10 @@ export const CSS_VARIABLES: CssHookRow[] = [
   { selector: "--ink-700", meaning: "Borders and rings" },
   { selector: "--ink-600", meaning: "Muted chrome / track fills" },
   { selector: "--accent", meaning: "Accent / interactive color" },
+  {
+    selector: "--accent-text",
+    meaning: "Accent as text (links, the open page in the menu)",
+  },
   { selector: "--accent-soft", meaning: "Lighter accent (hover, chips)" },
   { selector: "--accent-deep", meaning: "Darker accent" },
   {

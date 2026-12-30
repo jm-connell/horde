@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { contextAs, CSRF_HEADERS, expect, test, videoCard } from "./fixtures";
+import { CUSTOM_CSS_PLACEHOLDER } from "../src/customCss";
 
 /**
  * The response to the PATCH /api/settings that carries `field` set to `value`.
@@ -712,6 +713,71 @@ test("AI panes and system status render without calling providers", async ({
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/tab=system/);
+});
+
+test("one line of custom CSS recolors the accent's text too", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "horde.settings",
+      JSON.stringify({
+        customCssEnabled: true,
+        customCss: ":root { --accent: 255 120 40; }",
+      })
+    )
+  );
+  await page.goto("/playlists");
+  const orange = "rgb(255, 120, 40)";
+  await expect(
+    page.getByRole("link", { name: "HORDE" }).getByText("HORDE")
+  ).toHaveCSS("color", orange);
+  await expect(
+    page.getByRole("link", { name: /^Playlists/ }).locator("visible=true")
+  ).toHaveCSS("color", orange);
+});
+
+test("the custom CSS examples recolor the whole accent in every theme", async ({
+  page,
+}) => {
+  const read = (path: string) =>
+    readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
+  const recipe = /Warm accent[^`]*```css\n([^`]*)```/.exec(
+    read("../../docs/settings/custom-css.md")
+  )![1];
+  const themes = Array.from(
+    read("../src/index.css").matchAll(/^\[data-theme="(\w+)"\] \{$/gm),
+    (match) => match[1]
+  );
+  expect(themes).toContain("light");
+  await page.goto("/");
+  for (const css of [CUSTOM_CSS_PLACEHOLDER, recipe]) {
+    const kept = await page.evaluate(
+      ([example, names]) => {
+        const root = document.documentElement;
+        const accents = ["", "-soft", "-deep", "-text"].map(
+          (suffix) => `--accent${suffix}`
+        );
+        const colors = () =>
+          accents.map((name) => getComputedStyle(root).getPropertyValue(name));
+        const style = document.createElement("style");
+        style.textContent = example;
+        const found: string[] = [];
+        for (const theme of ["default", ...names]) {
+          root.setAttribute("data-theme", theme);
+          const own = colors();
+          document.head.append(style);
+          colors().forEach((color, i) => {
+            if (color === own[i]) found.push(`${theme} ${accents[i]}`);
+          });
+          style.remove();
+        }
+        return found;
+      },
+      [css, themes] as const
+    );
+    expect(kept, css).toEqual([]);
+  }
 });
 
 test("a change made just before a reload is still saved", async ({ page }) => {

@@ -261,7 +261,9 @@ select.ui-select-chevron {
   --accent: 34 211 238;
   --accent-soft: 103 232 249;
   --text-muted: 135 138 145;
-  --accent-text: 34 211 238;
+  /* The accent as text. A theme whose accent is too dark or too light to read
+     has a value of its own. */
+  --accent-text: var(--accent);
   --accent-deep: 8 145 178;
   --video-accent: var(--accent-text);
   /* Dark themes put the page color on the accent; light ones override. */
@@ -282,7 +284,7 @@ select.ui-select-chevron {
   --accent: 34 211 238;
   --accent-soft: 103 232 249;
   --text-muted: 127 128 134;
-  --accent-text: 34 211 238;
+  --accent-text: var(--accent);
   --accent-deep: 8 145 178;
 }
 
@@ -297,7 +299,7 @@ select.ui-select-chevron {
   --accent: 74 222 128;
   --accent-soft: 134 239 172;
   --text-muted: 128 143 133;
-  --accent-text: 74 222 128;
+  --accent-text: var(--accent);
   --accent-deep: 34 197 94;
 }
 
@@ -363,7 +365,7 @@ select.ui-select-chevron {
   --accent: 0 245 255;
   --accent-soft: 100 250 255;
   --text-muted: 157 157 170;
-  --accent-text: 0 245 255;
+  --accent-text: var(--accent);
   --accent-deep: 0 200 210;
 }
 
