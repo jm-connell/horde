@@ -55,6 +55,15 @@ test("subscribing to a live channel lists it quietly in the sidebar", async ({
   await expect(page.getByRole("region", { name: "Live now" })).toHaveCount(0);
 });
 
+test("a subscribed channel that is live says so beside its name", async ({
+  page,
+}) => {
+  const card = await subscribeTo(page, "@hordelive");
+  await expect(
+    card.getByRole("link", { name: /^Watch .* live$/ })
+  ).toHaveAttribute("href", /\/watch\?url=/);
+});
+
 test("unsubscribing removes the live entry", async ({ page }) => {
   const card = await subscribeTo(page, "@hordelive");
   await card.getByRole("button", { name: /^Settings for / }).click();

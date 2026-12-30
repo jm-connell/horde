@@ -1,3 +1,5 @@
+import type { LiveChannel } from "../types";
+
 const TAB_SUFFIXES = new Set([
   "videos",
   "streams",
@@ -89,6 +91,11 @@ export function isYoutubeChannelUrl(raw: string | null | undefined): boolean {
   if (!norm) return false;
   const host = new URL(norm).hostname;
   return host === "youtube.com" || host.endsWith(".youtube.com");
+}
+
+/** The watch page of a channel's broadcast. */
+export function liveHref(item: LiveChannel): string {
+  return `/watch?url=${encodeURIComponent(item.watch_url)}&channel=${encodeURIComponent(item.channel_name ?? "")}`;
 }
 
 /** A viewer count in short: "950", "1.2K", "2.5M". */

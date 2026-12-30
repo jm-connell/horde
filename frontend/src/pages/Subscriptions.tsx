@@ -8,20 +8,22 @@ import { button } from "../components/buttons";
 import { MoreIcon } from "../components/icons";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { useSettings } from "../hooks/useSettings";
 import { useAskChannels } from "../queries/ask";
 import {
   useChannelAvatar,
+  useLiveNow,
   useSubscribe,
   useSubscriptions,
 } from "../queries/follows";
 import { queryKeys } from "../queries/keys";
-import type { AskChannel, Subscription } from "../types";
+import type { AskChannel, LiveChannel, Subscription } from "../types";
 import { formatCompactCount, formatRelative } from "../utils";
 import { askChannelFinder } from "./ask/askLinks";
 import { saveChannelUrl } from "./libraryStorage";
 import AddChannel from "./subscriptions/AddChannel";
 import { subscriptionMatches } from "./subscriptions/match";
-import { normalizeChannelUrl } from "../utils/followUrl";
+import { liveHref, normalizeChannelUrl } from "../utils/followUrl";
 import ChannelSettingsSheet from "./library/channelSettings/ChannelSettingsSheet";
 import {
   autodownloadChipLabel,
@@ -132,10 +134,13 @@ function videoCount(sub: Subscription): string {
 const SubscriptionCard = memo(function SubscriptionCard({
   sub,
   ask,
+  live,
   onOpen,
 }: {
   sub: Subscription;
   ask: AskChannel | null;
+  /** The broadcast that is on now. */
+  live: LiveChannel | undefined;
   onOpen: (sub: Subscription) => void;
 }) {
   const name = channelName(sub);
@@ -162,6 +167,20 @@ const SubscriptionCard = memo(function SubscriptionCard({
             )}
           </div>
           <div className="flex min-w-0 items-center gap-1.5">
+            {live && (
+              <Link
+                to={liveHref(live)}
+                title={live.title ?? undefined}
+                aria-label={`Watch ${name} live`}
+                className={`${chip} hover:text-accent`}
+              >
+                <span
+                  aria-hidden
+                  className="h-1.5 w-1.5 rounded-full bg-red-500/80"
+                />
+                Live
+              </Link>
+            )}
             <p
               className="min-w-0 shrink-[2] truncate text-xs text-muted"
               title={
@@ -280,6 +299,17 @@ export default function Subscriptions() {
     () => askChannelFinder(askChannels ?? []),
     [askChannels]
   );
+  const [{ showLiveStreams }] = useSettings();
+  const { live } = useLiveNow({ enabled: showLiveStreams });
+  // The first of a channel's broadcasts, as listed on Home.
+  const liveOf = useMemo(() => {
+    const found = new Map<string | null, LiveChannel>();
+    for (const item of showLiveStreams ? live : []) {
+      const url = normalizeChannelUrl(item.channel_url);
+      if (!found.has(url)) found.set(url, item);
+    }
+    return found;
+  }, [live, showLiveStreams]);
   const [open, setOpen] = useState<Subscription | null>(null);
   /** What the add box holds, once typing pauses. */
   const [typed, setTyped] = useState("");
@@ -356,6 +386,7 @@ export default function Subscriptions() {
                   key={sub.channel_url}
                   sub={sub}
                   ask={findAsk(sub.channel_url, sub.channel_name)}
+                  live={liveOf.get(normalizeChannelUrl(sub.channel_url))}
                   onOpen={setOpen}
                 />
               ))}
