@@ -4,6 +4,7 @@ import {
   CSRF_HEADERS,
   expect,
   feedCard,
+  openSearchBox,
   test,
   videoCard,
 } from "./fixtures";
@@ -245,3 +246,22 @@ for (const [who, account, barred] of [
     expect(asked).toEqual([]);
   });
 }
+
+test("the search bar's YouTube switch is only for those who may set it", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const chip = { name: "Toggle YouTube search results" };
+  await page.goto("/");
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+  await (await openSearchBox(page)).focus();
+  await expect(page.getByRole("switch", chip)).toBeVisible();
+  const ctx = await contextAs(browser, baseURL, "member");
+  const member = await ctx.newPage();
+  await member.goto("/");
+  await expect(videoCard(member, "Kiln fire")).toBeVisible();
+  await (await openSearchBox(member)).focus();
+  await expect(member.getByRole("switch", chip)).toHaveCount(0);
+  await ctx.close();
+});
