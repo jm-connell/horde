@@ -558,12 +558,16 @@ def test_subscriptions_outside_the_list_are_not_named(
 ):
     follows.follow(session, member_user.id, NIGHT_URL, "Night Frights")
     follows.follow(session, member_user.id, KIDS_URL, "Kids Craft")
+    follows.unfollow(session, member_user.id, "https://youtube.com/@scarytales")
     _restrict(client, member_user, [{"url": KIDS_URL, "name": "Kids Craft"}])
-    listed = member_client.get("/api/follows").json()["items"]
-    assert [f["channel_name"] for f in listed] == ["Kids Craft"]
+    listed = member_client.get("/api/follows").json()
+    assert [f["channel_name"] for f in listed["items"]] == ["Kids Craft"]
+    assert listed["declined"] == []
     # They are kept: lifting the limits shows them again.
     _restrict(client, member_user, None)
-    assert len(member_client.get("/api/follows").json()["items"]) == 2
+    listed = member_client.get("/api/follows").json()
+    assert len(listed["items"]) == 2
+    assert listed["declined"] == ["https://youtube.com/@scarytales"]
 
 
 def test_downloads_reach_only_allowed_videos(member_client, restricted):

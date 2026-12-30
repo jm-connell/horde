@@ -91,7 +91,11 @@ def list_follows(
             if user.allowed is None
             or user.allowed.allows(f.channel_url, f.channel_name)
         ],
-        declined=follows.declined_urls(session, user.id),
+        declined=[
+            url
+            for url in follows.declined_urls(session, user.id)
+            if user.allowed is None or user.allowed.allows(url, None)
+        ],
     )
 
 
