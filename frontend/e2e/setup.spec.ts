@@ -119,6 +119,25 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   // A reload stays on the same step.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Look" })).toBeVisible();
+  // The browser's Back goes one step back, as the wizard's own does, and
+  // does not leave Horde.
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", { name: "Playback compatibility" })
+  ).toBeVisible();
+  await stepSettled(page);
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("heading", { name: "Downloads" })).toBeVisible();
+  await stepSettled(page);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
+  for (const next of ["Downloads", "Playback compatibility", "Look"]) {
+    await stepSettled(page);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: next })).toBeVisible();
+  }
   const oled = page.getByRole("button", { name: "OLED (true black)" });
   await oled.click();
   await expect(oled).toHaveAttribute("aria-pressed", "true");
@@ -214,6 +233,10 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Get started" })
   ).toBeVisible();
+  // Back from there does not go through the steps that are done.
+  await expect
+    .poll(() => page.evaluate(() => window.history.state?.idx))
+    .toBe(0);
   await page.getByRole("link", { name: "Open Download" }).click();
   await expect(page).toHaveURL(/\/download$/);
   await expect(

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useUpdateAppSettings } from "../queries/app";
 import { dataOrNull, useSystemStats } from "../queries/status";
@@ -52,11 +52,18 @@ const STEP_TITLE: Record<Step, string> = {
 
 const STEP_MS = 300;
 
-// The step survives a reload (the wizard is long, and a reload restarted it).
+// The step survives leaving and opening Horde again in the same tab.
 const STEP_KEY = "horde.setupStep";
 function savedStep(): Step {
   const saved = getItem(STEP_KEY, "session");
   return STEPS.find((s) => s === saved) ?? "welcome";
+}
+
+/** Each step is a history entry, so that Back goes one step back. */
+interface StepEntry {
+  step: Step;
+  /** How many of the wizard's entries are before this one. */
+  before: number;
 }
 
 type Device = "computers" | "apple" | "tv";
@@ -81,7 +88,12 @@ export default function Setup() {
   const navigate = useNavigate();
   const saveAppSettings = useUpdateAppSettings();
   const [settings, update] = useSettings();
-  const [step, setStep] = useState<Step>(savedStep);
+  // The way in has no entry yet: it becomes the one of the step it opens on.
+  const entry = useLocation().state as StepEntry | null;
+  const step = entry?.step ?? savedStep();
+  const before = entry?.before ?? 0;
+  const replaceStep = (to: Step) =>
+    navigate("/setup", { replace: true, state: { step: to, before } });
   const [devices, setDevices] = useState<Set<Device>>(new Set());
   const [health, setHealth] = useState<HealthStats | null>(null);
   const systemStats = dataOrNull(useSystemStats());
@@ -125,10 +137,11 @@ export default function Setup() {
     setItem(STEP_KEY, step, "session");
   }, [step]);
 
-  // A reload can restore a step this install leaves out.
   useEffect(() => {
-    if (!steps.includes(step)) setStep("look");
-  }, [steps, step]);
+    // A reload can restore a step this install leaves out.
+    if (!steps.includes(step)) replaceStep("look");
+    else if (!entry) replaceStep(step);
+  });
 
   useEffect(() => {
     if (step === prevStepRef.current) return;
@@ -172,7 +185,10 @@ export default function Setup() {
       await saveAppSettings({ setup_completed: true });
       removeItem(STEP_KEY, "session");
       markSetupCompleted();
-      navigate("/", { replace: true });
+      // From here on /setup leads home, and so does the wizard's first entry:
+      // Back from there does not go through the steps.
+      if (before > 0) navigate(-before);
+      else navigate("/", { replace: true });
     } catch {
       setFinishing(false);
     }
@@ -182,11 +198,17 @@ export default function Setup() {
   const animating = leaving != null;
   const goNext = () => {
     if (animating) return;
-    setStep(steps[Math.min(stepIndex + 1, steps.length - 1)]);
+    navigate("/setup", {
+      state: {
+        step: steps[Math.min(stepIndex + 1, steps.length - 1)],
+        before: before + 1,
+      } satisfies StepEntry,
+    });
   };
   const goBack = () => {
     if (animating) return;
-    setStep(steps[Math.max(stepIndex - 1, 0)]);
+    if (before > 0) navigate(-1);
+    else replaceStep(steps[Math.max(stepIndex - 1, 0)]);
   };
 
   /**

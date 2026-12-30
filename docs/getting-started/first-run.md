@@ -19,7 +19,7 @@ You have Horde running (Docker or local dev). This page walks through the first 
 !!! tip "Moving from another Horde?"
     On a new install, the first screen also offers **Moving from another Horde? Restore from a backup**. Pick a backup made in **Settings → System → Backup** (upload it, or look in a folder the server can see), check the preview and restore: Horde restarts with the accounts, settings, playlists and history of the old one, and you sign in with your old password instead of running the wizard. See [Restore a backup](../ops/backup-restore.md#restore).
 
-Right after you create the admin account (step 1 of 8 in the wizard's counter), a short **setup wizard** runs the remaining steps (on a new install, and again after **Settings → System → Reset Horde**). Every step can be changed later in [Settings](../settings/index.md), so do not worry about getting it perfect:
+Right after you create the admin account (step 1 of 8 in the wizard's counter), a short **setup wizard** runs the remaining steps (on a new install, and again after **Settings → System → Reset Horde**). The browser's Back goes one step back, and a reload stays on the step. Every step can be changed later in [Settings](../settings/index.md), so do not worry about getting it perfect:
 
 1. **Welcome**: how many videos the library has and how much disk space is free. **Use defaults** here skips the rest of the wizard.
 2. **Downloads**: the quality preselected whenever you start a download (**Best available** unless you pick a cap such as 1080p, or audio only), and whether to even out the volume of new downloads (loudness normalization).
