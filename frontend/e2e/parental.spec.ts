@@ -336,8 +336,10 @@ test.describe("the next account in the same tab", () => {
     baseURL,
   }) => {
     // Playwright turns off what keeps a page whole for Back.
+    // Its small headless browser never does that.
+    const executablePath = process.env.PW_CHROMIUM_EXECUTABLE;
     const browser = await playwright.chromium.launch({
-      executablePath: process.env.PW_CHROMIUM_EXECUTABLE || undefined,
+      ...(executablePath ? { executablePath } : { channel: "chromium" }),
       ignoreDefaultArgs: ["--disable-back-forward-cache"],
     });
     try {
