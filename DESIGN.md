@@ -217,7 +217,10 @@ more on touch screens so iOS does not zoom.
 Single-column app shell under a fixed translucent header. Pages sit in a centred
 container with a 16px gutter on phones, wider on desktop; settings and forms cap
 at `max-w-2xl`, the library grid and watch page use the full width. The library
-is a responsive card grid with an optional channel sidebar (one column on phones, then as many columns as fit the grid's own width at 200px or more each, at most five, four beside the open sidebar, both moved by the Card size setting: `.video-grid`, so docking the chat drops a column and never squeezes the cards); the watch page puts
+is a responsive card grid with an optional channel sidebar (one column on phones, then as many columns as fit the grid's own width at 200px or more each, at most five, four beside the open sidebar, both moved by the Card size setting: `.video-grid`, so docking the chat drops a column and never squeezes the cards). Folded, the
+sidebar takes no room: its arrow is the first thing in the header row (home,
+tag and channel pages alike) and the page starts at its left edge; open, the
+arrow is in the sidebar's own heading, in nearly the same place. The watch page puts
 the player first with metadata and a related-videos sidebar beside it on wide
 screens and below it on narrow ones. Its buttons are under the title, and on a
 phone all of them are in the ••• menu that ends the details line (bare dots,

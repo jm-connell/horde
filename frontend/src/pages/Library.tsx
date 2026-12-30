@@ -39,7 +39,7 @@ import HomeControls from "./library/HomeControls";
 import LibraryGrid, { type LibraryGridOptions } from "./library/LibraryGrid";
 import LibraryHeader from "./library/LibraryHeader";
 import LibraryLoadError from "./library/LibraryLoadError";
-import LibrarySidebar from "./library/LibrarySidebar";
+import LibrarySidebar, { SidebarExpandButton } from "./library/LibrarySidebar";
 import { QueueBottomDock, QueueSidePanel } from "./library/QueueDock";
 import SearchResults from "./library/SearchResults";
 import TagDrawer from "./library/TagDrawer";
@@ -321,6 +321,15 @@ function OnlineLibrary() {
         ? "Library"
         : "Home";
 
+  // First in whichever header the page has.
+  const expandChannels = sidebarCollapsed && (
+    <SidebarExpandButton
+      buttonRef={sidebar.expandRef}
+      hidden={sidebar.sidebarOverlayOpen}
+      onClick={sidebar.openSidebar}
+    />
+  );
+
   return (
     <div className={`flex gap-6${queueDock.dockedBottom ? " pb-4" : ""}`}>
       {queueDock.showQueuePanel && !queueDock.queueDockedBottom && (
@@ -338,7 +347,7 @@ function OnlineLibrary() {
         onToggleShowAll={() => setShowAllChannels((v) => !v)}
         onSelectChannel={channelNav.selectChannel}
         onSelectRemoteChannel={channelNav.selectRemoteChannel}
-        onOpen={sidebar.openSidebar}
+        collapseRef={sidebar.collapseRef}
         onClose={sidebar.closeSidebar}
       />
 
@@ -349,12 +358,16 @@ function OnlineLibrary() {
         className="min-w-0 flex-1 outline-hidden"
       >
         {forbidden ? (
-          <h1 className="mb-4 truncate text-2xl font-bold text-gray-100">
-            {activeChannel}
-          </h1>
+          <div className="mb-4 flex items-center gap-3">
+            {expandChannels}
+            <h1 className="truncate text-2xl font-bold text-gray-100">
+              {activeChannel}
+            </h1>
+          </div>
         ) : onChannelPage && activeChannel ? (
           <>
             <ChannelHeader
+              leading={expandChannels}
               channel={activeChannel}
               channelUrl={activeChannelUrl}
               stat={activeChannelStat}
@@ -392,6 +405,7 @@ function OnlineLibrary() {
           </>
         ) : (
           <LibraryHeader
+            leading={expandChannels}
             headline={headline}
             isHome={isHome}
             showHomeTabs={showHomeTabs}

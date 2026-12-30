@@ -618,6 +618,29 @@ test("a window made narrow and wide again keeps the channel rail open", async ({
   await expect(rail).toBeVisible();
 });
 
+test("the folded channel rail takes no room from the page", async ({
+  page,
+}) => {
+  test.skip(!hasChannelRail(page), "the channel rail is desktop only");
+  await page.goto("/");
+  const left = async (locator: import("@playwright/test").Locator) =>
+    (await locator.boundingBox())!.x;
+  const collapse = page.getByRole("button", { name: "Collapse sidebar" });
+  const expand = page.getByRole("button", { name: "Expand channels" });
+  await collapse.focus();
+  await page.keyboard.press("Enter");
+  // The focus goes along with the arrow, both ways.
+  await expect(expand).toBeFocused();
+  const card = page.locator("#home-panel [data-horde='video-card']").first();
+  const logo = page.getByRole("link", { name: "HORDE" });
+  await expect
+    .poll(async () => Math.round((await left(card)) - (await left(logo))))
+    .toBe(0);
+  expect(await left(expand)).toBeCloseTo(await left(card), 0);
+  await page.keyboard.press("Enter");
+  await expect(collapse).toBeFocused();
+});
+
 test("a modified click on Home leaves this tab's channel open", async ({
   page,
   context,

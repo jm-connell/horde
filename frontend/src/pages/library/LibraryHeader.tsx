@@ -13,6 +13,7 @@ import HomeTabs from "./HomeTabs";
  * (ChannelHeader).
  */
 export default function LibraryHeader({
+  leading,
   headline,
   isHome,
   showHomeTabs,
@@ -23,6 +24,8 @@ export default function LibraryHeader({
   settings,
   children,
 }: {
+  /** Before the title: the folded channel list's arrow. */
+  leading?: ReactNode;
   headline: string;
   isHome: boolean;
   showHomeTabs: boolean;
@@ -44,13 +47,23 @@ export default function LibraryHeader({
         isHome ? "max-md:flex-wrap md:flex-nowrap" : "flex-wrap"
       }`}
     >
-      <h1
-        className={`${
-          isHome ? "sr-only lg:not-sr-only lg:flex" : "flex"
-        } shrink-0 items-center gap-2 text-2xl font-bold text-gray-100`}
+      {/* The arrow never stands alone on a line: a long tag is cut instead. */}
+      <div
+        className={
+          isHome ? "contents" : "flex max-w-full min-w-0 items-center gap-3"
+        }
       >
-        {headline}
-      </h1>
+        {leading}
+        <h1
+          className={`${
+            isHome
+              ? "sr-only shrink-0 lg:not-sr-only lg:flex"
+              : "min-w-0 truncate"
+          } text-2xl font-bold text-gray-100`}
+        >
+          {headline}
+        </h1>
+      </div>
 
       {missingOnly && (
         <button
