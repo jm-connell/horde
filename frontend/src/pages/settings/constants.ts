@@ -56,28 +56,14 @@ export const DISCOVERY_TIP =
 export const METADATA_INTERVAL_TIP =
   "For video metadata and channel video lists.";
 
+/** Status rows whose name does not say enough. */
 export const STATUS_TIPS = {
-  horde:
-    "The Horde release this install runs (a build from source without one shows its commit). Compared to GitHub so you can see if an update is available. Install it from the Updates section above.",
-  ytdlp:
-    "The downloader Horde uses to fetch metadata and video files from YouTube and other sites. Keep it current — extractors break when sites change.",
-  pot: "YouTube issues Proof-of-Origin (PO) tokens to tell real players from bots. Horde’s bgutil-pot sidecar mints them for yt-dlp. If this is down or not set up, downloads and previews often fail with bot-check errors. Docker Compose starts it for you; YTDLP_POT_BASE_URL is where Horde looks for it.",
-  ai: "The AI provider (any OpenAI-compatible endpoint: OpenRouter, Ollama, LM Studio, …) used for summaries, tags, chat, and embeddings. Configure it under AI → Providers.",
+  ytdlp: "Fetches the videos. An old version breaks when sites change.",
+  pot: "Shows YouTube that Horde is not a bot. Without it, downloads often fail.",
   cookies:
-    "Browser or Netscape cookies for yt-dlp. Horde leaves them off public requests and only attaches them after an age-restricted or members-only block on that one video. Bot checks use the PO token sidecar, not cookies. This still identifies your account to YouTube for those gated videos.",
-  library:
-    "How many videos Horde has in its database and how much space they use — downloads and imports, including any still waiting in the import queue.",
-  pendingImport:
-    "Files in the Import queue that still need a title and channel before they join the library (dropped or scanned media).",
-  downloads:
-    "Download jobs that are queued or in progress. “Paused” means the download queue is stopped.",
-  aiQueue:
-    "Background AI work (embeddings, tags, summaries). Depth is waiting jobs; running/failed show worker progress. A blocked reason means the provider isn’t usable.",
-  catalogQueue:
-    "Channel video lists — walking YouTube upload lists so feed search works beyond the visible page.",
-  extractFailure:
-    "The most recent yt-dlp metadata error (bot check, age-restricted/private, PO token, and similar), including the video or channel it happened on. A video's own state (not out yet, removed, members-only) is not shown here.",
-  disk: "Free space on the downloads volume versus total size. Downloads and imports will fail if this runs out.",
+    "Sent only for age-restricted and members-only videos. They tell YouTube who you are.",
+  pendingImport: "Files on the Import page that need a title and channel.",
+  extractFailure: "The last video or channel that could not be read.",
 } as const;
 
 /** The steps of the interface, text and card size settings. */

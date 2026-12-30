@@ -94,10 +94,17 @@ function StatusRow({
   ddClassName = "text-right text-gray-200",
 }: {
   label: string;
-  tip: string;
+  tip?: string;
   children: ReactNode;
   ddClassName?: string;
 }) {
+  const row = (
+    <>
+      <dt className="text-gray-400">{label}</dt>
+      <dd className={ddClassName}>{children}</dd>
+    </>
+  );
+  if (!tip) return <div className="flex justify-between gap-4">{row}</div>;
   return (
     <HelpTip
       as="div"
@@ -105,8 +112,7 @@ function StatusRow({
       placement="bottom"
       className="flex w-full cursor-help justify-between gap-4"
     >
-      <dt className="text-gray-400">{label}</dt>
-      <dd className={ddClassName}>{children}</dd>
+      {row}
     </HelpTip>
   );
 }
@@ -146,7 +152,6 @@ export default function StatusSection({ system }: { system: SystemState }) {
         <dl className="space-y-2 text-sm">
           <StatusRow
             label="Horde"
-            tip={STATUS_TIPS.horde}
             ddClassName="text-right font-mono text-gray-200"
           >
             <span
@@ -190,7 +195,7 @@ export default function StatusSection({ system }: { system: SystemState }) {
             )}
           </StatusRow>
           {health.ai && (
-            <StatusRow label="AI provider" tip={STATUS_TIPS.ai}>
+            <StatusRow label="AI provider">
               {!health.ai.enabled
                 ? "Disabled"
                 : !health.ai.configured
@@ -217,7 +222,7 @@ export default function StatusSection({ system }: { system: SystemState }) {
               ? "Configured"
               : "Not configured"}
           </StatusRow>
-          <StatusRow label="Library" tip={STATUS_TIPS.library}>
+          <StatusRow label="Library">
             {storage
               ? `${storage.video_count} video${
                   storage.video_count === 1 ? "" : "s"
@@ -229,7 +234,7 @@ export default function StatusSection({ system }: { system: SystemState }) {
           <StatusRow label="Pending import" tip={STATUS_TIPS.pendingImport}>
             <RollingNumber value={health.review_pending_count} />
           </StatusRow>
-          <StatusRow label="Active downloads" tip={STATUS_TIPS.downloads}>
+          <StatusRow label="Active downloads">
             <RollingNumber
               value={health.downloads?.active ?? health.active_downloads}
             />
@@ -242,7 +247,7 @@ export default function StatusSection({ system }: { system: SystemState }) {
           </StatusRow>
           {health.workers && (
             <>
-              <StatusRow label="AI queue" tip={STATUS_TIPS.aiQueue}>
+              <StatusRow label="AI queue">
                 <RollingNumber value={health.workers.ai_queue_depth} />
                 {health.workers.ai_running
                   ? ` · ${health.workers.ai_running} running`
@@ -256,10 +261,7 @@ export default function StatusSection({ system }: { system: SystemState }) {
                   </span>
                 ) : null}
               </StatusRow>
-              <StatusRow
-                label="Video list queue"
-                tip={STATUS_TIPS.catalogQueue}
-              >
+              <StatusRow label="Video list queue">
                 <RollingNumber value={health.workers.catalog_queue_depth} />
                 {health.workers.catalog_indexing ? " · listing" : ""}
               </StatusRow>
@@ -277,7 +279,7 @@ export default function StatusSection({ system }: { system: SystemState }) {
             </StatusRow>
           )}
           {health.disk && (
-            <StatusRow label="Disk free" tip={STATUS_TIPS.disk}>
+            <StatusRow label="Disk free">
               {formatSize(health.disk.free_bytes)} /{" "}
               {formatSize(health.disk.total_bytes)}
             </StatusRow>
