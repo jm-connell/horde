@@ -91,6 +91,8 @@ def user_read(user: AuthUser) -> AuthUserRead:
         allowed_channels=None
         if user.allowed is None
         else [AllowedChannelRead(**asdict(c)) for c in user.allowed.channels],
+        hide_comments=user.hide_comments,
+        hide_youtube_links=user.hide_youtube_links,
     )
 
 

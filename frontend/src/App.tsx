@@ -278,6 +278,7 @@ function UserScope({ children }: { children: React.ReactNode }) {
         user.is_admin,
         [...user.permissions].sort(),
         user.allowed_channels ?? null,
+        user.hide_comments,
       ])
     : "";
   const lastRole = useRef(role);

@@ -124,6 +124,9 @@ class AuthUser:
     must_enroll_two_factor: bool = False
     #: Parental controls: the channels this member may watch (None: any).
     allowed: parental.AllowList | None = None
+    #: Parental controls, in force: no comments or live chat, no links to YouTube.
+    hide_comments: bool = False
+    hide_youtube_links: bool = False
 
     @property
     def restricted(self) -> bool:
@@ -131,6 +134,10 @@ class AuthUser:
 
     @classmethod
     def of(cls, user: User) -> AuthUser:
+        allowed = None if user.is_admin else parental.parse(user.allowed_channels)
+        hidden = parental.Options()
+        if allowed is not None:
+            hidden = parental.options(_uid(user))
         return cls(
             id=_uid(user),
             username=user.username,
@@ -140,7 +147,9 @@ class AuthUser:
             share_downloads=user.share_downloads,
             two_factor_enabled=user.totp_enabled_at is not None
             and bool(user.totp_secret),
-            allowed=None if user.is_admin else parental.parse(user.allowed_channels),
+            allowed=allowed,
+            hide_comments=bool(hidden.hide_comments),
+            hide_youtube_links=bool(hidden.hide_youtube_links),
         )
 
     def can(self, permission: str) -> bool:
@@ -512,7 +521,7 @@ def delete_user(
             raise LastAdmin("This is the last administrator and cannot be deleted")
     session.commit()
     playlist_owners.remove_covers(covers)
-    parental.forget_last_list(user_id)
+    parental.forget_account(user_id)
 
 
 # --- Sessions ----------------------------------------------------------------

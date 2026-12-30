@@ -1148,6 +1148,10 @@ class AllowedChannelsWrite(BaseModel):
     """The channels a member may watch; ``null`` lifts the restriction."""
 
     channels: list[AllowedChannelRead] | None = Field(default=None, max_length=500)
+    #: Hide YouTube comments, live chat and chat replay. Omitted: left as it is.
+    hide_comments: bool | None = None
+    #: Hide links to YouTube. Omitted: left as it is.
+    hide_youtube_links: bool | None = None
 
 
 class AuthUserRead(BaseModel):
@@ -1168,6 +1172,10 @@ class AuthUserRead(BaseModel):
     two_factor_enrollment_required: bool = False
     #: Parental controls: the only channels this account may watch (null: any).
     allowed_channels: list[AllowedChannelRead] | None = None
+    #: In force for this account (false while it has no limits): no comments or
+    #: live chat, no links to YouTube.
+    hide_comments: bool = False
+    hide_youtube_links: bool = False
 
 
 class AuthState(BaseModel):
@@ -1346,6 +1354,10 @@ class UserRead(BaseModel):
     #: While there are no limits: the channels chosen when they were last lifted,
     #: to offer again.
     last_allowed_channels: list[AllowedChannelRead] | None = None
+    #: What an administrator chose to hide from this member while it is limited;
+    #: null: never chosen (nothing is hidden).
+    hide_comments: bool | None = None
+    hide_youtube_links: bool | None = None
 
 
 class UserCreate(BaseModel):

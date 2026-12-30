@@ -243,6 +243,8 @@ function user(
     share_downloads: share,
     two_factor_enabled: false,
     two_factor_enrollment_required: false,
+    hide_comments: false,
+    hide_youtube_links: false,
     ...extra,
   };
 }
@@ -261,8 +263,13 @@ describe("DeviceAccounts", () => {
       shareDownloads: true,
       isAdmin: false,
       permissions: ["offline_download"],
+      hideComments: false,
+      hideYoutubeLinks: false,
     });
     expect(stored.get(JON)?.verifier).toBeUndefined();
+    // A choice made since reaches the copy on the device, with nothing else new.
+    await accounts.record(user(JON, "jon", true, { hide_youtube_links: true }));
+    expect(stored.get(JON)?.hideYoutubeLinks).toBe(true);
   });
 
   it("makes a check value at the sign-in of a private account that has downloads here", async () => {

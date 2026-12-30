@@ -111,6 +111,9 @@ export interface DeviceAccount {
    * Missing when an older version wrote this (see `limitsOf`).
    */
   allowedChannels?: Limits;
+  /** Hidden from it while it is limited; missing when an older version wrote this. */
+  hideComments?: boolean;
+  hideYoutubeLinks?: boolean;
   /** The server has no such account any more: nobody can sign in to it. */
   removed?: boolean;
 }

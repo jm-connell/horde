@@ -4670,7 +4670,8 @@ export interface paths {
          *
          *     A restricted member sees and plays only these channels' videos, cannot
          *     search YouTube, and keeps only the permissions that stay inside the list.
-         *     An administrator cannot be restricted.
+         *     An administrator cannot be restricted. ``hide_comments`` and
+         *     ``hide_youtube_links`` apply while the member is limited.
          */
         put: operations["set_allowed_channels_api_users__user_id__allowed_channels_put"];
         post?: never;
@@ -6080,6 +6081,10 @@ export interface components {
         AllowedChannelsWrite: {
             /** Channels */
             channels?: components["schemas"]["AllowedChannelRead"][] | null;
+            /** Hide Comments */
+            hide_comments?: boolean | null;
+            /** Hide Youtube Links */
+            hide_youtube_links?: boolean | null;
         };
         /** AppSettingsRead */
         AppSettingsRead: {
@@ -6498,6 +6503,16 @@ export interface components {
             allowed_channels?: components["schemas"]["AllowedChannelRead"][] | null;
             /** Avatar Version */
             avatar_version?: number | null;
+            /**
+             * Hide Comments
+             * @default false
+             */
+            hide_comments: boolean;
+            /**
+             * Hide Youtube Links
+             * @default false
+             */
+            hide_youtube_links: boolean;
             /** Id */
             id: number;
             /** Is Admin */
@@ -11835,6 +11850,10 @@ export interface components {
             created_at: string;
             /** Disabled */
             disabled: boolean;
+            /** Hide Comments */
+            hide_comments?: boolean | null;
+            /** Hide Youtube Links */
+            hide_youtube_links?: boolean | null;
             /** Id */
             id: number;
             /** Is Admin */

@@ -137,6 +137,72 @@ def test_a_damaged_note_of_the_last_list_is_ignored(client, member_user, damaged
     assert [c["name"] for c in lifted["last_allowed_channels"]] == ["Kids Craft"]
 
 
+def _hide(client, member_user, **options):
+    """Save what is hidden, with the allowed channel, like the panel does."""
+    return client.put(
+        f"/api/users/{member_user.id}/allowed-channels",
+        json={"channels": [{"url": KIDS_URL, "name": "Kids Craft"}], **options},
+    )
+
+
+def _hidden(body):
+    return body["hide_comments"], body["hide_youtube_links"]
+
+
+def test_what_is_hidden_is_kept_and_applies_only_while_limited(
+    client, member_client, member_user
+):
+    def state():
+        return _hidden(member_client.get("/api/auth/state").json()["user"])
+
+    # An older client names no choice: none is made, and nothing is hidden.
+    assert _hidden(_hide(client, member_user).json()) == (None, None)
+    assert state() == (False, False)
+    chosen = _hide(
+        client, member_user, hide_comments=True, hide_youtube_links=False
+    ).json()
+    assert _hidden(chosen) == (True, False)
+    assert state() == (True, False)
+    # Left out, each stays as it is.
+    _hide(client, member_user)
+    assert _hidden(_hide(client, member_user, hide_youtube_links=True).json()) == (
+        True,
+        True,
+    )
+    # Without limits it is only remembered, for the form.
+    assert _hidden(_restrict(client, member_user, None)) == (True, True)
+    assert state() == (False, False)
+
+    assert client.delete(f"/api/users/{member_user.id}").status_code == 204
+    assert not app_settings.load()[parental.OPTIONS]
+
+
+def test_limits_do_not_come_on_without_what_was_to_be_hidden(
+    client, member_user, monkeypatch
+):
+    def broken(change):
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(app_settings, "edit", broken)
+        resp = _hide(client, member_user, hide_comments=True)
+    assert resp.status_code == 503
+    assert resp.json()["code"] == "settings_not_saved"
+    row = next(u for u in client.get("/api/users").json() if u["id"] == member_user.id)
+    assert row["allowed_channels"] is None
+
+
+@pytest.mark.parametrize("damaged", ["yes", {"2": "yes"}, {"2": {"hide_comments": 0}}])
+def test_a_damaged_choice_hides(client, member_client, member_user, damaged):
+    assert member_user.id == 2
+    _hide(client, member_user)
+    app_settings.save({parental.OPTIONS: damaged})
+    assert member_client.get("/api/auth/state").json()["user"]["hide_comments"]
+    # Saving again repairs it.
+    fixed = _hide(client, member_user, hide_comments=False, hide_youtube_links=False)
+    assert _hidden(fixed.json()) == (False, False)
+
+
 def test_an_admin_cannot_be_restricted(client, admin_user):
     resp = client.put(
         f"/api/users/{admin_user.id}/allowed-channels",

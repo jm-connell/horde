@@ -33,7 +33,7 @@ from ..schemas import (
     UserRead,
     UserUpdate,
 )
-from ..services import parental
+from ..services import app_settings, parental
 from ..services.auth import (
     accounts,
     avatars,
@@ -59,6 +59,7 @@ def _hashing(request: Request) -> AbstractContextManager[None]:
 
 def _read(user: User) -> UserRead:
     allowed = None if user.is_admin else parental.parse(user.allowed_channels)
+    hidden = parental.Options() if user.is_admin else parental.options(require_id(user))
     return UserRead(
         id=require_id(user),
         username=user.username,
@@ -82,6 +83,8 @@ def _read(user: User) -> UserRead:
             if allowed is None and not user.is_admin
             else None
         ),
+        hide_comments=hidden.hide_comments,
+        hide_youtube_links=hidden.hide_youtube_links,
     )
 
 
@@ -103,7 +106,8 @@ def set_allowed_channels(
 
     A restricted member sees and plays only these channels' videos, cannot
     search YouTube, and keeps only the permissions that stay inside the list.
-    An administrator cannot be restricted.
+    An administrator cannot be restricted. ``hide_comments`` and
+    ``hide_youtube_links`` apply while the member is limited.
     """
     user = session.get(User, user_id)
     if user is None:
@@ -130,6 +134,20 @@ def set_allowed_channels(
             )
             if url or name
         ]
+    # Before the limits: they must not be on without what was to be hidden.
+    try:
+        parental.save_options(
+            user_id,
+            hide_comments=payload.hide_comments,
+            hide_youtube_links=payload.hide_youtube_links,
+        )
+    except (app_settings.SettingsError, OSError) as exc:
+        logger.exception("could not save what is hidden from user %d", user_id)
+        raise CodedHTTPException(
+            503,
+            "Nothing was saved: Horde could not write its settings file",
+            "settings_not_saved",
+        ) from exc
     user.allowed_channels = parental.dump(channels)
     parental.verified_streams().forget_user(user_id)
     user.updated_at = utcnow()

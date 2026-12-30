@@ -73,6 +73,8 @@ function stateOfAccount(account: DeviceAccount): AuthState {
       is_admin: account.isAdmin,
       permissions: account.permissions,
       allowed_channels: limitsOf(account)?.slice() ?? null,
+      hide_comments: account.hideComments ?? false,
+      hide_youtube_links: account.hideYoutubeLinks ?? false,
       avatar_version: null,
       share_downloads: account.shareDownloads,
       two_factor_enabled: false,

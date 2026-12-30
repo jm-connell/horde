@@ -215,6 +215,8 @@ function sameAccount(a: DeviceAccount, b: DeviceAccount): boolean {
     a.verifier === b.verifier &&
     // A record of an older version has none, which is not the same as null.
     JSON.stringify(a.allowedChannels) === JSON.stringify(b.allowedChannels) &&
+    a.hideComments === b.hideComments &&
+    a.hideYoutubeLinks === b.hideYoutubeLinks &&
     a.permissions.length === b.permissions.length &&
     a.permissions.every((p, i) => p === b.permissions[i])
   );
@@ -359,6 +361,8 @@ export class DeviceAccounts {
       isAdmin: user.is_admin,
       permissions: user.permissions,
       allowedChannels: user.allowed_channels,
+      hideComments: user.hide_comments,
+      hideYoutubeLinks: user.hide_youtube_links,
       ...(verifier ? { verifier } : {}),
     };
     if (password === undefined && existing && sameAccount(existing, next))

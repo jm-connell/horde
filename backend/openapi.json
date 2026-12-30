@@ -1944,6 +1944,28 @@
               }
             ],
             "title": "Channels"
+          },
+          "hide_comments": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide Comments"
+          },
+          "hide_youtube_links": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide Youtube Links"
           }
         },
         "title": "AllowedChannelsWrite",
@@ -3077,6 +3099,16 @@
               }
             ],
             "title": "Avatar Version"
+          },
+          "hide_comments": {
+            "default": false,
+            "title": "Hide Comments",
+            "type": "boolean"
+          },
+          "hide_youtube_links": {
+            "default": false,
+            "title": "Hide Youtube Links",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -17494,6 +17526,28 @@
           "disabled": {
             "title": "Disabled",
             "type": "boolean"
+          },
+          "hide_comments": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide Comments"
+          },
+          "hide_youtube_links": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide Youtube Links"
           },
           "id": {
             "title": "Id",
@@ -33026,7 +33080,7 @@
     },
     "/api/users/{user_id}/allowed-channels": {
       "put": {
-        "description": "Parental controls: limit a member to these channels (``null`` lifts it).\n\nA restricted member sees and plays only these channels' videos, cannot\nsearch YouTube, and keeps only the permissions that stay inside the list.\nAn administrator cannot be restricted.",
+        "description": "Parental controls: limit a member to these channels (``null`` lifts it).\n\nA restricted member sees and plays only these channels' videos, cannot\nsearch YouTube, and keeps only the permissions that stay inside the list.\nAn administrator cannot be restricted. ``hide_comments`` and\n``hide_youtube_links`` apply while the member is limited.",
         "operationId": "set_allowed_channels_api_users__user_id__allowed_channels_put",
         "parameters": [
           {

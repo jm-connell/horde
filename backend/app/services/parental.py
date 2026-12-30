@@ -16,6 +16,11 @@ member everything outside the list is gone, not just hidden:
   are withheld whatever was granted (``KEPT_PERMISSIONS`` stay); Ask's keyword
   search and channel list show only the allowed channels.
 
+Per member the administrator also chooses whether strangers' text (YouTube
+comments, live chat and its replay) and links to YouTube are hidden
+(``Options``). The server withholds the text; the links are left out by the
+interface, since playing a stream needs its address.
+
 A channel matches by its normalized URL or, for videos without one, its name
 (case-insensitive): the library's channels are known by name.
 """
@@ -27,8 +32,7 @@ import logging
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from functools import cached_property
 from typing import Any
 
@@ -53,6 +57,10 @@ VERIFIED_TTL_SEC = 6 * 3600
 #: lifted. Not in ``users.allowed_channels``, where any list means limits, to an
 #: older Horde too (which leaves this key alone).
 LAST_LISTS = "parental_last_channels"
+#: In ``app_settings.json``: user id -> ``Options``. Not in the database, which an
+#: older Horde must still open, nor in ``users.allowed_channels``, where it reads
+#: anything but a list as "allow nothing".
+OPTIONS = "parental_options"
 
 
 def normalize_channel_url(url: str) -> str | None:
@@ -217,33 +225,109 @@ def _last_lists(settings: dict[str, Any]) -> dict[str, str]:
     return {user: raw for user, raw in lists.items() if isinstance(raw, str)}
 
 
-def _edit_last_lists(change: Callable[[dict[str, str]], object]) -> None:
-    def updates(current: dict[str, Any]) -> dict[str, Any]:
-        lists = _last_lists(current)
-        change(lists)
-        return {LAST_LISTS: lists}
-
+def remember_last_list(user_id: int, raw: str) -> None:
+    """Keep a list (as stored) that is being lifted, to offer it again."""
     try:
-        app_settings.edit(updates)
+        app_settings.edit(
+            lambda current: {
+                LAST_LISTS: {**_last_lists(current), str(user_id): raw},
+            }
+        )
     except app_settings.SettingsError, OSError:
         # Only a convenience: the limits themselves are in the database.
         logger.warning("could not update the last allowed channels", exc_info=True)
 
 
-def remember_last_list(user_id: int, raw: str) -> None:
-    """Keep a list (as stored) that is being lifted, to offer it again."""
-    _edit_last_lists(lambda lists: lists.update({str(user_id): raw}))
+def forget_account(user_id: int) -> None:
+    """The account is gone, and with it what the settings file kept for it."""
+    key = str(user_id)
 
+    def without(current: dict[str, Any]) -> dict[str, Any]:
+        return {
+            name: {user: v for user, v in kept.items() if user != key}
+            for name in (LAST_LISTS, OPTIONS)
+            if isinstance(kept := current.get(name), dict) and key in kept
+        }
 
-def forget_last_list(user_id: int) -> None:
-    """The account is gone."""
-    if str(user_id) in _last_lists(app_settings.load()):
-        _edit_last_lists(lambda lists: lists.pop(str(user_id), None))
+    try:
+        if without(app_settings.load()):
+            app_settings.edit(without)
+    except app_settings.SettingsError, OSError:
+        logger.warning("could not forget a deleted account's limits", exc_info=True)
 
 
 def last_list(user_id: int) -> AllowList | None:
     """The channels chosen when the member's limits were last lifted."""
     return parse(_last_lists(app_settings.load()).get(str(user_id)))
+
+
+@dataclass(frozen=True)
+class Options:
+    """What else is hidden from a limited member; None: never chosen (shown)."""
+
+    hide_comments: bool | None = None
+    hide_youtube_links: bool | None = None
+
+
+#: For a choice that is there but cannot be read: like ``parse``, a damaged file
+#: must not show what was hidden.
+HIDE_ALL = Options(hide_comments=True, hide_youtube_links=True)
+
+
+def _options_in(settings: dict[str, Any], user_id: int) -> Options:
+    kept = settings.get(OPTIONS)
+    entry = kept.get(str(user_id)) if isinstance(kept, dict) else kept
+    if entry is None:
+        return Options()
+    if not isinstance(entry, dict):
+        return HIDE_ALL
+
+    def choice(name: str) -> bool | None:
+        value = entry.get(name)
+        return value if value is None or isinstance(value, bool) else True
+
+    return Options(choice("hide_comments"), choice("hide_youtube_links"))
+
+
+def options(user_id: int) -> Options:
+    """What the administrator chose to hide from this member, in force or not."""
+    try:
+        settings = app_settings.load()
+        if app_settings.is_degraded():
+            return HIDE_ALL  # stand-in defaults, which know of no choice
+    except app_settings.SettingsError:
+        logger.warning("settings unreadable; hiding what may be hidden", exc_info=True)
+        return HIDE_ALL
+    return _options_in(settings, user_id)
+
+
+def save_options(
+    user_id: int, *, hide_comments: bool | None, hide_youtube_links: bool | None
+) -> None:
+    """Store the choices given (None leaves one as it is). Unlike the last list
+    this is a safety setting: a failed write raises ``SettingsError`` / ``OSError``."""
+    given = {
+        name: value
+        for name, value in (
+            ("hide_comments", hide_comments),
+            ("hide_youtube_links", hide_youtube_links),
+        )
+        if value is not None
+    }
+
+    def updates(current: dict[str, Any]) -> dict[str, Any]:
+        kept = current.get(OPTIONS)
+        others = kept if isinstance(kept, dict) else {}
+        merged = {**asdict(_options_in(current, user_id)), **given}
+        return {OPTIONS: {**others, str(user_id): merged}}
+
+    if not given:
+        return
+    # A file that cannot be written does not stop a save that changes nothing in
+    # it; one that cannot be read is no proof of that.
+    now = asdict(_options_in(app_settings.load(), user_id))
+    if app_settings.is_degraded() or given.items() - now.items():
+        app_settings.edit(updates)
 
 
 def video_clause(allowed: AllowList) -> Any:
