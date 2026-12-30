@@ -91,9 +91,7 @@ export default function ParentalControls({
         <div className="min-w-0">
           <p className="text-sm font-medium text-gray-200">Parental controls</p>
           <p className="text-xs text-muted">
-            Only let {user.username} watch the channels chosen below. Everything
-            else (other channels, YouTube search, downloads, Ask) is turned off
-            for them, not just hidden.
+            {user.username} can watch only the channels you choose.
           </p>
         </div>
         <Toggle
@@ -111,9 +109,7 @@ export default function ParentalControls({
         />
       </div>
       {turningOn && !limited && (
-        <p className="text-xs text-warning">
-          Not on yet: choose the channels below, then save.
-        </p>
+        <p className="text-xs text-warning">Not on yet. Save to turn it on.</p>
       )}
       {on && (
         <>

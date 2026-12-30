@@ -81,7 +81,7 @@ export default function UsersSection() {
   return (
     <div data-horde="users-section" className="space-y-6">
       <section aria-labelledby="users-heading" data-setting="users">
-        <div className="mb-1 flex flex-wrap items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2
             id="users-heading"
             className="text-xs font-semibold uppercase tracking-wider text-gray-400"
@@ -98,11 +98,6 @@ export default function UsersSection() {
             {adding ? "Cancel" : "Add a user"}
           </button>
         </div>
-        <p className="mb-4 text-xs text-muted">
-          Everyone signs in with their own account and has their own watch
-          history. The library and playlists are shared; each account decides
-          whether others on the same device see its offline downloads.
-        </p>
         {users === null ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : (
@@ -270,11 +265,7 @@ function InviteLinks({ catalog }: { catalog: PermissionInfo[] }) {
           {open ? "Close" : "Make an invite link"}
         </button>
       </div>
-      <p className="mb-3 text-xs text-muted">
-        Send someone a link instead of a password: they pick their own username
-        and password and join as a member. A link works once and expires after 7
-        days.
-      </p>
+      <p className="mb-3 text-xs text-muted">Works once. Expires in 7 days.</p>
       {open && (
         <form onSubmit={create} className="mb-3 max-w-md">
           <Field
@@ -300,9 +291,7 @@ function InviteLinks({ catalog }: { catalog: PermissionInfo[] }) {
       )}
       {made && (
         <div className="mb-3 rounded-lg bg-ink-900 p-3 ring-1 ring-ink-700">
-          <p className="mb-2 text-xs text-muted">
-            Send this link. It is shown only now.
-          </p>
+          <p className="mb-2 text-xs text-muted">Shown only now.</p>
           <div className="flex flex-wrap items-center gap-2">
             <input
               readOnly
@@ -495,8 +484,7 @@ function UserEditor({
     <div className="mt-3 space-y-4 rounded-lg bg-ink-950/50 p-3">
       {isSelf ? (
         <p className="text-sm text-muted">
-          You can’t remove your own administrator access or disable your own
-          account. Another administrator has to do it.
+          Only another administrator can change your account type.
         </p>
       ) : (
         <div>
@@ -531,12 +519,7 @@ function UserEditor({
       {!isSelf && !user.is_admin && (
         <ParentalControls user={user} onChanged={onChanged} />
       )}
-      {isSelf ? (
-        <p className="text-sm text-muted">
-          Whether other accounts see your downloads is set under Downloads on
-          shared devices, above.
-        </p>
-      ) : (
+      {!isSelf && (
         <ShareDownloadsField
           checked={user.share_downloads}
           disabled={busy}
@@ -550,12 +533,7 @@ function UserEditor({
           }
         />
       )}
-      {isSelf ? (
-        <p className="text-sm text-muted">
-          Change your own password under Change password on this page; it asks
-          for your current one.
-        </p>
-      ) : (
+      {!isSelf && (
         <form
           className="max-w-sm"
           onSubmit={(e) => {
@@ -581,9 +559,7 @@ function UserEditor({
       {user.two_factor_enabled && !isSelf && (
         <div>
           <p className="mb-2 text-sm text-muted">
-            {user.username} signs in with a code from an authenticator app. If
-            they lost their phone and their recovery codes, turn it off so they
-            can sign in with the password and set it up again.
+            If {user.username} lost their phone and recovery codes, turn it off.
           </p>
           <button
             type="button"

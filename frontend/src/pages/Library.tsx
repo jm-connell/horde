@@ -532,14 +532,12 @@ function OnlineLibrary() {
           ) : !debouncedSearch && videos.length === 0 && !activeTag ? (
             limits ? (
               <div className="py-20 text-center text-muted">
-                <p className="text-lg">
-                  Nobody has saved a video from your channels yet.
-                </p>
+                <p className="text-lg">No saved videos yet</p>
                 <Link
                   to="/subscriptions"
                   className="mt-1 inline-block text-sm text-accent hover:underline"
                 >
-                  Open the channels you can watch
+                  Your channels
                 </Link>
               </div>
             ) : (

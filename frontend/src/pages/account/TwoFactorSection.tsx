@@ -52,10 +52,6 @@ export default function TwoFactorSection() {
       >
         Two-step sign-in
       </h2>
-      <p className="mb-3 text-xs text-muted">
-        Ask for a code from an authenticator app as well as your password. It
-        keeps your account safe if the password leaks.
-      </p>
       {loadError ? (
         <p className="text-sm text-muted">{loadError}</p>
       ) : status === null ? (

@@ -114,11 +114,7 @@ export default function DownloadsSection() {
           </form>
         )}
         {!asking && <FormError message={error} />}
-        <p className="mt-3 text-xs text-muted">
-          This keeps the people who share a device out of each other’s saved
-          videos. It does not encrypt them: anyone with full access to the
-          browser can still read the files.
-        </p>
+        <p className="mt-3 text-xs text-muted">The files are not encrypted.</p>
       </div>
     </section>
   );

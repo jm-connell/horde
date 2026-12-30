@@ -182,11 +182,9 @@ test("a member can be given a channel nobody downloaded from", async ({
     expect(new Set(feeds)).toEqual(new Set(["https://youtube.com/@nasa"]));
     // A phone has no list of channels on Home: the way there is a link.
     await member.goto("/");
+    await member.getByRole("link", { name: "Your channels" }).click();
     await member
-      .getByRole("link", { name: "Open the channels you can watch" })
-      .click();
-    await member
-      .getByRole("list", { name: "Channels you can watch" })
+      .getByRole("list", { name: "Your channels" })
       .getByRole("link", { name: "NASA" })
       .click();
     await expect(feedCard(member, "Liftoff")).toBeVisible();
@@ -235,11 +233,8 @@ test("a limited member is told plainly what is not theirs to watch", async ({
 
     await member.goto("/subscriptions");
     await expect(
-      member.getByText("No subscriptions to channels you can watch.")
+      member.getByRole("list", { name: "Your channels" })
     ).toBeVisible();
-    await expect(
-      member.getByText("Search for a channel above", { exact: false })
-    ).toHaveCount(0);
   } finally {
     await ctx.close();
   }

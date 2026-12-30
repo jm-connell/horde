@@ -128,7 +128,7 @@ function SettingsButton({
 }
 
 function videoCount(sub: Subscription): string {
-  if (sub.video_count === 0) return "No videos";
+  if (sub.video_count === 0) return "";
   return sub.video_count === 1 ? "1 video" : `${sub.video_count} videos`;
 }
 
@@ -183,7 +183,7 @@ const SubscriptionCard = memo(function SubscriptionCard({
               </Link>
             )}
             <p
-              className="min-w-0 shrink-[2] truncate text-xs text-muted"
+              className="min-w-0 shrink-[2] truncate text-xs text-muted empty:hidden"
               title={
                 sub.checked_at
                   ? `Checked ${formatRelative(sub.checked_at)}`
@@ -215,7 +215,7 @@ function AllowedChannels() {
         id="allowed-channels"
         className="mb-2 text-sm font-medium text-gray-200"
       >
-        Channels you can watch
+        Your channels
       </h2>
       <ul className="flex flex-wrap gap-2" aria-labelledby="allowed-channels">
         {channels.map((c) => (
@@ -367,11 +367,6 @@ export default function Subscriptions() {
           <span className="text-sm text-muted">{allMine.length}</span>
         )}
       </div>
-      <p className="mb-5 max-w-2xl text-sm text-gray-400">
-        Your channels: they show when they go live, and their new uploads land
-        in Recommended. Settings on each one add automatic downloads, cleanup
-        and Ask indexing, which apply for everyone on this server.
-      </p>
       {can("manage_subscriptions") && (
         <AddChannel
           subscribed={
@@ -398,20 +393,13 @@ export default function Subscriptions() {
       ) : (
         <>
           {mine.length === 0 ? (
-            <div className="py-10 text-center text-muted">
-              <p className="text-lg">
-                {limited
-                  ? "No subscriptions to channels you can watch."
-                  : "No subscriptions yet."}
+            !limited && (
+              <p className="py-10 text-center text-lg text-muted">
+                {can("manage_subscriptions")
+                  ? "No subscriptions yet"
+                  : "Your account can’t subscribe to channels"}
               </p>
-              <p className="mt-1 text-sm">
-                {limited
-                  ? "You can watch the channels below all the same."
-                  : can("manage_subscriptions")
-                    ? "Search for a channel above, or open one from the library and press Subscribe."
-                    : "Your account can’t subscribe to channels. An administrator can allow it."}
-              </p>
-            </div>
+            )
           ) : (
             <ul
               className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
@@ -437,10 +425,6 @@ export default function Subscriptions() {
               >
                 Downloading for everyone
               </h2>
-              <p className="mb-2 text-xs text-muted">
-                Channels with automatic downloads or cleanup that you do not
-                subscribe to.
-              </p>
               <ul className="space-y-0.5" aria-label="Downloading for everyone">
                 {server.map((sub) => (
                   <ServerChannelRow

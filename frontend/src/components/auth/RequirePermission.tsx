@@ -21,13 +21,14 @@ export default function RequirePermission({
       <h1 className="mb-2 text-xl font-semibold text-gray-100">
         Not available for your account
       </h1>
-      <p className="mb-4 text-sm text-gray-400">
-        {permission === "admin"
-          ? "Only an administrator can open this."
-          : user?.allowed_channels != null
-            ? "It is turned off for accounts that may only watch chosen channels."
-            : "An administrator can give your account access to this."}
-      </p>
+      {/* Parental controls: nothing to ask for. */}
+      {user?.allowed_channels == null && (
+        <p className="mb-4 text-sm text-gray-400">
+          {permission === "admin"
+            ? "Only for administrators."
+            : "Ask an administrator for access."}
+        </p>
+      )}
       <Link to="/" className="text-sm text-accent hover:underline">
         Back to the library
       </Link>

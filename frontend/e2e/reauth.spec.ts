@@ -156,6 +156,6 @@ test("there is no way to set your own password from the users list", async ({
   await page.getByRole("button", { name: "Edit admin" }).click();
   await expect(page.getByLabel("New password for admin")).toHaveCount(0);
   await expect(
-    page.getByText("Change your own password under Change password")
+    page.getByText("Only another administrator can change")
   ).toBeVisible();
 });

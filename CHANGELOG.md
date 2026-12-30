@@ -61,6 +61,8 @@ All notable changes to Horde are documented here. The format follows
 - **Browser tabs and bookmarks are named after the page,** such as "Kiln fire ·
   Horde", instead of "Horde" for all of them.
 - **Sorting by Title starts at A.** It started at Z.
+- **Less text on the Subscriptions and Account pages.** The paragraphs under the
+  headings are gone.
 
 ### Fixed
 

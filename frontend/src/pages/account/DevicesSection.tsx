@@ -82,10 +82,6 @@ export default function DevicesSection() {
           </button>
         )}
       </div>
-      <p className="mb-3 text-xs text-muted">
-        Browsers where your account is signed in. Sign out any you don’t
-        recognise.
-      </p>
       {sessions === null ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : (

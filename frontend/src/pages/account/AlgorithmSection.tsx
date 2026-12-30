@@ -18,10 +18,6 @@ export default function AlgorithmSection() {
         >
           Recommendation algorithm
         </h2>
-        <p className="mt-1 text-sm text-muted">
-          How your Recommended feed is picked. Only your feed changes; open
-          Algorithm on the feed to watch it re-rank as you go.
-        </p>
       </div>
       <TuningPanel variant="page" />
     </section>
