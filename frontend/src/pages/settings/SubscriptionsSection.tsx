@@ -10,7 +10,7 @@ import { Chip, SettingRow, Toggle } from "./ui";
 
 const MODES: { value: NewChannelMode; label: string }[] = [
   { value: "ask", label: "Ask on the download" },
-  { value: "always", label: "Subscribe" },
+  { value: "always", label: "Always" },
   { value: "never", label: "Never" },
 ];
 
@@ -51,7 +51,7 @@ export default function SubscriptionsSection() {
           hidden={!!q && !match("new channels", "subscribe", "downloads")}
         >
           <h3 className="mb-2 text-sm font-medium text-gray-200">
-            New channels from downloads
+            Subscribe to new channels from downloads
           </h3>
           <div className="flex flex-wrap gap-2">
             {MODES.map((m) => (

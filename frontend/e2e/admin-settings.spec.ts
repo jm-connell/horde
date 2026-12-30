@@ -467,13 +467,14 @@ test("the administrator chooses what downloads from new channels do", async ({
       r.request().method() === "PATCH" &&
       r.ok()
   );
-  await choice.getByRole("button", { name: "Subscribe", exact: true }).click();
+  await choice.getByRole("button", { name: "Always" }).click();
   expect((await saved).request().postDataJSON()).toEqual({
     new_channel_subscribe: "always",
   });
-  await expect(
-    choice.getByRole("button", { name: "Subscribe", exact: true })
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(choice.getByRole("button", { name: "Always" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
 
   // Never leaves nothing for members to be included in.
   await choice.getByRole("button", { name: "Never" }).click();

@@ -112,7 +112,7 @@ export default function ParentalControls({
     >
       <div className="flex items-center justify-between gap-3">
         <h3 className="min-w-0 text-sm font-medium text-gray-200">
-          Parental controls
+          Parental controls for {user.username}
         </h3>
         <Toggle
           checked={on}

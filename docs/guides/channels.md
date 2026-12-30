@@ -42,10 +42,10 @@ Changing your subscriptions needs the **Manage subscriptions** permission (on by
 
 ### New channels from downloads
 
-What a finished download does when you do not subscribe to its channel is the administrator's choice (**Settings → Library → Subscriptions → New channels from downloads**):
+What a finished download does when you do not subscribe to its channel is the administrator's choice (**Settings → Library → Subscriptions → Subscribe to new channels from downloads**):
 
 - **Ask on the download** (the default): nothing happens unless you want it to. The channel's newest download card in **Recent downloads** shows a **New channel** tag with **Subscribe** and **No thanks**, and the **Download** menu under one of its videos has a small **Subscribe** link. No thanks is remembered, so that channel is not offered again. Only YouTube channels can be subscribed to, so videos from other sites never show either.
-- **Subscribe**: you are subscribed to it, and Ask indexing is turned on for it as if you had subscribed by hand (when your account may turn Ask on; Ask indexes the channel's newest videos up to [its limit](ask.md#how-much-of-a-channel-is-indexed)).
+- **Always**: you are subscribed to it, and Ask indexing is turned on for it as if you had subscribed by hand (when your account may turn Ask on; Ask indexes the channel's newest videos up to [its limit](ask.md#how-much-of-a-channel-is-indexed)).
 - **Never**: nothing happens.
 
 A channel you unsubscribed from is never subscribed again by a download. Videos do not need a subscription to their channel: nothing in the library depends on it. When the server has member accounts, **Include new channels from members** says whether their downloads count too; while it is on, a member's subscriptions may also turn Ask on for channels, even without **Manage channel indexing**.
@@ -145,7 +145,7 @@ Anyone may see a channel's rule; saving one needs the `delete_videos` permission
 
 ## Subscriptions and live streams
 
-Subscribe to a channel to see when it is live (the API and older versions call this following). A download you queued can subscribe you, as the administrator chose (see [New channels from downloads](#new-channels-from-downloads)), and with New channels from downloads on **Subscribe** an administrator starts out subscribed to every channel in the library. To subscribe by hand, even to a channel with no videos on the server, use **Subscribe** in the channel's header (or **Channel settings → Subscription**), or add its URL or `@handle` on the [Subscriptions](#subscriptions) page. Unsubscribing sticks: a later download from that channel does not subscribe you again.
+Subscribe to a channel to see when it is live (the API and older versions call this following). A download you queued can subscribe you, as the administrator chose (see [New channels from downloads](#new-channels-from-downloads)), and with Subscribe to new channels from downloads on **Always** an administrator starts out subscribed to every channel in the library. To subscribe by hand, even to a channel with no videos on the server, use **Subscribe** in the channel's header (or **Channel settings → Subscription**), or add its URL or `@handle` on the [Subscriptions](#subscriptions) page. Unsubscribing sticks: a later download from that channel does not subscribe you again.
 
 A YouTube channel's page has two tabs. **Videos** lists its uploads. **Live** lists its live streams, newest first: past broadcasts are ordinary videos you can watch or download, and the **Filter streams** box filters the loaded list by title. When the channel is live right now, its broadcast is the first card on either tab, with a red **LIVE** badge, the viewer count beside the channel name and no download button. A channel live with several broadcasts at once (a tournament on two stages) leads with all of them.
 

@@ -335,7 +335,8 @@ const ACCOUNT_SECTIONS: AccountSection[] = [
     // In a member's editor, which is closed until somebody opens it.
     label: "Parental controls: edit a member under Users",
     find: "users",
-    keywords: "kids children child limit allowed channels restrict",
+    keywords:
+      "kids children child limit allowed channels restrict hide comments live chat youtube links",
     access: "admin",
   },
   {
