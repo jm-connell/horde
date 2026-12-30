@@ -687,24 +687,32 @@ test("related videos beside the player are rows of one height with 16:9 thumbnai
   await page.goto(WATCH);
   const rows = page.locator("aside [data-horde='related-item']");
   await expect(rows).toHaveCount(4);
-  const boxes = await rows.evaluateAll((els) =>
-    els.map((el) => {
-      const thumb = el.firstElementChild!.getBoundingClientRect();
-      return {
-        height: el.getBoundingClientRect().height,
-        ratio: thumb.width / thumb.height,
-        textFits: Array.from(el.querySelectorAll("a, p, span")).every(
-          (t) =>
-            t.getBoundingClientRect().bottom <=
-            el.getBoundingClientRect().bottom + 0.5
-        ),
-      };
-    })
-  );
-  for (const box of boxes) {
-    expect(box.height).toBeCloseTo(boxes[0].height, 0);
-    expect(box.ratio).toBeCloseTo(16 / 9, 1);
-    expect(box.textFits).toBe(true);
+  // The Text size setting, medium and XL.
+  for (const scale of ["1", "1.25"]) {
+    await page.evaluate(
+      (s) => document.documentElement.style.setProperty("--ui-text-scale", s),
+      scale
+    );
+    const boxes = await rows.evaluateAll((els) =>
+      els.map((el) => {
+        const [thumb, text] = Array.from(el.children, (child) =>
+          child.getBoundingClientRect()
+        );
+        return {
+          height: el.getBoundingClientRect().height,
+          ratio: thumb.width / thumb.height,
+          // The text's box cuts what is longer than it is.
+          textFits: Array.from(el.querySelectorAll("a, p, p span")).every(
+            (t) => t.getBoundingClientRect().bottom <= text.bottom + 0.5
+          ),
+        };
+      })
+    );
+    for (const box of boxes) {
+      expect(box.height).toBeCloseTo(boxes[0].height, 0);
+      expect(box.ratio).toBeCloseTo(16 / 9, 1);
+      expect(box.textFits, `text size ${scale}`).toBe(true);
+    }
   }
   // The live and downloaded marks still show, on the line of its facts.
   const both = rows.nth(2);

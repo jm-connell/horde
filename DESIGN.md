@@ -225,7 +225,8 @@ through; so is the play queue where it has no column of its own. The sidebar kee
 start, while the list loads and also when it stays empty (then it says so in
 one muted line), and a library video's player has the picture's own shape
 before the file is read: the player never changes size once it is there. Sidebar rows are all one height, set by
-their 160px 16:9 thumbnail (the duration is its badge): two lines of title, the
+their 160px 16:9 thumbnail (the duration is its badge), or by the text beside it
+at a large Text size: two lines of title, the
 channel, then date · views and marks (Live now, Downloaded) on one line. Spacing is a 4px rhythm, mostly 8px
 (`gap-2`) inside components and 12–16px between them; panels pad 16–20px.
 

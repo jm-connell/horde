@@ -43,9 +43,10 @@ export function WatchSidebar({
             <div className="space-y-2">
               {/* The title link stretches over the whole row; the channel name
                 and queue button sit above it as their own targets. Every row
-                is as tall as its 16:9 thumbnail: the text (two lines of title,
-                the channel, then posted, views and marks on one line) fits
-                beside it, so rows match and thumbnails are never stretched. */}
+                is as tall as its 16:9 thumbnail, or as the text at a large
+                Text size: two lines of title, the channel, then posted, views
+                and marks on one line. So rows match and thumbnails are never
+                stretched. */}
               {related.map((v) => (
                 <div
                   key={v.key}
@@ -62,7 +63,7 @@ export function WatchSidebar({
                       />
                     )}
                   </div>
-                  <div className="max-h-[5.625rem] min-w-0 flex-1 overflow-hidden py-0.5">
+                  <div className="h-[max(5.625rem,0.5rem+4.5rem*var(--ui-text-scale,1))] min-w-0 flex-1 overflow-hidden py-0.5">
                     <Link
                       to={v.href}
                       className="line-clamp-2 text-sm font-medium text-gray-200 after:absolute after:inset-0 after:rounded-lg group-hover:text-accent"
