@@ -79,10 +79,19 @@ body {
   position: sticky;
   z-index: 40;
   background: rgb(var(--horde-ink-950) / 0.72);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid rgb(var(--horde-accent) / 0.18);
   box-shadow: none;
+}
+
+/* Not on the header itself: a filter there makes it the frame of the search,
+   which fills a narrow window, and the results would be as high as the header. */
+.md-header::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .md-header__title,
