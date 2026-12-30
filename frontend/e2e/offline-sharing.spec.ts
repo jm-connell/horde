@@ -1,5 +1,5 @@
-import type { Page } from "@playwright/test";
-import { ACCOUNTS } from "./accounts";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { ACCOUNTS, storageStatePath } from "./accounts";
 import {
   CSRF_HEADERS,
   expect,
@@ -31,11 +31,11 @@ async function signInAs(
 }
 
 /** The seeded video's id, from the API. */
-async function videoId(page: Page): Promise<number> {
+async function videoId(page: Page, title = TITLE): Promise<number> {
   const list = await page.request.get("/api/videos?limit=100");
   const items: { id: number; title: string }[] = (await list.json()).items;
-  const id = items.find((v) => v.title === TITLE)?.id;
-  expect(id, `video "${TITLE}" not in /api/videos`).toBeTruthy();
+  const id = items.find((v) => v.title === title)?.id;
+  expect(id, `video "${title}" not in /api/videos`).toBeTruthy();
   return id as number;
 }
 
@@ -459,5 +459,222 @@ test.describe("sharing offline downloads between accounts", () => {
       (u: { username: string }) => u.username === "kid"
     );
     expect(kid.share_downloads).toBe(true);
+  });
+});
+
+/** Harbor Lights is Northwind's; the limited account may watch only Kiln. */
+const ALLOWED_TITLE = "Kiln fire";
+
+test.describe("parental limits and the videos saved on a device", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  /** The administrator, on another device. */
+  let admin: APIRequestContext;
+
+  test.beforeEach(async ({ page, playwright, baseURL }) => {
+    admin = await playwright.request.newContext({
+      baseURL,
+      storageState: storageStatePath("admin"),
+      extraHTTPHeaders: CSRF_HEADERS,
+    });
+    await page.goto("/login");
+  });
+
+  test.afterEach(async () => {
+    await limitMember(null);
+    await admin.dispose();
+  });
+
+  async function limitMember(channels: string[] | null) {
+    const users: { id: number; username: string }[] = await (
+      await admin.get("/api/users")
+    ).json();
+    const id = users.find((u) => u.username === MEMBER.username)!.id;
+    const res = await admin.put(`/api/users/${id}/allowed-channels`, {
+      data: { channels: channels?.map((name) => ({ name })) ?? null },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+  }
+
+  async function saveBoth(page: Page) {
+    const ids = [await videoId(page), await videoId(page, ALLOWED_TITLE)];
+    await page.goto("/");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    for (const id of ids) {
+      await page.goto(`/watch/${id}`);
+      await saveToDevice(page);
+      await expect
+        .poll(
+          async () =>
+            (await savedVideos(page)).find((v) => v.videoId === id)?.status,
+          { timeout: 45_000 }
+        )
+        .toBe("complete");
+    }
+    return { harbor: ids[0], kiln: ids[1] };
+  }
+
+  /** What an address typed on this device answers (0: nothing). */
+  const answer = (page: Page, path: string) =>
+    page.evaluate(
+      (url) =>
+        fetch(url).then(
+          (r) => r.status,
+          () => 0
+        ),
+      path
+    );
+
+  async function goOffline(page: Page) {
+    await page.context().setOffline(true);
+    await page.reload();
+    await expect(page.locator("[data-horde='connection-tag']")).toHaveAttribute(
+      "data-status",
+      "offline",
+      { timeout: 25_000 }
+    );
+  }
+
+  async function goOnline(page: Page) {
+    await page.context().setOffline(false);
+    const tag = page.locator("[data-horde='connection-tag']");
+    await tag.click({ timeout: 3_000 }).catch(() => {});
+    await expect(tag).toHaveCount(0, { timeout: 30_000 });
+  }
+
+  const saved = (page: Page, title: string) =>
+    page.locator("[data-horde='offline-page']").getByText(title);
+
+  test("a limited account sees nothing of what others saved from other channels", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await limitMember(["Kiln"]);
+    await signInAs(page, ADMIN);
+    const { harbor, kiln } = await saveBoth(page);
+    expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(200);
+    await signOut(page);
+
+    await test.step("nobody signed in is handed a saved video", async () => {
+      expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(401);
+    });
+
+    await test.step("online", async () => {
+      await signInAs(page, MEMBER);
+      await page.goto("/offline");
+      await expect(saved(page, ALLOWED_TITLE)).toBeVisible();
+      await expect(saved(page, "Saved by admin")).toHaveCount(1);
+      await expect(saved(page, TITLE)).toHaveCount(0);
+      expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(404);
+      expect(await answer(page, `/api/videos/${kiln}/stream`)).toBe(200);
+    });
+
+    await test.step("in airplane mode", async () => {
+      await goOffline(page);
+      await expect(saved(page, ALLOWED_TITLE)).toBeVisible();
+      await expect(saved(page, TITLE)).toHaveCount(0);
+      expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(0);
+      expect(await answer(page, `/api/videos/${kiln}/stream`)).toBe(200);
+      await page.goto(`/watch/${harbor}`);
+      await expect(page.getByText("Video not found")).toBeVisible();
+      await expect(page.locator("video")).toHaveCount(0);
+      await page.goto(`/watch/${kiln}`);
+      await expect(
+        page.getByRole("heading", { name: ALLOWED_TITLE })
+      ).toBeVisible();
+      await goOnline(page);
+    });
+
+    await test.step("the owner still has all of it", async () => {
+      await page.goto("/account");
+      await signOut(page);
+      await signInAs(page, ADMIN);
+      await page.goto("/offline");
+      await expect(saved(page, TITLE)).toBeVisible();
+      await expect(saved(page, ALLOWED_TITLE)).toBeVisible();
+      expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(200);
+    });
+
+    await test.step("private ones of other channels are not even counted", async () => {
+      await setSharing(page, false, ADMIN.password);
+      await signOut(page);
+      await signInAs(page, MEMBER);
+      await page.goto("/offline");
+      await expect(
+        page.locator("[data-horde='private-downloads-notice']")
+      ).toContainText("1 video saved by admin on this device is private.");
+      await expect(saved(page, ALLOWED_TITLE)).toHaveCount(0);
+      expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(404);
+    });
+  });
+
+  test("taking a channel away hides the account's own copies until it is back", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await signInAs(page, MEMBER);
+    const { harbor } = await saveBoth(page);
+    await page.goto("/offline");
+    await expect(saved(page, TITLE)).toBeVisible();
+
+    await limitMember(["Kiln"]);
+    // Whatever page is open next, the limits of the last contact count offline.
+    await page.goto("/playlists");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await goOffline(page);
+    await page.goto("/offline");
+    await expect(saved(page, ALLOWED_TITLE)).toBeVisible();
+    await expect(saved(page, TITLE)).toHaveCount(0);
+    expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(0);
+    // Hidden, not deleted.
+    expect(await savedVideos(page)).toHaveLength(2);
+
+    // Given back while the app stays open: it asks once it is online again.
+    await limitMember(["Kiln", "Northwind"]);
+    await goOnline(page);
+    await expect(saved(page, TITLE)).toBeVisible();
+    expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(200);
+
+    // Taken away again with the app open and the video in the mini player:
+    // opening the Offline page asks.
+    await saved(page, TITLE).click();
+    await expect(page).toHaveURL(new RegExp(`/watch/${harbor}$`));
+    await expect(page.locator("video")).toHaveCount(1);
+    await page.getByRole("link", { name: "Home", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+    await expect(page.locator("video")).toHaveCount(1);
+    await limitMember(["Kiln"]);
+    await page.getByRole("link", { name: /^Offline/ }).click();
+    await expect(saved(page, ALLOWED_TITLE)).toBeVisible();
+    await expect(saved(page, TITLE)).toHaveCount(0);
+    await expect(page.locator("video")).toHaveCount(0);
+  });
+
+  test("an account unlocked with no connection keeps its limits", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await signInAs(page, MEMBER);
+    await setSharing(page, false, MEMBER.password);
+    const { harbor, kiln } = await saveBoth(page);
+    await page.goto("/offline");
+    await page.getByRole("button", { name: "Set up offline unlock" }).click();
+    await confirmUnlockSetup(page, MEMBER.password);
+    await limitMember(["Kiln"]);
+    await page.goto("/account");
+    await signOut(page);
+
+    await signInAs(page, ACCOUNTS.viewer);
+    await page.goto("/offline");
+    const notice = page.locator("[data-horde='private-downloads-notice']");
+    await expect(notice).toBeVisible();
+    await goOffline(page);
+    await notice.getByRole("button", { name: "Unlock" }).click();
+    await page.getByLabel("Password for member").fill(MEMBER.password);
+    await page.getByRole("button", { name: "Unlock", exact: true }).click();
+    await expect(saved(page, ALLOWED_TITLE)).toBeVisible();
+    await expect(saved(page, TITLE)).toHaveCount(0);
+    expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(0);
+    expect(await answer(page, `/api/videos/${kiln}/stream`)).toBe(200);
   });
 });

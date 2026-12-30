@@ -40,8 +40,8 @@ import { unlockedAccountId } from "../offline/unlock";
 export const OFFLINE_PROGRESS_EVENT = "horde:offline-progress";
 
 /**
- * Fired with `{ ids }` once library videos are deleted, so whatever is playing
- * one of them can stop.
+ * Fired with `{ ids }` once library videos are deleted, or saved ones are no
+ * longer this account's to watch, so whatever is playing one of them can stop.
  */
 export const VIDEOS_DELETED_EVENT = "horde:videos-deleted";
 

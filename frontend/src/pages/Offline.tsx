@@ -359,7 +359,11 @@ export default function OfflinePage({
   const positions = useOfflineResumePositions();
   const conn = useConnectivity();
   const accounts = useDeviceAccounts();
-  const viewer = useAuth().user?.id;
+  const { user, refresh } = useAuth();
+  const viewer = user?.id;
+  // A copy plays without asking the server, so ask here what the account may
+  // watch by now (parental controls).
+  useEffect(() => void refresh(), [refresh]);
   const remove = useRemove();
   const { jobs } = useDownloads();
   /** The server's file of a saved video: the library's, or its download's. */

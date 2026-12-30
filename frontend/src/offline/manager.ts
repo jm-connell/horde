@@ -15,6 +15,7 @@ import {
 import {
   ApiError,
   OFFLINE_PROGRESS_EVENT,
+  VIDEOS_DELETED_EVENT,
   api,
   deviceSubtitleUrl,
   listThumbnailUrl,
@@ -29,6 +30,7 @@ import {
   deviceAccounts,
   hiddenGroups,
   isVisible,
+  mayWatch,
   type HiddenGroup,
 } from "./accounts";
 import { connectivity } from "./connectivity";
@@ -182,9 +184,13 @@ class OfflineManager {
         this.snapshot = { ...this.snapshot, unsupported: true };
       }
       this.emit(true);
-      // Who sees what changes with the signed-in account and with each
+      // Who sees what changes with the signed-in account, its limits and each
       // account's sharing choice.
-      deviceAccounts.subscribe(() => this.emit(true));
+      deviceAccounts.subscribe(() => {
+        this.stopForbidden();
+        this.emit(true);
+        this.pump();
+      });
       void deviceAccounts.load();
       connectivity.subscribe(() => this.onConnectivity());
       window.addEventListener(OFFLINE_PROGRESS_EVENT, (e) => {
@@ -201,7 +207,15 @@ class OfflineManager {
   async download(video: Video): Promise<void> {
     await this.init();
     if (this.snapshot.unsupported) throw new Error(UNSUPPORTED_MESSAGE);
-    const existing = this.items.get(video.id);
+    let existing = this.items.get(video.id);
+    if (existing && !deviceAccounts.allows(existing)) {
+      // The server offers it, so its channel is another one by now.
+      const { channel, channel_url } = video;
+      existing = await this.save({
+        ...existing,
+        video: { ...existing.video, channel, channel_url },
+      });
+    }
     this.refuseIfPrivate(existing);
     if (existing && existing.status !== "error") {
       if (existing.status === "paused") this.resume(video.id);
@@ -273,7 +287,8 @@ class OfflineManager {
   async removeOrphans(owner: number): Promise<void> {
     if (!deviceAccounts.getAccounts().get(owner)?.removed) return;
     for (const item of [...this.items.values()]) {
-      if (item.owner === owner) await this.discard(item);
+      if (item.owner === owner && deviceAccounts.allows(item))
+        await this.discard(item);
     }
   }
 
@@ -315,15 +330,29 @@ class OfflineManager {
   }
 
   private canSee(item: OfflineItem): boolean {
-    return isVisible(
+    return mayWatch(
       item,
-      deviceAccounts.getViewer()?.id ?? null,
+      deviceAccounts.getViewer(),
       deviceAccounts.getAccounts()
     );
   }
 
+  /** The signed-in account's limits changed: what it may no longer watch stops. */
+  private stopForbidden(): void {
+    if (!deviceAccounts.getViewer()) return;
+    const ids = this.snapshot.items
+      .filter((i) => !deviceAccounts.allows(i))
+      .map((i) => i.videoId);
+    if (ids.length > 0)
+      window.dispatchEvent(
+        new CustomEvent(VIDEOS_DELETED_EVENT, { detail: { ids } })
+      );
+  }
+
   /** One copy of a video exists per device: it cannot be saved over a private one. */
   private refuseIfPrivate(existing: OfflineItem | undefined): void {
+    if (existing && !deviceAccounts.allows(existing))
+      throw new Error("This channel is not one you can watch");
     if (existing && !this.canSee(existing)) {
       const owner = deviceAccounts.getAccounts().get(existing.owner ?? -1);
       throw new Error(
@@ -427,7 +456,9 @@ class OfflineManager {
   private pump(): void {
     if (this.active || connectivity.offlineMode) return;
     const next = [...this.items.values()]
-      .filter((i) => i.status === "queued")
+      // The server refuses what the signed-in account's limits do: that waits
+      // for the account that asked for it.
+      .filter((i) => i.status === "queued" && deviceAccounts.allows(i))
       .sort((a, b) => a.createdAt - b.createdAt)[0];
     if (!next) return;
     const ctrl = new AbortController();
@@ -772,7 +803,10 @@ class OfflineManager {
   private publish(): void {
     const viewer = deviceAccounts.getViewer()?.id ?? null;
     const accounts = deviceAccounts.getAccounts();
-    const all = [...this.items.values()];
+    // Outside the account's limits a video is not even counted.
+    const all = [...this.items.values()].filter((i) =>
+      deviceAccounts.allows(i)
+    );
     const items = all
       .filter((i) => isVisible(i, viewer, accounts))
       .sort((a, b) => b.createdAt - a.createdAt);

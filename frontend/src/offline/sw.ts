@@ -7,16 +7,22 @@
  * - Offline videos: `/api/videos/{id}/stream` is answered from chunked Cache
  *   Storage (with HTTP Range support) when the video is fully downloaded.
  * - Offline extras (thumbnails, subtitles): cache-first from EXTRAS_CACHE.
+ *   Both only when whoever uses the device may watch the video (`savedCopy`);
+ *   otherwise the server answers, as if nothing were saved.
  * - Everything else under /api goes straight to the network.
  */
 import {
   EXTRAS_CACHE,
   MEDIA_CACHE,
   chunkUrl,
+  extraVideoId,
+  getAllDeviceAccounts,
   getItem,
+  readViewer,
   streamVideoId,
   type OfflineItem,
 } from "./db";
+import { mayWatch } from "./accounts";
 import { chunkSlices, parseRange, type ByteRange } from "./ranges";
 import { matchPreferCurrent } from "./cacheLookup";
 import { isServerOnlyPath } from "./serverPaths";
@@ -215,11 +221,9 @@ sw.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (
-    /^\/api\/thumbnails\/-?\d+$/.test(path) ||
-    /^\/api\/videos\/-?\d+\/subtitles\/[^/]+$/.test(path)
-  ) {
-    event.respondWith(extrasFirst(req));
+  const extraId = extraVideoId(path);
+  if (extraId !== null) {
+    event.respondWith(extrasFirst(extraId, req));
     return;
   }
 
@@ -254,14 +258,31 @@ async function cacheFirst(req: Request, cacheName: string): Promise<Response> {
   return resp;
 }
 
-async function extrasFirst(req: Request): Promise<Response> {
+/** The saved video, if whoever uses this device now may watch it. */
+async function savedCopy(videoId: number): Promise<OfflineItem | undefined> {
+  try {
+    const item = await getItem(videoId);
+    if (!item) return undefined;
+    const [viewer, accounts] = await Promise.all([
+      readViewer(),
+      getAllDeviceAccounts(),
+    ]);
+    const registry = new Map(accounts.map((a) => [a.userId, a]));
+    return mayWatch(item, viewer, registry) ? item : undefined;
+  } catch (err) {
+    console.warn("Could not look for a saved copy", err);
+    return undefined;
+  }
+}
+
+async function extrasFirst(videoId: number, req: Request): Promise<Response> {
   const cache = await caches.open(EXTRAS_CACHE);
   const { pathname, search } = new URL(req.url);
   const hit =
     (await cache.match(req)) ??
     // Saved before Horde had a base path, at the same address.
     (BASE && (await cache.match(withoutBase(pathname, BASE) + search)));
-  return hit || fetch(req);
+  return hit && (await savedCopy(videoId)) ? hit : fetch(req);
 }
 
 async function staleWhileRevalidate(
@@ -295,12 +316,7 @@ async function trimCache(cache: Cache, max: number): Promise<void> {
 }
 
 async function offlineStream(videoId: number, req: Request): Promise<Response> {
-  let item: OfflineItem | undefined;
-  try {
-    item = await getItem(videoId);
-  } catch {
-    item = undefined;
-  }
+  const item = await savedCopy(videoId);
   if (!item || item.status !== "complete" || !item.totalBytes) {
     return fetch(req);
   }

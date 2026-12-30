@@ -120,6 +120,25 @@ it and whether each shares. A change takes effect on a device the next time
 that account is seen by the server there (when it signs in or the app refreshes
 its session).
 
+### Accounts with parental controls {#parental-controls}
+
+An account limited to chosen channels
+([Parental controls](../ops/authentication.md#parental-controls)) only finds
+those channels' videos on a device too, online and in airplane mode, whoever
+saved them. Videos of other channels are not listed, not counted and do not
+play, not even from a typed address, and neither do videos whose channel Horde
+does not know.
+
+The device goes by the limits it last got from the server, for each account that
+signed in on it. When you take a channel away, its saved videos disappear for
+that account the next time the device reaches the server: when Horde is opened,
+comes back to the front or gets its connection back, or the Offline page is
+opened. Until then a device without a connection keeps the old list. Nothing is
+deleted: give the channel back and the videos are there again, and the other
+accounts keep seeing them all the while.
+
+This hides the files, it does not encrypt them (see the note below).
+
 ### Nobody is locked out: unlocking offline
 
 Say you saved videos on your phone, your kid signs in to his own account, and
@@ -162,7 +181,8 @@ your account**:
     Someone with full access to the browser profile (the device's own user, or
     developer tools) can still read them, and the saved check value could be
     attacked offline with a weak password. It keeps kids and housemates out of
-    each other's list, not a determined attacker out of a shared profile. Use
+    each other's list, not a determined attacker out of a shared profile. The
+    same goes for videos hidden by parental controls. Use
     a separate browser profile for real separation.
 
 If the same video is already saved on the device by an account that keeps its

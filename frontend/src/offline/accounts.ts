@@ -7,8 +7,12 @@
  * device, not encryption: the files stay readable to anyone with full access to
  * the browser profile.
  *
- * Because the connection may be gone, the sharing choice of every account that
- * signed in here is kept on the device (refreshed whenever the server answers).
+ * An account with parental controls sees only the saved videos of its channels,
+ * whoever saved them, its own included (`offline/limits`).
+ *
+ * Because the connection may be gone, the sharing choice and the limits of every
+ * account that signed in here are kept on the device (refreshed whenever the
+ * server answers).
  * For an account that does not share, the registry can also keep a check value
  * for its password, so the owner can unlock the downloads with no connection and
  * nobody is locked out of them (see `createVerifier`). A check value is a
@@ -22,10 +26,13 @@ import {
   getAllDeviceAccounts,
   getAllItems,
   putDeviceAccount,
+  writeViewer,
   type DeviceAccount,
   type OfflineItem,
   type PasswordVerifier,
+  type Viewer,
 } from "./db";
+import { allowsVideo, limitsOf } from "./limits";
 
 /** PBKDF2-SHA256 work factor (the OWASP recommendation for this function). */
 export const VERIFIER_ITERATIONS = 600_000;
@@ -119,6 +126,28 @@ export function isVisible(
   return owner === undefined || owner.shareDownloads;
 }
 
+/**
+ * Whether `viewer` may watch a saved video at all: `isVisible`, within the
+ * viewer's own limits. With nobody signed in (null) no copy is handed out.
+ *
+ * `undefined`: the service worker was never told who uses the device (the app
+ * was just updated, or there was no room to note it). It then answers as it
+ * always did, unless an account here has limits, or may have.
+ */
+export function mayWatch(
+  item: Pick<OfflineItem, "owner" | "video">,
+  viewer: Viewer | null | undefined,
+  registry: AccountRegistry
+): boolean {
+  if (viewer === undefined)
+    return [...registry.values()].every((a) => limitsOf(a) === null);
+  return (
+    viewer !== null &&
+    allowsVideo(viewer.limits, item.video) &&
+    isVisible(item, viewer.id, registry)
+  );
+}
+
 /** Private downloads of one other account, for the notice that mentions them. */
 export interface HiddenGroup {
   owner: number;
@@ -163,6 +192,8 @@ function sameAccount(a: DeviceAccount, b: DeviceAccount): boolean {
     a.isAdmin === b.isAdmin &&
     a.removed === b.removed &&
     a.verifier === b.verifier &&
+    // A record of an older version has none, which is not the same as null.
+    JSON.stringify(a.allowedChannels) === JSON.stringify(b.allowedChannels) &&
     a.permissions.length === b.permissions.length &&
     a.permissions.every((p, i) => p === b.permissions[i])
   );
@@ -172,11 +203,14 @@ function sameAccount(a: DeviceAccount, b: DeviceAccount): boolean {
 export interface AccountStore {
   getAll(): Promise<DeviceAccount[]>;
   put(account: DeviceAccount): Promise<void>;
+  /** Tell the service worker who uses the device now. */
+  putViewer(viewer: Viewer | null): Promise<void>;
 }
 
 const indexedDbStore: AccountStore = {
   getAll: getAllDeviceAccounts,
   put: putDeviceAccount,
+  putViewer: writeViewer,
 };
 
 /** Whether this device holds downloads saved by the account (swapped in tests). */
@@ -191,17 +225,14 @@ const ownsItemsInIndexedDb: OwnsItems = async (userId) => {
   }
 };
 
-/** The signed-in account as the device knows it. */
-export interface Viewer {
-  id: number;
-  username: string;
-}
-
 const NO_ACCOUNTS: AccountRegistry = new Map();
 
 export class DeviceAccounts {
   private accounts: AccountRegistry = NO_ACCOUNTS;
   private viewer: Viewer | null = null;
+  /** The viewer as last noted for the service worker, and that write. */
+  private noted: string | undefined;
+  private noting: Promise<void> = Promise.resolve();
   private loading: Promise<void> | null = null;
   private listeners = new Set<() => void>();
   private setupFor: number | null = null;
@@ -239,15 +270,23 @@ export class DeviceAccounts {
     return () => this.listeners.delete(fn);
   };
 
-  /** Called whenever the signed-in account is (re)established or cleared. */
-  setViewer(viewer: Viewer | null): void {
-    if (
-      viewer?.id === this.viewer?.id &&
-      viewer?.username === this.viewer?.username
-    )
-      return;
+  /**
+   * Called whenever the signed-in account, or what it may watch, is
+   * (re)established or cleared. Resolves once the service worker can know.
+   */
+  setViewer(viewer: Viewer | null): Promise<void> {
+    const note = JSON.stringify(viewer);
+    if (note === this.noted) return this.noting;
+    this.noted = note;
     this.viewer = viewer;
+    // One after the other, so the last one stands.
+    this.noting = this.noting
+      .then(() => this.store.putViewer(viewer))
+      .catch((err) => {
+        console.warn("Could not note who uses this device", err);
+      });
     this.notify();
+    return this.noting;
   }
 
   /** The account the UI should ask to confirm a password for (see `requestSetup`). */
@@ -301,6 +340,7 @@ export class DeviceAccounts {
       shareDownloads,
       isAdmin: user.is_admin,
       permissions: user.permissions,
+      allowedChannels: user.allowed_channels,
       ...(verifier ? { verifier } : {}),
     };
     if (password === undefined && existing && sameAccount(existing, next))
@@ -370,10 +410,17 @@ export class DeviceAccounts {
     }
   }
 
+  /** Whether the signed-in account's limits allow this saved video. */
+  allows(item: Pick<OfflineItem, "video">): boolean {
+    return this.viewer !== null && allowsVideo(this.viewer.limits, item.video);
+  }
+
   /** Whether the signed-in account may see this saved video. */
-  async canSee(item: Pick<OfflineItem, "owner">): Promise<boolean> {
+  async canSee(item: Pick<OfflineItem, "owner" | "video">): Promise<boolean> {
     await this.load();
-    return isVisible(item, this.viewer?.id ?? null, this.accounts);
+    // The service worker is asked for the video next: it must know by then.
+    await this.noting;
+    return mayWatch(item, this.viewer, this.accounts);
   }
 
   /** The account, if `password` is right and the device holds its check value. */

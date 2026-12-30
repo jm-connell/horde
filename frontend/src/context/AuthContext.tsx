@@ -23,6 +23,7 @@ import { adoptSettingsOwner, clearLocalSettings } from "../hooks/useSettings";
 import { deviceAccounts } from "../offline/accounts";
 import { connectivity } from "../offline/connectivity";
 import type { DeviceAccount } from "../offline/db";
+import { limitsOf } from "../offline/limits";
 import { offlineManager } from "../offline/manager";
 import { pendingProgress } from "../offline/pendingProgress";
 import { deviceResume } from "../offline/resume";
@@ -71,6 +72,7 @@ function stateOfAccount(account: DeviceAccount): AuthState {
       username: account.username,
       is_admin: account.isAdmin,
       permissions: account.permissions,
+      allowed_channels: limitsOf(account)?.slice() ?? null,
       avatar_version: null,
       share_downloads: account.shareDownloads,
       two_factor_enabled: false,
@@ -90,8 +92,18 @@ function bindDeviceStateToUser(state: AuthState, unlocked = false): void {
   if (user && !unlocked) adoptSettingsOwner(user.id, user.is_admin);
   pendingProgress.setOwner(user?.id ?? null);
   deviceResume.setOwner(user?.id ?? null);
-  deviceAccounts.setViewer(
-    user ? { id: user.id, username: user.username } : null
+  void deviceAccounts.setViewer(
+    user
+      ? {
+          id: user.id,
+          username: user.username,
+          limits: limitsOf({
+            isAdmin: user.is_admin,
+            permissions: user.permissions,
+            allowedChannels: user.allowed_channels,
+          }),
+        }
+      : null
   );
 }
 
@@ -214,21 +226,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refresh, showError]);
 
-  // Back online while acting as an unlocked account: ask the server who is
-  // really signed in.
-  useEffect(
-    () =>
-      connectivity.subscribe(() => {
-        const { status } = connectivity.getState();
-        if (
-          (status === "online" || status === "slow") &&
-          unlockedAccountId() !== null
-        ) {
-          void refresh();
-        }
-      }),
-    [refresh]
-  );
+  // Back online: ask the server who is really signed in (perhaps not the
+  // account unlocked here), and what it may watch now.
+  useEffect(() => {
+    let wasOffline = connectivity.offlineMode;
+    return connectivity.subscribe(() => {
+      const { status } = connectivity.getState();
+      if (status === "offline") wasOffline = true;
+      if (status !== "online" && status !== "slow") return;
+      if (!wasOffline && unlockedAccountId() === null) return;
+      wasOffline = false;
+      void refresh();
+    });
+  }, [refresh]);
 
   const signOut = useCallback(async (to = "/login") => {
     try {
@@ -242,7 +252,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearHelpChatStorage();
     pendingProgress.setOwner(null);
     deviceResume.setOwner(null);
-    deviceAccounts.setViewer(null);
+    // Before the page goes: the service worker outlives it.
+    await deviceAccounts.setViewer(null);
     window.location.assign(withBase(to));
   }, []);
 

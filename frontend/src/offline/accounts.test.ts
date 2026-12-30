@@ -5,10 +5,11 @@ import {
   DeviceAccounts,
   hiddenGroups,
   isVisible,
+  mayWatch,
   type AccountRegistry,
   type AccountStore,
 } from "./accounts";
-import type { DeviceAccount, OfflineItem } from "./db";
+import type { DeviceAccount, OfflineItem, Viewer } from "./db";
 import type { AuthUser } from "../types";
 
 // Real PBKDF2 at the production cost takes a noticeable fraction of a second.
@@ -38,6 +39,10 @@ function saved(videoId: number, owner?: number, ownerName?: string) {
   return { videoId, owner, ownerName } as OfflineItem;
 }
 
+function savedFrom(channel: string | null, owner?: number) {
+  return { owner, video: { channel, channel_url: null } } as OfflineItem;
+}
+
 const JON = 1;
 const KID = 2;
 
@@ -64,6 +69,57 @@ describe("isVisible", () => {
 
   it("shows downloads of an owner this device has no record of", () => {
     expect(isVisible(saved(1, 99), KID, accounts)).toBe(true);
+  });
+});
+
+describe("mayWatch", () => {
+  const accounts = registry(
+    account(JON, "jon", true, { isAdmin: true }),
+    account(KID, "kid", true, {
+      allowedChannels: [{ url: null, name: "Kiln" }],
+    })
+  );
+  const kid: Viewer = {
+    id: KID,
+    username: "kid",
+    limits: [{ url: null, name: "Kiln" }],
+  };
+  const jon: Viewer = { id: JON, username: "jon", limits: null };
+
+  it("keeps a limited account to its channels, whoever saved the video", () => {
+    expect(mayWatch(savedFrom("Kiln", JON), kid, accounts)).toBe(true);
+    expect(mayWatch(savedFrom("Northwind", JON), kid, accounts)).toBe(false);
+    expect(mayWatch(savedFrom("Northwind", KID), kid, accounts)).toBe(false);
+    // Saved before owners were recorded, and one with no known channel.
+    expect(mayWatch(savedFrom("Northwind"), kid, accounts)).toBe(false);
+    expect(mayWatch(savedFrom(null, KID), kid, accounts)).toBe(false);
+  });
+
+  it("keeps private downloads private within the limits", () => {
+    const hidden = registry(account(JON, "jon", false));
+    expect(mayWatch(savedFrom("Kiln", JON), kid, hidden)).toBe(false);
+  });
+
+  it("leaves an account without limits everything", () => {
+    expect(mayWatch(savedFrom("Northwind", KID), jon, accounts)).toBe(true);
+    expect(mayWatch(savedFrom(null), jon, accounts)).toBe(true);
+  });
+
+  it("hands nothing out while nobody is signed in", () => {
+    expect(mayWatch(savedFrom("Kiln", JON), null, accounts)).toBe(false);
+  });
+
+  it("allows nothing with limits on the device and nobody noted", () => {
+    const item = savedFrom("Kiln", JON);
+    expect(mayWatch(item, undefined, accounts)).toBe(false);
+    // An older version's record of an account that may have limits.
+    const older = registry(account(KID, "kid", true));
+    expect(mayWatch(item, undefined, older)).toBe(false);
+    const none = registry(
+      account(JON, "jon", true, { isAdmin: true }),
+      account(KID, "kid", true, { allowedChannels: null })
+    );
+    expect(mayWatch(item, undefined, none)).toBe(true);
   });
 });
 
@@ -143,11 +199,14 @@ describe("password verifier", () => {
 
 function memoryStore(rows: DeviceAccount[] = []) {
   const stored = new Map(rows.map((a) => [a.userId, a]));
+  /** Everybody the service worker was told uses the device, in turn. */
+  const viewers: (Viewer | null)[] = [];
   const store: AccountStore = {
     getAll: async () => [...stored.values()],
     put: async (a) => void stored.set(a.userId, a),
+    putViewer: async (v) => void viewers.push(v),
   };
-  return { store, stored };
+  return { store, stored, viewers };
 }
 
 function user(
@@ -293,10 +352,47 @@ describe("DeviceAccounts", () => {
     const { store } = memoryStore();
     const accounts = new DeviceAccounts(store, FAST, HAS_ITEMS);
     await accounts.record(user(JON, "jon", false), "jon-password");
-    accounts.setViewer({ id: KID, username: "kid" });
+    accounts.setViewer({ id: KID, username: "kid", limits: null });
     expect(await accounts.canSee(saved(1, JON))).toBe(false);
-    accounts.setViewer({ id: JON, username: "jon" });
+    accounts.setViewer({ id: JON, username: "jon", limits: null });
     expect(await accounts.canSee(saved(1, JON))).toBe(true);
+  });
+
+  it("follows the limits the server gives, and keeps the last ones", async () => {
+    const { store, stored, viewers } = memoryStore();
+    const devices = new DeviceAccounts(store, FAST);
+    const kiln = [{ url: null, name: "Kiln" }];
+    const see = (limits: Viewer["limits"]) => {
+      void devices.setViewer({ id: KID, username: "kid", limits });
+      return devices.canSee(savedFrom("Northwind", KID));
+    };
+    await devices.record(user(KID, "kid", true, { allowed_channels: kiln }));
+    expect(stored.get(KID)?.allowedChannels).toEqual(kiln);
+    expect(await see(kiln)).toBe(false);
+    // The service worker knows before the page plays anything.
+    expect(viewers[viewers.length - 1]?.limits).toEqual(kiln);
+
+    await devices.record(user(KID, "kid", true, { allowed_channels: null }));
+    expect(stored.get(KID)?.allowedChannels).toBeNull();
+    expect(await see(null)).toBe(true);
+    expect(viewers[viewers.length - 1]?.limits).toBeNull();
+
+    await devices.setViewer(null);
+    expect(viewers[viewers.length - 1]).toBeNull();
+    expect(await devices.canSee(savedFrom("Kiln", KID))).toBe(false);
+  });
+
+  it("notes that nobody is signed in on a page that starts that way", async () => {
+    const { store, viewers } = memoryStore();
+    await new DeviceAccounts(store, FAST).setViewer(null);
+    expect(viewers).toEqual([null]);
+  });
+
+  it("adds the limits to an older version's record", async () => {
+    const { store, stored } = memoryStore([account(KID, "kid", true)]);
+    const devices = new DeviceAccounts(store, FAST);
+    await devices.record(user(KID, "kid", true, { allowed_channels: null }));
+    expect(stored.get(KID)?.allowedChannels).toBeNull();
   });
 
   it("remembers a removed account, until the server knows it again", async () => {
@@ -322,10 +418,10 @@ describe("DeviceAccounts", () => {
     const accounts = new DeviceAccounts(store, FAST);
     let calls = 0;
     accounts.subscribe(() => (calls += 1));
-    accounts.setViewer({ id: JON, username: "jon" });
+    accounts.setViewer({ id: JON, username: "jon", limits: null });
     const afterViewer = calls;
     expect(afterViewer).toBeGreaterThan(0);
-    accounts.setViewer({ id: JON, username: "jon" });
+    accounts.setViewer({ id: JON, username: "jon", limits: null });
     expect(calls).toBe(afterViewer);
     await accounts.record(user(JON, "jon", true));
     expect(calls).toBeGreaterThan(afterViewer);
@@ -335,7 +431,7 @@ describe("DeviceAccounts", () => {
     const { store } = memoryStore();
     let puts = 0;
     const counting: AccountStore = {
-      getAll: store.getAll,
+      ...store,
       put: async (a) => {
         puts += 1;
         await store.put(a);

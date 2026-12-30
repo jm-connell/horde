@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -359,6 +361,27 @@ def test_a_name_counts_only_without_a_url():
     # channel allowed by name only covers its videos with a URL too.
     assert allowed.allows_library(NIGHT_URL, "Home Videos")
     assert not allowed.allows_library(NIGHT_URL, "Kids Craft")
+
+
+#: Videos saved on a device go by the same rule, in the browser: one list for both
+#: (frontend/src/offline/limits.test.ts runs it too).
+SAVED_CASES = json.loads(
+    (
+        Path(__file__).resolve().parents[2]
+        / "frontend"
+        / "src"
+        / "offline"
+        / "limits.cases.json"
+    ).read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("case", SAVED_CASES, ids=lambda case: case["why"])
+def test_the_rule_the_device_has_too(case):
+    allowed = parental.parse(json.dumps(case["allowed"]))
+    assert allowed is not None
+    allows = allowed.allows_library(case["channel_url"], case["channel"])
+    assert allows is case["expected"]
 
 
 def test_a_channel_page_named_like_an_allowed_channel_is_refused(
