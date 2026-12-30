@@ -40,6 +40,13 @@ export function createQueryClient(): QueryClient {
   // So do the videos a channel page and Recommended had loaded: Back from a
   // video, however long, returns to the same place in the list.
   client.setQueryDefaults(queryKeys.channels.feeds, { gcTime: Infinity });
-  client.setQueryDefaults(queryKeys.discover.left, { gcTime: Infinity });
+  for (const queryKey of [
+    queryKeys.discover.left,
+    // What is above it: Continue watching.
+    queryKeys.history.continueStreams,
+    queryKeys.history.continueYoutube,
+    queryKeys.videos.left,
+  ])
+    client.setQueryDefaults(queryKey, { gcTime: Infinity });
   return client;
 }

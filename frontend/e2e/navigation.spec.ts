@@ -365,6 +365,7 @@ async function stubLongRecommended(page: import("@playwright/test").Page) {
 test("Back returns to the place in Recommended, the cards as they were", async ({
   page,
 }) => {
+  await page.clock.install();
   await stubLongRecommended(page);
   await page.goto("/");
   await page.getByRole("tab", { name: "Recommended", exact: true }).click();
@@ -392,6 +393,8 @@ test("Back returns to the place in Recommended, the cards as they were", async (
   await expect(page).toHaveURL(/\/watch\?/);
   await expect(cards).toHaveCount(0);
 
+  // A long video: longer than lists are otherwise kept.
+  await page.clock.fastForward("20:00");
   await page.goBack();
   await expect(cards.first()).toBeAttached();
   for (const wait of [0, 500]) {

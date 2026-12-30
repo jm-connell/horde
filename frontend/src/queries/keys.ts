@@ -96,6 +96,8 @@ export const queryKeys = {
     all: ["videos"] as const,
     lists: ["videos", "list"] as const,
     list: (filters: unknown) => ["videos", "list", filters] as const,
+    /** The lists of the page left last (keepVideoLists). */
+    left: ["videos", "left"] as const,
     detail: (id: number) => ["videos", "detail", id] as const,
     related: (id: number) => ["videos", "related", id] as const,
   },
