@@ -23,64 +23,54 @@ class Permission:
     default: bool
 
 
+# Descriptions are a few words; docs/ops/authentication.md has all of it.
 PERMISSION_TABLE: tuple[Permission, ...] = (
     Permission(
         "delete_videos",
         "Delete videos",
-        "Delete videos from the library and their files from the server, "
-        "including bulk delete.",
+        "Their files too.",
         False,
     ),
     Permission(
         "download",
         "Download and import",
-        "Add videos to the library: queue downloads, import playlists, set up "
-        "channel auto-download and upload or import files. Saving to their own "
-        "device is a separate permission, “Save for offline”.",
+        "Adds videos to the library.",
         True,
     ),
     Permission(
         "offline_download",
         "Save for offline",
-        "Save videos to their own phone or computer: “This device” under "
-        "Download, and watching offline. Works without “Download and import”.",
+        "On their own phone or computer.",
         True,
     ),
     Permission(
         "edit_metadata",
         "Edit details",
-        "Edit titles, descriptions, notes, tags and thumbnails, and rename channels.",
+        "Titles, notes, tags and thumbnails.",
         True,
     ),
     Permission(
         "manage_playlists",
         "Manage playlists",
-        "Create App-wide playlists and edit or delete the ones other people share. "
-        "Everyone can make private playlists and manage their own.",
+        "Shared ones. Everyone has their own.",
         True,
     ),
     Permission(
         "use_ai",
         "Use AI",
-        "AI chat, on-demand summaries, tags and chapters, and the embedding half of "
-        "library and channel-catalog search (these can cost money with a paid "
-        "provider). Not what Horde does by itself for every account, such as "
-        "naming Recommended's categories.",
+        "Can cost money.",
         True,
     ),
     Permission(
         "manage_subscriptions",
         "Manage subscriptions",
-        "Subscribe to and unsubscribe from channels. Subscriptions are each "
-        "account's own; without this the list stays as it is.",
+        "Their own channels.",
         True,
     ),
     Permission(
         "manage_ask",
         "Manage channel indexing",
-        "Turn Ask on or off for channels and pause or resume their indexing. "
-        "Indexing fetches every upload's captions from YouTube for hours and "
-        "uses disk space.",
+        "For Ask. Takes hours and disk space.",
         False,
     ),
 )

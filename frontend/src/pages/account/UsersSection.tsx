@@ -144,9 +144,12 @@ export default function UsersSection() {
                     type="button"
                     className={`${PANEL_BTN} ml-auto`}
                     aria-expanded={editing === u.id}
+                    aria-label={
+                      editing === u.id ? undefined : `Edit ${u.username}`
+                    }
                     onClick={() => setEditing(editing === u.id ? null : u.id)}
                   >
-                    {editing === u.id ? "Close" : `Edit ${u.username}`}
+                    {editing === u.id ? "Close" : "Edit"}
                   </button>
                 </div>
                 {editing === u.id && (
@@ -249,25 +252,30 @@ function InviteLinks({ catalog }: { catalog: PermissionInfo[] }) {
       data-setting="invites"
       className="rounded-lg border border-ink-700 p-4"
     >
-      <div className="mb-1 flex flex-wrap items-center gap-2">
-        <h3 id="invites-heading" className="text-sm font-medium text-gray-200">
-          Invite links
-        </h3>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h3
+            id="invites-heading"
+            className="text-sm font-medium text-gray-200"
+          >
+            Invite links
+          </h3>
+          <p className="text-xs text-muted">Works once, for 7 days</p>
+        </div>
         <button
           type="button"
-          className={`${PANEL_BTN} ml-auto`}
+          className={`${PANEL_BTN} shrink-0`}
           aria-expanded={open}
           onClick={() => {
             setOpen((v) => !v);
             setMade(null);
           }}
         >
-          {open ? "Close" : "Make an invite link"}
+          {open ? "Close" : "Make a link"}
         </button>
       </div>
-      <p className="mb-3 text-xs text-muted">Works once. Expires in 7 days.</p>
       {open && (
-        <form onSubmit={create} className="mb-3 max-w-md">
+        <form onSubmit={create} className="mt-4 max-w-md">
           <Field
             label="Who is it for? (optional)"
             value={label}
@@ -290,7 +298,7 @@ function InviteLinks({ catalog }: { catalog: PermissionInfo[] }) {
         </form>
       )}
       {made && (
-        <div className="mb-3 rounded-lg bg-ink-900 p-3 ring-1 ring-ink-700">
+        <div className="mt-4 rounded-lg bg-ink-900 p-3 ring-1 ring-ink-700">
           <p className="mb-2 text-xs text-muted">Shown only now.</p>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -320,7 +328,7 @@ function InviteLinks({ catalog }: { catalog: PermissionInfo[] }) {
         </div>
       )}
       {invites && invites.length > 0 && (
-        <ul className="divide-y divide-ink-700 rounded-lg border border-ink-700 text-sm">
+        <ul className="mt-4 divide-y divide-ink-700 rounded-lg border border-ink-700 text-sm">
           {invites.map((invite) => (
             <li
               key={invite.id}

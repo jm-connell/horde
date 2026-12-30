@@ -449,13 +449,11 @@ def test_every_permission_is_used_and_documented():
     } == permissions.DEFAULT_PERMISSIONS
 
 
-def test_the_two_download_permissions_name_each_other():
+def test_the_two_download_permissions_say_where_a_video_goes():
     """Without "Download and import" the watch page's "This device" stays."""
     table = {p.name: p for p in permissions.PERMISSION_TABLE}
-    to_library, to_device = table["download"], table["offline_download"]
-    assert to_device.label in to_library.description
-    assert to_library.label in to_device.description
-    assert "This device" in to_device.description
+    assert "library" in table["download"].description
+    assert "own phone or computer" in table["offline_download"].description
 
 
 # --- behaviour ---------------------------------------------------------------

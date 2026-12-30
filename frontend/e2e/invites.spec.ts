@@ -6,7 +6,7 @@ test("an invite link lets a new member join and greets them", async ({
   baseURL,
 }) => {
   await page.goto("/account");
-  await page.getByRole("button", { name: "Make an invite link" }).click();
+  await page.getByRole("button", { name: "Make a link" }).click();
   await page.getByLabel("Who is it for? (optional)").fill("Mum");
   await page.getByRole("button", { name: "Make link" }).click();
   const link = await page
@@ -69,7 +69,7 @@ test("a revoked invite link stops working", async ({
   baseURL,
 }) => {
   await page.goto("/account");
-  await page.getByRole("button", { name: "Make an invite link" }).click();
+  await page.getByRole("button", { name: "Make a link" }).click();
   await page.getByRole("button", { name: "Make link" }).click();
   const link = await page
     .getByLabel("Invite link", { exact: true })

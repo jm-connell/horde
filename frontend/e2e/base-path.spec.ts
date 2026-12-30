@@ -306,7 +306,7 @@ test("the links Horde hands out carry the base path", async ({
 }) => {
   const home = `${front.origin}${BASE}`;
   await page.goto(`${home}/account`);
-  await page.getByRole("button", { name: "Make an invite link" }).click();
+  await page.getByRole("button", { name: "Make a link" }).click();
   await page.getByRole("button", { name: "Make link" }).click();
   await expect(page.getByLabel("Invite link", { exact: true })).toHaveValue(
     new RegExp(`^${home}/join\\?token=.+`)
