@@ -96,6 +96,10 @@ test("channel page filters the local feed and switches layout", async ({
   await expect(feedCard(page, "Cedar Notes")).toBeVisible();
   await expect(page.getByPlaceholder("Search this channel")).toBeVisible();
   await expect(page.getByRole("button", { name: "Feed sort" })).toBeVisible();
+  // On, the page shows the downloaded videos as well: not "only undownloaded".
+  await expect(
+    page.getByRole("switch", { name: "Include undownloaded" })
+  ).toBeChecked();
 
   await page.getByTitle("List view").click();
   await page.getByPlaceholder("Search this channel").fill("Harbor");
