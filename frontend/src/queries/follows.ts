@@ -89,6 +89,8 @@ function useInvalidateFollows() {
       // "follows" also covers the Subscriptions page.
       queryClient.invalidateQueries({ queryKey: ["follows"] }),
       queryClient.invalidateQueries({ queryKey: queryKeys.live.now }),
+      // Its captions are read no further once nobody subscribes.
+      queryClient.invalidateQueries({ queryKey: queryKeys.ask.channels }),
     ]);
   };
 }

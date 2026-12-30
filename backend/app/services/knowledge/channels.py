@@ -14,6 +14,7 @@ from ...context import current
 from ...errors import CodedHTTPException
 from ...models import (
     ChannelCatalog,
+    ChannelFollow,
     KbChannel,
     KbChannelStatus,
     KbChunk,
@@ -22,7 +23,7 @@ from ...models import (
     utcnow,
 )
 from .. import app_settings
-from ..follows import normalize_channel_url
+from ..follows import channel_keys, normalize_channel_url, still_asked_about
 from ..ytdlp_common import classify_ytdlp_error
 from . import captions, indexing, listing
 
@@ -124,11 +125,13 @@ def index_on_subscribe(
     url = parse_channel_input(channel_url)
     on = _find(session, url)
     if on is not None:
+        _go_on(session, on, user_id)
         return SubscribeIndex(url, on.channel_name, None, indexed=True, already=True)
     found = preview(url)
     canonical = normalize_channel_url(found.channel_url) or url
     on = _find(session, canonical)
     if on is not None:
+        _go_on(session, on, user_id)
         return SubscribeIndex(
             canonical, on.channel_name, found.video_count, indexed=True, already=True
         )
@@ -145,6 +148,36 @@ def index_on_subscribe(
     return SubscribeIndex(
         channel.channel_url, channel.channel_name, found.video_count, indexed=True
     )
+
+
+def unsubscribed(session: Session, channel_url: str) -> None:
+    """Somebody unsubscribed from the channel. When nobody is left who does, its
+    captions are read no further, unless Ask was turned on for it by hand. What
+    is indexed still answers."""
+    url = normalize_channel_url(channel_url)
+    channels = session.exec(select(KbChannel)).all()
+    names = {
+        normalize_channel_url(c.channel_url): c.channel_name
+        for c in session.exec(select(ChannelFollow)).all()
+    }
+    keys = channel_keys(
+        [(c.channel_url, c.channel_name) for c in channels] + [(url, names.get(url))]
+    )
+    for channel in channels:
+        if (
+            keys[channel.channel_url] == keys[url]
+            and channel.status != KbChannelStatus.paused
+            and not still_asked_about(session, url, channel.channel_name)
+        ):
+            pause(session, channel)
+
+
+def _go_on(session: Session, channel: KbChannel, user_id: int) -> None:
+    """The first subscriber of a channel nobody was left for (``unsubscribed``)."""
+    if not still_asked_about(
+        session, channel.channel_url, channel.channel_name, besides=user_id
+    ):
+        resume(session, channel)
 
 
 def _already(

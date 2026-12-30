@@ -217,6 +217,7 @@ def unfollow_channel(
 ):
     url = follows.normalize_channel_url(channel_url)
     follows.unfollow(session, user.id, url)
+    kb_channels.unsubscribed(session, url)
     return UnfollowResult(channel_url=url, following=False)
 
 

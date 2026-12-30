@@ -363,12 +363,38 @@ def follow_from_ask(
 ) -> bool:
     """Turning Ask on for a channel subscribes whoever did it, so the channel
     they are asking is one they can find again (Subscriptions, Recommended)
-    without a download from it. A channel they unsubscribed from stays so.
+    without a download from it. A channel they unsubscribed from stays so, but
+    is marked as one somebody asks about (``still_asked_about``).
     True when it subscribed them."""
-    if not _auto_follow(session, user_id, channel_url, channel_name, SOURCE_ASK):
-        return False
+    url = normalize_channel_url(channel_url)
+    known = _channel_rows(session, user_id, url, channel_name)
+    for row in known:
+        row.source = SOURCE_ASK
+        session.add(row)
+    added = _auto_follow(session, user_id, channel_url, channel_name, SOURCE_ASK)
     session.commit()
-    return True
+    return added
+
+
+def still_asked_about(
+    session: Session,
+    channel_url: str,
+    channel_name: str | None,
+    *,
+    besides: int | None = None,
+) -> bool:
+    """Whether anybody (but the user ``besides``) subscribes to the channel, or
+    turned Ask on for it by hand rather than by subscribing."""
+    url = normalize_channel_url(channel_url)
+    rows = session.exec(select(ChannelFollow)).all()
+    keys = channel_keys(
+        [(r.channel_url, r.channel_name) for r in rows] + [(url, channel_name)]
+    )
+    return any(
+        keys[r.channel_url] == keys[url]
+        and (r.source == SOURCE_ASK or (r.followed and r.user_id != besides))
+        for r in rows
+    )
 
 
 def record_requester(session: Session, job_id: int, user_id: int) -> None:

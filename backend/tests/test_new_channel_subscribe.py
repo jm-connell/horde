@@ -292,6 +292,38 @@ def test_turned_on_meanwhile_counts_as_already(client, monkeypatch, init_db):
     assert len(_kb(init_db["engine"])) == 1
 
 
+def _status(engine) -> str:
+    [kb] = _kb(engine)
+    return kb.status.value
+
+
+def test_captions_stop_with_the_last_subscriber(
+    client, member_client, channel_size, init_db
+):
+    engine = init_db["engine"]
+    for who in (client, member_client):
+        _subscribe(who)
+        who.post("/api/follows/ask-index", json={"channel_url": CHANNEL})
+
+    client.delete("/api/follows", params={"channel_url": CHANNEL})
+    assert _status(engine) == "queued"  # the member still subscribes
+    member_client.delete("/api/follows", params={"channel_url": CHANNEL})
+    assert _status(engine) == "paused"
+
+    # Somebody subscribes again, and it goes on.
+    _subscribe(client)
+    client.post("/api/follows/ask-index", json={"channel_url": CHANNEL})
+    assert _status(engine) == "queued"
+
+
+def test_captions_go_on_where_ask_was_turned_on_by_hand(client, channel_size, init_db):
+    _subscribe(client)  # and Ask was left off, until:
+    added = client.post("/api/ask/channels", json={"url": CHANNEL})
+    assert added.status_code == 201
+    client.delete("/api/follows", params={"channel_url": CHANNEL})
+    assert _status(init_db["engine"]) == "queued"
+
+
 def test_only_subscribers_index(client, channel_size, init_db):
     resp = client.post("/api/follows/ask-index", json={"channel_url": CHANNEL})
     assert resp.status_code == 409
