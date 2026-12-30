@@ -100,6 +100,39 @@ test.describe("keyboard alone", () => {
     await page.keyboard.press("Escape");
     await expect(toggle).toBeFocused();
   });
+
+  test("the menu does not let the focus go to the page under it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 720, height: 900 });
+    await page.goto("/");
+    await expect(videoCard(page, "Kiln fire")).toBeVisible();
+    const toggle = page.getByRole("button", { name: "Toggle navigation menu" });
+    const menu = page.locator("[data-horde='nav-menu']");
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    // Into the menu, as other menus.
+    await expect(menu.getByRole("link").first()).toBeFocused();
+    const stops =
+      (await menu.getByRole("link").count()) +
+      (await menu.getByRole("button").count());
+    for (let i = 1; i < stops; i++) await page.keyboard.press("Tab");
+    await expect(menu.getByRole("button", { name: "Sign out" })).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    // On to the page, which is no longer covered.
+    await page.keyboard.press("Tab");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("main :focus")).toHaveCount(1);
+
+    // Backwards out of it: the bar, where its button is.
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu.getByRole("link").first()).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("[data-horde='nav'] :focus")).toHaveCount(1);
+  });
 });
 
 test("the channel's buttons fit a phone at the largest sizes", async ({

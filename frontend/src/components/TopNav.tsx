@@ -19,6 +19,7 @@ import { useBackToClose } from "../hooks/useBackToClose";
 import { useHiddenOnScroll } from "../hooks/useHiddenOnScroll";
 import { useInstalledApp } from "../hooks/useInstalledApp";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useMenuKeyboard } from "../hooks/useMenuKeyboard";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { loadSettings, useSettings } from "../hooks/useSettings";
 import { FROM_SEARCH_BOX, withSearch } from "../pages/library/libraryQuery";
@@ -176,10 +177,7 @@ export default function TopNav() {
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (menuPanelRef.current?.contains(document.activeElement))
-        menuBtnRef.current?.focus();
-      setMenuOpen(false);
+      if (e.key === "Escape") setMenuOpen(false);
     };
     const onPointer = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -406,6 +404,13 @@ export default function TopNav() {
   };
 
   useBackToClose(menuOpen && useHamburger, () => setMenuOpen(false));
+  // Tab past its last link closes it: the page under it cannot be seen.
+  useMenuKeyboard(menuPanelRef, menuOpen && menuShown, {
+    kind: "popup",
+    label: "Navigation",
+    onClose: () => setMenuOpen(false),
+    triggerRef: menuBtnRef,
+  });
 
   const toggleMenu = () => {
     setSearchOpen(false);
@@ -707,6 +712,7 @@ export default function TopNav() {
         <>
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Close navigation menu"
             className={`fixed inset-0 z-20 cursor-default bg-black/40 transition-opacity duration-300 ease-fluid motion-reduce:transition-none ${
               menuShown ? "opacity-100" : "pointer-events-none opacity-0"
