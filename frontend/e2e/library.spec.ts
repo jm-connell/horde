@@ -138,12 +138,17 @@ test("sort control changes the library order", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Sort library" })
   ).toContainText("Title");
-  await page.getByTitle("Toggle sort direction").click();
+  // Titles start at A; the arrow turns them round.
   await expect(grid.locator("[data-horde='video-card']").first()).toContainText(
     "Aurora Drift"
   );
   await expect(grid.locator("[data-horde='video-card']").last()).toContainText(
     "Paper Kites"
+  );
+  await page.getByTitle("Toggle sort direction").click();
+  // The first card is Continue watching's, so the last one tells.
+  await expect(grid.locator("[data-horde='video-card']").last()).toContainText(
+    "Aurora Drift"
   );
 });
 

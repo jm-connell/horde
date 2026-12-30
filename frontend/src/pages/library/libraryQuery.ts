@@ -79,20 +79,26 @@ export function defaultSortState(
 ): LibrarySortState {
   return {
     sort: defaultSort,
-    order: "desc",
+    order: defaultSort === "title" ? "asc" : "desc",
     randomSeed: defaultSort === "random" ? seed : undefined,
   };
 }
 
-/** Picking a sort: size starts largest first, random draws a fresh shuffle. */
+/**
+ * Picking a sort: titles start at A, size starts largest first, random draws a
+ * fresh shuffle. The others keep the direction, except the one titles had.
+ */
 export function sortAfterChange(
   current: LibrarySortState,
   nextSort: LibrarySort,
   now: number
 ): LibrarySortState {
+  let order = current.order;
+  if (nextSort === "title") order = "asc";
+  else if (nextSort === "file_size" || current.sort === "title") order = "desc";
   return {
     sort: nextSort,
-    order: nextSort === "file_size" ? "desc" : current.order,
+    order,
     randomSeed: nextSort === "random" ? now : undefined,
   };
 }

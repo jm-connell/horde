@@ -84,15 +84,24 @@ describe("sort state", () => {
       order: "desc",
       randomSeed: 7,
     });
-    expect(defaultSortState("title", 7)).toEqual({
-      sort: "title",
+    expect(defaultSortState("duration", 7)).toEqual({
+      sort: "duration",
       order: "desc",
       randomSeed: undefined,
     });
   });
 
+  it("starts titles at A, as the default sort too", () => {
+    expect(defaultSortState("title", 7).order).toBe("asc");
+    const newest = { sort: "added_at", order: "desc" } as const;
+    expect(sortAfterChange(newest, "title", 5).order).toBe("asc");
+    // The next sort does not take over the direction that is only for titles.
+    const titles = { sort: "title", order: "asc" } as const;
+    expect(sortAfterChange(titles, "added_at", 5).order).toBe("desc");
+  });
+
   it("keeps the direction on a change, except file size which starts descending", () => {
-    const asc = { sort: "title", order: "asc" } as const;
+    const asc = { sort: "published_at", order: "asc" } as const;
     expect(sortAfterChange(asc, "duration", 5)).toEqual({
       sort: "duration",
       order: "asc",

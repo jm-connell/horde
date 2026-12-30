@@ -28,7 +28,7 @@ Use the sort control in the toolbar. Options:
 | View count | `view_count` |
 | Random | seeded shuffle |
 
-Toggle ascending/descending with the arrow button. For **Random**, that button reshuffles (new seed).
+**Title** starts at A, the others with the newest, longest, largest or most viewed. Toggle ascending/descending with the arrow button. For **Random**, that button reshuffles (new seed).
 
 ### Session persistence
 
