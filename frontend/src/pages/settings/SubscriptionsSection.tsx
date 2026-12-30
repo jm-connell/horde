@@ -40,25 +40,19 @@ export default function SubscriptionsSection() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-300">
+      <p className="text-sm">
         <Link to="/subscriptions" className="text-accent underline">
           Your subscriptions
-        </Link>{" "}
-        list each channel you subscribe to, with its automatic downloads,
-        cleanup and Ask indexing.
+        </Link>
       </p>
       {isAdmin && settings && (
         <div
           data-setting="new-channel-subscribe"
           hidden={!!q && !match("new channels", "subscribe", "downloads")}
         >
-          <h3 className="text-sm font-medium text-gray-200">
+          <h3 className="mb-2 text-sm font-medium text-gray-200">
             New channels from downloads
           </h3>
-          <p className="mb-2 text-xs text-muted">
-            When a download finishes from a channel its owner does not subscribe
-            to (and never unsubscribed from).
-          </p>
           <div className="flex flex-wrap gap-2">
             {MODES.map((m) => (
               <Chip
@@ -76,7 +70,7 @@ export default function SubscriptionsSection() {
         <SettingRow
           anchor="new-channel-members"
           title="Include new channels from members"
-          description="Members' downloads count too, and their subscriptions may turn Ask on for channels up to 500 videos."
+          description="Can turn Ask on for channels up to 500 videos."
           hidden={!!q && !match("members", "new channels", "subscribe")}
           control={
             <Toggle

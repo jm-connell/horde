@@ -25,8 +25,8 @@ export default function AskChannelsSection() {
           role="alert"
           className="rounded-lg bg-danger/10 p-3 text-sm text-danger"
         >
-          This server's SQLite has no full-text search (FTS5), so Ask cannot
-          index or search. The official Horde images include it.
+          Ask cannot index or search: this server's SQLite has no FTS5. The
+          official Horde images include it.
         </p>
       )}
       {!reading && <ReadingOff />}
@@ -53,9 +53,7 @@ export default function AskChannelsSection() {
       {channels.isLoading ? (
         <LoadingIndicator />
       ) : items.length === 0 ? (
-        <p className="py-4 text-sm text-muted">
-          No channels yet. Add one to start indexing its captions.
-        </p>
+        <p className="py-4 text-sm text-muted">No channels yet</p>
       ) : (
         <ul className="space-y-3">
           {items.map((c) => (
@@ -87,8 +85,7 @@ function ReadingOff() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
       <p className="min-w-0 flex-1 basis-60">
-        Reading captions is turned off, so nothing new is indexed. What is
-        indexed already still works.
+        Reading captions is off, so nothing new is indexed.
       </p>
       {isAdmin && (
         <button

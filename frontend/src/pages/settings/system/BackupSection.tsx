@@ -1,15 +1,12 @@
 import { useState } from "react";
 import { useLastRestore } from "../../../queries/backup";
 import { useSettingsPage } from "../context";
-import { PANEL_BTN } from "../constants";
+import { PANEL_BTN, SUBHEAD } from "../constants";
 import { Section } from "../ui";
 import AutomaticBackups from "./AutomaticBackups";
 import CreateBackupDialog from "./CreateBackupDialog";
 import LastRestoreReport from "./LastRestoreReport";
 import RestorePanel from "./RestorePanel";
-
-const SUBHEAD =
-  "mb-2 text-xs font-semibold uppercase tracking-wider text-muted";
 
 /** Settings → System → Backup: create, schedule and restore backups. */
 export default function BackupSection() {

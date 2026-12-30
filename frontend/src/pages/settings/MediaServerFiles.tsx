@@ -1,4 +1,4 @@
-import { PANEL_BTN } from "./constants";
+import { PANEL_BTN, SUBHEAD } from "./constants";
 import { Toggle } from "./ui";
 import { withBase } from "../../basePath";
 
@@ -16,18 +16,14 @@ export default function MediaServerFiles({
   onRemove: () => void;
 }) {
   return (
-    <div className="mt-6 border-t border-ink-700 pt-6">
+    <div className="border-t border-ink-700 pt-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p
-            id="settings-media-server-files"
-            className="text-sm font-medium text-gray-200"
-          >
+          <h3 id="settings-media-server-files" className={`${SUBHEAD} mb-0!`}>
             Media-server files
-          </p>
-          <p className="text-xs text-muted">
-            Write .nfo files and thumbnails next to your videos so Jellyfin,
-            Kodi or Plex show proper titles, descriptions and artwork.{" "}
+          </h3>
+          <p className="mt-1 text-xs text-muted">
+            Titles and artwork for Jellyfin, Kodi and Plex.{" "}
             <a
               href={withBase("/wiki/guides/media-servers/")}
               className="text-accent underline underline-offset-2"
@@ -47,9 +43,7 @@ export default function MediaServerFiles({
           Remove sidecar files
         </button>
         <span className="text-xs text-muted">
-          {enabled
-            ? "Turn the setting off first. Turning it off keeps the files."
-            : "Deletes the .nfo files and thumbnails Horde wrote. Videos are not touched."}
+          {enabled ? "Turn this off first." : "Your videos stay."}
         </span>
       </div>
     </div>

@@ -315,7 +315,7 @@ test("Ask turns reading captions off, and the Ask settings on again", async ({
   const section = page.locator('[data-setting="ask-channels"]');
   await expect(section.getByRole("listitem").first()).toBeVisible();
   // On, it is not something the settings mention.
-  const off = section.getByText("Reading captions is turned off");
+  const off = section.getByText("Reading captions is off");
   await expect(off).toHaveCount(0);
 
   await stubAnswer(page, "I can stop that: [[set:ask-read-captions=false]]");
@@ -391,7 +391,7 @@ test("Use my data is a setting, not a switch in the chat", async ({ page }) => {
   // The e2e server's AI is not on the local network: local-only sends nothing.
   await choices.getByRole("button", { name: "AI on my network only" }).click();
   await expect(
-    page.getByText("nothing is sent until you choose")
+    page.getByText("not on your network: nothing is sent")
   ).toBeVisible();
   await choices
     .getByRole("button", { name: "Any AI, including cloud" })

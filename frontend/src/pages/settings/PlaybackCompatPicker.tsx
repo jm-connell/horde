@@ -22,7 +22,6 @@ type ModeInfo = {
   summary: string;
   storage: { level: Level; label: string };
   compute: { level: Level; label: string };
-  details: string[];
   /** Conversion is part of normal operation → warn loudly without a GPU. */
   needsGpu: "required" | "partial" | "none";
 };
@@ -33,42 +32,25 @@ const MODES: ModeInfo[] = [
     title: "AV1 only",
     badge: "Recommended if your devices support it",
     summary:
-      "Keep YouTube’s original AV1/VP9 files. Smallest files, full resolution (4K/HDR).",
+      "YouTube’s own files, up to 4K HDR. Won’t play on older iPhones, M1/M2 iPads and Macs, and many TVs.",
     storage: { level: "low", label: "Smallest" },
     compute: { level: "low", label: "None" },
-    details: [
-      "Plays on recent devices: iPhone 15 Pro and newer, M3+ Macs and iPads, current Chrome / Edge / Firefox, most Android phones.",
-      "Won’t play on M1/M2 iPads and Macs in Safari, older iPhones, many smart TVs and older PCs.",
-      "If a device can’t play a video, Horde offers a one-tap H.264 copy for just that video.",
-    ],
     needsGpu: "none",
   },
   {
     id: "h264_native",
     title: "H.264 only, up to 1080p",
-    summary:
-      "Download YouTube’s own H.264 version. Plays everywhere, but YouTube stops H.264 at 1080p.",
+    summary: "Plays everywhere.",
     storage: { level: "mid", label: "~1.5–2× AV1" },
     compute: { level: "low", label: "None" },
-    details: [
-      "Every device made in the last decade can play it.",
-      "1440p and 4K downloads are saved at 1080p instead.",
-      "No conversion: files are copied straight from YouTube.",
-    ],
     needsGpu: "none",
   },
   {
     id: "h264_convert",
     title: "H.264 only, full resolution",
-    summary:
-      "Download AV1 for 1440p/4K, then convert it to H.264 on this server and replace the original.",
+    summary: "Converts 1440p/4K on this server and replaces the original.",
     storage: { level: "high", label: "~2–3× AV1 at 4K" },
     compute: { level: "high", label: "Heavy — GPU strongly advised" },
-    details: [
-      "Keeps 4K, but many older devices that need H.264 can’t decode 4K H.264 smoothly anyway.",
-      "1080p and below still download YouTube’s H.264 directly (no conversion).",
-      "Each 4K video is fully re-encoded. Originals are replaced, so there is a small quality loss.",
-    ],
     needsGpu: "required",
   },
   {
@@ -76,14 +58,9 @@ const MODES: ModeInfo[] = [
     title: "AV1 + H.264 copy",
     badge: "Most compatible",
     summary:
-      "Keep the full-quality AV1 original and save a ≤1080p H.264 copy beside it. Each device plays the best one it can.",
+      "The AV1 original, and a copy up to 1080p for devices that can’t play it.",
     storage: { level: "high", label: "Significantly more: +50–150%" },
     compute: { level: "mid", label: "Low for new downloads" },
-    details: [
-      "New YouTube downloads fetch YouTube’s H.264 version too: an extra download, no conversion.",
-      "Existing videos, imports, and videos YouTube has no H.264 for are converted on this server, either on demand when a device needs one or all at once from Settings → Library.",
-      "Nobody has to think about codecs: modern devices get 4K AV1, older ones get 1080p H.264.",
-    ],
     needsGpu: "partial",
   },
 ];
@@ -117,8 +94,6 @@ function hardwareSummary(stats: SystemStats | null | undefined): {
   gpuName: string | null;
   encoderLabel: string;
   gpuVisibleButUnusable: boolean;
-  /** Pascal/Turing GeForce (GTX 10/16, RTX 20): NVENC but no AV1 NVDEC. */
-  nvidiaNoAv1Decode: boolean;
 } {
   const enc = stats?.encode ?? null;
   const gpuName = enc?.gpu_name ?? stats?.gpu?.name ?? null;
@@ -132,9 +107,6 @@ function hardwareSummary(stats: SystemStats | null | undefined): {
     gpuName,
     encoderLabel,
     gpuVisibleButUnusable: Boolean(gpuName && !enc?.ffmpeg_has_hw_encoder),
-    nvidiaNoAv1Decode:
-      encoder === "h264_nvenc" &&
-      /\b(GTX\s*1\d{3}|RTX\s*20\d{2}|TITAN\s*RTX)\b/i.test(gpuName ?? ""),
   };
 }
 
@@ -152,20 +124,15 @@ function cpuLabel(stats: SystemStats | null | undefined): string {
 /** Sidecar mode with full-resolution copies: 1440p/4K are encoded here. */
 const SIDECAR_FULL_RES: Pick<
   ModeInfo,
-  "summary" | "storage" | "compute" | "details" | "needsGpu"
+  "summary" | "storage" | "compute" | "needsGpu"
 > = {
   summary:
-    "Keep the full-quality AV1 original and save a full-resolution H.264 copy (up to 4K) beside it. Each device plays the best one it can.",
+    "The AV1 original, and a copy up to 4K for devices that can’t play it.",
   storage: { level: "high", label: "Much more: +100–200% at 4K" },
   compute: {
     level: "high",
     label: "Heavy for 1440p/4K — GPU strongly advised",
   },
-  details: [
-    "1080p and lower: YouTube’s own H.264 is downloaded too, with no conversion.",
-    "1440p and 4K: YouTube has no H.264 at these sizes, so a full-resolution H.264 copy is encoded on this server (up to 4K).",
-    "Older devices that can’t decode AV1 often struggle with 4K H.264 as well. Use “Up to 1080p” if they stutter.",
-  ],
   needsGpu: "required",
 };
 
@@ -206,16 +173,11 @@ export default function PlaybackCompatPicker({
 
   return (
     <div>
-      <p className="text-sm font-medium text-gray-200">
+      <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-gray-200">
         Playback compatibility
-      </p>
-      <p className="mt-0.5 text-xs text-muted">
-        YouTube stores high-resolution video as AV1, which plays on most new
-        devices but not on older iPads, iPhones, Macs and TVs. Pick how Horde
-        balances storage, server work and device support.{" "}
         <a
           href={withBase("/wiki/guides/downloads/#compatibility-codecs")}
-          className="text-accent underline underline-offset-2"
+          className="text-xs font-normal text-accent underline underline-offset-2"
         >
           Learn more
         </a>
@@ -260,9 +222,7 @@ export default function PlaybackCompatPicker({
         </div>
         {hw.gpuVisibleButUnusable && (
           <p className="mt-1.5 text-warning">
-            {hw.gpuName} is on this machine, but Horde’s container can’t use it
-            for encoding. Pass the GPU into the horde container (see the GPU
-            section of the environment docs) and restart.
+            Pass the GPU into the horde container and restart it.
           </p>
         )}
       </div>
@@ -282,7 +242,7 @@ export default function PlaybackCompatPicker({
               role="radio"
               aria-checked={active}
               onClick={() => onChange(m.id)}
-              className={`ui-panel ui-interactive rounded-lg border px-3 py-2.5 text-left transition-colors ${
+              className={`ui-panel ui-interactive flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition-colors ${
                 active
                   ? "border-accent/60 bg-accent/10"
                   : "border-ink-700 bg-ink-900 hover:border-accent/50"
@@ -316,12 +276,6 @@ export default function PlaybackCompatPicker({
           );
         })}
       </div>
-
-      <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-gray-400">
-        {selected.details.map((d) => (
-          <li key={d}>{d}</li>
-        ))}
-      </ul>
 
       {mode !== "h264_native" && (
         <CopyResolutionChoice
@@ -359,17 +313,9 @@ function CopyResolutionChoice({
   value: CompatCopyResolution;
   onChange: (value: CompatCopyResolution) => void;
 }) {
-  const options: { id: CompatCopyResolution; title: string; hint: string }[] = [
-    {
-      id: "1080p",
-      title: "Up to 1080p",
-      hint: "Light: new downloads reuse YouTube’s H.264, and other copies are small 1080p encodes.",
-    },
-    {
-      id: "source",
-      title: "Full resolution",
-      hint: "1440p/4K copies are encoded here at full size (up to 4K). Bigger files, much more GPU time.",
-    },
+  const options: { id: CompatCopyResolution; title: string }[] = [
+    { id: "1080p", title: "Up to 1080p" },
+    { id: "source", title: "Full resolution" },
   ];
   return (
     <div className="mt-3">
@@ -389,7 +335,6 @@ function CopyResolutionChoice({
             type="button"
             role="radio"
             aria-checked={value === o.id}
-            title={o.hint}
             onClick={() => onChange(o.id)}
             className={value === o.id ? CHIP_ACTIVE : CHIP}
           >
@@ -397,9 +342,11 @@ function CopyResolutionChoice({
           </button>
         ))}
       </div>
-      <p className="mt-1 text-xs text-muted">
-        {options.find((o) => o.id === value)?.hint}
-      </p>
+      {value === "source" && (
+        <p className="mt-1 text-xs text-muted">
+          Bigger files, and much more GPU time for 1440p and 4K.
+        </p>
+      )}
     </div>
   );
 }
@@ -418,70 +365,36 @@ function ModeWarnings({
   fullResCopies: boolean;
 }) {
   const known = stats != null;
-  const out: { tone: "warn" | "info"; text: string }[] = [];
+  const out: string[] = [];
 
   if (known && !hw.hasGpuEncode && mode.needsGpu === "required") {
-    out.push({
-      tone: "warn",
-      text:
-        `No GPU encoder detected, so every 1440p/4K ${mode.id === "sidecar" ? "copy" : "download"} will be converted on ${cpuLabel(stats)}. ` +
-        "In software, 4K usually encodes at about 0.2–1× real time: a 20-minute 4K video can take 20–90+ minutes " +
-        "and keep every core busy. Add a GPU to the container (NVIDIA GTX 16-series/RTX, Intel Quick Sync, or a recent AMD), " +
+    out.push(
+      `No GPU encoder: a 20-minute 4K video can take 20–90+ minutes on ${cpuLabel(stats)}. ` +
         (mode.id === "sidecar"
-          ? "or set the copy resolution to “Up to 1080p”."
-          : "or choose “H.264 only, up to 1080p”."),
-    });
+          ? "“Up to 1080p” fits better."
+          : "“H.264 only, up to 1080p” fits better.")
+    );
   }
   if (known && !hw.hasGpuEncode && fullResCopies && mode.needsGpu === "none") {
-    out.push({
-      tone: "warn",
-      text: `Full-resolution copies of 1440p/4K videos would be encoded on ${cpuLabel(stats)}, which is very slow. “Up to 1080p” is a better fit without a GPU.`,
-    });
+    out.push(
+      `No GPU encoder: full-resolution copies are very slow on ${cpuLabel(stats)}. “Up to 1080p” fits better.`
+    );
   }
   if (known && !hw.hasGpuEncode && mode.needsGpu === "partial") {
-    out.push({
-      tone: "warn",
-      text:
-        "No GPU encoder detected. New YouTube downloads are fine (their H.264 copy is downloaded, not converted), " +
-        `but copies for existing videos and imports will be converted on ${cpuLabel(stats)}. ` +
-        "That is slow: expect minutes per video, longer for 4K.",
-    });
-  }
-  if (
-    known &&
-    hw.hasGpuEncode &&
-    hw.nvidiaNoAv1Decode &&
-    mode.needsGpu !== "none"
-  ) {
-    out.push({
-      tone: "info",
-      text:
-        `${hw.gpuName} can’t decode AV1, so the CPU decodes it and the GPU only encodes. ` +
-        "That’s still several times faster than real time at 1080p; 4K sources lean harder on the CPU.",
-    });
+    out.push(
+      `No GPU encoder: copies for existing videos and imports take minutes each on ${cpuLabel(stats)}.`
+    );
   }
   if (mode.id === "av1" && av1Here === false) {
-    out.push({
-      tone: "warn",
-      text: "This device can’t decode AV1. With AV1 only, it would need a converted copy for each video. Consider “AV1 + H.264 copy”.",
-    });
-  }
-  if (mode.id === "h264_convert") {
-    out.push({
-      tone: "info",
-      text: "Existing videos aren’t changed automatically. Use “Convert library to H.264” in Settings → Library to convert them.",
-    });
+    out.push("This device can’t play AV1. “AV1 + H.264 copy” fits better.");
   }
 
   if (!out.length) return null;
   return (
     <div className="mt-2 space-y-1.5">
-      {out.map((w) => (
-        <p
-          key={w.text}
-          className={`text-xs ${w.tone === "warn" ? "text-warning" : "text-muted"}`}
-        >
-          {w.text}
+      {out.map((text) => (
+        <p key={text} className="text-xs text-warning">
+          {text}
         </p>
       ))}
     </div>
@@ -573,18 +486,12 @@ function LibraryActions({
           </p>
           <p className="text-muted">
             {summary.compat_missing > 0
-              ? `${plural(summary.compat_missing, "video has", "videos have")} no H.264 copy. Estimated +${formatSize(summary.compat_missing_est_bytes)}, ` +
+              ? `${plural(summary.compat_missing, "video has", "videos have")} none. About +${formatSize(summary.compat_missing_est_bytes)}, ` +
                 (hasGpuEncode
                   ? "converted on the GPU"
-                  : "converted on the CPU (slow)") +
-                "; YouTube’s own H.264 is downloaded when available."
+                  : "converted on the CPU (slow)")
               : "Every video already plays on older devices."}
           </p>
-          {mode !== "sidecar" && summary.compat_missing > 0 && (
-            <p className="text-muted">
-              Tip: with “AV1 + H.264 copy”, new downloads get one automatically.
-            </p>
-          )}
         </div>
         {compatPending > 0 ? (
           <span className="flex items-center gap-2 text-gray-300">
@@ -617,15 +524,13 @@ function LibraryActions({
             <p className="text-sm text-gray-200">Convert library to H.264</p>
             <p className="text-muted">
               {summary.convertible > 0
-                ? `Re-encodes ${plural(summary.convertible, "AV1/VP9 original", "AV1/VP9 originals")} (${formatSize(summary.convertible_bytes)}) to H.264 at full resolution and replaces them. ` +
-                  "Files usually grow 2–3× at 4K. The only way back is to download them again."
+                ? `Replaces ${plural(summary.convertible, "AV1/VP9 original", "AV1/VP9 originals")} (${formatSize(summary.convertible_bytes)}). ` +
+                  "4K files grow 2–3×. The only way back is to download them again."
                 : "Every original is already H.264."}
             </p>
             {!hasGpuEncode && summary.convertible > 0 && (
               <p className="text-warning">
-                No GPU encoder: converting{" "}
-                {plural(summary.convertible, "video", "videos")} on the CPU
-                could take days.
+                No GPU encoder: this could take days.
               </p>
             )}
           </div>

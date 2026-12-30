@@ -53,8 +53,7 @@ export function TakeoutStatsToggle() {
           Include YouTube in History stats
         </span>
         <span className="block text-xs text-muted">
-          Views count toward videos watched, active days, top channels and when
-          you watch. Takeout doesn’t record watch time, so it adds none.
+          Views only, not watch time.
         </span>
       </span>
       <Toggle
@@ -75,12 +74,9 @@ export function OneTimeImportNotice({ asOf }: { asOf?: string | null }) {
   return (
     <p className="rounded-lg border border-accent/30 bg-accent/5 px-3 py-2 text-xs text-gray-300">
       <span className="font-medium text-gray-100">
-        A one-time copy, not a live connection.
+        A one-time copy{asOf ? `, up to ${asOf}` : ""}.
       </span>{" "}
-      Horde never signs in to YouTube, so it won’t see what you watch there
-      {asOf ? ` after ${asOf}` : " after the export"}. To bring it up to date,
-      export from Google Takeout again and import the new file; only views Horde
-      doesn’t have yet are added.
+      Import a newer export to bring it up to date.
     </p>
   );
 }

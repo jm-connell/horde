@@ -80,12 +80,12 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "library",
     access: "admin",
     keywords:
-      "library metadata resync thumbnails captions view counts channel catalog video list video lists max videos refresh interval youtube only youtube direct youtube search youtube video search youtube results channel search library search listed save top comments replies",
+      "library metadata resync thumbnails captions view counts recommendations household discovery channel catalog video list video lists max videos refresh interval youtube only youtube direct youtube search youtube video search youtube results channel search library search listed save top comments replies",
   },
   {
     tab: "library",
     keywords:
-      "homepage continue watching progress bar dates video cards library videos color-code color outline recommended legend source",
+      "homepage continue watching watched progress bar published dates video cards library videos color-code color outline recommended legend source",
   },
   {
     tab: "library",
@@ -95,7 +95,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "library",
     access: "admin",
-    keywords: "progress expiry inactivity days",
+    keywords: "progress expiry inactivity days reset watch position resume",
   },
   {
     tab: "library",
