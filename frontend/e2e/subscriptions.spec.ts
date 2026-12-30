@@ -58,6 +58,50 @@ test("Settings opens the channel's settings over the page", async ({
   await expect(card(page, "e2esheetchannel")).toHaveCount(0);
 });
 
+test("the arrow keys go through the channels found, as in the search bar", async ({
+  page,
+}) => {
+  await page.route(/\/api\/channels\/search\?/, (route) =>
+    route.fulfill({
+      json: {
+        results: ["Pottery One", "Pottery Two", "Pottery Three"].map(
+          (name, i) => ({
+            name,
+            url: `https://www.youtube.com/@e2epottery${i}`,
+            thumbnail_url: null,
+            subscriber_count: 1000 * (i + 1),
+          })
+        ),
+      },
+    })
+  );
+  await page.goto("/subscriptions");
+  const box = page.getByLabel("Find a YouTube channel: name, link or @handle");
+  const hit = (name: string) =>
+    page.getByRole("list", { name: "Channels found" }).getByRole("button", {
+      name: new RegExp(name),
+    });
+  await box.fill("pottery");
+  await expect(hit("Pottery Three")).toBeVisible();
+  await box.press("ArrowDown");
+  await expect(hit("Pottery One")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(box).toBeFocused();
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowDown");
+  await expect(hit("Pottery Three")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(box).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  // Chosen: the box has it, and the focus, so Enter subscribes.
+  await expect(box).toHaveValue("Pottery Two");
+  await expect(box).toBeFocused();
+  await expect(
+    page.getByRole("group", { name: "Found: Pottery Two" })
+  ).toBeVisible();
+});
+
 test("a channel that downloads for everyone is listed apart", async ({
   page,
 }) => {

@@ -1,6 +1,34 @@
 import type { Locator } from "@playwright/test";
 import { contextAs, CSRF_HEADERS, expect, settled, test } from "./fixtures";
 
+test("adding a video leaves the focus in the search box for the next", async ({
+  page,
+}) => {
+  await page.goto("/playlists");
+  await page.getByPlaceholder("Playlist name").fill("One after another");
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "Add video", exact: true }).click();
+  const box = page.getByRole("combobox", {
+    name: "Search library or paste a download link",
+  });
+  await expect(box).toBeFocused();
+
+  // With the keyboard, typing on without looking.
+  await page.keyboard.type("Kiln fire");
+  await expect(page.getByRole("option", { name: /Kiln fire/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: /Kiln fire/ })).toBeVisible();
+  await expect(box).toHaveValue("");
+  await expect(box).toBeFocused();
+
+  // And with the mouse.
+  await page.keyboard.type("Cedar Notes");
+  await page.getByRole("option", { name: /Cedar Notes/ }).click();
+  await expect(page.getByRole("link", { name: /Cedar Notes/ })).toBeVisible();
+  await expect(box).toHaveValue("");
+  await expect(box).toBeFocused();
+});
+
 test("a playlist is built, reordered, trimmed and deleted", async ({
   page,
 }) => {

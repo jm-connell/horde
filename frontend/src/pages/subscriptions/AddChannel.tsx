@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { ApiError } from "../../api/client";
@@ -112,6 +112,8 @@ export default function AddChannel({
   const { subscribeAndDownload, mayIndex } = useSubscribe();
   const inputId = useId();
   const resultsId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLUListElement>(null);
   const [value, setValue] = useState("");
   const [picked, setPicked] = useState<Candidate | null>(null);
   const [autodownload, setAutodownload] = useState(false);
@@ -182,6 +184,13 @@ export default function AddChannel({
     setValue(hit.name);
   };
 
+  /** The i-th channel found; before the first, the box. */
+  const focusResult = (i: number) => {
+    const hits = resultsRef.current?.querySelectorAll("button") ?? [];
+    if (i < 0) inputRef.current?.focus();
+    else hits[Math.min(i, hits.length - 1)]?.focus();
+  };
+
   const add = async () => {
     if (!found || already) {
       if (results[0]) pick(results[0]);
@@ -219,11 +228,17 @@ export default function AddChannel({
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <input
+            ref={inputRef}
             id={inputId}
             value={value}
             onChange={(e) => {
               setValue(e.target.value);
               setPicked(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowDown" || results.length === 0) return;
+              e.preventDefault();
+              focusResult(0);
             }}
             placeholder="Add a channel: search, link or @handle"
             autoComplete="off"
@@ -252,17 +267,33 @@ export default function AddChannel({
 
       {results.length > 0 && (
         <ul
+          ref={resultsRef}
           id={resultsId}
           aria-label="Channels found"
           className="mt-2 space-y-0.5"
         >
-          {results.map((hit) => {
+          {results.map((hit, i) => {
             const known = subscribed.has(normalizeChannelUrl(hit.url) ?? "");
             return (
               <li key={hit.url}>
                 <button
                   type="button"
-                  onClick={() => pick(hit)}
+                  onClick={(e) => {
+                    pick(hit);
+                    // The list goes: with the keyboard, Enter in the box is
+                    // the way on.
+                    if (e.detail === 0) focusResult(-1);
+                  }}
+                  onKeyDown={(e) => {
+                    const to = {
+                      ArrowDown: i + 1,
+                      ArrowUp: i - 1,
+                      Escape: -1,
+                    }[e.key];
+                    if (to === undefined) return;
+                    e.preventDefault();
+                    focusResult(to);
+                  }}
                   className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-ink-800 focus-visible:bg-ink-800"
                 >
                   <Avatar

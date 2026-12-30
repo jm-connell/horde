@@ -304,7 +304,8 @@ export default function PlaylistAddVideo({
               <input
                 ref={inputRef}
                 value={query}
-                disabled={busy}
+                // Not disabled: that would take the focus from the next one.
+                readOnly={busy}
                 autoComplete="off"
                 autoCorrect="off"
                 spellCheck={false}
@@ -386,6 +387,8 @@ export default function PlaylistAddVideo({
             <ul
               id={listId}
               role="listbox"
+              // A click on a video leaves the focus in the box, for the next.
+              onMouseDown={(e) => e.preventDefault()}
               className="mt-1 max-h-64 w-full overflow-y-auto rounded-lg bg-ink-950 ring-1 ring-ink-800 horde-scrollbar"
             >
               {loadingLibrary ? (
