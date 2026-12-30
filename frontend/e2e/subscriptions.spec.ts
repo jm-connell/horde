@@ -33,6 +33,20 @@ test("adding a channel by handle subscribes and can turn on auto-download", asyn
   await expect(row.getByText("Auto 720p", { exact: true })).toBeVisible();
 });
 
+test("on a phone the add box is level with the page and its hint fits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/subscriptions");
+  const title = page.getByRole("heading", { name: "Subscriptions", level: 1 });
+  const box = page.getByLabel("Find a YouTube channel: name, link or @handle");
+  expect((await box.boundingBox())!.x).toBe((await title.boundingBox())!.x);
+  await box.evaluate((el: HTMLInputElement) => (el.value = el.placeholder));
+  expect(
+    await box.evaluate((el) => el.scrollWidth - el.clientWidth)
+  ).toBeLessThanOrEqual(0);
+});
+
 test("Settings opens the channel's settings over the page", async ({
   page,
 }) => {

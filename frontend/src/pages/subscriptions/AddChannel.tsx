@@ -218,8 +218,10 @@ export default function AddChannel({
   };
 
   return (
+    // On a phone it is no box: straight on the page, level with the list. The
+    // important marks beat .ui-panel's own fill and blur.
     <form
-      className="ui-panel mb-6 rounded-xl bg-ink-900 p-4 ring-1 ring-ink-700"
+      className="ui-panel mb-6 rounded-xl bg-ink-900 p-4 ring-1 ring-ink-700 max-sm:mb-4 max-sm:rounded-none max-sm:bg-transparent! max-sm:p-0 max-sm:ring-0 max-sm:backdrop-filter-none!"
       onSubmit={(e) => {
         e.preventDefault();
         void add();
@@ -243,7 +245,7 @@ export default function AddChannel({
               e.preventDefault();
               focusResult(0);
             }}
-            placeholder="Add a channel: search, link or @handle"
+            placeholder="Name, link or @handle"
             autoComplete="off"
             aria-controls={results.length ? resultsId : undefined}
             aria-busy={loading || undefined}

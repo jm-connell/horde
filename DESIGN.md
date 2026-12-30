@@ -465,7 +465,8 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   quiet ⋯ icon button (named
   "Settings for <channel>") that opens the channel settings sheet over the
   page. Cards are tight (8px vertical padding, 40px avatar), up to 4 columns. Channels you do not subscribe to
-  sit below as plain hover rows. The add box is one input and a primary
+  sit below as plain hover rows. The add box (a panel from `sm`; on phones no box,
+  straight on the page and level with the cards) is one input and a primary
   **Subscribe** that stays disabled until a channel is found; a small spinner
   sits inside the input's right edge while it looks, search results list
   under it as hover rows (32px avatar, name, muted subscriber count), and the
