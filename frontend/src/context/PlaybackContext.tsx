@@ -744,8 +744,6 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   // A related library video, or the channel's next part (maybe not downloaded).
   const [upNext, setUpNext] = useState<QueueEntry | null>(null);
   const [upNextSeconds, setUpNextSeconds] = useState<number | null>(null);
-  /** Under the up-next title ("Next part", "Not downloaded"), if anything. */
-  const [upNextNote, setUpNextNote] = useState<string | null>(null);
   const upNextTimer = useRef<number | null>(null);
   /** Streams finished lately, so related autoplay does not loop between two. */
   const recentStreamsRef = useRef<string[]>([]);
@@ -757,7 +755,6 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     }
     setUpNext(null);
     setUpNextSeconds(null);
-    setUpNextNote(null);
   }, []);
 
   useEffect(() => {
@@ -805,13 +802,12 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, [clearUpNext]);
 
   const startUpNextCountdown = useCallback(
-    (video: QueueEntry, note: string | null = null) => {
+    (video: QueueEntry) => {
       clearUpNext();
       if (!atEnd.current || holds.current > 0) return;
       // Beside another page the card is not shown, and nobody asked to leave.
       if (isMiniRef.current) return;
       setUpNext(video);
-      setUpNextNote(note);
       setUpNextSeconds(8);
       upNextTimer.current = window.setInterval(() => {
         setUpNextSeconds((s) => {
@@ -875,7 +871,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       otherwise: () => void
     ) =>
       found
-        .then(({ entry, numbered }) => {
+        .then(({ entry }) => {
           if (queueRef.current.length > 0) return;
           if (playingKeyRef.current !== endedKey) return;
           const next = entry ? streamEntry(entry) : null;
@@ -887,11 +883,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
             otherwise();
             return;
           }
-          const missing = entry.video_id == null;
-          // Without a number to count by it is a suggestion like any other.
-          const plain = missing ? "Not downloaded" : null;
-          const part = missing ? "Next part · not downloaded" : "Next part";
-          startUpNextCountdown(next, numbered ? part : plain);
+          startUpNextCountdown(next);
         })
         .catch(otherwise);
 
@@ -924,10 +916,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
               if (entry.live_status === "is_upcoming") continue;
               const next = streamEntry(entry);
               if (!next) continue;
-              startUpNextCountdown(
-                next,
-                entry.video_id == null ? "Not downloaded" : null
-              );
+              startUpNextCountdown(next);
               return;
             }
           })
@@ -1211,7 +1200,6 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           poster: isQueuedStream(upNext)
             ? upNext.thumbnail
             : thumbnailUrl(upNext),
-          note: upNextNote,
           seconds: upNextSeconds ?? 0,
         }
       : null,

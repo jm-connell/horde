@@ -84,8 +84,8 @@ All notable changes to Horde are documented here. The format follows
 - **The mini player no longer takes you off the page.** When its video ended, Horde
   opened the next one's page, whatever you were doing. The queue now goes on in the
   mini player, and nothing else starts there by itself.
-- **The countdown to the next video fits a phone.** Its buttons were cut off at the
-  edge of the picture. **Escape** and playing the video again stop it now.
+- **The countdown to the next video fits a phone,** and looks like the rest of
+  Horde. Its buttons were cut off at the edge of the picture. **Escape** and playing the video again stop it now.
 - **A clip or a copy on your device no longer marks the video as replaced.** The
   Download page crossed the video out, though it was still in the library.
 - **Subscriptions show who is live,** with a link to the broadcast. On a phone

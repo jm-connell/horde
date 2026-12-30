@@ -451,38 +451,7 @@ test("when a stream ends, the next part of its series comes up next", async ({
 
   await expect(page.getByText(/^Playing next/)).toBeVisible();
   await expect(page.getByText("Ridge at dusk #3")).toBeVisible();
-  await expect(page.getByText("Next part · not downloaded")).toBeVisible();
   expect(asked).toEqual([STREAM_URL]);
-});
-
-test("a channel's next upload that is no numbered part is not called the next part", async ({
-  page,
-}) => {
-  await mockStream(page);
-  await page.route(/\/api\/preview\/next-part\?/, (route) =>
-    route.fulfill({
-      json: {
-        entry: {
-          id: "song0000002",
-          url: "https://www.youtube.com/watch?v=song0000002",
-          title: "Another Song (Official Video)",
-          channel: "Test Channel",
-          in_library: false,
-        },
-        reason: "same series: official video",
-        numbered: false,
-      },
-    })
-  );
-  await page.goto(WATCH);
-  const video = page.locator("video").first();
-  await expect(video).toBeAttached();
-  await video.evaluate((el) => el.dispatchEvent(new Event("ended")));
-
-  const overlay = page.getByText(/^Playing next/).locator("xpath=..");
-  await expect(overlay).toContainText("Another Song (Official Video)");
-  await expect(overlay).toContainText("Not downloaded");
-  await expect(overlay).not.toContainText("Next part");
 });
 
 test("the next video's card fits a phone's picture, and Escape or playing on stops it", async ({
@@ -566,10 +535,8 @@ test("when a stream with no next part ends, a related video comes up next", asyn
 
   // A live broadcast is skipped for the next video along.
   await expect(page.getByText(/^Playing next/)).toBeVisible();
-  const overlay = page.getByText(/^Playing next/).locator("xpath=..");
+  const overlay = page.locator("[data-horde='up-next-card']");
   await expect(overlay).toContainText("Valley at dawn");
-  await expect(overlay).toContainText("Not downloaded");
-  await expect(overlay).not.toContainText("Next part");
 });
 
 test("a stream's AI is hidden when the server does not support it", async ({
