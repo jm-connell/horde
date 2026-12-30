@@ -86,13 +86,17 @@ function stateOfAccount(account: DeviceAccount): AuthState {
  * and keep progress saved on this device (queued while offline, or the place
  * in a video saved for offline) under their account. An account unlocked
  * offline leaves the saved preferences alone: the server has not confirmed it.
+ * Resolves once the service worker knows too.
  */
-function bindDeviceStateToUser(state: AuthState, unlocked = false): void {
+function bindDeviceStateToUser(
+  state: AuthState,
+  unlocked = false
+): Promise<void> {
   const user = state.authenticated ? state.user : null;
   if (user && !unlocked) adoptSettingsOwner(user.id, user.is_admin);
   pendingProgress.setOwner(user?.id ?? null);
   deviceResume.setOwner(user?.id ?? null);
-  void deviceAccounts.setViewer(viewerOf(user));
+  return deviceAccounts.setViewer(viewerOf(user));
 }
 
 interface AuthContextValue {
@@ -138,7 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearUnlockedAccount();
       setOfflineAs(null);
       writeCachedState(next);
-      bindDeviceStateToUser(next);
+      void bindDeviceStateToUser(next);
       if (next.authenticated && next.user) {
         void deviceAccounts.record(next.user);
       }
@@ -156,12 +160,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         id === null ? undefined : deviceAccounts.getAccounts().get(id);
       if (unlocked) {
         const unlockedState = stateOfAccount(unlocked);
-        bindDeviceStateToUser(unlockedState, true);
+        void bindDeviceStateToUser(unlockedState, true);
         setOfflineAs(unlocked.username);
         setState(unlockedState);
         setFailed(false);
       } else if (cached && unreachable) {
-        bindDeviceStateToUser(cached);
+        void bindDeviceStateToUser(cached);
         setState(cached);
         setFailed(false);
       } else {
@@ -255,7 +259,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!account) return false;
       const unlockedState = stateOfAccount(account);
       setUnlockedAccount(account.userId);
-      bindDeviceStateToUser(unlockedState, true);
+      // Before their videos show: with no connection a picture asked for too
+      // early is not asked for again.
+      await bindDeviceStateToUser(unlockedState, true);
       setOfflineAs(account.username);
       setState(unlockedState);
       return true;

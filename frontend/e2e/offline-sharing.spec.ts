@@ -800,7 +800,9 @@ test.describe("parental limits and the videos saved on a device", () => {
     await other.getByLabel("Password for admin").fill(ADMIN.password);
     await other.getByRole("button", { name: "Unlock", exact: true }).click();
     await expect(saved(other, TITLE)).toBeVisible();
-    expect(await answer(other, `/api/videos/${harbor}/stream`)).toBe(200);
+    await expect
+      .poll(() => answer(other, `/api/videos/${harbor}/stream`))
+      .toBe(200);
     await other.close();
 
     await goOnline(page);
