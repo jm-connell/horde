@@ -260,9 +260,7 @@ def test_retry_completed_and_missing(client, init_db):
     assert client.post("/api/downloads/99999/retry", json={}).status_code == 404
 
 
-def test_a_clip_or_a_device_copy_does_not_replace_the_video(
-    client, init_db, add_video
-):
+def test_a_clip_or_a_device_copy_does_not_replace_the_video(client, init_db, add_video):
     from sqlmodel import Session
 
     from app.models import DownloadDestination, DownloadJob, JobStatus
