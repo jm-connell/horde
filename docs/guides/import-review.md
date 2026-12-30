@@ -31,6 +31,8 @@ Files that appear under the configured media/import paths (watchdog + poll scann
 
 **Scan for new files** walks the media folder immediately instead of waiting for the watchdog or poll interval. It queues any video that is not already in the library, including files that were in the import queue and then **Skip**ped (or otherwise removed) without being approved into Horde. Library videos with a channel are left alone. The background poller does not undo Skip — only this button does.
 
+A file that you deleted, moved or renamed on disk leaves the queue as well: at once with this button, and within a few minutes without it (a renamed file comes back under its new name). Nothing leaves it while none of Horde's files can be found, because then the drive is probably not mounted.
+
 ## Review queue
 
 Each pending item needs metadata before it becomes a first-class library video.

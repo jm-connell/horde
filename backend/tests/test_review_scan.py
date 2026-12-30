@@ -192,3 +192,53 @@ def test_scan_ingests_phone_mov_and_m4v_files(client, init_db, monkeypatch):
     assert client.post("/api/review/scan").json()["added"] == 2
     paths = {row["file_path"] for row in client.get("/api/review").json()["items"]}
     assert paths == {"imports/IMG_0001.MOV", "imports/clip.m4v"}
+
+
+def _waiting(add_video, name: str, *, on_disk: bool) -> int:
+    video = add_video(
+        title=name,
+        channel=None,
+        needs_review=True,
+        file_path=f"imports/{name}.mp4",
+        write_file=on_disk,
+    )
+    assert video.id is not None
+    return video.id
+
+
+def test_a_scan_drops_the_entry_of_a_file_that_is_gone(client, add_video, monkeypatch):
+    _stub_ingest(monkeypatch)
+    here = _waiting(add_video, "here", on_disk=True)
+    _waiting(add_video, "gone", on_disk=False)
+
+    assert client.post("/api/review/scan").status_code == 200
+
+    queue = client.get("/api/review").json()["items"]
+    assert [row["id"] for row in queue] == [here]
+
+
+def test_a_scan_of_an_empty_media_folder_keeps_the_entries(
+    client, add_video, monkeypatch
+):
+    """A drive that is not mounted looks like that."""
+    _stub_ingest(monkeypatch)
+    waiting = _waiting(add_video, "unmounted", on_disk=False)
+
+    assert client.post("/api/review/scan").status_code == 200
+
+    queue = client.get("/api/review").json()["items"]
+    assert [row["id"] for row in queue] == [waiting]
+
+
+def test_the_background_scan_drops_an_entry_gone_twice_in_a_row(client, add_video):
+    """Once is not enough: an approval moves the file before it saves the row."""
+    here = _waiting(add_video, "here", on_disk=True)
+    gone = _waiting(add_video, "gone", on_disk=False)
+
+    first = scanner.forget_gone_files(set())
+    assert first == {gone}
+    assert client.get("/api/review?include_total=true").json()["total"] == 2
+
+    assert scanner.forget_gone_files(first) == set()
+    queue = client.get("/api/review").json()["items"]
+    assert [row["id"] for row in queue] == [here]
