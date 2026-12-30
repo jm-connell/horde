@@ -1,6 +1,12 @@
 import { Toggle } from "../pages/settings/ui";
-import { DEFAULT_PRESET_OPTIONS } from "../presets";
+import { PRESET_ORDER, qualityLabel } from "../presets";
 import ThemedSelect from "./ThemedSelect";
+
+/** Short names: on a phone the row has little room. */
+const OPTIONS = PRESET_ORDER.map((value) => ({
+  value: value as string,
+  label: qualityLabel(value),
+}));
 
 /**
  * "Download new uploads" of a channel that is being added, with the quality
@@ -28,8 +34,9 @@ export default function NewUploadsOption({
           aria-label="Quality of new uploads"
           size="compact"
           value={preset}
-          options={DEFAULT_PRESET_OPTIONS}
+          options={OPTIONS}
           onChange={onPreset}
+          className="shrink-0"
         />
       )}
     </div>
