@@ -72,6 +72,22 @@ All notable changes to Horde are documented here. The format follows
   nothing until the channels are saved, and the page now says so. Turning them off
   and on again keeps the chosen channels, and channels can be chosen that nobody
   has downloaded from, if somebody here is subscribed.
+- **An allowed channel stays allowed, however it is written.** One chosen from the
+  subscriptions stopped working in places after its first download, because
+  YouTube gives a channel two addresses; Horde now keeps both. Names and handles
+  with an accented or non-Latin capital are recognized, two allowed channels of
+  the same name are both listed, and the parental controls show a chosen channel
+  once, ticked. Taking a channel away also takes its videos off a page that is
+  open.
+- **A shared device keeps less of the account before.** Pictures and subtitles the
+  browser had kept, **Up next**, and the last page behind Back could show the next
+  account what the one before had watched, a child with parental controls too.
+- **Private downloads can be unlocked while a child is signed in.** Without a
+  connection the Offline page left the unlock out for an account with parental
+  controls, so a parent could not get at their own videos.
+- **Saved videos play on a device without free space** where an account with
+  parental controls had signed in. A download to the device also waits when
+  another account signs in, instead of failing.
 - **Removing an account no longer opens its downloads to others.** What it had
   downloaded to a device and left on the server became visible to every member,
   private or not. Now only administrators see it.

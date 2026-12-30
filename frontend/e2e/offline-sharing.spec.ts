@@ -580,7 +580,10 @@ test.describe("parental limits and the videos saved on a device", () => {
       expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(0);
       expect(await answer(page, `/api/videos/${kiln}/stream`)).toBe(200);
       await page.goto(`/watch/${harbor}`);
-      await expect(page.getByText("Video not found")).toBeVisible();
+      // The same words as for any video that is not saved here.
+      await expect(
+        page.getByText("this video isn’t saved on this device")
+      ).toBeVisible();
       await expect(page.locator("video")).toHaveCount(0);
       await page.goto(`/watch/${kiln}`);
       await expect(
