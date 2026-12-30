@@ -35,7 +35,6 @@ export default function AutoDownloadSection({
     <SettingsSection
       id="autodownload"
       title="Automatic downloads"
-      description="Download this channel’s new uploads as they appear, and optionally some older ones."
       readOnlyNote={
         youtube && !editable
           ? "Changing this needs the Download permission."
@@ -136,9 +135,7 @@ function AutoDownloadForm({
         />
       </label>
       {turningOn && !policy.enabled && (
-        <p className="text-xs text-warning">
-          Not on yet: choose what you want below, then save.
-        </p>
+        <p className="text-xs text-warning">Save to keep changes</p>
       )}
 
       <Collapse open={enabled}>
@@ -199,14 +196,9 @@ function AutoDownloadForm({
             />
           </div>
 
-          <label className="flex items-start justify-between gap-4">
-            <span>
-              <span className="block text-sm font-medium text-gray-200">
-                Include finished livestreams
-              </span>
-              <span className="block text-xs text-muted">
-                Streams are never downloaded while live or upcoming.
-              </span>
+          <label className="flex items-center justify-between gap-4">
+            <span className="text-sm font-medium text-gray-200">
+              Include finished livestreams
             </span>
             <Toggle
               checked={includeStreams}
@@ -217,12 +209,12 @@ function AutoDownloadForm({
 
           <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
             {previousMode === "all"
-              ? `All listed videos can use a lot of storage. It is limited to the max listed videos per channel (${policy.catalog_max_videos}).`
-              : "Automatic downloads can use a lot of storage over time."}
+              ? `Can use a lot of storage: up to ${policy.catalog_max_videos.toLocaleString()} videos.`
+              : "Can use a lot of storage over time."}
             {policy.pending_estimate > 0 &&
-              ` About ${policy.pending_estimate} listed video${
+              ` About ${policy.pending_estimate} video${
                 policy.pending_estimate === 1 ? "" : "s"
-              } not in your library would be queued now.`}
+              } would be queued now.`}
           </p>
 
           {editable && (

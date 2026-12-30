@@ -65,14 +65,14 @@ IN_PROGRESS_WINDOW = timedelta(days=7)
 
 #: (code, label) of every exception, in the order the UI lists them.
 ALWAYS_KEPT: tuple[tuple[str, str], ...] = (
-    ("playlist", "It is in a playlist"),
-    ("notes", "It has notes"),
-    ("in_progress", "Someone is partway through it (watched in the last 7 days)"),
-    ("new", "It was added in the last 24 hours"),
+    ("playlist", "In a playlist"),
+    ("notes", "With notes"),
+    ("in_progress", "Partly watched in the last 7 days"),
+    ("new", "Added in the last 24 hours"),
     (
         "restored",
-        "It was restored from the trash, or someone who may not delete videos "
-        "moved it into this channel or changed its date, notes or review state",
+        "Restored from the trash, or moved here or changed by someone who may "
+        "not delete videos",
     ),
 )
 

@@ -24,7 +24,6 @@ export default function FollowSection({
     <SettingsSection
       id="following"
       title="Subscription"
-      description="Subscribed channels show in the sidebar’s Live list while they stream, and their new uploads in Recommended. Your subscriptions are just for your account."
       readOnlyNote={
         allowed ? null : "Changing subscriptions needs a permission."
       }
@@ -43,13 +42,8 @@ export default function FollowSection({
           </label>
           {follow.followed && (
             <label className="flex items-center justify-between gap-4">
-              <span>
-                <span className="block text-sm font-medium text-gray-200">
-                  Show its live streams
-                </span>
-                <span className="block text-xs text-muted">
-                  In the Live list and Recommended.
-                </span>
+              <span className="text-sm font-medium text-gray-200">
+                Show its live streams
               </span>
               <Toggle
                 label="Show its live streams"
@@ -61,7 +55,7 @@ export default function FollowSection({
           )}
           {!settings.showLiveStreams && (
             <p className="text-xs text-muted">
-              The Live list is turned off in{" "}
+              The Live list is off in{" "}
               <Link
                 to="/settings?tab=library"
                 className="text-accent hover:underline"

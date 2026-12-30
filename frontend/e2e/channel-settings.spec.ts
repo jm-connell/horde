@@ -87,7 +87,7 @@ test("saving an auto-download change shows its chip", async ({ page }) => {
   await sheet.getByRole("button", { name: "Auto-download resolution" }).click();
   await page.getByRole("option", { name: "720p" }).click();
   // Off saves itself, on does not: it says so until it is saved.
-  const notYet = sheet.getByText("Not on yet", { exact: false });
+  const notYet = sheet.getByText("Save to keep changes");
   await expect(notYet).toBeVisible();
   await sheet.getByRole("button", { name: "Save automatic downloads" }).click();
   await expect(notYet).toHaveCount(0);
@@ -269,7 +269,7 @@ test("a retention rule previews, saves and shows in the header", async ({
   const sheet = page.getByRole("dialog", { name: "Channel settings" });
   const section = sheet.getByRole("region", { name: "Clean up old videos" });
   await expect(section).toContainText("Always kept");
-  await expect(section).toContainText("It is in a playlist");
+  await expect(section).toContainText("In a playlist");
 
   await section.getByRole("checkbox", { name: "Keep only the newest" }).check();
   await section
@@ -283,7 +283,7 @@ test("a retention rule previews, saves and shows in the header", async ({
   await section
     .getByRole("switch", { name: "Clean up this channel automatically" })
     .click();
-  const notYet = section.getByText("Not on yet", { exact: false });
+  const notYet = section.getByText("Save to keep changes");
   await expect(notYet).toBeVisible();
   await section.getByRole("button", { name: "Save cleanup rule" }).click();
   await expect(notYet).toHaveCount(0);
@@ -445,7 +445,7 @@ test("the header shows how much of the channel Ask has indexed", async ({
   await count.click();
   const sheet = page.getByRole("dialog", { name: "Channel settings" });
   await expect(sheet.getByLabel("Newest videos to index")).toHaveValue("500");
-  await expect(sheet.getByText(/The channel has 2,310 videos/)).toBeVisible();
+  await expect(sheet.getByText(/2,310 on the channel/)).toBeVisible();
 });
 
 test("the limit is set for one channel or for every channel", async ({
@@ -485,9 +485,11 @@ test("the limit is set for one channel or for every channel", async ({
 
   await limit.fill("1200");
   await save.click();
-  await expect(
-    sheet.getByText("This channel has its own limit.")
-  ).toBeVisible();
+  // It has a limit of its own now, which can be dropped again.
+  const useShared = sheet.getByRole("button", {
+    name: "Use the limit for every channel",
+  });
+  await expect(useShared).toBeVisible();
   expect(channelPatches).toEqual([{ max_videos: 1200 }]);
 
   // Lowering it for every channel deletes what lies beyond, so it asks first.
@@ -495,9 +497,7 @@ test("the limit is set for one channel or for every channel", async ({
   await sheet.getByLabel("Every channel").check();
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Lower the limit" }).click();
-  await expect(
-    sheet.getByText("This channel follows the limit for every channel.")
-  ).toBeVisible();
+  await expect(useShared).toHaveCount(0);
   expect(settingsPatches).toEqual([{ ask_max_videos: 200 }]);
   expect(channelPatches).toEqual([{ max_videos: 1200 }, { max_videos: null }]);
   await expect(sheet.getByLabel("Newest videos to index")).toHaveValue("200");

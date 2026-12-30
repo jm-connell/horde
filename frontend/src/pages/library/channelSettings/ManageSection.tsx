@@ -53,11 +53,7 @@ export default function ManageSection({
 
   if (!canRename && !youtube) return null;
   return (
-    <SettingsSection
-      id="manage"
-      title="Manage"
-      description="Less common changes to the channel itself."
-    >
+    <SettingsSection id="manage" title="Manage">
       <div className="space-y-3">
         {canRename && (
           <form className={box} onSubmit={(e) => void submitRename(e)}>
@@ -79,9 +75,6 @@ export default function ManageSection({
                 {renaming ? "Renaming…" : "Rename"}
               </button>
             </div>
-            <p className="mt-1.5 text-xs text-muted">
-              Changes the channel name on every video in it.
-            </p>
           </form>
         )}
 

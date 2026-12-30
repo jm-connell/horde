@@ -75,14 +75,14 @@ export function ProcessActionRow({
   heavy = false,
 }: {
   label: string;
-  description: string;
+  description?: string;
   busy: boolean;
   disabled: boolean;
   onClick: () => void;
   heavy?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+    <div className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-gray-200">
           {label}
@@ -92,7 +92,9 @@ export function ProcessActionRow({
             </span>
           )}
         </p>
-        <p className="mt-0.5 text-xs text-muted">{description}</p>
+        {description && (
+          <p className="mt-0.5 text-xs text-muted">{description}</p>
+        )}
       </div>
       <button
         type="button"
@@ -130,7 +132,7 @@ export function Section({
   const heading = title ? (
     <h2
       className={`text-xs font-semibold uppercase tracking-wider text-gray-400 ${
-        action ? "" : "mb-1"
+        action ? "" : description ? "mb-1" : "mb-3"
       }`}
     >
       {title}
@@ -160,9 +162,11 @@ export function Section({
           {description}
         </p>
       )}
-      <div className={title || description ? undefined : "mt-0"}>
-        {children}
-      </div>
+      {children && (
+        <div className={action && !description ? "mt-3" : undefined}>
+          {children}
+        </div>
+      )}
     </div>
   );
 }
