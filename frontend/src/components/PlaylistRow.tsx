@@ -33,7 +33,7 @@ import {
 } from "../queries/playlists";
 import { deleteErrorMessage, useAfterDelete } from "../queries/trash";
 import { videoCount as videoCountLabel } from "../trash";
-import type { Playlist, PlaylistEntry } from "../types";
+import type { Playlist, PlaylistDetail, PlaylistEntry } from "../types";
 import {
   formatDuration,
   formatRelative,
@@ -41,7 +41,7 @@ import {
   moveItem,
   safeHref,
 } from "../utils";
-import { playlistEntryView } from "./playlistEntries";
+import { playlistEntryView, type PlaylistEntryView } from "./playlistEntries";
 import { useStreamWarmup } from "../hooks/useStreamWarmup";
 import PlaylistAddVideo from "./PlaylistAddVideo";
 import PlaylistVisibilityPicker from "./PlaylistVisibilityPicker";
@@ -326,7 +326,11 @@ export default function PlaylistRow({
     await coverMutation.mutateAsync(file);
   };
 
+  const orderKey = ["playlist-order", playlist.id];
   const orderMutation = useMutation({
+    // One at a time, in the order they were made: keys come fast.
+    mutationKey: orderKey,
+    scope: { id: orderKey.join(":") },
     mutationFn: (next: PlaylistEntry[]) =>
       api.reorderPlaylist(
         playlist.id,
@@ -340,12 +344,41 @@ export default function PlaylistRow({
         });
       }
     },
-    onSuccess: (next) => setPlaylistDetail(queryClient, next),
+    onSuccess: (next) => {
+      // An older order must not undo the moves made since.
+      if (queryClient.isMutating({ mutationKey: orderKey }) === 1)
+        setPlaylistDetail(queryClient, next);
+    },
     onError: () => void reload(),
   });
   const commitEntryOrder = (next: PlaylistEntry[]) => {
     if (current) orderMutation.mutate(next);
   };
+
+  const [movedMessage, setMovedMessage] = useState("");
+  const movedHandle = useRef<HTMLElement | null>(null);
+  const moveEntry = (
+    { id, title }: PlaylistEntryView,
+    by: -1 | 1,
+    handle: HTMLElement
+  ) => {
+    // The order as it is now: the next key can come before it is drawn.
+    const now =
+      queryClient.getQueryData<PlaylistDetail>(
+        queryKeys.playlists.detail(playlist.id)
+      )?.entries ?? [];
+    const to = now.findIndex((e) => e.id === id) + by;
+    const next = moveItem(now, to - by, to);
+    if (next === now) return;
+    movedHandle.current = handle;
+    commitEntryOrder(next);
+    setMovedMessage(`${title} is now ${to + 1} of ${now.length}`);
+  };
+  // Keep the moved video on the screen, once it is drawn in its new place.
+  useEffect(() => {
+    movedHandle.current?.scrollIntoView({ block: "nearest" });
+    movedHandle.current = null;
+  }, [current?.entries]);
 
   const actionBusy =
     updateMutation.isPending ||
@@ -737,6 +770,9 @@ export default function PlaylistRow({
                 </div>
               )}
 
+              <p role="status" className="sr-only">
+                {movedMessage}
+              </p>
               <div className="mt-3 space-y-2">
                 {views.length === 0 ? (
                   <p className="py-8 text-center text-sm text-muted">
@@ -819,7 +855,8 @@ export default function PlaylistRow({
                       >
                         {canEdit ? (
                           <DragHandle
-                            label="Drag to reorder videos"
+                            label="Drag to reorder videos, or use the arrow keys"
+                            onMove={(by, handle) => moveEntry(v, by, handle)}
                             onDragStart={(event) => {
                               event.stopPropagation();
                               beginReorderDrag(event, String(v.id));

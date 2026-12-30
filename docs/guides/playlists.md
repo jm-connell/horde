@@ -94,7 +94,7 @@ See [Video player](player.md) for queue vs related autoplay (queue wins; related
 
 Click a playlist row on `/playlists` to expand it (or open `/playlists?open=<id>`; an address of a playlist that does not exist, or is not shared with you, says so above your list). From there you can:
 
-- Browse members in order (drag the grip on the left to reorder)
+- Browse members in order (drag the grip on the left to reorder, or move the focus to it with Tab and press the up and down arrow keys)
 - Add videos with **Add video** (library search, or a link to add without downloading)
 - **Download all** or **Remove from server** (see [Downloaded and streamed videos](#downloaded-and-streamed-videos))
 - Open any item in the [watch](watching.md) player

@@ -297,3 +297,64 @@ test("the buttons of an open playlist never lie on top of each other", async ({
     await panel.getByRole("button", { name: "Close add video" }).click();
   }
 });
+
+test("the arrow keys move a playlist's video, and the order is saved", async ({
+  page,
+}) => {
+  const titles = ["Kiln fire", "Cedar Notes", "Aurora"];
+  const created = await page.request.post("/api/playlists", {
+    headers: CSRF_HEADERS,
+    data: { name: "By keyboard" },
+  });
+  const { id } = (await created.json()) as { id: number };
+  for (const title of titles) {
+    const found = await page.request.get(
+      `/api/videos?q=${encodeURIComponent(title)}`
+    );
+    const { items } = (await found.json()) as {
+      items: { id: number; title: string }[];
+    };
+    const video = items.find((v) => v.title.includes(title))!;
+    const added = await page.request.post(`/api/playlists/${id}/items`, {
+      headers: CSRF_HEADERS,
+      data: { video_id: video.id },
+    });
+    expect(added.ok()).toBeTruthy();
+  }
+  // A slow server: an answer comes back after the next keys were pressed.
+  await page.route(/\/api\/playlists\/\d+\/reorder$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.continue();
+  });
+  await page.goto(`/playlists?open=${id}`);
+  const entries = page.locator("[data-horde='playlist-entry']");
+  const [kiln, cedar, aurora] = titles.map((title) => new RegExp(title));
+  await expect(entries).toHaveText([kiln, cedar, aurora]);
+
+  const handleOf = (title: RegExp) =>
+    entries
+      .filter({ hasText: title })
+      .getByRole("button", { name: "Drag to reorder videos" });
+  const said = page.getByRole("status").filter({ hasText: "is now" });
+  const saves: string[] = [];
+  page.on("requestfinished", (request) => {
+    if (request.url().endsWith("/reorder")) saves.push(request.url());
+  });
+  await handleOf(kiln).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(entries).toHaveText([cedar, aurora, kiln]);
+  await expect(handleOf(kiln)).toBeFocused();
+  await expect(said).toHaveText(/Kiln fire.* is now 3 of 3/);
+  // It is the last one already.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await expect(entries).toHaveText([cedar, kiln, aurora]);
+  await expect(handleOf(kiln)).toBeFocused();
+  await expect(said).toHaveText(/Kiln fire.* is now 2 of 3/);
+
+  await expect.poll(() => saves.length).toBe(3);
+  await expect(entries).toHaveText([cedar, kiln, aurora]);
+  await page.reload();
+  await expect(entries).toHaveText([cedar, kiln, aurora]);
+});
