@@ -1,12 +1,13 @@
 import { absoluteUrl } from "../../api";
 import { ExternalIcon } from "../../components/icons";
+import { useAuth } from "../../context/AuthContext";
 import { usePlaybackActions } from "../../context/PlaybackContext";
 import { useToast } from "../../context/ToastContext";
 import { useCopyLink } from "../../hooks/useCopyLink";
 import { extractYouTubeId } from "../../hooks/useSponsorBlock";
 import type { StreamPreviewMeta } from "../../types";
 import { MENU_ITEM } from "../../uiMenu";
-import { safeHref } from "../../utils";
+import { isYoutubeUrl, safeHref } from "../../utils";
 
 /** What the ••• menu under a streamed video offers. */
 export default function StreamActionItems({
@@ -25,7 +26,9 @@ export default function StreamActionItems({
   const { addToQueue } = usePlaybackActions();
   const { showToast } = useToast();
   const copyLink = useCopyLink();
-  const link = safeHref(meta.source_url ?? url);
+  const address = safeHref(meta.source_url ?? url);
+  const hideYoutube = useAuth().user?.hide_youtube_links;
+  const link = hideYoutube && isYoutubeUrl(address) ? undefined : address;
   const onYouTube = Boolean(link && extractYouTubeId(link, ""));
 
   const queue = () => {

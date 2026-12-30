@@ -333,6 +333,7 @@ test("comments, live chat and links to YouTube can be hidden", async ({
   );
   const comments = member.getByRole("region", { name: /Comments/ });
   const youtube = member.getByRole("link", { name: /youtu\.be/ });
+  const onYoutube = member.getByRole("menuitem", { name: /YouTube/ });
   const other = member.getByRole("link", { name: "https://example.com/plans" });
   const chat = member.getByText("hello chat");
   const showChat = member.getByRole("button", { name: "Show live chat" });
@@ -344,6 +345,8 @@ test("comments, live chat and links to YouTube can be hidden", async ({
     // Hidden by the member, its button brings it back.
     await member.locator("[data-chat-hide]").click();
     await expect(showChat).toBeVisible();
+    await member.getByTitle("More actions").click();
+    await expect(onYoutube).toBeVisible();
 
     await page.goto("/account");
     await page.getByRole("button", { name: "Edit member" }).click();
@@ -373,6 +376,11 @@ test("comments, live chat and links to YouTube can be hidden", async ({
     await expect(comments).toHaveCount(0);
     await expect(chat).toHaveCount(0);
     await expect(showChat).toHaveCount(0);
+    await member.getByTitle("More actions").click();
+    await expect(
+      member.getByRole("menuitem", { name: "Copy link" })
+    ).toBeVisible();
+    await expect(onYoutube).toHaveCount(0);
   } finally {
     await ctx.close();
   }

@@ -11,7 +11,7 @@ import { useCopyLink } from "../hooks/useCopyLink";
 import { extractYouTubeId } from "../hooks/useSponsorBlock";
 import type { Video } from "../types";
 import { MENU_ITEM } from "../uiMenu";
-import { effectiveSourceUrl, safeHref } from "../utils";
+import { effectiveSourceUrl, isYoutubeUrl, safeHref } from "../utils";
 import { CheckIcon, ExternalIcon } from "./icons";
 
 function sourceLinkLabel(video: Video): string {
@@ -54,7 +54,11 @@ export default function VideoActionItems({
   onVideoUpdated,
   onSaveClip,
 }: Props) {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const source =
+    user?.hide_youtube_links && isYoutubeUrl(video.source_url)
+      ? undefined
+      : safeHref(video.source_url);
   const [settings, update] = useSettings();
   const { showToast, showError } = useToast();
   const copyLink = useCopyLink();
@@ -159,9 +163,9 @@ export default function VideoActionItems({
       >
         Copy link
       </button>
-      {safeHref(video.source_url) && (
+      {source && (
         <a
-          href={safeHref(video.source_url)}
+          href={source}
           target="_blank"
           rel="noreferrer"
           onClick={() => close()}
