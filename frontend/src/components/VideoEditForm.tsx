@@ -6,6 +6,8 @@ import ChannelPicker from "./ChannelPicker";
 import { ChevronIcon } from "./icons";
 import { button } from "./buttons";
 import { withBase } from "../basePath";
+import { useAskToDiscard } from "../hooks/useAskToDiscard";
+import { useBackToClose } from "../hooks/useBackToClose";
 
 interface DraftState {
   title: string;
@@ -81,6 +83,13 @@ export default function VideoEditForm({
   const fieldId = useId();
   const notesRef = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState<DraftState>(toDraft(video));
+  // The draft as it was opened. (The video is read again while it is open.)
+  const [initial, setInitial] = useState(draft);
+  const askToCancel = useAskToDiscard(
+    JSON.stringify(draft) !== JSON.stringify(initial),
+    () => onCancel?.()
+  );
+  useBackToClose(onCancel !== undefined, askToCancel);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [thumbVersion, setThumbVersion] = useState(0);
@@ -141,6 +150,7 @@ export default function VideoEditForm({
   // Keep draft in sync when the parent swaps to another video.
   useEffect(() => {
     setDraft(toDraft(video));
+    setInitial(toDraft(video));
     setCandidates([]);
     setCandIndex(0);
     setError(null);

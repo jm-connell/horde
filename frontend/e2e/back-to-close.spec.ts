@@ -186,6 +186,81 @@ test("Back goes through a sheet and the question over it one at a time", async (
   await onPlaylists(page);
 });
 
+test("Back asks before a note or an edit is thrown away", async ({ page }) => {
+  await openLibrary(page);
+  await videoCard(page, "Kiln fire").click();
+  await expect(page).toHaveURL(/\/watch\//);
+  const open = async (item: string) => {
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  const save = page.getByRole("button", { name: "Save changes" });
+  const question = page.getByRole("dialog", { name: "Discard your changes?" });
+
+  // Nothing typed: Back closes the form, and asks nothing.
+  await open("Edit details");
+  await expect(save).toBeVisible();
+  await settled(page, 1);
+  await page.goBack();
+  await expect(save).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+  await expect(page).toHaveURL(/\/watch\//);
+
+  await open("Add note");
+  const note = page.getByRole("textbox", { name: "Notes" });
+  await note.fill("Reaches cone 10 at midnight");
+  await note.press("Escape"); // is not for the form
+  await settled(page, 1);
+  await page.goBack();
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Keep editing" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(note).toHaveValue("Reaches cone 10 at midnight");
+  await expect(note).toBeFocused();
+  // Again, with the answer the other way; the arrow under the video is Back.
+  await settled(page, 1);
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await question.getByRole("button", { name: "Discard" }).click();
+  await expect(save).toHaveCount(0);
+  await expect(page).toHaveURL(/\/watch\//);
+  await settled(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+});
+
+test("a sheet asks before a name typed in it is thrown away", async ({
+  page,
+}) => {
+  await page.goto("/?channel=Kiln");
+  await page.getByRole("button", { name: "Channel settings" }).click();
+  const sheet = page.getByRole("dialog", { name: "Channel settings" });
+  const name = sheet.getByLabel("Channel name");
+  const question = page.getByRole("dialog", { name: "Discard your changes?" });
+  await name.fill("Kiln and clay");
+  await name.press("Escape");
+  await question.getByRole("button", { name: "Keep editing" }).click();
+  await expect(name).toHaveValue("Kiln and clay");
+  await settled(page, 1);
+  await page.goBack();
+  await question.getByRole("button", { name: "Discard" }).click();
+  await expect(sheet).toHaveCount(0);
+});
+
+test("a question half typed to Ask is still there when it opens again", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const open = page.getByRole("button", { name: "Ask", exact: true });
+  await open.click();
+  const box = page.locator("[data-horde='help-chat'] textarea");
+  await box.fill("Where do my");
+  await box.press("Escape");
+  await expect(box).toHaveCount(0);
+  await open.click();
+  await expect(box).toHaveValue("Where do my");
+});
+
 test("a sheet opened by the address closes for good", async ({ page }) => {
   await openLibrary(page);
   // As the Subscriptions page links it.

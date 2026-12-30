@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isYoutubeChannelUrl } from "../../../components/channelFeedYoutubeSearch";
+import { useAskToDiscard } from "../../../hooks/useAskToDiscard";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import type { ChannelAutodownload } from "../../../types";
 import { backdropClick } from "../../../utils";
@@ -46,7 +47,9 @@ export default function ChannelSettingsSheet({
     closeTimer.current = window.setTimeout(onClose, SHEET_EXIT_MS);
   };
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
-  useFocusTrap(dialogRef, { onEscape: close });
+  const [name, setName] = useState(channel);
+  const askToClose = useAskToDiscard(name.trim() !== channel, close);
+  useFocusTrap(dialogRef, { onEscape: askToClose });
   const titleId = useId();
   const youtube = isYoutubeChannelUrl(channelUrl);
 
@@ -77,7 +80,7 @@ export default function ChannelSettingsSheet({
         closing ? "bg-transparent duration-200" : "bg-black/60 duration-300"
       }`}
       role="presentation"
-      onClick={backdropClick(close)}
+      onClick={backdropClick(askToClose)}
     >
       <div
         ref={dialogRef}
@@ -146,6 +149,8 @@ export default function ChannelSettingsSheet({
             catalogProgress={catalog.catalogProgress}
             indexing={catalog.indexingChannel}
             onIndex={() => void catalog.triggerChannelIndex()}
+            name={name}
+            onName={setName}
             onRename={onRename}
           />
         </div>

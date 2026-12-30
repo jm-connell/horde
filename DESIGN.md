@@ -547,7 +547,9 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   150ms; dialogs centre. Both trap focus and close on Escape. Dialogs, sheets
   and panels over the page also close on Back, the topmost first, before Back
   leaves the page (`useFocusTrap`, `useBackToClose`); a panel beside the page
-  (Ask on a wide screen) is a part of the window and stays. An open menu
+  (Ask on a wide screen) is a part of the window and stays. A form in which
+  something was changed asks "Discard your changes?" first
+  (`useAskToDiscard`). An open menu
   follows its trigger when the page moves, and changes sides only once it no
   longer fits on the one it is on.
 - **Ask in the top bar.** Left of the search box: a square outlined

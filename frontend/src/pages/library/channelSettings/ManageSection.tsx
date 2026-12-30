@@ -19,6 +19,8 @@ export default function ManageSection({
   catalogProgress,
   indexing,
   onIndex,
+  name,
+  onName,
   onRename,
 }: {
   channel: string;
@@ -26,12 +28,14 @@ export default function ManageSection({
   catalogProgress: CatalogProgress | null;
   indexing: boolean;
   onIndex: () => void;
+  /** What the name field holds. */
+  name: string;
+  onName: (name: string) => void;
   onRename: (newName: string) => Promise<void>;
 }) {
   const { can } = useAuth();
   const canRename = can("edit_metadata");
   const canIndex = can("download");
-  const [name, setName] = useState(channel);
   const [renaming, setRenaming] = useState(false);
   const nameId = useId();
   const trimmed = name.trim();
@@ -64,7 +68,7 @@ export default function ManageSection({
               <input
                 id={nameId}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => onName(e.target.value)}
                 className="min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-950 px-3 py-1.5 text-sm text-gray-100 outline-hidden focus:border-accent"
               />
               <button

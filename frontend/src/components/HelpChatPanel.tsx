@@ -16,7 +16,7 @@ import type { HelpCatalog } from "../types";
 import { useSettings } from "../hooks/useSettings";
 import { appSettingsQuery } from "../queries/app";
 import { queryKeys } from "../queries/keys";
-import { getJson, removeItem, setJson } from "../storage";
+import { getItem, getJson, removeItem, setItem, setJson } from "../storage";
 import AiMarkdown, { type InlineRenderers } from "./AiMarkdown";
 import { SETTLE_MS } from "./aiMarkdownFade";
 import { AskCite, AskReferenceList } from "./AskReferences";
@@ -34,6 +34,7 @@ import {
   type AskSourceState,
   type AskVideo,
   HELP_CHAT_STORAGE_KEY,
+  HELP_DRAFT_STORAGE_KEY,
   type HelpMessage,
   isAskState,
   isHelpThread,
@@ -274,7 +275,12 @@ export default function HelpChatPanel({
     return { threadId: null, ...source, picked: source };
   });
   const [showHistory, setShowHistory] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(
+    () => getItem(HELP_DRAFT_STORAGE_KEY, "session") ?? ""
+  );
+  useEffect(() => {
+    setItem(HELP_DRAFT_STORAGE_KEY, draft, "session");
+  }, [draft]);
   const [sending, setSending] = useState(false);
   // A streaming reply rewrites its newest text for the fade until SETTLE_MS
   // after the last of it: the conversation stays aria-busy until then, so a
