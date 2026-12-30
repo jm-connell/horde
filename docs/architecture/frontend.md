@@ -34,6 +34,7 @@ Mounted in `App.tsx` (outer → inner):
 | `AuthProvider` + `AuthGate` | Who is signed in and their permissions; shows sign-in or *Create the admin account* instead of the app. `RequirePermission` hides routes and controls the account cannot use (the server enforces) |
 | `QueryClientProvider` (inside the sign-in gate, keyed by user id) | The TanStack Query cache for the signed-in account (see [Data layer](#data-layer)) |
 | `DownloadProvider` | Download jobs, live progress and queue state, kept in the query cache |
+| `ImportUploadProvider` | The Import page's uploads, which go on while other pages are open |
 | `SearchProvider` | Shared search query / library search coordination |
 | `PlaybackProvider` | Current video, queue, mini-player, navigation into `/watch`; three contexts (below) |
 

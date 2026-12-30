@@ -38,6 +38,7 @@ import OverlayScrollThumb from "./components/OverlayScrollThumb";
 import { PlaybackProvider } from "./context/PlaybackContext";
 import { DownloadProvider } from "./context/DownloadContext";
 import OfflineUnlockSetup from "./components/OfflineUnlockSetup";
+import { ImportUploadProvider } from "./context/ImportUploadContext";
 import { ConfirmProvider } from "./context/ConfirmContext";
 import { ReauthProvider } from "./context/ReauthContext";
 import { ToastProvider } from "./context/ToastContext";
@@ -274,17 +275,19 @@ export default function App() {
               <AuthGate>
                 <UserScope>
                   <DownloadProvider>
-                    <SearchProvider>
-                      <HomeResetProvider>
-                        <PlaybackProvider>
-                          <HelpChatProvider>
-                            <AppShell />
-                            <OfflineUnlockSetup />
-                            <OverlayScrollThumb viewport />
-                          </HelpChatProvider>
-                        </PlaybackProvider>
-                      </HomeResetProvider>
-                    </SearchProvider>
+                    <ImportUploadProvider>
+                      <SearchProvider>
+                        <HomeResetProvider>
+                          <PlaybackProvider>
+                            <HelpChatProvider>
+                              <AppShell />
+                              <OfflineUnlockSetup />
+                              <OverlayScrollThumb viewport />
+                            </HelpChatProvider>
+                          </PlaybackProvider>
+                        </HomeResetProvider>
+                      </SearchProvider>
+                    </ImportUploadProvider>
                   </DownloadProvider>
                 </UserScope>
               </AuthGate>

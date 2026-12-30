@@ -217,3 +217,40 @@ test("an upload the proxy refuses says why until it is dismissed", async ({
   await row.getByRole("button", { name: /^Dismiss/ }).click();
   await expect(row).toHaveCount(0);
 });
+
+test("an upload goes on after leaving Import, and shows on coming back", async ({
+  page,
+}) => {
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => (finish = resolve));
+  await page.route("**/api/review/upload", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/import");
+  await chooser(page).setInputFiles({
+    name: "Harbor walk.mp4",
+    mimeType: "video/mp4",
+    buffer: fs.readFileSync(
+      path.join(downloads, "Northwind/2024/Paper Kites.mp4")
+    ),
+  });
+  const row = uploadRow(page, "Harbor walk.mp4");
+  await expect(row).toContainText("%");
+
+  await openNav(page, "Home");
+  await expect(videoCard(page, "Paper Kites").first()).toBeVisible();
+  await openNav(page, "Import");
+  await expect(row).toContainText("%");
+
+  // Closing the tab would end it: the browser asks first.
+  const asked = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+
+  finish();
+  await expect(page.locator("input[value='Harbor walk']")).toBeVisible();
+  await expect(row).toHaveCount(0);
+});

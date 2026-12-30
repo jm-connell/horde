@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { describeError } from "../apiErrors";
 import { Link } from "react-router-dom";
-import { api, ApiError, PROXY_TOO_LARGE } from "../api";
+import { api, ApiError } from "../api";
 import LoadingIndicator from "../components/LoadingIndicator";
 import VideoEditForm from "../components/VideoEditForm";
 import { useConfirm } from "../context/ConfirmContext";
+import { useImportUploads } from "../context/ImportUploadContext";
 import { useToast } from "../context/ToastContext";
 import type {
   DuplicateGroup,
@@ -34,7 +35,6 @@ import { button } from "../components/buttons";
 import { withBase } from "../basePath";
 const VIDEO_ACCEPT =
   ".mp4,.mkv,.webm,.m4v,.mov,video/mp4,video/webm,video/x-matroska,video/quicktime";
-const VIDEO_EXTS = new Set([".mp4", ".mkv", ".webm", ".m4v", ".mov"]);
 const DISMISSED_DUPES_KEY = "horde.dismissedDuplicateGroups";
 // Each form grabs frames from its video; a migrated archive can queue thousands.
 const FORMS_PER_PAGE = 20;
@@ -124,24 +124,6 @@ function saveDismissedDupes(keys: Set<string>) {
   setJson(DISMISSED_DUPES_KEY, [...keys]);
 }
 
-function isVideoFile(file: File): boolean {
-  const name = file.name.toLowerCase();
-  const dot = name.lastIndexOf(".");
-  if (dot < 0) return false;
-  return VIDEO_EXTS.has(name.slice(dot));
-}
-
-interface UploadItem {
-  id: string;
-  name: string;
-  size: number;
-  pct: number;
-  status: "queued" | "uploading" | "done" | "error";
-  error?: string;
-  /** The reverse proxy refused it, not Horde. */
-  byProxy?: boolean;
-}
-
 export default function Import() {
   const { can, isAdmin } = useAuth();
   const { showToast, showError } = useToast();
@@ -179,10 +161,9 @@ export default function Import() {
   const [loading, setLoading] = useState(true);
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  const [uploads, setUploads] = useState<UploadItem[]>([]);
+  const { uploads, uploading, uploadFiles, dismissUpload } = useImportUploads();
   const [scanning, setScanning] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const uploadingRef = useRef(false);
   const scanningRef = useRef(false);
 
   const visibleGroups = useMemo(
@@ -451,83 +432,18 @@ export default function Import() {
     load();
   }, [load]);
 
-  const processFiles = useCallback(
-    async (files: File[]) => {
-      const videos = files.filter(isVideoFile);
-      if (videos.length === 0) {
-        showToast("No supported video files (.mp4, .mkv, .webm, .m4v, .mov)");
-        return;
-      }
-      if (uploadingRef.current) {
-        showToast("Wait for the current upload to finish");
-        return;
-      }
-      uploadingRef.current = true;
-      const batch: UploadItem[] = videos.map((f, i) => ({
-        id: `${Date.now()}-${i}-${f.name}`,
-        name: f.name,
-        size: f.size,
-        pct: 0,
-        status: "queued" as const,
-      }));
-      // What failed stays until it is dismissed or tried again.
-      setUploads((prev) => [
-        ...prev.filter(
-          (u) => u.status === "error" && !videos.some((f) => f.name === u.name)
-        ),
-        ...batch,
-      ]);
-
-      for (let i = 0; i < videos.length; i++) {
-        const file = videos[i];
-        const id = batch[i].id;
-        setUploads((prev) =>
-          prev.map((u) =>
-            u.id === id ? { ...u, status: "uploading", pct: 0 } : u
-          )
-        );
-        try {
-          await api.uploadImportVideo(file, (pct) => {
-            setUploads((prev) =>
-              prev.map((u) => (u.id === id ? { ...u, pct } : u))
-            );
-          });
-          setUploads((prev) =>
-            prev.map((u) =>
-              u.id === id ? { ...u, status: "done", pct: 100 } : u
-            )
-          );
-        } catch (err) {
-          const failed = {
-            status: "error" as const,
-            error: describeError(err, "Upload failed"),
-            byProxy: err instanceof ApiError && err.code === PROXY_TOO_LARGE,
-          };
-          setUploads((prev) =>
-            prev.map((u) => (u.id === id ? { ...u, ...failed } : u))
-          );
-          showError(`Could not upload “${file.name}”`, { key: "upload" });
-        }
-      }
-
-      uploadingRef.current = false;
-      load({ silent: true });
-      window.setTimeout(() => {
-        setUploads((prev) =>
-          prev.every((u) => u.status === "done" || u.status === "error")
-            ? prev.filter((u) => u.status === "error")
-            : prev
-        );
-      }, 2500);
-    },
-    [load, showError, showToast]
-  );
+  // What was uploaded is in the queue now.
+  const wasUploading = useRef(uploading);
+  useEffect(() => {
+    if (wasUploading.current && !uploading) load({ silent: true });
+    wasUploading.current = uploading;
+  }, [uploading, load]);
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
     const list = Array.from(e.dataTransfer.files);
-    void processFiles(list);
+    void uploadFiles(list);
   };
 
   return (
@@ -593,7 +509,7 @@ export default function Import() {
           onChange={(e) => {
             const list = Array.from(e.target.files ?? []);
             e.target.value = "";
-            void processFiles(list);
+            void uploadFiles(list);
           }}
         />
       </div>
@@ -669,9 +585,7 @@ export default function Import() {
                   </p>
                   <button
                     type="button"
-                    onClick={() =>
-                      setUploads((prev) => prev.filter((x) => x.id !== u.id))
-                    }
+                    onClick={() => dismissUpload(u.id)}
                     aria-label={`Dismiss ${u.name}`}
                     title="Dismiss"
                     className="shrink-0 rounded-sm px-1 text-muted hover:text-gray-100"
