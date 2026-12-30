@@ -132,6 +132,7 @@ You can turn individual categories on or off (sponsors, self-promo, interaction,
 The watch queue is stored in **`sessionStorage`** under the key `horde.queue`.
 
 - Queue from playlists (**Play all**), related picks, or UI queue actions
+- Drag a video by the grip on its left to reorder, or move the focus to it with Tab and press the up and down arrow keys
 - Queue advances immediately when the current item ends
 - Closing the browser tab clears `sessionStorage` (queue is session-scoped)
 

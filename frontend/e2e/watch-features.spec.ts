@@ -716,7 +716,79 @@ for (const [name, size] of [
       );
     }
     expect(reached.join(" | ")).toMatch(
-      /Playlist \| Download \| More actions \| Clear \| Paper Kites/
+      /Playlist \| Download \| More actions \| Clear \| Drag to reorder.* \| Paper Kites/
     );
   });
 }
+
+test("the play queue is ordered and emptied with the keyboard", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const titles = ["Paper Kites", "Harbor Lights", "Kiln fire"];
+  for (const title of titles) {
+    const card = videoCard(page, title).first();
+    await card.hover();
+    await card.getByRole("button", { name: /Queue/ }).click();
+  }
+  await videoCard(page, "Aurora Drift").first().click();
+  await morphDone(page);
+  const rows = page
+    .getByRole("heading", { name: /^Up next/ })
+    .locator("xpath=../..")
+    .getByRole("listitem");
+  const [kites, harbor, kiln] = titles.map((title) => new RegExp(title));
+  await expect(rows).toHaveText([kites, harbor, kiln]);
+  const handleOf = (title: RegExp) =>
+    rows
+      .filter({ hasText: title })
+      .getByRole("button", { name: "Drag to reorder" });
+  const removeOf = (title: RegExp) =>
+    rows.filter({ hasText: title }).getByTitle("Remove");
+
+  // Tab gets to the handle, and the arrows on it move the video.
+  await page.getByRole("button", { name: "Clear", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(handleOf(kites)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await expect(rows).toHaveText([harbor, kites, kiln]);
+  await expect(handleOf(kites)).toBeFocused();
+  await expect(
+    page.getByRole("status").filter({ hasText: "is now" })
+  ).toHaveText("Paper Kites is now 2 of 3");
+
+  // What is removed hands the focus on: to the next one, or the one before.
+  await removeOf(kites).focus();
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveText([harbor, kiln]);
+  await expect(removeOf(kiln)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveText([harbor]);
+  await expect(removeOf(harbor)).toBeFocused();
+});
+
+test("a queued video is dragged to another place by its handle", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const title of ["Paper Kites", "Harbor Lights"]) {
+    const card = videoCard(page, title).first();
+    await card.hover();
+    await card.getByRole("button", { name: /Queue/ }).click();
+  }
+  await videoCard(page, "Aurora Drift").first().click();
+  await morphDone(page);
+  const rows = page
+    .getByRole("heading", { name: /^Up next/ })
+    .locator("xpath=../..")
+    .getByRole("listitem");
+  await expect(rows).toHaveText([/Paper Kites/, /Harbor Lights/]);
+  await rows
+    .first()
+    .getByTitle(/^Drag to reorder/)
+    .dragTo(rows.last());
+  await expect(rows).toHaveText([/Harbor Lights/, /Paper Kites/]);
+});
