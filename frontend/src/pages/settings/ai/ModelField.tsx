@@ -21,7 +21,7 @@ export default function ModelField({
   badges,
 }: {
   label: string;
-  tip: string;
+  tip?: string;
   value: string;
   models: OpenRouterModel[];
   pinRecommended?: boolean;
@@ -41,7 +41,7 @@ export default function ModelField({
     <div className="max-w-xl space-y-1.5">
       <span className="flex items-center gap-1.5 text-sm font-medium text-gray-200">
         {label}
-        <HelpTip text={tip} />
+        {tip && <HelpTip text={tip} />}
         {badges}
       </span>
       {listed ? (

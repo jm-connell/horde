@@ -237,7 +237,7 @@ function TestSetSection({
       anchor="ai-model-tests"
       first
       title="Test set"
-      description="What each feature should find in a sample of your videos, written once by a strong model."
+      description="What each feature should find in your videos."
     >
       <div className="max-w-3xl space-y-4">
         {summary ? (
@@ -287,7 +287,7 @@ function TestSetSection({
           <div className="space-y-3">
             <ModelField
               label="Test writer"
-              tip="Writes the test set once. Tests never use it."
+              tip="Only writes the test set. Pick a strong one."
               value={writer}
               models={models}
               placeholder="e.g. openai/gpt-6.1-terra"
@@ -435,7 +435,6 @@ function RunSection({
                 <div key={index} className="relative max-w-xl">
                   <ModelField
                     label={`${title} model ${index + 1}`}
-                    tip="Up to four per setting."
                     badges={
                       value && (
                         <ModelBadges

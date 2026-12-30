@@ -210,10 +210,7 @@ export default function EndpointFields({
           {detecting ? "Looking…" : "Find a server on this machine"}
         </button>
         {found && found.length === 0 && (
-          <span className="text-xs text-muted">
-            Nothing answered on the usual ports (Ollama 11434, LM Studio 1234,
-            llama.cpp 8080).
-          </span>
+          <span className="text-xs text-muted">None found</span>
         )}
         {found?.map((row) => (
           <button

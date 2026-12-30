@@ -17,7 +17,6 @@ export default function ProvidersPane() {
         anchor="ai-general"
         first
         title="General"
-        description="How much work AI jobs do, whatever the provider."
         hidden={
           !!q &&
           !match(
@@ -70,8 +69,7 @@ export default function ProvidersPane() {
           )}
           {aiStatus && aiStatus.models_match_profile === false && (
             <p className="text-xs text-muted">
-              Ollama models differ from the workload’s picks — re-apply a
-              workload to reset them for the Ollama GPU.
+              Not this workload’s Ollama models. Pick it again to use them.
             </p>
           )}
         </div>

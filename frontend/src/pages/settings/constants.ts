@@ -165,12 +165,12 @@ export const AI_PROCESS_JOBS: {
 ];
 
 export const EMBED_MODEL_TIP =
-  "Embedding model — turns each video into embeddings used for semantic search, related videos, and filling category shelves. On Ollama, nomic-embed-text is a solid default (~0.5–1GB VRAM); on OpenRouter or OpenAI, openai/text-embedding-3-small. Leave empty to turn embeddings off. Changing it requires re-embedding the library.";
+  "For semantic search, related videos and categories. Changing it means embedding the whole library again.";
 export const BACKGROUND_MODEL_TIP =
-  "Background model — the jobs that run for every video: summaries, chapters, tags, category chips and duplicate checks. A cheap, fast model is right here. Ask answers with the Assistant model above. On Ollama, 3B-class models need about 3–6GB of VRAM.";
+  "Summaries, chapters, tags and duplicate checks. It runs for every video, so pick a cheap, fast one.";
 
 export const HELP_MODEL_TIP =
-  "Assistant model — the model Ask answers with: questions about channels, about a video and about Horde. Ask reads dozens of passages and cites each one, so a stronger model answers noticeably better; pick any model here without paying more for summaries and tags, which stay on the background model. It also invents the library's AI categories, one request per refresh. Left empty it is the background model, except on OpenRouter with a preset background model, where it is z-ai/glm-5.3-flash.";
+  "Answers in Ask and makes the categories. A stronger model answers noticeably better.";
 
 export const SUBTITLE_SIZES: { value: SubtitleSize; label: string }[] = [
   { value: "small", label: "Small" },
@@ -267,47 +267,21 @@ export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set([
 export const AI_SCHEDULE_OPTIONS: {
   value: AiSchedule;
   label: string;
-  description: string;
 }[] = [
-  {
-    value: "on_download",
-    label: "On download",
-    description:
-      "Embed and enrich tags when a video finishes downloading, and queue missing embeddings when the GPU job queue is idle",
-  },
-  {
-    value: "timer",
-    label: "Timer",
-    description: "Periodically embed videos that have no embeddings",
-  },
-  {
-    value: "set_time",
-    label: "Set time",
-    description: "Run once per day at a chosen local clock time",
-  },
-  {
-    value: "on_request",
-    label: "When requested",
-    description: "No automatic work — use Run now below",
-  },
+  { value: "on_download", label: "On download" },
+  { value: "timer", label: "Timer" },
+  { value: "set_time", label: "Set time" },
+  { value: "on_request", label: "When requested" },
 ];
 
 export const WORKLOAD_TIP =
-  "Applies with any provider. Light keeps invent samples and embedding queues " +
-  "small for quieter runs. Normal is the balanced default. Heavy uses larger invent " +
-  "samples, deeper subtitle context, and bigger embedding batches — more processing time, " +
-  "better coverage on large libraries. When the provider is Ollama, applying a workload " +
-  "also picks and downloads models that fit its GPU.";
+  "Heavy covers a large library better and takes longer. With Ollama, this also " +
+  "picks and downloads models that fit its GPU.";
 
 export const VRAM_OVERRIDE_TIP =
-  "When Ollama runs on another PC, Horde cannot always read that GPU. Enter its VRAM in " +
-  "GB (e.g. 12 for an RTX 4070 or RX 7800 XT) so workload and model picks match Ollama. " +
-  "Leave blank to autodetect: same-host probes NVIDIA, AMD (ROCm/sysfs), or Intel DRM; " +
-  "remote tries Ollama’s /api/info when available.";
+  "For an Ollama on another PC, whose GPU Horde cannot always read. Empty: detected.";
 
-export const SUMMARY_LENGTH_TIP =
-  "How long on-demand Watch summaries should be. Short ≈75–120 words, " +
-  "medium ≈200–280, long ≈300–400 (around 350). Medium and long also pull more caption context.";
+export const SUMMARY_LENGTH_TIP = "About 100, 240 or 350 words.";
 
 export const WORKLOAD_OPTIONS: { value: AiWorkloadProfile; label: string }[] = [
   { value: "light", label: "Light" },

@@ -116,7 +116,7 @@ export default function BasicCompare({
         anchor="ai-model-tests"
         first
         title="Models"
-        description="Horde tests them on your own videos and says which to use."
+        description="Tested on your own videos."
       >
         <div className="max-w-3xl space-y-3">
           {SETTINGS.map((setting) => {
@@ -195,7 +195,6 @@ export default function BasicCompare({
                   <div className="space-y-2">
                     <ModelField
                       label={`Add a ${title.toLowerCase()} model`}
-                      tip="Horde's recommended models are listed first."
                       value=""
                       emptyOption="Pick a model…"
                       models={
