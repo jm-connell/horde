@@ -48,7 +48,7 @@ export default function TwoFactorSection() {
     >
       <h2
         id="two-factor-heading"
-        className="mb-1 text-xs font-semibold uppercase tracking-wider text-gray-400"
+        className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400"
       >
         Two-step sign-in
       </h2>

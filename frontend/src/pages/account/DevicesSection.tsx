@@ -59,7 +59,7 @@ export default function DevicesSection() {
 
   return (
     <section aria-labelledby="devices-heading" data-setting="devices">
-      <div className="mb-1 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2
           id="devices-heading"
           className="text-xs font-semibold uppercase tracking-wider text-gray-400"
