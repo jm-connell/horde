@@ -223,6 +223,7 @@ export type AuthState = Omit<S["AuthState"], "user"> & {
   user: AuthUser | null;
 };
 export type AllowedChannel = S["AllowedChannelRead"];
+export type ParentalLimits = S["AllowedChannelsWrite"];
 export type UserAccount = Omit<S["UserRead"], "permissions"> & {
   permissions: Permission[];
 };

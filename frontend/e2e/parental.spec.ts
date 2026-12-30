@@ -53,7 +53,7 @@ test("an admin limits a member to chosen channels", async ({
     .getByRole("switch", { name: "Limit member to chosen channels" })
     .click();
   await controls.getByLabel("Kiln").check();
-  await controls.getByRole("button", { name: "Save allowed channels" }).click();
+  await controls.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("member can watch 1 channel")).toBeVisible();
 
   const ctx = await contextAs(browser, baseURL, "member");
@@ -78,7 +78,7 @@ test("an admin limits a member to chosen channels", async ({
   }
 });
 
-test("the controls say they are not on until the list is saved", async ({
+test("the controls say what is not saved, and remember the last choice", async ({
   page,
 }) => {
   await page.goto("/account");
@@ -89,28 +89,37 @@ test("the controls say they are not on until the list is saved", async ({
   const toggle = controls.getByRole("switch", {
     name: "Limit member to chosen channels",
   });
-  const notYet = controls.getByText("Not on yet", { exact: false });
-  const unsaved = controls.getByText("not saved yet", { exact: false });
-  const save = controls.getByRole("button", { name: "Save allowed channels" });
+  const unsaved = controls.getByText("Save to keep changes", { exact: true });
+  const comments = controls.getByRole("switch", {
+    name: "Hide comments and live chat",
+  });
+  const links = controls.getByRole("switch", { name: "Hide links to YouTube" });
+  const save = controls.getByRole("button", { name: "Save" });
 
   await expect(toggle).not.toBeChecked();
-  await expect(notYet).toHaveCount(0);
+  await expect(unsaved).toHaveCount(0);
   await toggle.click();
-  await expect(notYet).toBeVisible();
+  await expect(unsaved).toBeVisible();
+  // For somebody never limited before, both are hidden unless switched off.
+  await expect(comments).toBeChecked();
+  await expect(links).toBeChecked();
+  await links.click();
   await controls.getByLabel("Kiln").check();
-  await expect(notYet).toBeVisible();
+  await expect(unsaved).toBeVisible();
 
   await save.click();
   await expect(page.getByText("member can watch 1 channel")).toBeVisible();
-  await expect(notYet).toHaveCount(0);
   await expect(unsaved).toHaveCount(0);
   await expect(save).toBeDisabled();
 
-  // A channel taken out counts only once it is saved, too.
+  // A channel taken out, or a switch, counts only once it is saved, too.
   await controls.getByLabel("Kiln").uncheck();
   await expect(unsaved).toBeVisible();
-  await expect(notYet).toHaveCount(0);
   await controls.getByLabel("Kiln").check();
+  await expect(unsaved).toHaveCount(0);
+  await comments.click();
+  await expect(unsaved).toBeVisible();
+  await comments.click();
   await expect(unsaved).toHaveCount(0);
 
   // Off counts at once; on again, the last choice is there, ready to save.
@@ -122,8 +131,10 @@ test("the controls say they are not on until the list is saved", async ({
   await page.getByRole("button", { name: "Edit member" }).click();
   await expect(toggle).not.toBeChecked();
   await toggle.click();
-  await expect(notYet).toBeVisible();
+  await expect(unsaved).toBeVisible();
   await expect(controls.getByLabel("Kiln")).toBeChecked();
+  await expect(comments).toBeChecked();
+  await expect(links).not.toBeChecked();
   await expect(controls.getByText("1 chosen")).toBeVisible();
   await expect(save).toBeEnabled();
 });
@@ -148,7 +159,7 @@ test("a member can be given a channel nobody downloaded from", async ({
   await expect(
     controls.getByText("No channel here matches", { exact: false })
   ).toBeVisible();
-  await controls.getByRole("button", { name: "Save allowed channels" }).click();
+  await controls.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("member can watch 1 channel")).toBeVisible();
 
   const ctx = await contextAs(browser, baseURL, "member");
@@ -267,12 +278,104 @@ test("a channel is ticked however its address is written", async ({ page }) => {
   await expect(controls.getByLabel("Kiln")).toBeVisible();
   await expect(controls.getByLabel("Kids Craft")).toHaveCount(1);
   await expect(controls.getByLabel("Kids Craft")).toBeChecked();
-  const save = controls.getByRole("button", { name: "Save allowed channels" });
+  const save = controls.getByRole("button", { name: "Save" });
   await expect(save).toBeDisabled();
   await controls.getByLabel("Kids Craft").uncheck();
-  await expect(controls.getByText("0 chosen, not saved yet")).toBeVisible();
+  await expect(controls.getByText("0 chosen")).toBeVisible();
+  await expect(controls.getByText("Save to keep changes")).toBeVisible();
   await controls.getByLabel("Kids Craft").check();
   await expect(save).toBeDisabled();
+});
+
+test("comments, live chat and links to YouTube can be hidden", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  // Limited before there was a choice: nothing is hidden.
+  await limitMember(page, [{ name: "Northwind" }]);
+  const ctx = await contextAs(browser, baseURL, "member");
+  const member = await ctx.newPage();
+  const list = await page.request.get("/api/videos?limit=500");
+  const { id } = (await list.json()).items.find(
+    (v: { title: string }) => v.title === "Cedar Notes"
+  );
+  // Cedar Notes has saved comments; here it is a past stream, too.
+  await member.route(new RegExp(`/api/videos/${id}$`), async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        live_status: "was_live",
+        description:
+          "More: https://youtu.be/e2ecedar002 and https://example.com/plans",
+      },
+    });
+  });
+  await member.route(/\/api\/chat-replay\//, (route) =>
+    route.fulfill({
+      json: {
+        status: "ok",
+        items: [
+          {
+            id: "m1",
+            offset_ms: 0,
+            kind: "text",
+            author: "Viewer",
+            badges: [],
+            runs: [{ text: "hello chat" }],
+          },
+        ],
+        next_cursor: null,
+      },
+    })
+  );
+  const comments = member.getByRole("region", { name: /Comments/ });
+  const youtube = member.getByRole("link", { name: /youtu\.be/ });
+  const other = member.getByRole("link", { name: "https://example.com/plans" });
+  const chat = member.getByText("hello chat");
+  const showChat = member.getByRole("button", { name: "Show live chat" });
+  try {
+    await member.goto(`/watch/${id}`);
+    await expect(comments).toContainText("Which glue");
+    await expect(youtube).toBeVisible();
+    await expect(chat).toBeVisible();
+    // Hidden by the member, its button brings it back.
+    await member.locator("[data-chat-hide]").click();
+    await expect(showChat).toBeVisible();
+
+    await page.goto("/account");
+    await page.getByRole("button", { name: "Edit member" }).click();
+    const controls = page.getByRole("region", {
+      name: "Parental controls for member",
+    });
+    for (const name of [
+      "Hide comments and live chat",
+      "Hide links to YouTube",
+    ]) {
+      const hide = controls.getByRole("switch", { name });
+      await expect(hide).not.toBeChecked();
+      await hide.click();
+    }
+    await controls.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved member")).toBeVisible();
+
+    const settings = member.waitForResponse(/\/api\/settings$/);
+    await member.reload();
+    await settings;
+    // The page is there, and so is the address, as text.
+    await expect(other).toBeVisible();
+    await expect(
+      member.getByText("https://youtu.be/e2ecedar002", { exact: false })
+    ).toBeVisible();
+    await expect(youtube).toHaveCount(0);
+    await expect(comments).toHaveCount(0);
+    await expect(chat).toHaveCount(0);
+    await expect(showChat).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
 });
 
 test("a channel taken away leaves the page that is open", async ({

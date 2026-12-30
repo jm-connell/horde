@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useToast } from "../../context/ToastContext";
 import { addressesOf } from "../../offline/limits";
 import { queryKeys } from "../../queries/keys";
-import type { AllowedChannel, UserAccount } from "../../types";
+import type { AllowedChannel, ParentalLimits, UserAccount } from "../../types";
 import { PANEL_BTN } from "../settings/constants";
 import { Toggle } from "../settings/ui";
 
@@ -22,7 +22,8 @@ const isIn = (keys: ReadonlySet<string>, c: AllowedChannel) =>
 /**
  * Parental controls for one member: when on, they see and play only the
  * chosen channels (the server enforces it everywhere), cannot search YouTube,
- * and keep only offline saving of what they may watch.
+ * and keep only offline saving of what they may watch. Comments and links to
+ * YouTube can be hidden from them too.
  */
 export default function ParentalControls({
   user,
@@ -46,8 +47,17 @@ export default function ParentalControls({
   const [picked, setPicked] = useState<AllowedChannel[]>(
     user.allowed_channels ?? user.last_allowed_channels ?? []
   );
+  // Never chosen: both start on for a member being limited now, while one who
+  // already was keeps seeing them until somebody chooses.
+  const savedComments = user.hide_comments ?? !limited;
+  const savedYoutube = user.hide_youtube_links ?? !limited;
+  const [pickedComments, setHideComments] = useState<boolean | null>(null);
+  const [pickedYoutube, setHideYoutube] = useState<boolean | null>(null);
+  const hideComments = pickedComments ?? savedComments;
+  const hideYoutube = pickedYoutube ?? savedYoutube;
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
+  const id = useId();
 
   // The channels this server knows, plus any chosen one it no longer does.
   const options = useMemo(() => {
@@ -60,18 +70,24 @@ export default function ParentalControls({
   const chosen = new Set(picked.flatMap(keysOf));
   const saved = user.allowed_channels ?? [];
   const savedKeys = new Set(saved.flatMap(keysOf));
-  const changed =
+  const channelsChanged =
     saved.some((c) => !isIn(chosen, c)) ||
     picked.some((c) => !isIn(savedKeys, c));
+  const unsaved =
+    on &&
+    (!limited ||
+      channelsChanged ||
+      hideComments !== savedComments ||
+      hideYoutube !== savedYoutube);
   const q = filter.trim().toLowerCase();
   const shown = q
     ? options.filter((c) => (c.name ?? c.url ?? "").toLowerCase().includes(q))
     : options;
 
-  const save = async (next: AllowedChannel[] | null, done: string) => {
+  const save = async (limits: ParentalLimits, done: string) => {
     setBusy(true);
     try {
-      await api.setAllowedChannels(user.id, next);
+      await api.setAllowedChannels(user.id, limits);
       showToast(done);
       await onChanged();
     } catch (err) {
@@ -85,15 +101,12 @@ export default function ParentalControls({
     <section
       aria-label={`Parental controls for ${user.username}`}
       data-horde="parental-controls"
-      className="space-y-3"
+      className="max-w-sm space-y-4"
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-gray-200">Parental controls</p>
-          <p className="text-xs text-muted">
-            {user.username} can watch only the channels you choose.
-          </p>
-        </div>
+        <p className="min-w-0 text-sm font-medium text-gray-200">
+          Parental controls
+        </p>
         <Toggle
           checked={on}
           label={`Limit ${user.username} to chosen channels`}
@@ -104,80 +117,135 @@ export default function ParentalControls({
               return;
             }
             setTurningOn(false);
-            void save(null, `${user.username} can watch every channel again`);
+            void save(
+              { channels: null },
+              `${user.username} can watch every channel again`
+            );
           }}
         />
       </div>
-      {turningOn && !limited && (
-        <p className="text-xs text-warning">Not on yet. Save to turn it on.</p>
-      )}
       {on && (
         <>
-          <input
-            type="search"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Find a channel"
-            aria-label="Find a channel"
-            className="w-full max-w-sm rounded-lg border border-ink-700 bg-ink-950 px-3 py-1.5 text-sm text-gray-100 outline-hidden focus:border-accent"
-          />
-          <ul
-            aria-label="Channels they may watch"
-            className="horde-scrollbar max-h-60 max-w-sm space-y-0.5 overflow-y-auto rounded-lg border border-ink-700 p-1"
-          >
-            {shown.map((c) => {
-              const checked = isIn(chosen, c);
-              return (
-                <li key={c.url ?? c.name}>
-                  <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm text-gray-200 hover:bg-ink-800">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setPicked((prev) =>
-                          checked
-                            ? prev.filter((p) => !isIn(new Set(keysOf(c)), p))
-                            : [...prev, c]
-                        )
-                      }
-                    />
-                    <span className="truncate">{c.name ?? c.url}</span>
-                  </label>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h4 id={`${id}-channels`} className="text-sm text-gray-300">
+                Allowed channels
+              </h4>
+              <span className="text-xs text-muted">{picked.length} chosen</span>
+            </div>
+            <input
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Find a channel"
+              aria-label="Find a channel"
+              className="w-full rounded-lg border border-ink-700 bg-ink-950 px-3 py-1.5 text-sm text-gray-100 outline-hidden focus:border-accent"
+            />
+            <ul
+              aria-labelledby={`${id}-channels`}
+              className="horde-scrollbar max-h-60 space-y-0.5 overflow-y-auto rounded-lg border border-ink-700 p-1"
+            >
+              {shown.map((c) => {
+                const checked = isIn(chosen, c);
+                return (
+                  <li key={c.url ?? c.name}>
+                    <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm text-gray-200 hover:bg-ink-800">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setPicked((prev) =>
+                            checked
+                              ? prev.filter((p) => !isIn(new Set(keysOf(c)), p))
+                              : [...prev, c]
+                          )
+                        }
+                      />
+                      <span className="truncate">{c.name ?? c.url}</span>
+                    </label>
+                  </li>
+                );
+              })}
+              {shown.length === 0 && (
+                <li className="px-2 py-1 text-xs text-muted">
+                  No channel here matches. Subscribe to it first.
                 </li>
-              );
-            })}
-            {shown.length === 0 && (
-              <li className="px-2 py-1 text-xs text-muted">
-                No channel here matches. Subscribe to a channel, or download
-                from it, to be able to choose it.
-              </li>
-            )}
-          </ul>
-          <div className="flex items-center gap-3">
+              )}
+            </ul>
+          </div>
+          <div
+            role="group"
+            aria-labelledby={`${id}-hide`}
+            className="space-y-2"
+          >
+            <h4 id={`${id}-hide`} className="text-sm text-gray-300">
+              Hide
+            </h4>
+            <HideRow
+              title="Comments and live chat"
+              checked={hideComments}
+              disabled={busy}
+              onChange={setHideComments}
+            />
+            <HideRow
+              title="Links to YouTube"
+              checked={hideYoutube}
+              disabled={busy}
+              onChange={setHideYoutube}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               className={PANEL_BTN}
-              disabled={busy || (limited && !changed)}
+              disabled={busy || !unsaved}
               onClick={() =>
                 void save(
-                  picked,
-                  `${user.username} can watch ${picked.length} ${
-                    picked.length === 1 ? "channel" : "channels"
-                  }`
+                  {
+                    channels: picked,
+                    hide_comments: hideComments,
+                    hide_youtube_links: hideYoutube,
+                  },
+                  limited && !channelsChanged
+                    ? `Saved ${user.username}`
+                    : `${user.username} can watch ${picked.length} ${
+                        picked.length === 1 ? "channel" : "channels"
+                      }`
                 )
               }
             >
-              Save allowed channels
+              Save
             </button>
-            <span
-              className={`text-xs ${limited && changed ? "text-warning" : "text-muted"}`}
-            >
-              {picked.length} chosen
-              {limited && changed ? ", not saved yet" : ""}
+            <span role="status" className="text-xs text-warning">
+              {unsaved && "Save to keep changes"}
             </span>
           </div>
         </>
       )}
     </section>
+  );
+}
+
+function HideRow({
+  title,
+  checked,
+  disabled,
+  onChange,
+}: {
+  title: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (hide: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-gray-200">
+      <span className="min-w-0">{title}</span>
+      <Toggle
+        checked={checked}
+        label={`Hide ${title.charAt(0).toLowerCase()}${title.slice(1)}`}
+        disabled={disabled}
+        onChange={() => onChange(!checked)}
+      />
+    </label>
   );
 }

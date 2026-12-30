@@ -1,10 +1,10 @@
 import type {
-  AllowedChannel,
   AuthState,
   AuthUser,
   Invite,
   InviteCreated,
   InviteInfo,
+  ParentalLimits,
   Permission,
   SecurityChecklist,
   TwoFactorSetup,
@@ -256,14 +256,12 @@ export const authApi = {
     return request<UserAccount>(`/api/users/${id}`, jsonInit("PATCH", input));
   },
 
-  /** Parental controls: the channels a member may watch (null lifts it). */
-  setAllowedChannels(
-    id: number,
-    channels: AllowedChannel[] | null
-  ): Promise<UserAccount> {
+  /** Parental controls: the channels a member may watch (null lifts it), and
+   *  what is hidden from them (left out: stays as it is). */
+  setAllowedChannels(id: number, limits: ParentalLimits): Promise<UserAccount> {
     return request<UserAccount>(
       `/api/users/${id}/allowed-channels`,
-      jsonInit("PUT", { channels })
+      jsonInit("PUT", limits)
     );
   },
 
