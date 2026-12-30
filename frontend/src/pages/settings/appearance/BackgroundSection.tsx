@@ -135,23 +135,15 @@ export default function BackgroundSection({
       }
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <ThemedSelect
-            aria-label="Background animation"
-            value={effect}
-            options={EFFECT_SELECT_OPTIONS}
-            onChange={(value) =>
-              update({ backgroundEffect: value as BackgroundEffect })
-            }
-            className="w-48 min-w-44"
-          />
-          <p className="text-xs text-muted">
-            {
-              BACKGROUND_EFFECT_OPTIONS.find((o) => o.value === effect)
-                ?.description
-            }
-          </p>
-        </div>
+        <ThemedSelect
+          aria-label="Background animation"
+          value={effect}
+          options={EFFECT_SELECT_OPTIONS}
+          onChange={(value) =>
+            update({ backgroundEffect: value as BackgroundEffect })
+          }
+          className="w-48 min-w-44"
+        />
 
         {effect === "custom-image" && (
           <>
@@ -183,7 +175,7 @@ export default function BackgroundSection({
 
             {!isAdmin && bgLibrary.length === 0 && (
               <p className="text-xs text-muted">
-                No background images yet. An administrator can upload them.
+                No images yet. An administrator can add them.
               </p>
             )}
 

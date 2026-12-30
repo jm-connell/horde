@@ -351,7 +351,9 @@ test("the custom CSS editor names the base path, and warns when an address leave
   await page.getByRole("switch", { name: "Enable custom CSS" }).click();
   const box = page.getByLabel("Custom CSS", { exact: true });
   const note = page.getByRole("status").filter({ hasText: "/horde/api/" });
-  await expect(note).toHaveText(/^This server has Horde at \/horde\./);
+  await expect(note).toHaveText(
+    /^Write the address of a picture or font from Horde/
+  );
   await box.fill("body { background: url(/api/backgrounds/x.webp); }");
   await expect(note).toHaveText(/^An address in this CSS leaves out \/horde/);
   // It is not Horde that is asked for that picture.
@@ -360,7 +362,9 @@ test("the custom CSS editor names the base path, and warns when an address leave
     .toEqual(["GET /api/backgrounds/x.webp"]);
   front.strays.length = 0;
   await box.fill("body { background: url(/horde/api/backgrounds/x.webp); }");
-  await expect(note).toHaveText(/^This server has Horde at \/horde\./);
+  await expect(note).toHaveText(
+    /^Write the address of a picture or font from Horde/
+  );
 });
 
 /** Wait until the service worker answers for the page. */

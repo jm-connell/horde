@@ -49,7 +49,6 @@ export default function CustomCssSection() {
       }
     >
       <p className="mt-2 text-xs text-muted">
-        Not a CSS person?{" "}
         {helpChat.available ? (
           <button
             type="button"
@@ -61,10 +60,9 @@ export default function CustomCssSection() {
         ) : (
           "Ask"
         )}{" "}
-        writes it for you: describe the change, preview it on the page, then
-        keep or revert it. If a stylesheet ever hides the page, open Horde in a
-        browser tab with <span className="font-mono text-gray-400">?nocss</span>{" "}
-        on the address to load it without your CSS.
+        can write it for you. If it hides the page, add{" "}
+        <span className="font-mono text-gray-400">?nocss</span> to the address
+        in a browser tab.
       </p>
       <Collapse open={settings.customCssEnabled}>
         <div className="space-y-3 pt-4">
@@ -75,7 +73,7 @@ export default function CustomCssSection() {
             >
               {missesBase
                 ? `An address in this CSS leaves out ${BASE_PATH}, so its picture or font will not load. Write it as `
-                : `This server has Horde at ${BASE_PATH}. If your CSS uses a picture or font from Horde, write its address as `}
+                : `Write the address of a picture or font from Horde as `}
               <span className="font-mono text-gray-400">
                 url({BASE_PATH}/api/…)
               </span>
@@ -108,15 +106,10 @@ export default function CustomCssSection() {
             </button>
           </div>
           <p className="text-xs text-muted">
-            Prefer CSS variables and{" "}
-            <span className="font-mono text-gray-400">data-horde</span> /{" "}
-            <span className="font-mono text-gray-400">data-page</span> hooks
-            over one-off Tailwind class names — those can change between
-            versions. Variables are space-separated RGB, e.g.{" "}
+            Colors are space-separated RGB:{" "}
             <span className="font-mono text-gray-400">
               --accent: 255 120 40;
             </span>
-            . Included when you save a theme.
           </p>
           <details className="rounded-lg border border-ink-700 bg-ink-950 px-3 py-2">
             <summary className="cursor-pointer text-sm text-gray-300 hover:text-gray-100">
@@ -124,15 +117,12 @@ export default function CustomCssSection() {
             </summary>
             <div className="mt-3 space-y-4 text-xs text-gray-400">
               <p>
-                This is a short, stable catalog — not a dump of every DOM node.
-                Inspect the running page for one-off targeting. Full notes:{" "}
                 <a
                   href={withBase("/wiki/settings/custom-css/")}
                   className="text-accent underline underline-offset-2"
                 >
                   Custom CSS wiki
                 </a>
-                .
               </p>
               <div>
                 <p className="mb-1 font-medium uppercase tracking-wide text-muted">

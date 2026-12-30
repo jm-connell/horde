@@ -418,63 +418,24 @@ export const OPENROUTER_RECOMMENDED_MODELS = [
 export const HOVER_MOTION_OPTIONS: {
   value: HoverMotion;
   label: string;
-  description: string;
 }[] = [
-  { value: "off", label: "Off", description: "No hover motion" },
-  {
-    value: "subtle",
-    label: "Subtle",
-    description: "Light lift and brightness on hover",
-  },
-  {
-    value: "lift",
-    label: "Lift",
-    description: "Cards rise with a soft shadow",
-  },
-  {
-    value: "glow",
-    label: "Glow",
-    description: "Accent glow around hovered surfaces",
-  },
-  {
-    value: "spotlight",
-    label: "Spotlight",
-    description: "A soft accent light follows the mouse round a card’s edge",
-  },
+  { value: "off", label: "Off" },
+  { value: "subtle", label: "Subtle" },
+  { value: "lift", label: "Lift" },
+  { value: "glow", label: "Glow" },
+  { value: "spotlight", label: "Spotlight" },
 ];
 
 export const NAV_INDICATOR_OPTIONS: {
   value: NavIndicator;
   label: string;
-  description: string;
 }[] = [
-  { value: "none", label: "None", description: "Static active state only" },
-  {
-    value: "liquid",
-    label: "Liquid",
-    description: "Jelly pill that morphs between items",
-  },
-  {
-    value: "underline",
-    label: "Underline",
-    description: "Sliding accent bar under the active item",
-  },
-  {
-    value: "fade",
-    label: "Fade",
-    description: "Soft pill that eases between items",
-  },
-  {
-    value: "dot",
-    label: "Dot",
-    description:
-      "A dot that stretches as it travels and settles under the item",
-  },
-  {
-    value: "focus",
-    label: "Focus",
-    description: "Viewfinder corners that glide over and lock onto the item",
-  },
+  { value: "none", label: "None" },
+  { value: "liquid", label: "Liquid" },
+  { value: "underline", label: "Underline" },
+  { value: "fade", label: "Fade" },
+  { value: "dot", label: "Dot" },
+  { value: "focus", label: "Focus" },
 ];
 
 export const TAB_STORAGE_KEY = "horde.settings.tab";

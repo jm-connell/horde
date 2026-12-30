@@ -980,7 +980,7 @@ test("a section's Reset button keeps clear of the text under it", async ({
   await page.goto("/settings?tab=appearance");
   const section = page.locator("[data-setting='nav-bar']");
   const reset = section.getByRole("button", { name: "Reset" });
-  const description = section.getByText("On a wider screen, the top bar");
+  const description = section.getByText("On wide screens.");
   await expect(reset).toBeVisible();
   const button = (await reset.boundingBox())!;
   const text = (await description.boundingBox())!;

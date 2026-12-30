@@ -16,13 +16,11 @@ function SizeSetting({
   anchor,
   field,
   label,
-  hint,
   terms,
 }: {
   anchor: string;
   field: "fontSize" | "textSize" | "cardSize";
   label: string;
-  hint: string;
   terms: string[];
 }) {
   const { q, match, settings, update } = useSettingsPage();
@@ -35,8 +33,7 @@ function SizeSetting({
           : undefined
       }
     >
-      <p className="text-sm font-medium text-gray-200">{label}</p>
-      <p className="mb-2 text-xs text-muted">{hint}</p>
+      <p className="mb-2 text-sm font-medium text-gray-200">{label}</p>
       <div role="group" aria-label={label} className="flex flex-wrap gap-2">
         {FONT_SIZE_OPTIONS.map((opt) => (
           <Chip
@@ -143,21 +140,18 @@ export default function FontSection({
             anchor="font-size"
             field="fontSize"
             label="Interface size"
-            hint="Everything: text, spacing and controls."
             terms={["interface size", "ui size", "zoom", "scale", "font size"]}
           />
           <SizeSetting
             anchor="text-size"
             field="textSize"
             label="Text size"
-            hint="Text alone, on top of the interface size."
             terms={["text size", "font size"]}
           />
           <SizeSetting
             anchor="card-size"
             field="cardSize"
             label="Card size"
-            hint="Video cards in the grids: bigger cards, fewer to a row."
             terms={["card size", "video cards", "thumbnail size", "columns"]}
           />
         </div>
@@ -230,10 +224,6 @@ export default function FontSection({
                   })();
                 }}
               />
-              <p className="text-xs text-muted">
-                Saved fonts are added to the dropdown permanently and stored
-                with your Horde data.
-              </p>
             </div>
           )}
         </div>

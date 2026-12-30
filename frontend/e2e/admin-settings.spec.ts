@@ -98,7 +98,7 @@ test("members see only their own preferences and what their permissions allow", 
   expect(picked.ok()).toBeTruthy();
   await member.goto("/settings?tab=appearance");
   await expect(
-    member.getByText("An administrator can upload them.")
+    member.getByText("An administrator can add them.")
   ).toBeVisible();
   await expect(member.getByText("Image or GIF / WebM")).toHaveCount(0);
   await expect(
