@@ -25,13 +25,28 @@ async function openCreateBackup(page: Page) {
 
 test("creating a backup downloads a zip", async ({ page }) => {
   const dialog = await openCreateBackup(page);
-  await dialog.getByRole("radio", { name: /^No videos/ }).check();
+  const none = dialog.getByRole("radio", { name: /^No videos/ });
+  // The seeded library has files with no link.
+  await expect(none).toHaveAccessibleName(
+    /Leaves out \d+ videos that can't be downloaded again/
+  );
+  await none.check();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download" }).click();
 
   expect((await download).suggestedFilename()).toMatch(
     /^horde-backup-\d{8}-\d{6}\.zip$/
   );
+});
+
+test("automatic backups say which videos they leave out", async ({ page }) => {
+  await page.goto("/settings?tab=system&find=backup");
+  const hint = page.getByText("Leaves out videos that can't be downloaded");
+  await expect(hint).toBeVisible();
+
+  await page.getByRole("button", { name: "Videos in each backup" }).click();
+  await page.getByRole("option", { name: "All videos" }).click();
+  await expect(hint).toHaveCount(0);
 });
 
 test("the all-videos option warns about size", async ({ page }) => {

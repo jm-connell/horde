@@ -9,12 +9,13 @@ import {
   describeEstimate,
   formatBackupSize,
   formatModeLabel,
+  noVideosHint,
   passphraseReady,
 } from "./backupFormat";
 import PassphraseFields from "./PassphraseFields";
 
-const MODES: { mode: BackupMode; hint: string }[] = [
-  { mode: "none", hint: "A restore downloads them again." },
+const MODES: { mode: BackupMode; hint?: string }[] = [
+  { mode: "none" },
   {
     mode: "unrecoverable",
     hint: "Imported files with no link to download them from again.",
@@ -71,6 +72,8 @@ export default function CreateBackupDialog({
         </legend>
         {MODES.map(({ mode: value, hint }) => {
           const est = estimate.data?.[value];
+          const loses =
+            value === "none" && !!estimate.data?.unrecoverable.videos;
           return (
             <label
               key={value}
@@ -87,7 +90,9 @@ export default function CreateBackupDialog({
               <span>
                 {formatModeLabel(value)}
                 <span className="block text-xs text-muted">
-                  {hint}{" "}
+                  <span className={loses ? "text-warning" : undefined}>
+                    {hint ?? noVideosHint(estimate.data)}
+                  </span>{" "}
                   {est
                     ? describeEstimate(est)
                     : estimate.isError

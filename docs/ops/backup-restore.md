@@ -24,7 +24,7 @@ There are three choices for the videos. **Create backup…** shows how big each 
 
 | Videos | What it is for |
 |--------|----------------|
-| **No videos** (default) | A small backup, usually megabytes. A restore lists the videos and offers to download them again. |
+| **No videos** (default) | A small backup, usually megabytes. A restore lists the videos and offers to download them again. Imports and uploads have no link to download them from, so this choice leaves them out for good: the page says how many that are. |
 | **Only videos that can't be downloaded again** | Adds the files of videos with no link to download them from: imports and uploads. Everything else is downloaded again after a restore. |
 | **All videos** | Adds every video file. The backup becomes about as large as the library. |
 

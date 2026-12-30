@@ -274,12 +274,11 @@ export default function AutomaticBackups() {
           onChange={(media) => edit({ media })}
           className="mt-1 w-full max-w-sm"
         />
-        {form.media !== "none" ? (
-          <p className="mt-1 text-xs text-muted">
-            Video files go to a media folder beside the backups. Each run copies
-            only new or changed files.
-          </p>
-        ) : null}
+        <p className="mt-1 text-xs text-muted">
+          {form.media === "none"
+            ? `Leaves out videos that can't be downloaded again, such as files you imported. Choose “${formatModeLabel("unrecoverable")}” to include them.`
+            : "Video files go to a media folder beside the backups. Each run copies only new or changed files."}
+        </p>
       </div>
       <div className="space-y-2">
         <label className="flex items-center gap-3 text-sm text-gray-200">
