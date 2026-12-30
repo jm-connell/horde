@@ -27,7 +27,7 @@ export default function AddToPlaylist({
 }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
-  const { editable: playlists } = usePlaylists(open);
+  const { editable: playlists, isSuccess, isError } = usePlaylists(open);
   const [status, setStatus] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   // What the server makes of a new one when nobody chooses.
@@ -114,7 +114,13 @@ export default function AddToPlaylist({
       >
         <MenuScroll className="max-h-48" revision={playlists.length}>
           {playlists.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-muted">No playlists yet.</p>
+            <p className="px-3 py-2 text-xs text-muted">
+              {isSuccess
+                ? "No playlists yet."
+                : isError
+                  ? "Could not load your playlists."
+                  : "Loading…"}
+            </p>
           ) : (
             playlists.map((p) => (
               <button

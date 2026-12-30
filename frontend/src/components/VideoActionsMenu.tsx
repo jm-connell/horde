@@ -140,7 +140,7 @@ export default function VideoActionsMenu({
               role="menuitem"
               className={itemClass}
             >
-              Add note
+              {video.notes ? "Edit note" : "Add note"}
             </button>
           )}
           <button
