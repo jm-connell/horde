@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, streamUrl, type Rendition } from "../api";
+import { useAuth } from "../context/AuthContext";
 import type { CompatState, Video } from "../types";
 import {
   checkOriginalSupport,
@@ -27,7 +28,7 @@ export type LibraryRenditionState = {
   /** Play the original even though the device probably cannot decode it. */
   forceOriginal: () => void;
   /** VideoPlayer onError hook: resolves true when handled here. */
-  handleOriginalError: (error: MediaError | null) => Promise<boolean>;
+  handleOriginalError: (error: MediaError | null) => Promise<boolean | string>;
 };
 
 const POLL_MS = 2000;
@@ -54,14 +55,15 @@ export function nextSafariPrepStep(
 
 /**
  * Why an original failed to play: the device cannot decode or read the format,
- * its file is not on the server's disk, or something else (the network). A
+ * its file is not on the server's disk, the video is not there for this account
+ * (any more), or something else (the network). A
  * media element says only that it failed, and Chrome reports a 404 on a plain
  * <video src> as MEDIA_ERR_SRC_NOT_SUPPORTED too, so the server is asked.
  */
 async function originalFailure(
   error: MediaError | null,
   url: string
-): Promise<"format" | "file-missing" | "other"> {
+): Promise<"format" | "file-missing" | "gone" | "other"> {
   if (error?.code === MediaError.MEDIA_ERR_DECODE) return "format";
   try {
     const res = await fetch(url, { headers: { Range: "bytes=0-0" } });
@@ -72,7 +74,8 @@ async function originalFailure(
         : "other";
     }
     const { code } = (await res.json()) as { code?: string };
-    return code === "video_file_missing" ? "file-missing" : "other";
+    if (code === "video_file_missing") return "file-missing";
+    return res.status === 404 ? "gone" : "other";
   } catch {
     // No answer, or not Horde's.
     return "other";
@@ -86,6 +89,7 @@ export function useLibraryRendition(
   /** The video cannot play because its file is not on the server's disk. */
   onFileMissing: (video: Video) => void
 ): LibraryRenditionState {
+  const limited = useAuth().user?.allowed_channels != null;
   const [support, setSupport] = useState<OriginalSupport>("unknown");
   /** The file `support` is about; another one is still being checked. */
   const [checkedFile, setCheckedFile] = useState<string | null>(null);
@@ -259,7 +263,7 @@ export function useLibraryRendition(
   }, [pending, videoId]);
 
   const handleOriginalError = useCallback(
-    async (error: MediaError | null): Promise<boolean> => {
+    async (error: MediaError | null): Promise<boolean | string> => {
       if (!video || offline) return false;
       if (choice.rendition !== "original") return false;
       const failure = await originalFailure(error, streamUrl(video.id));
@@ -269,6 +273,10 @@ export function useLibraryRendition(
         onFileMissing(video);
         return true;
       }
+      if (failure === "gone")
+        return limited
+          ? "This channel is not one you can watch"
+          : "This video is no longer in the library";
       // Every device plays H.264: it failing is a real error.
       if (video.vcodec === "h264" && (video.bit_depth ?? 8) <= 8) return false;
       if (failure !== "format") return false;
@@ -276,7 +284,7 @@ export function useLibraryRendition(
       setOriginalFailed(true);
       return true;
     },
-    [video, offline, choice.rendition, onFileMissing]
+    [video, offline, choice.rendition, onFileMissing, limited]
   );
 
   return {

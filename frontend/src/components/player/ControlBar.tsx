@@ -201,8 +201,12 @@ export default function ControlBar({
           <LiveReadout live={live} />
         ) : (
           <span className="flex min-w-0 items-center whitespace-nowrap text-xs tabular-nums text-white/85">
-            <span className="shrink-0">
-              {formatDuration(current)} / {formatDuration(duration)}
+            {/* One line high, so the total wraps out of sight without room. */}
+            <span className="flex h-[1lh] max-w-full shrink-0 flex-wrap overflow-hidden">
+              <span>{formatDuration(current)}</span>
+              <span className="whitespace-pre">
+                {` / ${formatDuration(duration)}`}
+              </span>
             </span>
             {activeChapter && (
               <span className="ml-2 min-w-0 max-w-[140px] truncate text-white/65">

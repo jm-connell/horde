@@ -37,7 +37,7 @@ interface Options {
   /** It plays: from the start again, say, after its end. */
   onStarted?: () => void;
   /** Library file failed to play; resolves true when the caller recovers. */
-  onSourceError?: (error: MediaError | null) => Promise<boolean>;
+  onSourceError?: (error: MediaError | null) => Promise<boolean | string>;
 }
 
 type VideoEvent = SyntheticEvent<HTMLVideoElement>;
@@ -167,7 +167,9 @@ export function useVideoEvents({
       }
       void onSourceError(el.error).then((handled) => {
         // Ignore the answer if the player moved on to another file meanwhile.
-        if (!handled && el.currentSrc === failedSrc) fail();
+        if (el.currentSrc !== failedSrc) return;
+        if (typeof handled === "string") setMediaError(handled);
+        else if (!handled) fail();
       });
     },
   };
