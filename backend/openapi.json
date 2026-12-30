@@ -30591,6 +30591,67 @@
         ]
       }
     },
+    "/api/review/{video_id}/same-file": {
+      "get": {
+        "description": "The video Horde already has with the same content as this one, in the\nlibrary or waiting for review since earlier; ``null`` when there is none.",
+        "operationId": "same_file_as_api_review__video_id__same_file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/VideoRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Same File As Api Review  Video Id  Same File Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Same File As",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/api/review/{video_id}/skip": {
       "post": {
         "description": "Dismiss a review item without requiring a channel. The file stays in the\nlibrary keeping its filename-derived title.",

@@ -16,6 +16,7 @@ import type {
 } from "../types";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../queries/keys";
+import { useSameFile } from "../queries/status";
 import {
   deleteErrorMessage,
   useAfterDelete,
@@ -122,6 +123,25 @@ function loadDismissedDupes(): Set<string> {
 
 function saveDismissedDupes(keys: Set<string>) {
   setJson(DISMISSED_DUPES_KEY, [...keys]);
+}
+
+/** Says that a waiting file is one Horde has already. What to do about it is up
+ *  to the person: the buttons are the same. */
+function AlreadyHave({ id }: { id: number }) {
+  const { data: same } = useSameFile(id);
+  if (!same) return null;
+  return (
+    <p className="wrap-break-word text-sm text-warning">
+      You already have this:{" "}
+      {same.needs_review ? (
+        `“${same.title}” is waiting here already (${same.file_path}).`
+      ) : (
+        <Link to={`/watch/${same.id}`} className="underline">
+          {same.title}
+        </Link>
+      )}
+    </p>
+  );
 }
 
 export default function Import() {
@@ -278,6 +298,9 @@ export default function Import() {
         .then(([review, dupes]) => {
           setItems(review);
           setGroups(dupes);
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.review.sameFiles,
+          });
           // The nav badge reads the same count; no need for it to ask again.
           queryClient.setQueryData(queryKeys.review.count, review.length);
         })
@@ -670,6 +693,7 @@ export default function Import() {
               )}
               {items.slice(0, shownForms).map((v) => (
                 <div key={v.id} data-horde="import-item" className="space-y-2">
+                  <AlreadyHave id={v.id} />
                   {(lookups[v.id] ?? v.suggestion) && (
                     <p className="text-xs text-muted">
                       Filled in from{" "}

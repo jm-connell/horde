@@ -64,6 +64,11 @@ export const reviewApi = {
     );
   },
 
+  /** The video Horde already has with the same content as this one, if any. */
+  sameFile(id: number, opts?: ReadOptions): Promise<Video | null> {
+    return request<Video | null>(`/api/review/${id}/same-file`, opts);
+  },
+
   scanImport(): Promise<ImportScanResult> {
     return request<ImportScanResult>("/api/review/scan", { method: "POST" });
   },

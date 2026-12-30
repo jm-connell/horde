@@ -3873,6 +3873,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/{video_id}/same-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Same File As
+         * @description The video Horde already has with the same content as this one, in the
+         *     library or waiting for review since earlier; ``null`` when there is none.
+         */
+        get: operations["same_file_as_api_review__video_id__same_file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review/{video_id}/skip": {
         parameters: {
             query?: never;
@@ -21155,6 +21176,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApproveSuggestedResult"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    same_file_as_api_review__video_id__same_file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoRead"] | null;
                 };
             };
             /** @description Validation error */

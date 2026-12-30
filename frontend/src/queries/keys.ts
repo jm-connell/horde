@@ -82,6 +82,8 @@ export const queryKeys = {
   },
   review: {
     count: ["review", "count"] as const,
+    sameFiles: ["review", "same-file"] as const,
+    sameFile: (id: number) => ["review", "same-file", id] as const,
   },
   downloads: {
     jobs: ["downloads", "jobs"] as const,

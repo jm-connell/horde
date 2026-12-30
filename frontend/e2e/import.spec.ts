@@ -178,6 +178,9 @@ test("approving one file keeps what was typed into another", async ({
   await expect(archived.getByRole("combobox")).toHaveValue("Real Channel");
 });
 
+const seededVideo = () =>
+  fs.readFileSync(path.join(downloads, "Northwind/2024/Paper Kites.mp4"));
+
 /** The file chooser behind "Choose files". */
 const chooser = (page: Page) => page.locator('main input[type="file"]').first();
 const uploadRow = (page: Page, name: string) =>
@@ -231,9 +234,7 @@ test("an upload goes on after leaving Import, and shows on coming back", async (
   await chooser(page).setInputFiles({
     name: "Harbor walk.mp4",
     mimeType: "video/mp4",
-    buffer: fs.readFileSync(
-      path.join(downloads, "Northwind/2024/Paper Kites.mp4")
-    ),
+    buffer: seededVideo(),
   });
   const row = uploadRow(page, "Harbor walk.mp4");
   await expect(row).toContainText("%");
@@ -253,4 +254,41 @@ test("an upload goes on after leaving Import, and shows on coming back", async (
   finish();
   await expect(page.locator("input[value='Harbor walk']")).toBeVisible();
   await expect(row).toHaveCount(0);
+});
+
+test("a file that is there already is named on the second one", async ({
+  page,
+}) => {
+  await page.goto("/import");
+  const upload = (name: string) =>
+    chooser(page).setInputFiles({
+      name,
+      mimeType: "video/mp4",
+      buffer: seededVideo(),
+    });
+  const item = (title: string) =>
+    page
+      .locator('[data-horde="import-item"]')
+      .filter({ has: page.locator(`input[value='${title}']`) });
+  await upload("Harbor walk.mp4");
+  await expect(item("Harbor walk")).toBeVisible();
+  await expect(uploadRow(page, "Harbor walk.mp4")).toHaveCount(0);
+  await upload("Same again.mp4");
+
+  await expect(item("Same again")).toContainText(
+    "You already have this: “Harbor walk” is waiting here already"
+  );
+  await expect(item("Harbor walk")).not.toContainText("You already have this");
+
+  // Once the first is in the library, the notice leads to it.
+  await item("Harbor walk").getByRole("combobox").fill("Northwind");
+  await item("Harbor walk").getByRole("combobox").press("Tab");
+  await item("Harbor walk")
+    .getByRole("button", { name: "Save & approve" })
+    .click();
+  await expect(item("Harbor walk")).toHaveCount(0);
+  await item("Same again").getByRole("link", { name: "Harbor walk" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Harbor walk" })
+  ).toBeVisible();
 });

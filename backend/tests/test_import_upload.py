@@ -82,6 +82,49 @@ def test_a_second_upload_of_the_same_name_gets_its_own_file(client, init_db, pla
     assert len(client.get("/api/review").json()["items"]) == 2
 
 
+def _same_file(client, video_id: int):
+    resp = client.get(f"/api/review/{video_id}/same-file")
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def test_a_second_upload_of_the_same_file_names_the_one_that_is_there(
+    client, init_db, playable
+):
+    first = _upload(client, "clip.mp4").json()
+    second = _upload(client, "renamed.mp4").json()
+
+    # Only the later one is the copy, while both wait for review.
+    assert _same_file(client, first["id"]) is None
+    there = _same_file(client, second["id"])
+    assert (there["id"], there["needs_review"]) == (first["id"], True)
+    # Nothing is refused or deleted: that is for the person to decide.
+    assert _on_disk(init_db) == ["imports/clip.mp4", "imports/renamed.mp4"]
+
+    # A video in the library counts, whichever came first.
+    approved = client.patch(
+        f"/api/videos/{second['id']}", json={"title": "Trip", "channel": "Us"}
+    )
+    assert approved.status_code == 200, approved.text
+    there = _same_file(client, first["id"])
+    assert (there["title"], there["needs_review"]) == ("Trip", False)
+
+    (init_db["downloads"] / there["file_path"]).unlink()
+    assert _same_file(client, first["id"]) is None
+
+
+@pytest.mark.parametrize("at", [0, 5_000_000, 9_999_999])
+def test_another_video_of_the_same_size_is_not_the_same_file(
+    client, init_db, playable, at
+):
+    payload = bytearray(10_000_000)
+    assert _upload(client, "a.mp4", bytes(payload)).status_code == 200
+    payload[at] = 1
+    second = _upload(client, "b.mp4", bytes(payload)).json()
+
+    assert _same_file(client, second["id"]) is None
+
+
 def test_an_empty_upload_is_refused_and_leaves_nothing(client, init_db, playable):
     resp = _upload(client, "clip.mp4", b"")
 
