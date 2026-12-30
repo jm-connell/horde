@@ -15,6 +15,11 @@ All notable changes to Horde are documented here. The format follows
   live streams, the wiki, the installed app and offline videos all work there. A
   name of its own (`horde.example.com`) is still the better choice when you have
   one: [how, and what to know](docs/ops/remote-access.md#base-path) (#276).
+- **Import tells you when you already have a file.** A second copy names the video
+  it is the same as, whatever the file is called, and you decide what to do with
+  it.
+- **"Skip to content" for the keyboard.** It is the first Tab on every page, on
+  Home past the channel list too.
 
 ### Changed
 
@@ -41,9 +46,35 @@ All notable changes to Horde are documented here. The format follows
   them.
 - **Clearing the downloads list clears your own.** An administrator is asked
   before other people's finished downloads go too; for everybody else they stay.
+- **"Copy link" copies the address of the video in your Horde.** Library videos
+  have it now too, and whoever opens the link lands on that video after signing
+  in. For a stream, the original address is under **Copy YouTube link**.
+- **The buttons under a video are right under its title on a phone and in a narrow
+  window too.** They came after the description and all the comments. **Up next**
+  comes before the comments there as well.
+- **A search result shows one match, on its card.** The lines a video was found by
+  hung below it and pulled the cards beside it apart. The best one now takes two
+  lines of the card, and rows are even; **Sections** still lists them all.
+- **The arrow under a video goes back to where you opened it,** at the same place,
+  as Back does. A video opened from a link still leads to the library or its
+  channel.
+- **Browser tabs and bookmarks are named after the page,** such as "Kiln fire ·
+  Horde", instead of "Horde" for all of them.
+- **Sorting by Title starts at A.** It started at Z.
 
 ### Fixed
 
+- **Parental controls now cover videos saved on a device.** An account limited to
+  chosen channels finds only those channels' saved videos, also without a
+  connection and whoever saved them. Taking a channel away hides its copies the
+  next time the device reaches the server, and giving it back shows them again.
+- **Parental controls say when they are not on yet.** The switch alone limits
+  nothing until the channels are saved, and the page now says so. Turning them off
+  and on again keeps the chosen channels, and channels can be chosen that nobody
+  has downloaded from, if somebody here is subscribed.
+- **Removing an account no longer opens its downloads to others.** What it had
+  downloaded to a device and left on the server became visible to every member,
+  private or not. Now only administrators see it.
 - **Typing in the search bar and on the Subscriptions page no longer stutters.**
   With many videos or subscriptions the whole page was drawn again at each letter,
   which froze the browser for seconds. It now follows a moment after you stop
@@ -144,6 +175,83 @@ All notable changes to Horde are documented here. The format follows
 - **Videos saved straight to a device have subtitles.** Only library videos did.
   The English ones come along with one more request to the site; videos saved
   before have to be saved again.
+- **Home opens quickly with a large library.** With 1,000 videos the browser could
+  freeze for ten seconds or more when you went back to Home or searched from
+  another page.
+- **Back returns to your place in Recommended and in the search results,** with
+  the same cards in the same order, also after a long video.
+- **Back no longer throws away what you typed.** Horde asks before it discards a
+  note, a video's details or a channel's new name, and Ask keeps a half-typed
+  question. Back also ends selecting videos before it leaves the page, and goes
+  one step back in the first setup.
+- **One Back after signing in leaves Horde** for where you came from.
+- **A page left paused no longer overwrites your newer place.** If you watched on
+  elsewhere, pressing play on the old page now goes to the newer place first.
+- **Adding a channel to Ask by hand works again,** and so do its live streams and
+  its own limit. The server refused these changes.
+- **Every quality can be picked on a phone.** Held upright, the top of the list
+  (Auto and the highest qualities) was cut off by the edge of the picture.
+- **A small or zoomed window keeps the player's controls.** With a mouse you get
+  volume, picture-in-picture and Fit there, and a click plays and pauses.
+- **The mini player no longer covers a tablet's screen.** It starts at about half
+  of the window until you resize it.
+- **Card previews stay silent while a video plays.** Their sound played over the
+  mini player.
+- **The player's controls stay up after a tap** on a touch screen where a mouse
+  had been used too.
+- **The top bar no longer overlaps itself in Theater** with a 4:3 video, nor grows
+  when a download starts.
+- **"Save a clip" shows its form when you pick it,** instead of below the edge of
+  the screen, and a clip has the chapters of its own part. Clips you saved earlier
+  keep the old ones; remove the time lines from their description to clear them.
+- **"Next part" is only said of videos that are one.** Another song could be
+  called that because both titles said "(Official Video)".
+- **A small video is offered in its own size.** The Download menu says 240p for a
+  240p video, not 480p.
+- **Offline, a video that is not saved on your device says so.** It used to say
+  "Video not found", also after the connection was back. Now it links to your
+  offline videos and loads by itself once you are connected.
+- **Playlists work better on a phone and with the keyboard.** The buttons of an
+  open playlist no longer lie on top of each other, titles have room, the arrow
+  keys on the handle put videos and playlists in order, the search box keeps the
+  cursor after each video you add, and **+ Playlist** says who will see a new one.
+- **A running upload is still there when you come back to Import,** and closing
+  the tab in the middle asks first. An upload that your reverse proxy refuses as
+  too large says so, and stays until you dismiss it.
+- **Import keeps up with the folder.** Files that are gone leave the list, a
+  thumbnail that is being made says so instead of showing a broken picture, and
+  members are told that everybody sees the same files.
+- **Recent downloads.** A finished download keeps its channel, administrators are
+  told whose download failed, and members can no longer take other people's cards
+  off everybody's list.
+- **The settings search finds more:** what is on the Account page, such as invite
+  links, password and two-step sign-in, and settings by their name, such as "Show
+  live chat" and "PO token".
+- **Clearer about what a switch or button does.** "Keep my downloads private" says
+  when it is not on yet, turning on two-step sign-in says that it signs out your
+  other browsers, the two download permissions say what they cover, and clearing
+  Continue watching asks first.
+- **Clearer words.** A busy server no longer speaks of "too many link checks",
+  History says how much of the library you started, the percentage on a channel's
+  cards reads "99% liked", its switch is called **Include undownloaded**, the
+  YouTube history import says that your views are in History, an address without a
+  video or playlist says so, and the welcome card says where Ask really is.
+- **The first setup is easier to follow.** The bar shows all eight steps, and the
+  step about video formats asks about your devices.
+- **The API reference at `/docs` works again, also without internet,** and `/wiki`
+  opens the documentation without the last slash. The documentation's search shows
+  its results on a phone.
+- **Easier to monitor and to run behind a proxy.** A new monitoring token comes
+  with the addresses to use it at, and the Security card names what your proxy
+  leaves out.
+- **More of Horde works with the keyboard alone.** The ☰ menu keeps the focus, the
+  speed menu has its own arrow keys, Tab reaches the player in Fit, Escape in a
+  list brings the old choice back (a theme, for example), and the channels found
+  on the Subscriptions page follow the arrow keys.
+- **Screen readers hear about downloads,** when yours start and are done, and the
+  buttons on a card name their video.
+- **Small labels follow your text size,** the sign-in page keeps it, and the
+  search box on a phone has room for your words with the largest sizes.
 
 ## [1.6.0] - 2026-12-29
 
