@@ -442,9 +442,11 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   frame, a thumbnail of `accent/15` fading into `ink-800`/`ink-900` with a
   slow light sheen (none with reduced motion), the user's loading mark in the
   middle, and a line saying what it waits for (`SearchPlaceholderCard`). Not a
-  grey skeleton. A moment under a card (captions that match) is a quiet
-  `text-xs` line: an `accent` mono timestamp link, then the caption with the
-  query's words marked.
+  grey skeleton. A moment (captions or a description that match) takes the last
+  two lines of its card's text box, never more and never below the card, so the
+  cards beside it can fill the same lines and a row stays even: an `accent` mono
+  timestamp link, then the caption in `text-xs` with the query's words marked.
+  One for each card, a spoken one before the description; "Sections" lists them all.
 - **Download job card.** Panel with title, status, thumbnail, progress and
   actions. Cards in Active downloads carry an accent bar on the outline: 4px
   down the left edge, fading out a few pixels into the rounded corners (a

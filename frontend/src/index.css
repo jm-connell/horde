@@ -1520,6 +1520,17 @@ html[data-hover-motion="spotlight"]
     filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.45));
   }
 
+  /* Text laid over the foot of a card rises with it. */
+  html:is([data-hover-motion="subtle"], [data-hover-motion="glow"])
+    .ui-card-hover-area:hover
+    > .ui-card-foot {
+    transform: translateY(-2px);
+  }
+
+  html[data-hover-motion="lift"] .ui-card-hover-area:hover > .ui-card-foot {
+    transform: translateY(-5px);
+  }
+
   html[data-hover-motion="glow"]
     .ui-card:is(:hover, :where(.ui-card-hover-area:hover) *) {
     transform: translateY(-2px);

@@ -770,6 +770,76 @@ test("search keeps YouTube's places while it loads", async ({ page }) => {
   expect(after).toHaveLength(before.length - 3);
 });
 
+test("a match shown on a search result leaves no holes in the row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const id = (i: number) => `harborstr0${i}`;
+  await page.route("**/api/channels/catalog/search**", (route) =>
+    route.fulfill({
+      json: {
+        channel: null,
+        entries: Array.from({ length: 8 }, (_, i) => ({
+          id: id(i),
+          url: `https://www.youtube.com/watch?v=${id(i)}`,
+          title: `Harbor stream ${i}, a title that needs its two lines to be read`,
+          channel: "Coastal Walks",
+          view_count: 6100,
+          published_at: i % 2 ? "2026-01-01T00:00:00Z" : null,
+          in_library: false,
+        })),
+        has_more: false,
+      },
+    })
+  );
+  // Two matches in one video, as long as they come: words and description.
+  await page.route("**/api/ask/search**", (route) =>
+    route.fulfill({
+      json: {
+        items: [true, false].map((inDescription) => ({
+          channel_id: 1,
+          yt_id: id(1),
+          title: "Harbor stream 1",
+          start_sec: inDescription ? 0 : 502,
+          end_sec: 510,
+          in_description: inDescription,
+          snippet: "down at the \u0002harbor\u0003 with everybody ".repeat(9),
+        })),
+        next_cursor: null,
+      },
+    })
+  );
+  await page.goto("/?q=harbor");
+  const items = page.locator('[data-horde="mixed-item"]');
+  const said = items.filter({
+    has: page.getByRole("link", { name: "8:22", exact: true }),
+  });
+  await expect(said).toHaveCount(1);
+  await expect(said.getByRole("link", { name: "Description" })).toHaveCount(0);
+
+  // The match is on the card, whose neighbours are at most as tall as two more
+  // lines of text make them: no line of theirs stands far from the next.
+  await expect(async () => {
+    const box = (await said.boundingBox())!;
+    const card = (await said
+      .locator("[data-horde='feed-card']")
+      .boundingBox())!;
+    const text = (await said.locator("p.ui-card-foot").boundingBox())!;
+    expect(card.height).toBeCloseTo(box.height, 0);
+    expect(text.y + text.height).toBeLessThan(card.y + card.height - 8);
+    const gaps = await items.evaluateAll((els) =>
+      els.flatMap((el) => {
+        const lines = [...el.querySelectorAll(".justify-between > *")].map(
+          (line) => line.getBoundingClientRect()
+        );
+        return lines.slice(1).map((line, i) => line.top - lines[i].bottom);
+      })
+    );
+    expect(gaps.length).toBeGreaterThan(8);
+    expect(Math.max(...gaps)).toBeLessThan(18);
+  }).toPass({ timeout: 5000 });
+});
+
 test("in sections, the YouTube heading says it is searching", async ({
   page,
 }) => {

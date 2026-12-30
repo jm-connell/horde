@@ -62,6 +62,7 @@ export default function VideoCard({
   onSelect,
   searchQuery = "",
   layout = "card",
+  foot,
 }: {
   video: Video;
   progress?: number;
@@ -73,6 +74,8 @@ export default function VideoCard({
   searchQuery?: string;
   /** `feed` drops the card chrome on small screens (YouTube-style home). */
   layout?: "card" | "feed";
+  /** Lines kept free below the text (see CardCopy). */
+  foot?: number;
 }) {
   const { current } = usePlaybackSession();
   const [settings] = useSettings();
@@ -252,6 +255,7 @@ export default function VideoCard({
         facts={facts}
         required={required}
         resolution={resolution}
+        foot={foot}
         className={`transition-colors duration-200 ${
           previewActive ? "max-sm:bg-accent/10" : ""
         }`}

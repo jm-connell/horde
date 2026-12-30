@@ -330,6 +330,7 @@ export default function ChannelFeedCard({
   onChannelClick,
   progress,
   viewers,
+  foot,
 }: {
   /** How much of it was watched (0 to 1), shown on the thumbnail. */
   progress?: number;
@@ -347,6 +348,8 @@ export default function ChannelFeedCard({
   skipRemotePreview?: boolean;
   searchQuery?: string;
   onChannelClick?: (hit: { name: string; url: string | null }) => void;
+  /** Lines kept free below the text (see CardCopy). */
+  foot?: number;
 }) {
   const { can } = useAuth();
   const mayDownload = can("download");
@@ -600,8 +603,10 @@ export default function ChannelFeedCard({
           }
           onChannelNoteFits={setViewersFit}
           facts={feedFacts(entry, inLibrary)}
-          required={feedFacts(entry, false).length}
+          // Above something else, one fact will do: the rest only when it fits.
+          required={foot ? 1 : feedFacts(entry, false).length}
           resolution={maxRes}
+          foot={foot}
           action={
             isLive ? null : (
               <FeedAction
