@@ -122,6 +122,19 @@ def test_limits_can_be_lifted_when_the_settings_cannot_be_written(
     assert _restrict(client, member_user, None)["allowed_channels"] is None
 
 
+@pytest.mark.parametrize("damaged", ["a list", ["a list"], {"2": ["a list"]}])
+def test_a_damaged_note_of_the_last_list_is_ignored(client, member_user, damaged):
+    assert member_user.id == 2
+    app_settings.save({parental.LAST_LISTS: damaged})
+    users = client.get("/api/users")
+    assert users.status_code == 200
+    assert [u["last_allowed_channels"] for u in users.json()] == [None, None]
+    # It is replaced by the next one that is lifted.
+    _restrict(client, member_user, [{"url": KIDS_URL, "name": "Kids Craft"}])
+    lifted = _restrict(client, member_user, None)
+    assert [c["name"] for c in lifted["last_allowed_channels"]] == ["Kids Craft"]
+
+
 def test_an_admin_cannot_be_restricted(client, admin_user):
     resp = client.put(
         f"/api/users/{admin_user.id}/allowed-channels",

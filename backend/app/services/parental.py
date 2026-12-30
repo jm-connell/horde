@@ -209,9 +209,17 @@ def learn_addresses(session: Session, *urls: str | None) -> bool:
     return changed
 
 
+def _last_lists(settings: dict[str, Any]) -> dict[str, str]:
+    """The kept lists; the file can be edited by hand, and anything else is none."""
+    lists = settings.get(LAST_LISTS)
+    if not isinstance(lists, dict):
+        return {}
+    return {user: raw for user, raw in lists.items() if isinstance(raw, str)}
+
+
 def _edit_last_lists(change: Callable[[dict[str, str]], object]) -> None:
     def updates(current: dict[str, Any]) -> dict[str, Any]:
-        lists = dict(current.get(LAST_LISTS) or {})
+        lists = _last_lists(current)
         change(lists)
         return {LAST_LISTS: lists}
 
@@ -229,13 +237,13 @@ def remember_last_list(user_id: int, raw: str) -> None:
 
 def forget_last_list(user_id: int) -> None:
     """The account is gone."""
-    if str(user_id) in (app_settings.load().get(LAST_LISTS) or {}):
+    if str(user_id) in _last_lists(app_settings.load()):
         _edit_last_lists(lambda lists: lists.pop(str(user_id), None))
 
 
 def last_list(user_id: int) -> AllowList | None:
     """The channels chosen when the member's limits were last lifted."""
-    return parse((app_settings.load().get(LAST_LISTS) or {}).get(str(user_id)))
+    return parse(_last_lists(app_settings.load()).get(str(user_id)))
 
 
 def video_clause(allowed: AllowList) -> Any:
