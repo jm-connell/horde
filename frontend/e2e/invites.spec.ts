@@ -1,4 +1,4 @@
-import { anonymousContext, expect, test } from "./fixtures";
+import { anonymousContext, contextAs, expect, test } from "./fixtures";
 
 test("an invite link lets a new member join and greets them", async ({
   page,
@@ -79,5 +79,52 @@ test("a revoked invite link stops working", async ({
   await expect(
     guest.getByRole("heading", { name: "This invite doesn’t work" })
   ).toBeVisible();
+  await ctx.close();
+});
+
+test("the welcome says where Ask is, to an account that has it", async ({
+  browser,
+  baseURL,
+}) => {
+  const ctx = await contextAs(browser, baseURL, "viewer");
+  const tab = await ctx.newPage();
+  await tab.goto("/");
+  const welcome = tab.getByRole("region", { name: "Welcome, viewer" });
+  const about = welcome.getByRole("listitem").filter({ hasText: "Ask" });
+  await expect(about).toHaveText(
+    "Ask, the speech bubble at the top of every page, answers questions."
+  );
+  await expect(
+    tab.locator("[data-horde='nav']").getByRole("button", { name: "Ask" })
+  ).toBeVisible();
+
+  // The installed app on a phone.
+  const phone = await ctx.newPage();
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.addInitScript(() =>
+    Object.defineProperty(Navigator.prototype, "standalone", {
+      get: () => true,
+    })
+  );
+  await phone.goto("/");
+  await expect(
+    phone.getByText("Ask, in the bar at the bottom, answers questions.")
+  ).toBeVisible();
+  await expect(
+    phone.locator("[data-horde='tab-bar']").getByRole("button", { name: "Ask" })
+  ).toBeVisible();
+
+  // Without the permission there is no Ask to speak of.
+  await tab.route(/\/api\/auth\/state$/, async (route) => {
+    const response = await route.fetch();
+    const state = (await response.json()) as { user: object };
+    await route.fulfill({
+      response,
+      json: { ...state, user: { ...state.user, permissions: [] } },
+    });
+  });
+  await tab.reload();
+  await expect(welcome).toBeVisible();
+  await expect(about).toHaveCount(0);
   await ctx.close();
 });

@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useInstalledApp } from "../hooks/useInstalledApp";
+import { useIsMobile } from "../hooks/useIsMobile";
 import { useSettings } from "../hooks/useSettings";
 import { button } from "./buttons";
 import { withBase } from "../basePath";
@@ -11,6 +13,8 @@ import { withBase } from "../basePath";
 export default function MemberWelcome() {
   const { user, can } = useAuth();
   const [settings, update] = useSettings();
+  const installed = useInstalledApp();
+  const isMobile = useIsMobile();
   if (!user || user.is_admin || settings.memberWelcomeDone) return null;
   return (
     <section
@@ -48,9 +52,18 @@ export default function MemberWelcome() {
           >
             how
           </a>
-          ). <strong className="font-medium">Ask</strong>, at the bottom of
-          every page, answers questions.
+          ).
         </li>
+        {can("use_ai") && (
+          <li>
+            <strong className="font-medium">Ask</strong>,{" "}
+            {/* As TopNav and BottomTabBar have it. */}
+            {installed && isMobile
+              ? "in the bar at the bottom"
+              : "the speech bubble at the top of every page"}
+            , answers questions.
+          </li>
+        )}
       </ul>
       <button
         type="button"
