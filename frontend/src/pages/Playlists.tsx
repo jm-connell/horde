@@ -53,9 +53,12 @@ export default function Playlists() {
   }, [expandedId, loading, playlists.length]);
 
   const addToList = (created: Playlist) => {
+    // First, as the server lists it: right under the box it was made in, so
+    // there is nothing to scroll to.
     setPlaylistList(queryClient, (prev) =>
-      prev.some((row) => row.id === created.id) ? prev : [...prev, created]
+      prev.some((row) => row.id === created.id) ? prev : [created, ...prev]
     );
+    scrolledOpen.current = created.id;
     setExpandedId(created.id);
     void load();
   };

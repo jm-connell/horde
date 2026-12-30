@@ -45,6 +45,44 @@ test("a double click on Create makes one playlist", async ({ page }) => {
   expect(created).toBe(1);
 });
 
+test("a playlist just made is first in the list, and the page stays put", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const name of ["One", "Two", "Three", "Four", "Five"]) {
+    const made = await page.request.post("/api/playlists", {
+      headers: CSRF_HEADERS,
+      data: { name },
+    });
+    expect(made.ok()).toBe(true);
+  }
+  await page.goto("/playlists");
+  const rows = page.locator("[id^='playlist-row-']");
+  await expect(rows).toHaveCount(7);
+  // The new one is in its place before the list is read again.
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/playlists$/, async (route) => {
+    if (route.request().method() === "GET") await gate;
+    await route.continue();
+  });
+  const again = page.waitForResponse(
+    (r) => /\/api\/playlists$/.test(r.url()) && r.request().method() === "GET"
+  );
+  const field = page.getByPlaceholder("New playlist name or YouTube link");
+  await field.fill("Six");
+  await field.press("Enter");
+  await expect(rows.first()).toContainText("Six");
+  await expect(page.getByText("No videos yet.")).toBeVisible();
+  release();
+  await again;
+  // Nothing slides under the top bar, also not a moment later.
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(field).toBeFocused();
+  await expect(rows.first()).toContainText("Six");
+});
+
 test("an address of no playlist, or of someone else's private one, says so", async ({
   page,
   browser,
