@@ -24,8 +24,8 @@ When an administrator adds or edits an account they pick its **type** in *Accoun
 | Permission | Lets a member | Default |
 |------------|---------------|---------|
 | `delete_videos` | Delete videos and their files from the server, including bulk delete, remove a video's H.264 playback copy, and list, restore and erase the [trash](../guides/library.md#trash) | off |
-| `download` | Queue downloads, import playlists, set up channel auto-download (a channel's automatic download rule), import or upload files | on |
-| `offline_download` | Save videos to the device for offline viewing, and fetch files from the server | on |
+| `download` | **Download and import**: add videos to the library. Queue downloads, import playlists, set up channel auto-download (a channel's automatic download rule), import or upload files | on |
+| `offline_download` | **Save for offline**: save videos to their own device, for offline viewing or as a file. It is separate from `download`: a member with only this one still has **This device** under the watch page's **Download**. Turn both off for somebody who should download nothing | on |
 | `edit_metadata` | Edit titles, descriptions, notes, tags and thumbnails; rename channels | on |
 | `manage_playlists` | Create App-wide playlists, make a playlist of their own App-wide, and edit or delete the App-wide playlists other people made. Every member can make private playlists and manage their own without it | on |
 | `use_ai` | AI chat, on-demand summaries, tags and chapters, and the embedding half of library and channel-catalog search (these can cost money with a paid provider). Not what Horde does by itself for every account, such as naming the [categories of Recommended](../guides/library.md#library-and-recommended) | on |

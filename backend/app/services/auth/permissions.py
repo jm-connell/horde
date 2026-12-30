@@ -34,15 +34,16 @@ PERMISSION_TABLE: tuple[Permission, ...] = (
     Permission(
         "download",
         "Download and import",
-        "Queue downloads, import playlists, set up channel auto-download and "
-        "upload or import files.",
+        "Add videos to the library: queue downloads, import playlists, set up "
+        "channel auto-download and upload or import files. Saving to their own "
+        "device is a separate permission, “Save for offline”.",
         True,
     ),
     Permission(
         "offline_download",
         "Save for offline",
-        "Save videos to this device for offline viewing, and download files "
-        "from the server.",
+        "Save videos to their own phone or computer: “This device” under "
+        "Download, and watching offline. Works without “Download and import”.",
         True,
     ),
     Permission(
