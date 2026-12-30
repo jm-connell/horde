@@ -174,7 +174,7 @@ export function useWatchVideo({
   useEffect(() => {
     if (libraryValid) return;
     if (!streamUrlParam) {
-      setError("Missing video URL");
+      setError("There is no video at this address.");
       setLoading(false);
       return;
     }

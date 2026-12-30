@@ -770,3 +770,16 @@ test("on a phone a tap keeps the controls up for a while, and a touch on them lo
   await expect.poll(async () => (await stayed()).length).toBe(2);
   expect((await stayed())[1]).toBeGreaterThan(2000);
 });
+
+test("a watch address without a video says so and leads back", async ({
+  page,
+}) => {
+  for (const address of ["/watch/abc", "/watch"]) {
+    await page.goto(address);
+    await expect(
+      page.getByText("There is no video at this address.")
+    ).toBeVisible();
+  }
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(videoCard(page, "Kiln fire").first()).toBeVisible();
+});

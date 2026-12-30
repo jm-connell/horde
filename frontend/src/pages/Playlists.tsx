@@ -15,8 +15,20 @@ export default function Playlists() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const { playlists, isPending: loading } = usePlaylists();
+  const {
+    playlists,
+    isPending: loading,
+    isSuccess,
+    isFetching,
+  } = usePlaylists();
   const expandedId = Number(params.get("open")) || null;
+  // Not judged by a list that is still being read again. Whether there is one
+  // this user may not see is not said.
+  const unknownOpen =
+    params.has("open") &&
+    isSuccess &&
+    !isFetching &&
+    !playlists.some((p) => p.id === expandedId);
 
   const setExpandedId = (id: number | null) => {
     const next = new URLSearchParams(params);
@@ -91,6 +103,15 @@ export default function Playlists() {
     <div className="mx-auto max-w-5xl">
       <h1 className="mb-4 text-2xl font-bold text-gray-100">Playlists</h1>
       <NewPlaylist onCreated={addToList} />
+
+      {unknownOpen && (
+        <p
+          role="status"
+          className="ui-panel mb-4 rounded-lg border border-ink-700 bg-ink-900 px-4 py-3 text-sm text-gray-200"
+        >
+          This playlist does not exist, or is not shared with you.
+        </p>
+      )}
 
       {loading ? (
         <LoadingIndicator />

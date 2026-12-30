@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { contextAs, CSRF_HEADERS, expect, test } from "./fixtures";
 
 test("playlists expand, create, and keep the subscribe form closed", async ({
   page,
@@ -43,4 +43,39 @@ test("a double click on Create makes one playlist", async ({ page }) => {
     page.getByRole("heading", { name: "Clicked twice", level: 3 })
   ).toHaveCount(1);
   expect(created).toBe(1);
+});
+
+test("an address of no playlist, or of someone else's private one, says so", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const made = await page.request.post("/api/playlists", {
+    headers: CSRF_HEADERS,
+    data: { name: "Only mine", visibility: "private" },
+  });
+  expect(made.ok()).toBe(true);
+  const { id } = await made.json();
+  const notice = "This playlist does not exist, or is not shared with you.";
+
+  await page.goto(`/playlists/${id}`);
+  await expect(
+    page.getByRole("heading", { name: "Only mine", level: 3 })
+  ).toBeVisible();
+  await expect(page.getByText(notice)).toHaveCount(0);
+
+  const ctx = await contextAs(browser, baseURL, "member");
+  const other = await ctx.newPage();
+  // The same words for both, or they would tell that the private one is there.
+  for (const address of [`/playlists/${id}`, "/playlists/999999"]) {
+    await other.goto(address);
+    await expect(other.getByText(notice)).toBeVisible();
+  }
+  await other.goto("/playlists?open=nonsense");
+  await expect(other.getByText(notice)).toBeVisible();
+  // Opening another one from the list below takes the notice away.
+  await other.getByRole("heading", { name: "Evening set", level: 3 }).click();
+  await expect(other.getByRole("button", { name: "Play all" })).toBeVisible();
+  await expect(other.getByText(notice)).toHaveCount(0);
+  await ctx.close();
 });

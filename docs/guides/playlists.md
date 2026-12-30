@@ -92,7 +92,7 @@ See [Video player](player.md) for queue vs related autoplay (queue wins; related
 
 ## Managing a playlist
 
-Click a playlist row on `/playlists` to expand it (or open `/playlists?open=<id>`). From there you can:
+Click a playlist row on `/playlists` to expand it (or open `/playlists?open=<id>`; an address of a playlist that does not exist, or is not shared with you, says so above your list). From there you can:
 
 - Browse members in order (drag the grip on the left to reorder)
 - Add videos with **Add video** (library search, or a link to add without downloading)
