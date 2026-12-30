@@ -261,13 +261,17 @@ function AppShell() {
  * (watch history, downloads, permissions) and the providers that hold state
  * derived from it. A different user gets a new client and a remounted subtree
  * in the same commit, so nothing rendered or observed can read the previous
- * user's data; the old client is cleared when it is dropped.
+ * user's data; the old client is cleared when it is dropped. So does one whom
+ * parental controls now hide comments from: they are in lists and search results
+ * too, and a refresh that fails would leave them there.
  */
 function UserScope({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const userId = user?.id ?? null;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new user must get a new client even though the factory does not read the id
-  const queryClient = useMemo(() => createQueryClient(), [userId]);
+  const scope = user
+    ? `${user.id}${user.hide_comments ? " without comments" : ""}`
+    : "anon";
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new scope must get a new client even though the factory does not read it
+  const queryClient = useMemo(() => createQueryClient(), [scope]);
   useEffect(() => () => queryClient.clear(), [queryClient]);
   // Promoted or demoted in place, or given other channels to watch: what the
   // server answers depends on it (members get trimmed settings and status), so
@@ -278,7 +282,6 @@ function UserScope({ children }: { children: React.ReactNode }) {
         user.is_admin,
         [...user.permissions].sort(),
         user.allowed_channels ?? null,
-        user.hide_comments,
       ])
     : "";
   const lastRole = useRef(role);
@@ -288,7 +291,7 @@ function UserScope({ children }: { children: React.ReactNode }) {
     void queryClient.invalidateQueries();
   }, [role, queryClient]);
   return (
-    <QueryClientProvider key={userId ?? "anon"} client={queryClient}>
+    <QueryClientProvider key={scope} client={queryClient}>
       {children}
     </QueryClientProvider>
   );

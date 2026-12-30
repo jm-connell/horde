@@ -32,6 +32,8 @@ import logging
 import threading
 import time
 from collections import OrderedDict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from functools import cached_property
 from typing import Any
@@ -275,15 +277,17 @@ HIDE_ALL = Options(hide_comments=True, hide_youtube_links=True)
 
 
 def _options_in(settings: dict[str, Any], user_id: int) -> Options:
-    kept = settings.get(OPTIONS)
-    entry = kept.get(str(user_id)) if isinstance(kept, dict) else kept
-    if entry is None:
+    kept = settings.get(OPTIONS, {})
+    if not isinstance(kept, dict):
+        return HIDE_ALL
+    if str(user_id) not in kept:
         return Options()
+    entry = kept[str(user_id)]
     if not isinstance(entry, dict):
         return HIDE_ALL
 
     def choice(name: str) -> bool | None:
-        value = entry.get(name)
+        value = entry.get(name, "missing")
         return value if value is None or isinstance(value, bool) else True
 
     return Options(choice("hide_comments"), choice("hide_youtube_links"))
@@ -310,11 +314,46 @@ def options_to_keep(session: Session) -> dict[str, Any]:
     }
 
 
-def save_options(
+def saving_lock() -> threading.Lock:
+    """Held while limits and options are saved: they are kept in two places."""
+    from ..context import current
+
+    lock: threading.Lock = current().caches.setdefault(
+        "parental_saving", threading.Lock()
+    )
+    return lock
+
+
+@contextmanager
+def saving_options(
+    user_id: int, *, hide_comments: bool | None, hide_youtube_links: bool | None
+) -> Iterator[None]:
+    """Store the choices given (None leaves one as it is), then run the block,
+    which commits the limits. One save at a time, and the choices go back to what
+    they were when the block fails. Unlike the last list this is a safety setting:
+    a failed write raises ``SettingsError`` / ``OSError``."""
+    with saving_lock():
+        kept = app_settings.load().get(OPTIONS)
+        try:
+            _save_options(
+                user_id,
+                hide_comments=hide_comments,
+                hide_youtube_links=hide_youtube_links,
+            )
+            yield
+        except BaseException:
+            try:
+                if app_settings.load().get(OPTIONS) != kept:
+                    app_settings.edit(lambda _: {OPTIONS: kept or {}})
+                    app_settings.copy_to_backup(OPTIONS)
+            except app_settings.SettingsError, OSError:
+                logger.exception("could not take back what is hidden from a member")
+            raise
+
+
+def _save_options(
     user_id: int, *, hide_comments: bool | None, hide_youtube_links: bool | None
 ) -> None:
-    """Store the choices given (None leaves one as it is). Unlike the last list
-    this is a safety setting: a failed write raises ``SettingsError`` / ``OSError``."""
     given = {
         name: value
         for name, value in (
@@ -337,6 +376,7 @@ def save_options(
     now = asdict(_options_in(app_settings.load(), user_id))
     if app_settings.is_degraded() or given.items() - now.items():
         app_settings.edit(updates)
+        app_settings.copy_to_backup(OPTIONS)
 
 
 def video_clause(allowed: AllowList) -> Any:

@@ -90,9 +90,8 @@ def reset_app(*, erase_media: bool) -> dict[str, Any]:
         _wipe_chrome_assets()
         if erase_media:
             _wipe_library_caches()
-        with Session(get_engine()) as session:
-            kept = parental.options_to_keep(session)
-        app_settings.reset_to_defaults(kept)
+        with parental.saving_lock(), Session(get_engine()) as session:
+            app_settings.reset_to_defaults(parental.options_to_keep(session))
     finally:
         _resume_workers()
         scanner.resume_scanner()

@@ -96,6 +96,28 @@ def _channels_read(
     return [AllowedChannelRead(**asdict(c)) for c in allowed.channels]
 
 
+def _channels_given(
+    payload: AllowedChannelsWrite, user_id: int, before: str | None
+) -> list[parental.AllowedChannel] | None:
+    if payload.channels is None:
+        return None
+    # A channel chosen again keeps the other address Horde found for it.
+    also = {
+        c.url: c.also
+        for known in (parental.last_list(user_id), parental.parse(before))
+        if known is not None
+        for c in known.channels
+    }
+    return [
+        parental.AllowedChannel(url=url, name=name, also=also.get(url))
+        for url, name in (
+            ((c.url or "").strip() or None, (c.name or "").strip() or None)
+            for c in payload.channels
+        )
+        if url or name
+    ]
+
+
 @router.put("/{user_id}/allowed-channels", response_model=UserRead)
 def set_allowed_channels(
     user_id: int,
@@ -116,31 +138,20 @@ def set_allowed_channels(
         raise CodedHTTPException(
             400, "An administrator cannot be restricted", "admin_unrestricted"
         )
-    before = user.allowed_channels
-    # A channel chosen again keeps the other address Horde found for it.
-    also = {
-        c.url: c.also
-        for known in (parental.last_list(user_id), parental.parse(before))
-        if known is not None
-        for c in known.channels
-    }
-    channels = None
-    if payload.channels is not None:
-        channels = [
-            parental.AllowedChannel(url=url, name=name, also=also.get(url))
-            for url, name in (
-                ((c.url or "").strip() or None, (c.name or "").strip() or None)
-                for c in payload.channels
-            )
-            if url or name
-        ]
-    # Before the limits: they must not be on without what was to be hidden.
+    # The options first: the limits must not be on without what was to be hidden.
     try:
-        parental.save_options(
+        with parental.saving_options(
             user_id,
             hide_comments=payload.hide_comments,
             hide_youtube_links=payload.hide_youtube_links,
-        )
+        ):
+            session.refresh(user)
+            before = user.allowed_channels
+            channels = _channels_given(payload, user_id, before)
+            user.allowed_channels = parental.dump(channels)
+            user.updated_at = utcnow()
+            session.add(user)
+            session.commit()
     except (app_settings.SettingsError, OSError) as exc:
         logger.exception("could not save what is hidden from user %d", user_id)
         raise CodedHTTPException(
@@ -148,11 +159,7 @@ def set_allowed_channels(
             "Nothing was saved: Horde could not write its settings file",
             "settings_not_saved",
         ) from exc
-    user.allowed_channels = parental.dump(channels)
     parental.verified_streams().forget_user(user_id)
-    user.updated_at = utcnow()
-    session.add(user)
-    session.commit()
     if before is not None and channels is None:
         parental.remember_last_list(user_id, before)
     session.refresh(user)

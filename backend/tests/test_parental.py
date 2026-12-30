@@ -208,7 +208,36 @@ def test_a_factory_reset_does_not_show_what_was_hidden(
     assert _hidden(me) == (True, False)
 
 
-@pytest.mark.parametrize("damaged", ["yes", {"2": "yes"}, {"2": {"hide_comments": 0}}])
+def test_a_restored_settings_file_does_not_show_what_was_hidden(
+    client, member_client, member_user
+):
+    _hide(client, member_user, hide_comments=False, hide_youtube_links=False)
+    _hide(client, member_user, hide_comments=True)
+    # Cut off in the middle, it comes back from the copy of the save before.
+    path = get_ctx().paths.data / "app_settings.json"
+    path.write_bytes(path.read_bytes()[:40])
+    assert member_client.get("/api/auth/state").json()["user"]["hide_comments"]
+
+
+def test_what_is_hidden_goes_back_when_the_limits_are_not_saved(
+    client, member_client, member_user, monkeypatch
+):
+    _hide(client, member_user, hide_comments=True, hide_youtube_links=True)
+
+    def broken(channels):
+        raise RuntimeError("database is locked")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(parental, "dump", broken)
+        with pytest.raises(RuntimeError):
+            _hide(client, member_user, hide_comments=False, hide_youtube_links=False)
+    me = member_client.get("/api/auth/state").json()["user"]
+    assert _hidden(me) == (True, True)
+
+
+@pytest.mark.parametrize(
+    "damaged", ["yes", {"2": None}, {"2": {}}, {"2": {"hide_comments": 0}}]
+)
 def test_a_damaged_choice_hides(client, member_client, member_user, damaged):
     assert member_user.id == 2
     _hide(client, member_user)

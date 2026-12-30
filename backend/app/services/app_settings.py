@@ -666,6 +666,14 @@ def edit(change: Callable[[dict[str, Any]], dict[str, Any]]) -> dict[str, Any]:
         return save(change(load()))
 
 
+def copy_to_backup(key: str) -> None:
+    """Give the ``.bak`` the current value of ``key`` too: a corrupt file is
+    restored from it, and this one must not go back to what it was before."""
+    with _lock:
+        value = load()[key]
+        _store.clean_backup(_path(), lambda data: {**data, key: value})
+
+
 def _sanitize_settings_css(data: dict[str, Any]) -> dict[str, Any]:
     ui = data.get("ui")
     if not isinstance(ui, dict):
