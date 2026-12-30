@@ -375,6 +375,12 @@ def get_security_checklist(
     policy: HostPolicy = request.app.state.host_policy
     lan_only = HostPolicy()
     forwarded = ("x-forwarded-for", "x-forwarded-proto", "x-forwarded-host")
+    # What the browser calls this page; the Referrer-Policy sends it to Horde itself.
+    browser_https = request.headers.get("referer", "").startswith("https://")
+    proxied = any(name in request.headers for name in forwarded) or (
+        browser_https and request.url.scheme == "http"
+    )
+    needed = ["X-Forwarded-For"] + (["X-Forwarded-Proto"] if browser_https else [])
     update_info = updates.check_for_updates(offline=get_ctx(request).e2e)
     update_available: bool | None = None
     if update_info.get("update_available"):
@@ -384,7 +390,17 @@ def get_security_checklist(
     facts = security_checklist.Facts(
         https=runtime.is_https(request),
         trust_proxy=runtime.config.trust_proxy,
-        proxied=any(name in request.headers for name in forwarded),
+        proxied=proxied,
+        browser_https=browser_https,
+        unlisted_proxy=request.client.host
+        if proxied
+        and request.client
+        and runtime.config.trust_proxy
+        and not runtime.trusts_forwarding(request)
+        else None,
+        missing_headers=tuple(
+            name for name in needed if proxied and name not in request.headers
+        ),
         public_hosts=tuple(h for h in policy.extra if not lan_only.allows(h)),
         any_host=policy.allow_any,
         require_two_factor=two_factor.normalize_requirement(

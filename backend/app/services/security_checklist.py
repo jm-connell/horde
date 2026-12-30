@@ -20,14 +20,29 @@ from .auth import two_factor
 Status = Literal["ok", "warn"]
 
 
+#: What a proxy has to say, and what Horde needs it for.
+PROXY_HEADERS = {
+    "X-Forwarded-For": "to tell visitors apart",
+    "X-Forwarded-Proto": "to know that a page came over HTTPS",
+}
+
+
 @dataclass(frozen=True)
 class Facts:
     #: This request arrived over HTTPS (directly, or via a trusted proxy header).
     https: bool = False
     #: ``HORDE_TRUST_PROXY``.
     trust_proxy: bool = False
-    #: The request carries ``X-Forwarded-*`` headers: something is proxying it.
+    #: Something is proxying the request: it carries ``X-Forwarded-*`` headers, or
+    #: the browser's address is HTTPS while Horde was spoken to over HTTP.
     proxied: bool = False
+    #: The browser's own address of the page is HTTPS (from ``Referer``).
+    browser_https: bool = False
+    #: The address that proxy connects from, when ``HORDE_TRUSTED_PROXIES`` leaves
+    #: it out.
+    unlisted_proxy: str | None = None
+    #: Headers that proxy should send and does not (keys of ``PROXY_HEADERS``).
+    missing_headers: tuple[str, ...] = ()
     #: Names in ``HORDE_ALLOWED_HOSTS`` that are not LAN names.
     public_hosts: tuple[str, ...] = ()
     #: ``HORDE_ALLOWED_HOSTS=*``.
@@ -72,6 +87,28 @@ def _names(usernames: tuple[str, ...]) -> str:
     return text
 
 
+def _proxy_warning(facts: Facts) -> str:
+    """What the proxy in front, or Horde's trust in it, lacks; empty when nothing."""
+    said = []
+    if facts.proxied and not facts.trust_proxy:
+        said.append(
+            "A proxy is forwarding requests but HORDE_TRUST_PROXY is off. Every "
+            "visitor looks like one address (one shared sign-in throttle) and the "
+            "session cookie is not marked Secure."
+        )
+    if facts.unlisted_proxy:
+        said.append(
+            "HORDE_TRUSTED_PROXIES does not list the address your proxy connects "
+            f"from ({facts.unlisted_proxy}), so Horde ignores what it says."
+        )
+    if facts.missing_headers:
+        missing = " and ".join(
+            f"{h} ({PROXY_HEADERS[h]})" for h in facts.missing_headers
+        )
+        said.append(f"Your proxy does not send {missing}. Add that to its settings.")
+    return " ".join(said)
+
+
 def evaluate(facts: Facts) -> Checklist:
     exposed = bool(facts.public_hosts) or facts.any_host
     names = _names(facts.admins_without_two_factor)
@@ -82,21 +119,23 @@ def evaluate(facts: Facts) -> Checklist:
             facts.https,
             "Opened over HTTPS",
             "This page came over an encrypted connection.",
-            "This page came over plain HTTP, so passwords and the session cookie "
+            "Your browser used HTTPS, but the proxy in front of Horde does not say so "
+            "or is not trusted, so the session cookie is not marked Secure. See "
+            "Proxy headers below."
+            if facts.browser_https
+            else "This page came over plain HTTP, so passwords and the session cookie "
             "cross the network unencrypted. Fine on a trusted LAN; put TLS in front "
             "before exposing Horde.",
             "ops/internet-exposure/#tls",
         ),
         _item(
             "proxy",
-            facts.trust_proxy or not facts.proxied,
+            not _proxy_warning(facts),
             "Proxy headers",
             "HORDE_TRUST_PROXY is set: the client address and HTTPS come from your proxy."
             if facts.trust_proxy
             else "No proxy in front of Horde was detected.",
-            "A proxy is forwarding requests but HORDE_TRUST_PROXY is off. Every "
-            "visitor looks like one address (one shared sign-in throttle) and the "
-            "session cookie is not marked Secure.",
+            _proxy_warning(facts),
             "ops/internet-exposure/#proxy",
         ),
         _item(

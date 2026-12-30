@@ -173,7 +173,7 @@ Turn on [update checks and, if you can, the **Update now** button](../getting-st
 
 ## The Security card {#checklist-card}
 
-**Settings → System → Security** (administrators) lists, computed by the server from what it can see: whether *this* page came over HTTPS, whether a proxy is forwarding without `HORDE_TRUST_PROXY`, whether `HORDE_ALLOWED_HOSTS` is `*`, whether two-step sign-in is required, which administrators lack it and (when it is required of everyone) which other accounts have not enrolled yet, `HORDE_AUTH_DISABLED`, `HORDE_ALLOW_PRIVATE_URLS` and whether an update is waiting. A tick means fine, a `!` means look at it. It is guidance, not a scanner: it cannot see your firewall, your certificate or your password strength.
+**Settings → System → Security** (administrators) lists, computed by the server from what it can see: whether *this* page came over HTTPS, whether a proxy is forwarding without `HORDE_TRUST_PROXY`, from an address that `HORDE_TRUSTED_PROXIES` leaves out, or without `X-Forwarded-For` or `X-Forwarded-Proto` (it names the missing one), whether `HORDE_ALLOWED_HOSTS` is `*`, whether two-step sign-in is required, which administrators lack it and (when it is required of everyone) which other accounts have not enrolled yet, `HORDE_AUTH_DISABLED`, `HORDE_ALLOW_PRIVATE_URLS` and whether an update is waiting. A tick means fine, a `!` means look at it. It is guidance, not a scanner: it cannot see your firewall, your certificate or your password strength, nor a proxy that sends no forwarded headers at all while the page is open over plain HTTP.
 
 ## Hearing about attacks {#alerts}
 
