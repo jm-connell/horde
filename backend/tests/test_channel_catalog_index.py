@@ -8,6 +8,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from sqlmodel import select
 
 from app.context import current
 from app.models import (
@@ -587,3 +588,62 @@ def test_a_new_channel_does_not_wait_for_anothers_older_videos(
     assert len(refusing["asked"]) == 45
     assert {c.status for c in waiting} == {ChannelCatalogStatus.ready}
     assert all(c.complete for c in waiting)
+
+
+@pytest.mark.parametrize("opened", ["queued", "indexing"])
+def test_a_new_subscription_opened_before_it_is_read_is_read_in_full(
+    session, channel, refusing, init_db, opened
+):
+    channel["uploads"] = _entries(30)
+    runtime.list_subscribed(URL, "Alpha")
+
+    def open_it(_url: str = "") -> bool:
+        runtime.maybe_enqueue_for_feed(URL)
+        return False
+
+    refusing["refuse"] = open_it if opened == "indexing" else lambda _url: False
+    if opened == "queued":
+        open_it()
+    while (job := runtime.next_job(session)) is not None:
+        idx.index_catalog(job)
+        session.expire_all()
+    assert len(set(refusing["asked"])) == len(refusing["asked"]) == 30
+    catalog = session.exec(select(ChannelCatalog)).one()
+    assert (catalog.status, catalog.phase) == (ChannelCatalogStatus.ready, None)
+
+
+def test_a_subscription_alone_reads_only_the_newest_details(
+    session, channel, refusing, init_db
+):
+    refusing["refuse"] = lambda _url: False
+    channel["uploads"] = _entries(30)
+
+    def work() -> int:
+        """Whatever is queued; how many videos YouTube was asked about."""
+        before = len(refusing["asked"])
+        while (job := runtime.next_job(session)) is not None:
+            idx.index_catalog(job)
+            session.expire_all()
+        return len(refusing["asked"]) - before
+
+    runtime.list_subscribed(URL, "Alpha")
+    assert work() == 10
+    catalog = session.exec(select(ChannelCatalog)).one()
+    assert (catalog.status, catalog.indexed_count) == (ChannelCatalogStatus.ready, 30)
+
+    # The daily refresh asks about new uploads, not about the older ones.
+    channel["uploads"] = [
+        {**e, "id": f"n{i:010d}", "url": f"https://www.youtube.com/watch?v=n{i:010d}"}
+        for i, e in enumerate(_entries(2))
+    ] + _entries(30)
+    catalog.updated_at = utcnow() - timedelta(days=2)
+    session.add(catalog)
+    session.commit()
+    runtime.refresh_stale_catalogs()
+    assert work() == 2
+
+    # Somebody opens the channel: now the rest, without listing it anew.
+    runtime.maybe_enqueue_for_feed(URL)
+    assert work() == 20
+    runtime.maybe_enqueue_for_feed(URL)
+    assert work() == 0

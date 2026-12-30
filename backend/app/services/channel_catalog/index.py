@@ -46,6 +46,7 @@ from .runtime import (
     _MAX_DESC_CHARS,
     _PAGE_SIZE,
     DETAILS,
+    NEWEST,
     _enabled,
     _max_videos,
     _normalize_channel_url,
@@ -63,7 +64,8 @@ from .skips import (
 
 logger = logging.getLogger(__name__)
 
-#: A channel's newest uploads whose details are read before others get their turn.
+#: A channel's newest uploads whose details are read before others get their turn,
+#: and the only ones for a channel nobody has opened (``NEWEST``).
 _DETAILS_FIRST = 10
 
 
@@ -448,7 +450,9 @@ def _run_description_pass(session: Session, catalog: ChannelCatalog) -> bool:
     if pause.seconds_paused() > 0:
         pause.wait_for_end(catalog_id)
         return False
-    catalog.phase = DETAILS
+    newest = catalog.phase == NEWEST
+    if not newest:
+        catalog.phase = DETAILS
     catalog.updated_at = utcnow()
     session.add(catalog)
     session.commit()
@@ -457,7 +461,9 @@ def _run_description_pass(session: Session, catalog: ChannelCatalog) -> bool:
     rows = session.exec(
         select(ChannelCatalogVideo)
         .where(ChannelCatalogVideo.catalog_id == catalog.id)
-        .where(ChannelCatalogVideo.position < _DESC_LIMIT)
+        .where(
+            ChannelCatalogVideo.position < (_DETAILS_FIRST if newest else _DESC_LIMIT)
+        )
         .order_by(col(ChannelCatalogVideo.position).asc())
     ).all()
     total = len(rows)
@@ -598,11 +604,13 @@ def index_catalog(catalog_id: int) -> None:
             return
         # Listed before, and another channel had its turn since.
         listed = catalog.phase == DETAILS and catalog.indexed_count > 0
+        newest = catalog.phase == NEWEST
         catalog.status = ChannelCatalogStatus.indexing
         catalog.started_at = utcnow()
         catalog.finished_at = None
         catalog.last_error = None
-        catalog.phase = DETAILS if listed else "flat"
+        if not newest:
+            catalog.phase = DETAILS if listed else "flat"
         catalog.max_videos = _max_videos()
         catalog.updated_at = utcnow()
         session.add(catalog)
@@ -778,7 +786,8 @@ def index_catalog(catalog_id: int) -> None:
             if catalog.complete and catalog.channel_total is None:
                 catalog.channel_total = catalog.indexed_count
             catalog.status = ChannelCatalogStatus.ready
-            catalog.phase = "embed"
+            if not newest:
+                catalog.phase = "embed"
             catalog.finished_at = utcnow()
             catalog.updated_at = utcnow()
             session.add(catalog)
@@ -794,8 +803,13 @@ def index_catalog(catalog_id: int) -> None:
 
         with Session(get_engine()) as session:
             catalog = session.get(ChannelCatalog, catalog_id)
-            if catalog is not None:
-                catalog.phase = None
+            if catalog is not None and newest and catalog.phase == DETAILS:
+                # Somebody opened the channel meanwhile: on with the older ones.
+                catalog.status = ChannelCatalogStatus.queued
+                session.add(catalog)
+                session.commit()
+            elif catalog is not None:
+                catalog.phase = NEWEST if newest else None
                 catalog.status = ChannelCatalogStatus.ready
                 catalog.updated_at = utcnow()
                 session.add(catalog)
@@ -813,7 +827,7 @@ def index_catalog(catalog_id: int) -> None:
             if catalog is not None:
                 catalog.status = ChannelCatalogStatus.error
                 catalog.last_error = message[:500]
-                catalog.phase = None
+                catalog.phase = NEWEST if newest else None
                 catalog.finished_at = utcnow()
                 catalog.updated_at = utcnow()
                 session.add(catalog)
