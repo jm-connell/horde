@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import { MenuFlyout } from "../MenuFlyout";
+import { MenuFlyout, MenuScroll } from "../MenuFlyout";
 import { qualityMenuLabel, type QualityChoice } from "../videoPlayerQuality";
 import { playerChromeBtn, playerMenuItem } from "./playerChrome";
-import { closeAfterPick } from "./usePlayerMenu";
+import { closeAfterPick, usePlayerMenuRoom } from "./usePlayerMenu";
 
 interface Props {
   open: boolean;
@@ -28,6 +28,7 @@ export default function QualityMenu({
   onPick,
 }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const room = usePlayerMenuRoom(open, triggerRef);
   return (
     <div className="relative">
       <button
@@ -46,13 +47,14 @@ export default function QualityMenu({
       <MenuFlyout
         open={open}
         className="absolute bottom-9 right-0 z-10 w-32"
+        style={room}
         menu={{
           label: "Stream quality",
           onClose,
           triggerRef,
         }}
       >
-        <div className="flex flex-col">
+        <MenuScroll className="flex max-h-(--player-menu-room) flex-col">
           <button
             type="button"
             role="menuitemradio"
@@ -83,7 +85,7 @@ export default function QualityMenu({
               {qualityMenuLabel(h)}
             </button>
           ))}
-        </div>
+        </MenuScroll>
       </MenuFlyout>
     </div>
   );

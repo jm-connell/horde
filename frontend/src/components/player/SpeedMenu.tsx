@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import { MenuFlyout } from "../MenuFlyout";
+import { MenuFlyout, MenuScroll } from "../MenuFlyout";
 import { SPEED_STEPS } from "./constants";
 import { playerChromeBtn, playerMenuItem } from "./playerChrome";
-import { closeAfterPick } from "./usePlayerMenu";
+import { closeAfterPick, usePlayerMenuRoom } from "./usePlayerMenu";
 
 interface Props {
   open: boolean;
@@ -22,6 +22,7 @@ export default function SpeedMenu({
   onRateChange,
 }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const room = usePlayerMenuRoom(open, triggerRef);
   return (
     <div className="relative">
       <button
@@ -38,6 +39,7 @@ export default function SpeedMenu({
       <MenuFlyout
         open={open}
         className="absolute bottom-9 right-0 z-10 w-40"
+        style={room}
         menu={{
           kind: "popup",
           label: "Playback speed",
@@ -45,7 +47,7 @@ export default function SpeedMenu({
           triggerRef,
         }}
       >
-        <div className="p-3">
+        <MenuScroll className="max-h-(--player-menu-room) p-3">
           <div className="mb-2 grid grid-cols-3 gap-1">
             {SPEED_STEPS.map((s) => (
               <button
@@ -72,7 +74,7 @@ export default function SpeedMenu({
             aria-label="Playback speed"
             className="accent-scrubber w-full"
           />
-        </div>
+        </MenuScroll>
       </MenuFlyout>
     </div>
   );

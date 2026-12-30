@@ -1,4 +1,10 @@
-import { useCallback, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { useMenuBackToClose } from "../../hooks/useMenuBackToClose";
 
 export type PlayerMenu = "speed" | "quality";
@@ -15,6 +21,38 @@ export function usePlayerMenu() {
   }, []);
   useMenuBackToClose(openMenu !== null, () => setOpenMenu(null));
   return { openMenu, menuOpen: openMenu !== null, toggleMenu, closeMenu };
+}
+
+/**
+ * How high a popup over its button may be: up to the top of the player, which
+ * cuts off what goes past it (a phone's picture is lower than a full list of
+ * qualities). Kept while it is open, so turning the phone fits it again.
+ */
+export function usePlayerMenuRoom(
+  open: boolean,
+  triggerRef: RefObject<HTMLElement | null>
+) {
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const trigger = triggerRef.current;
+    const player = trigger?.closest(".player-controlbar")?.parentElement;
+    if (!open || !trigger || !player) return;
+    const measure = () =>
+      setRoom(
+        trigger.getBoundingClientRect().bottom -
+          player.getBoundingClientRect().top
+      );
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(player);
+    return () => ro.disconnect();
+  }, [open, triggerRef]);
+  // Less the button and the gap over it (`bottom-9`), and a margin on top.
+  return room === null
+    ? undefined
+    : ({
+        "--player-menu-room": `calc(${room}px - 2.75rem)`,
+      } as CSSProperties);
 }
 
 /**

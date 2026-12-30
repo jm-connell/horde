@@ -31,6 +31,20 @@ function items(root: HTMLElement) {
   );
 }
 
+/** Focus `el`, scrolling a long menu's own box (MenuScroll) to it but never
+ *  the page. */
+function focusInMenu(root: HTMLElement, el: HTMLElement | undefined) {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  const box = el.closest<HTMLElement>(".horde-meta-scrollbar");
+  if (!box || !root.contains(box)) return;
+  const item = el.getBoundingClientRect();
+  const shown = box.getBoundingClientRect();
+  if (item.top < shown.top) box.scrollTop -= shown.top - item.top;
+  else if (item.bottom > shown.bottom)
+    box.scrollTop += item.bottom - shown.bottom;
+}
+
 /**
  * Keyboard behaviour for an open menu/popup (WAI-ARIA APG menu button):
  * focus moves in on open; Arrow/Home/End navigate menus; Escape closes and
@@ -63,7 +77,7 @@ export function useMenuKeyboard(
           Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).find(
             visible
           ));
-    first?.focus({ preventScroll: true });
+    focusInMenu(root, first);
 
     const closeAndRestore = (restoreFocus: boolean) => {
       const b = behaviorRef.current;
@@ -136,7 +150,7 @@ export function useMenuKeyboard(
       }
       event.preventDefault();
       event.stopPropagation();
-      next?.focus({ preventScroll: true });
+      focusInMenu(root, next);
     };
 
     document.addEventListener("keydown", onKeyDown, true);
