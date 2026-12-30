@@ -219,9 +219,11 @@ container with a 16px gutter on phones, wider on desktop; settings and forms cap
 at `max-w-2xl`, the library grid and watch page use the full width. The library
 is a responsive card grid with an optional channel sidebar (one column on phones, then as many columns as fit the grid's own width at 200px or more each, at most five, four beside the open sidebar, both moved by the Card size setting: `.video-grid`, so docking the chat drops a column and never squeezes the cards); the watch page puts
 the player first with metadata and a related-videos sidebar beside it on wide
-screens and below it on narrow ones. Its buttons are under the title at every
-width, never after the comments, which load more as they are scrolled or tabbed
-through; so is the play queue where it has no column of its own. The sidebar keeps its column from the
+screens and below it on narrow ones. Its buttons are under the title, and on a
+phone all of them are in the ••• menu that ends the details line (bare dots,
+44px to tap, level with the text and flush with its right edge), never on a line
+of their own. They never come after the comments, which load more as they are scrolled or tabbed
+through; nor does the play queue where it has no column of its own. The sidebar keeps its column from the
 start, while the list loads and also when it stays empty (then it says so in
 one muted line), and a library video's player has the picture's own shape
 before the file is read: the player never changes size once it is there. Sidebar rows are all one height, set by
@@ -677,7 +679,8 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   not shown. `DownloadBar` draws it on the Download and Offline pages.
 
 - **Download button and panel** (`components/download/`). One button on every
-  watch page, the same for a streamed and a library video; what each place can
+  watch page (on a phone an item of the ••• menu, whose dots then have the
+  progress ring beside them), the same for a streamed and a library video; what each place can
   do comes from `useStreamPlaces` / `useLibraryPlaces`. The panel (`DropSheet`)
   is a sheet from the bottom on a phone, over a dim that starts below the
   player, and a window that grows out of the button (one scale, 300ms, back into

@@ -3,6 +3,7 @@ import {
   ensureNavVisible,
   expect,
   morphDone,
+  openDownload,
   settled,
   test,
   videoCard,
@@ -451,9 +452,7 @@ test.describe("on a phone", () => {
     await morphDone(page);
     const url = page.url();
 
-    await page.locator("[data-horde='download-button']").click();
-    const sheet = page.getByRole("dialog", { name: "Download" });
-    await expect(sheet).toBeVisible();
+    const sheet = await openDownload(page);
     await page.goBack();
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(url);

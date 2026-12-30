@@ -1,5 +1,12 @@
 import { devices, type Page } from "@playwright/test";
-import { expect, streamQueueEvents, test, videoCard } from "./fixtures";
+import {
+  expect,
+  openDownload,
+  settled,
+  streamQueueEvents,
+  test,
+  videoCard,
+} from "./fixtures";
 
 const STREAM = "https://www.youtube.com/watch?v=dlpanel0001";
 const OTHER = "https://www.youtube.com/watch?v=dlpanel0002";
@@ -62,15 +69,6 @@ async function openStream(
 
 const button = (page: Page) => page.locator("[data-horde='download-button']");
 const panelOf = (page: Page) => page.getByRole("dialog", { name: "Download" });
-
-/** The page's buttons by name, in order. */
-const buttonNames = (page: Page) =>
-  page
-    .locator("[data-horde='watch-actions'] > * :is(button, a)")
-    .or(page.locator("[data-horde='watch-actions'] > a"))
-    .evaluateAll((els) =>
-      els.map((el) => el.getAttribute("aria-label") ?? el.textContent)
-    );
 
 test("a stream downloads to the library from the panel, and the button shows how far it is", async ({
   page,
@@ -324,20 +322,26 @@ test.describe("on a phone", () => {
     hasTouch: true,
   });
 
-  test("a stream has a library video's buttons, and its panel leaves the video clear", async ({
+  test("everything is in the ••• menu, and the panel leaves the video clear", async ({
     page,
   }) => {
+    const firstItems = async () => {
+      await page.getByTitle("More actions").click();
+      const items = page.getByRole("menuitem");
+      await expect(items.nth(2)).toBeVisible();
+      const names = (await items.allTextContents()).slice(0, 3);
+      await page.keyboard.press("Escape");
+      await settled(page);
+      return names;
+    };
     await page.goto("/");
     await videoCard(page, "Kiln fire").first().click();
-    await expect(button(page)).toBeVisible();
-    const library = await buttonNames(page);
+    const library = await firstItems();
+    expect(library).toEqual(["Back", "Add to playlist…", "Download…"]);
     await openStream(page);
-    const stream = await buttonNames(page);
-    expect(library).toEqual(["Back", "+ Playlist", "Download", "More actions"]);
-    expect(stream).toEqual(library);
+    expect(await firstItems()).toEqual(library);
 
-    await button(page).click();
-    const panel = panelOf(page);
+    const panel = await openDownload(page);
     await expect(panel.locator("[data-place='device']")).toContainText(
       "This deviceOffline · In-app"
     );
@@ -357,11 +361,47 @@ test.describe("on a phone", () => {
 
     // On its side the phone is low: all of the panel can still be reached.
     await page.setViewportSize({ width: 667, height: 340 });
-    await button(page).click();
+    await openDownload(page);
     const start = panel.getByRole("button", { name: /^Download/ });
     await start.scrollIntoViewIfNeeded();
     await expect(start).toBeInViewport();
     expect((await panel.boundingBox())!.y).toBeGreaterThan(0);
+  });
+
+  test("the ••• ends the details line at every width and size", async ({
+    page,
+  }) => {
+    for (const size of ["medium", "xl"]) {
+      await page.addInitScript(
+        (size) =>
+          localStorage.setItem(
+            "horde.settings",
+            JSON.stringify({ fontSize: size, textSize: size })
+          ),
+        size
+      );
+      await openStream(
+        page,
+        "The Northwind Company of Homelab Builders and Friends"
+      );
+      for (const width of [320, 390, 768]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(async () => {
+          const dots = (await page
+            .getByTitle("More actions")
+            .locator("svg")
+            .boundingBox())!;
+          const views = (await page.getByText("1.2K views").boundingBox())!;
+          const title = (await page.locator("h1").boundingBox())!;
+          const middle = (box: typeof dots) => box.y + box.height / 2;
+          expect(Math.abs(middle(dots) - middle(views))).toBeLessThan(2);
+          expect(
+            Math.abs(dots.x + dots.width - (title.x + title.width))
+          ).toBeLessThan(2);
+        }).toPass({ timeout: 5000 });
+      }
+      await page.unrouteAll();
+    }
   });
 });
 

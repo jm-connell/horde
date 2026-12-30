@@ -49,9 +49,11 @@ All notable changes to Horde are documented here. The format follows
 - **"Copy link" copies the address of the video in your Horde.** Library videos
   have it now too, and whoever opens the link lands on that video after signing
   in. For a stream, the original address is under **Copy YouTube link**.
-- **The buttons under a video are right under its title on a phone and in a narrow
-  window too.** They came after the description and all the comments. **Up next**
-  comes before the comments there as well.
+- **On a phone, everything you can do with a video is in one ••• menu,** at the end
+  of the line with its channel and date. The buttons came after the description and
+  all the comments. While something downloads, its progress ring sits beside the
+  dots. In a narrow window the buttons are right under the title, and **Up next**
+  comes before the comments in both.
 - **A search result shows one match, on its card.** The lines a video was found by
   hung below it and pulled the cards beside it apart. The best one now takes two
   lines of the card, and rows are even; **Sections** still lists them all.

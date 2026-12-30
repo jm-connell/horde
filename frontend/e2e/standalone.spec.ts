@@ -3,6 +3,7 @@ import {
   CSRF_HEADERS,
   expect,
   morphDone,
+  openDownload,
   queuedJobId,
   streamQueueEvents,
   test,
@@ -198,8 +199,7 @@ test("a swipe closes the dialog or sheet on top before it goes back", async ({
   const sheet = page.getByRole("dialog", { name: "Download" });
   // On the sheet, and on the dimmed page above it.
   for (const y of [760, 300]) {
-    await page.locator("[data-horde='download-button']").click();
-    await expect(sheet).toBeVisible();
+    await openDownload(page);
     await drag(cdp, [[4, y], ...rightwards(4, 200, y)]);
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/\/watch\//);

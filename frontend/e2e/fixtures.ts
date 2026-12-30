@@ -166,10 +166,28 @@ export async function queuedJobId(page: Page): Promise<number> {
   return job!.id;
 }
 
-/** Save the video of the watch page to this device, from the Download panel. */
-export async function saveToDevice(page: Page) {
+/** The small layout (`useIsMobile`): the actions of a video are in its ••• menu. */
+export function onPhone(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () =>
+      matchMedia(
+        "(max-width: 768px), (orientation: landscape) and (max-height: 500px)"
+      ).matches
+  );
+}
+
+/** Open the Download panel of the watch page, wherever its button is. */
+export async function openDownload(page: Page) {
+  if (await onPhone(page)) await page.getByTitle("More actions").click();
   await page.locator("[data-horde='download-button']").click();
   const panel = page.getByRole("dialog", { name: "Download" });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Save the video of the watch page to this device, from the Download panel. */
+export async function saveToDevice(page: Page) {
+  const panel = await openDownload(page);
   await panel.locator("[data-place='device']").click();
   await panel.getByRole("button", { name: /^Download/ }).click();
 }

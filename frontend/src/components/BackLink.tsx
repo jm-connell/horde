@@ -11,12 +11,15 @@ export default function BackLink({
   to,
   label,
   className,
+  inMenu = false,
   children,
 }: {
   to: string;
   /** Names the link when it leads to `to`; "Back" when it goes back. */
   label: string;
   className: string;
+  /** An item of an open menu, whose own history entry Back takes along. */
+  inMenu?: boolean;
   children: ReactNode;
 }) {
   const navigate = useNavigate();
@@ -30,12 +33,13 @@ export default function BackLink({
           return;
         if (!stack?.canGoBack) return;
         e.preventDefault();
-        navigate(-1);
+        navigate(inMenu && stack.open ? -2 : -1);
       }}
       // Back asks by itself about what is typed (`useAskToDiscard`).
       data-back={stack?.canGoBack || undefined}
       aria-label={name}
       title={name}
+      role={inMenu ? "menuitem" : undefined}
       className={className}
     >
       {children}

@@ -247,10 +247,10 @@ test.describe("offline downloads (mobile)", () => {
       await expect(
         page.getByRole("heading", { name: TITLE, level: 1 })
       ).toBeVisible();
-      const btn = page.locator("[data-horde='download-button']");
-      await expect(btn).toHaveAttribute("data-status", "none");
+      const actions = page.locator("[data-horde='watch-actions']");
+      await expect(actions).toHaveAttribute("data-download", "none");
       await saveToDevice(page);
-      await expect(btn).toHaveAttribute("data-status", "saved", {
+      await expect(actions).toHaveAttribute("data-download", "saved", {
         timeout: 45_000,
       });
     });

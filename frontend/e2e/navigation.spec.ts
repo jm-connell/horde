@@ -5,6 +5,7 @@ import {
   feedCard,
   hasChannelRail,
   hasDesktopPlayerChrome,
+  onPhone,
   openChannel,
   openNav,
   openSearchBox,
@@ -340,7 +341,15 @@ test("Back finds the place after a stream said where its channel lives", async (
 test("the arrow under a video leads back to where it was opened", async ({
   page,
 }) => {
-  const arrow = page.locator("[data-horde='watch-actions'] a").first();
+  await page.goto("/");
+  const phone = await onPhone(page);
+  const arrow = phone
+    ? page.getByRole("menuitem", { name: /^Back/ })
+    : page.locator("[data-horde='watch-actions'] a").first();
+  /** On a phone the arrow is an item of the ••• menu. */
+  const showArrow = async () => {
+    if (phone) await page.getByTitle("More actions").click();
+  };
   await stubLongChannel(page);
   await page.route(/\/api\/preview\/meta\?/, (route) =>
     route.fulfill({
@@ -363,6 +372,7 @@ test("the arrow under a video leads back to where it was opened", async ({
   const top = () =>
     card.evaluate((el) => Math.round(el.getBoundingClientRect().top));
   const left = await openFrom(card);
+  await showArrow();
   await expect(arrow).toHaveAccessibleName("Back");
   await arrow.click();
   await expect(card).toBeInViewport();
@@ -377,6 +387,7 @@ test("the arrow under a video leads back to where it was opened", async ({
     .getByRole("link", { name: /Aurora Drift/ })
     .first()
     .click();
+  await showArrow();
   await expect(arrow).toHaveAccessibleName("Back");
   await arrow.click();
   await expect(page).toHaveURL(/\/history$/);
@@ -390,10 +401,12 @@ test("the arrow under a video leads back to where it was opened", async ({
   const video = page.url();
   await page.goto("/playlists");
   await page.goto(video);
+  await showArrow();
   await expect(arrow).toHaveAccessibleName("Back to library");
   await arrow.click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto(stream);
+  await showArrow();
   await arrow.click();
   await expect(page).toHaveURL(/\/\?channel=Kiln$/);
 });

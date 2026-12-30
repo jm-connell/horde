@@ -4,6 +4,7 @@ import {
   CSRF_HEADERS,
   expect,
   morphDone,
+  onPhone,
   openNav,
   test,
   videoCard,
@@ -702,7 +703,10 @@ for (const [name, size] of [
     }).toPass({ timeout: 15_000 });
 
     // The keyboard gets there first too.
-    await buttons.getByRole("link").focus();
+    const phone = await onPhone(page);
+    await (
+      phone ? buttons.getByTitle("More actions") : buttons.getByRole("link")
+    ).focus();
     const reached: string[] = [];
     for (let i = 0; i < 6; i += 1) {
       await page.keyboard.press("Tab");
@@ -716,7 +720,9 @@ for (const [name, size] of [
       );
     }
     expect(reached.join(" | ")).toMatch(
-      /Playlist \| Download \| More actions \| Clear \| Drag to reorder.* \| Paper Kites/
+      phone
+        ? /^Clear \| Drag to reorder.* \| Paper Kites/
+        : /Playlist \| Download \| More actions \| Clear \| Drag to reorder.* \| Paper Kites/
     );
   });
 }

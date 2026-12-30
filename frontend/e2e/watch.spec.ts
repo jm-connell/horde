@@ -5,6 +5,7 @@ import {
   expect,
   hasDesktopPlayerChrome,
   morphDone,
+  onPhone,
   openNav,
   signInWithForm,
   test,
@@ -267,7 +268,10 @@ test("a press while a card grows into the player ends the growing", async ({
 test("watch page can add the video to a playlist", async ({ page }) => {
   await page.goto("/");
   await videoCard(page, "Kiln fire").click();
-  await page.getByRole("button", { name: "+ Playlist" }).click();
+  if (await onPhone(page)) {
+    await page.getByTitle("More actions").click();
+    await page.getByRole("menuitem", { name: "Add to playlist" }).click();
+  } else await page.getByRole("button", { name: "+ Playlist" }).click();
   await page.getByRole("button", { name: "Evening set" }).click();
   await expect(page.getByText("Added to Evening set")).toBeVisible();
 
@@ -288,9 +292,7 @@ test("more actions opens edit details", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(
     0
   );
-  await expect(
-    page.getByRole("link", { name: "Back", exact: true })
-  ).toBeVisible();
+  await expect(page.getByTitle("More actions")).toBeVisible();
 });
 
 test("copy link gives an address that opens the video after signing in", async ({

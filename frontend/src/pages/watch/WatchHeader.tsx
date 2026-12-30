@@ -12,6 +12,7 @@ import {
 import { extractYouTubeId } from "../../hooks/useSponsorBlock";
 import { useLiveViewers } from "../../queries/follows";
 import RollingNumber from "../../components/RollingNumber";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { isYoutubeChannelUrl } from "../../utils/followUrl";
 import { saveChannelUrl } from "../libraryStorage";
 import type { WatchSource } from "./useWatchVideo";
@@ -20,7 +21,8 @@ import { ExternalIcon } from "../../components/icons";
 /**
  * The title, on a row of its own, and under it the channel, size/date/resolution
  * line, which the page's buttons share where there is room for them, else they
- * have the row under it (a phone). A stream shows no length or resolution here:
+ * have the row under it. On a phone that is one ••• at the line's end, always on
+ * it. A stream shows no length or resolution here:
  * the player and the download panel already show both.
  */
 export default function WatchHeader({
@@ -32,6 +34,7 @@ export default function WatchHeader({
   channelParam: string;
   buttons: ReactNode;
 }) {
+  const phone = useIsMobile();
   const isLibrary = source.kind === "library";
   const isLive = !isLibrary && Boolean(source.meta.is_live);
   // While a YouTube broadcast is live, how many watch it now stands in for
@@ -81,7 +84,9 @@ export default function WatchHeader({
   const channelLink = channelName ? (
     <Link
       to={channelHref}
-      className="font-medium text-accent hover:underline max-sm:min-w-0 max-sm:truncate"
+      className={`font-medium text-accent hover:underline ${
+        phone ? "min-w-[5em] truncate" : ""
+      }`}
     >
       {channelName}
     </Link>
@@ -94,9 +99,19 @@ export default function WatchHeader({
   return (
     <div className="mt-5">
       <h1 className="text-xl font-bold text-gray-100">{title}</h1>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div
+        className={`mt-2 flex items-center justify-between ${
+          phone ? "gap-x-3" : "flex-wrap gap-x-6 gap-y-3"
+        }`}
+      >
         {/* Phones keep the details on one line (the channel name truncates). */}
-        <div className="flex min-w-0 items-center gap-x-3 gap-y-1.5 text-sm text-gray-400 max-sm:gap-x-2 max-sm:overflow-hidden max-sm:text-xs max-sm:whitespace-nowrap sm:flex-wrap">
+        <div
+          className={`flex min-w-0 items-center text-gray-400 max-sm:text-xs sm:text-sm ${
+            phone
+              ? "gap-x-2 overflow-hidden whitespace-nowrap sm:gap-x-3"
+              : "flex-wrap gap-x-3 gap-y-1.5"
+          }`}
+        >
           {channelLink}
           {posted}
           {isLibrary && <span>{formatSize(source.video.file_size)}</span>}
@@ -117,7 +132,9 @@ export default function WatchHeader({
           {!isLibrary &&
             liveViewers == null &&
             source.meta.view_count != null && (
-              <span>{formatViewCount(source.meta.view_count)}</span>
+              <span className={phone ? "min-w-0 truncate" : ""}>
+                {formatViewCount(source.meta.view_count)}
+              </span>
             )}
           {resolution && (
             <span className="text-xs text-muted">{resolution}</span>
@@ -141,7 +158,8 @@ export default function WatchHeader({
                 {Math.round(source.video.frame_rate)}fps
               </span>
             )}
-          {originalHref && (
+          {/* On a phone it is in the ••• menu, right beside this line. */}
+          {originalHref && !phone && (
             <a
               href={originalHref}
               target="_blank"
@@ -155,7 +173,7 @@ export default function WatchHeader({
             </a>
           )}
         </div>
-        <div className="sm:ml-auto">{buttons}</div>
+        <div className={phone ? "shrink-0" : "ml-auto"}>{buttons}</div>
       </div>
     </div>
   );

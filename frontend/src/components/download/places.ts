@@ -42,6 +42,13 @@ export interface DownloadPlace {
   other?: PlaceAction;
 }
 
+/** How far everything running has come together, 0 to 1; null: nothing runs. */
+export function overallProgress(places: DownloadPlace[]): number | null {
+  const running = places.filter((p) => p.progress !== null);
+  if (running.length === 0) return null;
+  return running.reduce((sum, p) => sum + p.progress!, 0) / running.length;
+}
+
 const KEY = "horde.downloadPlace";
 
 /** Where this device last downloaded to, which the panel opens on. */
