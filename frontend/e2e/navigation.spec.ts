@@ -948,6 +948,35 @@ async function backdropRootAncestors(el: import("@playwright/test").Locator) {
   });
 }
 
+test("the search box keeps its room on a phone with large text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const brand = page.getByRole("link", { name: "HORDE" });
+  const box = page.getByRole("searchbox", { name: "Search library" });
+  const width = async () => (await box.boundingBox())!.width;
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect.poll(width).toBeGreaterThan(150);
+  await expect(brand).toBeVisible();
+
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "horde.settings",
+      JSON.stringify({ fontSize: "xl", textSize: "xl" })
+    )
+  );
+  await page.goto("/");
+  await expect(brand).toBeVisible();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  // The name makes room for the words being typed, and comes back after.
+  await expect.poll(width).toBeGreaterThan(190);
+  await expect(brand).toBeHidden();
+  await page.getByRole("button", { name: "Close search" }).click();
+  await expect(brand).toBeVisible();
+});
+
 test("menus from the top bar blur the page behind them, not just the bar", async ({
   page,
 }) => {

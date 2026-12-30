@@ -515,7 +515,7 @@ export default function TopNav() {
         <LiquidGlass legible edges={["bottom"]} />
         <div
           ref={headerRowRef}
-          className={`relative z-50 mx-auto flex items-center gap-2 py-1.5 transition-[max-width] duration-300 ease-out md:py-3 ${
+          className={`@container relative z-50 mx-auto flex items-center gap-2 py-1.5 transition-[max-width] duration-300 ease-out md:py-3 ${
             isTheaterWide ? "max-w-none" : "max-w-[1920px] px-3 md:px-6"
           }`}
           style={
@@ -534,7 +534,11 @@ export default function TopNav() {
             ref={brandRef}
             to="/"
             onClick={onHomeClick}
-            className="ui-interactive mr-2 flex shrink-0 items-center gap-2 rounded-lg px-1.5 py-0.5 sm:mr-4 sm:px-2 sm:py-1"
+            // On a small phone, or one with a large interface, the open search
+            // box needs its room.
+            className={`ui-interactive mr-2 flex shrink-0 items-center gap-2 rounded-lg px-1.5 py-0.5 sm:mr-4 sm:px-2 sm:py-1 ${
+              useHamburger && searchOpen ? "@max-[20.5rem]:hidden" : ""
+            }`}
           >
             <span className="text-xl font-bold tracking-tight text-accent">
               HORDE
