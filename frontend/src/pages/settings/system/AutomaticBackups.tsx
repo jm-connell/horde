@@ -188,7 +188,6 @@ export default function AutomaticBackups() {
     <div className="space-y-4">
       <SettingRow
         title="Back up automatically"
-        description="Writes a backup to the folder below on a schedule and keeps the newest ones."
         control={
           <Toggle
             checked={form.enabled}
@@ -200,10 +199,6 @@ export default function AutomaticBackups() {
         <label htmlFor={`${id}-dir`} className="block text-sm text-gray-200">
           Folder
         </label>
-        <p className="text-xs text-muted">
-          A folder the server can write to: another disk, or a network share it
-          already sees.
-        </p>
         <input
           id={`${id}-dir`}
           type="text"
@@ -223,8 +218,8 @@ export default function AutomaticBackups() {
           </p>
         ) : settings.dir_inside_data && !dirty ? (
           <p className="mt-1 text-xs text-warning">
-            This folder is on the same disk as Horde's data. Pick another disk
-            or a network share so a disk failure doesn't take both.
+            On the same disk as Horde's data. Pick another disk or a network
+            share, so a disk failure doesn't take both.
           </p>
         ) : null}
       </div>
@@ -274,11 +269,12 @@ export default function AutomaticBackups() {
           onChange={(media) => edit({ media })}
           className="mt-1 w-full max-w-sm"
         />
-        <p className="mt-1 text-xs text-muted">
-          {form.media === "none"
-            ? `Leaves out videos that can't be downloaded again, such as files you imported. Choose “${formatModeLabel("unrecoverable")}” to include them.`
-            : "Video files go to a media folder beside the backups. Each run copies only new or changed files."}
-        </p>
+        {form.media === "none" ? (
+          <p className="mt-1 text-xs text-muted">
+            Leaves out videos that can't be downloaded again, such as imported
+            files.
+          </p>
+        ) : null}
       </div>
       <div className="space-y-2">
         <label className="flex items-center gap-3 text-sm text-gray-200">

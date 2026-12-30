@@ -44,8 +44,7 @@ function NewToken({ token, onDone }: { token: string; onDone: () => void }) {
       className="mb-3 rounded-lg border border-ink-700 bg-ink-950/60 px-3 py-3"
     >
       <p className="mb-2 text-sm text-gray-300">
-        Copy the token now. Horde keeps only a hash of it, so it is shown only
-        this once.
+        Copy the token now. It is shown only this once.
       </p>
       <p
         aria-label="Monitoring token"
@@ -169,7 +168,7 @@ export default function MonitoringSection({ wiki }: { wiki: boolean }) {
     <Section
       anchor="monitoring"
       title="Monitoring"
-      description="A read-only token for dashboards such as Homepage, and for Prometheus. It reads library and queue numbers, the health status and the metrics, and nothing else: no titles, media or settings."
+      description="A read-only token for dashboards. No titles, media or settings."
       hidden={
         !match(
           "monitoring",
@@ -208,7 +207,7 @@ export default function MonitoringSection({ wiki }: { wiki: boolean }) {
                 </span>
               </>
             ) : (
-              "No token. Dashboards cannot read Horde without signing in."
+              "No token"
             )}
           </p>
           <div className="flex flex-wrap gap-2">

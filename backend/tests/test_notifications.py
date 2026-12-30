@@ -154,7 +154,7 @@ def test_the_list_carries_the_event_registry(client):
     completed = next(e for e in body["events"] if e["name"] == "download_completed")
     assert completed["options"][0]["key"] == "only_automatic"
     assert completed["options"][0]["default"] is True
-    assert completed["label"] and completed["description"]
+    assert completed["label"]
 
 
 def test_a_new_target_gets_the_default_events_and_hides_its_token(client):

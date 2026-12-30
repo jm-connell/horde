@@ -118,7 +118,7 @@ def evaluate(facts: Facts) -> Checklist:
             "https",
             facts.https,
             "Opened over HTTPS",
-            "This page came over an encrypted connection.",
+            "",
             "Your browser used HTTPS, but the proxy in front of Horde does not say so "
             "or is not trusted, so the session cookie is not marked Secure. See "
             "Proxy headers below."
@@ -132,9 +132,9 @@ def evaluate(facts: Facts) -> Checklist:
             "proxy",
             not _proxy_warning(facts),
             "Proxy headers",
-            "HORDE_TRUST_PROXY is set: the client address and HTTPS come from your proxy."
+            "The client address and HTTPS come from your proxy."
             if facts.trust_proxy
-            else "No proxy in front of Horde was detected.",
+            else "No proxy detected.",
             _proxy_warning(facts),
             "ops/internet-exposure/#proxy",
         ),
@@ -145,7 +145,7 @@ def evaluate(facts: Facts) -> Checklist:
             "Only the names in HORDE_ALLOWED_HOSTS (and local names) are accepted: "
             + ", ".join(facts.public_hosts)
             if facts.public_hosts
-            else "Only local names are accepted, which is right for a LAN install.",
+            else "Only local names are accepted.",
             "HORDE_ALLOWED_HOSTS is *, which accepts any Host header and switches "
             "off the protection against DNS rebinding. List your public name instead.",
             "ops/internet-exposure/#hosts",
@@ -154,7 +154,7 @@ def evaluate(facts: Facts) -> Checklist:
             "two_factor_required",
             required,
             "Two-factor authentication required",
-            "Everyone must use two-factor authentication.",
+            "",
             "Two-factor authentication is optional"
             + (" for members" if facts.require_two_factor == "admins" else "")
             + ". For an internet-facing server require it of everyone in "
@@ -165,7 +165,7 @@ def evaluate(facts: Facts) -> Checklist:
             "admins_two_factor",
             not facts.admins_without_two_factor,
             "Administrators use two-factor authentication",
-            "Every administrator has it on.",
+            "",
             f"Without two-factor authentication: {names}.",
             "ops/internet-exposure/#two-step",
         ),
@@ -175,7 +175,7 @@ def evaluate(facts: Facts) -> Checklist:
                     "members_two_factor",
                     not facts.members_without_two_factor,
                     "Every account has enrolled",
-                    "Every account has two-factor authentication on.",
+                    "",
                     "Not enrolled yet: "
                     f"{_names(facts.members_without_two_factor)}. Until an account "
                     "enrolls, anyone who learns its password can set up their own "
@@ -191,7 +191,7 @@ def evaluate(facts: Facts) -> Checklist:
             "auth_enabled",
             not facts.auth_disabled,
             "Sign-in is on",
-            "Horde asks everyone to sign in.",
+            "",
             "HORDE_AUTH_DISABLED is set: anyone who can reach the port acts as an "
             "administrator unless your proxy authenticates them. Never on the internet "
             "without one.",
@@ -201,7 +201,7 @@ def evaluate(facts: Facts) -> Checklist:
             "private_urls",
             not facts.allow_private_urls,
             "Downloads cannot reach private addresses",
-            "Links that point at your LAN are refused.",
+            "",
             "HORDE_ALLOW_PRIVATE_URLS is set: a signed-in user can make the server "
             "fetch addresses on your network.",
             "ops/internet-exposure/#private-urls",
@@ -210,7 +210,7 @@ def evaluate(facts: Facts) -> Checklist:
             "updates",
             facts.update_available is False,
             "Updates",
-            "This is the newest release.",
+            "",
             "A newer release is available. Keep an internet-facing server updated."
             if facts.update_available
             else "Horde could not check for updates just now.",

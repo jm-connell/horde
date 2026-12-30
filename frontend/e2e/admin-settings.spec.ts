@@ -542,7 +542,7 @@ test("the administrator makes a monitoring token that only reads stats", async (
       .getByRole("dialog")
       .getByRole("button", { name: "Revoke" })
       .click();
-    await expect(section.getByText(/^No token\./)).toBeVisible();
+    await expect(section.getByText("No token")).toBeVisible();
     expect(
       (await dashboard.get("/api/stats/summary", { headers: auth })).status()
     ).toBe(401);

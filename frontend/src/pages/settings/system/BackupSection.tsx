@@ -30,14 +30,8 @@ export default function BackupSection() {
         )
       }
     >
-      <p className="mb-4 max-w-2xl text-xs text-muted">
-        A backup holds the accounts, settings, playlists, subscriptions, watch
-        history, notes and tags. Restore it on a new Horde and the library comes
-        back, ready to download its videos again.
-      </p>
       <div className="space-y-6">
         <div>
-          <h3 className={SUBHEAD}>Create a backup</h3>
           <button
             type="button"
             className={PANEL_BTN}

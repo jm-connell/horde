@@ -72,7 +72,6 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
     <Section
       anchor="security"
       title="Security"
-      description="Sign-in safety for a server other people can reach. Keeping Horde on your own network is simplest; to put it on the internet, follow the exposure guide."
       hidden={
         !match(
           "security",
@@ -100,8 +99,7 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
           Require two-factor authentication
         </p>
         <p className="mb-2 text-xs text-muted">
-          Accounts that must use it are taken to the setup screen at their next
-          request and can do nothing else until it is done.
+          Accounts without it must set it up before anything else.
           {mustEnrollSelf ? " That includes you." : ""}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -125,8 +123,8 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
           <>
             <p className="mb-2 text-xs text-muted">
               {checklist.data.exposed
-                ? "A public host name is allowed, so Horde is meant to be reached from outside."
-                : "Horde only accepts local host names. These matter if you put it on the internet."}
+                ? "A public host name is allowed, so this matters now."
+                : "Before you put Horde on the internet"}
             </p>
             <ul className="divide-y divide-ink-700 rounded-lg border border-ink-700">
               {checklist.data.items.map((item) => (
@@ -142,9 +140,10 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
                     <span className="block font-medium text-gray-200">
                       {item.title}
                     </span>
-                    <span className="block text-xs text-muted">
-                      {item.detail}{" "}
-                      {wiki && (
+                    <span className="block text-xs text-muted empty:hidden">
+                      {item.detail}
+                      {item.status !== "ok" && wiki && " "}
+                      {item.status !== "ok" && wiki && (
                         <a
                           href={withBase(`/wiki/${item.docs}`)}
                           target="_blank"

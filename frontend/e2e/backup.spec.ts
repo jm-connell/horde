@@ -51,11 +51,11 @@ test("automatic backups say which videos they leave out", async ({ page }) => {
 
 test("the all-videos option warns about size", async ({ page }) => {
   const dialog = await openCreateBackup(page);
-  await expect(dialog.getByText(/copies every video file/)).toHaveCount(0);
+  await expect(dialog.getByText(/Most backups don't need this/)).toHaveCount(0);
 
   await dialog.getByRole("radio", { name: /^All videos/ }).check();
 
-  await expect(dialog.getByText(/copies every video file/)).toBeVisible();
+  await expect(dialog.getByText(/Most backups don't need this/)).toBeVisible();
 });
 
 test("the passphrase must be typed twice", async ({ page }) => {

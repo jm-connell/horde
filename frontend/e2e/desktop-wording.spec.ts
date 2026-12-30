@@ -65,7 +65,7 @@ test("the cron setup says its commands are examples to adapt", async ({
   await page.goto("/settings?tab=system");
   await page.getByText("How to set it up").click();
   await expect(
-    page.getByText("These are examples, not commands to paste as they are")
+    page.getByText("Put the folder you cloned Horde into in place of")
   ).toBeVisible();
   // An obvious placeholder, never a real-looking server path.
   await expect(

@@ -65,9 +65,7 @@ export default function ResetHordePanel({
   return (
     <>
       <p className="mb-3 text-xs text-muted">
-        Restore factory settings and run the setup wizard again. Media volumes
-        and Docker environment variables are not changed unless you erase the
-        library.
+        Your videos stay unless you choose to erase them.
       </p>
       <button type="button" onClick={() => setOpen(true)} className={PANEL_BTN}>
         Reset Horde…
@@ -96,8 +94,8 @@ export default function ResetHordePanel({
                     Reset Horde?
                   </h2>
                   <p className="mt-2 text-sm text-gray-300">
-                    Appearance, download, playback, and AI settings return to
-                    defaults. You will go through the setup wizard again.
+                    Appearance, download, playback and AI settings return to
+                    defaults, and the setup wizard runs again.
                   </p>
                   <label className="mt-4 flex items-start gap-3 text-sm text-gray-200">
                     <input
@@ -118,14 +116,13 @@ export default function ResetHordePanel({
                         {storage?.total_bytes
                           ? ` (${formatSize(storage.total_bytes)})`
                           : ""}{" "}
-                        plus playlists and channel video lists. Files on the
-                        downloads volume are removed.
+                        plus playlists and channel video lists.
                       </span>
                     </span>
                   </label>
                   <Collapse open={!eraseMedia}>
                     <p className="pt-3 text-xs text-muted">
-                      Library files, playlists, and watch progress stay on disk.
+                      Videos, playlists and watch progress stay.
                     </p>
                   </Collapse>
                   <div className="pt-4">

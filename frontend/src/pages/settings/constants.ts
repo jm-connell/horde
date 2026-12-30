@@ -41,7 +41,7 @@ export const INPUT_KEY =
 export const CATALOG_INDEX_TIP =
   "Lists a YouTube channel’s uploads in the background, so searching the channel finds all of them. Not the same as what Ask indexes.";
 export const STORAGE_LIMIT_TIP =
-  "Downloads wait, and start again by themselves, while the library is at this size. A download that has already started is allowed to finish, so the library can pass the limit by about one video per download slot. Imports are not held. Downloads also wait when the disk is nearly full (less than HORDE_MIN_FREE_GB free, 2 GB by default).";
+  "Downloads wait while the library is at this size. One that has started finishes, and imports are not held.";
 export const CATALOG_MAX_TIP =
   "Newest first, for channel search and automatic downloads. It does not limit what you can download.";
 export const DIRECT_YOUTUBE_SEARCH_TIP =

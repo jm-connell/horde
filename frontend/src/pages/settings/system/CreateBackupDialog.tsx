@@ -7,7 +7,6 @@ import type { BackupMode } from "../../../types";
 import { useSettingsPage } from "../context";
 import {
   describeEstimate,
-  formatBackupSize,
   formatModeLabel,
   noVideosHint,
   passphraseReady,
@@ -20,7 +19,7 @@ const MODES: { mode: BackupMode; hint?: string }[] = [
     mode: "unrecoverable",
     hint: "Imported files with no link to download them from again.",
   },
-  { mode: "all", hint: "Every video file in the library." },
+  { mode: "all", hint: "" },
 ];
 
 /** Choose what goes in a backup, then download it. */
@@ -54,11 +53,10 @@ export default function CreateBackupDialog({
     }
   };
 
-  const all = estimate.data?.all;
   return (
     <ConfirmDialog
       title="Create a backup"
-      body="One file with the accounts, settings, playlists, subscriptions, watch history, notes and tags. Restore it on another Horde to carry on there."
+      body="Accounts, settings, playlists, subscriptions, watch history, notes and tags."
       confirmLabel="Download"
       busy={busy}
       busyLabel="Preparing…"
@@ -104,10 +102,9 @@ export default function CreateBackupDialog({
           );
         })}
       </fieldset>
-      {mode === "all" && all ? (
+      {mode === "all" ? (
         <p className="mt-2 text-xs text-warning">
-          This copies every video file into the backup: about{" "}
-          {formatBackupSize(all.bytes)}. Most backups don't need this.
+          Most backups don't need this.
         </p>
       ) : null}
       <label className="mt-4 flex items-center gap-3 text-sm text-gray-200">
@@ -131,8 +128,7 @@ export default function CreateBackupDialog({
         </div>
       ) : (
         <p className="mt-2 text-xs text-muted">
-          Without a passphrase, treat the file like a password: it holds
-          everyone's sign-in details.
+          Treat the file like a password: it holds everyone's sign-in details.
         </p>
       )}
     </ConfirmDialog>
