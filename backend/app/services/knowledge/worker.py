@@ -131,7 +131,8 @@ def list_due_channel() -> bool:
         logger.warning("Ask: listing %s failed", url, exc_info=True)
         with Session(get_engine()) as session:
             channel = session.get(KbChannel, channel_id)
-            if channel is not None:
+            # Paused or given another choice meanwhile: that stands.
+            if channel is not None and channel.status == KbChannelStatus.listing:
                 channel.status = KbChannelStatus.error
                 channel.last_error = (message or str(exc))[:500]
                 channel.updated_at = utcnow()

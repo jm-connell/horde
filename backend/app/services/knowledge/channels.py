@@ -23,7 +23,12 @@ from ...models import (
     utcnow,
 )
 from .. import app_settings
-from ..follows import channel_keys, normalize_channel_url, still_asked_about
+from ..follows import (
+    channel_keys,
+    forget_asked_by_hand,
+    normalize_channel_url,
+    still_asked_about,
+)
 from ..ytdlp_common import classify_ytdlp_error
 from . import captions, indexing, listing
 
@@ -125,13 +130,13 @@ def index_on_subscribe(
     url = parse_channel_input(channel_url)
     on = _find(session, url)
     if on is not None:
-        _go_on(session, on, user_id)
+        _go_on(session, on)
         return SubscribeIndex(url, on.channel_name, None, indexed=True, already=True)
     found = preview(url)
     canonical = normalize_channel_url(found.channel_url) or url
     on = _find(session, canonical)
     if on is not None:
-        _go_on(session, on, user_id)
+        _go_on(session, on)
         return SubscribeIndex(
             canonical, on.channel_name, found.video_count, indexed=True, already=True
         )
@@ -148,6 +153,10 @@ def index_on_subscribe(
     return SubscribeIndex(
         channel.channel_url, channel.channel_name, found.video_count, indexed=True
     )
+
+
+#: ``last_error`` of a channel paused because its last subscriber left.
+NOBODY_SUBSCRIBES = "Nobody subscribes to this channel any more"
 
 
 def unsubscribed(session: Session, channel_url: str) -> None:
@@ -169,14 +178,14 @@ def unsubscribed(session: Session, channel_url: str) -> None:
             and channel.status != KbChannelStatus.paused
             and not still_asked_about(session, url, channel.channel_name)
         ):
+            channel.last_error = NOBODY_SUBSCRIBES
             pause(session, channel)
 
 
-def _go_on(session: Session, channel: KbChannel, user_id: int) -> None:
-    """The first subscriber of a channel nobody was left for (``unsubscribed``)."""
-    if not still_asked_about(
-        session, channel.channel_url, channel.channel_name, besides=user_id
-    ):
+def _go_on(session: Session, channel: KbChannel) -> None:
+    """Somebody subscribes again to a channel ``unsubscribed`` paused; one that an
+    administrator paused stays so."""
+    if channel.last_error == NOBODY_SUBSCRIBES:
         resume(session, channel)
 
 
@@ -285,6 +294,8 @@ def pause(session: Session, channel: KbChannel) -> None:
 def resume(session: Session, channel: KbChannel) -> None:
     if channel.status != KbChannelStatus.paused:
         return
+    if channel.last_error == NOBODY_SUBSCRIBES:
+        channel.last_error = None
     # Re-list: uploads may have arrived while it was paused.
     channel.status = KbChannelStatus.queued
     channel.updated_at = utcnow()
@@ -295,6 +306,7 @@ def resume(session: Session, channel: KbChannel) -> None:
 
 def remove(session: Session, channel: KbChannel) -> None:
     channel_id = require_id(channel)
+    forget_asked_by_hand(session, channel.channel_url, channel.channel_name)
     # Stop the worker from picking it up while its rows go.
     channel.status = KbChannelStatus.paused
     session.add(channel)

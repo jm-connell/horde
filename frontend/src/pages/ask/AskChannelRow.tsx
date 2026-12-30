@@ -114,7 +114,11 @@ export default function AskChannelRow({
       )}
       <p className="mt-2 text-xs text-muted">{askProgressText(channel)}</p>
       {channel.last_error && (
-        <p className="mt-1 text-xs text-danger">{channel.last_error}</p>
+        <p
+          className={`mt-1 text-xs ${channel.status === "paused" ? "text-muted" : "text-danger"}`}
+        >
+          {channel.last_error}
+        </p>
       )}
       <label className="mt-3 flex items-center gap-2 text-xs text-gray-300">
         <input

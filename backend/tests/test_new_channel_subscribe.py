@@ -310,10 +310,17 @@ def test_captions_stop_with_the_last_subscriber(
     member_client.delete("/api/follows", params={"channel_url": CHANNEL})
     assert _status(engine) == "paused"
 
-    # Somebody subscribes again, and it goes on.
+    # Two subscribe again, before either asks for the captions: it goes on.
     _subscribe(client)
+    _subscribe(member_client)
     client.post("/api/follows/ask-index", json={"channel_url": CHANNEL})
     assert _status(engine) == "queued"
+
+    # What an administrator paused stays paused.
+    [kb] = _kb(engine)
+    client.post(f"/api/ask/channels/{kb.id}/pause")
+    member_client.post("/api/follows/ask-index", json={"channel_url": CHANNEL})
+    assert _status(engine) == "paused"
 
 
 def test_captions_go_on_where_ask_was_turned_on_by_hand(client, channel_size, init_db):
@@ -322,6 +329,14 @@ def test_captions_go_on_where_ask_was_turned_on_by_hand(client, channel_size, in
     assert added.status_code == 201
     client.delete("/api/follows", params={"channel_url": CHANNEL})
     assert _status(init_db["engine"]) == "queued"
+
+    # Turned off, that choice is gone: by subscribing it is on for as long as
+    # somebody subscribes.
+    client.delete(f"/api/ask/channels/{added.json()['id']}")
+    _subscribe(client)
+    client.post("/api/follows/ask-index", json={"channel_url": CHANNEL})
+    client.delete("/api/follows", params={"channel_url": CHANNEL})
+    assert _status(init_db["engine"]) == "paused"
 
 
 def test_only_subscribers_index(client, channel_size, init_db):

@@ -2829,3 +2829,13 @@ def test_a_channel_you_left_is_not_new_to_you(client, session, admin_user):
     client.delete("/api/follows", params={"channel_url": left})
 
     assert {i["key"] for i in _items(client)} == {"othrupload1"}
+
+
+def test_leaving_one_of_two_channels_with_one_name(client, session, admin_user):
+    from app.services import follows
+
+    urls = [f"https://youtube.com/@twin{n}" for n in (1, 2)]
+    for url in urls:
+        follows.follow(session, admin_user.id, url, "Twin")
+    follows.unfollow(session, admin_user.id, urls[0])
+    assert follows.left_channels(session, admin_user.id) == ({urls[0]}, set())

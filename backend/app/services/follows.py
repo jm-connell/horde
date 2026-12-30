@@ -190,7 +190,10 @@ def left_channels(session: Session, user_id: int) -> tuple[set[str], set[str]]:
     keys = channel_keys((r.channel_url, r.channel_name) for r in rows)
     followed = {keys[r.channel_url] for r in rows if r.followed}
     left = [r for r in rows if keys[r.channel_url] not in followed]
-    names = {(r.channel_name or "").strip().lower() for r in left}
+    # Another channel they do follow may have the name of one they left.
+    names = {(r.channel_name or "").strip().lower() for r in left} - {
+        (r.channel_name or "").strip().lower() for r in rows if r.followed
+    }
     return {r.channel_url for r in left}, names - {""}
 
 
@@ -376,25 +379,38 @@ def follow_from_ask(
     return added
 
 
-def still_asked_about(
-    session: Session,
-    channel_url: str,
-    channel_name: str | None,
-    *,
-    besides: int | None = None,
-) -> bool:
-    """Whether anybody (but the user ``besides``) subscribes to the channel, or
-    turned Ask on for it by hand rather than by subscribing."""
+def _rows_of(
+    session: Session, channel_url: str, channel_name: str | None
+) -> list[ChannelFollow]:
+    """Everybody's rows for one channel, by either of its URLs."""
     url = normalize_channel_url(channel_url)
     rows = session.exec(select(ChannelFollow)).all()
     keys = channel_keys(
         [(r.channel_url, r.channel_name) for r in rows] + [(url, channel_name)]
     )
+    return [r for r in rows if keys[r.channel_url] == keys[url]]
+
+
+def still_asked_about(
+    session: Session, channel_url: str, channel_name: str | None
+) -> bool:
+    """Whether anybody subscribes to the channel, or turned Ask on for it by hand
+    rather than by subscribing."""
     return any(
-        keys[r.channel_url] == keys[url]
-        and (r.source == SOURCE_ASK or (r.followed and r.user_id != besides))
-        for r in rows
+        r.followed or r.source == SOURCE_ASK
+        for r in _rows_of(session, channel_url, channel_name)
     )
+
+
+def forget_asked_by_hand(
+    session: Session, channel_url: str, channel_name: str | None
+) -> None:
+    """Ask is turned off for the channel: on again, by subscribing, it is not
+    somebody's own choice any more. The caller commits."""
+    for row in _rows_of(session, channel_url, channel_name):
+        if row.source == SOURCE_ASK:
+            row.source = SOURCE_MANUAL
+            session.add(row)
 
 
 def record_requester(session: Session, job_id: int, user_id: int) -> None:
