@@ -14,6 +14,12 @@ describe("withoutLinks", () => {
           "Mail somebody@example.com",
           "youtu.be/dQw4w9WgXcQ",
           "",
+          "Follow Rick Astley: ",
+          "Facebook: https://RickAstley.lnk.to/FBFollowID",
+          "Twitter: https://RickAstley.lnk.to/TwitterID",
+          "",
+          "Lyrics:",
+          "We’re no strangers to love",
           "Directed by Simon West (https://example.com) in 1.5 days, e.g. at 0:42.",
         ].join("\n")
       )
@@ -21,6 +27,8 @@ describe("withoutLinks", () => {
       [
         "The official video. More at, and it is great.",
         "",
+        "Lyrics:",
+        "We’re no strangers to love",
         "Directed by Simon West in 1.5 days, e.g. at 0:42.",
       ].join("\n")
     );
