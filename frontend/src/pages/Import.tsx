@@ -478,6 +478,11 @@ export default function Import() {
             Drop videos here or into your media folder. Add a title and channel
             to move them into the library.
           </p>
+          {!isAdmin && (
+            <p className="text-sm text-gray-400">
+              Everybody who may import sees the same files.
+            </p>
+          )}
         </div>
         <button
           type="button"

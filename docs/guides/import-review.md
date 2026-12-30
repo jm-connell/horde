@@ -37,6 +37,8 @@ A file that you deleted, moved or renamed on disk leaves the queue as well: at o
 
 Each pending item needs metadata before it becomes a first-class library video.
 
+There is one queue for the whole server: Horde does not record who added a file. Everybody with the `download` permission sees the same files, the number beside **Import** counts all of them, and whoever has `edit_metadata` can approve any of them.
+
 ### Files you already have
 
 **You already have this** above a file means that the same file is in the library (the link opens it) or has been waiting here longer. Horde compares size and content, not the name, so a renamed copy is found too, while another download or a re-encoded version of the same video is not. Nothing is refused or removed: approve, skip or delete it as you like. For very large files the comparison reads parts from the start to the end, not every byte.

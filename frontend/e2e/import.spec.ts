@@ -1,7 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, feedCard, openNav, test, videoCard } from "./fixtures";
+import {
+  contextAs,
+  expect,
+  feedCard,
+  openNav,
+  test,
+  videoCard,
+} from "./fixtures";
 import { appDownloads as downloads } from "./runtime";
 
 // A copy of a seeded video laid out the way yt-dlp and Horde name files.
@@ -329,4 +336,22 @@ test("a picture that is still being made is said in words, not shown broken", as
   made();
   await expect(item.locator("img")).toBeVisible();
   await expect(item.getByText("Making a thumbnail…")).toHaveCount(0);
+});
+
+test("a member is told that Import holds other people's files too", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const shared = "Everybody who may import sees the same files.";
+  const ctx = await contextAs(browser, baseURL, "member");
+  const member = await ctx.newPage();
+  await member.goto("/import");
+  await expect(member.locator("[data-horde='import-item']")).toBeVisible();
+  await expect(member.getByText(shared)).toBeVisible();
+  await ctx.close();
+
+  await page.goto("/import");
+  await expect(page.locator("[data-horde='import-item']")).toBeVisible();
+  await expect(page.getByText(shared)).toHaveCount(0);
 });
