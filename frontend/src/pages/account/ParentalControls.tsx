@@ -22,7 +22,10 @@ export default function ParentalControls({
 }) {
   const { showToast, showError } = useToast();
   const channels = useChannels("alphabetical", "asc").data;
-  const [on, setOn] = useState(user.allowed_channels != null);
+  /** In force: the switch alone changes nothing until the list is saved. */
+  const limited = user.allowed_channels != null;
+  const [turningOn, setTurningOn] = useState(false);
+  const on = limited || turningOn;
   const [picked, setPicked] = useState<AllowedChannel[]>(
     user.allowed_channels ?? []
   );
@@ -40,6 +43,9 @@ export default function ParentalControls({
     return list;
   }, [channels, picked]);
   const chosen = new Set(picked.map(key));
+  const savedKeys = (user.allowed_channels ?? []).map(key);
+  const changed =
+    savedKeys.length !== chosen.size || savedKeys.some((k) => !chosen.has(k));
   const q = filter.trim().toLowerCase();
   const shown = q
     ? options.filter((c) => (c.name ?? c.url ?? "").toLowerCase().includes(q))
@@ -78,15 +84,20 @@ export default function ParentalControls({
           label={`Limit ${user.username} to chosen channels`}
           disabled={busy}
           onChange={() => {
-            if (on && user.allowed_channels != null) {
-              setOn(false);
-              void save(null, `${user.username} can watch every channel again`);
+            if (!limited) {
+              setTurningOn(!turningOn);
               return;
             }
-            setOn(!on);
+            setTurningOn(false);
+            void save(null, `${user.username} can watch every channel again`);
           }}
         />
       </div>
+      {turningOn && !limited && (
+        <p className="text-xs text-warning">
+          Not on yet: choose the channels below, then save.
+        </p>
+      )}
       {on && (
         <>
           <input
@@ -133,7 +144,7 @@ export default function ParentalControls({
             <button
               type="button"
               className={PANEL_BTN}
-              disabled={busy}
+              disabled={busy || (limited && !changed)}
               onClick={() =>
                 void save(
                   picked,
@@ -145,7 +156,12 @@ export default function ParentalControls({
             >
               Save allowed channels
             </button>
-            <span className="text-xs text-muted">{picked.length} chosen</span>
+            <span
+              className={`text-xs ${limited && changed ? "text-warning" : "text-muted"}`}
+            >
+              {picked.length} chosen
+              {limited && changed ? ", not saved yet" : ""}
+            </span>
           </div>
         </>
       )}
