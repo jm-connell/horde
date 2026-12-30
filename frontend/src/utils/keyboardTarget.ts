@@ -56,9 +56,9 @@ export function isInteractiveControl(target: unknown): boolean {
   const el = target as KeyTarget | null;
   if (!el || typeof el !== "object") return false;
   const tag = el.tagName?.toUpperCase();
-  if (tag === "BUTTON" || tag === "A" || tag === "SUMMARY" || tag === "INPUT") {
-    return true;
-  }
+  // A slider has the arrows, but Space on it would scroll the page.
+  if (tag === "INPUT") return el.getAttribute?.("type") !== "range";
+  if (tag === "BUTTON" || tag === "A" || tag === "SUMMARY") return true;
   return Boolean(el.closest?.(CONTROL_SELECTOR));
 }
 

@@ -359,6 +359,52 @@ test.describe("player controls", () => {
     await expect.poll(() => videoState(page).then((s) => s.muted)).toBe(true);
   });
 
+  test("a volume set with the mouse leaves the keys to the player", async ({
+    page,
+  }) => {
+    await revealControls(page);
+    const slider = page.getByRole("slider", { name: "Volume" });
+    const box = (await slider.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width * 0.8, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.3, y, { steps: 4 });
+    // Let go a little beside it, as a hand does.
+    await page.mouse.move(box.x + box.width * 0.3, y + 15);
+    await page.mouse.up();
+    await expect
+      .poll(() => videoState(page).then((s) => s.volume))
+      .toBeLessThan(0.5);
+    const { volume } = await videoState(page);
+
+    await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(() => videoState(page).then((s) => s.currentTime))
+      .toBeCloseTo(5, 0);
+    expect((await videoState(page)).volume).toBe(volume);
+    await page.keyboard.press("Space");
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("the volume slider reached with Tab takes the arrows, and Space plays", async ({
+    page,
+  }) => {
+    const slider = page.getByRole("slider", { name: "Volume" });
+    await page.getByRole("button", { name: "Mute", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(slider).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect
+      .poll(() => videoState(page).then((s) => s.volume))
+      .toBeCloseTo(0.98, 5);
+    await page.keyboard.press("Space");
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(slider).toBeFocused();
+  });
+
   test("a small window with a mouse keeps what a phone does without", async ({
     page,
   }) => {

@@ -63,6 +63,8 @@ export default function VolumeControl({
     const value = Number(e.currentTarget.value);
     if (Number.isFinite(value)) onVolumeChange?.(value);
     volumePointerActive.current = false;
+    // Set with the mouse: the arrows go back to seeking, as after the seek bar.
+    e.currentTarget.blur();
     onInteractionEnd();
   };
 
