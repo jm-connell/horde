@@ -2,12 +2,19 @@ import type { DeviceSession } from "../../types";
 import { formatDate, formatRelative } from "../../utils";
 import { PANEL_BTN } from "../settings/constants";
 
+/** "Dec 30", with the year when it is another one. */
+function day(iso: string): string {
+  const date = formatDate(iso);
+  const year = `, ${new Date().getFullYear()}`;
+  return date.endsWith(year) ? date.slice(0, -year.length) : date;
+}
+
 /** "Active 5m ago" while recent, otherwise the day it was last seen. */
 function activity(s: DeviceSession): string {
   const ago = formatRelative(s.last_seen_at);
   if (ago === "just now") return "Active just now";
   if (/^\d+[mh] ago$/.test(ago)) return `Active ${ago}`;
-  return `Last active ${formatDate(s.last_seen_at)}`;
+  return `Last active ${day(s.last_seen_at)}`;
 }
 
 /** The signed-in browsers of one account, each with its own Sign out. */
@@ -41,7 +48,7 @@ export default function SessionRows({
               )}
             </div>
             <p className="text-xs text-muted">
-              {[s.ip, activity(s), formatDate(s.created_at)]
+              {[s.ip, activity(s), day(s.created_at)]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
