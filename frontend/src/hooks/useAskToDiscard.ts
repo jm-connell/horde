@@ -25,7 +25,8 @@ function linkOf(e: MouseEvent): HTMLAnchorElement | null {
  */
 export function useAskToDiscard(
   changed: boolean,
-  close: () => void
+  /** `byLink`: a link beside the form was followed, which goes on by itself. */
+  close: (byLink: boolean) => void
 ): CloseLayer {
   const confirm = useConfirm();
   const navigate = useNavigate();
@@ -44,7 +45,7 @@ export function useAskToDiscard(
     const { pathname, search, hash } = link;
     if (!(await ask())) return;
     leaving.current = true;
-    close();
+    close(true);
     // The link itself, for what else it does; the menu it was in may be gone.
     if (link.isConnected) link.click();
     else navigate(withoutBase(pathname) + search + hash);
@@ -72,9 +73,9 @@ export function useAskToDiscard(
   }, [changed]);
 
   return () => {
-    if (!changed) return close();
+    if (!changed) return close(false);
     void ask().then((discard) => {
-      if (discard) close();
+      if (discard) close(false);
     });
     return false;
   };

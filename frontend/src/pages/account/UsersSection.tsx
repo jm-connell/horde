@@ -40,9 +40,9 @@ export default function UsersSection() {
   const [unsaved, setUnsaved] = useState(false);
   const backStack = useContext(BackStackContext);
   const next = useRef<{ id: number | null; back: boolean } | null>(null);
-  const leaveEditor = useAskToDiscard(unsaved, () => {
-    setEditing(next.current?.id ?? null);
-    if (next.current?.back) backStack?.leave();
+  const leaveEditor = useAskToDiscard(unsaved, (byLink) => {
+    setEditing(byLink ? null : (next.current?.id ?? null));
+    if (!byLink && next.current?.back) backStack?.leave();
   });
   const edit = (id: number | null, back = false) => {
     next.current = { id, back };
@@ -510,21 +510,33 @@ function UserEditor({
     try {
       await action();
       showToast(done);
-      await onChanged();
     } catch (err) {
       setError(describe(err));
     } finally {
+      // A save can fail half way: show what is in force either way.
+      await onChanged();
       setBusy(false);
     }
   };
 
   const save = async () => {
-    if (typeChanged)
-      await api.updateUser(
-        user.id,
-        isAdmin ? { is_admin: true } : { is_admin: false, permissions: granted }
-      );
-    if (limits && !isAdmin) await api.setAllowedChannels(user.id, limits);
+    const type = async () => {
+      if (typeChanged)
+        await api.updateUser(
+          user.id,
+          isAdmin
+            ? { is_admin: true }
+            : { is_admin: false, permissions: granted }
+        );
+    };
+    const limit = async () => {
+      if (limits && !isAdmin) await api.setAllowedChannels(user.id, limits);
+    };
+    // What allows less goes first, so a failure between the two never leaves
+    // somebody with more than was meant. (An administrator cannot be limited, so
+    // one who becomes a member is that first.)
+    const typeFirst = user.is_admin || limits?.channels === null;
+    for (const step of typeFirst ? [type, limit] : [limit, type]) await step();
   };
 
   return (
@@ -548,8 +560,11 @@ function UserEditor({
           />
         </div>
       )}
-      {!isSelf && !isAdmin && (
-        <ParentalControls user={user} disabled={busy} onDraft={setLimits} />
+      {!isSelf && (
+        // Kept while "Admin" is tried out, with what was chosen in it.
+        <div hidden={isAdmin}>
+          <ParentalControls user={user} disabled={busy} onDraft={setLimits} />
+        </div>
       )}
       {!isSelf && (
         <button

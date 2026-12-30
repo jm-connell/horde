@@ -153,6 +153,11 @@ test("leaving changed controls asks first", async ({ page }) => {
   const kiln = controls.getByLabel("Kiln");
   await controls.getByRole("switch", { name: /^Limit member/ }).click();
   await kiln.check();
+  // Trying out another account type loses nothing.
+  await page.getByRole("radio", { name: "Admin" }).click();
+  await expect(kiln).toBeHidden();
+  await page.getByRole("radio", { name: "Member" }).click();
+  await expect(kiln).toBeChecked();
   const question = page.getByRole("dialog", { name: "Discard your changes?" });
   const keep = question.getByRole("button", { name: "Keep editing" });
 
@@ -172,6 +177,10 @@ test("leaving changed controls asks first", async ({ page }) => {
   await settled(page, 1);
   await history.click();
   await question.getByRole("button", { name: "Discard" }).click();
+  await expect(page).toHaveURL(/\/history$/);
+  // There to stay, though Back was pressed (and thought better of) before.
+  await settled(page);
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
   await expect(page).toHaveURL(/\/history$/);
 });
 
@@ -449,6 +458,17 @@ test("comments, live chat and links to other sites can be hidden", async ({
       member.getByRole("menuitem", { name: "Copy link" })
     ).toBeVisible();
     await expect(onYoutube).toHaveCount(0);
+
+    // Nor does another page lead out, the wiki and its links included.
+    for (const path of ["/", "/settings?tab=library", "/account"]) {
+      await member.goto(path);
+      await expect(member.getByRole("main")).not.toBeEmpty();
+      await expect(
+        member
+          .locator('a[target="_blank"], a[href*="/wiki/"]')
+          .filter({ visible: true })
+      ).toHaveCount(0);
+    }
   } finally {
     await ctx.close();
   }
