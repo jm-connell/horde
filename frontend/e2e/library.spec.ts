@@ -1,4 +1,5 @@
 import {
+  channelRow,
   CSRF_HEADERS,
   expect,
   feedCard,
@@ -27,7 +28,7 @@ test("home shows the library, continue watching, tag pages, and search", async (
   await expect(videoCard(page, "Kiln fire")).toBeVisible();
   if (hasChannelRail(page)) {
     await expect(page.getByRole("button", { name: /Northwind/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Kiln/ })).toBeVisible();
+    await expect(channelRow(page, "Kiln")).toBeVisible();
   }
 
   // No tags button on home (Recommended has categories); a video's tag links

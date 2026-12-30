@@ -123,7 +123,7 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   // does not leave Horde.
   await page.goBack();
   await expect(
-    page.getByRole("heading", { name: "Playback compatibility" })
+    page.getByRole("heading", { name: "Your devices" })
   ).toBeVisible();
   await stepSettled(page);
   await page.getByRole("button", { name: "Back" }).click();
@@ -133,7 +133,7 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
-  for (const next of ["Downloads", "Playback compatibility", "Look"]) {
+  for (const next of ["Downloads", "Your devices", "Look"]) {
     await stepSettled(page);
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: next })).toBeVisible();

@@ -4,6 +4,7 @@ import {
   expect,
   feedCard,
   hasChannelRail,
+  hasDesktopPlayerChrome,
   openChannel,
   openNav,
   openSearchBox,
@@ -11,6 +12,25 @@ import {
   test,
   videoCard,
 } from "./fixtures";
+
+/** Open a card, and say where on the screen it was then. (Not before: the click
+ *  itself may scroll it, on a busy machine more than once.) */
+async function openFrom(card: import("@playwright/test").Locator) {
+  await card.evaluate((el) =>
+    el.addEventListener(
+      "click",
+      () =>
+        Object.assign(window, {
+          openedFrom: Math.round(el.getBoundingClientRect().top),
+        }),
+      { capture: true, once: true }
+    )
+  );
+  await card.getByRole("link").first().click();
+  return card
+    .page()
+    .evaluate(() => (window as unknown as { openedFrom: number }).openedFrom);
+}
 
 /** Report a ready AI backend, so the home page offers its Recommended tab. */
 async function withReadyAi(page: import("@playwright/test").Page) {
@@ -245,8 +265,7 @@ test("Back returns to the place in a long channel page", async ({ page }) => {
   await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const top = () =>
     card.evaluate((el) => Math.round(el.getBoundingClientRect().top));
-  const left = await top();
-  await card.getByRole("link").first().click();
+  const left = await openFrom(card);
   await expect(page).toHaveURL(/\/watch\?/);
   await expect(page.locator("[data-horde='feed-card']")).toHaveCount(0);
 
@@ -343,8 +362,7 @@ test("the arrow under a video leads back to where it was opened", async ({
   await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const top = () =>
     card.evaluate((el) => Math.round(el.getBoundingClientRect().top));
-  const left = await top();
-  await card.getByRole("link").first().click();
+  const left = await openFrom(card);
   await expect(arrow).toHaveAccessibleName("Back");
   await arrow.click();
   await expect(card).toBeInViewport();
@@ -448,10 +466,9 @@ test("Back returns to the place in Recommended, the cards as they were", async (
     page
       .locator(`[data-rec-key="${key}"]`)
       .evaluate((el) => Math.round(el.getBoundingClientRect().top));
-  const left = await top();
   // More may load while the card is brought into view.
   const before = await keys();
-  await card.getByRole("link").first().click();
+  const left = await openFrom(card);
   await expect(page).toHaveURL(/\/watch\?/);
   await expect(cards).toHaveCount(0);
 
@@ -547,9 +564,8 @@ for (const layout of ["Mixed", "Sections"]) {
     const top = () =>
       card.evaluate((el) => Math.round(el.getBoundingClientRect().top));
     await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
-    const left = await top();
     const before = await shown();
-    await card.getByRole("link").first().click();
+    const left = await openFrom(card);
     await expect(page).toHaveURL(/\/watch\?/);
     await expect(section).toHaveCount(0);
 
@@ -663,7 +679,14 @@ test("a search survives a reload, Back and Forward", async ({ page }) => {
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
   await expect(results).toHaveCount(0);
-  await expect(await openSearchBox(page)).toHaveValue("");
+  // (On a phone the box closed with it. Opened again, it would be the newest
+  // thing Back can close, with nothing to go forward to.)
+  if (hasDesktopPlayerChrome(page))
+    await expect(await openSearchBox(page)).toHaveValue("");
+  else
+    await expect(
+      page.getByRole("button", { name: "Search", exact: true })
+    ).toBeVisible();
   await page.goForward();
   await searched("Aurora Drift", "Aurora Drift");
 });
@@ -687,7 +710,13 @@ test("leaving a search takes it out of the address", async ({ page }) => {
   await page.getByRole("tab", { name: "Library", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(results).toHaveCount(0);
-  await expect(await openSearchBox(page)).toHaveValue("");
+  const emptied = await openSearchBox(page);
+  await expect(emptied).toHaveValue("");
+  if (!hasDesktopPlayerChrome(page)) {
+    // On a phone Back closes the box first.
+    await page.goBack();
+    await expect(emptied).toHaveCount(0);
+  }
   await page.goBack();
   await expect(videoCard(results, "Paper Kites")).toBeVisible();
   await expect(await openSearchBox(page)).toHaveValue("Paper");

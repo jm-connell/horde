@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
+  channelRow,
   contextAs,
   CSRF_HEADERS,
   expect,
@@ -199,7 +200,7 @@ test("a limited member is told plainly what is not theirs to watch", async ({
     ).toHaveCount(0);
     expect(feeds).toEqual([]);
     // Nor is it among the channels on Home.
-    await expect(member.getByRole("button", { name: /Kiln/ })).toBeVisible();
+    await expect(channelRow(member, "Kiln")).toBeVisible();
     await expect(
       member.getByRole("button", { name: /Night Frights/ })
     ).toHaveCount(0);

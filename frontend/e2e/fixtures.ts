@@ -107,10 +107,17 @@ export function hasDesktopPlayerChrome(page: Page): boolean {
   return (page.viewportSize()?.width ?? 0) >= 768;
 }
 
+/** A channel in the list beside the library (a card's buttons can have its
+ *  name too: they name their video). */
+export const channelRow = (page: Page, name: string) =>
+  page
+    .locator("[data-horde='channel-list']")
+    .getByRole("button", { name: new RegExp(name) });
+
 /** Open a channel page from Home: rail button on desktop, `?channel=` on phones. */
 export async function openChannel(page: Page, name: string) {
   if (hasChannelRail(page)) {
-    await page.getByRole("button", { name: new RegExp(name) }).click();
+    await channelRow(page, name).click();
   } else {
     await page.goto(`/?channel=${encodeURIComponent(name)}`);
   }
