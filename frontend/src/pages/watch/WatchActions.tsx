@@ -177,7 +177,7 @@ export function LibraryButtons({
   const places = useLibraryPlaces(video, actions, shown);
   // Alone, "already in your library" is nothing to open a panel for.
   const useful = places.some(
-    (p) => !p.action.disabled || p.qualities.length > 0
+    (p) => !p.action.disabled || p.qualities.length > 0 || p.asking
   );
   return (
     <Actions

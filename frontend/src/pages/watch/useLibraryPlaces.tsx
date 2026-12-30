@@ -48,11 +48,18 @@ export function useLibraryPlaces(
 
   const sourceUrl = effectiveSourceUrl(video);
   const canReplace = can("download") && Boolean(sourceUrl);
-  const offered = useQuery({
+  const lookup = useQuery({
     queryKey: queryKeys.preview.download(sourceUrl ?? ""),
     queryFn: ({ signal }) => api.previewDownload(sourceUrl ?? "", { signal }),
     enabled: canReplace && shown === "library",
-  }).data;
+  });
+  const offered = lookup.data;
+  // Offering every quality until the answer is there, most would vanish again.
+  const asking =
+    canReplace &&
+    !offered &&
+    !lookup.isError &&
+    lookup.fetchStatus !== "paused";
 
   const places: DownloadPlace[] = [];
   if (video.id > 0) {
@@ -91,8 +98,9 @@ export function useLibraryPlaces(
             : `${missing ? "Downloading" : "Replacing"} ${percent}%`,
       progress: job ? percent / 100 : null,
       saved: false,
+      asking: asking && !job,
       qualities:
-        canReplace && !job
+        canReplace && !asking && !job
           ? presets.map((preset) => ({
               preset,
               label: qualityLabel(

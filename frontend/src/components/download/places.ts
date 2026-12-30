@@ -35,6 +35,8 @@ export interface DownloadPlace {
   failed?: boolean;
   /** Empty when there is nothing to choose. */
   qualities: QualityOption[];
+  /** They are being looked up: the panel keeps a row free for them. */
+  asking?: boolean;
   quality: string | null;
   onQuality?: (preset: string) => void;
   action: PlaceAction;

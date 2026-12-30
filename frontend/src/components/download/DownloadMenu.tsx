@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -20,10 +21,85 @@ import {
   type DownloadPlace,
   type PlaceAction,
   type PlaceId,
+  type QualityOption,
 } from "./places";
 
 /** Under an outlined button's own colors, as the cards have: it is on glass. */
 const CARD_FILL = "bg-linear-to-r from-ink-800/50 to-ink-800/50";
+
+/** How many buttons share the row of each of `count`, at most `max`, with no
+ *  row more than one longer than another. */
+function rowLengths(count: number, max: number): number[] {
+  const rows = Math.ceil(count / max);
+  const short = Math.floor(count / rows);
+  const long = count % rows;
+  return Array.from({ length: rows }, (_, row) => {
+    const length = short + (row < long ? 1 : 0);
+    return Array<number>(length).fill(length);
+  }).flat();
+}
+
+/** Every row full, whatever their number: on a phone up to four in one (three
+ *  where the text is large for the screen), in a window six. The widths are in
+ *  `em` of the text, which has a size setting of its own. */
+function QualityChoice({
+  options,
+  value,
+  onChange,
+}: {
+  options: QualityOption[];
+  value: string | null;
+  onChange?: (preset: string) => void;
+}) {
+  const [phone, narrow, wide] = [4, 3, 6].map((max) =>
+    rowLengths(options.length, max)
+  );
+  return (
+    <div className="@container pt-3 text-sm">
+      <div role="group" aria-label="Quality" className="flex flex-wrap gap-2">
+        {options.map((q, i) => {
+          const chosen = q.preset === value;
+          return (
+            <button
+              key={q.preset}
+              type="button"
+              aria-pressed={chosen}
+              onClick={() => onChange?.(q.preset)}
+              style={
+                {
+                  "--phone": phone[i],
+                  "--narrow": narrow[i],
+                  "--wide": wide[i],
+                } as CSSProperties
+              }
+              className={`min-h-11 basis-[calc((100%-(var(--in-row)-1)*0.5rem)/var(--in-row)-0.01px)] rounded-lg border px-1 py-1 text-sm leading-tight whitespace-nowrap transition-colors duration-150 [--in-row:var(--phone)] @max-[17em]:[--in-row:var(--narrow)] @min-[35em]:[--in-row:var(--wide)] ${
+                chosen
+                  ? "border-accent bg-accent/12 font-semibold text-accent ring-1 ring-accent"
+                  : "border-ink-600 bg-ink-800/50 text-gray-200 hover:border-gray-500"
+              }`}
+            >
+              {q.label === "Audio only" ? (
+                <>
+                  Audio
+                  <span className="@max-[35em]:sr-only"> only</span>
+                </>
+              ) : (
+                q.label
+              )}
+              {q.size && (
+                <span
+                  className={`block text-xs font-normal ${chosen ? "" : "text-gray-300"}`}
+                >
+                  {q.size}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /**
  * The Download button of a video and its panel: where to save it, at what
@@ -123,40 +199,21 @@ export default function DownloadMenu({
       </h2>
       <PlaceChoice options={places} value={place.id} onChange={setChosen} />
       <Collapse
-        open={place.qualities.length > 0}
+        open={place.qualities.length > 0 || Boolean(place.asking)}
         durationClass="duration-200"
         className="motion-reduce:transition-none"
       >
-        <div
-          role="group"
-          aria-label="Quality"
-          className="grid grid-cols-3 gap-2 pt-3 md:grid-cols-6"
-        >
-          {place.qualities.map((q) => (
-            <button
-              key={q.preset}
-              type="button"
-              aria-pressed={q.preset === place.quality}
-              onClick={() => place.onQuality?.(q.preset)}
-              className={`min-h-13 rounded-lg border bg-ink-800/50 px-1 py-1.5 text-sm transition-colors duration-150 ${
-                q.preset === place.quality
-                  ? "border-accent bg-linear-to-r from-accent/12 to-accent/12 text-accent"
-                  : "border-ink-600 text-gray-200 hover:border-gray-500"
-              }`}
-            >
-              {q.label}
-              {q.size && (
-                <span
-                  className={`block text-xs ${
-                    q.preset === place.quality ? "text-accent" : "text-gray-300"
-                  }`}
-                >
-                  {q.size}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        {place.asking ? (
+          <div className="pt-3" role="status" aria-label="Looking up qualities">
+            <div className="h-11 animate-pulse rounded-lg bg-ink-800 motion-reduce:animate-none" />
+          </div>
+        ) : (
+          <QualityChoice
+            options={place.qualities}
+            value={place.quality}
+            onChange={place.onQuality}
+          />
+        )}
       </Collapse>
       <div className="mt-3.5 flex gap-2">
         {place.other && (

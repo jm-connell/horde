@@ -54,6 +54,9 @@ All notable changes to Horde are documented here. The format follows
   all the comments. While something downloads, its progress ring sits beside the
   dots. In a narrow window the buttons are right under the title, and **Up next**
   comes before the comments in both.
+- **The Download panel is tidier.** The qualities fill their rows instead of leaving
+  one alone on a second row, and a library video no longer shows all of them for a
+  moment before the ones YouTube really has.
 - **A search result shows one match, on its card.** The lines a video was found by
   hung below it and pulled the cards beside it apart. The best one now takes two
   lines of the card, and rows are even; **Sections** still lists them all.

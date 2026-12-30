@@ -403,6 +403,67 @@ test.describe("on a phone", () => {
       await page.unrouteAll();
     }
   });
+
+  test("no quality is left alone on a row", async ({ page }) => {
+    const all = ["2160p", "1440p", "1080p", "720p", "480p", "audio"];
+    for (const [count, rows] of [
+      [4, [4]],
+      [5, [3, 2]],
+      [6, [3, 3]],
+    ] as const) {
+      await openStream(page, "Northwind", null, {
+        available_presets: all.slice(-count),
+      });
+      const panel = await openDownload(page);
+      const tops = await panel
+        .getByRole("group", { name: "Quality" })
+        .getByRole("button")
+        .evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetTop));
+      const lengths = [...new Set(tops)].map(
+        (top) => tops.filter((t) => t === top).length
+      );
+      expect(lengths).toEqual(rows);
+      await page.unrouteAll();
+    }
+  });
+});
+
+test("a library video offers no quality before it is known which there are", async ({
+  page,
+}) => {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/api\/videos\/\d+$/, async (route) => {
+    const response = await route.fetch();
+    const json = { ...(await response.json()), source_url: STREAM };
+    await route.fulfill({ response, json });
+  });
+  await page.route(/\/api\/downloads\/preview/, async (route) => {
+    await answered;
+    await route.fulfill({
+      json: {
+        is_playlist: false,
+        title: TITLE,
+        channel: "Kiln",
+        channel_url: null,
+        thumbnail_url: null,
+        entry_count: null,
+        available_presets: ["1080p", "720p", "480p", "audio"],
+        preset_sizes: {},
+      },
+    });
+  });
+  await page.goto("/");
+  await videoCard(page, "Kiln fire").first().click();
+  const panel = await openDownload(page);
+  await panel.locator("[data-place='library']").click();
+  const qualities = panel.getByRole("group", { name: "Quality" });
+  await expect(
+    panel.getByRole("status", { name: "Looking up qualities" })
+  ).toBeVisible();
+  await expect(qualities).toHaveCount(0);
+  answer();
+  await expect(qualities.getByRole("button")).toHaveCount(4);
 });
 
 test("the player keeps its place while a stream loads", async ({ page }) => {
