@@ -407,6 +407,32 @@ test.describe("player controls", () => {
     await expect.poll(() => right("Fullscreen")).toBeLessThanOrEqual(390);
   });
 
+  test("Home, End and the page keys leave no preview on the seek bar", async ({
+    page,
+  }) => {
+    const slider = page.getByRole("slider", { name: "Seek" });
+    const preview = seekBar(page).getByText(/^\d+:\d\d$/);
+    await slider.focus();
+    for (const [key, moved] of [
+      ["End", (t: number) => t > 15],
+      ["PageDown", (t: number) => t < 19],
+      ["PageUp", (t: number) => t > 15],
+      ["Home", (t: number) => t < 1],
+    ] as const) {
+      await page.keyboard.press(key);
+      await expect
+        .poll(() => videoState(page).then((s) => moved(s.currentTime)), {
+          message: key,
+        })
+        .toBe(true);
+      await expect(preview, key).toHaveCount(0);
+    }
+    // The mouse still has it.
+    const bar = await scrubBox(page);
+    await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+    await expect(preview).toHaveCount(1);
+  });
+
   test("the speed menu applies a rate and closes", async ({ page }) => {
     const button = page.getByTitle("Playback speed");
     const menu = page.getByRole("dialog", { name: "Playback speed" });

@@ -264,13 +264,10 @@ export default function ScrubBar({
     seekTo(current + delta);
   };
 
-  const onSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const t = Number(e.target.value);
-    seekTo(t);
-    if (duration > 0) {
-      setScrubHover({ time: t, pct: (t / duration) * 100 });
-    }
-  };
+  // Home, End and the page keys: the pointer goes past the input (above). No
+  // preview, which only the pointer leaving the bar would take away again.
+  const onSeek = (e: React.ChangeEvent<HTMLInputElement>) =>
+    seekTo(Number(e.target.value));
 
   const progressPct = duration > 0 ? (current / duration) * 100 : 0;
 
