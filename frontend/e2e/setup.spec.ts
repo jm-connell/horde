@@ -33,6 +33,13 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   await expect(page).toHaveURL(/\/setup$/);
   await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
   await expect(page.getByText("Everyone signs in with their")).toBeVisible();
+  // The bar counts the account just made, as the words do.
+  await expect(page.getByText("Step 2 of 8")).toBeVisible();
+  const bar = page
+    .getByText("Horde setup")
+    .locator("xpath=following-sibling::div[1]/span");
+  await expect(bar).toHaveCount(8);
+  await expect(bar.and(page.locator(".bg-accent"))).toHaveCount(2);
 
   // The account step is one-shot: it cannot be used to add a second admin.
   const again = await page.request.post("/api/auth/bootstrap", {
@@ -64,7 +71,7 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   await stepSettled(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(
-    page.getByRole("heading", { name: "Playback compatibility" })
+    page.getByRole("heading", { name: "Your devices" })
   ).toBeVisible();
   const picker = page.getByRole("radiogroup", {
     name: "Playback compatibility",
@@ -78,8 +85,11 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   await expect(av1).toHaveAttribute("aria-checked", "true");
   await page.getByLabel("iPhones, iPads or Macs").check();
   await expect(sidecar).toHaveAttribute("aria-checked", "true");
+  // The formats are said in words, for somebody who never heard of them.
   await expect(
-    page.getByRole("status").filter({ hasText: "cannot play AV1" })
+    page.getByRole("status").filter({
+      hasText: "cannot play AV1, YouTube’s newest video format",
+    })
   ).toBeVisible();
 
   await stepSettled(page);
@@ -88,7 +98,7 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   await stepSettled(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(
-    page.getByRole("heading", { name: "Playback compatibility" })
+    page.getByRole("heading", { name: "Your devices" })
   ).toBeVisible();
   await expect(sidecar).toHaveAttribute("aria-checked", "true");
 
@@ -107,9 +117,14 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "AI (optional)" })
   ).toBeVisible();
+  // One name for leaving it out: "Skip" beside "Skip for now" read as two.
   await expect(
     page.getByRole("button", { name: "Skip for now" })
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Skip", exact: true })
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Connect a provider" }).click();
   await expect(page.getByText("Horde runs in Docker, so")).toBeVisible();
   // On a desktop the same hint points at localhost instead.
@@ -140,7 +155,8 @@ test("setup wizard walks each step and lands on Home", async ({ page }) => {
   await expect(
     page.getByText("docker compose --profile ai up -d")
   ).toBeVisible();
-  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  // The choice, and the button that goes on without having connected.
+  await page.getByRole("button", { name: "Skip for now" }).last().click();
 
   // YouTube history is optional and lands on the new administrator's account.
   await expect(

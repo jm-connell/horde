@@ -43,7 +43,7 @@ const BUNDLED_OLLAMA_URL = "http://ollama:11434/v1";
 const STEP_TITLE: Record<Step, string> = {
   welcome: "Welcome",
   downloads: "Downloads",
-  playback: "Playback compatibility",
+  playback: "Your devices",
   look: "Look",
   ai: "AI (optional)",
   youtube: "YouTube history (optional)",
@@ -310,6 +310,8 @@ export default function Setup() {
         Horde setup
       </p>
       <div className="mt-3 flex gap-1">
+        {/* The administrator account was step 1: CreateAdmin. */}
+        <span className="h-1 flex-1 rounded-full bg-accent" />
         {steps.map((id, i) => (
           <span
             key={id}
@@ -511,8 +513,9 @@ function WizardPanel({
         {step === "playback" && (
           <>
             <p className="text-sm text-gray-400">
-              Decide which devices can play your library. You can change this
-              later in Settings → Library, and switching never deletes videos.
+              Tick what people will watch on, and Horde picks a video format
+              that plays there. You can change this later in Settings → Library,
+              and switching never deletes videos.
             </p>
             <fieldset className="space-y-2">
               <legend className="mb-2 text-sm font-medium text-gray-200">
@@ -543,11 +546,15 @@ function WizardPanel({
               {devices.size > 0 && (
                 <p className="text-xs text-muted" role="status">
                   {modeForDevices(devices) === "sidecar"
-                    ? "Picked AV1 + H.264 copy below: some of these devices cannot play AV1, so each video also gets a copy they can."
-                    : "Picked AV1 only below: these devices play it, and it keeps files smallest."}
+                    ? "Picked AV1 + H.264 copy below: some of these devices cannot play AV1, YouTube’s newest video format, so each video also gets a copy in H.264, which plays everywhere. That takes more disk space."
+                    : "Picked AV1 only below: these devices play AV1, YouTube’s newest video format, and it keeps files smallest."}
                 </p>
               )}
             </fieldset>
+            <p className="text-sm text-gray-400">
+              You can leave everything below as it is, unless you know video
+              formats and want another one.
+            </p>
             <PlaybackCompatPicker
               mode={settings.downloadVideoCodec}
               onChange={(id) => update({ downloadVideoCodec: id })}
@@ -767,19 +774,14 @@ function WizardPanel({
               Use defaults
             </button>
           )}
-          {step === "ai" && aiChoice === "skip" && (
-            <button type="button" onClick={goNext} className={PRIMARY_BTN}>
-              Skip
-            </button>
-          )}
-          {step !== "done" && step !== "ai" && (
+          {step !== "done" && (step !== "ai" || aiChoice === "skip") && (
             <button type="button" onClick={goNext} className={PRIMARY_BTN}>
               Continue
             </button>
           )}
           {step === "ai" && aiChoice !== "skip" && (
             <button type="button" onClick={goNext} className={GHOST_BTN}>
-              Skip
+              Skip for now
             </button>
           )}
           {step === "done" && (
