@@ -127,7 +127,7 @@ An account limited to chosen channels
 those channels' videos on a device too, online and in airplane mode, whoever
 saved them. Videos of other channels are not listed, not counted and do not
 play, not even from a typed address, and neither do videos whose channel Horde
-does not know. Links to YouTube stay hidden there too, if they are for that
+does not know. Links to other sites stay hidden there too, if they are for that
 account.
 
 The device goes by the limits it last got from the server, for each account that

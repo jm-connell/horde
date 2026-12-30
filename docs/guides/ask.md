@@ -23,6 +23,8 @@ Turning Ask on for a channel also subscribes you to it (if you may manage subscr
 
 Subscribing to a channel turns Ask on for it too, whatever its size (the **Index for Ask and search** switch on the Subscriptions page leaves it off). Channels subscribed to before Horde did this are added once, the first time it starts after the update.
 
+When the last person who subscribes to a channel unsubscribes, Ask pauses it: no more captions are read, and what is indexed still answers. It goes on when somebody subscribes again, or with **Resume** in the list. A channel somebody turned Ask on for by hand is not paused.
+
 ### How much of a channel is indexed
 
 Ask indexes a channel's newest videos up to a limit: 500 unless an administrator changed **Videos indexed per channel** in Settings → Library → Ask. The channel's page shows the count against everything the channel has uploaded, for example **500 of 2,310 indexed**. Click it (or open the channel's settings) to change **Newest videos to index** for that channel, or, as an administrator, for every channel. Raising a limit fetches the older videos; lowering it deletes them from Ask, after a confirm. A channel that already had more than 500 videos indexed when this arrived keeps them: its count became its own limit.

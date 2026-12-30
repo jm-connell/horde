@@ -122,8 +122,10 @@ flat  →  descriptions  →  embed  →  ready
 ```
 
 1. **flat** — paginated channel upload list  
-2. **descriptions** — fill descriptions for newest window  
+2. **descriptions** — fill descriptions (and exact dates) for newest window, one request each  
 3. **embed** — enqueue `embed_catalog_video` jobs for the AI worker, only for videos whose title or description changed since they were embedded  
+
+Subscribing to a channel queues it (`PUT /api/follows`), as opening its page, downloading from it and automatic downloads do. After the first ten descriptions a channel makes way for one whose turn comes before the rest of them (`runtime.others_first`): it is queued again with the phase kept, and goes on from there without listing anew. The order is channels not listed yet, then those with descriptions left, then the periodic refreshes; of the last two, channels nobody subscribes to come last.
 
 Members-only, age-restricted, and private IDs go to `channel_catalog_skips`. Runtime status (current channel, phase, counts, last skip/error) is exposed for the Settings/Channels UI.
 

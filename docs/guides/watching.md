@@ -104,11 +104,11 @@ With **Autoplay related** on (Settings → Playback or the player controls, on b
 "Next part" is strict, because a wrong guess plays something unrelated. Shorts, live streams and premieres are skipped. Among the channel's next 50 uploads, the first whose title is the next numbered part wins, even past unrelated uploads in between: either the same title with a number one higher ("Day 12" → "Day 13", "Part 3" → "Part 4"), or the same series name of 2+ words or 5+ letters right before a number one higher, whatever the episode is called ("I Created A City Full Of Intersections | Cities: Skylines #2" → "The Biggest Roundabout of All Time | Cities Skylines #3"). Failing that, the very next upload still counts when it shares the same series tag set off by `|`, `:`, `-` or brackets ("GTA RP | …"). A tag that names the channel, or one the channel puts on more than 40% of its recent uploads (a format such as "| xQc Reacts"), does not count. The uploads are read from the channel's video list when it has been listed, otherwise (library videos only) from its downloaded videos in publish order. A stream preview needs its channel's video list. The API is `GET /api/videos/{id}/next-part`, and `GET /api/preview/next-part?url=…` for a stream.
 ## Title / description drift
 
-If you customized a library video’s title and a metadata resync finds that the **source (YouTube) title** now differs, the watch page shows a banner:
+If you customized a library video’s title and a metadata resync finds that the **source (YouTube) title** has changed since, the watch page shows a banner:
 
 > Source title changed…
 
-You can adopt the new source title or keep your custom title. This appears when `title_is_custom` is set and `source_title` ≠ current `title`. A similar banner appears for custom descriptions when `source_description` drifts.
+You can adopt the new source title or keep your custom title; either way you are asked again only when the source changes once more. A similar banner appears for custom descriptions. (The API says so in `source_title_changed` and `source_description_changed`.)
 
 Replacing the file with [another quality](downloads.md#change-resolution-library) and auto-replace of the same YouTube id keep curated title/description/notes (and locked tags); only the media file and non-custom metadata refresh. A download replaces a video only when it is a fresh copy of the same source: the old file's name must end in the same `[id]` yt-dlp wrote when it was first downloaded. Anything else, such as a manual import whose source URL was set or edited by hand, is added as a separate video and the old one is left untouched; delete whichever you no longer want (it goes to the trash).
 

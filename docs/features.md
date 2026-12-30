@@ -142,7 +142,7 @@ One administrator plus as many members as you like. Each account has its own wat
 
 - **Permissions**: the administrator decides what each member may do, such as download, delete, manage subscriptions or use AI
 - **Invite links**: send a one-time link instead of choosing someone's password
-- **Parental controls**: limit a member to chosen channels (the server enforces it everywhere, links included), and hide comments, live chat and links to YouTube from them
+- **Parental controls**: limit a member to chosen channels (the server enforces it everywhere, links included), and hide comments, live chat and links to other sites from them
 - **Two-factor authentication** with an authenticator app, a list of signed-in devices, and password reset through the server log
 
 Details: [Accounts and sign-in](ops/authentication.md).
