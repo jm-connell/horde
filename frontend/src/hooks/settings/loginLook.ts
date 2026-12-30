@@ -5,7 +5,7 @@ import { withBase } from "../../basePath";
 
 /**
  * The look of the last account signed in on this browser, worn by its sign-in
- * page: theme, background and panels, nothing else.
+ * page: theme, sizes, background and panels, nothing else.
  *
  * It has its own key and never passes through `horde.settings`: that cache is
  * wiped on sign-in and sign-out, and preferences found in it with no owner may
@@ -17,6 +17,8 @@ export const LOGIN_LOOK_KEY = "horde.login-look";
 export const LOGIN_LOOK_FIELDS = [
   "theme",
   "customColors",
+  "fontSize",
+  "textSize",
   "backgroundEffect",
   "backgroundOpacity",
   "backgroundEffectSpeed",

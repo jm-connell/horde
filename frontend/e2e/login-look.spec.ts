@@ -84,6 +84,52 @@ test("the sign-in page wears the look of the last account signed in here", async
   await ctx.close();
 });
 
+test("the sign-in page keeps the last account's text and interface size", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  void page;
+  const ctx = await anonymousContext(browser, baseURL);
+  const p = await ctx.newPage();
+  /** The page's own font size, and the scale of the text on top of it. */
+  const sizes = () =>
+    p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      return [root.fontSize, root.getPropertyValue("--ui-text-scale").trim()];
+    });
+  await p.goto("/login");
+  const heading = p.getByRole("heading", { name: "Sign in to Horde" });
+  await expect(heading).toBeVisible();
+  const usual = await sizes();
+  await signInWithForm(p, "member", ACCOUNTS.member.password);
+  await expect(videoCard(p, "Aurora Drift").first()).toBeVisible();
+  const saved = await ctx.request.patch("/api/settings", {
+    headers: CSRF_HEADERS,
+    data: { ui: { font_size: "small", text_size: "large" } },
+  });
+  expect(saved.ok()).toBeTruthy();
+  await p.reload();
+  await expect.poll(sizes).not.toEqual(usual);
+  const chosen = await sizes();
+
+  await signOut(p, "member");
+  await expect.poll(sizes).toEqual(chosen);
+  // And on the next visit.
+  await p.goto("/login");
+  await expect(heading).toBeVisible();
+  await expect.poll(sizes).toEqual(chosen);
+  expect((await storedLook(p)).settingsCached).toBe(false);
+
+  // Whoever signs in next has their own.
+  await signInWithForm(p, "viewer", ACCOUNTS.viewer.password);
+  await expect(videoCard(p, "Aurora Drift").first()).toBeVisible();
+  await expect.poll(sizes).toEqual(usual);
+  await signOut(p, "viewer");
+  await expect.poll(sizes).toEqual(usual);
+  await ctx.close();
+});
+
 test("the sign-in page shows the last account's own background image without a session", async ({
   page,
   browser,

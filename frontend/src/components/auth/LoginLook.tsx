@@ -41,7 +41,7 @@ export function KeepLoginLook() {
 }
 
 /**
- * On the sign-in page: the theme, panels and background of the last account
+ * On the sign-in page: the theme, sizes, panels and background of the last account
  * signed in on this browser. Nothing when there is none (the default look).
  * It only paints the page: nothing here is saved as anyone's preferences.
  */
