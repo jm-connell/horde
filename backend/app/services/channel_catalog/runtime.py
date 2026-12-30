@@ -508,6 +508,30 @@ def enqueue_channel(
     return catalog_id
 
 
+def list_subscribed(channel_url: str, channel_name: str | None) -> None:
+    """Queue the uploads of a channel somebody just subscribed to, unless it has a
+    list, or one that goes by its name under the channel's other kind of address
+    (``enqueue_channel`` would make that one this channel's, and a name proves
+    nothing). Merges no lists, so it is quick with hundreds of them."""
+    url = _normalize_channel_url(channel_url)
+    if not _enabled() or not url or not is_youtube_channel_url(url):
+        return
+    with Session(get_engine()) as session:
+        if get_catalog_by_url(session, url, channel_name=channel_name) is not None:
+            return
+        session.add(
+            ChannelCatalog(
+                channel_url=url,
+                channel_name=channel_name,
+                status=ChannelCatalogStatus.queued,
+                max_videos=_max_videos(),
+                updated_at=utcnow(),
+            )
+        )
+        session.commit()
+    _wake.set()
+
+
 def maybe_enqueue_for_feed(
     channel_url: str, *, channel_name: str | None = None
 ) -> None:
@@ -707,8 +731,9 @@ def _queued(session: Session) -> list[ChannelCatalog]:
     )
 
 
-def _next_queued(session: Session) -> ChannelCatalog | None:
-    queued = _queued(session)
+def _next_queued(session: Session, *, details: bool = True) -> ChannelCatalog | None:
+    """``details``: whether one that only has details left may be it."""
+    queued = [c for c in _queued(session) if details or c.phase != DETAILS]
     turns = _turns(session, queued)
     return min(queued, key=lambda c: turns[require_id(c)], default=None)
 
@@ -761,11 +786,12 @@ def _queue_waiting(session: Session) -> None:
 def next_job(session: Session) -> int | None:
     """The id of the catalog to work on now. While YouTube's refusal is waited
     out, that is only a channel never listed before."""
-    if current().catalog_pause.seconds_paused() > 0:
+    paused = current().catalog_pause.seconds_paused() > 0
+    if paused:
         _put_refreshes_aside(session)
     else:
         _queue_waiting(session)
-    job = _next_queued(session)
+    job = _next_queued(session, details=not paused)
     return job.id if job is not None else None
 
 

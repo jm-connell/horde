@@ -22,6 +22,7 @@ from app.services import follows
 from app.services.channel_catalog import index as idx
 from app.services.channel_catalog import runtime
 from app.services.channel_catalog.pause import CatalogPause
+from app.services.channel_catalog.query import catalog_feed_page
 from app.services.extract_failure import youtube_resume_at
 
 # Bound before the fixtures stub it.
@@ -575,6 +576,12 @@ def test_a_new_channel_does_not_wait_for_anothers_older_videos(
     assert turns(3) == ["nobodys", "first", "second"]
     assert len(refusing["asked"]) == 10 + 10 + 15
     assert {c.indexed_count for c in waiting} == {15}
+    # One that waits shows what is listed, and is left alone while YouTube refuses.
+    page = catalog_feed_page(session, waiting[1].channel_url)
+    assert page is not None and len(page["entries"]) == 15
+    current().catalog_pause.push_back()
+    assert runtime.next_job(session) is None
+    current().catalog_pause.end()
     # ... then the older ones, those of a channel nobody subscribes to last.
     assert turns(2) == ["first", "nobodys"]
     assert len(refusing["asked"]) == 45

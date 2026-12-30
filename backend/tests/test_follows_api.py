@@ -541,3 +541,14 @@ def test_subscribing_lists_the_channels_uploads(client, fetched, session):
     [catalog] = session.exec(select(ChannelCatalog)).all()
     assert catalog.channel_url == "https://youtube.com/@tomjerry"
     assert catalog.status == ChannelCatalogStatus.queued
+
+
+def test_subscribing_takes_no_list_over_by_its_name(client, fetched, session):
+    """Two channels can have one name; the list of the other is not this one's."""
+    other = "https://youtube.com/channel/UC" + "a" * 22
+    session.add(ChannelCatalog(channel_url=other, channel_name="Tom & Jerry"))
+    session.commit()
+    client.put("/api/follows", json={"channel_url": "@TomJerry"})
+    assert [c.channel_url for c in session.exec(select(ChannelCatalog)).all()] == [
+        other
+    ]

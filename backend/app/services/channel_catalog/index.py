@@ -613,6 +613,10 @@ def index_catalog(catalog_id: int) -> None:
         channel_name = catalog.channel_name
         max_videos = catalog.max_videos
         channel_total = catalog.channel_total if listed else None
+        # As the listing found it; the details may take some videos away since.
+        reached_end = (
+            channel_total is not None and catalog.indexed_count >= channel_total
+        )
 
     _set_runtime(
         running=True,
@@ -637,7 +641,6 @@ def index_catalog(catalog_id: int) -> None:
     try:
         offset = 0
         position = 0
-        reached_end = False
         listing_skips = 0
         with _flat_pages(channel_url) as fetch_page:
             while not listed and position < max_videos and not should_stop():
