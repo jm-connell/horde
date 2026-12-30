@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { contextAs, CSRF_HEADERS, expect, settled, test } from "./fixtures";
 
 test("a playlist is built, reordered, trimmed and deleted", async ({
@@ -242,4 +243,57 @@ test("a playlist mixes downloaded and streamed videos and can leave the server",
   await expect(
     panel.getByRole("button", { name: "Remove from server" })
   ).toHaveCount(0);
+});
+
+test("the buttons of an open playlist never lie on top of each other", async ({
+  page,
+}) => {
+  await page.goto("/playlists");
+  await page.getByRole("heading", { name: "Watch later", level: 3 }).click();
+  const panel = page.getByRole("region");
+  // With only downloaded videos left there is no "Download all", and the
+  // buttons after it fit beside "Add video" on a phone, or nearly.
+  await panel
+    .locator("[data-horde='playlist-entry']", { hasText: "Ridge walk" })
+    .getByTitle("Remove from playlist")
+    .click();
+  await expect(
+    panel.getByRole("button", { name: /^Download all/ })
+  ).toHaveCount(0);
+  const add = panel.getByRole("button", { name: "Add video", exact: true });
+  const search = panel.getByRole("combobox");
+  const controls = ["Play all", "Remove from server", "Delete"].map((name) =>
+    panel.getByRole("button", { name, exact: true })
+  );
+  await expect(controls[1]).toBeVisible();
+  /** Pairs that share a spot, by place in the list. */
+  const overlaps = async (all: Locator[]) => {
+    const boxes = await Promise.all(
+      all.map(async (control) => (await control.boundingBox())!)
+    );
+    return boxes.flatMap((a, i) =>
+      boxes.flatMap((b, j) =>
+        i < j &&
+        a.x < b.x + b.width &&
+        b.x < a.x + a.width &&
+        a.y < b.y + b.height &&
+        b.y < a.y + a.height
+          ? [`${i} and ${j}`]
+          : []
+      )
+    );
+  };
+  // Phones upright and on their side.
+  for (const width of [390, 440, 844]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => overlaps([add, ...controls])).toEqual([]);
+    await add.click();
+    await expect(search).toBeFocused();
+    await expect.poll(() => overlaps([search, ...controls])).toEqual([]);
+    // Room to read what is typed.
+    await expect
+      .poll(async () => (await search.boundingBox())!.width)
+      .toBeGreaterThan(150);
+    await panel.getByRole("button", { name: "Close add video" }).click();
+  }
 });

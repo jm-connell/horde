@@ -518,7 +518,8 @@ export default function PlaylistRow({
           ) : !current ? null : (
             <>
               <div className="flex flex-wrap items-start gap-2">
-                <div className="flex min-w-0 flex-1 flex-nowrap items-start gap-2">
+                {/* At least as wide as its buttons, so the others wrap under it. */}
+                <div className="flex min-w-max flex-1 flex-nowrap items-start gap-2">
                   <button
                     type="button"
                     onClick={playAll}
