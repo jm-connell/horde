@@ -82,6 +82,7 @@ test("two-step sign-in: set up, sign in with a code, then with a recovery code",
   await signOut(p, "twostep");
 
   // Password right: the code step, with the name and the redirect kept.
+  await p.goto("/api/health");
   await p.goto("/login?username=twostep&next=%2Fplaylists");
   await p.getByLabel("Password").fill(PASSWORD);
   await p.getByRole("button", { name: "Sign in" }).click();
@@ -102,6 +103,11 @@ test("two-step sign-in: set up, sign in with a code, then with a recovery code",
   // The step used to turn it on is spent: the next one signs in.
   await field.fill(totpCode(secret, 1));
   await p.getByRole("button", { name: "Verify" }).click();
+  await expect(p).toHaveURL(/\/playlists$/);
+  // The sign-in page is not behind it: Back leaves for the page before.
+  await p.goBack();
+  await expect(p).toHaveURL(/\/api\/health$/);
+  await p.goForward();
   await expect(p).toHaveURL(/\/playlists$/);
   await signOut(p, "twostep");
 

@@ -74,6 +74,33 @@ test("a deep link survives the sign-in round trip", async ({
   await ctx.close();
 });
 
+test("one Back after signing in returns to where the visitor came from", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const list = await (await page.request.get("/api/videos")).json();
+  const id = (list.items as { id: number }[])[0].id;
+  // Opened plainly, and through a link to a video.
+  for (const target of ["/", `/watch/${id}`]) {
+    const ctx = await anonymousContext(browser, baseURL);
+    const p = await ctx.newPage();
+    // Another page of this address stands for the site they came from.
+    await p.goto("/api/health");
+    await p.goto(target);
+    await expect(p).toHaveURL(/\/login\?next=/);
+    await signInWithForm(p, "admin", ACCOUNTS.admin.password);
+    await expect(p).toHaveURL(new RegExp(`${target}$`));
+    await expect(p.locator('[data-horde="account-menu"]')).toBeVisible();
+    await p.goBack();
+    await expect(p).toHaveURL(/\/api\/health$/);
+    // The sign-in form is not ahead of them either.
+    await p.goForward();
+    await expect(p).toHaveURL(new RegExp(`${target}$`));
+    await ctx.close();
+  }
+});
+
 test("an unsafe next target is ignored", async ({ page, browser, baseURL }) => {
   void page;
   const ctx = await anonymousContext(browser, baseURL);

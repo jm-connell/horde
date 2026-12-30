@@ -53,9 +53,10 @@ function SignInForms() {
   const pendingPassword = useRef("");
 
   const enterApp = () => {
-    // A full load starts the app from a clean slate for this user.
+    // A full load starts the app from a clean slate for this user. It takes
+    // this page's place: Back onto the sign-in page would only lead here again.
     clearLocalSettings();
-    window.location.assign(withBase(safeNextPath(params.get("next"))));
+    window.location.replace(withBase(safeNextPath(params.get("next"))));
   };
 
   const startSecondStep = (pendingToken: string, forPassword: string) => {
