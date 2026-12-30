@@ -1,3 +1,5 @@
+import Collapse from "../../components/Collapse";
+import { ChevronIcon } from "../../components/icons";
 import { CHIP, CHIP_ACTIVE, PANEL_BTN } from "./constants";
 import { useShownSection } from "./context";
 
@@ -105,6 +107,38 @@ export function ProcessActionRow({
         {busy ? "Queuing…" : "Queue"}
       </button>
     </div>
+  );
+}
+
+/** Seldom needed controls under a button that unfolds them. */
+export function Fold({
+  label,
+  open,
+  onToggle,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="mb-2 inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wider text-muted hover:text-gray-300"
+      >
+        <ChevronIcon
+          className={`h-3 w-3 shrink-0 transition-transform duration-200 ease-fluid ${
+            open ? "" : "-rotate-90"
+          }`}
+        />
+        {label}
+      </button>
+      <Collapse open={open}>{children}</Collapse>
+    </>
   );
 }
 

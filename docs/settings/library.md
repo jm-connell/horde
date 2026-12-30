@@ -101,7 +101,7 @@ These are **top-level** keys (not the `ui` blob). The whole section is server-wi
 | Recommendations learn from the household | `discovery_household` | `true` | boolean |
 | Show YouTube comments | `comments_enabled` | `true` | boolean |
 
-When the channel catalog is enabled, Horde lists **YouTube** channel uploads in the background (titles; descriptions for the newest ~200) when you download from a channel or open its feed, so feed search works beyond the loaded page. Non-YouTube channel URLs are skipped.
+The list and its size are under **Advanced**, at the end of the section. When the channel catalog is enabled, Horde lists **YouTube** channel uploads in the background (titles; descriptions for the newest ~200) when you download from a channel or open its feed, so feed search works beyond the loaded page. Non-YouTube channel URLs are skipped.
 
 **Max listed videos per channel** caps how many of each channel's uploads are listed, newest first, for channel feed search and auto-download. It does not limit how many videos you can download, or how many [Ask indexes](#videos-indexed-per-channel).
 

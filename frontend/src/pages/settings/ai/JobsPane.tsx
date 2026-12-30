@@ -1,12 +1,11 @@
 import { api } from "../../../api";
 import { describeError } from "../../../apiErrors";
 import ThemedSelect from "../../../components/ThemedSelect";
-import Collapse from "../../../components/Collapse";
 import type { AiSchedule } from "../../../types";
 import AiQueueStatus from "../AiQueueStatus";
 import { useSettingsPage } from "../context";
 import { useAiPage } from "./aiPageContext";
-import { ProcessActionRow, Section } from "../ui";
+import { Fold, ProcessActionRow, Section } from "../ui";
 import { AI_SCHEDULE_OPTIONS, INPUT_COMPACT, PANEL_BTN } from "../constants";
 
 export default function JobsPane() {
@@ -353,29 +352,13 @@ export default function JobsPane() {
           </div>
 
           <div className="border-t border-ink-800 pt-3">
-            <button
-              type="button"
-              onClick={() => setIndividualStepsOpen((o) => !o)}
-              aria-expanded={stepsOpen}
-              className="mb-2 inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wider text-muted hover:text-gray-300"
+            <Fold
+              label={
+                stepsOpen ? "Hide individual steps" : "Show individual steps"
+              }
+              open={stepsOpen}
+              onToggle={() => setIndividualStepsOpen((o) => !o)}
             >
-              <svg
-                viewBox="0 0 24 24"
-                className={`h-3 w-3 shrink-0 transition-transform duration-200 ease-fluid ${
-                  stepsOpen ? "" : "-rotate-90"
-                }`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-              {stepsOpen ? "Hide individual steps" : "Show individual steps"}
-            </button>
-            <Collapse open={stepsOpen}>
               <div className="space-y-4">
                 <div>
                   <p className="mb-1 text-xs font-medium uppercase tracking-wider text-muted">
@@ -434,7 +417,7 @@ export default function JobsPane() {
                   </div>
                 </div>
               </div>
-            </Collapse>
+            </Fold>
           </div>
         </div>
       </Section>

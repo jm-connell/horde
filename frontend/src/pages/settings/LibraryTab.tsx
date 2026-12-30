@@ -1,9 +1,10 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useHelpChat } from "../../context/HelpChatContext";
 import { useSettingsPage } from "./context";
 import { useLibraryState } from "./useLibraryState";
-import { Section, SettingRow, Toggle, Chip } from "./ui";
+import { Chip, Fold, Section, SettingRow, Toggle } from "./ui";
 import {
   CATALOG_INDEX_TIP,
   CATALOG_MAX_TIP,
@@ -87,6 +88,16 @@ const HELP_DATA_TERMS = [
   "consent",
 ];
 
+/** Folded away: a search or a link for one of them opens it. */
+const VIDEO_LIST_TERMS = [
+  "advanced",
+  "channel catalog",
+  "video lists",
+  "listed",
+  "uploads",
+  "max videos",
+];
+
 const DOWNLOAD_PREF_TERMS = [
   "download count",
   "navigation",
@@ -121,6 +132,10 @@ export default function LibraryTab() {
   const helpChat = useHelpChat();
   // Download preferences only matter to someone who may download (admins can).
   const canDownload = can("download");
+  const linked = new URLSearchParams(useLocation().search).get("find");
+  const [listsOpen, setListsOpen] = useState(false);
+  if (linked === "video-lists" && !listsOpen) setListsOpen(true);
+  const listsShown = listsOpen || (q !== "" && match(...VIDEO_LIST_TERMS));
   const {
     appSettings,
     catalogMaxInput,
@@ -489,7 +504,7 @@ export default function LibraryTab() {
 
       <Section
         anchor="metadata"
-        title="Metadata and video lists"
+        title="Search and Recommended"
         hidden={
           !isAdmin ||
           !match(
@@ -499,15 +514,11 @@ export default function LibraryTab() {
             "discovery",
             "top comments",
             "replies",
-            "listed",
             "resync",
             "thumbnails",
             "captions",
             "view counts",
-            "channel catalog",
-            "video lists",
             "index",
-            "uploads",
             "refresh automatically",
             "refresh interval",
             "youtube only",
@@ -523,73 +534,6 @@ export default function LibraryTab() {
       >
         <div className="space-y-6">
           <div className="space-y-4">
-            <SettingRow
-              title="Keep a list of each channel’s uploads"
-              control={
-                <div className="flex items-center gap-2">
-                  <HelpTip text={CATALOG_INDEX_TIP} />
-                  <Toggle
-                    checked={appSettings?.channel_catalog_enabled ?? true}
-                    onChange={() =>
-                      void saveCatalogSettings({
-                        channel_catalog_enabled: !(
-                          appSettings?.channel_catalog_enabled ?? true
-                        ),
-                      })
-                    }
-                  />
-                </div>
-              }
-            />
-            <div>
-              <label
-                htmlFor="settings-catalog-max"
-                className="mb-1 flex items-center gap-1.5 text-xs text-muted"
-              >
-                Max listed videos per channel
-                <HelpTip text={CATALOG_MAX_TIP} />
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  id="settings-catalog-max"
-                  type="number"
-                  min={100}
-                  max={5000}
-                  step={100}
-                  value={catalogMaxInput}
-                  onChange={(e) => setCatalogMaxInput(e.target.value)}
-                  onBlur={() => {
-                    const n = parseInt(catalogMaxInput, 10);
-                    if (isNaN(n)) {
-                      setCatalogMaxInput(
-                        String(appSettings?.channel_catalog_max_videos ?? 1000)
-                      );
-                      return;
-                    }
-                    const clamped = Math.max(100, Math.min(5000, n));
-                    setCatalogMaxInput(String(clamped));
-                    if (
-                      clamped !==
-                      (appSettings?.channel_catalog_max_videos ?? 1000)
-                    ) {
-                      void saveCatalogSettings({
-                        channel_catalog_max_videos: clamped,
-                      });
-                    }
-                  }}
-                  className={INPUT_COMPACT}
-                />
-                <span className="text-xs text-muted">100–5000</span>
-              </div>
-              {parseInt(catalogMaxInput, 10) > 1000 && (
-                <p className="mt-1.5 text-xs text-warning">
-                  Long lists can slow other YouTube work.
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="space-y-4 border-t border-ink-700 pt-6">
-            <h3 className={SUBHEAD}>Search and Recommended</h3>
             <p className="text-xs text-muted">Searches are sent to YouTube.</p>
             <SettingRow
               anchor="youtube-channel-search"
@@ -786,6 +730,84 @@ export default function LibraryTab() {
             />
           </div>
         </div>
+      </Section>
+
+      <Section
+        anchor="video-lists"
+        hidden={!isAdmin || !match(...VIDEO_LIST_TERMS)}
+      >
+        <Fold
+          label="Advanced"
+          open={listsShown}
+          onToggle={() => setListsOpen(!listsShown)}
+        >
+          <div className="space-y-4">
+            <SettingRow
+              title="Keep a list of each channel’s uploads"
+              control={
+                <div className="flex items-center gap-2">
+                  <HelpTip text={CATALOG_INDEX_TIP} />
+                  <Toggle
+                    checked={appSettings?.channel_catalog_enabled ?? true}
+                    onChange={() =>
+                      void saveCatalogSettings({
+                        channel_catalog_enabled: !(
+                          appSettings?.channel_catalog_enabled ?? true
+                        ),
+                      })
+                    }
+                  />
+                </div>
+              }
+            />
+            <div>
+              <label
+                htmlFor="settings-catalog-max"
+                className="mb-1 flex items-center gap-1.5 text-xs text-muted"
+              >
+                Max listed videos per channel
+                <HelpTip text={CATALOG_MAX_TIP} />
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="settings-catalog-max"
+                  type="number"
+                  min={100}
+                  max={5000}
+                  step={100}
+                  value={catalogMaxInput}
+                  onChange={(e) => setCatalogMaxInput(e.target.value)}
+                  onBlur={() => {
+                    const n = parseInt(catalogMaxInput, 10);
+                    if (isNaN(n)) {
+                      setCatalogMaxInput(
+                        String(appSettings?.channel_catalog_max_videos ?? 1000)
+                      );
+                      return;
+                    }
+                    const clamped = Math.max(100, Math.min(5000, n));
+                    setCatalogMaxInput(String(clamped));
+                    if (
+                      clamped !==
+                      (appSettings?.channel_catalog_max_videos ?? 1000)
+                    ) {
+                      void saveCatalogSettings({
+                        channel_catalog_max_videos: clamped,
+                      });
+                    }
+                  }}
+                  className={INPUT_COMPACT}
+                />
+                <span className="text-xs text-muted">100–5000</span>
+              </div>
+              {parseInt(catalogMaxInput, 10) > 1000 && (
+                <p className="mt-1.5 text-xs text-warning">
+                  Long lists can slow other YouTube work.
+                </p>
+              )}
+            </div>
+          </div>
+        </Fold>
       </Section>
 
       <TrashSection />

@@ -49,6 +49,24 @@ test("a deep link opens the AI jobs pane and a search jumps to another tab", asy
   ).toBeVisible();
 });
 
+test("what is under Advanced opens for a search and for a link", async ({
+  page,
+}) => {
+  const lists = page.getByLabel(/^Max listed videos per channel/);
+  await page.goto("/settings?tab=library");
+  const advanced = page.getByRole("button", { name: "Advanced" });
+  await expect(advanced).toHaveAttribute("aria-expanded", "false");
+  await page.getByLabel("Search settings").fill("channel catalog");
+  await expect(advanced).toHaveAttribute("aria-expanded", "true");
+  await expect(lists).toBeInViewport();
+
+  await page.goto("/settings?tab=library&find=video-lists");
+  await expect(advanced).toHaveAttribute("aria-expanded", "true");
+  await expect(lists).toBeInViewport();
+  await advanced.click();
+  await expect(advanced).toHaveAttribute("aria-expanded", "false");
+});
+
 test("the settings search never leaves the panel blank", async ({ page }) => {
   await page.goto("/settings?tab=appearance");
   const search = page.getByLabel("Search settings");
