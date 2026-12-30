@@ -292,3 +292,41 @@ test("a file that is there already is named on the second one", async ({
     page.getByRole("heading", { name: "Harbor walk" })
   ).toBeVisible();
 });
+
+test("a picture that is still being made is said in words, not shown broken", async ({
+  page,
+}) => {
+  // The list says there is a thumbnail, but its file is not there (yet).
+  await page.route(/\/api\/review\?limit=(?!1&)/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { items: object[] };
+    const items = body.items.map((i) => ({ ...i, has_thumbnail: true }));
+    await route.fulfill({ response, json: { ...body, items } });
+  });
+  await page.route(/\/api\/thumbnails\//, (route) =>
+    route.fulfill({ status: 404, json: { detail: "No thumbnail" } })
+  );
+  let made = () => {};
+  const making = new Promise<void>((done) => (made = done));
+  await page.route(/\/thumbnail\/candidates/, async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>',
+      });
+    await making;
+    const url = "/api/videos/1/thumbnail/candidates/0";
+    await route.fulfill({
+      json: { candidates: [{ index: 0, at_seconds: 1, url }] },
+    });
+  });
+
+  await page.goto("/import");
+  const item = page.locator("[data-horde='import-item']");
+  await expect(item.getByText("Making a thumbnail…")).toBeVisible();
+  await expect(item.locator("img")).toHaveCount(0);
+
+  made();
+  await expect(item.locator("img")).toBeVisible();
+  await expect(item.getByText("Making a thumbnail…")).toHaveCount(0);
+});

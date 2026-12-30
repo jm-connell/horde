@@ -89,6 +89,8 @@ export default function VideoEditForm({
   const [candIndex, setCandIndex] = useState(0);
   const [candLoading, setCandLoading] = useState(false);
   const [candVersion, setCandVersion] = useState(0);
+  /** Pictures that did not load: still being made, or made anew elsewhere. */
+  const [broken, setBroken] = useState<string[]>([]);
 
   useEffect(() => {
     if (focusField === "notes") {
@@ -302,11 +304,10 @@ export default function VideoEditForm({
   const labelClass = "mb-1 block text-xs font-medium text-gray-300";
 
   const activeCand = candidates[candIndex];
-  const previewSrc = activeCand
-    ? withBase(`${activeCand.url}?v=${candVersion}`)
-    : thumb
-      ? `${thumb}?v=${thumbVersion}`
-      : null;
+  const previewSrc = [
+    activeCand && withBase(`${activeCand.url}?v=${candVersion}`),
+    thumb && `${thumb}?v=${thumbVersion}`,
+  ].find((src) => src && !broken.includes(src));
 
   return (
     <div className="ui-panel rounded-xl bg-ink-900 p-5 ring-1 ring-ink-700">
@@ -321,11 +322,12 @@ export default function VideoEditForm({
                 height={180}
                 src={previewSrc}
                 alt={video.title}
+                onError={() => setBroken((b) => [...b, previewSrc])}
                 className="h-full w-full object-cover"
               />
             ) : (
               <div className="flex h-full items-center justify-center text-muted">
-                No thumbnail
+                {candLoading ? "Making a thumbnail…" : "No thumbnail"}
               </div>
             )}
             {candidates.length > 1 && (
