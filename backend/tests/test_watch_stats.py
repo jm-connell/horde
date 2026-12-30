@@ -297,6 +297,25 @@ def _stats(session, user, range_key="7d", tz="UTC"):
     return watch_stats.compute(session, user.id, range_key, name, zone, now=NOW)
 
 
+def test_a_video_finished_twice_counts_once_in_the_chart_too(
+    session, seeded, admin_user, set_watch
+):
+    for hours in (1, 24 * 5):  # today again, and five days ago
+        session.add(
+            UserWatchTime(
+                user_id=admin_user.id,
+                video_id=seeded["north"].id,
+                hour_start=_hours_ago(hours),
+                seconds=600,
+                finished=2,
+            )
+        )
+    session.commit()
+    stats = _stats(session, admin_user)
+    assert stats.totals.videos_finished == 2
+    assert [d.finished for d in stats.days] == [0, 1, 0, 0, 0, 1, 1]
+
+
 def test_stats_add_up_the_range(session, seeded, admin_user):
     stats = _stats(session, admin_user)
     assert stats.start_day == "2026-03-04"
