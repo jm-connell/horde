@@ -366,7 +366,7 @@ def get_security_checklist(
     """Pass/warn lines about how this server is exposed (for the Settings → System card).
 
     Computed from what the process knows: this request, the proxy and host settings,
-    the two-step requirement, which administrators have it, the environment switches
+    the two-factor requirement, which administrators have it, the environment switches
     and the cached update check.
     """
     from ..security import HostPolicy

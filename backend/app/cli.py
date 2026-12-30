@@ -7,7 +7,7 @@
 The password is prompted for (twice) on a terminal, or read from standard input
 when piped (``echo 'new password' | docker exec -i horde python -m app.cli ...``).
 Resetting a password also signs that user out everywhere. ``reset-2fa`` turns
-off the account's two-step sign-in (a lost phone and no recovery codes) and signs
+off the account's two-factor authentication (a lost phone and no recovery codes) and signs
 it out everywhere too.
 """
 
@@ -57,9 +57,7 @@ def _reset_two_factor(session: Session, username: str) -> str:
     if user is None:
         raise accounts.UserNotFound(f"No user named {username!r}")
     two_factor.reset(session, require_id(user))
-    return (
-        f"Two-step sign-in is off for {user.username}. They are signed out everywhere."
-    )
+    return f"Two-factor authentication is off for {user.username}. They are signed out everywhere."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -68,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     for name, text in (
         ("reset-password", "Set a new password (also re-enables the account)"),
         ("create-admin", "Create an administrator account"),
-        ("reset-2fa", "Turn off an account's two-step sign-in"),
+        ("reset-2fa", "Turn off an account's two-factor authentication"),
     ):
         command = sub.add_parser(name, help=text)
         command.add_argument("username")

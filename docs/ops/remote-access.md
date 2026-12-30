@@ -1,6 +1,6 @@
 # Remote access
 
-Horde is for a LAN by default. Its own [sign-in](authentication.md) has throttled passwords and optional [two-step sign-in](authentication.md#two-step-sign-in), but no email recovery, and an administrator can use any configured OpenRouter key. Do not publish host port **8686** raw: to reach Horde from outside either use a VPN (below) or follow the [internet exposure checklist](internet-exposure.md).
+Horde is for a LAN by default. Its own [sign-in](authentication.md) has throttled passwords and optional [two-factor authentication](authentication.md#two-step-sign-in), but no email recovery, and an administrator can use any configured OpenRouter key. Do not publish host port **8686** raw: to reach Horde from outside either use a VPN (below) or follow the [internet exposure checklist](internet-exposure.md).
 
 See [Security model](../design/security-model.md) and [Ports & networking](ports-networking.md).
 
@@ -30,7 +30,7 @@ WireGuard works the same way: join the LAN (or route to it), then use the Horde 
 
 ## Public HTTPS {#public}
 
-To publish Horde under a public name with its own login, TLS, `HORDE_TRUST_PROXY`, `HORDE_ALLOWED_HOSTS` and required two-step sign-in, follow the [internet exposure checklist](internet-exposure.md). It has Caddy and nginx examples and the risks that remain.
+To publish Horde under a public name with its own login, TLS, `HORDE_TRUST_PROXY`, `HORDE_ALLOWED_HOSTS` and required two-factor authentication, follow the [internet exposure checklist](internet-exposure.md). It has Caddy and nginx examples and the risks that remain.
 
 ## Public HTTPS with an extra gate: Caddy + HTTP Basic Auth {#caddy-basic-auth}
 

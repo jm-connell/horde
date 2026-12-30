@@ -27,7 +27,7 @@ only for GET/HEAD on ``MONITORING_ROUTES``. Such a request has no
 handlers of those routes look at it (``require_monitor_or_admin``). Elsewhere
 the header is ignored, so the request is as anonymous as one without it.
 
-When the administrator requires two-step sign-in (``require_two_factor``), an
+When the administrator requires two-factor authentication (``require_two_factor``), an
 account that has not set it up is identified like anyone else but marked
 ``must_enroll_two_factor``; the middleware then refuses every route except the
 exact ``ENROLLMENT_ROUTES`` (and the public ones) with 403
@@ -90,7 +90,7 @@ FIRST_RUN_ROUTES = frozenset(
 RESTORE_NOT_ALLOWED = (
     "Horde already has an account: sign in as an administrator to restore"
 )
-#: All that an account which must set up two-step sign-in may do until it has:
+#: All that an account which must set up two-factor authentication may do until it has:
 #: read its state, sign out, and enroll.
 ENROLLMENT_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
@@ -157,7 +157,7 @@ def invalid_monitoring_token_response() -> JSONResponse:
 def enrollment_required_response() -> JSONResponse:
     return error_response(
         403,
-        "Set up two-step sign-in to continue. An administrator requires it.",
+        "Set up two-factor authentication to continue. An administrator requires it.",
         "two_factor_enrollment_required",
     )
 
@@ -186,7 +186,7 @@ def two_factor_requirement(runtime: AuthRuntime) -> str:
 
 
 def flag_enrollment(runtime: AuthRuntime, user: AuthUser) -> AuthUser:
-    """``user``, marked as having to set up two-step sign-in if the setting says so."""
+    """``user``, marked as having to set up two-factor authentication if the setting says so."""
     if user.two_factor_enabled:
         return user
     if two_factor.required_for(two_factor_requirement(runtime), is_admin=user.is_admin):
@@ -469,7 +469,7 @@ def ensure_recent_auth(request: Request, session: Session) -> None:
     """403 ``reauth_required`` unless this session proved the password in the last 10 minutes.
 
     The step-up for the actions that would let a stolen session cookie outlive
-    its theft (a new administrator, another account's password, the two-step
+    its theft (a new administrator, another account's password, the two-factor
     requirement ...). A sign-in counts, and so does ``POST /api/auth/reauth``.
     Nothing to prove when sign-in is disabled (a proxy vouches for the caller
     and there is no session).

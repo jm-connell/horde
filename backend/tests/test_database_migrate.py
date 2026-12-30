@@ -1029,7 +1029,7 @@ def test_a_violation_the_repair_cannot_fix_does_not_rotate_the_backups(init_db):
 
 
 def test_two_factor_revision_leaves_existing_accounts_without_it(tmp_dirs):
-    """0015 -> 0016: accounts and their sessions survive; two-step sign-in starts off."""
+    """0015 -> 0016: accounts and their sessions survive; two-factor authentication starts off."""
     from alembic import command
 
     from app.database import init_db

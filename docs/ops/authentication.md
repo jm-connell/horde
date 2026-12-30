@@ -112,27 +112,27 @@ A link works **once** and expires after **7 days**. Unused links are listed with
 
 ## Confirming your password for sensitive actions {#reauth}
 
-A browser that signed in is trusted with your history and preferences, but a stolen session cookie must not be enough to *keep* the account. So an administrator is asked for the password again (and a code, with two-step sign-in) before:
+A browser that signed in is trusted with your history and preferences, but a stolen session cookie must not be enough to *keep* the account. So an administrator is asked for the password again (and a code, with two-factor authentication) before:
 
 - adding a user, or making an account an administrator;
 - taking another account's administrator access away, disabling another account, or changing another account's permissions;
-- setting another account's password, deleting an account, resetting another account's two-step sign-in, or signing another account out (everywhere, or one device at a time);
-- changing *Require two-step sign-in*;
+- setting another account's password, deleting an account, resetting another account's two-factor authentication, or signing another account out (everywhere, or one device at a time);
+- changing *Require two-factor authentication*;
 - a factory reset (*Settings → System → Reset Horde*, with or without erasing the media).
 
 Signing in counts, and so does confirming: the next ten minutes need nothing more. The app shows a *Confirm your password* dialog when the server answers `403` with `code: "reauth_required"` and repeats the request once you confirm (`POST /api/auth/reauth {password, code}`, `204`, under the same throttle as the other password checks). Everything else an administrator does (re-enabling an account, the other settings, anything about your own account that is not on the list) needs nothing extra. Sessions that existed before an upgrade ask once. With `HORDE_AUTH_DISABLED=1` nothing is asked (the proxy signs people in).
 
 Setting your **own** password is not an administrator action: `PATCH /api/users/{id}` refuses it for your own account (`400`, `code: "use_change_password"`), because *Change password* asks for the current password and a thief with only the cookie does not have it.
 
-## Two-step sign-in {#two-step-sign-in}
+## Two-factor authentication {#two-step-sign-in}
 
 An account can ask for a code from an authenticator app (1Password, Aegis, Google Authenticator, Authy, ...) in addition to the password. It is optional unless an administrator [requires it](#requiring-two-step-sign-in). Standard TOTP (RFC 6238: SHA-1, 6 digits, 30 seconds), computed with the Python standard library.
 
-**Set up** in *Account settings → Two-step sign-in*: enter your password, scan the QR code (drawn on the server, so the secret never goes to a QR service) or type the key into the app, and enter the first code. Then Horde shows **ten recovery codes**, once: copy them or download a `.txt` and keep them somewhere safe and apart from the phone. Each recovery code works once, in place of an app code; Horde keeps only a keyed hash of each. Turning it on signs out your other browsers, because they signed in without a second step.
+**Set up** in *Account settings → Two-factor authentication*: enter your password, scan the QR code (drawn on the server, so the secret never goes to a QR service) or type the key into the app, and enter the first code. Then Horde shows **ten recovery codes**, once: copy them or download a `.txt` and keep them somewhere safe and apart from the phone. Each recovery code works once, in place of an app code; Horde keeps only a keyed hash of each. Turning it on signs out your other browsers, because they signed in without a second step.
 
-**Signing in** then takes two steps. A correct password answers `401` with `code: "totp_required"` and a ticket (`extra.pending_token`); the sign-in page asks for the code, or **Use a recovery code**, and sends `POST /api/auth/login/totp {pending_token, code}`, which starts the session. The ticket lasts five minutes, works once, is signed with the app's `secret_key` and is tied to the account's current password and second-factor state, so changing the password or turning two-step sign-in off or on voids it. Five wrong codes burn a ticket. A code is accepted for its own 30 second step and the one on either side (clock drift), and **a step that has been used is never accepted again**, so a code someone watched you type is useless. Wrong codes are counted in the [same throttle](#passwords-and-sessions) as wrong passwords, and a right password does not clear them. A right password whose code is still due uses up one of the five free tries like a wrong guess does (so a stolen password cannot be tried at will, and so a wrong code is judged one try sooner); the right code gives it back.
+**Signing in** then takes two steps. A correct password answers `401` with `code: "totp_required"` and a ticket (`extra.pending_token`); the sign-in page asks for the code, or **Use a recovery code**, and sends `POST /api/auth/login/totp {pending_token, code}`, which starts the session. The ticket lasts five minutes, works once, is signed with the app's `secret_key` and is tied to the account's current password and second-factor state, so changing the password or turning two-factor authentication off or on voids it. Five wrong codes burn a ticket. A code is accepted for its own 30 second step and the one on either side (clock drift), and **a step that has been used is never accepted again**, so a code someone watched you type is useless. Wrong codes are counted in the [same throttle](#passwords-and-sessions) as wrong passwords, and a right password does not clear them. A right password whose code is still due uses up one of the five free tries like a wrong guess does (so a stolen password cannot be tried at will, and so a wrong code is judged one try sooner); the right code gives it back.
 
-**Lost phone.** Use a recovery code, then set up again (*Turn off*, then *Set up*). With no code left, an administrator resets it in *Users → Edit → Reset two-step sign-in* (this signs the person out everywhere; the password alone works again). The administrator can run the same on the server:
+**Lost phone.** Use a recovery code, then set up again (*Turn off*, then *Set up*). With no code left, an administrator resets it in *Users → Edit → Reset two-factor authentication* (this signs the person out everywhere; the password alone works again). The administrator can run the same on the server:
 
 ```bash
 docker exec -it horde python -m app.cli reset-2fa <username>
@@ -146,9 +146,9 @@ The secret is stored as it is in the database (`users.totp_secret`), like the se
 
 API (all need a session; `setup` and `confirm` responses are `Cache-Control: no-store`): `GET /api/auth/2fa` (status, recovery codes left), `POST /api/auth/2fa/setup {current_password}` (secret, `otpauth://` link, QR as SVG), `POST /api/auth/2fa/confirm {code}` (recovery codes), `POST /api/auth/2fa/disable {current_password, code}`, `POST /api/auth/2fa/recovery-codes {current_password, code}`; for administrators `DELETE /api/users/{id}/two-factor`. With `HORDE_AUTH_DISABLED=1` they answer `400 auth_disabled`.
 
-### Requiring two-step sign-in {#requiring-two-step-sign-in}
+### Requiring two-factor authentication {#requiring-two-step-sign-in}
 
-*Settings → System → Security → Require two-step sign-in* (`require_two_factor` in `/api/settings`, administrators only) is **Optional**, **Administrators** or **Everyone**. An account that must use it but has not set it up is taken to the setup screen right after signing in and can do nothing else: the server answers every route except `GET /api/auth/state`, sign-out and the setup routes with `403` and `code: "two_factor_enrollment_required"` (including signed cast links). That applies to the administrator who changes the setting, too, at their next request. If the settings file becomes unreadable the last value Horde read stays in force until it can be read again; a damaged file's stand-in defaults are never taken for the requirement. With `HORDE_AUTH_DISABLED=1` nothing is required (the proxy signs people in).
+*Settings → System → Security → Require two-factor authentication* (`require_two_factor` in `/api/settings`, administrators only) is **Optional**, **Administrators** or **Everyone**. An account that must use it but has not set it up is taken to the setup screen right after signing in and can do nothing else: the server answers every route except `GET /api/auth/state`, sign-out and the setup routes with `403` and `code: "two_factor_enrollment_required"` (including signed cast links). That applies to the administrator who changes the setting, too, at their next request. If the settings file becomes unreadable the last value Horde read stays in force until it can be read again; a damaged file's stand-in defaults are never taken for the requirement. With `HORDE_AUTH_DISABLED=1` nothing is required (the proxy signs people in).
 
 ## Forgot your password
 
@@ -169,7 +169,7 @@ docker exec -it horde python -m app.cli reset-password <username>
 docker exec -it horde python -m app.cli create-admin <username>
 ```
 
-`reset-password` also re-enables a disabled account and signs the user out everywhere. `create-admin` adds another administrator. `reset-2fa` turns off an account's [two-step sign-in](#two-step-sign-in) and signs it out everywhere; `reset-password` leaves two-step sign-in as it is.
+`reset-password` also re-enables a disabled account and signs the user out everywhere. `create-admin` adds another administrator. `reset-2fa` turns off an account's [two-factor authentication](#two-step-sign-in) and signs it out everywhere; `reset-password` leaves two-factor authentication as it is.
 
 ## Public routes
 
@@ -182,7 +182,7 @@ Everything under `/api` (and `/docs`, `/redoc`, `/openapi.json`) requires a sess
 | `GET /api/health` | Health summary. Anonymous callers get only `status`, `setup_required` and `auth_required` |
 | `GET /api/auth/state` | The app asks who is signed in |
 | `POST /api/auth/login` | Sign in (first step) |
-| `POST /api/auth/login/totp` | Second step of a two-step sign-in: needs a signed ticket from the first |
+| `POST /api/auth/login/totp` | Second step of a two-factor sign-in: needs a signed ticket from the first |
 | `POST /api/auth/bootstrap` | Create the first admin; `409` once any account exists |
 | `POST /api/auth/forgot` | Write a one-time reset code to the server log; always `204` |
 | `POST /api/auth/reset` | New password with that code; signs in (or continues to the second step) |
@@ -221,11 +221,11 @@ A proxy on the same machine (the desktop app, or a container with host networkin
 
 ## What this does not do
 
-- **Two-step sign-in guards the sign-in, not a session that already exists.** A stolen `horde_session` cookie is a signed-in user until it is ended (*Signed-in devices*, or changing the password). The actions that would let a thief keep the account (adding, promoting, demoting or disabling a user, changing permissions, setting another account's password, signing another account out, a factory reset, changing the requirement, setting up an authenticator without the password) ask for the password again, see [above](#reauth); everything else a signed-in user can do, they can do.
+- **Two-factor authentication guards the sign-in, not a session that already exists.** A stolen `horde_session` cookie is a signed-in user until it is ended (*Signed-in devices*, or changing the password). The actions that would let a thief keep the account (adding, promoting, demoting or disabling a user, changing permissions, setting another account's password, signing another account out, a factory reset, changing the requirement, setting up an authenticator without the password) ask for the password again, see [above](#reauth); everything else a signed-in user can do, they can do.
 - **A required-but-not-yet-enrolled account is trust on first use.** Until its owner enrolls, whoever signs in with the password first gets the setup screen and attaches their own authenticator. Have every account enroll before you publish the port.
 
 - **Signing out does not clear offline copies.** Videos saved for offline viewing live in the browser's cache and IndexedDB, which belong to the browser profile, not the account. Each copy records who saved it, an account that turned off *share downloads* keeps its copies out of other accounts' lists, and an account with parental controls is given only the copies of its channels, but that is privacy in the app, not encryption: the files are readable to anyone with full access to the browser profile, and the saved check value of the owner's password (PBKDF2-SHA256, 600 000 iterations, used to unlock their downloads with no connection) could be attacked offline. That value exists only in browsers that hold downloads saved by the account: it is created when the account saves its first download there (or at a sign-in when they are already there), kept across sign-outs, and deleted with the last download. Anyone who can see a copy can remove it; only its owner can remove a private one. For real separation use a separate browser profile.
 - **Watch progress saved offline stays with its account.** A position saved while the server was unreachable is queued in the browser together with the id of the account that was signed in. When the connection is back, Horde asks the server who is signed in now and sends only that account's positions; another account's wait in the queue until that person signs in on the device again, and anything older than 30 days is dropped. Positions queued by releases before this behaviour did not record an account and are discarded on upgrade rather than guessed. A queued position also records when it was reached, and the server keeps it only if that account has saved nothing newer since on another device. The time stored is never more than a day in the past.
 - **Resume points of offline copies are per account too.** The saved video belongs to the device, but each account that plays it there has its own place in it. Online, it resumes where the server says that account is (the place reached on any device), unless this device holds a newer position it could not send yet; offline, it resumes where that account last was on this device, and an account that never played it there starts from the beginning. Copies saved by releases before this kept one position for the whole device; that position is dropped on upgrade rather than given to whoever opens the video next.
 
-Horde has no email, password-reset links or single sign-on (two-step sign-in is optional and covered above), and an account is a trust boundary for *history and preferences* more than a sandbox: members share the library and can see every video. The [security model](../design/security-model.md), [Security](security.md) and, for reaching Horde from outside, the [internet exposure checklist](internet-exposure.md) cover the rest.
+Horde has no email, password-reset links or single sign-on (two-factor authentication is optional and covered above), and an account is a trust boundary for *history and preferences* more than a sandbox: members share the library and can see every video. The [security model](../design/security-model.md), [Security](security.md) and, for reaching Horde from outside, the [internet exposure checklist](internet-exposure.md) cover the rest.

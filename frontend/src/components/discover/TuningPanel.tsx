@@ -357,9 +357,10 @@ const lean = (v: number, low: string, high: string, mid = "Default") =>
  * "Custom" and saves after a short pause; the feed re-ranks on its own.
  */
 export default function TuningPanel({
-  variant = "panel",
+  heading,
 }: {
-  variant?: "panel" | "page";
+  /** On a page: its heading, in place of the panel's own. */
+  heading?: ReactNode;
 }) {
   const { showError } = useToast();
   const [settings] = useSettings();
@@ -516,9 +517,7 @@ export default function TuningPanel({
         </div>
         {!active.startsWith("algo:") && (
           <p className="text-xs text-muted">
-            {preset
-              ? preset.description
-              : "Your own settings. Pick a preset to start over from it, or save them."}
+            {preset ? preset.description : "Your own settings."}
           </p>
         )}
         <SavedAlgorithms
@@ -931,10 +930,13 @@ export default function TuningPanel({
     </button>
   );
 
-  if (variant === "page") {
+  if (heading) {
     return (
       <div className="space-y-3">
-        <div className="flex justify-end">{reset}</div>
+        <div className="flex items-center justify-between gap-3">
+          {heading}
+          {reset}
+        </div>
         {body}
       </div>
     );

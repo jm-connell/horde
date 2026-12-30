@@ -12,7 +12,7 @@ Prefer **a VPN** ([Tailscale or WireGuard](remote-access.md#tailscale)) when you
 2. **TLS in front** ([HTTPS](#tls)). Never send passwords over plain HTTP across the internet.
 3. **Trust the proxy, and only the proxy** ([`HORDE_TRUST_PROXY=1`](#proxy), plus `HORDE_TRUSTED_PROXIES` with your proxy's address), with Horde reachable only through it.
 4. **List your public name** ([`HORDE_ALLOWED_HOSTS`](#hosts)).
-5. **Two-step sign-in set up by every account, then required of everyone** (*Settings → System → Security → Require two-step sign-in → Everyone*, see [below](#two-step)). Have each person enroll **before** you open the port.
+5. **Two-factor authentication set up by every account, then required of everyone** (*Settings → System → Security → Require two-factor authentication → Everyone*, see [below](#two-step)). Have each person enroll **before** you open the port.
 6. **Strong, unique passwords.** Horde accepts any non-empty password and only shows a strength meter: before exposing it, use a password manager and 16 characters or more.
 7. **Rate-limit sign-in at the proxy too** ([examples](#rate-limit)).
 8. **Keep updating** ([updates](#updates)).
@@ -148,12 +148,12 @@ HORDE_ALLOWED_HOSTS=horde.example.com
 
 Requests for any other `Host` get HTTP 400, which stops an attacker's name from pointing at your server (DNS rebinding). Do not use `*` on an exposed server. Details: [Allowed hosts](security.md#allowed-hosts).
 
-## Two-step sign-in {#two-step}
+## Two-factor authentication {#two-step}
 
 Passwords leak and get guessed; a code from an authenticator app on your phone makes either much less useful.
 
-1. Each person sets it up in **Account settings → Two-step sign-in** (a QR code, then a first code, then ten single-use recovery codes to keep somewhere safe). See [Two-step sign-in](authentication.md#two-step-sign-in). **Do this for every account before you open the port.**
-2. As administrator, set **Settings → System → Security → Require two-step sign-in** to **Everyone**. Accounts without it are taken to the setup screen at their next request and can do nothing else until it is done. *Administrators* limits that to admin accounts.
+1. Each person sets it up in **Account settings → Two-factor authentication** (a QR code, then a first code, then ten single-use recovery codes to keep somewhere safe). See [Two-factor authentication](authentication.md#two-step-sign-in). **Do this for every account before you open the port.**
+2. As administrator, set **Settings → System → Security → Require two-factor authentication** to **Everyone**. Accounts without it are taken to the setup screen at their next request and can do nothing else until it is done. *Administrators* limits that to admin accounts.
 
 Why enroll first: an account that is required to enroll but has not yet is *trust on first use*. Whoever signs in with its password before its owner does gets the setup screen and attaches **their** authenticator, and the owner is the one locked out. So the requirement protects only the accounts that have already enrolled. While the requirement is on, the Security card lists the accounts that have not.
 
@@ -173,7 +173,7 @@ Turn on [update checks and, if you can, the **Update now** button](../getting-st
 
 ## The Security card {#checklist-card}
 
-**Settings → System → Security** (administrators) lists, computed by the server from what it can see: whether *this* page came over HTTPS, whether a proxy is forwarding without `HORDE_TRUST_PROXY`, from an address that `HORDE_TRUSTED_PROXIES` leaves out, or without `X-Forwarded-For` or `X-Forwarded-Proto` (it names the missing one), whether `HORDE_ALLOWED_HOSTS` is `*`, whether two-step sign-in is required, which administrators lack it and (when it is required of everyone) which other accounts have not enrolled yet, `HORDE_AUTH_DISABLED`, `HORDE_ALLOW_PRIVATE_URLS` and whether an update is waiting. A tick means fine, a `!` means look at it. It is guidance, not a scanner: it cannot see your firewall, your certificate or your password strength, nor a proxy that sends no forwarded headers at all while the page is open over plain HTTP.
+**Settings → System → Security** (administrators) lists, computed by the server from what it can see: whether *this* page came over HTTPS, whether a proxy is forwarding without `HORDE_TRUST_PROXY`, from an address that `HORDE_TRUSTED_PROXIES` leaves out, or without `X-Forwarded-For` or `X-Forwarded-Proto` (it names the missing one), whether `HORDE_ALLOWED_HOSTS` is `*`, whether two-factor authentication is required, which administrators lack it and (when it is required of everyone) which other accounts have not enrolled yet, `HORDE_AUTH_DISABLED`, `HORDE_ALLOW_PRIVATE_URLS` and whether an update is waiting. A tick means fine, a `!` means look at it. It is guidance, not a scanner: it cannot see your firewall, your certificate or your password strength, nor a proxy that sends no forwarded headers at all while the page is open over plain HTTP.
 
 ## Hearing about attacks {#alerts}
 
@@ -187,8 +187,8 @@ Be honest with yourself about what this does **not** fix:
 - **Members are trusted not to be hostile.** They share the library and can see every video; a member with the `download` permission uses your bandwidth and disk, one with `use_ai` can spend your AI provider budget.
 - **Cast links are bearer URLs.** A signed `?mt=` media link works without a login for 12 hours for one video; anyone who gets the URL can fetch that video.
 - **The wiki is public.** `/wiki` and the interface files carry no data but are served without signing in.
-- **The secrets live in `DATA_DIR`.** Session hashes, the signing key (`secret_key`) and each account's two-step secret are in the data folder and its backups. Protect them like the library itself.
-- **A stolen session is a signed-in user.** Two-step sign-in protects the sign-in, not a cookie already issued. Horde asks an administrator for the password (and a code) again, within the last 10 minutes, before the actions that would let a thief keep the account: adding a user, making someone an administrator or taking that away, disabling an account, changing permissions, setting another account's password, signing another account out, resetting or deleting an account, a factory reset, and changing the two-step requirement. Setting your own password needs the current one. A thief with a cookie that is under ten minutes old, or one holding the administrator's password, is not stopped by this. Use *Signed-in devices* to end sessions; changing the password ends them all.
+- **The secrets live in `DATA_DIR`.** Session hashes, the signing key (`secret_key`) and each account's two-factor secret are in the data folder and its backups. Protect them like the library itself.
+- **A stolen session is a signed-in user.** Two-factor authentication protects the sign-in, not a cookie already issued. Horde asks an administrator for the password (and a code) again, within the last 10 minutes, before the actions that would let a thief keep the account: adding a user, making someone an administrator or taking that away, disabling an account, changing permissions, setting another account's password, signing another account out, resetting or deleting an account, a factory reset, and changing the two-factor requirement. Setting your own password needs the current one. A thief with a cookie that is under ten minutes old, or one holding the administrator's password, is not stopped by this. Use *Signed-in devices* to end sessions; changing the password ends them all.
 - **A big flood can still keep a new browser out.** Hashing is capped to protect the server, and a flood from many addresses (a /64 each is enough) can fill what is left of it. One slot is reserved for a browser that holds the `horde_device` cookie, and made-up names can use only about half, so the owner on their usual browser is still judged. A browser without the cookie (a new device, cleared cookies) can be answered `503` `busy` for as long as the flood runs. While it is busy a real name and a made-up one can answer differently, which tells an attacker who is flooding which names exist. The mitigation is a rate limit at the reverse proxy on the sign-in routes ([above](#rate-limit)); `python -m app.cli reset-password` and a session that is already signed in are unaffected.
 - **Demoting, disabling and factory reset are behind the password check, not out of reach.** Demoting or disabling another administrator, changing permissions, signing another account out and a factory reset (even erasing the media) ask for the password again, but a cookie stolen within ten minutes of the owner's last password check can still do them. End sessions in *Signed-in devices* quickly if you suspect a theft, and keep backups.
 - **Sign-in is a single-process, in-memory throttle.** A restart forgets the counters.

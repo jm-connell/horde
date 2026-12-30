@@ -3,7 +3,7 @@
 It is guidance for someone about to put Horde on the internet (or who already did),
 not a scanner: every line is a fact the process can see about itself and the
 request that asked (was it HTTPS, is a proxy trusted, which names are allowed,
-who has two-step sign-in). ``evaluate`` is a pure function of ``Facts`` so each
+who has two-factor authentication). ``evaluate`` is a pure function of ``Facts`` so each
 rule is easy to test; ``api/system.py`` gathers the facts.
 
 ``docs`` is a path under the wiki (``/wiki/<docs>``), into
@@ -48,7 +48,7 @@ class Facts:
     #: ``HORDE_ALLOWED_HOSTS=*``.
     any_host: bool = False
     require_two_factor: str = two_factor.REQUIRE_OFF
-    #: Usernames of enabled administrators without two-step sign-in.
+    #: Usernames of enabled administrators without two-factor authentication.
     admins_without_two_factor: tuple[str, ...] = ()
     #: Usernames of enabled non-administrators without it (only read when it is
     #: required of everyone).
@@ -153,9 +153,9 @@ def evaluate(facts: Facts) -> Checklist:
         _item(
             "two_factor_required",
             required,
-            "Two-step sign-in required",
-            "Everyone must use two-step sign-in.",
-            "Two-step sign-in is optional"
+            "Two-factor authentication required",
+            "Everyone must use two-factor authentication.",
+            "Two-factor authentication is optional"
             + (" for members" if facts.require_two_factor == "admins" else "")
             + ". For an internet-facing server require it of everyone in "
             "Settings → System.",
@@ -164,9 +164,9 @@ def evaluate(facts: Facts) -> Checklist:
         _item(
             "admins_two_factor",
             not facts.admins_without_two_factor,
-            "Administrators use two-step sign-in",
+            "Administrators use two-factor authentication",
             "Every administrator has it on.",
-            f"Without two-step sign-in: {names}.",
+            f"Without two-factor authentication: {names}.",
             "ops/internet-exposure/#two-step",
         ),
         *(
@@ -175,7 +175,7 @@ def evaluate(facts: Facts) -> Checklist:
                     "members_two_factor",
                     not facts.members_without_two_factor,
                     "Every account has enrolled",
-                    "Every account has two-step sign-in on.",
+                    "Every account has two-factor authentication on.",
                     "Not enrolled yet: "
                     f"{_names(facts.members_without_two_factor)}. Until an account "
                     "enrolls, anyone who learns its password can set up their own "

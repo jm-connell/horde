@@ -11,15 +11,16 @@ export default function AlgorithmSection() {
       data-setting="recommended-algorithm"
       className="space-y-3"
     >
-      <div>
-        <h2
-          id="algorithm-heading"
-          className="text-xs font-semibold uppercase tracking-wider text-gray-400"
-        >
-          Recommendation algorithm
-        </h2>
-      </div>
-      <TuningPanel variant="page" />
+      <TuningPanel
+        heading={
+          <h2
+            id="algorithm-heading"
+            className="text-xs font-semibold uppercase tracking-wider text-gray-400"
+          >
+            Recommendation algorithm
+          </h2>
+        }
+      />
     </section>
   );
 }

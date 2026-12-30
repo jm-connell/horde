@@ -132,7 +132,7 @@ export default function UsersSection() {
                       className="rounded-sm bg-ink-800 px-1.5 py-0.5 text-xs text-success"
                       title="Signs in with a code from an authenticator app"
                     >
-                      Two-step
+                      2FA
                     </span>
                   )}
                   {u.disabled && (
@@ -575,9 +575,9 @@ function UserEditor({
             disabled={busy}
             onClick={async () => {
               const ok = await confirm({
-                title: `Reset two-step sign-in for ${user.username}?`,
+                title: `Reset two-factor authentication for ${user.username}?`,
                 body: "They are signed out everywhere and can sign in with their password alone (or are asked to set it up again if it is required).",
-                confirmLabel: "Reset two-step sign-in",
+                confirmLabel: "Reset two-factor authentication",
                 danger: true,
               });
               if (!ok) return;
@@ -585,7 +585,9 @@ function UserEditor({
               setError(null);
               try {
                 await api.resetUserTwoFactor(user.id);
-                showToast(`Two-step sign-in is off for ${user.username}`);
+                showToast(
+                  `Two-factor authentication is off for ${user.username}`
+                );
                 await onChanged();
               } catch (err) {
                 setError(describe(err));
@@ -594,7 +596,7 @@ function UserEditor({
               }
             }}
           >
-            Reset two-step sign-in
+            Reset two-factor authentication
           </button>
         </div>
       )}

@@ -1163,7 +1163,7 @@ class AuthUserRead(BaseModel):
     share_downloads: bool = True
     #: Signs in with a code from an authenticator app (or a recovery code) as well.
     two_factor_enabled: bool = False
-    #: An administrator requires two-step sign-in and this account has not set it up:
+    #: An administrator requires two-factor authentication and this account has not set it up:
     #: until it does, the server answers everything but the setup routes with 403.
     two_factor_enrollment_required: bool = False
     #: Parental controls: the only channels this account may watch (null: any).
@@ -1202,7 +1202,7 @@ class SecurityChecklistRead(BaseModel):
 
 
 class TotpLoginRequest(BaseModel):
-    """The second step of a two-step sign-in."""
+    """The second step of a two-factor sign-in."""
 
     #: The ``extra.pending_token`` of the ``totp_required`` answer.
     pending_token: str = Field(max_length=400)
@@ -1214,7 +1214,7 @@ class TwoFactorStatus(BaseModel):
     enabled: bool
     enabled_at: datetime | None = None
     recovery_codes_left: int = 0
-    #: An administrator requires two-step sign-in of this account.
+    #: An administrator requires two-factor authentication of this account.
     required: bool = False
 
 
@@ -1237,7 +1237,7 @@ class TwoFactorConfirm(BaseModel):
 
 
 class TwoFactorProof(BaseModel):
-    """Turning two-step sign-in off, or replacing its recovery codes."""
+    """Turning two-factor authentication off, or replacing its recovery codes."""
 
     current_password: str = Field(max_length=2000)
     #: A code from the authenticator app (or an unused recovery code).
@@ -1289,10 +1289,10 @@ class PasswordVerify(BaseModel):
 
 
 class ReauthRequest(BaseModel):
-    """Prove the password again (and a code, if the account has two-step sign-in)."""
+    """Prove the password again (and a code, if the account has two-factor authentication)."""
 
     password: str = Field(max_length=2000)
-    #: An authenticator code or recovery code; needed when two-step sign-in is on.
+    #: An authenticator code or recovery code; needed when two-factor authentication is on.
     code: str = Field(default="", max_length=64)
 
 

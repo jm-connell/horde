@@ -29,7 +29,7 @@ test("adding a user after a stale sign-in asks for the password, then goes throu
 
   const dialog = page.getByRole("dialog", { name: "Confirm your password" });
   await expect(dialog).toBeVisible();
-  // Focus starts in the password field, and there is no code field without two-step.
+  // Focus starts in the password field, and there is no code field without two-factor.
   await expect(dialog.getByLabel("Your password")).toBeFocused();
   await expect(dialog.getByLabel(/Code from your app/)).toHaveCount(0);
 
@@ -81,7 +81,7 @@ test("the dialog traps focus", async ({ page }) => {
   }
 });
 
-test("changing who must use two-step sign-in asks for the password too", async ({
+test("changing who must use two-factor authentication asks for the password too", async ({
   page,
 }) => {
   await ageSessions(page);
@@ -92,11 +92,11 @@ test("changing who must use two-step sign-in asks for the password too", async (
   await dialog.getByLabel("Your password").fill(ACCOUNTS.admin.password);
   await dialog.getByRole("button", { name: "Confirm" }).click();
   await expect(
-    page.getByText("Everyone must use two-step sign-in")
+    page.getByText("Everyone must use two-factor authentication")
   ).toBeVisible();
 });
 
-test("an account with two-step sign-in is asked for a code as well", async ({
+test("an account with two-factor authentication is asked for a code as well", async ({
   page,
 }) => {
   const setup = await page.request.post("/api/auth/2fa/setup", {

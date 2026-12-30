@@ -114,7 +114,6 @@ export default function DownloadsSection() {
           </form>
         )}
         {!asking && <FormError message={error} />}
-        <p className="mt-3 text-xs text-muted">The files are not encrypted.</p>
       </div>
     </section>
   );

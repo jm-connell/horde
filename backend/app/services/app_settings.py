@@ -258,7 +258,7 @@ DEFAULTS: dict[str, Any] = {
     "media_server_sidecars": False,
     # Save the top comments of YouTube videos in the library (services/comments).
     "comments_enabled": True,
-    # Two-step sign-in required of: "off" | "admins" | "everyone"
+    # Two-factor authentication required of: "off" | "admins" | "everyone"
     # (services/auth/two_factor.py).
     "require_two_factor": "off",
     "setup_completed": False,

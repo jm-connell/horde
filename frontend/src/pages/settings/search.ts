@@ -299,9 +299,10 @@ const ACCOUNT_SECTIONS: AccountSection[] = [
   { label: "Profile", find: "profile", keywords: "picture avatar username" },
   { label: "Change password", find: "password", keywords: "sign in login" },
   {
-    label: "Two-step sign-in",
+    label: "Two-factor authentication",
     find: "two-factor",
-    keywords: "two factor 2fa totp authenticator app recovery codes login",
+    keywords:
+      "two-step two factor 2fa totp authenticator app recovery codes login",
   },
   {
     label: "Downloads on shared devices",

@@ -119,7 +119,7 @@ class AuthUser:
     share_downloads: bool = True
     #: Signs in with a second step (services/auth/two_factor.py).
     two_factor_enabled: bool = False
-    #: The administrator requires two-step sign-in and this account has not set it
+    #: The administrator requires two-factor authentication and this account has not set it
     #: up: set by ``AuthMiddleware``, which then refuses everything but enrollment.
     must_enroll_two_factor: bool = False
     #: Parental controls: the channels this member may watch (None: any).
@@ -316,7 +316,7 @@ def authenticate(
 
     An unknown name still pays for a full hash check (against ``dummy_hash``) so
     response time does not reveal which names exist. Disabled accounts fail
-    exactly like a wrong password. An account with two-step sign-in is not signed
+    exactly like a wrong password. An account with two-factor authentication is not signed
     in by this alone: its ``last_login_at`` waits for the second step (``mark_login``).
     """
     user = get_by_username(session, username)
@@ -335,7 +335,7 @@ def authenticate(
 
 
 def mark_login(session: Session, user: User) -> None:
-    """Record a completed sign-in (the second step of a two-step one)."""
+    """Record a completed sign-in (the second step of a two-factor one)."""
     user.last_login_at = utcnow()
     session.add(user)
     session.commit()

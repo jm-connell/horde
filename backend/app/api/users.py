@@ -296,20 +296,22 @@ def reset_user_two_factor(
     session: Session = Depends(get_session),
     admin: AuthUser = Depends(require_admin),
 ):
-    """Take two-step sign-in off an account (a lost phone and recovery codes).
+    """Take two-factor authentication off an account (a lost phone and recovery codes).
 
     Signs the account out everywhere; their next sign-in is password only (or the
-    enrollment screen, if two-step sign-in is required). Not for your own account:
+    enrollment screen, if two-factor authentication is required). Not for your own account:
     turn that off in Account settings, which asks for your password and a code.
     """
     if user_id == admin.id:
         raise accounts.SelfLockout(
-            "Turn off your own two-step sign-in in Account settings."
+            "Turn off your own two-factor authentication in Account settings."
         )
     _require_user(session, user_id)
     two_factor.reset(session, user_id)
     logger.warning(
-        "administrator %r reset two-step sign-in of user %d", admin.username, user_id
+        "administrator %r reset two-factor authentication of user %d",
+        admin.username,
+        user_id,
     )
     return Response(status_code=204)
 

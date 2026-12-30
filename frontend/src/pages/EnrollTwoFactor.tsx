@@ -3,14 +3,14 @@ import TwoFactorEnroll from "../components/auth/TwoFactorEnroll";
 import { useAuth } from "../context/AuthContext";
 
 /**
- * Shown instead of the app when an administrator requires two-step sign-in and
+ * Shown instead of the app when an administrator requires two-factor authentication and
  * this account has not set it up. The server refuses everything else until it is
  * done (see `ENROLLMENT_ROUTES` in app/auth.py).
  */
 export default function EnrollTwoFactorPage() {
   const { user, refresh, signOut } = useAuth();
   return (
-    <AuthCard title="Set up two-step sign-in">
+    <AuthCard title="Set up two-factor authentication">
       <p className="mb-4 text-sm text-gray-400">
         An administrator requires a code from an authenticator app as well as a
         password. It takes a minute, and you can’t use Horde until it is done.

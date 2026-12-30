@@ -27,7 +27,7 @@ export const authApi = {
     return request("/api/auth/login", jsonInit("POST", { username, password }));
   },
 
-  /** Second step of a two-step sign-in: the ticket from `totp_required` and a code. */
+  /** Second step of a two-factor sign-in: the ticket from `totp_required` and a code. */
   loginTotp(pendingToken: string, code: string): Promise<{ user: AuthUser }> {
     return request(
       "/api/auth/login/totp",
@@ -141,7 +141,7 @@ export const authApi = {
   },
 
   /**
-   * Prove your password (and a code, with two-step sign-in) again so the server
+   * Prove your password (and a code, with two-factor authentication) again so the server
    * lets this browser do the sensitive administrator actions for a few minutes.
    */
   reauthenticate(password: string, code = ""): Promise<void> {
@@ -163,7 +163,7 @@ export const authApi = {
     return request<TwoFactorStatus>("/api/auth/2fa");
   },
 
-  /** Start setting up two-step sign-in: a new secret and its QR code. */
+  /** Start setting up two-factor authentication: a new secret and its QR code. */
   startTwoFactor(currentPassword: string): Promise<TwoFactorSetup> {
     return request<TwoFactorSetup>(
       "/api/auth/2fa/setup",
@@ -198,7 +198,7 @@ export const authApi = {
     return res.recovery_codes;
   },
 
-  /** Administrators: take two-step sign-in off another account (signs them out). */
+  /** Administrators: take two-factor authentication off another account (signs them out). */
   resetUserTwoFactor(userId: number): Promise<void> {
     return request<void>(`/api/users/${userId}/two-factor`, {
       method: "DELETE",

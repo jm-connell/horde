@@ -30,7 +30,7 @@ function Mark({ status }: { status: SecurityCheckItem["status"] }) {
 }
 
 /**
- * Who must use two-step sign-in, and a short pass/warn list about how this
+ * Who must use two-factor authentication, and a short pass/warn list about how this
  * server is exposed. The server computes every line from what it can see.
  */
 export default function SecuritySection({ wiki }: { wiki: boolean }) {
@@ -50,10 +50,10 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
       await save({ require_two_factor: value });
       showToast(
         value === "off"
-          ? "Two-step sign-in is optional"
+          ? "Two-factor authentication is optional"
           : value === "admins"
-            ? "Administrators must use two-step sign-in"
-            : "Everyone must use two-step sign-in"
+            ? "Administrators must use two-factor authentication"
+            : "Everyone must use two-factor authentication"
       );
       void checklist.refetch();
     } catch (err) {
@@ -97,7 +97,7 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
           id="require-two-factor-label"
           className="text-sm font-medium text-gray-200"
         >
-          Require two-step sign-in
+          Require two-factor authentication
         </p>
         <p className="mb-2 text-xs text-muted">
           Accounts that must use it are taken to the setup screen at their next

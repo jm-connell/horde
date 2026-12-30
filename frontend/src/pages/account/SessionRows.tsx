@@ -41,7 +41,7 @@ export default function SessionRows({
               )}
             </div>
             <p className="text-xs text-muted">
-              {[s.ip, activity(s), `Signed in ${formatDate(s.created_at)}`]
+              {[s.ip, activity(s), formatDate(s.created_at)]
                 .filter(Boolean)
                 .join(" · ")}
             </p>

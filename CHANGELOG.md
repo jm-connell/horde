@@ -66,6 +66,9 @@ All notable changes to Horde are documented here. The format follows
   so YouTube gets no more requests.
 - **Less text on the Subscriptions and Account pages.** The paragraphs under the
   headings are gone, and the permissions are described in a few words.
+- **Two-step sign-in is called two-factor authentication.** It works as before.
+- **Save as preset** names your own mix of recommendations. It was called "Save
+  as…", and was also offered when there was nothing of yours to save.
 
 ### Fixed
 
@@ -294,10 +297,10 @@ All notable changes to Horde are documented here. The format follows
   told whose download failed, and members can no longer take other people's cards
   off everybody's list.
 - **The settings search finds more:** what is on the Account page, such as invite
-  links, password and two-step sign-in, and settings by their name, such as "Show
+  links, password and two-factor authentication, and settings by their name, such as "Show
   live chat" and "PO token".
 - **Clearer about what a switch or button does.** "Keep my downloads private" says
-  when it is not on yet, turning on two-step sign-in says that it signs out your
+  when it is not on yet, turning on two-factor authentication says that it signs out your
   other browsers, the two download permissions say what they cover, and clearing
   Continue watching asks first.
 - **Clearer words.** A busy server no longer speaks of "too many link checks",

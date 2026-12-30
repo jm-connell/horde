@@ -12308,7 +12308,7 @@
         "type": "object"
       },
       "ReauthRequest": {
-        "description": "Prove the password again (and a code, if the account has two-step sign-in).",
+        "description": "Prove the password again (and a code, if the account has two-factor authentication).",
         "properties": {
           "code": {
             "default": "",
@@ -16497,7 +16497,7 @@
         "type": "object"
       },
       "TotpLoginRequest": {
-        "description": "The second step of a two-step sign-in.",
+        "description": "The second step of a two-factor sign-in.",
         "properties": {
           "code": {
             "maxLength": 64,
@@ -17064,7 +17064,7 @@
         "type": "object"
       },
       "TwoFactorProof": {
-        "description": "Turning two-step sign-in off, or replacing its recovery codes.",
+        "description": "Turning two-factor authentication off, or replacing its recovery codes.",
         "properties": {
           "code": {
             "maxLength": 64,
@@ -20192,7 +20192,7 @@
     },
     "/api/auth/2fa/disable": {
       "post": {
-        "description": "Turn two-step sign-in off. Needs your password and a current (or recovery) code.",
+        "description": "Turn two-factor authentication off. Needs your password and a current (or recovery) code.",
         "operationId": "two_factor_disable_api_auth_2fa_disable_post",
         "requestBody": {
           "content": {
@@ -20289,7 +20289,7 @@
     },
     "/api/auth/2fa/setup": {
       "post": {
-        "description": "Start setting up two-step sign-in: a new secret, as text and as a QR code.\n\nNeeds your current password (someone holding only a stolen session must not be\nable to attach their own authenticator). Nothing changes at sign-in until\n``/2fa/confirm`` accepts a code; calling this again starts over with a new secret.",
+        "description": "Start setting up two-factor authentication: a new secret, as text and as a QR code.\n\nNeeds your current password (someone holding only a stolen session must not be\nable to attach their own authenticator). Nothing changes at sign-in until\n``/2fa/confirm`` accepts a code; calling this again starts over with a new secret.",
         "operationId": "two_factor_setup_api_auth_2fa_setup_post",
         "requestBody": {
           "content": {
@@ -20922,7 +20922,7 @@
     },
     "/api/auth/reauth": {
       "post": {
-        "description": "Prove your password (and a code, with two-step sign-in) to this browser again.\n\nThe sensitive administrator actions (a new account, another account's\npassword, ...) need this within the last 10 minutes of a sign-in; they answer\n403 ``reauth_required`` otherwise. Same throttle as the other password checks.",
+        "description": "Prove your password (and a code, with two-factor authentication) to this browser again.\n\nThe sensitive administrator actions (a new account, another account's\npassword, ...) need this within the last 10 minutes of a sign-in; they answer\n403 ``reauth_required`` otherwise. Same throttle as the other password checks.",
         "operationId": "reauthenticate_api_auth_reauth_post",
         "requestBody": {
           "content": {
@@ -31585,7 +31585,7 @@
     },
     "/api/system/security-checklist": {
       "get": {
-        "description": "Pass/warn lines about how this server is exposed (for the Settings → System card).\n\nComputed from what the process knows: this request, the proxy and host settings,\nthe two-step requirement, which administrators have it, the environment switches\nand the cached update check.",
+        "description": "Pass/warn lines about how this server is exposed (for the Settings → System card).\n\nComputed from what the process knows: this request, the proxy and host settings,\nthe two-factor requirement, which administrators have it, the environment switches\nand the cached update check.",
         "operationId": "get_security_checklist_api_system_security_checklist_get",
         "responses": {
           "200": {
@@ -33241,7 +33241,7 @@
     },
     "/api/users/{user_id}/two-factor": {
       "delete": {
-        "description": "Take two-step sign-in off an account (a lost phone and recovery codes).\n\nSigns the account out everywhere; their next sign-in is password only (or the\nenrollment screen, if two-step sign-in is required). Not for your own account:\nturn that off in Account settings, which asks for your password and a code.",
+        "description": "Take two-factor authentication off an account (a lost phone and recovery codes).\n\nSigns the account out everywhere; their next sign-in is password only (or the\nenrollment screen, if two-factor authentication is required). Not for your own account:\nturn that off in Account settings, which asks for your password and a code.",
         "operationId": "reset_user_two_factor_api_users__user_id__two_factor_delete",
         "parameters": [
           {

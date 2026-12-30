@@ -44,7 +44,7 @@ function SignInForms() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
-  // The second step of a two-step sign-in. The password waits in a ref (not
+  // The second step of a two-factor sign-in. The password waits in a ref (not
   // state, never rendered) until the code is accepted: only then is the sign-in
   // real, and only then may this device keep a check value of the password.
   const [ticket, setTicket] = useState<string | null>(null);
@@ -166,7 +166,7 @@ function SignInForms() {
 
   if (ticket) {
     return (
-      <AuthCard title="Two-step sign-in">
+      <AuthCard title="Two-factor authentication">
         <form onSubmit={submitCode}>
           <p className="mb-4 text-sm text-gray-400">
             {recovery

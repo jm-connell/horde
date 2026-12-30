@@ -687,7 +687,7 @@ def reauthenticate(
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
-    """Prove your password (and a code, with two-step sign-in) to this browser again.
+    """Prove your password (and a code, with two-factor authentication) to this browser again.
 
     The sensitive administrator actions (a new account, another account's
     password, ...) need this within the last 10 minutes of a sign-in; they answer
@@ -744,14 +744,14 @@ def removed_accounts(
     return RemovedAccounts(removed=sorted(set(ids) - existing))
 
 
-# --- Two-step sign-in -----------------------------------------------------------
+# --- Two-factor authentication -----------------------------------------------------------
 
 #: Secrets and recovery codes must not be kept by any cache.
 _NO_STORE = {"Cache-Control": "no-store"}
 
 
 def _own_row(session: Session, request: Request, user: AuthUser) -> User:
-    """The caller's row, for the two-step routes (which make no sense without sign-in)."""
+    """The caller's row, for the two-factor routes (which make no sense without sign-in)."""
     _refuse_when_auth_disabled(_runtime(request))
     row = accounts.get_user(session, user.id)
     if row is None:
@@ -764,7 +764,7 @@ def _prove_second_factor(
 ) -> User:
     """The caller's row once they gave the current password *and* a valid code.
 
-    Turning two-step sign-in off, or replacing its recovery codes, is as sensitive
+    Turning two-factor authentication off, or replacing its recovery codes, is as sensitive
     as signing in, so both factors are checked, and a wrong guess of either counts
     in the same per-user throttle as a wrong current password. A wrong code also
     feeds the name's code counter (see ``limiter``). One reserved try covers both
@@ -812,7 +812,7 @@ def two_factor_setup(
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
-    """Start setting up two-step sign-in: a new secret, as text and as a QR code.
+    """Start setting up two-factor authentication: a new secret, as text and as a QR code.
 
     Needs your current password (someone holding only a stolen session must not be
     able to attach their own authenticator). Nothing changes at sign-in until
@@ -865,7 +865,7 @@ def two_factor_disable(
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
-    """Turn two-step sign-in off. Needs your password and a current (or recovery) code."""
+    """Turn two-factor authentication off. Needs your password and a current (or recovery) code."""
     _own_row(session, request, user)
     row = _prove_second_factor(
         request, session, user, payload.current_password, payload.code

@@ -567,7 +567,7 @@ export interface paths {
         put?: never;
         /**
          * Two Factor Disable
-         * @description Turn two-step sign-in off. Needs your password and a current (or recovery) code.
+         * @description Turn two-factor authentication off. Needs your password and a current (or recovery) code.
          */
         post: operations["two_factor_disable_api_auth_2fa_disable_post"];
         delete?: never;
@@ -607,7 +607,7 @@ export interface paths {
         put?: never;
         /**
          * Two Factor Setup
-         * @description Start setting up two-step sign-in: a new secret, as text and as a QR code.
+         * @description Start setting up two-factor authentication: a new secret, as text and as a QR code.
          *
          *     Needs your current password (someone holding only a stolen session must not be
          *     able to attach their own authenticator). Nothing changes at sign-in until
@@ -858,7 +858,7 @@ export interface paths {
         put?: never;
         /**
          * Reauthenticate
-         * @description Prove your password (and a code, with two-step sign-in) to this browser again.
+         * @description Prove your password (and a code, with two-factor authentication) to this browser again.
          *
          *     The sensitive administrator actions (a new account, another account's
          *     password, ...) need this within the last 10 minutes of a sign-in; they answer
@@ -4205,7 +4205,7 @@ export interface paths {
          * @description Pass/warn lines about how this server is exposed (for the Settings → System card).
          *
          *     Computed from what the process knows: this request, the proxy and host settings,
-         *     the two-step requirement, which administrators have it, the environment switches
+         *     the two-factor requirement, which administrators have it, the environment switches
          *     and the cached update check.
          */
         get: operations["get_security_checklist_api_system_security_checklist_get"];
@@ -4736,10 +4736,10 @@ export interface paths {
         post?: never;
         /**
          * Reset User Two Factor
-         * @description Take two-step sign-in off an account (a lost phone and recovery codes).
+         * @description Take two-factor authentication off an account (a lost phone and recovery codes).
          *
          *     Signs the account out everywhere; their next sign-in is password only (or the
-         *     enrollment screen, if two-step sign-in is required). Not for your own account:
+         *     enrollment screen, if two-factor authentication is required). Not for your own account:
          *     turn that off in Account settings, which asks for your password and a code.
          */
         delete: operations["reset_user_two_factor_api_users__user_id__two_factor_delete"];
@@ -9864,7 +9864,7 @@ export interface components {
         };
         /**
          * ReauthRequest
-         * @description Prove the password again (and a code, if the account has two-step sign-in).
+         * @description Prove the password again (and a code, if the account has two-factor authentication).
          */
         ReauthRequest: {
             /**
@@ -11382,7 +11382,7 @@ export interface components {
         };
         /**
          * TotpLoginRequest
-         * @description The second step of a two-step sign-in.
+         * @description The second step of a two-factor sign-in.
          */
         TotpLoginRequest: {
             /** Code */
@@ -11687,7 +11687,7 @@ export interface components {
         };
         /**
          * TwoFactorProof
-         * @description Turning two-step sign-in off, or replacing its recovery codes.
+         * @description Turning two-factor authentication off, or replacing its recovery codes.
          */
         TwoFactorProof: {
             /** Code */

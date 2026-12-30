@@ -114,7 +114,7 @@ test("the settings search leads to what is on the Account page", async ({
     ["members", "Users"],
     ["parental", "Parental controls: edit a member under Users"],
     ["password", "Change password"],
-    ["two-step", "Two-step sign-in"],
+    ["two-step", "Two-factor authentication"],
     ["signed-in devices", "Signed-in devices"],
     ["profile picture", "Profile"],
     ["shared device", "Downloads on shared devices"],

@@ -490,7 +490,7 @@ test("no text keeps its size when everything is made larger", async ({
     ["/", page.getByText("1080p").first()],
     ["/settings", page.getByRole("textbox", { name: "Custom CSS" })],
     ["/settings?tab=library", page.getByText("Most compatible")],
-    ["/history", page.getByText("12 AM")],
+    ["/history", page.getByText("12 AM", { exact: true })],
   ] as const) {
     await page.goto(path);
     await expect(shown).toBeVisible();

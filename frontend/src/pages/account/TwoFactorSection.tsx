@@ -11,7 +11,7 @@ import { PANEL_BTN } from "../settings/constants";
 
 type Mode = "idle" | "enroll" | "disable" | "codes" | "showCodes";
 
-/** Turn two-step sign-in on or off, and manage its recovery codes. */
+/** Turn two-factor authentication on or off, and manage its recovery codes. */
 export default function TwoFactorSection() {
   const { user, refresh } = useAuth();
   const { showToast } = useToast();
@@ -50,7 +50,7 @@ export default function TwoFactorSection() {
         id="two-factor-heading"
         className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400"
       >
-        Two-step sign-in
+        Two-factor authentication
       </h2>
       {loadError ? (
         <p className="text-sm text-muted">{loadError}</p>
@@ -78,7 +78,7 @@ export default function TwoFactorSection() {
           kind={mode}
           onCancel={() => setMode("idle")}
           onDisabled={async () => {
-            showToast("Two-step sign-in is off.");
+            showToast("Two-factor authentication is off.");
             await finished();
           }}
           onCodes={(codes) => {
@@ -100,8 +100,8 @@ export default function TwoFactorSection() {
           )}
           {status.required && (
             <p className="text-xs text-muted">
-              An administrator requires two-step sign-in. If you turn it off you
-              will be asked to set it up again straight away.
+              An administrator requires two-factor authentication. If you turn
+              it off you will be asked to set it up again straight away.
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -123,16 +123,18 @@ export default function TwoFactorSection() {
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-gray-200">
-            <span className="font-medium text-gray-100">Off.</span>
-            {status.required && " An administrator requires it."}
-          </p>
+          {status.required && (
+            <p className="text-sm text-gray-200">
+              An administrator requires it.
+            </p>
+          )}
           <button
             type="button"
             className={PANEL_BTN}
+            aria-label="Set up two-factor authentication"
             onClick={() => setMode("enroll")}
           >
-            Set up two-step sign-in
+            Set up
           </button>
         </div>
       )}
@@ -200,7 +202,9 @@ function ProveIt({
       <FormError message={error} />
       <div className="flex gap-2">
         <button type="submit" disabled={busy} className={PANEL_BTN}>
-          {kind === "disable" ? "Turn off two-step sign-in" : "Make new codes"}
+          {kind === "disable"
+            ? "Turn off two-factor authentication"
+            : "Make new codes"}
         </button>
         <button type="button" className={PANEL_BTN} onClick={onCancel}>
           Cancel
