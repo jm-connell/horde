@@ -18,6 +18,11 @@ All notable changes to Horde are documented here. The format follows
 - **Import tells you when you already have a file.** A second copy names the video
   it is the same as, whatever the file is called, and you decide what to do with
   it.
+- **Parental controls can hide comments and links to YouTube.** For an account
+  limited to chosen channels you choose whether it sees YouTube comments and live
+  chat, and whether links lead out to YouTube. Both start hidden when you limit
+  somebody; accounts that are limited already keep what they see until you change
+  it.
 - **"Skip to content" for the keyboard.** It is the first Tab on every page, on
   Home past the channel list too.
 
@@ -69,8 +74,17 @@ All notable changes to Horde are documented here. The format follows
 - **Subscriptions show how many subscribe to each channel.** Only channels with a
   downloaded video had the number. It comes from the page the picture is read from,
   so YouTube gets no more requests.
-- **Less text on the Subscriptions and Account pages.** The paragraphs under the
-  headings are gone, and the permissions are described in a few words.
+- **Less text on the Settings, Subscriptions and Account pages.** The paragraphs
+  under the headings are gone, long pages are grouped under short headings, and
+  labels say what a setting does. What stayed is what could cost you data, money or
+  disk space.
+- **Home uses its whole width when the channel list is folded.** The list left an
+  empty column down the page for one arrow, which is now beside **Library** and
+  **Recommended**.
+- **Pick the quality of a channel's new uploads as you subscribe.** It is beside
+  **Download new uploads** once that is on, on the Subscriptions and the Download
+  page. One always took 1080p before, the other whatever was chosen for the videos
+  below it.
 - **Two-step sign-in is called two-factor authentication.** It works as before.
 - **Save as preset** names your own mix of recommendations. It was called "Save
   as…", and was also offered when there was nothing of yours to save.
