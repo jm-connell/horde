@@ -33,6 +33,10 @@ test("the stats band sums up the seeded watching and opens to charts", async ({
   const chart = page.getByRole("listbox", { name: /Watch time per day/ });
   await expect(chart).toBeVisible();
   await expect(chart.getByRole("option")).toHaveCount(30);
+  // Counts what was opened, however little of it: not the finished ones.
+  await expect(
+    page.getByText(/^You’ve started \d+% of the library/)
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: /Northwind/ }).first()
   ).toHaveAttribute("href", "/?channel=Northwind");
