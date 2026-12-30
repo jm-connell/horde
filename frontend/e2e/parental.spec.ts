@@ -1,10 +1,12 @@
 import type { Page } from "@playwright/test";
+import { ACCOUNTS } from "./accounts";
 import {
   channelRow,
   contextAs,
   CSRF_HEADERS,
   expect,
   feedCard,
+  signInWithForm,
   test,
   videoCard,
 } from "./fixtures";
@@ -264,4 +266,41 @@ test("a channel is ticked however its address is written", async ({ page }) => {
   await expect(controls.getByText("0 chosen, not saved yet")).toBeVisible();
   await controls.getByLabel("Kids Craft").check();
   await expect(save).toBeDisabled();
+});
+
+test.describe("the next account in the same tab", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  async function signIn(
+    page: Page,
+    who: { username: string; password: string }
+  ) {
+    await signInWithForm(page, who.username, who.password);
+    await expect(page.locator('[data-horde="account-menu"]')).toContainText(
+      who.username
+    );
+  }
+
+  async function signOut(page: Page) {
+    await page.locator('[data-horde="account-menu"]').click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+  }
+
+  test("does not get the queue of the one before", async ({ page }) => {
+    await page.goto("/login");
+    await signIn(page, ACCOUNTS.admin);
+    const card = videoCard(page, "Aurora Drift").first();
+    await card.hover();
+    await card.getByTitle("Add to queue").first().click({ force: true });
+    const queue = page.getByText(/^Up next/i);
+    await expect(queue).toBeVisible();
+    // It stays with its account.
+    await page.reload();
+    await expect(queue).toBeVisible();
+    await signOut(page);
+    await signIn(page, ACCOUNTS.member);
+    await expect(videoCard(page, "Kiln fire").first()).toBeVisible();
+    await expect(queue).toHaveCount(0);
+  });
 });

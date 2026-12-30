@@ -82,6 +82,7 @@ import {
 } from "../hooks/useStreamWatchReporter";
 import { useAccountPosition } from "../hooks/useAccountPosition";
 import { getItem, getJson, removeItem, setItem, setJson } from "../storage";
+import { useAuth } from "./AuthContext";
 import { useToast } from "./ToastContext";
 export interface StreamSession {
   url: string;
@@ -247,13 +248,24 @@ function loadMiniWidth(): number | null {
   return Number.isFinite(n) && n >= 160 && n <= 960 ? n : null;
 }
 
-function loadQueue(): QueueEntry[] {
-  return getJson<QueueEntry[]>(
+/** The queue as this tab kept it, with the account it belongs to. */
+interface KeptQueue {
+  owner: number | undefined;
+  queue: QueueEntry[];
+}
+
+function loadQueue(owner: number | undefined): QueueEntry[] {
+  const kept = getJson<KeptQueue | null>(
     QUEUE_KEY,
-    (v): v is QueueEntry[] => Array.isArray(v),
-    [],
+    (v): v is KeptQueue =>
+      typeof v === "object" &&
+      v !== null &&
+      "queue" in v &&
+      Array.isArray(v.queue),
+    null,
     "session"
   );
+  return kept?.owner === owner ? (kept?.queue ?? []) : [];
 }
 
 export function PlaybackProvider({ children }: { children: React.ReactNode }) {
@@ -268,7 +280,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const [current, setCurrent] = useState<Video | null>(null);
   const [stream, setStream] = useState<StreamSession | null>(null);
   const [streamReady, setStreamReady] = useState<string | null>(null);
-  const [queue, setQueue] = useState<QueueEntry[]>(loadQueue);
+  const owner = useAuth().user?.id;
+  const [queue, setQueue] = useState<QueueEntry[]>(() => loadQueue(owner));
   const [dock, setDock] = useState<HTMLElement | null>(null);
   const [mode, setModeState] = useState<ViewMode>(
     () => loadSettings().playbackMode
@@ -374,8 +387,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    setJson(QUEUE_KEY, queue, "session");
-  }, [queue]);
+    setJson(QUEUE_KEY, { owner, queue } satisfies KeptQueue, "session");
+  }, [owner, queue]);
 
   // Move the persistent player node into the watch dock, body (windowed), or a
   // floating mini-player while browsing. Using appendChild (not portal
