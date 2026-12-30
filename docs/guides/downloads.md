@@ -15,7 +15,7 @@ Every download you start uses your **Default quality** (Settings → Library →
 | **1440p** | Cap ≤ 1440 |
 | **1080p** | Cap ≤ 1080 |
 | **720p** | Cap ≤ 720 |
-| **480p** | Cap ≤ 480 |
+| **480p** | Cap ≤ 480. On the watch page a smaller video is offered in its own size instead, such as **240p** |
 | **audio** | Best audio-only stream |
 | **audio-160** / **128** / **64** | Audio-only capped at that bitrate (kbps) |
 

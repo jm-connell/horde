@@ -26,8 +26,14 @@ export const PRESET_LABELS: Record<string, string> = {
   "audio-64": "Audio · 64 kbps",
 };
 
-/** A quality in as few letters as fit a small button. */
-export function qualityLabel(preset: string): string {
+/**
+ * A quality in as few letters as fit a small button. The lowest preset also
+ * stands for everything smaller: with the `height` it gives, it says that
+ * ("240p") instead of promising 480p.
+ */
+export function qualityLabel(preset: string, height?: number | null): string {
+  if (height && preset === "480p" && height < 420)
+    return formatResolution(height);
   if (preset === "best") return "Best";
   if (preset === "audio") return "Audio only";
   if (isAudioPreset(preset)) return `Audio ${preset.slice("audio-".length)}k`;

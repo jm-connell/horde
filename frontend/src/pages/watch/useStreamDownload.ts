@@ -246,6 +246,8 @@ export function useStreamDownload({
     /** Best first; the default alone until the stream's own are known. */
     presets: availablePresets.length > 0 ? availablePresets : [defaultPreset],
     presetSizes,
+    /** Of the stream's best picture, when known. */
+    sourceHeight: streamSource?.meta.preview_height ?? null,
     live,
     activeJob: downloadActive ? activeJob : null,
     downloadPercent,

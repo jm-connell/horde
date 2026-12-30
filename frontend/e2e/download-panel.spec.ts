@@ -10,9 +10,12 @@ const TITLE = "Rebuilding a whole homelab in one weekend, from the rack up";
 async function openStream(
   page: Page,
   channel = "Northwind",
-  channel_url: string | null = null
+  channel_url: string | null = null,
+  {
+    available_presets = ["1080p", "720p", "480p", "audio"],
+    preview_height = 1080,
+  } = {}
 ) {
-  const available_presets = ["1080p", "720p", "480p", "audio"];
   await page.route(/\/api\/preview\/meta\?/, (route) => {
     const other = decodeURIComponent(route.request().url()).includes(OTHER);
     return route.fulfill({
@@ -28,6 +31,7 @@ async function openStream(
         library_video_id: null,
         subtitles: [],
         available_presets,
+        preview_height,
         view_count: 1200,
         published_at: "2024-05-01T00:00:00Z",
       },
@@ -132,6 +136,38 @@ test("a stream downloads to the library from the panel, and the button shows how
   await expect(panel.getByRole("button", { name: /^720p/ })).toHaveCount(0);
   await panel.getByRole("button", { name: "Cancel download" }).click();
   await expect(button(page)).toHaveAttribute("data-status", "none");
+});
+
+test("a small video is offered in its own size, not as 480p", async ({
+  page,
+}) => {
+  // The lowest preset is 480p: what a 240p source gives under it is 240p.
+  const available_presets = ["480p", "audio"];
+  const chips = panelOf(page).getByRole("group", { name: "Quality" });
+
+  await openStream(page, "Northwind", null, {
+    available_presets,
+    preview_height: 240,
+  });
+  await button(page).click();
+  await expect(chips.getByRole("button")).toHaveText([/^240p/, /^Audio only/]);
+
+  // A library video of that size, looked up at YouTube for other qualities.
+  await page.route(/\/api\/videos\/\d+$/, async (route) => {
+    const response = await route.fetch();
+    const json = { ...(await response.json()), height_px: 240 };
+    json.source_url = STREAM;
+    await route.fulfill({ response, json });
+  });
+  await page.goto("/");
+  await videoCard(page, "Kiln fire").first().click();
+  await button(page).click();
+  await panelOf(page).locator("[data-place='library']").click();
+  await expect(chips.getByRole("button")).toHaveText([/^240p/, /^Audio only/]);
+  await expect(chips.getByRole("button", { name: /^240p/ })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
 });
 
 test("the panel offers a subscription to a YouTube channel, quietly", async ({

@@ -95,7 +95,10 @@ export function useLibraryPlaces(
         canReplace && !job
           ? presets.map((preset) => ({
               preset,
-              label: qualityLabel(preset),
+              label: qualityLabel(
+                preset,
+                preset === current ? video.height_px : null
+              ),
               size:
                 formatSize(offered?.preset_sizes?.[preset] ?? null) ||
                 undefined,
