@@ -657,6 +657,36 @@ test.describe("mini player", () => {
     await expect(page.locator(".player-mini")).toBeVisible();
   });
 
+  test("a card's preview has no sound while the mini player plays", async ({
+    page,
+  }) => {
+    const mini = await toMiniPlayer(page);
+    const playing = mini.locator("video");
+    await playing.evaluate((v: HTMLVideoElement) => (v.loop = true));
+    const card = videoCard(page, "Harbor Lights").last();
+    const preview = card.locator("[data-horde='card-preview']");
+    const shown = () =>
+      expect
+        .poll(() => preview.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(0);
+    const muted = () => preview.evaluate((v: HTMLVideoElement) => v.muted);
+
+    await card.hover();
+    await shown();
+    expect(await muted()).toBe(true);
+    // Its own button still turns the sound on.
+    await card.getByRole("button", { name: "Unmute preview" }).click();
+    expect(await muted()).toBe(false);
+
+    // Nothing else plays any more: with sound again, as it is set.
+    await mini.hover();
+    await expect(preview).toHaveCount(0);
+    await playing.evaluate((v: HTMLVideoElement) => v.pause());
+    await card.hover();
+    await shown();
+    expect(await muted()).toBe(false);
+  });
+
   test("a playing video goes on in the mini player on every page", async ({
     page,
   }) => {

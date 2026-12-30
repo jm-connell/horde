@@ -308,6 +308,13 @@ function MuteGlyph({ muted }: { muted: boolean }) {
   );
 }
 
+/** The player (mini or beside the cards) is playing with sound on this device. */
+function soundPlaysBeside(preview: HTMLVideoElement): boolean {
+  return Array.from(document.querySelectorAll("video")).some(
+    (v) => v !== preview && !v.paused && !v.muted && v.volume > 0
+  );
+}
+
 export default function CardPreviewVideo({
   videoId,
   src,
@@ -385,8 +392,9 @@ export default function CardPreviewVideo({
       setPlayingMuted(muted);
     };
 
+    const wantMuted = () => wantMutedRef.current || soundPlaysBeside(el);
     const begin = () => {
-      applyMute(wantMutedRef.current);
+      applyMute(wantMuted());
       void el.play().catch(() => {
         if (!wantMutedRef.current) {
           applyMute(true);
@@ -400,7 +408,7 @@ export default function CardPreviewVideo({
     };
     const onEnded = () => {
       el.currentTime = startSec;
-      begin();
+      void el.play().catch(() => undefined);
     };
     const tryPlay = () => {
       if (startSec > 0 && Math.abs(el.currentTime - startSec) > 0.35) {
@@ -411,7 +419,7 @@ export default function CardPreviewVideo({
       begin();
     };
 
-    applyMute(wantMutedRef.current);
+    applyMute(wantMuted());
     el.addEventListener("loadeddata", onLoadedData);
     el.addEventListener("timeupdate", onTimeUpdate);
     el.addEventListener("ended", onEnded);
