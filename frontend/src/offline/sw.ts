@@ -7,8 +7,8 @@
  * - Offline videos: `/api/videos/{id}/stream` is answered from chunked Cache
  *   Storage (with HTTP Range support) when the video is fully downloaded.
  * - Offline extras (thumbnails, subtitles): cache-first from EXTRAS_CACHE.
- *   Both only when whoever uses the device may watch the video (`savedCopy`);
- *   otherwise the server answers, as if nothing were saved.
+ *   Both only for Horde's pages, when whoever uses the device may watch the
+ *   video (`savedCopy`); otherwise the server answers, as if nothing were saved.
  * - Everything else under /api goes straight to the network.
  */
 import {
@@ -218,6 +218,9 @@ sw.addEventListener("fetch", (event) => {
     event.respondWith(shellNavigation(req));
     return;
   }
+  // An address opened by itself, not by Horde's page: the note of who uses the
+  // device can be older than the session, so the server decides.
+  if (req.mode === "navigate") return;
 
   if (path.startsWith("/assets/") || __PRECACHE__.includes(path)) {
     event.respondWith(cacheFirst(req, SHELL_CACHE));

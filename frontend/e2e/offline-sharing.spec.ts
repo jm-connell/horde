@@ -811,4 +811,18 @@ test.describe("parental limits and the videos saved on a device", () => {
       .poll(() => answer(page, `/api/videos/${harbor}/stream`))
       .toBe(404);
   });
+
+  test("a typed address plays nothing once the session is gone", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(120_000);
+    await signInAs(page, ADMIN);
+    const { harbor } = await saveBoth(page);
+    // The session ends while no page of Horde is open to notice it.
+    await page.goto("about:blank");
+    await context.clearCookies();
+    const answered = await page.goto(`/api/videos/${harbor}/stream`);
+    expect(answered?.status()).toBe(401);
+  });
 });
