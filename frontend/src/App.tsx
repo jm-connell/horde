@@ -45,7 +45,7 @@ import { ToastProvider } from "./context/ToastContext";
 import { SearchProvider } from "./context/SearchContext";
 import { HomeResetProvider } from "./context/HomeResetContext";
 import { HelpChatHost, HelpChatProvider } from "./context/HelpChatContext";
-import { useSetupGate } from "./hooks/useSettings";
+import { useApplySettings, useSetupGate } from "./hooks/useSettings";
 import { useOfflineQuotaToast } from "./hooks/useOfflineQuotaToast";
 import { useServiceWorkerUpdate } from "./hooks/useServiceWorkerUpdate";
 import RequirePermission from "./components/auth/RequirePermission";
@@ -161,6 +161,7 @@ function AppRoutes() {
 }
 
 function AppShell() {
+  useApplySettings();
   useServiceWorkerUpdate();
   useOfflineQuotaToast();
   const { ready, completed } = useSetupGate();

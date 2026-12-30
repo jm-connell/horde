@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import {
   CSRF_HEADERS,
   expect,
+  openNav,
   openSearchBox,
   test,
   videoCard,
@@ -10,6 +11,7 @@ import {
 /**
  * Typing in a search box must stay instant however much the page lists, and
  * what follows from it (narrowing a list, asking the server) waits for a pause.
+ * So must going back to a long list.
  */
 
 /** Longer than any block with a processor slowed down four times. Drawing the
@@ -117,6 +119,7 @@ async function longestBlockTyping(
   await Promise.all(keys);
   await expect(box).toHaveValue(text);
   await done();
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   return page.evaluate(() =>
     Math.max(0, ...(window as unknown as { blocks: number[] }).blocks)
   );
@@ -210,4 +213,54 @@ test("typing in the search bar is not held up by a large library", async ({
   await page.clock.resume();
   await expect(page).toHaveURL(/q=kiln\+fire/);
   await expect(videoCard(page, "Kiln fire").first()).toBeVisible();
+});
+
+test("Home opens with a large library without laying the page out per card", async ({
+  page,
+}) => {
+  const added = await page.request.post(
+    `/api/e2e/bulk-videos?count=${VIDEOS}`,
+    { headers: CSRF_HEADERS }
+  );
+  expect(added.ok()).toBeTruthy();
+  const long = "with a title that always needs a second line on its card";
+  await page.route(/\/api\/videos\?/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /"(Bulk video \d+)"/g,
+      `"$1 ${long}"`
+    );
+    await route.fulfill({ response, body });
+  });
+  await page.goto("/");
+  const cards = page.locator("[data-horde='video-card']", {
+    hasText: "Bulk video",
+  });
+  await expect(cards).toHaveCount(VIDEOS);
+  await openNav(page, "Playlists");
+  await expect(page.getByRole("heading", { name: "Playlists" })).toBeVisible();
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  /** How often the browser has worked out styles and layout so far. */
+  const work = async () => {
+    const { metrics } = await cdp.send("Performance.getMetrics");
+    const of = (name: string) => metrics.find((m) => m.name === name)!.value;
+    return { styles: of("RecalcStyleCount"), layouts: of("LayoutCount") };
+  };
+  const before = await work();
+  await openNav(page, "Home");
+  await expect(cards).toHaveCount(VIDEOS);
+  const after = await work();
+  // About 50 of each, however many videos. A card that is measured alone, or
+  // that applies the theme again, adds to them: it was two of each per card.
+  expect(after.layouts - before.layouts).toBeLessThan(VIDEOS / 2);
+  expect(after.styles - before.styles).toBeLessThan(VIDEOS / 2);
+
+  // Cards that were off the screen are laid out once they are on it.
+  await cards.last().scrollIntoViewIfNeeded();
+  const title = cards.last().getByText(long);
+  await expect
+    .poll(async () => Math.round((await title.boundingBox())?.height ?? 0))
+    .toBe(40);
 });

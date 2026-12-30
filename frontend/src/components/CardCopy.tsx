@@ -45,6 +45,20 @@ function contentBox(el: HTMLElement): { width: number; height: number } {
   };
 }
 
+/**
+ * Whether the card is off the screen and the browser has not laid out its text
+ * (`content-visibility` in index.css). Measuring it would lay out that one card
+ * by itself, seconds for a library of a thousand; the ResizeObserver measures it
+ * when it comes near the screen. A card just added counts as not laid out on the
+ * screen too, so where it is decides.
+ */
+function isSkipped(box: HTMLElement): boolean {
+  if (box.checkVisibility?.({ contentVisibilityAuto: true }) !== false)
+    return false;
+  const { top, bottom } = (box.parentElement ?? box).getBoundingClientRect();
+  return bottom < 0 || top > window.innerHeight;
+}
+
 function useNode<T extends HTMLElement>(): [
   T | null,
   (node: T | null) => void,
@@ -122,6 +136,7 @@ export default function CardCopy({
   useLayoutEffect(() => {
     if (!box || !titleSizer || !sizers) return;
     const measure = () => {
+      if (isSkipped(box)) return;
       const unit = UNIT_REM * remPx();
       const content = contentBox(box);
       const lineHeight = parseFloat(getComputedStyle(titleSizer).lineHeight);
