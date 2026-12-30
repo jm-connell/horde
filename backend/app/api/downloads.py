@@ -1015,7 +1015,8 @@ def download_device_file(
 ):
     """Serve an ephemeral device-destination download as a browser attachment.
 
-    Another account's download is a 404 unless that account shares its downloads.
+    Another account's download is a 404 unless that account shares its downloads,
+    and so is one of an account that was removed. Administrators get every one.
     """
     job = _visible_job(session, user, job_id)
     if job.destination != DownloadDestination.device.value:
@@ -1038,7 +1039,14 @@ def download_device_file(
     title = (job.title_override or job.title or path.stem).strip() or "video"
     filename = f"{safe_filename(title)}{path.suffix.lower()}"
     content_type = _CONTENT_TYPES.get(path.suffix.lower(), "application/octet-stream")
-    return FileResponse(path, media_type=content_type, filename=filename)
+    return FileResponse(
+        path,
+        media_type=content_type,
+        filename=filename,
+        # Asked about each time: its owner may have stopped sharing it, or
+        # another account may use this browser now.
+        headers={"Cache-Control": "private, no-cache"},
+    )
 
 
 @router.get(

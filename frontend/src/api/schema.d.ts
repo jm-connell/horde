@@ -2378,7 +2378,8 @@ export interface paths {
          * Download Device File
          * @description Serve an ephemeral device-destination download as a browser attachment.
          *
-         *     Another account's download is a 404 unless that account shares its downloads.
+         *     Another account's download is a 404 unless that account shares its downloads,
+         *     and so is one of an account that was removed. Administrators get every one.
          */
         get: operations["download_device_file_api_downloads__job_id__file_get"];
         put?: never;

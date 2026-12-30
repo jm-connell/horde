@@ -194,7 +194,9 @@ device)* follow the same rule on the server: while you keep your downloads
 private, other accounts cannot fetch your job, see it or its progress, edit,
 retry, cancel, change its quality or dismiss it (`404` on every route), and
 adding the same link yourself makes a separate job instead of reporting that
-it is already queued. Administrators still can see them all.
+it is already queued. Administrators still can see them all. When an account is
+removed, what it left on the server is for administrators only, shared before or
+not, until one of them clears it from the list.
 
 ## Connection status
 

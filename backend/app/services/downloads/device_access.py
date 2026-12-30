@@ -3,7 +3,9 @@
 A device job is a file staged on the server for one account's browser to save.
 Its requester (``DownloadRequester``) and administrators always see it; anyone
 else sees it while the requester shares downloads (``users.share_downloads``).
-Jobs nobody requested (automatic ones) and library jobs are visible as before.
+Every device job is recorded with a requester, so one without is left from an
+account that was removed: nobody shares it any more, and only administrators see
+it (to clear it). Library jobs are visible to everyone, automatic ones included.
 """
 
 from __future__ import annotations
@@ -49,10 +51,10 @@ def hidden_job_ids(
         .join(User, col(User.id) == col(DownloadRequester.user_id))
         .where(col(DownloadRequester.job_id).in_(device_ids))
     ).all()
-    return {
+    return set(device_ids) - {
         job_id
         for job_id, requester_id, shares in rows
-        if requester_id != user.id and not shares
+        if requester_id == user.id or shares
     }
 
 

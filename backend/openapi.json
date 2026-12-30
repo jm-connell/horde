@@ -25798,7 +25798,7 @@
     },
     "/api/downloads/{job_id}/file": {
       "get": {
-        "description": "Serve an ephemeral device-destination download as a browser attachment.\n\nAnother account's download is a 404 unless that account shares its downloads.",
+        "description": "Serve an ephemeral device-destination download as a browser attachment.\n\nAnother account's download is a 404 unless that account shares its downloads,\nand so is one of an account that was removed. Administrators get every one.",
         "operationId": "download_device_file_api_downloads__job_id__file_get",
         "parameters": [
           {
