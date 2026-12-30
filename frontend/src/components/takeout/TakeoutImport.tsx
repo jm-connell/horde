@@ -418,8 +418,9 @@ function HistorySummary({ result }: { result: TakeoutImportResult }) {
       </p>
       <p className="mt-0.5 text-xs text-muted">
         {plural(history.distinct_videos, "video")} watched on YouTube
-        {since ? ` since ${since}` : ""}. They’re marked as watched on channel
-        pages and shape your recommendations; they don’t appear in History.
+        {since ? ` since ${since}` : ""}. They’re listed in History as “On
+        YouTube”, marked as watched on channel pages, and shape your
+        recommendations.
       </p>
       {result.views_skipped > 0 && (
         <p className="mt-1 text-xs text-warning">

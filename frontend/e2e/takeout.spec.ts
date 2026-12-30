@@ -154,6 +154,9 @@ test("suggests downloads watched often and adds YouTube views to stats on reques
   await dialog.getByLabel("Choose export").setInputFiles(exportFiles());
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await expect(dialog.getByText("4 new views")).toBeVisible();
+  await expect(
+    dialog.getByText("They’re listed in History as “On YouTube”")
+  ).toBeVisible();
   await dialog.getByRole("switch").click();
   await dialog.getByRole("button", { name: "Close" }).first().click();
 
@@ -168,6 +171,10 @@ test("suggests downloads watched often and adds YouTube views to stats on reques
   await expect(row.getByRole("button", { name: "Download" })).toBeVisible();
 
   await openNav(page, "History");
+  await expect(
+    page.getByRole("heading", { name: "Raku firing at night" })
+  ).toBeVisible();
+  await expect(page.getByText("· On YouTube")).toHaveCount(2);
   await page.getByRole("button", { name: /More stats/ }).click();
   // The count's rolling digits keep their other digits in the page as inert
   // text; what is shown and read out is the paragraph's accessible text.
