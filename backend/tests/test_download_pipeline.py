@@ -110,6 +110,9 @@ def test_queue_runs_a_new_download_to_a_library_video(init_db, fake):
     job = _job(init_db, job_id)
     assert job.video_id == video.id
     assert (video.title, video.channel) == ("Clip", "Chan")
+    # Started at once, so nothing looked it up in the queue: its card and the
+    # notification name the channel from the download itself.
+    assert (job.title, job.channel) == ("Clip", "Chan")
     assert (init_db["downloads"] / video.file_path).is_file()
     assert not _staging(init_db, job_id).exists()
     snap = progress.progress_store[job_id]
@@ -505,6 +508,7 @@ def test_device_download_stays_out_of_the_library(init_db, fake):
     job = _job(init_db, job_id)
     assert job.status == JobStatus.completed
     assert job.video_id is None
+    assert (job.title, job.channel) == ("Clip", "Chan")
     assert job.device_file_path.startswith(f"_device/{job_id}/")
     assert (init_db["downloads"] / job.device_file_path).is_file()
     assert _videos(init_db) == []
