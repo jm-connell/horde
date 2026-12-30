@@ -1,11 +1,11 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
+import { button } from "../../components/buttons";
 import { useToast } from "../../context/ToastContext";
 import { addressesOf } from "../../offline/limits";
 import { queryKeys } from "../../queries/keys";
 import type { AllowedChannel, ParentalLimits, UserAccount } from "../../types";
-import { PANEL_BTN } from "../settings/constants";
 import { Toggle } from "../settings/ui";
 
 /** What makes two rows one channel: an address, however it is written, or the
@@ -28,9 +28,12 @@ const isIn = (keys: ReadonlySet<string>, c: AllowedChannel) =>
 export default function ParentalControls({
   user,
   onChanged,
+  onUnsaved,
 }: {
   user: UserAccount;
   onChanged: () => Promise<void>;
+  /** Whether there are changes to lose, for what closes the panel to ask. */
+  onUnsaved: (unsaved: boolean) => void;
 }) {
   const { showToast, showError } = useToast();
   // The library's, and those anybody here is subscribed to.
@@ -79,6 +82,10 @@ export default function ParentalControls({
       channelsChanged ||
       hideComments !== savedComments ||
       hideYoutube !== savedYoutube);
+  useEffect(() => {
+    onUnsaved(unsaved);
+    return () => onUnsaved(false);
+  }, [unsaved, onUnsaved]);
   const q = filter.trim().toLowerCase();
   const shown = q
     ? options.filter((c) => (c.name ?? c.url ?? "").toLowerCase().includes(q))
@@ -194,32 +201,28 @@ export default function ParentalControls({
               onChange={setHideYoutube}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              className={PANEL_BTN}
-              disabled={busy || !unsaved}
-              onClick={() =>
-                void save(
-                  {
-                    channels: picked,
-                    hide_comments: hideComments,
-                    hide_youtube_links: hideYoutube,
-                  },
-                  limited && !channelsChanged
-                    ? `Saved ${user.username}`
-                    : `${user.username} can watch ${picked.length} ${
-                        picked.length === 1 ? "channel" : "channels"
-                      }`
-                )
-              }
-            >
-              Save
-            </button>
-            <span role="status" className="text-xs text-warning">
-              {unsaved && "Save to keep changes"}
-            </span>
-          </div>
+          <button
+            type="button"
+            // Gray with nothing to save, not a dimmed accent.
+            className={button(unsaved ? "primary" : "secondary", "sm")}
+            disabled={busy || !unsaved}
+            onClick={() =>
+              void save(
+                {
+                  channels: picked,
+                  hide_comments: hideComments,
+                  hide_youtube_links: hideYoutube,
+                },
+                limited && !channelsChanged
+                  ? `Saved ${user.username}`
+                  : `${user.username} can watch ${picked.length} ${
+                      picked.length === 1 ? "channel" : "channels"
+                    }`
+              )
+            }
+          >
+            Save now
+          </button>
         </>
       )}
     </section>

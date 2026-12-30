@@ -32,7 +32,7 @@ export function useAskToDiscard(
   const ask = () =>
     confirm({
       title: "Discard your changes?",
-      body: "What you typed is not saved.",
+      body: "They are not saved.",
       confirmLabel: "Discard",
       cancelLabel: "Keep editing",
       danger: true,

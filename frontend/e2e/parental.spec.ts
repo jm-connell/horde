@@ -6,6 +6,7 @@ import {
   CSRF_HEADERS,
   expect,
   feedCard,
+  settled,
   signInWithForm,
   test,
   videoCard,
@@ -53,7 +54,7 @@ test("an admin limits a member to chosen channels", async ({
     .getByRole("switch", { name: "Limit member to chosen channels" })
     .click();
   await controls.getByLabel("Kiln").check();
-  await controls.getByRole("button", { name: "Save" }).click();
+  await controls.getByRole("button", { name: "Save now" }).click();
   await expect(page.getByText("member can watch 1 channel")).toBeVisible();
 
   const ctx = await contextAs(browser, baseURL, "member");
@@ -78,7 +79,7 @@ test("an admin limits a member to chosen channels", async ({
   }
 });
 
-test("the controls say what is not saved, and remember the last choice", async ({
+test("the controls are saved only by hand, and remember the last choice", async ({
   page,
 }) => {
   await page.goto("/account");
@@ -89,38 +90,35 @@ test("the controls say what is not saved, and remember the last choice", async (
   const toggle = controls.getByRole("switch", {
     name: "Limit member to chosen channels",
   });
-  const unsaved = controls.getByText("Save to keep changes", { exact: true });
   const comments = controls.getByRole("switch", {
     name: "Hide comments and live chat",
   });
   const links = controls.getByRole("switch", { name: "Hide links to YouTube" });
-  const save = controls.getByRole("button", { name: "Save" });
+  const save = controls.getByRole("button", { name: "Save now" });
 
   await expect(toggle).not.toBeChecked();
-  await expect(unsaved).toHaveCount(0);
   await toggle.click();
-  await expect(unsaved).toBeVisible();
+  await expect(save).toBeEnabled();
   // For somebody never limited before, both are hidden unless switched off.
   await expect(comments).toBeChecked();
   await expect(links).toBeChecked();
   await links.click();
   await controls.getByLabel("Kiln").check();
-  await expect(unsaved).toBeVisible();
+  await expect(save).toBeEnabled();
 
   await save.click();
   await expect(page.getByText("member can watch 1 channel")).toBeVisible();
-  await expect(unsaved).toHaveCount(0);
   await expect(save).toBeDisabled();
 
   // A channel taken out, or a switch, counts only once it is saved, too.
   await controls.getByLabel("Kiln").uncheck();
-  await expect(unsaved).toBeVisible();
+  await expect(save).toBeEnabled();
   await controls.getByLabel("Kiln").check();
-  await expect(unsaved).toHaveCount(0);
+  await expect(save).toBeDisabled();
   await comments.click();
-  await expect(unsaved).toBeVisible();
+  await expect(save).toBeEnabled();
   await comments.click();
-  await expect(unsaved).toHaveCount(0);
+  await expect(save).toBeDisabled();
 
   // Off counts at once; on again, the last choice is there, ready to save.
   await toggle.click();
@@ -131,12 +129,43 @@ test("the controls say what is not saved, and remember the last choice", async (
   await page.getByRole("button", { name: "Edit member" }).click();
   await expect(toggle).not.toBeChecked();
   await toggle.click();
-  await expect(unsaved).toBeVisible();
+  await expect(save).toBeEnabled();
   await expect(controls.getByLabel("Kiln")).toBeChecked();
   await expect(comments).toBeChecked();
   await expect(links).not.toBeChecked();
   await expect(controls.getByText("1 chosen")).toBeVisible();
   await expect(save).toBeEnabled();
+});
+
+test("leaving changed controls asks first", async ({ page }) => {
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Edit member" }).click();
+  const controls = page.getByRole("region", {
+    name: "Parental controls for member",
+  });
+  const kiln = controls.getByLabel("Kiln");
+  await controls.getByRole("switch", { name: /^Limit member/ }).click();
+  await kiln.check();
+  const question = page.getByRole("dialog", { name: "Discard your changes?" });
+  const keep = question.getByRole("button", { name: "Keep editing" });
+
+  const history = page.getByRole("link", { name: "History", exact: true });
+  for (const leave of [
+    () => page.getByRole("button", { name: "Close", exact: true }).click(),
+    () => page.getByRole("button", { name: "Edit viewer" }).click(),
+    () => page.goBack(),
+    () => history.click(),
+  ]) {
+    await settled(page, 1);
+    await leave();
+    await keep.click();
+    await expect(question).toHaveCount(0);
+    await expect(kiln).toBeChecked();
+  }
+  await settled(page, 1);
+  await history.click();
+  await question.getByRole("button", { name: "Discard" }).click();
+  await expect(page).toHaveURL(/\/history$/);
 });
 
 test("a member can be given a channel nobody downloaded from", async ({
@@ -159,7 +188,7 @@ test("a member can be given a channel nobody downloaded from", async ({
   await expect(
     controls.getByText("No channel here matches", { exact: false })
   ).toBeVisible();
-  await controls.getByRole("button", { name: "Save" }).click();
+  await controls.getByRole("button", { name: "Save now" }).click();
   await expect(page.getByText("member can watch 1 channel")).toBeVisible();
 
   const ctx = await contextAs(browser, baseURL, "member");
@@ -278,11 +307,11 @@ test("a channel is ticked however its address is written", async ({ page }) => {
   await expect(controls.getByLabel("Kiln")).toBeVisible();
   await expect(controls.getByLabel("Kids Craft")).toHaveCount(1);
   await expect(controls.getByLabel("Kids Craft")).toBeChecked();
-  const save = controls.getByRole("button", { name: "Save" });
+  const save = controls.getByRole("button", { name: "Save now" });
   await expect(save).toBeDisabled();
   await controls.getByLabel("Kids Craft").uncheck();
   await expect(controls.getByText("0 chosen")).toBeVisible();
-  await expect(controls.getByText("Save to keep changes")).toBeVisible();
+  await expect(save).toBeEnabled();
   await controls.getByLabel("Kids Craft").check();
   await expect(save).toBeDisabled();
 });
@@ -361,7 +390,7 @@ test("comments, live chat and links to YouTube can be hidden", async ({
       await expect(hide).not.toBeChecked();
       await hide.click();
     }
-    await controls.getByRole("button", { name: "Save" }).click();
+    await controls.getByRole("button", { name: "Save now" }).click();
     await expect(page.getByText("Saved member")).toBeVisible();
 
     const settings = member.waitForResponse(/\/api\/settings$/);

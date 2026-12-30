@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ParentalControls from "./ParentalControls";
 import { absoluteUrl, api, isLoopbackHost } from "../../api";
 import { Field, FormError } from "../../components/auth/AuthForm";
@@ -6,6 +6,8 @@ import UserAvatar from "../../components/auth/UserAvatar";
 import { useAuth } from "../../context/AuthContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
+import { useAskToDiscard } from "../../hooks/useAskToDiscard";
+import { useBackToClose } from "../../hooks/useBackToClose";
 import { useRuntime } from "../../queries/health";
 import ShareDownloadsField from "../../components/auth/ShareDownloadsField";
 import type {
@@ -33,6 +35,17 @@ export default function UsersSection() {
   const [catalog, setCatalog] = useState<PermissionInfo[]>([]);
   const [editing, setEditing] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  /** Parental controls were changed and not saved: leaving the editor asks. */
+  const [unsaved, setUnsaved] = useState(false);
+  const editNext = useRef<number | null>(null);
+  const leaveEditor = useAskToDiscard(unsaved, () =>
+    setEditing(editNext.current)
+  );
+  const edit = (next: number | null) => {
+    editNext.current = next;
+    return leaveEditor();
+  };
+  useBackToClose(unsaved, () => edit(null));
 
   const reload = useCallback(async () => {
     try {
@@ -147,7 +160,7 @@ export default function UsersSection() {
                     aria-label={
                       editing === u.id ? undefined : `Edit ${u.username}`
                     }
-                    onClick={() => setEditing(editing === u.id ? null : u.id)}
+                    onClick={() => edit(editing === u.id ? null : u.id)}
                   >
                     {editing === u.id ? "Close" : "Edit"}
                   </button>
@@ -159,6 +172,7 @@ export default function UsersSection() {
                     isSelf={u.id === me?.id}
                     catalog={catalog}
                     onChanged={reload}
+                    onUnsaved={setUnsaved}
                     onDelete={() => void remove(u)}
                   />
                 )}
@@ -454,6 +468,7 @@ function UserEditor({
   isSelf,
   catalog,
   onChanged,
+  onUnsaved,
   onDelete,
 }: {
   user: UserAccount;
@@ -461,6 +476,8 @@ function UserEditor({
   isSelf: boolean;
   catalog: PermissionInfo[];
   onChanged: () => Promise<void>;
+  /** Parental controls have changes that are not saved. */
+  onUnsaved: (unsaved: boolean) => void;
   onDelete: () => void;
 }) {
   const { showToast } = useToast();
@@ -525,7 +542,11 @@ function UserEditor({
         </div>
       )}
       {!isSelf && !user.is_admin && (
-        <ParentalControls user={user} onChanged={onChanged} />
+        <ParentalControls
+          user={user}
+          onChanged={onChanged}
+          onUnsaved={onUnsaved}
+        />
       )}
       {!isSelf && (
         <ShareDownloadsField

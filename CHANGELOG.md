@@ -136,8 +136,9 @@ All notable changes to Horde are documented here. The format follows
   chosen channels finds only those channels' saved videos, also without a
   connection and whoever saved them. Taking a channel away hides its copies the
   next time the device reaches the server, and giving it back shows them again.
-- **Parental controls say when they are not on yet.** The switch alone limits
-  nothing until the channels are saved, and the page now says so. Turning them off
+- **Parental controls can't be left half set up.** The switch alone limits nothing
+  until you press **Save now**, and leaving with unsaved changes asks first.
+  Turning them off
   and on again keeps the chosen channels, and channels can be chosen that nobody
   has downloaded from, if somebody here is subscribed.
 - **An allowed channel stays allowed, however it is written.** One chosen from the
