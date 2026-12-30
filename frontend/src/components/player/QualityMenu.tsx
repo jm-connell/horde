@@ -17,7 +17,8 @@ interface Props {
   onPick: (choice: QualityChoice) => void;
 }
 
-/** Stream quality chip and its radio menu (adaptive streams only). */
+/** Stream quality chip and its radio menu (adaptive streams only), as wide as
+ * its longest choice, with room at the right for the scroll thumb. */
 export default function QualityMenu({
   open,
   onToggle,
@@ -46,7 +47,7 @@ export default function QualityMenu({
       </button>
       <MenuFlyout
         open={open}
-        className="absolute bottom-9 right-0 z-10 w-32"
+        className="absolute bottom-9 right-0 z-10 w-max min-w-18"
         style={room}
         menu={{
           label: "Stream quality",
@@ -63,7 +64,7 @@ export default function QualityMenu({
               onPick("auto");
               closeAfterPick(e, onClose, triggerRef);
             }}
-            className={`${playerMenuItem(choice === "auto")} text-left`}
+            className={`${playerMenuItem(choice === "auto")} pr-4 text-left whitespace-nowrap`}
           >
             Auto
             {activeQuality && choice === "auto"
@@ -80,7 +81,7 @@ export default function QualityMenu({
                 onPick(h);
                 closeAfterPick(e, onClose, triggerRef);
               }}
-              className={`${playerMenuItem(choice === h)} text-left tabular-nums`}
+              className={`${playerMenuItem(choice === h)} pr-4 text-left tabular-nums`}
             >
               {qualityMenuLabel(h)}
             </button>
