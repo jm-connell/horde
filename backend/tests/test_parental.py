@@ -262,6 +262,19 @@ def test_channels_somebody_subscribes_to_can_be_chosen(
     assert listed(member_client) == [in_library[0], nasa]
 
 
+def test_two_allowed_channels_of_one_name_are_both_listed(
+    client, member_client, member_user, add_video
+):
+    urls = [f"https://youtube.com/@{handle}" for handle in ("trainsa", "trainsb")]
+    add_video(title="A ride", channel="Trains", channel_url=urls[0])
+    _restrict(client, member_user, [{"url": u, "name": "Trains"} for u in urls])
+    rows = member_client.get("/api/channels").json()
+    assert [(r["channel"], r["channel_url"], r["count"]) for r in rows] == [
+        ("Trains", urls[0], 1),
+        ("Trains (@trainsb)", urls[1], 0),
+    ]
+
+
 @pytest.mark.parametrize("url", [NASA_ID_URL, "https://youtube.com/@nasa"])
 def test_a_channel_without_downloads_opens_and_streams(
     client, member_client, member_user, library, monkeypatch, url

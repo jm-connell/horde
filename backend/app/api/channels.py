@@ -101,6 +101,31 @@ def _without_videos(
     return sorted(out, key=lambda row: row.channel.casefold())
 
 
+def _allowed_without_videos(
+    rows: list[ChannelStat], allowed: parental.AllowList
+) -> list[ChannelStat]:
+    """The allowed channels that ``rows`` lack, with a count of 0. The app opens a
+    channel by its name, so a second one of a name gets its address to tell them
+    apart."""
+    listed = {follows.normalize_channel_url(r.channel_url or "") for r in rows}
+    # A row without an address is any allowed channel of its name.
+    bare = {parental.name_key(r.channel) for r in rows if not r.channel_url}
+    names = {parental.name_key(r.channel) for r in rows}
+    out = []
+    for c in allowed.channels:
+        url = follows.normalize_channel_url(c.url or "")
+        if not url or c.addresses & listed or parental.name_key(c.name) in bare:
+            continue
+        listed |= c.addresses
+        address = url.rsplit("/", 1)[-1]
+        label = c.name or address
+        if parental.name_key(label) in names:
+            label = f"{label} ({address})"
+        names.add(parental.name_key(label))
+        out.append(ChannelStat(channel=label, count=0, channel_url=url))
+    return sorted(out, key=lambda row: row.channel.casefold())
+
+
 @router.get("/channels", response_model=list[ChannelStat])
 def list_channels(
     sort: str = Query("recent_download"),
@@ -130,15 +155,7 @@ def list_channels(
         if allowed is None or allowed.allows_library(row.channel_url, row.channel)
     ]
     if allowed is not None:
-        names = {row.channel.casefold() for row in rows}
-        rows += _without_videos(
-            rows,
-            [
-                (c.url, c.name)
-                for c in allowed.channels
-                if c.url and (c.name or "").casefold() not in names
-            ],
-        )
+        rows += _allowed_without_videos(rows, allowed)
     elif subscribed and user.is_admin:
         rows += _without_videos(rows, follows.all_followed_urls(session).items())
     return rows
