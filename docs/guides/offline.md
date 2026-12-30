@@ -110,9 +110,9 @@ uses the same device could see them. Each account decides whether they do:
   device has to have been online since).
 
 Set it under **Account settings → Downloads on shared devices** (turning
-sharing off asks for your password). Administrators choose it when they add a
-user or edit one. The first administrator starts with sharing on and can change
-it there afterwards.
+sharing off asks for your password, and your downloads stay shared until you
+confirm it). Administrators choose it when they add a user or edit one. The
+first administrator starts with sharing on and can change it there afterwards.
 
 The setting travels with the account, but each device has to know it while
 there is no connection, so a device remembers which accounts have signed in on

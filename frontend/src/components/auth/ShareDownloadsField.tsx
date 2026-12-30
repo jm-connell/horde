@@ -10,12 +10,15 @@ export default function ShareDownloadsField({
   onChange,
   disabled = false,
   own = false,
+  pending = false,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
   /** Your own account: "my downloads" rather than "this account's". */
   own?: boolean;
+  /** Unticked, but still shared until the password below is confirmed. */
+  pending?: boolean;
 }) {
   const hintId = useId();
   return (
@@ -36,6 +39,12 @@ export default function ShareDownloadsField({
         </span>
       </label>
       <p id={hintId} className="mt-1 pl-6 text-xs text-muted">
+        {pending && (
+          <span className="block text-warning">
+            Not private yet: enter your password, then press “Keep my downloads
+            private”.
+          </span>
+        )}
         {checked
           ? "Applies on every device. Anyone signed in on that device can watch them, even offline."
           : own

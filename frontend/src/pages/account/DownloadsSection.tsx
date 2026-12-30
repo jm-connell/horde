@@ -64,6 +64,7 @@ export default function DownloadsSection() {
       <div className="max-w-md">
         <ShareDownloadsField
           own
+          pending={sharing && asking}
           checked={sharing && !asking}
           disabled={busy}
           onChange={(checked) => {

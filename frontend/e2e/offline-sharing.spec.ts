@@ -421,12 +421,16 @@ test.describe("sharing offline downloads between accounts", () => {
     const box = page.getByLabel(
       "Let other accounts on a shared device watch videos I save there"
     );
+    const pending = page.getByText("Not private yet");
+    await expect(pending).toHaveCount(0);
     await box.uncheck();
+    await expect(pending).toBeVisible();
     await page.getByLabel("Your password").fill("wrong-password");
     await page
       .getByRole("button", { name: "Keep my downloads private" })
       .click();
     await expect(page.getByText("Current password is incorrect")).toBeVisible();
+    await expect(pending).toBeVisible();
     const me = await page.request.get("/api/auth/state");
     expect((await me.json()).user.share_downloads).toBe(true);
   });
