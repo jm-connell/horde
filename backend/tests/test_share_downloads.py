@@ -601,12 +601,25 @@ def test_the_hidden_filter_for_the_progress_stream(init_db, member_user, other_u
 
 
 def test_the_queue_stream_skips_a_hidden_jobs_progress(
-    app, init_db, member_user, other_user, other_client
+    app, init_db, member_user, other_user, other_client, monkeypatch
 ):
     import threading
-    import time
 
+    from app.api import downloads as downloads_api
     from app.services.downloads.progress import progress_store
+
+    # Once it has asked what to leave out, a pass sends what it found before it
+    # looks for the shutdown below: no time to guess, however slow the machine.
+    asked = threading.Event()
+    real_filter = downloads_api._hidden_from_stream
+
+    def noted(user, ids):
+        try:
+            return real_filter(user, ids)
+        finally:
+            asked.set()
+
+    monkeypatch.setattr(downloads_api, "_hidden_from_stream", noted)
 
     hidden = _private_queued_job(init_db, member_user)
     visible = _device_job(init_db, other_user, title="Open")
@@ -621,13 +634,13 @@ def test_the_queue_stream_skips_a_hidden_jobs_progress(
     reader = threading.Thread(target=read, daemon=True)
     reader.start()
     try:
-        time.sleep(1.2)
+        assert asked.wait(30)
     finally:
         app.state.shutdown_event = (
             getattr(app.state, "shutdown_event", None) or threading.Event()
         )
         app.state.shutdown_event.set()
-        reader.join(5)
+        reader.join(30)
         progress_store.pop(hidden, None)
         progress_store.pop(visible, None)
     data = "\n".join(line for line in lines if line.startswith("data:"))
