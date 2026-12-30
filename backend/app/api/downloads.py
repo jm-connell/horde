@@ -192,6 +192,19 @@ def _subscribe_prompts(
     return out
 
 
+_Fetched = tuple[str, bool, float | None, float | None]
+
+
+def _what_it_fetched(job: DownloadJob) -> _Fetched | None:
+    """Finished downloads with the same value replace each other. A clip, or a copy
+    for a device, leaves the library's video alone."""
+    url = (job.url or "").strip()
+    if not url:
+        return None
+    on_device = job.destination == DownloadDestination.device.value
+    return url, on_device, job.clip_start_sec, job.clip_end_sec
+
+
 def _enrich_jobs(
     session: Session, user: AuthUser, jobs: list[DownloadJob]
 ) -> list[DownloadJobRead]:
@@ -235,7 +248,7 @@ def _enrich_jobs(
 
     # Newest completed job wins per video_id and per URL.
     latest_by_video: dict[int, int] = {}
-    latest_by_url: dict[str, int] = {}
+    latest_by_url: dict[_Fetched, int] = {}
     for j in jobs:
         if j.status != JobStatus.completed:
             continue
@@ -244,7 +257,7 @@ def _enrich_jobs(
             prev = latest_by_video.get(j.video_id)
             if prev is None or job_id > prev:
                 latest_by_video[j.video_id] = job_id
-        url_key = (j.url or "").strip()
+        url_key = _what_it_fetched(j)
         if url_key:
             prev = latest_by_url.get(url_key)
             if prev is None or job_id > prev:
@@ -275,7 +288,7 @@ def _enrich_jobs(
         if j.status == JobStatus.completed:
             if j.video_id is not None and latest_by_video.get(j.video_id) != j.id:
                 superseded = True
-            url_key = (j.url or "").strip()
+            url_key = _what_it_fetched(j)
             if url_key and latest_by_url.get(url_key) != j.id:
                 superseded = True
         out.append(

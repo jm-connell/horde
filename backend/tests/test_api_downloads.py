@@ -260,6 +260,40 @@ def test_retry_completed_and_missing(client, init_db):
     assert client.post("/api/downloads/99999/retry", json={}).status_code == 404
 
 
+def test_a_clip_or_a_device_copy_does_not_replace_the_video(
+    client, init_db, add_video
+):
+    from sqlmodel import Session
+
+    from app.models import DownloadDestination, DownloadJob, JobStatus
+
+    url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    whole = add_video(title="Whole", yt_id="dQw4w9WgXcQ")
+    clip = add_video(title="Whole (clip 0:05–0:15)")
+    done = {"url": url, "quality_preset": "best", "status": JobStatus.completed}
+    device = DownloadDestination.device.value
+    with Session(init_db["engine"]) as session:
+        jobs = [
+            DownloadJob(**done, title="older", video_id=whole.id),
+            DownloadJob(**done, title="whole", video_id=whole.id),
+            DownloadJob(
+                **done,
+                title="clip",
+                video_id=clip.id,
+                clip_start_sec=5,
+                clip_end_sec=15,
+            ),
+            DownloadJob(**done, title="device", destination=device),
+        ]
+        session.add_all(jobs)
+        session.commit()
+
+    replaced = {
+        r["title"] for r in client.get("/api/downloads").json() if r["superseded"]
+    }
+    assert replaced == {"older"}
+
+
 def test_list_jobs_marks_video_missing_after_delete(client, init_db, add_video):
     from sqlmodel import Session
 
