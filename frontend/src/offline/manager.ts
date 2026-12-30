@@ -37,6 +37,7 @@ import { connectivity } from "./connectivity";
 import {
   CHUNK_SIZE,
   EXTRAS_CACHE,
+  MAY_WATCH,
   MEDIA_CACHE,
   chunkCount,
   chunkUrl,
@@ -193,6 +194,10 @@ class OfflineManager {
       });
       void deviceAccounts.load();
       connectivity.subscribe(() => this.onConnectivity());
+      navigator.serviceWorker?.addEventListener(
+        "message",
+        (e) => void this.answerWorker(e)
+      );
       window.addEventListener(OFFLINE_PROGRESS_EVENT, (e) => {
         const d = (e as CustomEvent<{ videoId: number; positionSec: number }>)
           .detail;
@@ -334,6 +339,15 @@ class OfflineManager {
       item,
       deviceAccounts.getViewer(),
       deviceAccounts.getAccounts()
+    );
+  }
+
+  /** The service worker does not know who uses the device; this page does. */
+  private async answerWorker(e: MessageEvent): Promise<void> {
+    if (e.data?.type !== MAY_WATCH) return;
+    const item = this.items.get(e.data.videoId);
+    e.ports[0]?.postMessage(
+      item !== undefined && (await deviceAccounts.canSee(item))
     );
   }
 

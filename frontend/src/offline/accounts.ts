@@ -130,9 +130,10 @@ export function isVisible(
  * Whether `viewer` may watch a saved video at all: `isVisible`, within the
  * viewer's own limits. With nobody signed in (null) no copy is handed out.
  *
- * `undefined`: the service worker was never told who uses the device (the app
- * was just updated, or there was no room to note it). It then answers as it
- * always did, unless an account here has limits, or may have.
+ * `undefined`: the service worker does not know who uses the device (the app was
+ * just updated, or there was no room to note it). It then answers as it always
+ * did, unless an account here has limits, or may have: then the page has to say
+ * (`pageAllows` in sw.ts).
  */
 export function mayWatch(
   item: Pick<OfflineItem, "owner" | "video">,

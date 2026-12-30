@@ -714,6 +714,64 @@ test.describe("parental limits and the videos saved on a device", () => {
     await expect(saved(page, TITLE)).toBeVisible();
   });
 
+  /** Leave no room to store anything more (what is stored stays). */
+  async function fillDevice(page: Page) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Storage.overrideQuotaForOrigin", {
+      origin: new URL(page.url()).origin,
+      quotaSize: 1000,
+    });
+  }
+
+  test("a full device plays what is saved, within the limits", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await limitMember(["Kiln"]);
+    await signInAs(page, ADMIN);
+    const { harbor, kiln } = await saveBoth(page);
+    await page.goto("/account");
+    await signOut(page);
+    await signInAs(page, MEMBER);
+    await page.goto("/account");
+    await signOut(page);
+    await signInAs(page, ADMIN);
+    await fillDevice(page);
+
+    await test.step("whoever was here before the device was full", async () => {
+      await goOffline(page);
+      await page.goto("/offline");
+      await expect(saved(page, TITLE)).toBeVisible();
+      expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(200);
+      await goOnline(page);
+    });
+
+    await test.step("an account that signs in afterwards", async () => {
+      await page.goto("/account");
+      await signOut(page);
+      await signInAs(page, MEMBER);
+      await goOffline(page);
+      await page.goto("/offline");
+      await expect(saved(page, ALLOWED_TITLE)).toBeVisible();
+      expect(await answer(page, `/api/videos/${kiln}/stream`)).toBe(200);
+      expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(0);
+      await saved(page, ALLOWED_TITLE).click();
+      await expect
+        .poll(() =>
+          page.evaluate(() => document.querySelector("video")?.duration ?? 0)
+        )
+        .toBeGreaterThan(0);
+      await goOnline(page);
+      await page.goto("/account");
+      await signOut(page);
+      await signInAs(page, ADMIN);
+      await goOffline(page);
+      await page.goto("/offline");
+      await expect(saved(page, TITLE)).toBeVisible();
+      expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(200);
+    });
+  });
+
   test("the tab in front decides who uses the device", async ({
     page,
     context,

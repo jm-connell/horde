@@ -29,6 +29,9 @@ export const EXTRAS_CACHE = "horde-offline-extras-v1";
 /** Who uses the device now (see `readViewer`). */
 const VIEWER_CACHE = "horde-offline-viewer";
 const VIEWER_URL = "/__offline__/viewer";
+/** The service worker's question to a page, `{ type, videoId }`, when that note
+ *  is missing: may the account there watch this saved video? */
+export const MAY_WATCH = "MAY_WATCH";
 
 export const CHUNK_SIZE = 4 * 1024 * 1024;
 

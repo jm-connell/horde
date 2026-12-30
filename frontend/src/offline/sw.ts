@@ -13,6 +13,7 @@
  */
 import {
   EXTRAS_CACHE,
+  MAY_WATCH,
   MEDIA_CACHE,
   chunkUrl,
   extraVideoId,
@@ -37,6 +38,8 @@ interface ExtendableEvent extends Event {
 }
 interface FetchEvent extends ExtendableEvent {
   request: Request;
+  /** The page that asks; empty for a page being opened. */
+  clientId: string;
   respondWith(r: Response | Promise<Response>): void;
 }
 interface SwScope {
@@ -48,6 +51,12 @@ interface SwScope {
     matchAll(options: {
       type: "window";
     }): Promise<{ url: string; navigate(url: string): Promise<unknown> }[]>;
+    get(
+      id: string
+    ): Promise<
+      | { postMessage(message: unknown, transfer: Transferable[]): void }
+      | undefined
+    >;
   };
   addEventListener(
     type: "install" | "activate",
@@ -217,13 +226,13 @@ sw.addEventListener("fetch", (event) => {
 
   const streamId = streamVideoId(path);
   if (streamId !== null) {
-    event.respondWith(offlineStream(streamId, req));
+    event.respondWith(offlineStream(streamId, event));
     return;
   }
 
   const extraId = extraVideoId(path);
   if (extraId !== null) {
-    event.respondWith(extrasFirst(extraId, req));
+    event.respondWith(extrasFirst(extraId, event));
     return;
   }
 
@@ -258,8 +267,29 @@ async function cacheFirst(req: Request, cacheName: string): Promise<Response> {
   return resp;
 }
 
+/** How long a page has to answer `pageAllows`. */
+const PAGE_ANSWER_MS = 2_000;
+
+/**
+ * Ask the page behind a request whether its account may watch the video (see
+ * `OfflineManager.answerWorker`). It knows even when the note could not be kept.
+ */
+async function pageAllows(clientId: string, videoId: number): Promise<boolean> {
+  const page = clientId ? await sw.clients.get(clientId) : undefined;
+  if (!page) return false;
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = (e) => resolve(e.data === true);
+    setTimeout(() => resolve(false), PAGE_ANSWER_MS);
+    page.postMessage({ type: MAY_WATCH, videoId }, [port2]);
+  });
+}
+
 /** The saved video, if whoever uses this device now may watch it. */
-async function savedCopy(videoId: number): Promise<OfflineItem | undefined> {
+async function savedCopy(
+  videoId: number,
+  clientId: string
+): Promise<OfflineItem | undefined> {
   try {
     const item = await getItem(videoId);
     if (!item) return undefined;
@@ -268,21 +298,27 @@ async function savedCopy(videoId: number): Promise<OfflineItem | undefined> {
       getAllDeviceAccounts(),
     ]);
     const registry = new Map(accounts.map((a) => [a.userId, a]));
-    return mayWatch(item, viewer, registry) ? item : undefined;
+    const allowed =
+      mayWatch(item, viewer, registry) ||
+      (viewer === undefined && (await pageAllows(clientId, videoId)));
+    return allowed ? item : undefined;
   } catch (err) {
     console.warn("Could not look for a saved copy", err);
     return undefined;
   }
 }
 
-async function extrasFirst(videoId: number, req: Request): Promise<Response> {
+async function extrasFirst(
+  videoId: number,
+  { request: req, clientId }: FetchEvent
+): Promise<Response> {
   const cache = await caches.open(EXTRAS_CACHE);
   const { pathname, search } = new URL(req.url);
   const hit =
     (await cache.match(req)) ??
     // Saved before Horde had a base path, at the same address.
     (BASE && (await cache.match(withoutBase(pathname, BASE) + search)));
-  return hit && (await savedCopy(videoId)) ? hit : fetch(req);
+  return hit && (await savedCopy(videoId, clientId)) ? hit : fetch(req);
 }
 
 async function staleWhileRevalidate(
@@ -315,8 +351,11 @@ async function trimCache(cache: Cache, max: number): Promise<void> {
   for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
 }
 
-async function offlineStream(videoId: number, req: Request): Promise<Response> {
-  const item = await savedCopy(videoId);
+async function offlineStream(
+  videoId: number,
+  { request: req, clientId }: FetchEvent
+): Promise<Response> {
+  const item = await savedCopy(videoId, clientId);
   if (!item || item.status !== "complete" || !item.totalBytes) {
     return fetch(req);
   }
