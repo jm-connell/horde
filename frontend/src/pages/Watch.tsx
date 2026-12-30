@@ -138,7 +138,7 @@ export default function Watch() {
       streamMeta?.id ||
       null
   );
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   // Live and past broadcasts can be clipped, and downloaded YouTube videos
   // (the clip comes from YouTube; the library file shares its timeline).
   const clip = !can("download")
@@ -185,7 +185,8 @@ export default function Watch() {
   const { getCurrentPosition, getStreamPosition, getStreamBehindLive } =
     usePlaybackActions();
   const { playerAside } = usePlaybackLayout();
-  const chatFor = source ? chatTarget(source) : null;
+  // Parental controls hide it like the comments: no chat, and no button for one.
+  const chatFor = source && !user?.hide_comments ? chatTarget(source) : null;
   // Read on while the panel closes, so it leaves with its messages.
   const chatKept = useHeldOn(settings.showChatReplay);
   const chatId = chatKept && chatFor ? chatFor.youtubeId : null;

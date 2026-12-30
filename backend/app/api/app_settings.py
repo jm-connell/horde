@@ -310,12 +310,17 @@ def _ai_read(data: dict[str, Any], *, admin: bool = True) -> AiSettingsRead:
 
 
 def _settings_read(
-    data: dict[str, Any], ui: dict[str, Any] | None = None, *, admin: bool = True
+    data: dict[str, Any],
+    ui: dict[str, Any] | None = None,
+    *,
+    admin: bool = True,
+    hide_comments: bool = False,
 ) -> AppSettingsRead:
     """``ui`` is the caller's effective preferences; default: the server-wide blob.
 
     ``admin=False`` trims the AI block to ``MEMBER_VISIBLE_AI_FIELDS`` and leaves
     the server-only fields (``MEMBER_HIDDEN_FIELDS``) at their defaults.
+    ``hide_comments`` (parental controls) answers as if comments were off.
     """
     if ui is None:
         server_ui = data.get("ui")
@@ -343,7 +348,8 @@ def _settings_read(
             data.get("max_library_bytes")
         ),
         media_server_sidecars=bool(data.get(media_sidecars.SETTING)),
-        comments_enabled=bool(data.get(comments_svc.SETTING, True)),
+        comments_enabled=not hide_comments
+        and bool(data.get(comments_svc.SETTING, True)),
         require_two_factor=cast(
             TwoFactorRequirement,
             two_factor.normalize_requirement(data.get("require_two_factor")),
@@ -373,6 +379,7 @@ def get_settings(
         app_settings.load(),
         user_settings.effective_ui(session, user.id),
         admin=user.is_admin,
+        hide_comments=user.hide_comments,
     )
 
 
@@ -510,7 +517,9 @@ def update_settings(
         ui = user_settings.save_ui(session, user.id, ui_patch)
     else:
         ui = user_settings.effective_ui(session, user.id)
-    return _settings_read(data, ui, admin=user.is_admin)
+    return _settings_read(
+        data, ui, admin=user.is_admin, hide_comments=user.hide_comments
+    )
 
 
 class MediaSidecarsRemoval(BaseModel):

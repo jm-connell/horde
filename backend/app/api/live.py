@@ -516,6 +516,7 @@ def live_chat(
     behind_ms: int = Query(0, ge=0, le=86_400_000),
     after: int = Query(0, ge=0),
     ahead_ms: int = Query(0, ge=0, le=60_000),
+    user: AuthUser = Depends(current_user),
 ):
     """A live broadcast's chat at the moment being watched (``behind_ms`` behind
     the player's live edge), after ``after``. ``ahead_ms`` also returns what is
@@ -523,6 +524,9 @@ def live_chat(
     reaches it; ``cutoff_ms`` stays the moment being watched. Read from YouTube
     once per broadcast for every viewer; kept in memory, never saved.
     """
+    if user.hide_comments:
+        # Parental controls: as for a broadcast without a chat.
+        return LiveChatRead(status="none", cutoff_ms=now_ms() - behind_ms)
     session = _live_session(video_id)
     lag = session.edge_lag_sec() if session is not None else None
     # After the broadcast ended the player's live edge stops at its end, so

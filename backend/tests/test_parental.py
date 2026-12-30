@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from sqlmodel import select
 
+from app.context import current as get_ctx
 from app.context import get_paths
 from app.models import (
     ChannelAutodownload,
@@ -19,6 +20,7 @@ from app.models import (
     JobStatus,
     UserWatchTime,
     Video,
+    VideoComment,
 )
 from app.services import (
     app_settings,
@@ -27,6 +29,8 @@ from app.services import (
     stream_preview,
     ytdlp_extract,
 )
+from app.services.chat_replay import service as chat_service
+from app.services.comments import live as comments_live
 from app.services.downloads import staging
 
 KIDS_URL = "https://www.youtube.com/@kidscraft"
@@ -201,6 +205,57 @@ def test_a_damaged_choice_hides(client, member_client, member_user, damaged):
     # Saving again repairs it.
     fixed = _hide(client, member_user, hide_comments=False, hide_youtube_links=False)
     assert _hidden(fixed.json()) == (False, False)
+
+
+def test_hidden_comments_and_live_chat_are_withheld(
+    client, member_client, member_user, library, session, monkeypatch
+):
+    kids, _ = library
+    session.add(
+        VideoComment(
+            video_id=kids.id,
+            comment_id="c1",
+            author="stranger",
+            text="zanzibar",
+            position=0,
+        )
+    )
+    session.commit()
+
+    def youtube(*args, **kwargs):
+        raise AssertionError("YouTube was asked")
+
+    monkeypatch.setattr(comments_live, "fetch_live", youtube)
+    monkeypatch.setattr(chat_service, "read_at", youtube)
+    monkeypatch.setattr(get_ctx().live_chat, "read", youtube)
+    saved = f"/api/videos/{kids.id}/comments"
+    search = {"q": "zanzibar"}
+
+    _hide(client, member_user)
+    assert len(member_client.get(saved).json()["items"]) == 1
+    # Found through its comment, in the ranking everybody shares.
+    for who in (client, member_client):
+        assert len(who.get("/api/videos", params=search).json()["items"]) == 1
+
+    _hide(client, member_user, hide_comments=True)
+    # As if comments were turned off, and the video had no chat.
+    body = member_client.get(saved).json()
+    assert (body["status"], body["items"]) == ("off", [])
+    assert member_client.get("/api/settings").json()["comments_enabled"] is False
+    resp = member_client.get(f"/api/comments/youtube/{kids.youtube_id}")
+    assert (resp.status_code, resp.json()["code"]) == (409, "comments_off")
+    for path in (
+        f"/api/chat-replay/youtube/{kids.youtube_id}",
+        f"/api/live/{kids.youtube_id}/chat",
+    ):
+        resp = member_client.get(path)
+        assert resp.status_code == 200, (path, resp.text)
+        assert (resp.json()["status"], resp.json()["items"]) == ("none", [])
+    # Nor does search find or quote one.
+    assert member_client.get("/api/videos", params=search).json()["items"] == []
+    # Everybody else still has them.
+    assert len(client.get(saved).json()["items"]) == 1
+    assert client.get("/api/settings").json()["comments_enabled"] is True
 
 
 def test_an_admin_cannot_be_restricted(client, admin_user):
