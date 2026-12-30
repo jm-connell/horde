@@ -149,7 +149,8 @@ export default function VideoPlayer({
     setPlaying,
   });
   const [rate, setRate] = useState(() => snapRateToStep(defaultRate));
-  const { openMenu, menuOpen, toggleMenu, closeMenu } = usePlayerMenu();
+  const { openMenu, menuOpen, toggleMenu, closeMenu, closeMenus } =
+    usePlayerMenu();
   const {
     isNativeFullscreen,
     toggleNativeFullscreen,
@@ -493,9 +494,10 @@ export default function VideoPlayer({
   // the large centre button plays and pauses.
   const touchControls = isMobile && !isMini;
   const onMobileTap = useCallback(() => {
-    if (controlsVisible) hideControls();
+    if (menuOpen) closeMenus();
+    else if (controlsVisible) hideControls();
     else revealControls();
-  }, [controlsVisible, hideControls, revealControls]);
+  }, [menuOpen, closeMenus, controlsVisible, hideControls, revealControls]);
 
   const {
     endHold,
@@ -511,7 +513,7 @@ export default function VideoPlayer({
     setRate,
     holdPlaybackRate: settings.holdPlaybackRate,
     suppressClick,
-    togglePlay,
+    togglePlay: menuOpen ? closeMenus : togglePlay,
     onMobileTap,
   });
 

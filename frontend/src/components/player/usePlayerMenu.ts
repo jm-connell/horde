@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useState,
   type CSSProperties,
@@ -9,8 +10,8 @@ import { useMenuBackToClose } from "../../hooks/useMenuBackToClose";
 
 export type PlayerMenu = "speed" | "quality";
 
-/** At most one control-bar popup (speed or quality) is open at a time. On a
- *  phone or tablet, Back closes it. */
+/** At most one control-bar popup (speed or quality) is open at a time. A press
+ *  beside it closes it, and on a phone or tablet Back does too. */
 export function usePlayerMenu() {
   const [openMenu, setOpenMenu] = useState<PlayerMenu | null>(null);
   const toggleMenu = useCallback((menu: PlayerMenu) => {
@@ -19,8 +20,22 @@ export function usePlayerMenu() {
   const closeMenu = useCallback((menu: PlayerMenu) => {
     setOpenMenu((open) => (open === menu ? null : open));
   }, []);
-  useMenuBackToClose(openMenu !== null, () => setOpenMenu(null));
-  return { openMenu, menuOpen: openMenu !== null, toggleMenu, closeMenu };
+  const closeMenus = useCallback(() => setOpenMenu(null), []);
+  const menuOpen = openMenu !== null;
+  useMenuBackToClose(menuOpen, closeMenus);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPress = (e: PointerEvent) => {
+      const el = e.target as Element;
+      // The picture closes it itself (VideoPlayer), instead of what a click or
+      // tap on it does otherwise.
+      if (el.tagName === "VIDEO" || el.closest("[data-player-menu]")) return;
+      closeMenus();
+    };
+    document.addEventListener("pointerdown", onPress);
+    return () => document.removeEventListener("pointerdown", onPress);
+  }, [menuOpen, closeMenus]);
+  return { openMenu, menuOpen, toggleMenu, closeMenu, closeMenus };
 }
 
 /**

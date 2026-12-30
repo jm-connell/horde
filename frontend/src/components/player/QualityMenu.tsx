@@ -30,7 +30,7 @@ export default function QualityMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const room = usePlayerMenuRoom(open, triggerRef);
   return (
-    <div className="relative">
+    <div className="relative" data-player-menu>
       <button
         ref={triggerRef}
         type="button"

@@ -31,7 +31,7 @@ Player shortcuts are handled globally while the full player is active. They mirr
 
 ## Menus and dialogs
 
-Menus (video actions, stream quality, download quality, bulk playlist picker) open with ++enter++ or ++space++ on their button. ++arrow-down++ / ++arrow-up++, ++home++ and ++end++ move between items, ++escape++ closes the menu and returns focus to its button, and ++tab++ closes it. Dialogs keep ++tab++ inside them, close on ++escape++ and give focus back to where you were.
+Menus (video actions, stream quality, download quality, bulk playlist picker) open with ++enter++ or ++space++ on their button. ++arrow-down++ / ++arrow-up++, ++home++ and ++end++ move between items, ++escape++ closes the menu and returns focus to its button, and ++tab++ closes it. The player's speed menu starts on the speed in use; the arrow keys go from preset to preset and ++tab++ reaches the slider under them. Dialogs keep ++tab++ inside them, close on ++escape++ and give focus back to where you were.
 
 ## Tips
 

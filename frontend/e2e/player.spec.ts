@@ -354,13 +354,14 @@ test.describe("player controls", () => {
     await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
     await expect(menu).toHaveCount(0);
 
-    // With the keyboard, the button it was opened from has the focus again.
+    // With the keyboard it starts on the speed in use, and the button it was
+    // opened from has the focus again.
     await button.focus();
     await page.keyboard.press("Enter");
-    await expect(menu.getByRole("button", { name: "0.25x" })).toBeFocused();
+    await expect(menu.getByRole("button", { name: "2x" })).toBeFocused();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
-    await expect.poll(rate).toBe(0.5);
+    await expect.poll(rate).toBe(2.5);
     await expect(menu).toHaveCount(0);
     await expect(button).toBeFocused();
 
@@ -373,6 +374,50 @@ test.describe("player controls", () => {
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(button).toBeFocused();
+    // A speed between the presets is the slider's.
+    await page.keyboard.press("Enter");
+    await expect(slider).toBeFocused();
+  });
+
+  test("the arrow keys move through the speed menu, not the volume", async ({
+    page,
+  }) => {
+    const menu = page.getByRole("dialog", { name: "Playback speed" });
+    const speed = (name: string) =>
+      menu.getByRole("button", { name, exact: true });
+    await page.getByTitle("Playback speed").focus();
+    await page.keyboard.press("Enter");
+    await expect(speed("1x")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(speed("1.25x")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(speed("2.5x")).toBeFocused();
+    // Nothing further down: the key stays the menu's.
+    await page.keyboard.press("ArrowDown");
+    await expect(speed("2.5x")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowLeft");
+    await expect(speed("1x")).toBeFocused();
+    expect(await videoState(page)).toMatchObject({ volume: 1, currentTime: 0 });
+  });
+
+  test("a press beside a player menu only closes it", async ({ page }) => {
+    const button = page.getByTitle("Playback speed");
+    const menu = page.getByRole("dialog", { name: "Playback speed" });
+    const video = page.locator("video").first();
+
+    await button.click();
+    await expect(menu).toBeVisible();
+    await video.click({ position: { x: 40, y: 40 } });
+    await expect(menu).toHaveCount(0);
+    expect((await videoState(page)).paused).toBe(true);
+    await video.click({ position: { x: 40, y: 40 } });
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+
+    await button.click();
+    await expect(menu).toBeVisible();
+    await page.getByRole("heading", { name: "Aurora Drift" }).first().click();
+    await expect(menu).toHaveCount(0);
   });
 
   test("the fullscreen button enters and leaves fullscreen", async ({

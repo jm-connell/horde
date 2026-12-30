@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type KeyboardEvent } from "react";
 import { MenuFlyout, MenuScroll } from "../MenuFlyout";
 import { SPEED_STEPS } from "./constants";
 import { playerChromeBtn, playerMenuItem } from "./playerChrome";
@@ -10,6 +10,25 @@ interface Props {
   onClose: () => void;
   rate: number;
   onRateChange: (rate: number) => void;
+}
+
+const COLUMNS = 3;
+const ARROW_STEP: Record<string, number> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -COLUMNS,
+  ArrowDown: COLUMNS,
+};
+
+/** The arrow keys go from preset to preset; the player does not get them. */
+function onPresetKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
+  const step = ARROW_STEP[e.key];
+  if (!step) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const presets = Array.from(e.currentTarget.parentElement?.children ?? []);
+  const next = presets[presets.indexOf(e.currentTarget) + step];
+  if (next instanceof HTMLElement) next.focus();
 }
 
 /** Playback speed chip with preset buttons, which close the menu, and a fine
@@ -24,7 +43,7 @@ export default function SpeedMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const room = usePlayerMenuRoom(open, triggerRef);
   return (
-    <div className="relative">
+    <div className="relative" data-player-menu>
       <button
         ref={triggerRef}
         type="button"
@@ -57,6 +76,8 @@ export default function SpeedMenu({
                   onRateChange(s);
                   closeAfterPick(e, onClose, triggerRef);
                 }}
+                onKeyDown={onPresetKeyDown}
+                data-autofocus={rate === s || undefined}
                 aria-pressed={rate === s}
                 className={`${playerMenuItem(rate === s)} tabular-nums`}
               >
@@ -71,6 +92,7 @@ export default function SpeedMenu({
             step={0.05}
             value={rate}
             onChange={(e) => onRateChange(Number(e.target.value))}
+            data-autofocus={!SPEED_STEPS.includes(rate) || undefined}
             aria-label="Playback speed"
             className="accent-scrubber w-full"
           />
