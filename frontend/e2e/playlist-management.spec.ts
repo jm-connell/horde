@@ -1,5 +1,12 @@
 import type { Locator } from "@playwright/test";
-import { contextAs, CSRF_HEADERS, expect, settled, test } from "./fixtures";
+import {
+  contextAs,
+  CSRF_HEADERS,
+  expect,
+  settled,
+  test,
+  videoCard,
+} from "./fixtures";
 
 test("adding a video leaves the focus in the search box for the next", async ({
   page,
@@ -223,6 +230,34 @@ test("a private playlist is seen and edited only by its owner", async ({
   // The administrator never sees the viewer's private playlist.
   await page.reload();
   await expect(page.getByText("Viewer's own")).toHaveCount(0);
+});
+
+test("the + Playlist menu says who sees a playlist made in it", async ({
+  page,
+}) => {
+  let mayShare = true;
+  await page.route("**/api/auth/state", async (route) => {
+    const response = await route.fetch();
+    const state = await response.json();
+    if (!mayShare)
+      Object.assign(state.user, { is_admin: false, permissions: [] });
+    await route.fulfill({ response, json: state });
+  });
+  const newName = page.getByPlaceholder("New playlist", { exact: true });
+  await page.goto("/");
+  await videoCard(page, "Kiln fire").click();
+  await page.getByRole("button", { name: "+ Playlist" }).click();
+  await expect(newName).toHaveAccessibleDescription(
+    "A new playlist is App-wide: everyone can see it. You can change that under Playlists."
+  );
+
+  // Without the permission to share, it is private.
+  mayShare = false;
+  await page.reload();
+  await page.getByRole("button", { name: "+ Playlist" }).click();
+  await expect(newName).toHaveAccessibleDescription(
+    "A new playlist is private: only you can see it."
+  );
 });
 
 test("a playlist mixes downloaded and streamed videos and can leave the server", async ({

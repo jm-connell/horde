@@ -22,7 +22,7 @@ Every playlist is **App-wide** or **Private**, and the create form has a switch 
 
 New playlists start as App-wide for accounts that may share and Private for the rest. The owner can switch a playlist with the pencil (**Edit playlist**) at any time; making a Private playlist App-wide needs **Manage playlists**. Other people's App-wide playlists show "by <name>" and, without **Manage playlists**, can be opened and played but not changed. When you have your own playlists and shared ones from others, the page lists them under **Your playlists** and **Shared with everyone**; each list is dragged into order on its own.
 
-The **+ Playlist** menus (on the watch page, the Download page and the library's bulk bar) offer only the playlists you can add to. Choosing a playlist you cannot change as the target of a download is refused. If an account is deleted, its Private playlists are deleted with it and its App-wide ones go to the administrator who deleted it. Playlists that existed before accounts could own them belong to the first administrator and stay App-wide.
+The **+ Playlist** menus (on the watch page, the Download page and the library's bulk bar) offer only the playlists you can add to, and say who will see one you make there. Choosing a playlist you cannot change as the target of a download is refused. If an account is deleted, its Private playlists are deleted with it and its App-wide ones go to the administrator who deleted it. Playlists that existed before accounts could own them belong to the first administrator and stay App-wide.
 
 ## Subscribe to a YouTube playlist
 

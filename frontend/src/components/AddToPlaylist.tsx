@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../queries/keys";
 import { usePlaylists } from "../queries/playlists";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api";
 import { MenuScroll } from "./MenuFlyout";
 import { FlipMenuPanel, useFlipMenu } from "../hooks/useFlipMenu";
 import { LockIcon } from "./playlistChrome";
 import { button } from "./buttons";
+import { useAuth } from "../context/AuthContext";
 
 const defaultButtonClass = button("secondary");
 
@@ -29,6 +30,9 @@ export default function AddToPlaylist({
   const { editable: playlists } = usePlaylists(open);
   const [status, setStatus] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
+  // What the server makes of a new one when nobody chooses.
+  const shared = useAuth().can("manage_playlists");
+  const hintId = useId();
   const { flip, anchorRef } = useFlipMenu(open, () => setOpen(false), 320);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -135,6 +139,7 @@ export default function AddToPlaylist({
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && createAndAdd()}
             placeholder="New playlist"
+            aria-describedby={hintId}
             className="min-w-0 flex-1 rounded-sm border border-ink-700 bg-ink-950 px-2 py-1 text-sm text-gray-100 outline-hidden focus:border-accent"
           />
           <button
@@ -144,6 +149,11 @@ export default function AddToPlaylist({
             Add
           </button>
         </div>
+        <p id={hintId} className="px-3 pb-2 text-xs text-muted">
+          {shared
+            ? "A new playlist is App-wide: everyone can see it. You can change that under Playlists."
+            : "A new playlist is private: only you can see it."}
+        </p>
       </FlipMenuPanel>
     </div>
   );
