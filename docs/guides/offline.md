@@ -127,7 +127,8 @@ An account limited to chosen channels
 those channels' videos on a device too, online and in airplane mode, whoever
 saved them. Videos of other channels are not listed, not counted and do not
 play, not even from a typed address, and neither do videos whose channel Horde
-does not know.
+does not know. Links to YouTube stay hidden there too, if they are for that
+account.
 
 The device goes by the limits it last got from the server, for each account that
 signed in on it. When you take a channel away, its saved videos disappear for

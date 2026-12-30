@@ -104,9 +104,9 @@ export default function ParentalControls({
       className="max-w-sm space-y-4"
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 text-sm font-medium text-gray-200">
+        <h3 className="min-w-0 text-sm font-medium text-gray-200">
           Parental controls
-        </p>
+        </h3>
         <Toggle
           checked={on}
           label={`Limit ${user.username} to chosen channels`}
@@ -137,7 +137,7 @@ export default function ParentalControls({
               type="search"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Find a channel"
+              placeholder="Search"
               aria-label="Find a channel"
               className="w-full rounded-lg border border-ink-700 bg-ink-950 px-3 py-1.5 text-sm text-gray-100 outline-hidden focus:border-accent"
             />
