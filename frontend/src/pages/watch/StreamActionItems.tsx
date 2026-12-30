@@ -7,7 +7,7 @@ import { useCopyLink } from "../../hooks/useCopyLink";
 import { extractYouTubeId } from "../../hooks/useSponsorBlock";
 import type { StreamPreviewMeta } from "../../types";
 import { MENU_ITEM } from "../../uiMenu";
-import { isYoutubeUrl, safeHref } from "../../utils";
+import { safeHref } from "../../utils";
 
 /** What the ••• menu under a streamed video offers. */
 export default function StreamActionItems({
@@ -27,8 +27,8 @@ export default function StreamActionItems({
   const { showToast } = useToast();
   const copyLink = useCopyLink();
   const address = safeHref(meta.source_url ?? url);
-  const hideYoutube = useAuth().user?.hide_youtube_links;
-  const link = hideYoutube && isYoutubeUrl(address) ? undefined : address;
+  const hideLinks = useAuth().user?.hide_youtube_links;
+  const link = hideLinks ? undefined : address;
   const onYouTube = Boolean(link && extractYouTubeId(link, ""));
 
   const queue = () => {

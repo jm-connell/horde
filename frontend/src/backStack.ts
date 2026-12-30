@@ -67,6 +67,8 @@ export class BackStack {
   private syncing: ReturnType<typeof setTimeout> | null = null;
   /** Set from our own `history.go` until it arrives. */
   private moving: ReturnType<typeof setTimeout> | null = null;
+  /** Go back a page as soon as the closed layers' entries are gone. */
+  private leaving = false;
   /** Where the router went meanwhile, to do once it has. */
   private held: Navigation[] = [];
   /** Addresses replaced over open layers, by page: the entries below, down to
@@ -105,6 +107,12 @@ export class BackStack {
     return Number(pageOf(this.window.history.state as State) ?? 0) > 0;
   }
 
+  /** The Back that a closing layer held up, once its question is answered. */
+  leave() {
+    this.leaving = true;
+    this.sync();
+  }
+
   /** Put a layer on top. Returns what to call when it is gone. */
   add(close: CloseLayer): () => void {
     const layer = { close };
@@ -127,6 +135,9 @@ export class BackStack {
       this.syncing = null;
       this.raise();
       this.lower();
+      if (!this.leaving || this.moving) return;
+      this.leaving = false;
+      if (!this.open && this.canGoBack) this.real.history.go(-1);
     }, 0);
   }
 

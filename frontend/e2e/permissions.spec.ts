@@ -55,7 +55,7 @@ test("the admin turns permissions off and the member's screens follow after a re
     await expect(box).toBeChecked();
     await box.uncheck();
   }
-  await page.getByRole("button", { name: "Save account type" }).click();
+  await page.getByRole("button", { name: "Save now" }).click();
   await expect(page.getByText("Saved member")).toBeVisible();
 
   // Nothing changes under the member's feet until the page loads again.

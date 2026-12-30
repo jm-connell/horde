@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import ParentalControls from "./ParentalControls";
 import { absoluteUrl, api, isLoopbackHost } from "../../api";
 import { Field, FormError } from "../../components/auth/AuthForm";
@@ -7,12 +7,13 @@ import { useAuth } from "../../context/AuthContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
 import { useAskToDiscard } from "../../hooks/useAskToDiscard";
-import { useBackToClose } from "../../hooks/useBackToClose";
+import { BackStackContext, useBackToClose } from "../../hooks/useBackToClose";
 import { useRuntime } from "../../queries/health";
 import ShareDownloadsField from "../../components/auth/ShareDownloadsField";
 import type {
   DeviceSession,
   Invite,
+  ParentalLimits,
   Permission,
   PermissionInfo,
   UserAccount,
@@ -35,17 +36,20 @@ export default function UsersSection() {
   const [catalog, setCatalog] = useState<PermissionInfo[]>([]);
   const [editing, setEditing] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
-  /** Parental controls were changed and not saved: leaving the editor asks. */
+  /** The editor has changes that are not saved: leaving it asks. */
   const [unsaved, setUnsaved] = useState(false);
-  const editNext = useRef<number | null>(null);
-  const leaveEditor = useAskToDiscard(unsaved, () =>
-    setEditing(editNext.current)
-  );
-  const edit = (next: number | null) => {
-    editNext.current = next;
+  const backStack = useContext(BackStackContext);
+  const next = useRef<{ id: number | null; back: boolean } | null>(null);
+  const leaveEditor = useAskToDiscard(unsaved, () => {
+    setEditing(next.current?.id ?? null);
+    if (next.current?.back) backStack?.leave();
+  });
+  const edit = (id: number | null, back = false) => {
+    next.current = { id, back };
     return leaveEditor();
   };
-  useBackToClose(unsaved, () => edit(null));
+  // Without changes Back leaves the page, so it does once they are discarded.
+  useBackToClose(unsaved, () => edit(null, true));
 
   const reload = useCallback(async () => {
     try {
@@ -476,7 +480,7 @@ function UserEditor({
   isSelf: boolean;
   catalog: PermissionInfo[];
   onChanged: () => Promise<void>;
-  /** Parental controls have changes that are not saved. */
+  /** Whether there are changes that are not saved. */
   onUnsaved: (unsaved: boolean) => void;
   onDelete: () => void;
 }) {
@@ -484,18 +488,27 @@ function UserEditor({
   const confirm = useConfirm();
   const [isAdmin, setIsAdmin] = useState(user.is_admin);
   const [granted, setGranted] = useState<Permission[]>(user.permissions);
+  /** Changed parental controls (null: as saved). */
+  const [limits, setLimits] = useState<ParentalLimits | null>(null);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const typeChanged =
+    isAdmin !== user.is_admin ||
+    (!isAdmin &&
+      (granted.length !== user.permissions.length ||
+        granted.some((p) => !user.permissions.includes(p))));
+  const changed = typeChanged || (limits !== null && !isAdmin);
+  useEffect(() => {
+    onUnsaved(changed);
+    return () => onUnsaved(false);
+  }, [changed, onUnsaved]);
 
-  const run = async (
-    change: Parameters<typeof api.updateUser>[1],
-    done: string
-  ) => {
+  const run = async (action: () => Promise<unknown>, done: string) => {
     setBusy(true);
     setError(null);
     try {
-      await api.updateUser(user.id, change);
+      await action();
       showToast(done);
       await onChanged();
     } catch (err) {
@@ -503,6 +516,15 @@ function UserEditor({
     } finally {
       setBusy(false);
     }
+  };
+
+  const save = async () => {
+    if (typeChanged)
+      await api.updateUser(
+        user.id,
+        isAdmin ? { is_admin: true } : { is_admin: false, permissions: granted }
+      );
+    if (limits && !isAdmin) await api.setAllowedChannels(user.id, limits);
   };
 
   return (
@@ -524,29 +546,21 @@ function UserEditor({
             onGrantedChange={setGranted}
             disabled={busy}
           />
-          <button
-            type="button"
-            className={PANEL_BTN}
-            disabled={busy}
-            onClick={() =>
-              void run(
-                isAdmin
-                  ? { is_admin: true }
-                  : { is_admin: false, permissions: granted },
-                `Saved ${user.username}`
-              )
-            }
-          >
-            Save account type
-          </button>
         </div>
       )}
-      {!isSelf && !user.is_admin && (
-        <ParentalControls
-          user={user}
-          onChanged={onChanged}
-          onUnsaved={onUnsaved}
-        />
+      {!isSelf && !isAdmin && (
+        <ParentalControls user={user} disabled={busy} onDraft={setLimits} />
+      )}
+      {!isSelf && (
+        <button
+          type="button"
+          // Gray with nothing to save, not a dimmed accent.
+          className={button(changed ? "primary" : "secondary", "sm")}
+          disabled={busy || !changed}
+          onClick={() => void run(save, `Saved ${user.username}`)}
+        >
+          Save now
+        </button>
       )}
       {!isSelf && (
         <ShareDownloadsField
@@ -554,7 +568,7 @@ function UserEditor({
           disabled={busy}
           onChange={(share) =>
             void run(
-              { share_downloads: share },
+              () => api.updateUser(user.id, { share_downloads: share }),
               share
                 ? `${user.username}’s downloads are shared`
                 : `${user.username}’s downloads are private`
@@ -567,9 +581,10 @@ function UserEditor({
           className="max-w-sm"
           onSubmit={(e) => {
             e.preventDefault();
-            void run({ password }, `Password reset for ${user.username}`).then(
-              () => setPassword("")
-            );
+            void run(
+              () => api.updateUser(user.id, { password }),
+              `Password reset for ${user.username}`
+            ).then(() => setPassword(""));
           }}
         >
           <Field
@@ -631,7 +646,7 @@ function UserEditor({
             disabled={busy}
             onClick={() =>
               void run(
-                { disabled: !user.disabled },
+                () => api.updateUser(user.id, { disabled: !user.disabled }),
                 user.disabled
                   ? `Enabled ${user.username}`
                   : `Disabled ${user.username}`
@@ -669,9 +684,10 @@ function UserDevices({ user }: { user: UserAccount }) {
     }
   }, [user.id, showError]);
 
+  // Again when the account changed: a new password signs it out everywhere.
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [user, reload]);
 
   const run = async (action: () => Promise<void>, done: string) => {
     setBusy(true);

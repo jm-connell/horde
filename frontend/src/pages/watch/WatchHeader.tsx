@@ -6,7 +6,6 @@ import {
   formatResolution,
   formatSize,
   formatViewCount,
-  isYoutubeUrl,
   safeHref,
   watchProcessingLabel,
 } from "../../utils";
@@ -37,7 +36,7 @@ export default function WatchHeader({
   buttons: ReactNode;
 }) {
   const phone = useIsMobile();
-  const hideYoutube = useAuth().user?.hide_youtube_links;
+  const hideLinks = useAuth().user?.hide_youtube_links;
   const isLibrary = source.kind === "library";
   const isLive = !isLibrary && Boolean(source.meta.is_live);
   // While a YouTube broadcast is live, how many watch it now stands in for
@@ -162,21 +161,19 @@ export default function WatchHeader({
               </span>
             )}
           {/* On a phone it is in the ••• menu, right beside this line. */}
-          {originalHref &&
-            !phone &&
-            !(hideYoutube && isYoutubeUrl(originalHref)) && (
-              <a
-                href={originalHref}
-                target="_blank"
-                rel="noreferrer"
-                title={`Open on ${originalLabel}`}
-                aria-label={originalLabel}
-                className="inline-flex items-center gap-0.5 text-xs text-gray-400 hover:text-accent"
-              >
-                {originalLabel}
-                <ExternalIcon />
-              </a>
-            )}
+          {originalHref && !phone && !hideLinks && (
+            <a
+              href={originalHref}
+              target="_blank"
+              rel="noreferrer"
+              title={`Open on ${originalLabel}`}
+              aria-label={originalLabel}
+              className="inline-flex items-center gap-0.5 text-xs text-gray-400 hover:text-accent"
+            >
+              {originalLabel}
+              <ExternalIcon />
+            </a>
+          )}
         </div>
         <div className={phone ? "shrink-0" : "ml-auto"}>{buttons}</div>
       </div>

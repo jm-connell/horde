@@ -23,9 +23,7 @@ test("the user editor with its permission list has no serious accessibility viol
 }) => {
   await page.goto("/account");
   await page.getByRole("button", { name: "Edit member", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Save account type" })
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save now" })).toBeVisible();
   await expectNoSeriousViolations(page, "settings/users/editor");
 });
 

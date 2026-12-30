@@ -466,17 +466,6 @@ export function backdropClick(onClose: () => void) {
   };
 }
 
-/** Whether a link leads to YouTube (parental controls can hide those). */
-export function isYoutubeUrl(url: string | null | undefined): boolean {
-  const href = safeHref(url);
-  return (
-    href !== undefined &&
-    /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|youtubekids\.com)\.?$/.test(
-      new URL(href).hostname
-    )
-  );
-}
-
 /**
  * A URL that is safe to put in `<a href>`: http(s) only. Anything else
  * (`javascript:`, `data:`, malformed input) yields `undefined`, so the link

@@ -1,11 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { useAuth } from "../context/AuthContext";
-import {
-  isYoutubeUrl,
-  parseInlineTimestamp,
-  safeHref,
-  TIMESTAMP_INLINE_RE,
-} from "../utils";
+import { parseInlineTimestamp, safeHref, TIMESTAMP_INLINE_RE } from "../utils";
+import { withoutLinks } from "../utils/withoutLinks";
 
 const URL_RE = /(https?:\/\/[^\s]+)/g;
 
@@ -74,16 +70,14 @@ export default function LinkifiedText({
   /** Called after a timestamp in the text seeks the player. */
   onTimestamp?: () => void;
 }) {
-  // Parental controls: an address on YouTube is then only text.
-  const hideYoutube = useAuth().user?.hide_youtube_links;
-  const parts = text.split(URL_RE);
+  // Parental controls: no address, not even as text.
+  const hideLinks = useAuth().user?.hide_youtube_links;
+  const parts = (hideLinks ? withoutLinks(text) : text).split(URL_RE);
   return (
     <>
       {parts.map((part, i) => {
         if (i % 2 === 1) {
           const [href, trailing] = splitTrailingPunctuation(part);
-          if (hideYoutube && isYoutubeUrl(href))
-            return <Fragment key={i}>{part}</Fragment>;
           return (
             <Fragment key={i}>
               <a

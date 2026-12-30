@@ -1,8 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
-import { button } from "../../components/buttons";
-import { useToast } from "../../context/ToastContext";
 import { addressesOf } from "../../offline/limits";
 import { queryKeys } from "../../queries/keys";
 import type { AllowedChannel, ParentalLimits, UserAccount } from "../../types";
@@ -23,29 +21,28 @@ const isIn = (keys: ReadonlySet<string>, c: AllowedChannel) =>
  * Parental controls for one member: when on, they see and play only the
  * chosen channels (the server enforces it everywhere), cannot search YouTube,
  * and keep only offline saving of what they may watch. Comments and links to
- * YouTube can be hidden from them too.
+ * other sites can be hidden from them too. Nothing counts until the editor
+ * saves the draft.
  */
 export default function ParentalControls({
   user,
-  onChanged,
-  onUnsaved,
+  disabled,
+  onDraft,
 }: {
   user: UserAccount;
-  onChanged: () => Promise<void>;
-  /** Whether there are changes to lose, for what closes the panel to ask. */
-  onUnsaved: (unsaved: boolean) => void;
+  disabled: boolean;
+  /** The limits to save; null while they are as saved. */
+  onDraft: (limits: ParentalLimits | null) => void;
 }) {
-  const { showToast, showError } = useToast();
   // The library's, and those anybody here is subscribed to.
   const channels = useQuery({
     queryKey: queryKeys.channels.list("subscribed", undefined),
     queryFn: ({ signal }) => api.listChannels({ subscribed: true, signal }),
     staleTime: 0,
   }).data;
-  /** In force: the switch alone changes nothing until the list is saved. */
+  /** In force. */
   const limited = user.allowed_channels != null;
-  const [turningOn, setTurningOn] = useState(false);
-  const on = limited || turningOn;
+  const [on, setOn] = useState(limited);
   // Off, it offers the channels chosen last time.
   const [picked, setPicked] = useState<AllowedChannel[]>(
     user.allowed_channels ?? user.last_allowed_channels ?? []
@@ -59,7 +56,6 @@ export default function ParentalControls({
   const hideComments = pickedComments ?? savedComments;
   const hideYoutube = pickedYoutube ?? savedYoutube;
   const [filter, setFilter] = useState("");
-  const [busy, setBusy] = useState(false);
   const id = useId();
 
   // The channels this server knows, plus any chosen one it no longer does.
@@ -77,32 +73,29 @@ export default function ParentalControls({
     saved.some((c) => !isIn(chosen, c)) ||
     picked.some((c) => !isIn(savedKeys, c));
   const unsaved =
-    on &&
-    (!limited ||
-      channelsChanged ||
-      hideComments !== savedComments ||
-      hideYoutube !== savedYoutube);
+    on !== limited ||
+    (on &&
+      (channelsChanged ||
+        hideComments !== savedComments ||
+        hideYoutube !== savedYoutube));
   useEffect(() => {
-    onUnsaved(unsaved);
-    return () => onUnsaved(false);
-  }, [unsaved, onUnsaved]);
+    onDraft(
+      !unsaved
+        ? null
+        : on
+          ? {
+              channels: picked,
+              hide_comments: hideComments,
+              hide_youtube_links: hideYoutube,
+            }
+          : { channels: null }
+    );
+  }, [unsaved, on, picked, hideComments, hideYoutube, onDraft]);
+  useEffect(() => () => onDraft(null), [onDraft]);
   const q = filter.trim().toLowerCase();
   const shown = q
     ? options.filter((c) => (c.name ?? c.url ?? "").toLowerCase().includes(q))
     : options;
-
-  const save = async (limits: ParentalLimits, done: string) => {
-    setBusy(true);
-    try {
-      await api.setAllowedChannels(user.id, limits);
-      showToast(done);
-      await onChanged();
-    } catch (err) {
-      showError(err instanceof Error ? err.message : "Could not save");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <section
@@ -117,18 +110,8 @@ export default function ParentalControls({
         <Toggle
           checked={on}
           label={`Limit ${user.username} to chosen channels`}
-          disabled={busy}
-          onChange={() => {
-            if (!limited) {
-              setTurningOn(!turningOn);
-              return;
-            }
-            setTurningOn(false);
-            void save(
-              { channels: null },
-              `${user.username} can watch every channel again`
-            );
-          }}
+          disabled={disabled}
+          onChange={() => setOn(!on)}
         />
       </div>
       {on && (
@@ -191,38 +174,16 @@ export default function ParentalControls({
             <HideRow
               title="Comments and live chat"
               checked={hideComments}
-              disabled={busy}
+              disabled={disabled}
               onChange={setHideComments}
             />
             <HideRow
-              title="Links to YouTube"
+              title="Links to other sites"
               checked={hideYoutube}
-              disabled={busy}
+              disabled={disabled}
               onChange={setHideYoutube}
             />
           </div>
-          <button
-            type="button"
-            // Gray with nothing to save, not a dimmed accent.
-            className={button(unsaved ? "primary" : "secondary", "sm")}
-            disabled={busy || !unsaved}
-            onClick={() =>
-              void save(
-                {
-                  channels: picked,
-                  hide_comments: hideComments,
-                  hide_youtube_links: hideYoutube,
-                },
-                limited && !channelsChanged
-                  ? `Saved ${user.username}`
-                  : `${user.username} can watch ${picked.length} ${
-                      picked.length === 1 ? "channel" : "channels"
-                    }`
-              )
-            }
-          >
-            Save now
-          </button>
         </>
       )}
     </section>
