@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from sqlmodel import select
 
 from app.context import get_paths
 from app.models import (
@@ -14,6 +15,7 @@ from app.models import (
     ChannelCatalog,
     ChannelCatalogVideo,
     UserWatchTime,
+    Video,
 )
 from app.services import (
     app_settings,
@@ -525,11 +527,15 @@ SAVED_CASES = json.loads(
 
 
 @pytest.mark.parametrize("case", SAVED_CASES, ids=lambda case: case["why"])
-def test_the_rule_the_device_has_too(case):
+def test_the_rule_the_device_has_too(case, session, add_video):
     allowed = parental.parse(json.dumps(case["allowed"]))
     assert allowed is not None
     allows = allowed.allows_library(case["channel_url"], case["channel"])
     assert allows is case["expected"]
+    # And the lists, which leave it to the database.
+    add_video(channel=case["channel"], channel_url=case["channel_url"])
+    listed = session.exec(select(Video).where(parental.video_clause(allowed))).all()
+    assert bool(listed) is case["expected"]
 
 
 def test_a_channel_page_named_like_an_allowed_channel_is_refused(

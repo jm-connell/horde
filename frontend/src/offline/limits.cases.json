@@ -12,6 +12,20 @@
     "expected": true
   },
   {
+    "why": "a handle with a capital outside ASCII",
+    "allowed": [{ "url": "https://youtube.com/@ünal", "name": "Ünal" }],
+    "channel_url": "https://www.youtube.com/@Ünal",
+    "channel": "Ünal",
+    "expected": true
+  },
+  {
+    "why": "a name with a capital outside ASCII",
+    "allowed": [{ "url": null, "name": "école" }],
+    "channel_url": null,
+    "channel": "École",
+    "expected": true
+  },
+  {
     "why": "a channel named like an allowed one, at another address",
     "allowed": [
       { "url": "https://www.youtube.com/@kidscraft", "name": "Kids Craft" }

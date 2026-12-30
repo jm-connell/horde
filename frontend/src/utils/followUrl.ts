@@ -17,29 +17,31 @@ const TAB_SUFFIXES = new Set([
  * or tab suffix in any case, lowercase `@handle`. Null when not a URL.
  */
 export function normalizeChannelUrl(raw: string): string | null {
-  const text = raw.trim();
+  let text = raw.trim();
   if (!text) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) text = `https://${text}`;
   let url: URL;
   try {
-    url = new URL(
-      /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`
-    );
+    url = new URL(text);
   } catch {
     return null;
   }
   const host = url.hostname.toLowerCase().replace(/^(www|m)\./, "");
   if (!host) return null;
-  const parts = url.pathname.split("/").filter(Boolean);
+  // The path as written, like the server: `url.pathname` is percent-encoded,
+  // where the capital of a handle like @Ünal is not one any more.
+  const path = text.replace(/^[^:]+:\/\/[^/?#]*/, "").split(/[?#]/)[0];
+  const parts = path.split("/").filter(Boolean);
   while (
     parts.length > 1 &&
     TAB_SUFFIXES.has(parts[parts.length - 1].toLowerCase())
   ) {
     parts.pop();
   }
-  const path = parts
+  const channel = parts
     .map((p) => (p.startsWith("@") ? p.toLowerCase() : p))
     .join("/");
-  return `https://${host}${path ? `/${path}` : ""}`;
+  return `https://${host}${channel ? `/${channel}` : ""}`;
 }
 
 /** Which of a channel's two YouTube addresses a normalized URL is. */

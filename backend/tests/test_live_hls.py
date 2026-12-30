@@ -174,6 +174,8 @@ NORMALIZE_CASES = [
     ),
     ("youtube.com/c/SomeName", "https://youtube.com/c/SomeName"),
     ("https://youtube.com/@x/featured/live", "https://youtube.com/@x"),
+    ("https://www.youtube.com/@Ünal/videos?view=0", "https://youtube.com/@ünal"),
+    ("https://www.youtube.com/@%C3%9Cnal", "https://youtube.com/@%c3%9cnal"),
 ]
 
 

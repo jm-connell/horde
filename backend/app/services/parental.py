@@ -61,6 +61,11 @@ def normalize_channel_url(url: str) -> str | None:
     return normalize(url) or None
 
 
+def name_key(name: str | None) -> str:
+    """How a channel's name is compared; ``""`` matches nothing."""
+    return (name or "").strip().lower()
+
+
 class Restricted(Exception):
     """The member may not see this: answered as not found or forbidden."""
 
@@ -83,29 +88,15 @@ class AllowList:
         )
 
     @cached_property
-    def raw_urls(self) -> frozenset[str]:
-        """The URLs as stored, normalized and as YouTube writes them, for SQL
-        (which cannot normalize)."""
-        return (
-            frozenset(c.url for c in self.channels if c.url)
-            | self.urls
-            | {u.replace("//youtube.com/", "//www.youtube.com/") for u in self.urls}
-        )
-
-    @cached_property
     def names(self) -> frozenset[str]:
         """Every allowed channel's name (matched for videos without a URL)."""
-        return frozenset(
-            c.name.strip().lower() for c in self.channels if c.name and c.name.strip()
-        )
+        return frozenset(k for c in self.channels if (k := name_key(c.name)))
 
     @cached_property
     def names_without_url(self) -> frozenset[str]:
         """Names of allowed channels known only by name (any video matches)."""
         return frozenset(
-            c.name.strip().lower()
-            for c in self.channels
-            if c.name and c.name.strip() and not c.url
+            k for c in self.channels if not c.url and (k := name_key(c.name))
         )
 
     def allows(self, url: str | None, name: str | None) -> bool:
@@ -118,17 +109,13 @@ class AllowList:
         normalized = normalize_channel_url(url) if url else None
         if normalized:
             return normalized in self.urls
-        key = (name or "").strip().lower()
-        return bool(key) and key in self.names
+        return name_key(name) in self.names
 
     def allows_library(self, url: str | None, name: str | None) -> bool:
         """``allows`` for a library video, which was downloaded, so its channel
         is what it says: a channel allowed by name only also covers its videos
         that have a URL. ``video_clause`` is the same rule in SQL."""
-        if self.allows(url, name):
-            return True
-        key = (name or "").strip().lower()
-        return bool(key) and key in self.names_without_url
+        return self.allows(url, name) or name_key(name) in self.names_without_url
 
 
 def parse(raw: str | None) -> AllowList | None:
@@ -192,29 +179,16 @@ def last_list(user_id: int) -> AllowList | None:
 
 
 def video_clause(allowed: AllowList) -> Any:
-    """SQL: the videos of allowed channels (an empty list matches none)."""
-    names = sorted(allowed.names)
-    bare = sorted(allowed.names_without_url)
-    urls = sorted(allowed.raw_urls)
-    clauses = []
-    if names:
-        # By name only for a video without a channel URL (``allows_library``).
-        clauses.append(
-            and_(
-                col(Video.channel_url).is_(None),
-                func.lower(col(Video.channel)).in_(names),
-            )
-        )
-    if bare:
-        clauses.append(func.lower(col(Video.channel)).in_(bare))
-    if urls:
-        clauses.append(col(Video.channel_url).in_(urls))
-    handles = sorted(u.lower() for u in urls if "/@" in u)
-    if handles:
-        # A handle is the same in any case, and stored as its channel writes it.
-        clauses.append(func.lower(col(Video.channel_url)).in_(handles))
-    if not clauses:
-        return col(Video.id).is_(None)  # nothing
+    """SQL: the videos of allowed channels (an empty list matches none). The rule
+    of ``allows_library``, with its own functions (``database.py``)."""
+    url = func.channel_key(col(Video.channel_url))
+    name = func.name_key(col(Video.channel))
+    clauses = [
+        url.in_(sorted(allowed.urls)),
+        and_(url == "", name.in_(sorted(allowed.names))),
+    ]
+    if allowed.names_without_url:  # seldom, and asked of every video
+        clauses.append(name.in_(sorted(allowed.names_without_url)))
     return or_(*clauses)
 
 
