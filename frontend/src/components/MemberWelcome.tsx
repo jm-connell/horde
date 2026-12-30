@@ -29,12 +29,14 @@ export default function MemberWelcome() {
           The library is shared with everyone here. Your watch history, Continue
           watching and the look of the app are yours alone.
         </li>
-        <li>
-          <Link to="/subscriptions" className="text-accent hover:underline">
-            Subscribe to channels
-          </Link>{" "}
-          to see when they go live and get their new uploads in Recommended.
-        </li>
+        {can("manage_subscriptions") && (
+          <li>
+            <Link to="/subscriptions" className="text-accent hover:underline">
+              Subscribe to channels
+            </Link>{" "}
+            to see when they go live and get their new uploads in Recommended.
+          </li>
+        )}
         {can("download") && (
           <li>
             Paste a link on{" "}

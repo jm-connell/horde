@@ -33,6 +33,9 @@ test("an invite link lets a new member join and greets them", async ({
   // Signed in on Home, with a welcome that stays closed once dismissed.
   const welcome = guest.getByRole("region", { name: "Welcome, mum" });
   await expect(welcome).toBeVisible();
+  await expect(
+    welcome.getByRole("link", { name: "Subscribe to channels" })
+  ).toBeVisible();
   expect(new URL(guest.url()).pathname).toBe("/");
   await welcome.getByRole("button", { name: "Got it" }).click();
   await expect(welcome).toHaveCount(0);
@@ -84,7 +87,7 @@ test("a revoked invite link stops working", async ({
   await ctx.close();
 });
 
-test("the welcome says where Ask is, to an account that has it", async ({
+test("the welcome tells an account only what it can do, and where Ask is", async ({
   browser,
   baseURL,
 }) => {
@@ -92,6 +95,8 @@ test("the welcome says where Ask is, to an account that has it", async ({
   const tab = await ctx.newPage();
   await tab.goto("/");
   const welcome = tab.getByRole("region", { name: "Welcome, viewer" });
+  // Nothing this account may not do, such as subscribing.
+  await expect(welcome.getByRole("link")).toHaveText(["how"]);
   const about = welcome.getByRole("listitem").filter({ hasText: "Ask" });
   await expect(about).toHaveText(
     "Ask, the speech bubble at the top of every page, answers questions."
