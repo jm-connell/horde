@@ -485,6 +485,61 @@ test("a channel's next upload that is no numbered part is not called the next pa
   await expect(overlay).not.toContainText("Next part");
 });
 
+test("the next video's card fits a phone's picture, and Escape or playing on stops it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockStream(page);
+  await page.route(/\/api\/preview\/next-part\?/, (route) =>
+    route.fulfill({
+      json: {
+        entry: {
+          id: "ridge000002",
+          url: "https://www.youtube.com/watch?v=ridge000002",
+          title:
+            "Ridge at dusk #2: the long way down to the old lake in the fog",
+          channel: "Test Channel",
+          in_library: false,
+          thumbnail_url: "/icon-512.png",
+        },
+        reason: "ridge at dusk 2 follows 1",
+        numbered: true,
+      },
+    })
+  );
+  await page.goto(WATCH);
+  const video = page.locator("video").first();
+  await expect(video).toBeAttached();
+  const fire = (type: string) =>
+    video.evaluate((el, type) => el.dispatchEvent(new Event(type)), type);
+  const next = page.getByText(/^Playing next/);
+  // The stream without media is tried again for a while, which counts as
+  // playing on.
+  const end = () =>
+    expect(async () => {
+      await fire("ended");
+      await expect(next).toBeVisible({ timeout: 1000 });
+    }).toPass();
+
+  await end();
+  const scrim = await page.locator(".ui-up-next-scrim").boundingBox();
+  for (const control of [
+    page.getByRole("button", { name: "Play now" }),
+    page.getByRole("button", { name: "Cancel" }),
+    page.getByRole("switch", { name: "Autoplay related" }),
+  ]) {
+    const box = await control.boundingBox();
+    expect(box!.y).toBeGreaterThan(scrim!.y);
+    expect(box!.y + box!.height).toBeLessThan(scrim!.y + scrim!.height);
+  }
+  await page.keyboard.press("Escape");
+  await expect(next).toHaveCount(0);
+
+  await end();
+  await fire("play");
+  await expect(next).toHaveCount(0);
+});
+
 test("when a stream with no next part ends, a related video comes up next", async ({
   page,
 }) => {

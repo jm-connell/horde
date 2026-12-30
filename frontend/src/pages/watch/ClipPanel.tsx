@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { usePlaybackActions } from "../../context/PlaybackContext";
+import { useHoldUpNext } from "../../hooks/useHoldUpNext";
 import { useToast } from "../../context/ToastContext";
 import { formatTimestamp } from "../../utils";
 import {
@@ -109,6 +110,7 @@ export default function ClipPanel({
     setClipMarkers,
   } = usePlaybackActions();
   const { showToast, showError } = useToast();
+  useHoldUpNext();
   const headingId = useId();
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {

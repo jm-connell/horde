@@ -1,5 +1,12 @@
 import { devices, type Page } from "@playwright/test";
-import { expect, morphDone, settled, test, videoCard } from "./fixtures";
+import {
+  ensureNavVisible,
+  expect,
+  morphDone,
+  settled,
+  test,
+  videoCard,
+} from "./fixtures";
 
 /**
  * Back closes the topmost open dialog, sheet or panel, and leaves the page
@@ -239,6 +246,51 @@ test("Back asks before a note or an edit is thrown away", async ({ page }) => {
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
   await expect(videoCard(page, "Kiln fire")).toBeVisible();
+});
+
+test("a link asks before a note is lost, and the next video waits for it", async ({
+  page,
+}) => {
+  await openLibrary(page);
+  await videoCard(page, "Kiln fire").click();
+  const video = page.locator("video").first();
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState))
+    .toBeGreaterThan(1);
+  const end = () =>
+    video.evaluate((v: HTMLVideoElement) => {
+      v.pause();
+      v.dispatchEvent(new Event("ended"));
+    });
+  const next = page.getByText(/^Playing next/);
+  await end();
+  await expect(next).toBeVisible();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Add note" }).click();
+  await expect(next).toHaveCount(0);
+  const note = page.getByRole("textbox", { name: "Notes" });
+  await note.fill("Reaches cone 10 at midnight");
+  await end();
+  await expect(next).toHaveCount(0);
+
+  const question = page.getByRole("dialog", { name: "Discard your changes?" });
+  await ensureNavVisible(page);
+  const home = page.getByRole("link", { name: "HORDE" });
+  await home.click();
+  await question.getByRole("button", { name: "Keep editing" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(page).toHaveURL(/\/watch\//);
+  await expect(note).toHaveValue("Reaches cone 10 at midnight");
+  await settled(page, 1);
+  await home.click();
+  await question.getByRole("button", { name: "Discard" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+  await expect(question).toHaveCount(0);
+  await settled(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/watch\//);
+  await expect(note).toHaveCount(0);
 });
 
 test("a sheet asks before a name typed in it is thrown away", async ({

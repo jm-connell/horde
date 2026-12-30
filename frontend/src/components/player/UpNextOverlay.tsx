@@ -4,7 +4,7 @@ import { button } from "../buttons";
 
 interface Props {
   upNext: UpNext;
-  /** Ultrawide video: shrink the card so it stays inside the picture. */
+  /** Ultrawide video: a strip of the picture is enough. */
   compact: boolean;
   autoplayRelated: boolean;
   onAutoplayRelatedChange?: (enabled: boolean) => void;
@@ -23,19 +23,17 @@ export default function UpNextOverlay({
 }: Props) {
   const autoplayRelatedId = useId();
   return (
-    <div className="ui-up-next-scrim absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-black/65 p-4">
-      <div
-        className={`ui-panel ui-panel-legible w-full max-w-sm overflow-hidden rounded-xl border border-ink-700 bg-ink-900 shadow-2xl ring-1 ring-ink-600 ${
-          compact ? "flex max-h-full flex-col sm:max-h-[min(100%,16rem)]" : ""
-        }`}
-      >
+    // The card fits the picture's height, down to a phone's: what matters least
+    // goes first, never the buttons.
+    <div className="ui-up-next-scrim absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-black/65 p-2 [container-type:size] sm:p-4">
+      <div className="ui-panel ui-panel-legible flex max-h-full w-full max-w-sm flex-col overflow-hidden rounded-xl border border-ink-700 bg-ink-900 shadow-2xl ring-1 ring-ink-600">
         {upNext.poster && (
           <div
-            className={
+            className={`hidden h-22 w-full shrink-0 overflow-hidden bg-ink-800 [@container(min-height:18rem)]:block ${
               compact
-                ? "max-h-18 w-full shrink-0 overflow-hidden bg-ink-800 sm:max-h-22"
-                : "aspect-video w-full overflow-hidden bg-ink-800"
-            }
+                ? ""
+                : "[@container(min-height:27rem)]:aspect-video [@container(min-height:27rem)]:h-auto"
+            }`}
           >
             <img
               decoding="async"
@@ -47,29 +45,25 @@ export default function UpNextOverlay({
             />
           </div>
         )}
-        <div className={compact ? "min-h-0 flex-1 overflow-y-auto p-3" : "p-4"}>
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 [@container(min-height:18rem)]:p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-accent">
             Playing next
             {upNext.seconds > 0 ? ` in ${upNext.seconds}s` : ""}
           </p>
-          <p className="mt-1 line-clamp-2 text-sm font-medium text-gray-100">
+          <p className="mt-1 line-clamp-1 text-sm font-medium text-gray-100 [@container(min-height:14rem)]:line-clamp-2">
             {upNext.title}
           </p>
           {upNext.channel && (
-            <p className="mt-0.5 truncate text-xs text-muted">
+            <p className="mt-0.5 hidden truncate text-xs text-muted [@container(min-height:9rem)]:block">
               {upNext.channel}
             </p>
           )}
           {upNext.note && (
-            <p className="mt-0.5 truncate text-xs text-accent/80">
+            <p className="mt-0.5 hidden truncate text-xs text-accent/80 [@container(min-height:10rem)]:block">
               {upNext.note}
             </p>
           )}
-          <div
-            className={`flex flex-wrap items-center gap-3 ${
-              compact ? "mt-3" : "mt-4"
-            }`}
-          >
+          <div className="mt-3 flex items-center gap-3">
             <button
               type="button"
               onClick={onPlayNow}
@@ -88,9 +82,7 @@ export default function UpNextOverlay({
           {onAutoplayRelatedChange && (
             <label
               htmlFor={autoplayRelatedId}
-              className={`flex items-center justify-between gap-3 border-t border-ink-700 pt-3 ${
-                compact ? "mt-3" : "mt-4"
-              }`}
+              className="mt-3 hidden items-center justify-between gap-3 border-t border-ink-700 pt-3 [@container(min-height:12rem)]:flex"
             >
               <span className="text-xs text-gray-400">Autoplay related</span>
               <button

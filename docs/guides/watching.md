@@ -91,7 +91,8 @@ Which videos are on the topic is told by AI embeddings. A description is often m
 If **Autoplay related** is on and the play queue is empty when a video ends, Horde shows an up-next overlay with an **8-second countdown**, then starts the suggested related video.
 
 - Cancel or play immediately from the overlay controls
-- Turning autoplay off mid-countdown cancels the overlay
+- **Cancel**, **Escape**, playing the video again or turning autoplay off cancels the overlay
+- Nothing starts by itself, the queue included, while you edit the details or a note, or pick a clip
 - Items already in the [player queue](player.md) advance immediately without the related countdown
 
 

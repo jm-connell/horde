@@ -32,6 +32,8 @@ export default function BackLink({
         e.preventDefault();
         navigate(-1);
       }}
+      // Back asks by itself about what is typed (`useAskToDiscard`).
+      data-back={stack?.canGoBack || undefined}
       aria-label={name}
       title={name}
       className={className}

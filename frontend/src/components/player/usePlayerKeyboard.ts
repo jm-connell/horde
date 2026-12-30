@@ -22,6 +22,8 @@ interface Options {
   toggleWindowed: () => void;
   /** Escape in fit-window mode: back to the mode before it. */
   exitWindowed: () => void;
+  /** Escape while the next video is about to start: it does not. */
+  cancelUpNext?: () => void;
   cycleCaptions: () => void;
   seekTo: (sec: number) => void;
   /** Start of the chapter after `time`, if there is one. */
@@ -50,6 +52,7 @@ export function usePlayerKeyboard({
   toggleTheater,
   toggleWindowed,
   exitWindowed,
+  cancelUpNext,
   cycleCaptions,
   seekTo,
   nextChapterStart,
@@ -64,6 +67,10 @@ export function usePlayerKeyboard({
       // Never hijack browser/OS shortcuts or typing.
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isTextEntryTarget(e.target)) return;
+      if (e.key === "Escape" && cancelUpNext) {
+        cancelUpNext();
+        return;
+      }
       if (e.key === "Escape" && mode === "windowed") {
         revealControls();
         exitWindowed();
@@ -134,6 +141,7 @@ export function usePlayerKeyboard({
     toggleTheater,
     toggleWindowed,
     exitWindowed,
+    cancelUpNext,
     mode,
     stepRate,
     isMini,

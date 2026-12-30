@@ -201,6 +201,11 @@ export interface PlaybackActions {
   /** Show the clip being picked on the stream's seek bar (null hides it). */
   setClipMarkers: (markers: ClipMarkers | null) => void;
   /**
+   * Nothing plays by itself after this video, until the function returned is
+   * called: something is being filled in beside it (`useHoldUpNext`).
+   */
+  holdUpNext: () => () => void;
+  /**
    * What goes beside the picture (`playerAside`) is closed: the player shows
    * an arrow that opens it (null: nothing to open).
    */
@@ -780,9 +785,27 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     [clearUpNext, navigate]
   );
 
+  /** The video is at its end, so another may start by itself. */
+  const atEnd = useRef(false);
+  const cancelUpNext = useCallback(() => {
+    atEnd.current = false;
+    clearUpNext();
+  }, [clearUpNext]);
+
+  /** How many ask that nothing starts by itself. */
+  const holds = useRef(0);
+  const holdUpNext = useCallback(() => {
+    holds.current += 1;
+    clearUpNext();
+    return () => {
+      holds.current -= 1;
+    };
+  }, [clearUpNext]);
+
   const startUpNextCountdown = useCallback(
     (video: QueueEntry, note: string | null = null) => {
       clearUpNext();
+      if (!atEnd.current || holds.current > 0) return;
       setUpNext(video);
       setUpNextNote(note);
       setUpNextSeconds(8);
@@ -821,6 +844,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   // Reset saved progress when a video finishes so it leaves Continue watching.
   // Queue advances immediately; otherwise optionally show related up-next.
   const handleEnded = useCallback(() => {
+    atEnd.current = true;
     const endedKey = playingKeyRef.current;
     /** A not-downloaded (or downloaded) catalog entry as an up-next pick. */
     const streamEntry = (entry: ChannelFeedEntry): QueueEntry | null => {
@@ -872,6 +896,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         endedUrl,
         ...recentStreamsRef.current.filter((u) => u !== endedUrl),
       ].slice(0, 12);
+      if (holds.current > 0) return;
       if (queueRef.current.length > 0) {
         advance();
         return;
@@ -914,6 +939,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         ...recentWatchedRef.current.filter((id) => id !== current.id),
       ].slice(0, 12);
     }
+    if (holds.current > 0) return;
     if (queueRef.current.length > 0) {
       advance();
       return;
@@ -1038,6 +1064,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       forgetStreamBeganLive,
       getStreamBehindLive,
       setClipMarkers,
+      holdUpNext,
       setAsideOpener,
       getCurrentPosition,
       addToQueue,
@@ -1061,6 +1088,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       forgetStreamBeganLive,
       getStreamBehindLive,
       setClipMarkers,
+      holdUpNext,
       setAsideOpener,
       getCurrentPosition,
       addToQueue,
@@ -1179,7 +1207,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           seconds: upNextSeconds ?? 0,
         }
       : null,
-    onCancelUpNext: clearUpNext,
+    onCancelUpNext: cancelUpNext,
     onPlayUpNext: upNext ? () => playSuggested(upNext) : undefined,
     autoplayRelated: settings.autoplayRelated,
     onAutoplayRelatedChange: (enabled: boolean) =>

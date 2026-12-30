@@ -7,6 +7,7 @@ import { ChevronIcon } from "./icons";
 import { button } from "./buttons";
 import { withBase } from "../basePath";
 import { useAskToDiscard } from "../hooks/useAskToDiscard";
+import { useHoldUpNext } from "../hooks/useHoldUpNext";
 import { useBackToClose } from "../hooks/useBackToClose";
 
 interface DraftState {
@@ -90,6 +91,7 @@ export default function VideoEditForm({
     () => onCancel?.()
   );
   useBackToClose(onCancel !== undefined, askToCancel);
+  useHoldUpNext();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [thumbVersion, setThumbVersion] = useState(0);

@@ -485,6 +485,7 @@ export default function VideoPlayer({
     toggleTheater: isMobile ? noTheater : toggleTheater,
     toggleWindowed,
     exitWindowed,
+    cancelUpNext: upNext ? onCancelUpNext : undefined,
     cycleCaptions,
     seekTo,
     nextChapterStart,
@@ -545,6 +546,8 @@ export default function VideoPlayer({
     onProgress,
     onReady,
     onEnded,
+    // Whoever plays it again does not want the next one.
+    onStarted: onCancelUpNext,
     onSourceError,
   });
   // A failure that never reaches the media element (Shaka's own) ends the
