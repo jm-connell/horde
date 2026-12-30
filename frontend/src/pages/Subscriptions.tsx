@@ -369,6 +369,13 @@ export default function Subscriptions() {
               allMine.map((s) => normalizeChannelUrl(s.channel_url) ?? "")
             )
           }
+          downloading={
+            new Set(
+              items
+                .filter((s) => s.autodownload)
+                .map((s) => normalizeChannelUrl(s.channel_url) ?? "")
+            )
+          }
           onTextChange={setTyped}
         />
       )}

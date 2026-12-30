@@ -102,9 +102,12 @@ function Avatar({
  */
 export default function AddChannel({
   subscribed,
+  downloading,
   onTextChange,
 }: {
   subscribed: Set<string>;
+  /** Channels whose new uploads are downloaded already (for everyone). */
+  downloading: Set<string>;
   /** The box's text once typing pauses, for the page to show matching subscriptions. */
   onTextChange: (text: string) => void;
 }) {
@@ -165,6 +168,9 @@ export default function AddChannel({
   const already =
     !!found && subscribed.has(normalizeChannelUrl(found.channelUrl) ?? "");
 
+  const downloads =
+    !!found && downloading.has(normalizeChannelUrl(found.channelUrl) ?? "");
+
   let note: string | null = null;
   if (!loading && ready && isLink && preview.isError)
     note =
@@ -203,7 +209,7 @@ export default function AddChannel({
     try {
       await subscribeAndDownload(found.channelUrl, found.name, {
         indexAsk,
-        preset: autodownload ? uploadsPreset : null,
+        preset: autodownload && !downloads ? uploadsPreset : null,
       });
       setValue("");
       setPicked(null);
@@ -346,9 +352,14 @@ export default function AddChannel({
                 </p>
               </div>
             </div>
+            {!already && downloads && (
+              <p className="text-xs text-muted">
+                New uploads of this channel are downloaded already.
+              </p>
+            )}
             {!already && (can("download") || mayIndex) && (
-              <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-200">
-                {can("download") && (
+              <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-200 empty:hidden">
+                {can("download") && !downloads && (
                   <NewUploadsOption
                     on={autodownload}
                     onToggle={() => setAutodownload((v) => !v)}

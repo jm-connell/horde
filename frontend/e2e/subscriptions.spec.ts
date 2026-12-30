@@ -140,6 +140,16 @@ test("a channel that downloads for everyone is listed apart", async ({
   const others = page.getByRole("list", { name: "Downloading for everyone" });
   const row = others.getByRole("listitem").filter({ hasText: "e2eeveryone" });
   await expect(row.getByText("Auto 720p", { exact: true })).toBeVisible();
+  // Found in the box it is not offered again: that would change nothing.
+  const box = page.getByLabel("Find a YouTube channel: name, link or @handle");
+  await box.fill("@e2eeveryone");
+  await expect(
+    page.getByText("New uploads of this channel are downloaded already.")
+  ).toBeVisible();
+  await expect(
+    page.getByRole("switch", { name: "Download new uploads" })
+  ).toHaveCount(0);
+  await box.fill("");
   await row.getByRole("button", { name: "Subscribe" }).click();
   await expect(card(page, "e2eeveryone")).toBeVisible();
   await expect(others).toHaveCount(0);
