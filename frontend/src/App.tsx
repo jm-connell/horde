@@ -36,7 +36,10 @@ import EdgeSwipeBack from "./components/EdgeSwipeBack";
 import PullToRefresh from "./components/PullToRefresh";
 import LoadingIndicator from "./components/LoadingIndicator";
 import OverlayScrollThumb from "./components/OverlayScrollThumb";
-import { PlaybackProvider } from "./context/PlaybackContext";
+import {
+  PlaybackProvider,
+  usePlaybackSession,
+} from "./context/PlaybackContext";
 import { DownloadProvider } from "./context/DownloadContext";
 import OfflineUnlockSetup from "./components/OfflineUnlockSetup";
 import { ImportUploadProvider } from "./context/ImportUploadContext";
@@ -165,6 +168,21 @@ function AppRoutes() {
   );
 }
 
+/** The menu, the page and what floats over it: out of reach for Tab and screen
+ *  readers while the player covers all of it (fit window). */
+function PageUnderPlayer({ children }: { children: React.ReactNode }) {
+  const { mode, current, stream } = usePlaybackSession();
+  return (
+    // A column so the footer sits at the bottom of short pages.
+    <div
+      inert={mode === "windowed" && Boolean(current || stream)}
+      className="relative flex min-h-full flex-col overflow-x-hidden"
+    >
+      {children}
+    </div>
+  );
+}
+
 function AppShell() {
   useApplySettings();
   useServiceWorkerUpdate();
@@ -219,9 +237,8 @@ function AppShell() {
     );
   }
 
-  // A column so the footer sits at the bottom of short pages.
   return (
-    <div className="relative flex min-h-full flex-col overflow-x-hidden">
+    <PageUnderPlayer>
       <SkipLink />
       <BackgroundEffect />
       {/* An account unlocked with no connection shows preferences the
@@ -235,7 +252,7 @@ function AppShell() {
       {isAdmin && <RestoreFinishedDialog />}
       <EdgeSwipeBack />
       <PullToRefresh />
-    </div>
+    </PageUnderPlayer>
   );
 }
 

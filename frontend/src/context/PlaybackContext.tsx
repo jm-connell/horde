@@ -988,7 +988,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       stream,
       streamReady,
       queue,
-      mode: shownMode,
+      mode: effectiveMode,
       miniPlayerActive,
       fileMissingId,
     }),
@@ -997,7 +997,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       stream,
       streamReady,
       queue,
-      shownMode,
+      effectiveMode,
       miniPlayerActive,
       fileMissingId,
     ]

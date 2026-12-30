@@ -230,6 +230,26 @@ test.describe("player keyboard shortcuts", () => {
       .toBeLessThanOrEqual(cap + 1);
   });
 
+  test("Tab goes to the player in fit window, not to the page under it", async ({
+    page,
+  }) => {
+    const fit = page.getByRole("button", { name: "Fit window" });
+    await page.keyboard.press("f");
+    await expect(fit).toHaveAttribute("aria-pressed", "true");
+    // From the top of the page.
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("slider", { name: "Seek" })).toBeFocused();
+
+    // Left again, the page is there for the keyboard as before.
+    await fit.focus();
+    await page.keyboard.press("Enter");
+    await expect(fit).toHaveAttribute("aria-pressed", "false");
+    await expect(fit).toBeFocused();
+    await page.getByRole("link", { name: "HORDE" }).focus();
+    await expect(page.getByRole("link", { name: "HORDE" })).toBeFocused();
+  });
+
   test("n jumps to the next chapter and c cycles the captions", async ({
     page,
   }) => {
@@ -965,5 +985,27 @@ They're<00:00:00.400><c> all</c><00:00:18.000><c> lab-made</c>
       .toEqual([["center", "They're all"]]);
     await fire("leavepictureinpicture");
     await expect.poll(modes).toEqual(["hidden"]);
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("a fit window saved on a computer leaves the page in reach", async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "horde.settings",
+        JSON.stringify({ playbackMode: "windowed" })
+      )
+    );
+    await openPlayer(page);
+    await page.getByRole("link", { name: "HORDE" }).click();
+    await expect(page).not.toHaveURL(/\/watch\//);
   });
 });
