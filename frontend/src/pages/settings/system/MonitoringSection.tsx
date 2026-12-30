@@ -12,15 +12,29 @@ import { useSettingsPage } from "../context";
 import { Section } from "../ui";
 import { withBase } from "../../../basePath";
 
+/** Where the token is of use. */
+const ADDRESSES = [
+  {
+    name: "Summary address",
+    use: "Numbers for a dashboard",
+    path: "/api/stats/summary",
+  },
+  {
+    name: "Metrics address",
+    use: "Metrics for Prometheus",
+    path: "/api/metrics",
+  },
+];
+
 /** The token just made or rotated: the only time it can be read. */
 function NewToken({ token, onDone }: { token: string; onDone: () => void }) {
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
-  const copy = async () => {
+  const copy = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(token);
+      await navigator.clipboard.writeText(text);
       setCopied("yes");
     } catch {
-      // Plain-http pages have no clipboard API: the token is selectable.
+      // Plain-http pages have no clipboard API: the text is selectable.
       setCopied("failed");
     }
   };
@@ -39,12 +53,40 @@ function NewToken({ token, onDone }: { token: string; onDone: () => void }) {
       >
         {token}
       </p>
-      <p className="mb-3 text-xs text-muted">
+      <p className="mb-2 text-xs text-muted">
         Send it as the header{" "}
-        <code className="font-mono">Authorization: Bearer {"<token>"}</code>.
+        <code className="font-mono">Authorization: Bearer {"<token>"}</code> to:
       </p>
+      {ADDRESSES.map(({ name, use, path }) => {
+        const url = window.location.origin + withBase(path);
+        return (
+          <div key={name} className="mb-3">
+            <p className="mb-1 text-xs text-muted">{use}</p>
+            <div className="flex items-center gap-2">
+              <p
+                aria-label={name}
+                className="min-w-0 flex-1 break-all rounded-lg border border-ink-700 bg-ink-950 p-2 font-mono text-xs text-gray-100 select-all"
+              >
+                {url}
+              </p>
+              <button
+                type="button"
+                className={PANEL_BTN}
+                aria-label={`Copy ${name.toLowerCase()}`}
+                onClick={() => void copy(url)}
+              >
+                Copy
+              </button>
+            </div>
+          </div>
+        );
+      })}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={PANEL_BTN} onClick={() => void copy()}>
+        <button
+          type="button"
+          className={PANEL_BTN}
+          onClick={() => void copy(token)}
+        >
           Copy token
         </button>
         <button
@@ -58,7 +100,7 @@ function NewToken({ token, onDone }: { token: string; onDone: () => void }) {
           {copied === "yes"
             ? "Copied."
             : copied === "failed"
-              ? "Could not copy. Select the token and copy it by hand."
+              ? "Could not copy. Select the text and copy it by hand."
               : ""}
         </span>
       </div>

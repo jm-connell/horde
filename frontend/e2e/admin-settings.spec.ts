@@ -504,10 +504,27 @@ test("the administrator makes a monitoring token that only reads stats", async (
     const token = (await shown.textContent())!.trim();
     const auth = { Authorization: `Bearer ${token}` };
 
-    // The token reads the summary and nothing that needs an account.
-    const summary = await dashboard.get("/api/stats/summary", {
+    // It says where to send it, and the token reads what is there.
+    const address = section.getByLabel("Metrics address", { exact: true });
+    await expect(address).toHaveText(`${baseURL}/api/metrics`);
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await section.getByRole("button", { name: "Copy metrics address" }).click();
+    await expect(section.getByText("Copied.")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      `${baseURL}/api/metrics`
+    );
+    const metrics = await dashboard.get((await address.textContent())!, {
       headers: auth,
     });
+    expect(await metrics.text()).toContain("horde_library_videos");
+    const summary = await dashboard.get(
+      (await section
+        .getByLabel("Summary address", { exact: true })
+        .textContent())!,
+      { headers: auth }
+    );
     expect(summary.status()).toBe(200);
     expect((await summary.json()).library.video_count).toBeGreaterThan(0);
     expect(

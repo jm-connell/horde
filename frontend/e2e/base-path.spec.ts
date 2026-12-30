@@ -328,6 +328,12 @@ test("the links Horde hands out carry the base path", async ({
     front.origin + at(page)
   );
 
+  await page.goto(`${home}/settings?tab=system`);
+  await page.getByRole("button", { name: "Create token" }).click();
+  await expect(page.getByLabel("Metrics address", { exact: true })).toHaveText(
+    `${home}/api/metrics`
+  );
+
   const manifest = await page.request.get(`${home}/manifest.json`);
   expect(await manifest.json()).toMatchObject({
     id: "/horde/",
