@@ -52,7 +52,7 @@ test("members see only their own preferences and what their permissions allow", 
     page.getByRole("heading", { name: "Metadata and video lists" })
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Progress expiry" })
+    page.getByRole("heading", { name: "Forget video progress after" })
   ).toBeVisible();
 
   const ctx = await contextAs(browser, baseURL, "member");
@@ -80,7 +80,9 @@ test("members see only their own preferences and what their permissions allow", 
     "Use my data",
     "Downloads",
   ]);
-  await expect(member.getByLabel("Progress expiry in days")).toHaveCount(0);
+  await expect(
+    member.getByLabel("Forget video progress after, in days")
+  ).toHaveCount(0);
   // A search for a server setting finds nothing to jump to.
   await member.getByLabel("Search settings").fill("catalog");
   await expect(tabs.getByRole("tab", { name: "Library" })).toHaveAttribute(
@@ -198,7 +200,9 @@ test("a second administrator sees every setting the first one does", async ({
   await expect(
     second.getByRole("radiogroup", { name: "Playback compatibility" })
   ).toBeVisible();
-  await expect(second.getByLabel("Progress expiry in days")).toBeVisible();
+  await expect(
+    second.getByLabel("Forget video progress after, in days")
+  ).toBeVisible();
   // And the server lets them change server-wide settings.
   const saved = await ctx.request.patch("/api/settings", {
     headers: CSRF_HEADERS,

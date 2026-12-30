@@ -22,11 +22,11 @@ Controls under **Settings → Library** (`?tab=library`). Display and download p
 
 **Show live streams** lists subscribed channels that are live. **Color-code Recommended** outlines each Recommended card by where it is from (a solid accent outline for a video you have downloaded, a faded one for a channel you follow or have listed, none for a channel new to you) and shows the key beside the home tabs; it is off by default. Your subscriptions themselves are on the [Subscriptions](../guides/channels.md#subscriptions) page.
 
-### Progress expiry
+### Forget video progress
 
 | Setting | Key | Default | Range | Storage |
 |---------|-----|---------|-------|---------|
-| Progress expiry (days) | `progress_expiry_days` | `14` | 1–365 | Top-level `app_settings.json` (mirrored locally as `progressExpiryDays`) |
+| Forget video progress after (days) | `progress_expiry_days` | `14` | 1–365 | Top-level `app_settings.json` (mirrored locally as `progressExpiryDays`) |
 
 Saved watch position resets after this many days of **inactivity**. Server-wide: shown to administrators only.
 
@@ -65,7 +65,7 @@ Formerly the separate Downloads settings tab (legacy `?tab=downloads` → Librar
 | Default quality | `defaultDownloadPreset` | `"best"` | Quality of every download you start: the Download page, the watch page, the one-click download buttons (Recommended, Continue watching, search, History), playlist subscriptions and imports, channel pages and Ask. One of `best`, `2160p`, `1440p`, `1080p`, `720p`, `480p`, `audio`, `audio-160`, `audio-128`, `audio-64`. A cap means "up to": a video without that tier gets the best one under it, and a link with no video at all (a podcast) gets its audio. You can still pick another each time; a resolution picked on a channel page applies until you leave it. Not affected: channel auto-download (its own per-channel quality), clips, retries and re-downloads (the job's quality) |
 | Normalize volume on download | `normalizeVolumeOnDownload` | `true` | Loudness normalization via ffmpeg on new downloads |
 | Playback compatibility | `downloadVideoCodec` | `"av1"` | `av1` \| `h264_native` \| `h264_convert` \| `sidecar` (server key `download_video_codec`). Stamped onto every new download as `video_codec`. Legacy `h264` / `h265` migrate to `h264_convert`. |
-| H.264 copy resolution | `compatCopyResolution` | `"1080p"` | `1080p` \| `source` (server key `compat_copy_resolution`). Short-side cap for H.264 copies: 1080 or full size up to 4K. See [copy resolution](../guides/downloads.md#how-the-sidecar-works). |
+| Resolution of compatibility copies (H.264) | `compatCopyResolution` | `"1080p"` | `1080p` \| `source` (server key `compat_copy_resolution`). Short-side cap for H.264 copies: 1080 or full size up to 4K. See [copy resolution](../guides/downloads.md#how-the-sidecar-works). |
 
 The **Playback compatibility** panel (both rows above and the library actions below) is server-wide and shown to administrators only. New downloads use this server-wide choice, so members never see the panel; the API refuses a member's change to `download_video_codec` or `compat_copy_resolution` with 403 `admin_required`, and `GET /api/compat/summary` is for administrators.
 
@@ -93,13 +93,13 @@ These are **top-level** keys (not the `ui` blob). The whole section is server-wi
 
 | Setting | Key | Default | Range |
 |---------|-----|---------|-------|
-| Keep channel video lists | `channel_catalog_enabled` | `true` | boolean |
+| Keep a list of each channel’s uploads | `channel_catalog_enabled` | `true` | boolean |
 | Max listed videos per channel | `channel_catalog_max_videos` | `1000` | 100–5000 |
 | YouTube results in channel search | `direct_youtube_search` | `true` | boolean |
 | YouTube results in library search | `youtube_video_search` | `true` | boolean |
 | Recommended looks on YouTube | `discovery_enabled` | `true` | boolean |
 | Recommendations learn from the household | `discovery_household` | `true` | boolean |
-| Comments | `comments_enabled` | `true` | boolean |
+| Show YouTube comments | `comments_enabled` | `true` | boolean |
 
 When the channel catalog is enabled, Horde lists **YouTube** channel uploads in the background (titles; descriptions for the newest ~200) when you download from a channel or open its feed, so feed search works beyond the loaded page. Non-YouTube channel URLs are skipped.
 
@@ -122,7 +122,7 @@ When the channel catalog is enabled, Horde lists **YouTube** channel uploads in 
 
 | Setting | Key | Default | Range |
 |---------|-----|---------|-------|
-| Refresh interval (hours) | `metadata_sync_interval_hours` | `24` | 1–168 |
+| Refresh automatically every (hours) | `metadata_sync_interval_hours` | `24` | 1–168 |
 
 How often Horde refreshes library video metadata and lists stale channel catalogs again in full.
 

@@ -93,9 +93,9 @@ Horde groups **possible duplicates** (same or near-same content / ids / heuristi
 | **Keep this** | Deletes the other files in the group (confirm lists titles) |
 | Delete | Remove one video from disk + DB |
 | **Not a duplicate** | Hides the group in this browser (`localStorage`) |
-| **AI duplicate confirmation** | Optional — scores borderline pairs when AI is enabled |
+| **Check for duplicates with AI** | Optional — scores borderline pairs when AI is enabled |
 
-Enable **AI duplicate confirmation** under [Settings → AI](../settings/ai.md) (`ai_duplicates`). Scoring runs **on demand from the Import API** when the groups endpoint loads — not as a background batch job.
+Enable **Check for duplicates with AI** under [Settings → AI](../settings/ai.md) (`ai_duplicates`). Scoring runs **on demand from the Import API** when the groups endpoint loads — not as a background batch job.
 
 ## After approval
 

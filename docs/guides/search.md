@@ -72,7 +72,7 @@ Control that in [Settings → AI](../settings/ai.md):
 
 | Setting | Effect |
 |---------|--------|
-| **Use subtitles in embeddings** (`use_subtitles`) | Include caption text when building embeddings and related corpora |
+| **Use subtitles for search and categories** (`use_subtitles`) | Include caption text when building embeddings and related corpora |
 
 !!! note "Rebuild after changes"
     Changing the embedding model or subtitle inclusion means re-embedding so semantic search, related videos, and category shelves stay consistent. Horde prompts when the embed model changes.

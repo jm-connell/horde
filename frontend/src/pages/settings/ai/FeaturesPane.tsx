@@ -25,7 +25,8 @@ export default function FeaturesPane() {
           "lyrics",
           "3 minutes",
           "summary",
-          "use subtitles in embeddings",
+          "use subtitles for search and categories",
+          "embeddings",
           "embeddings",
           "ai video summaries",
           "summarize",
@@ -46,11 +47,12 @@ export default function FeaturesPane() {
           "category match strictness",
           "categories",
           "score",
-          "enrich tags with llm",
+          "add tags with ai",
+          "enrich tags llm",
           "re-check tags after",
           "rescan",
           "tag days",
-          "ai duplicate confirmation",
+          "check for duplicates with ai",
           "captions",
           "watch"
         )
@@ -197,8 +199,11 @@ export default function FeaturesPane() {
         />
         <Group title="Search and categories" />
         <SettingRow
-          title="Use subtitles in embeddings"
-          hidden={!!q && !match("Use subtitles in embeddings", "search")}
+          title="Use subtitles for search and categories"
+          hidden={
+            !!q &&
+            !match("Use subtitles for search and categories", "embeddings")
+          }
           control={
             <Toggle
               checked={aiDraft.use_subtitles}
@@ -243,9 +248,9 @@ export default function FeaturesPane() {
         />
         <Group title="Tags" />
         <SettingRow
-          title="Enrich tags with LLM"
+          title="Add tags with AI"
           description="Skips videos whose tags you edited."
-          hidden={!!q && !match("Enrich tags with LLM")}
+          hidden={!!q && !match("Add tags with AI", "enrich tags llm")}
           control={
             <Toggle
               checked={aiDraft.enrich_tags}
@@ -292,8 +297,8 @@ export default function FeaturesPane() {
         )}
         <Group title="Import" />
         <SettingRow
-          title="AI duplicate confirmation"
-          hidden={!!q && !match("AI duplicate confirmation")}
+          title="Check for duplicates with AI"
+          hidden={!!q && !match("Check for duplicates with AI")}
           control={
             <Toggle
               checked={aiDraft.ai_duplicates}

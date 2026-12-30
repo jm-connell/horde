@@ -295,9 +295,14 @@ export default function PlaybackTab() {
 
       <Section
         anchor="hold-speed"
-        title="Hold-click speed"
+        title="Speed while holding down"
         hidden={
-          !match("hold", "hold-click", "hold speed", "click to hold", "speed")
+          !match(
+            "speed while holding down",
+            "hold-click",
+            "click to hold",
+            "speed"
+          )
         }
         action={
           <span className="flex items-center gap-2">
@@ -307,7 +312,7 @@ export default function PlaybackTab() {
               max={16}
               step={0.05}
               inputMode="decimal"
-              aria-label="Hold-click playback speed"
+              aria-label="Speed while holding down"
               value={holdDraft}
               onChange={(e) => setHoldDraft(e.target.value)}
               onBlur={(e) => commitHoldRate(e.target.value)}

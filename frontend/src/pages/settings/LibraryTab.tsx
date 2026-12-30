@@ -35,6 +35,7 @@ import SubscriptionsSection from "./SubscriptionsSection";
 import YoutubeHistorySection from "./YoutubeHistorySection";
 
 const EXPIRY_TERMS = [
+  "forget video progress",
   "progress expiry",
   "inactivity",
   "days",
@@ -277,21 +278,19 @@ export default function LibraryTab() {
             className="mt-6 border-t border-ink-700 pt-6"
           >
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-              Progress expiry
+              Forget video progress after
             </h3>
             <div className="flex items-center gap-3">
               <input
                 type="number"
                 min={1}
                 max={365}
-                aria-label="Progress expiry in days"
+                aria-label="Forget video progress after, in days"
                 value={expiryInput}
                 onChange={(e) => setExpiryInput(e.target.value)}
                 className={INPUT_COMPACT}
               />
-              <span className="text-sm text-gray-400">
-                days without watching
-              </span>
+              <span className="text-sm text-gray-400">days</span>
               <button
                 onClick={saveExpiry}
                 disabled={
@@ -508,6 +507,8 @@ export default function LibraryTab() {
             "channel catalog",
             "video lists",
             "index",
+            "uploads",
+            "refresh automatically",
             "refresh interval",
             "youtube only",
             "youtube",
@@ -523,7 +524,7 @@ export default function LibraryTab() {
         <div className="space-y-6">
           <div className="space-y-4">
             <SettingRow
-              title="Keep channel video lists"
+              title="Keep a list of each channel’s uploads"
               control={
                 <div className="flex items-center gap-2">
                   <HelpTip text={CATALOG_INDEX_TIP} />
@@ -681,7 +682,7 @@ export default function LibraryTab() {
                 htmlFor="settings-metadata-interval"
                 className="mb-1 flex items-center gap-1.5 text-xs text-muted"
               >
-                Refresh interval (hours)
+                Refresh automatically every
                 <HelpTip text={METADATA_INTERVAL_TIP} />
               </label>
               <div className="flex flex-wrap items-center gap-2">
@@ -713,10 +714,21 @@ export default function LibraryTab() {
                   }}
                   className={INPUT_COMPACT}
                 />
+                <span className="text-sm text-gray-400">hours</span>
               </div>
             </div>
             <div>
-              <div className="mb-3 flex flex-wrap gap-2">
+              <p
+                id="settings-resync-what"
+                className="mb-1.5 text-xs text-muted"
+              >
+                What to resync
+              </p>
+              <div
+                role="group"
+                aria-labelledby="settings-resync-what"
+                className="mb-3 flex flex-wrap gap-2"
+              >
                 {(
                   [
                     ["all", "Everything"],

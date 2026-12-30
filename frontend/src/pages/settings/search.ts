@@ -80,7 +80,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "library",
     access: "admin",
     keywords:
-      "library metadata resync thumbnails captions view counts recommendations household discovery channel catalog video list video lists max videos refresh interval youtube only youtube direct youtube search youtube video search youtube results channel search library search listed save top comments replies",
+      "library metadata resync thumbnails captions view counts recommendations household discovery channel catalog video list video lists max videos keep a list of each channel’s uploads refresh automatically every refresh interval what to resync show youtube comments youtube only youtube direct youtube search youtube video search youtube results channel search library search listed save top comments replies",
   },
   {
     tab: "library",
@@ -95,7 +95,8 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "library",
     access: "admin",
-    keywords: "progress expiry inactivity days reset watch position",
+    keywords:
+      "forget video progress after expiry inactivity days reset watch position",
   },
   {
     tab: "library",
@@ -166,7 +167,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "playback",
     keywords:
-      "playback speed speed default hold hold-click hold speed click to hold",
+      "playback speed speed default hold hold-click hold speed click to hold speed while holding down",
   },
   {
     tab: "playback",
@@ -224,7 +225,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "ai",
     pane: "features",
     keywords:
-      "use subtitles in embeddings re-check tags after rescan tag days ai video chat ask conversation subtitles enrich tags duplicate confirmation llm category match strictness score summary summarize captions chapters timestamps transcript short medium long length 3 minutes lyrics on download watch page generate automatic button",
+      "use subtitles for search and categories in embeddings add tags with ai check for duplicates with ai re-check tags after rescan tag days ai video chat ask conversation subtitles enrich tags duplicate confirmation llm category match strictness score summary summarize captions chapters timestamps transcript short medium long length 3 minutes lyrics on download watch page generate automatic button",
   },
   // System
   {

@@ -7,7 +7,7 @@ import {
 import { describeError } from "../../apiErrors";
 import { formatSize } from "../../utils";
 import { SUBHEAD } from "./constants";
-import { Toggle } from "./ui";
+import { SettingRow, Toggle } from "./ui";
 
 function plural(n: number, one: string, many: string): string {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -65,14 +65,13 @@ export default function CommentsSetting({
       data-setting="comments"
       className="space-y-3 border-t border-ink-700 pt-6"
     >
-      <div className="flex items-center justify-between gap-4">
-        <h3 className={`${SUBHEAD} mb-0!`}>Comments</h3>
-        <Toggle
-          checked={enabled}
-          onChange={() => onToggle(!enabled)}
-          label="Comments"
-        />
-      </div>
+      <h3 className={SUBHEAD}>Comments</h3>
+      <SettingRow
+        title="Show YouTube comments"
+        control={
+          <Toggle checked={enabled} onChange={() => onToggle(!enabled)} />
+        }
+      />
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"

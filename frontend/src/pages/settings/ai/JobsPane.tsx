@@ -207,9 +207,10 @@ export default function JobsPane() {
 
       <Section
         anchor="ai-automatic"
-        title="Automatic"
+        title="When to process new videos"
         hidden={
           !match(
+            "when to process new videos",
             "when to run",
             "schedule",
             "timer",
@@ -222,7 +223,7 @@ export default function JobsPane() {
       >
         <div className="max-w-md space-y-3">
           <ThemedSelect
-            aria-label="AI schedule"
+            aria-label="When to process new videos"
             value={aiDraft.schedule}
             options={AI_SCHEDULE_OPTIONS}
             onChange={(value) => saveAi({ schedule: value as AiSchedule })}

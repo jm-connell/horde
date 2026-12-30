@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { queryKeys } from "../../queries/keys";
@@ -279,7 +279,6 @@ export default function PlaybackCompatPicker({
 
       {mode !== "h264_native" && (
         <CopyResolutionChoice
-          mode={mode}
           value={copyResolution}
           onChange={onCopyResolutionChange}
         />
@@ -305,29 +304,26 @@ export default function PlaybackCompatPicker({
 }
 
 function CopyResolutionChoice({
-  mode,
   value,
   onChange,
 }: {
-  mode: DownloadVideoCodec;
   value: CompatCopyResolution;
   onChange: (value: CompatCopyResolution) => void;
 }) {
+  const labelId = useId();
   const options: { id: CompatCopyResolution; title: string }[] = [
     { id: "1080p", title: "Up to 1080p" },
     { id: "source", title: "Full resolution" },
   ];
   return (
     <div className="mt-3">
-      <p className="text-xs font-medium text-gray-300">
-        {mode === "sidecar"
-          ? "H.264 copy resolution"
-          : "Resolution of on-demand H.264 copies"}
+      <p id={labelId} className="text-xs font-medium text-gray-300">
+        Resolution of compatibility copies (H.264)
       </p>
       <div
         className="mt-1.5 flex flex-wrap gap-1.5"
         role="radiogroup"
-        aria-label="H.264 copy resolution"
+        aria-labelledby={labelId}
       >
         {options.map((o) => (
           <button

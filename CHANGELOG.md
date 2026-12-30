@@ -76,8 +76,9 @@ All notable changes to Horde are documented here. The format follows
   so YouTube gets no more requests.
 - **Less text on the Settings, Subscriptions and Account pages.** The paragraphs
   under the headings are gone, long pages are grouped under short headings, and
-  labels say what a setting does. What stayed is what could cost you data, money or
-  disk space.
+  labels say what a setting does: **Progress expiry** is **Forget video progress
+  after** now, and **Hold-click speed** is **Speed while holding down**. What stayed
+  is what could cost you data, money or disk space.
 - **Home uses its whole width when the channel list is folded.** The list left an
   empty column down the page for one arrow, which is now beside **Library** and
   **Recommended**.

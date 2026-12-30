@@ -19,14 +19,14 @@ Configure under [Settings → AI](../settings/ai.md) and follow [AI setup](../op
 | Feature | What it does | Needs |
 |---------|----------------|--------|
 | **Hybrid search** | Keyword + embedding ranking; no UI semantic toggle | Embeddings |
-| **Use subtitles in embeddings** | Include VTT/caption text in corpora (`use_subtitles`) | Embed rebuild after change |
+| **Use subtitles for search and categories** | Include VTT/caption text in corpora (`use_subtitles`) | Embed rebuild after change |
 | **[Related videos](watching.md#related-videos)** | The same topic on other channels, on the watch page | Embeddings |
 | **Summaries** | Generate a synopsis for a video | Chat LLM |
 | **Chapters** | Generate Watch markers from captions when the description has none | Chat LLM |
 | **[Ask](ask.md#asking-about-a-video), about a video** | Answers questions about one video from its details, captions and comments; open Ask on its watch page | Chat LLM (or the Assistant model); needs **AI video chat** |
 | **[Ask](ask.md), from Horde** | Answers how-to questions from the docs and source, links to and changes settings, answers about your own library, queues downloads, builds playlists and writes custom CSS | Chat LLM (or the Assistant model) |
 | **[Ask](ask.md), from channels** | Answers questions about what indexed YouTube channels said, citing each point to the moment, when you name a channel (or ask from its page) | Chat LLM (or the Assistant model); embeddings help |
-| **Enrich tags** | Suggest / apply topical tags | Chat LLM |
+| **Add tags with AI** | Suggest / apply topical tags | Chat LLM |
 | **Recommended tab** | Better ranking (by content); your own category chips, named by the chat model | Embed ready; the chips also need a chat LLM |
 | **Duplicate confirmation** | Score heuristic duplicate groups on Import | Chat (+ optional embed similarity) |
 | **[Compare models](../settings/ai.md#compare-models-panetests)** | Compares up to four models per setting on a sample of your own videos and says which to use, with cost, time and every answer side by side in the full report (admin) | Chat LLM; the embedding connection for search |
@@ -100,7 +100,7 @@ Results are saved per video. Opening the stream again shows them without spendin
 
 ## Enrich tags
 
-**Enrich tags** proposes tags from **title, channel, and description** (subtitle excerpt is optional when captions exist). Existing tags are respected (avoid near-duplicates), and the model is shown the library's most used tags so it reuses their exact spelling instead of inventing synonyms. Tags then appear as library chips when counts exceed the display threshold ([Library](library.md)).
+**Add tags with AI** proposes tags from **title, channel, and description** (subtitle excerpt is optional when captions exist). Existing tags are respected (avoid near-duplicates), and the model is shown the library's most used tags so it reuses their exact spelling instead of inventing synonyms. Tags then appear as library chips when counts exceed the display threshold ([Library](library.md)).
 
 Summaries still require downloaded captions; tag enrichment does not.
 
@@ -114,7 +114,7 @@ The home page's **Recommended** tab works with AI off: it then ranks by what you
 
 ## Duplicate confirmation
 
-On [Import & review](import-review.md), possible duplicate groups can be scored with AI when **AI duplicate confirmation** is enabled. Scoring is **on-demand** from the Import API (not a background AI job). Groups show verdict, confidence, optional similarity score, and reason text; if AI is enabled but no chat provider is up, the UI shows **AI unavailable** (`ai_error`) instead of a silent blank. Use **Keep this**, **Delete**, or **Not a duplicate** to resolve groups.
+On [Import & review](import-review.md), possible duplicate groups can be scored with AI when **Check for duplicates with AI** is enabled. Scoring is **on-demand** from the Import API (not a background AI job). Groups show verdict, confidence, optional similarity score, and reason text; if AI is enabled but no chat provider is up, the UI shows **AI unavailable** (`ai_error`) instead of a silent blank. Use **Keep this**, **Delete**, or **Not a duplicate** to resolve groups.
 
 ## Embeddings & catalog embeds
 

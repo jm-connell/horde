@@ -18,7 +18,7 @@ test("the tab bar moves with the arrow keys and keeps the chosen tab", async ({
     "aria-selected",
     "true"
   );
-  await expect(page.getByText("Progress expiry")).toBeVisible();
+  await expect(page.getByText("Forget video progress after")).toBeVisible();
   await page.keyboard.press("End");
   await expect(tabs.getByRole("tab", { name: "System" })).toBeFocused();
   await expect(page.getByRole("tabpanel")).toHaveAttribute(
@@ -45,7 +45,7 @@ test("a deep link opens the AI jobs pane and a search jumps to another tab", asy
     "true"
   );
   await expect(
-    page.getByRole("heading", { name: "Progress expiry" })
+    page.getByRole("heading", { name: "Forget video progress after" })
   ).toBeVisible();
 });
 
@@ -268,7 +268,7 @@ test("a closed settings tab stops polling its status", async ({ page }) => {
   // The AI tab polls every 5 s while it is open.
   await expect.poll(() => polls, { timeout: 15_000 }).toBeGreaterThan(1);
   await page.getByRole("tab", { name: "Library" }).click();
-  await expect(page.getByText("Progress expiry")).toBeVisible();
+  await expect(page.getByText("Forget video progress after")).toBeVisible();
   const after = polls;
   await page.waitForTimeout(7_000);
   expect(polls).toBe(after);

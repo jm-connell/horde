@@ -597,7 +597,7 @@ test("library settings persist sort default, dates, and progress expiry", async 
 
   await page.goto("/settings?tab=library");
   await expect(
-    page.getByRole("heading", { name: "Progress expiry" })
+    page.getByRole("heading", { name: "Forget video progress after" })
   ).toBeVisible();
   await expect(page.getByText("Show dates on video cards")).toBeVisible();
   await expect(
@@ -610,7 +610,7 @@ test("library settings persist sort default, dates, and progress expiry", async 
   await saved;
 
   const expiry = page
-    .getByRole("heading", { name: "Progress expiry" })
+    .getByRole("heading", { name: "Forget video progress after" })
     .locator("xpath=..");
   await expiry.getByRole("spinbutton").fill("21");
   const expirySaved = page.waitForResponse(
@@ -680,7 +680,9 @@ test("AI panes and system status render without calling providers", async ({
   await expect(page.getByText("AI video chapters")).toBeVisible();
   await page.getByRole("button", { name: "Jobs" }).click();
   await expect(page.getByRole("heading", { name: "Run now" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Automatic" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "When to process new videos" })
+  ).toBeVisible();
 
   await page.goto("/settings?tab=system");
   await expect(page.getByText("yt-dlp", { exact: true })).toBeVisible();
