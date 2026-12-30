@@ -64,6 +64,18 @@ All notable changes to Horde are documented here. The format follows
 
 ### Fixed
 
+- **The next video no longer takes your note along.** When a video ended while you
+  were writing a note, editing its details or picking a clip, Horde went on to the
+  next one and the text was gone. It now waits. A link on the page asks before it
+  drops what you typed, and so does closing or reloading the tab.
+- **The countdown to the next video fits a phone.** Its buttons were cut off at the
+  edge of the picture. **Escape** and playing the video again stop it now.
+- **A clip or a copy on your device no longer marks the video as replaced.** The
+  Download page crossed the video out, though it was still in the library.
+- **Subscriptions show who is live,** with a link to the broadcast. On a phone
+  there was no other place for it.
+- **The YT switch in the search bar is only shown to administrators.** For everybody
+  else it answered "Administrator access required".
 - **Parental controls now cover videos saved on a device.** An account limited to
   chosen channels finds only those channels' saved videos, also without a
   connection and whoever saved them. Taking a channel away hides its copies the
