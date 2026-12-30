@@ -103,5 +103,5 @@ def test_seek_preview_details_are_served_only_once_the_sheet_exists(client, add_
     assert client.get(url).json() == meta
     sheet = client.get(f"/api/videos/{video.id}/sprites")
     assert sheet.headers["content-type"] == "image/jpeg"
-    assert sheet.headers["cache-control"] == "no-cache"
+    assert sheet.headers["cache-control"] == "private, no-cache"
     assert client.get("/api/videos/999/sprites/meta").status_code == 404

@@ -161,6 +161,41 @@ def test_the_library_shows_only_allowed_channels(member_client, restricted):
         assert resp.status_code == 404, path
 
 
+def test_what_a_browser_kept_is_not_shown_to_the_next_account(
+    client, member_client, restricted, session
+):
+    """Review finding: after a parent had looked at them, the browser showed its
+    copies of pictures and subtitles to the child without asking."""
+    _kids, other = restricted
+    paths = get_paths()
+    paths.thumbnails.mkdir(parents=True, exist_ok=True)
+    picture = paths.thumbnails / f"{other.id}.jpg"
+    picture.write_bytes(b"jpeg")
+    media = paths.downloads / other.file_path
+    media.parent.mkdir(parents=True, exist_ok=True)
+    media.write_bytes(b"video")
+    media.with_suffix(".en.vtt").write_text("WEBVTT", encoding="utf-8")
+    video = session.get(Video, other.id)
+    video.thumbnail_path = str(picture)
+    track = media.with_suffix(".en.vtt").relative_to(paths.downloads)
+    video.subtitles = json.dumps([{"lang": "en", "path": str(track)}])
+    session.add(video)
+    session.commit()
+
+    for path in (f"thumbnails/{other.id}", f"videos/{other.id}/subtitles/en"):
+        seen = client.get(f"/api/{path}")
+        assert seen.status_code == 200, path
+        assert seen.headers["cache-control"] == "private, no-cache"
+        kept = {"If-None-Match": seen.headers["etag"]}
+        again = client.get(f"/api/{path}", headers=kept)
+        assert (again.status_code, again.content) == (304, b""), path
+        assert member_client.get(f"/api/{path}", headers=kept).status_code == 404
+    for path in ("stream", "file"):
+        whole = client.get(f"/api/videos/{other.id}/{path}")
+        assert whole.status_code == 200, path
+        assert whole.headers["cache-control"] == "private, no-cache"
+
+
 def test_an_unrestricted_member_sees_everything(member_client, library):
     titles = {v["title"] for v in member_client.get("/api/videos").json()["items"]}
     assert titles == {"Paper boats", "Late night horror"}

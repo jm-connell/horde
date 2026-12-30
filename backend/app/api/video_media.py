@@ -45,6 +45,7 @@ from ..services.thumbnails import (
     resolve_thumbnail_file,
     write_full_bytes,
 )
+from .private_file import ASK_EACH_TIME, private_file
 from .video_serialize import (
     resolve_media as _resolve_media,
 )
@@ -204,6 +205,7 @@ def select_thumbnail_candidate(
 @router.get("/thumbnails/{video_id}", response_class=RAW, responses=IMAGE_JPEG)
 def get_thumbnail(
     video_id: int,
+    request: Request,
     size: str | None = Query(None),
     session: Session = Depends(get_session),
 ):
@@ -219,7 +221,7 @@ def get_thumbnail(
             path = sm
     elif size not in (None, ""):
         raise HTTPException(status_code=400, detail="Unknown thumbnail size")
-    return FileResponse(path, media_type="image/jpeg")
+    return private_file(request, path, "image/jpeg")
 
 
 @router.get("/videos/{video_id}/sprites/meta", response_model=SpriteMetaRead)
@@ -234,17 +236,17 @@ def get_sprite_meta(video_id: int, session: Session = Depends(get_session)):
 
 
 @router.get("/videos/{video_id}/sprites", response_class=RAW, responses=IMAGE_JPEG)
-def get_sprite_sheet(video_id: int, session: Session = Depends(get_session)):
+def get_sprite_sheet(
+    video_id: int, request: Request, session: Session = Depends(get_session)
+):
     video = session.get(Video, video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
     path = sprite_image_path(get_paths().sprites, video_id)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Sprites not ready")
-    # Same URL after a rebuild (e.g. a redownload): revalidate by ETag every time.
-    return FileResponse(
-        path, media_type="image/jpeg", headers={"Cache-Control": "no-cache"}
-    )
+    # Also the same URL after a rebuild (e.g. a redownload).
+    return private_file(request, path, "image/jpeg")
 
 
 @router.post("/videos/{video_id}/sprites/generate", response_model=SpriteGenerateResult)
@@ -264,7 +266,9 @@ def generate_sprites(video_id: int, session: Session = Depends(get_session)):
 @router.get(
     "/videos/{video_id}/subtitles/{lang}", response_class=RAW, responses=SUBTITLES
 )
-def get_subtitle(video_id: int, lang: str, session: Session = Depends(get_session)):
+def get_subtitle(
+    video_id: int, lang: str, request: Request, session: Session = Depends(get_session)
+):
     video = session.get(Video, video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
@@ -277,7 +281,7 @@ def get_subtitle(video_id: int, lang: str, session: Session = Depends(get_sessio
     path = (get_paths().downloads / track["path"]).resolve()
     if get_paths().downloads not in path.parents or not path.exists():
         raise HTTPException(status_code=404, detail="Subtitle file missing")
-    return FileResponse(path, media_type="text/vtt")
+    return private_file(request, path, "text/vtt")
 
 
 _RANGE_RE = re.compile(r"bytes=(\d*)-(\d*)")
@@ -322,7 +326,7 @@ def stream_video(
         return FileResponse(
             path,
             media_type=content_type,
-            headers={"Accept-Ranges": "bytes"},
+            headers={"Accept-Ranges": "bytes", **ASK_EACH_TIME},
         )
 
     match = _RANGE_RE.fullmatch(range_header.strip())
@@ -414,4 +418,6 @@ def download_video_file(
     content_type = CONTENT_TYPES.get(path.suffix.lower(), "application/octet-stream")
     tag = " (H.264)" if compat is not None else ""
     filename = f"{_safe_filename(video.title)}{tag}{path.suffix.lower()}"
-    return FileResponse(path, media_type=content_type, filename=filename)
+    return FileResponse(
+        path, media_type=content_type, filename=filename, headers=ASK_EACH_TIME
+    )

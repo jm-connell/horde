@@ -97,6 +97,7 @@ from ..services.ytdlp_formats import (
     default_download_video_codec,
     normalize_video_codec,
 )
+from .private_file import ASK_EACH_TIME, private_file
 
 logger = logging.getLogger(__name__)
 
@@ -1048,13 +1049,9 @@ def download_device_file(
     title = (job.title_override or job.title or path.stem).strip() or "video"
     filename = f"{safe_filename(title)}{path.suffix.lower()}"
     content_type = _CONTENT_TYPES.get(path.suffix.lower(), "application/octet-stream")
+    # Its owner may stop sharing it, or another account use this browser next.
     return FileResponse(
-        path,
-        media_type=content_type,
-        filename=filename,
-        # Asked about each time: its owner may have stopped sharing it, or
-        # another account may use this browser now.
-        headers={"Cache-Control": "private, no-cache"},
+        path, media_type=content_type, filename=filename, headers=ASK_EACH_TIME
     )
 
 
@@ -1066,6 +1063,7 @@ def download_device_file(
 )
 def device_thumbnail(
     job_id: int,
+    request: Request,
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
@@ -1077,7 +1075,7 @@ def device_thumbnail(
     path = download_staging.device_thumbnail_path(job_id)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="No thumbnail")
-    return FileResponse(path, media_type="image/jpeg")
+    return private_file(request, path, "image/jpeg")
 
 
 @router.get(
@@ -1089,6 +1087,7 @@ def device_thumbnail(
 def device_subtitles(
     job_id: int,
     lang: str,
+    request: Request,
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
@@ -1096,7 +1095,7 @@ def device_subtitles(
     path = _device_subtitles(_visible_job(session, user, job_id)).get(lang)
     if path is None or not path.is_file():
         raise HTTPException(status_code=404, detail="Subtitle not found")
-    return FileResponse(path, media_type="text/vtt")
+    return private_file(request, path, "text/vtt")
 
 
 _TERMINAL_STATUSES = (JobStatus.completed, JobStatus.error, JobStatus.cancelled)

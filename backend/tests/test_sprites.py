@@ -103,7 +103,7 @@ def test_sprite_sheet_is_revalidated_so_a_rebuilt_sheet_shows(client, add_video)
     resp = client.get(f"/api/videos/{video.id}/sprites")
 
     assert resp.status_code == 200
-    assert resp.headers["cache-control"] == "no-cache"
+    assert resp.headers["cache-control"] == "private, no-cache"
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
