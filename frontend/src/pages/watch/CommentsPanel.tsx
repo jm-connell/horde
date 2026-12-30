@@ -93,6 +93,7 @@ function Comment({
   const [expanded, setExpanded] = useState(false);
   const [showReplies, setShowReplies] = useState(false);
   const repliesId = useId();
+  const linked = !useAuth().user?.hide_youtube_links;
   const long =
     comment.text.length > LONG_CHARS ||
     comment.text.split("\n").length > LONG_LINES;
@@ -112,7 +113,12 @@ function Comment({
           {comment.author || "Unknown"}
         </span>
         {comment.is_pinned && <span className="text-muted">Pinned</span>}
-        {comment.published_at && (
+        {comment.published_at && !linked && (
+          <span className="text-muted">
+            {formatRelative(comment.published_at)}
+          </span>
+        )}
+        {comment.published_at && linked && (
           <a
             href={safeHref(youtubeUrl(youtubeId, comment.id))}
             target="_blank"

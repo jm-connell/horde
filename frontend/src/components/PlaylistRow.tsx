@@ -39,6 +39,7 @@ import {
   formatRelative,
   formatSize,
   moveItem,
+  isYoutubeUrl,
   safeHref,
 } from "../utils";
 import { playlistEntryView, type PlaylistEntryView } from "./playlistEntries";
@@ -75,6 +76,8 @@ export default function PlaylistRow({
   onPlaylistDragEnd: () => void;
 }) {
   const { can, user } = useAuth();
+  const hideSource =
+    user?.hide_youtube_links && isYoutubeUrl(playlist.source_url);
   const navigate = useNavigate();
   const confirm = useConfirm();
   const { showError } = useToast();
@@ -643,7 +646,7 @@ export default function PlaylistRow({
                       Delete
                     </button>
                   )}
-                  {safeHref(playlist.source_url) && (
+                  {safeHref(playlist.source_url) && !hideSource && (
                     <a
                       href={safeHref(playlist.source_url)}
                       target="_blank"
