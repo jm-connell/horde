@@ -112,7 +112,7 @@ Replacing the file with [another quality](downloads.md#change-resolution-library
 
 ## Buttons under the video { #watch-overflow-menu }
 
-A streamed video and a library video have the same buttons: back, **+ Playlist**, [**Download**](downloads.md#watch-page) and **•••**. They are under the title: in the row of the channel and date where there is room, else in a row below it. The play queue (**Up next**) is beside the description and comments, or above them on a phone or in a narrow window.
+A streamed video and a library video have the same buttons: back, **+ Playlist**, [**Download**](downloads.md#watch-page) and **•••**. The arrow goes back to the page you opened the video from, at the place you left it; a video opened by its address (a link, a new tab) leads to the library, or to its channel for a stream opened from a channel page. They are under the title: in the row of the channel and date where there is room, else in a row below it. The play queue (**Up next**) is beside the description and comments, or above them on a phone or in a narrow window.
 
 On library videos, **•••** includes edit, notes, **Save a clip…** (YouTube videos; see [Clips](#clips-of-a-stream)), normalize volume, **Save as a video file**, **Copy link**, open source (labeled **Open on YouTube** / site when known), and delete. On streamed videos it has **Add to queue**, **Copy link**, **Copy YouTube link**, **Open on YouTube** and, for a live or past stream, **Save a clip…**.
 

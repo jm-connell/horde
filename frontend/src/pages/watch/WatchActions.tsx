@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import AddToPlaylist from "../../components/AddToPlaylist";
+import BackLink from "../../components/BackLink";
 import { button } from "../../components/buttons";
 import DownloadMenu from "../../components/download/DownloadMenu";
 import type { PlaceId } from "../../components/download/places";
@@ -31,14 +31,13 @@ function Row({
       data-horde="watch-actions"
       className="relative flex flex-wrap items-stretch gap-2 whitespace-nowrap"
     >
-      <Link
+      <BackLink
         to={back}
-        aria-label={backLabel}
-        title={backLabel}
+        label={backLabel}
         className={`${button("secondary")} inline-flex items-center`}
       >
         <ArrowIcon />
-      </Link>
+      </BackLink>
       {children}
     </div>
   );

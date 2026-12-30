@@ -289,7 +289,7 @@ test("more actions opens edit details", async ({ page }) => {
     0
   );
   await expect(
-    page.getByRole("link", { name: /Back to library/ })
+    page.getByRole("link", { name: "Back", exact: true })
   ).toBeVisible();
 });
 

@@ -297,13 +297,8 @@ test.describe("on a phone", () => {
     const library = await buttonNames(page);
     await openStream(page);
     const stream = await buttonNames(page);
-    expect(library).toEqual([
-      "Back to library",
-      "+ Playlist",
-      "Download",
-      "More actions",
-    ]);
-    expect(stream).toEqual(["Back", ...library.slice(1)]);
+    expect(library).toEqual(["Back", "+ Playlist", "Download", "More actions"]);
+    expect(stream).toEqual(library);
 
     await button(page).click();
     const panel = panelOf(page);

@@ -19,12 +19,6 @@ function isIosHomeScreenApp(): boolean {
   );
 }
 
-/** React Router records each entry's position in the session history. */
-function canGoBack(): boolean {
-  const idx = (window.history.state as { idx?: unknown } | null)?.idx;
-  return typeof idx === "number" && idx > 0;
-}
-
 /** Touches the page would lose to a swipe: anything that takes horizontal
  *  drags itself (sliders, the scrub bar, resize handles and other surfaces
  *  that turn off panning with `touch-action`), a row scrolled away from its
@@ -85,7 +79,8 @@ export default function EdgeSwipeBack() {
       const t = e.touches[0];
       if (e.touches.length !== 1 || t.clientX > EDGE_PX) return;
       const closes = backStack?.open ?? false;
-      if (!(closes || canGoBack()) || blocksSwipe(e.target, closes)) return;
+      if (!(closes || backStack?.canGoBack) || blocksSwipe(e.target, closes))
+        return;
       start = { x: t.clientX, y: t.clientY, id: t.identifier };
     };
 

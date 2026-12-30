@@ -99,6 +99,12 @@ export class BackStack {
     return this.raised > 0;
   }
 
+  /** Whether there is a page of Horde before this one (the router numbers
+   *  its entries from 0, where the person came in). */
+  get canGoBack(): boolean {
+    return Number(pageOf(this.window.history.state as State) ?? 0) > 0;
+  }
+
   /** Put a layer on top. Returns what to call when it is gone. */
   add(close: CloseLayer): () => void {
     const layer = { close };

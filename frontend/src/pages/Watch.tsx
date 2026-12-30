@@ -13,6 +13,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
+import BackLink from "../components/BackLink";
 import LoadingIndicator from "../components/LoadingIndicator";
 import {
   usePlaybackActions,
@@ -354,13 +355,14 @@ export default function Watch() {
           </Link>
         )}
         <div>
-          <Link
+          <BackLink
             to={backHref}
+            label="Back"
             className="inline-flex items-center gap-1 text-sm text-accent hover:underline"
           >
             <ArrowIcon />
             Back
-          </Link>
+          </BackLink>
         </div>
       </div>
     );

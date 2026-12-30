@@ -318,6 +318,68 @@ test("Back finds the place after a stream said where its channel lives", async (
   await expect(card).toBeInViewport();
 });
 
+test("the arrow under a video leads back to where it was opened", async ({
+  page,
+}) => {
+  const arrow = page.locator("[data-horde='watch-actions'] a").first();
+  await stubLongChannel(page);
+  await page.route(/\/api\/preview\/meta\?/, (route) =>
+    route.fulfill({
+      json: {
+        id: "kiln0000024",
+        title: "Kiln upload 25.",
+        channel: "Kiln",
+        channel_url: "https://www.youtube.com/@kiln",
+        source_url: "https://www.youtube.com/watch?v=kiln0000024",
+        duration: 600,
+        subtitles: [],
+        available_presets: [],
+      },
+    })
+  );
+  await page.goto("/?channel=Kiln");
+  const card = feedCard(page, "Kiln upload 25.");
+  await expect(card).toBeVisible();
+  await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const top = () =>
+    card.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const left = await top();
+  await card.getByRole("link").first().click();
+  await expect(arrow).toHaveAccessibleName("Back");
+  await arrow.click();
+  await expect(card).toBeInViewport();
+  expect(Math.abs((await top()) - left)).toBeLessThan(80);
+  // It went back, not on to another page: Forward is the video again.
+  await page.goForward();
+  await expect(page).toHaveURL(/\/watch\?/);
+  const stream = page.url();
+
+  await page.goto("/history");
+  await page
+    .getByRole("link", { name: /Aurora Drift/ })
+    .first()
+    .click();
+  await expect(arrow).toHaveAccessibleName("Back");
+  await arrow.click();
+  await expect(page).toHaveURL(/\/history$/);
+
+  // Opened by its address: the library, or the channel of a stream.
+  await page
+    .getByRole("link", { name: /Aurora Drift/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/watch\/\d+$/);
+  const video = page.url();
+  await page.goto("/playlists");
+  await page.goto(video);
+  await expect(arrow).toHaveAccessibleName("Back to library");
+  await arrow.click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto(stream);
+  await arrow.click();
+  await expect(page).toHaveURL(/\/\?channel=Kiln$/);
+});
+
 /** Recommended with 120 picks, handed over 24 at a time and in another order
  *  at every new first page, as after watching something. */
 async function stubLongRecommended(page: import("@playwright/test").Page) {
