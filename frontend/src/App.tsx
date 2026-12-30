@@ -27,6 +27,7 @@ import {
 } from "./pages/lazy";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ConnectionTag from "./components/ConnectionTag";
+import SkipLink from "./components/SkipLink";
 import TopNav from "./components/TopNav";
 import AppFooter from "./components/AppFooter";
 import BackgroundEffect from "./components/BackgroundEffect";
@@ -107,8 +108,10 @@ function AppRoutes() {
   return (
     <main
       ref={mainRef}
+      id="content"
+      tabIndex={-1}
       data-horde="main"
-      className="page-shell relative z-10 mx-auto w-full max-w-[1920px] px-3 py-6 md:px-6"
+      className="page-shell relative outline-hidden z-10 mx-auto w-full max-w-[1920px] px-3 py-6 md:px-6"
     >
       {/* A render error stays inside <main> so the nav still works, and
           resets on navigation. Lazy routes suspend here until their chunk
@@ -219,6 +222,7 @@ function AppShell() {
   // A column so the footer sits at the bottom of short pages.
   return (
     <div className="relative flex min-h-full flex-col overflow-x-hidden">
+      <SkipLink />
       <BackgroundEffect />
       {/* An account unlocked with no connection shows preferences the
           server has not confirmed as its own: not a sign-in to remember. */}

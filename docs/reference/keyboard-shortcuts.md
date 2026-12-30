@@ -29,6 +29,10 @@ Player shortcuts are handled globally while the full player is active. They mirr
 !!! tip "Turn single-character hotkeys off"
     **Settings → Playback → Hotkeys → Single-character hotkeys** disables the letter, punctuation and ++space++ shortcuts (WCAG 2.1.4), for example when speech-input software types into the page. Arrow keys and ++escape++ keep working. The choice is stored with the other playback preferences.
 
+## Past the menu
+
+The first ++tab++ on a page shows **Skip to content**; ++enter++ on it moves the focus past the menu, and on Home past the channel list too.
+
 ## Menus and dialogs
 
 Menus (video actions, stream quality, download quality, bulk playlist picker) open with ++enter++ or ++space++ on their button. ++arrow-down++ / ++arrow-up++, ++home++ and ++end++ move between items, ++escape++ closes the menu and returns focus to its button, and ++tab++ closes it. The player's speed menu starts on the speed in use; the arrow keys go from preset to preset and ++tab++ reaches the slider under them. Dialogs keep ++tab++ inside them, close on ++escape++ and give focus back to where you were.

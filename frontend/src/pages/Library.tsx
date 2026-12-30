@@ -342,7 +342,12 @@ function OnlineLibrary() {
         onClose={sidebar.closeSidebar}
       />
 
-      <div ref={queueDock.mainContentRef} className="min-w-0 flex-1">
+      <div
+        ref={queueDock.mainContentRef}
+        data-skip-target
+        tabIndex={-1}
+        className="min-w-0 flex-1 outline-hidden"
+      >
         {forbidden ? (
           <h1 className="mb-4 truncate text-2xl font-bold text-gray-100">
             {activeChannel}
