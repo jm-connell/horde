@@ -81,7 +81,7 @@ Three settings on the same four steps, each changed on its own:
 | `large` | 1.125× | 260 px | one fewer |
 | `xl` | 1.25× | 290 px | two fewer, but never under three |
 
-Interface size is applied as the `documentElement` font-size (16 px at `medium`), which every `rem` follows; the key is still called `fontSize`. Legacy `uiScale` percentages migrate into its four steps. Text size multiplies the type scale (`--ui-text-scale`): text set in fixed pixels (a few 10 px labels) and lines of a fixed height (the text under a video card) keep their size. Card widths are at the default interface size and grow with it; a grid too narrow for three cards of that width shows fewer. The Continue watching row's cards scale by the same steps. Phones show one card to a row at every card size.
+Interface size is applied as the `documentElement` font-size (16 px at `medium`), which every `rem` follows; the key is still called `fontSize`. Legacy `uiScale` percentages migrate into its four steps. Text size multiplies the type scale (`--ui-text-scale`), small labels and badges included; lines of a fixed height (the text under a video card) keep theirs. Card widths are at the default interface size and grow with it; a grid too narrow for three cards of that width shows fewer. The Continue watching row's cards scale by the same steps. Phones show one card to a row at every card size.
 
 ## Background effects
 

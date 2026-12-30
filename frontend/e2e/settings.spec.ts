@@ -456,6 +456,47 @@ test("the confirmation dialog's glass stays behind it as it scrolls", async ({
   }
 });
 
+test("no text keeps its size when everything is made larger", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "horde.settings",
+      JSON.stringify({ fontSize: "xl", textSize: "xl" })
+    )
+  );
+  // The smallest text there is is 9px, 14px at this size.
+  const small = () =>
+    page.evaluate(() => {
+      const found = new Set<string>();
+      const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
+      const walk = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT
+      );
+      while (walk.nextNode()) {
+        const el = walk.currentNode.parentElement!;
+        const text = walk.currentNode.textContent!.trim();
+        if (text && el.getClientRects().length > 0 && size(el) < 14)
+          found.add(`${size(el)}px: ${text}`);
+      }
+      for (const el of document.querySelectorAll("input, textarea"))
+        if (el.getClientRects().length > 0 && size(el) < 16)
+          found.add(`${size(el)}px: ${el.getAttribute("aria-label")}`);
+      return [...found];
+    });
+  for (const [path, shown] of [
+    ["/", page.getByText("1080p").first()],
+    ["/settings", page.getByRole("textbox", { name: "Custom CSS" })],
+    ["/settings?tab=library", page.getByText("Most compatible")],
+    ["/history", page.getByText("12 AM")],
+  ] as const) {
+    await page.goto(path);
+    await expect(shown).toBeVisible();
+    expect(await small(), path).toEqual([]);
+  }
+});
+
 test("text size and card size change without the interface size", async ({
   page,
 }) => {

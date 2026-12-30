@@ -207,7 +207,9 @@ than by big type.
 ### Named Rules
 
 **The Small Type Rule.** Body copy is 14px and metadata 12px; anything smaller
-(10–11px) is reserved for badges over thumbnails. Text fields stay at 16px or
+(10–11px) is reserved for badges over thumbnails. Those are written in pixels
+(`text-[10px]`) and still follow the user's sizes: `index.css` lists each one,
+so a new size needs a line there. Text fields stay at 16px or
 more on touch screens so iOS does not zoom.
 
 ## Layout

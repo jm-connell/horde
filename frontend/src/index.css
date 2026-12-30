@@ -84,6 +84,24 @@
   --text-4xl--line-height: calc(2.5rem * var(--ui-text-scale, 1));
 }
 
+/* Labels smaller than text-xs, and the CSS box, name their size in pixels. That
+   is their size at the default settings: they grow and shrink with the
+   Interface size and Text size settings like the type scale above. */
+@layer utilities {
+  .text-\[9px\] {
+    font-size: calc(0.5625rem * var(--ui-text-scale, 1));
+  }
+  .text-\[10px\] {
+    font-size: calc(0.625rem * var(--ui-text-scale, 1));
+  }
+  .text-\[11px\] {
+    font-size: calc(0.6875rem * var(--ui-text-scale, 1));
+  }
+  .text-\[13px\] {
+    font-size: calc(0.8125rem * var(--ui-text-scale, 1));
+  }
+}
+
 /* Tailwind 3 preflight defaults that Tailwind 4 changed and the UI relies on. */
 @layer base {
   *,
