@@ -213,11 +213,11 @@ Playlist and channel URLs are library-only (device destination is hidden). For a
 A **channel** is a list of its videos to pick from; they download like any other video. Two switches, both off, do more with the channel, each on its own:
 
 - **Subscribe** [subscribes](channels.md#subscriptions) you to it, and downloads nothing by itself (it needs the **Manage subscriptions** permission).
-- **Download new uploads** downloads what the channel uploads from now on, at the chosen resolution, whether you subscribe or not. Like in the channel's settings, this is one setting for everyone on the server.
+- **Download new uploads** downloads what the channel uploads from now on, in the quality picked beside the switch (1080p unless you change it), whether you subscribe or not. Like in the channel's settings, this is one setting for everyone on the server.
 
 To use only the switches, deselect all videos, or press the button while the list is still being read. What is on already is said in place of its switch.
 
-**Max resolution for all videos** applies to the whole playlist or channel. In the queue, **Up next** changes it for everything that waits (a member: for their own downloads), and each row for one video.
+**Max resolution for selected videos** (**for all videos** when you subscribe to a playlist) applies to the videos you download now, not to a channel's new uploads, and is hidden while none is selected. In the queue, **Up next** changes it for everything that waits (a member: for their own downloads), and each row for one video.
 
 ## Sending links to Horde { #sending-links }
 

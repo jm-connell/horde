@@ -19,14 +19,18 @@ test("adding a channel by handle subscribes and can turn on auto-download", asyn
   await page
     .getByLabel("Find a YouTube channel: name, link or @handle")
     .fill("@e2enewchannel");
-  await page.getByLabel("Download new uploads (1080p)").check();
+  await page.getByRole("switch", { name: "Download new uploads" }).click();
+  await page
+    .getByRole("button", { name: "Quality of new uploads: 1080p" })
+    .click();
+  await page.getByRole("option", { name: "720p" }).click();
   await page.getByRole("button", { name: "Subscribe", exact: true }).click();
   await expect(
     page.getByText(/new uploads will download by themselves/)
   ).toBeVisible();
 
   const row = card(page, "e2enewchannel");
-  await expect(row.getByText("Auto 1080p", { exact: true })).toBeVisible();
+  await expect(row.getByText("Auto 720p", { exact: true })).toBeVisible();
 });
 
 test("Settings opens the channel's settings over the page", async ({

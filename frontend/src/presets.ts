@@ -56,6 +56,13 @@ export function presetForHeight(height: number): string {
   return `${tiers.reduce((best, tier) => (off(tier) < off(best) ? tier : best))}p`;
 }
 
+/**
+ * What a channel's new uploads are saved in until another quality is picked:
+ * the server's own default (`channel_autodownload.DEFAULT_PRESET`). Not the
+ * account's default quality, which is for downloads started by hand.
+ */
+export const NEW_UPLOADS_PRESET = "1080p";
+
 /** Choices for the default download quality (Settings → Library, setup). */
 export const DEFAULT_PRESET_OPTIONS = PRESET_ORDER.map((value) => ({
   value,

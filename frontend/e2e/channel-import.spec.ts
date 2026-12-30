@@ -139,7 +139,8 @@ async function recordSubscribe(
   return sent;
 }
 
-const BATCH_QUALITY = "Max resolution for all videos";
+const BATCH_QUALITY = "Max resolution for selected videos";
+const UPLOADS_QUALITY = "Quality of new uploads";
 const subscribeSwitch = (page: Page) =>
   page.getByRole("switch", { name: "Subscribe", exact: true });
 const newUploadsSwitch = (page: Page) =>
@@ -156,8 +157,15 @@ test("a channel can be subscribed to without its old videos", async ({
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
   await subscribeSwitch(page).click();
+  await expect(page.getByRole("button", { name: UPLOADS_QUALITY })).toHaveCount(
+    0
+  );
   await newUploadsSwitch(page).click();
-  await page.getByRole("button", { name: BATCH_QUALITY }).click();
+  // Nothing is ticked: the only quality is that of the new uploads.
+  await expect(
+    page.getByRole("button", { name: BATCH_QUALITY })
+  ).not.toBeInViewport();
+  await page.getByRole("button", { name: `${UPLOADS_QUALITY}: 1080p` }).click();
   await page.getByRole("option", { name: /720p/ }).click();
   await page.getByRole("button", { name: "Subscribe", exact: true }).click();
 

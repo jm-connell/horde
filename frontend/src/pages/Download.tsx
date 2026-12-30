@@ -13,6 +13,7 @@ import ChannelPicker from "../components/ChannelPicker";
 import Collapse from "../components/Collapse";
 import DownloadJobCard from "../components/DownloadJobCard";
 import LoadingIndicator from "../components/LoadingIndicator";
+import NewUploadsOption from "../components/NewUploadsOption";
 import SendLinksHelp from "../components/SendLinksHelp";
 import RewatchedSuggestions from "../components/takeout/RewatchedSuggestions";
 import ThemedSelect from "../components/ThemedSelect";
@@ -30,6 +31,7 @@ import {
   formatApproxSize,
   defaultPresetFor,
   mergePinnedPreset,
+  NEW_UPLOADS_PRESET,
   PRESET_ORDER,
   presetOptionLabel,
 } from "../presets";
@@ -171,6 +173,7 @@ export default function Download() {
   const [subscribeToo, setSubscribeToo] = useState(false);
   /** Of a pasted channel: have its new uploads downloaded (for everyone). */
   const [newUploads, setNewUploads] = useState(false);
+  const [uploadsPreset, setUploadsPreset] = useState(NEW_UPLOADS_PRESET);
   const keepUp = subscribeToo || newUploads;
   const { subscribeAndDownload, downloadNewUploads } = useSubscribe();
 
@@ -230,6 +233,7 @@ export default function Download() {
     setPickedMode("import");
     setSubscribeToo(false);
     setNewUploads(false);
+    setUploadsPreset(NEW_UPLOADS_PRESET);
     // A title read from the last link does not belong to this one.
     const lastRead = readTitleRef.current;
     readTitleRef.current = "";
@@ -381,6 +385,18 @@ export default function Download() {
   );
   // A channel's videos are in the library under the channel already.
   const playlistMode = isChannel ? "videos" : pickedMode;
+  // The quality under a list is for its ticked videos: none, no quality. While
+  // the list is read they are about to come ticked.
+  const nothingTicked =
+    isPlaylist &&
+    playlistMode !== "subscribe" &&
+    selectedUrls.size === 0 &&
+    (keepUp || !loadingPlaylist);
+  const qualityTitle = !isPlaylist
+    ? "Quality"
+    : playlistMode === "subscribe"
+      ? "Max resolution for all videos"
+      : "Max resolution for selected videos";
   const channelUrl = preview?.channel_url ?? urlList[0] ?? "";
   const channelName = preview?.channel ?? preview?.title ?? "this channel";
   const { follows, isFetched: followsRead } = useFollows(isChannel);
@@ -646,10 +662,10 @@ export default function Download() {
         if (subscribeToo) {
           await subscribeAndDownload(channelUrl, channelName, {
             indexAsk: true,
-            preset: newUploads ? preset : null,
+            preset: newUploads ? uploadsPreset : null,
           });
         } else {
-          await downloadNewUploads(channelUrl, channelName, preset);
+          await downloadNewUploads(channelUrl, channelName, uploadsPreset);
         }
         // Done, should the downloads fail and be tried again.
         setSubscribeToo(false);
@@ -892,13 +908,12 @@ export default function Download() {
                       </label>
                     )}
                   {autodownload && !autodownload.enabled && (
-                    <label className="flex items-center gap-2.5">
-                      <Toggle
-                        checked={newUploads}
-                        onChange={() => setNewUploads((v) => !v)}
-                      />
-                      Download new uploads
-                    </label>
+                    <NewUploadsOption
+                      on={newUploads}
+                      onToggle={() => setNewUploads((v) => !v)}
+                      preset={uploadsPreset}
+                      onPreset={setUploadsPreset}
+                    />
                   )}
                 </div>
               </>
@@ -988,27 +1003,30 @@ export default function Download() {
           </div>
         </Collapse>
 
-        <div>
-          <span className="mb-1 block text-sm font-medium text-gray-300">
-            {isPlaylist ? "Max resolution for all videos" : "Quality"}
-          </span>
-          <ThemedSelect
-            aria-label={
-              isPlaylist ? "Max resolution for all videos" : "Quality"
-            }
-            value={preset}
-            options={qualityOptions.map((p) => ({
-              value: p,
-              label: presetOptionLabel(
-                p,
-                metadataLoaded ? presetSizes : undefined
-              ),
-            }))}
-            onChange={setPickedPreset}
-            className="w-full"
-            buttonClassName="w-full px-3 py-2.5"
-          />
-        </div>
+        <Collapse
+          open={!nothingTicked}
+          className={nothingTicked ? "mb-0!" : undefined}
+        >
+          <div>
+            <span className="mb-1 block text-sm font-medium text-gray-300">
+              {qualityTitle}
+            </span>
+            <ThemedSelect
+              aria-label={qualityTitle}
+              value={preset}
+              options={qualityOptions.map((p) => ({
+                value: p,
+                label: presetOptionLabel(
+                  p,
+                  metadataLoaded ? presetSizes : undefined
+                ),
+              }))}
+              onChange={setPickedPreset}
+              className="w-full"
+              buttonClassName="w-full px-3 py-2.5"
+            />
+          </div>
+        </Collapse>
 
         <Collapse open={!isPlaylist}>
           <div>

@@ -4,11 +4,13 @@ import { api } from "../../api";
 import { ApiError } from "../../api/client";
 import { describeError } from "../../apiErrors";
 import Collapse from "../../components/Collapse";
+import NewUploadsOption from "../../components/NewUploadsOption";
 import { button } from "../../components/buttons";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { useAfterPause } from "../../hooks/useAfterPause";
 import { useSubscribe } from "../../queries/follows";
+import { NEW_UPLOADS_PRESET } from "../../presets";
 import { queryKeys } from "../../queries/keys";
 import { formatCompactCount } from "../../utils";
 import { normalizeChannelUrl } from "../../utils/followUrl";
@@ -117,6 +119,7 @@ export default function AddChannel({
   const [value, setValue] = useState("");
   const [picked, setPicked] = useState<Candidate | null>(null);
   const [autodownload, setAutodownload] = useState(false);
+  const [uploadsPreset, setUploadsPreset] = useState(NEW_UPLOADS_PRESET);
   const [indexAsk, setIndexAsk] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -200,7 +203,7 @@ export default function AddChannel({
     try {
       await subscribeAndDownload(found.channelUrl, found.name, {
         indexAsk,
-        preset: autodownload ? "1080p" : null,
+        preset: autodownload ? uploadsPreset : null,
       });
       setValue("");
       setPicked(null);
@@ -344,13 +347,12 @@ export default function AddChannel({
             {!already && (can("download") || mayIndex) && (
               <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-200">
                 {can("download") && (
-                  <label className="flex items-center gap-2.5">
-                    <Toggle
-                      checked={autodownload}
-                      onChange={() => setAutodownload((v) => !v)}
-                    />
-                    Download new uploads (1080p)
-                  </label>
+                  <NewUploadsOption
+                    on={autodownload}
+                    onToggle={() => setAutodownload((v) => !v)}
+                    preset={uploadsPreset}
+                    onPreset={setUploadsPreset}
+                  />
                 )}
                 {mayIndex && (
                   <label className="flex items-center gap-2.5">

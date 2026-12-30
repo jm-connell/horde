@@ -470,7 +470,9 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   sits inside the input's right edge while it looks, search results list
   under it as hover rows (32px avatar, name, muted subscriber count), and the
   found channel opens below a hairline (`Collapse`) as a card-like row with
-  `Toggle` switches for its options.
+  `Toggle` switches for its options. **Download new uploads** shows a compact
+  quality select beside it while it is on, here and on the Download page
+  (`NewUploadsOption`).
 - **New channel tag.** On a finished download card: an inline `rounded-lg`
   strip with a 10% accent fill and a 30% accent ring, "New channel" in
   accent, the channel name, a small accent **Subscribe** and a quiet **No
