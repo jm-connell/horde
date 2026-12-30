@@ -165,3 +165,53 @@ test("a member can be given a channel nobody downloaded from", async ({
     await ctx.close();
   }
 });
+
+test("a limited member is told plainly what is not theirs to watch", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const ctx = await contextAs(browser, baseURL, "member");
+  const member = await ctx.newPage();
+  // Subscribed to while there were no limits.
+  await follow(member, "nightfrights", "Night Frights");
+  const users: { id: number; username: string }[] = await (
+    await page.request.get("/api/users")
+  ).json();
+  const id = users.find((u) => u.username === "member")!.id;
+  const limited = await page.request.put(`/api/users/${id}/allowed-channels`, {
+    headers: CSRF_HEADERS,
+    data: { channels: [{ name: "Kiln" }] },
+  });
+  expect(limited.ok(), await limited.text()).toBe(true);
+
+  const feeds: string[] = [];
+  member.on("request", (r) => {
+    if (r.url().includes("/api/channels/feed")) feeds.push(r.url());
+  });
+  try {
+    await member.goto("/?channel=Night+Frights");
+    await expect(
+      member.getByText("not one you can watch", { exact: false })
+    ).toHaveCount(1);
+    await expect(
+      member.getByText(/Download a video|no public uploads/)
+    ).toHaveCount(0);
+    expect(feeds).toEqual([]);
+    // Nor is it among the channels on Home.
+    await expect(member.getByRole("button", { name: /Kiln/ })).toBeVisible();
+    await expect(
+      member.getByRole("button", { name: /Night Frights/ })
+    ).toHaveCount(0);
+
+    await member.goto("/subscriptions");
+    await expect(
+      member.getByText("No subscriptions to channels you can watch.")
+    ).toBeVisible();
+    await expect(
+      member.getByText("Search for a channel above", { exact: false })
+    ).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
+});

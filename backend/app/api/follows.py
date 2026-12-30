@@ -84,7 +84,13 @@ def list_follows(
     user: AuthUser = Depends(current_user),
 ):
     return FollowListResponse(
-        items=[_read(f) for f in follows.list_follows(session, user.id)],
+        items=[
+            _read(f)
+            for f in follows.list_follows(session, user.id)
+            # Parental controls: a channel outside the list is not named.
+            if user.allowed is None
+            or user.allowed.allows(f.channel_url, f.channel_name)
+        ],
         declined=follows.declined_urls(session, user.id),
     )
 

@@ -272,7 +272,8 @@ function SubscriptionSettings({
 }
 
 export default function Subscriptions() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const limited = user?.allowed_channels != null;
   const { items, isLoading, isError, error } = useSubscriptions();
   const askChannels = useAskChannels(true).data?.items;
   const findAsk = useMemo(
@@ -332,10 +333,17 @@ export default function Subscriptions() {
         <>
           {mine.length === 0 ? (
             <div className="py-10 text-center text-muted">
-              <p className="text-lg">No subscriptions yet.</p>
+              <p className="text-lg">
+                {limited
+                  ? "No subscriptions to channels you can watch."
+                  : "No subscriptions yet."}
+              </p>
               <p className="mt-1 text-sm">
-                Search for a channel above, or open one from the library and
-                press Subscribe.
+                {limited
+                  ? "The channels chosen for your account are on Home."
+                  : can("manage_subscriptions")
+                    ? "Search for a channel above, or open one from the library and press Subscribe."
+                    : "Your account can’t subscribe to channels. An administrator can allow it."}
               </p>
             </div>
           ) : (

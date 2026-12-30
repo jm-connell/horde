@@ -60,8 +60,7 @@ export function useLibraryLists(input: {
     if (restFailed) retryRest();
     if (continueFailed) retryContinue();
   }, [retryMatch, restFailed, retryRest, continueFailed, retryContinue]);
-  const channels =
-    useChannels(input.channelSort, input.channelOrder).data ?? NO_CHANNELS;
+  const channelList = useChannels(input.channelSort, input.channelOrder);
   const tags =
     useTagStats(input.activeChannel || undefined, !skipLibrary).data ?? NO_TAGS;
 
@@ -76,7 +75,8 @@ export function useLibraryLists(input: {
     searchSettled: matchList.settled && restList.settled,
     otherVideos,
     continueWatching,
-    channels,
+    channels: channelList.data ?? NO_CHANNELS,
+    channelsLoading: channelList.isPending,
     tags,
   };
 }

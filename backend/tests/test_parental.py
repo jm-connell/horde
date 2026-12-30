@@ -305,6 +305,19 @@ def test_a_chosen_subscription_covers_its_later_downloads(
     assert titles == ["Liftoff"]
 
 
+def test_subscriptions_outside_the_list_are_not_named(
+    client, member_client, member_user, session
+):
+    follows.follow(session, member_user.id, NIGHT_URL, "Night Frights")
+    follows.follow(session, member_user.id, KIDS_URL, "Kids Craft")
+    _restrict(client, member_user, [{"url": KIDS_URL, "name": "Kids Craft"}])
+    listed = member_client.get("/api/follows").json()["items"]
+    assert [f["channel_name"] for f in listed] == ["Kids Craft"]
+    # They are kept: lifting the limits shows them again.
+    _restrict(client, member_user, None)
+    assert len(member_client.get("/api/follows").json()["items"]) == 2
+
+
 def test_downloads_reach_only_allowed_videos(member_client, restricted):
     resp = member_client.post(
         "/api/downloads",

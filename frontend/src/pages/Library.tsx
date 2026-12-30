@@ -9,6 +9,7 @@ import { HttpsNotice } from "../components/HttpsHelp";
 import LibraryBulkBar from "../components/LibraryBulkBar";
 import LoadingIndicator from "../components/LoadingIndicator";
 import DiscoverHome from "../components/DiscoverHome";
+import { useAuth } from "../context/AuthContext";
 import { useAskPageChannel } from "../context/HelpChatContext";
 import { useHomeReset } from "../context/HomeResetContext";
 import { useSearch } from "../context/SearchContext";
@@ -20,6 +21,7 @@ import {
 } from "../hooks/useContinueWatchingDismiss";
 import { useSettings } from "../hooks/useSettings";
 import { useOfflineMode } from "../offline/hooks";
+import { allowsVideo } from "../offline/limits";
 import { useChannelLive, useFollows } from "../queries/follows";
 import { useContinueStreams, useContinueYoutube } from "../queries/history";
 import { usePrefetchDiscover } from "../queries/discover";
@@ -98,6 +100,7 @@ function OnlineLibrary() {
     otherVideos,
     continueWatching,
     channels,
+    channelsLoading,
     tags,
   } = useLibraryLists({
     mainFilters,
@@ -164,8 +167,19 @@ function OnlineLibrary() {
   });
   // Subscribed channels are listed too, before their first download.
   const { follows } = useFollows();
+  // Parental controls: the list has the channels a limited account may watch,
+  // and one opened from a video goes by its address, as on the server. Of any
+  // other nothing is asked for; the page only says so.
+  const limits = useAuth().user?.allowed_channels ?? null;
+  const forbidden =
+    activeChannel !== null &&
+    !channels.some((c) => c.channel === activeChannel) &&
+    !allowsVideo(limits, {
+      channel: activeChannel,
+      channel_url: channelNav.channelUrlOverrides[activeChannel] ?? null,
+    });
   const activeChannelUrl = useMemo(() => {
-    if (!activeChannel) return null;
+    if (!activeChannel || forbidden) return null;
     const followedByName = follows.filter(
       (f) =>
         f.channel_name &&
@@ -180,7 +194,13 @@ function OnlineLibrary() {
       (followedByName.length === 1 ? followedByName[0]?.channel_url : null) ??
       null
     );
-  }, [activeChannel, channels, channelNav.channelUrlOverrides, follows]);
+  }, [
+    activeChannel,
+    forbidden,
+    channels,
+    channelNav.channelUrlOverrides,
+    follows,
+  ]);
   const sidebarChannels = useMemo(
     () => withSubscribedChannels(channels, follows),
     [channels, follows]
@@ -315,7 +335,11 @@ function OnlineLibrary() {
       />
 
       <div ref={queueDock.mainContentRef} className="min-w-0 flex-1">
-        {onChannelPage && activeChannel ? (
+        {forbidden ? (
+          <h1 className="mb-4 truncate text-2xl font-bold text-gray-100">
+            {activeChannel}
+          </h1>
+        ) : onChannelPage && activeChannel ? (
           <>
             <ChannelHeader
               channel={activeChannel}
@@ -445,7 +469,18 @@ function OnlineLibrary() {
             "aria-labelledby": `home-tab-${homeTab}`,
           })}
         >
-          {onChannelPage ? (
+          {forbidden ? (
+            channelsLoading ? (
+              <LoadingIndicator />
+            ) : (
+              <div className="py-20 text-center text-muted">
+                <p className="text-lg">This channel is not one you can watch</p>
+                <p className="mt-1 text-sm">
+                  The channels chosen for your account are on Home.
+                </p>
+              </div>
+            )
+          ) : onChannelPage ? (
             <ChannelFeed
               channel={activeChannel!}
               channelUrl={activeChannelUrl}
