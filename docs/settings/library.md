@@ -85,7 +85,7 @@ Changing the mode only affects **new** downloads. Library actions appear under t
 
 The summary line shows library size, how many copies exist and their size, and "checking codecs of N" while the one-time background probe of existing videos finishes. Full tradeoffs: [Playback compatibility](../guides/downloads.md#compatibility-codecs).
 
-## Metadata and video lists
+## Search and Recommended
 
 These are **top-level** keys (not the `ui` blob). The whole section is server-wide and shown to administrators only; `GET /api/settings` gives members the defaults of `metadata_sync_interval_hours`, `channel_catalog_enabled` and `channel_catalog_max_videos` (the two YouTube search switches and `comments_enabled` keep their real values, because member screens use them).
 
@@ -128,7 +128,7 @@ How often Horde refreshes library video metadata and lists stale channel catalog
 
 ### Metadata resync action
 
-From Library → Metadata and video lists:
+From Library → Search and Recommended:
 
 1. Choose fields: **Everything**, **Views**, **Thumbnails**, **Captions**, **Titles & descriptions**.
 2. Click **Resync metadata** to pull fresh data from each video’s source URL.
