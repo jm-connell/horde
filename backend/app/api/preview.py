@@ -962,7 +962,9 @@ def preview_next_part(
     found = next_part.find_stream_next_part(session, youtube_id) if youtube_id else None
     if found is None:
         return NextPartRead()
-    return NextPartRead(entry=found.to_entry(), reason=found.reason)
+    return NextPartRead(
+        entry=found.to_entry(), reason=found.reason, numbered=found.numbered
+    )
 
 
 @router.get(

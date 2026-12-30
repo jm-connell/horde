@@ -9212,10 +9212,17 @@ export interface components {
          * @description The upload that clearly continues a video (same series), if there is one.
          *
          *     ``entry`` is None when the channel's next upload is not clearly the next
-         *     part, or the channel is unknown; ``reason`` says why it matched.
+         *     part, or the channel is unknown; ``reason`` says why it matched. ``numbered``:
+         *     the titles count ("Part 3", "Part 4"), so it may be called the next part;
+         *     one that only shares a series tag is a suggestion like any other.
          */
         NextPartRead: {
             entry?: components["schemas"]["ChannelFeedEntry"] | null;
+            /**
+             * Numbered
+             * @default false
+             */
+            numbered: boolean;
             /** Reason */
             reason?: string | null;
         };

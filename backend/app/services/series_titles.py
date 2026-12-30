@@ -120,6 +120,13 @@ def numbered_next(
     return None
 
 
+def numbered_part(
+    prev: str, nxt: str, *, channel_name: str | None = None
+) -> str | None:
+    """Why the titles count ``nxt`` as the part after ``prev``, or None."""
+    return _sequential(prev, nxt) or numbered_next(prev, nxt, channel_name=channel_name)
+
+
 def series_tags(title: str) -> set[str]:
     """Title segments that could name a series: 2+ words or 5+ letters, not the whole title."""
     whole = " ".join(_words(title))
@@ -149,9 +156,7 @@ def next_part_reason(
         return None
     if " ".join(_words(prev_title)) == " ".join(_words(next_title)):
         return None
-    reason = _sequential(prev_title, next_title) or numbered_next(
-        prev_title, next_title, channel_name=channel_name
-    )
+    reason = numbered_part(prev_title, next_title, channel_name=channel_name)
     if reason:
         return reason
     channel = set(_words(channel_name or ""))

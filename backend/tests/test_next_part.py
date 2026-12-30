@@ -93,7 +93,7 @@ def test_a_stream_off_the_index_has_no_next_part(client):
         "/api/preview/next-part",
         params={"url": "https://www.youtube.com/watch?v=zzzzzzzzzzz"},
     )
-    assert res.json() == {"entry": None, "reason": None}
+    assert res.json() == {"entry": None, "reason": None, "numbered": False}
     res = client.get("/api/preview/next-part", params={"url": "https://example.com/x"})
     assert res.json()["entry"] is None
 
@@ -160,6 +160,28 @@ def test_a_channel_format_tag_is_not_a_series(client, session, add_video):
     ids = _catalog(session, "Reactor", titles)
     watched = add_video(title=titles[1], channel="Reactor", yt_id=ids[1])
     assert client.get(f"/api/videos/{watched.id}/next-part").json()["entry"] is None
+
+
+def test_only_titles_that_count_are_called_the_next_part(client, session, add_video):
+    ids = _catalog(
+        session,
+        "Rick Astley",
+        [
+            "Rick Astley - Never Gonna Give You Up (Official Video)",
+            "Rick Astley - Whenever You Need Somebody (Official Video)",
+            "Behind the scenes, part 1",
+            "Behind the scenes, part 2",
+            "Tour diary",
+        ],
+    )
+    song = f"https://www.youtube.com/watch?v={ids[0]}"
+    body = client.get("/api/preview/next-part", params={"url": song}).json()
+    # Still what comes next on the channel, but no part of anything.
+    assert body["entry"]["id"] == ids[1]
+    assert body["numbered"] is False
+    part = add_video(title="Behind the scenes, part 1", yt_id=ids[2])
+    body = client.get(f"/api/videos/{part.id}/next-part").json()
+    assert (body["entry"]["id"], body["numbered"]) == (ids[3], True)
 
 
 def test_without_an_index_the_library_order_is_used(client, add_video):

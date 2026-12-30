@@ -493,7 +493,9 @@ def next_part(
     found = next_part_svc.find_next_part(session, video)
     if found is None:
         return NextPartRead()
-    return NextPartRead(entry=found.to_entry(), reason=found.reason)
+    return NextPartRead(
+        entry=found.to_entry(), reason=found.reason, numbered=found.numbered
+    )
 
 
 @router.patch(

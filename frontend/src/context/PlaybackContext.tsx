@@ -829,7 +829,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       otherwise: () => void
     ) =>
       found
-        .then(({ entry }) => {
+        .then(({ entry, numbered }) => {
           if (queueRef.current.length > 0) return;
           if (playingKeyRef.current !== endedKey) return;
           const next = entry ? streamEntry(entry) : null;
@@ -841,10 +841,11 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
             otherwise();
             return;
           }
-          startUpNextCountdown(
-            next,
-            entry.video_id == null ? "Next part · not downloaded" : "Next part"
-          );
+          const missing = entry.video_id == null;
+          // Without a number to count by it is a suggestion like any other.
+          const plain = missing ? "Not downloaded" : null;
+          const part = missing ? "Next part · not downloaded" : "Next part";
+          startUpNextCountdown(next, numbered ? part : plain);
         })
         .catch(otherwise);
 

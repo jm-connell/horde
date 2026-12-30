@@ -10541,7 +10541,7 @@
         "type": "object"
       },
       "NextPartRead": {
-        "description": "The upload that clearly continues a video (same series), if there is one.\n\n``entry`` is None when the channel's next upload is not clearly the next\npart, or the channel is unknown; ``reason`` says why it matched.",
+        "description": "The upload that clearly continues a video (same series), if there is one.\n\n``entry`` is None when the channel's next upload is not clearly the next\npart, or the channel is unknown; ``reason`` says why it matched. ``numbered``:\nthe titles count (\"Part 3\", \"Part 4\"), so it may be called the next part;\none that only shares a series tag is a suggestion like any other.",
         "properties": {
           "entry": {
             "anyOf": [
@@ -10552,6 +10552,11 @@
                 "type": "null"
               }
             ]
+          },
+          "numbered": {
+            "default": false,
+            "title": "Numbered",
+            "type": "boolean"
           },
           "reason": {
             "anyOf": [
