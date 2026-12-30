@@ -41,7 +41,7 @@ from ..models import (
     VideoCommentState,
     VideoEmbedding,
 )
-from . import app_settings, scanner
+from . import app_settings, parental, scanner
 from .downloads.queue import download_queue
 from .video_delete import collect_video_files, remove_files
 
@@ -90,7 +90,9 @@ def reset_app(*, erase_media: bool) -> dict[str, Any]:
         _wipe_chrome_assets()
         if erase_media:
             _wipe_library_caches()
-        app_settings.reset_to_defaults()
+        with Session(get_engine()) as session:
+            kept = parental.options_to_keep(session)
+        app_settings.reset_to_defaults(kept)
     finally:
         _resume_workers()
         scanner.resume_scanner()

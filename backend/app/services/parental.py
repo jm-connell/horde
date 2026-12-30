@@ -301,6 +301,15 @@ def options(user_id: int) -> Options:
     return _options_in(settings, user_id)
 
 
+def options_to_keep(session: Session) -> dict[str, Any]:
+    """Every account's choice, as settings: a factory reset keeps the accounts
+    and their limits, so it must not show what was hidden."""
+    ids = session.exec(select(col(User.id))).all()
+    return {
+        OPTIONS: {str(user_id): asdict(options(user_id)) for user_id in ids if user_id}
+    }
+
+
 def save_options(
     user_id: int, *, hide_comments: bool | None, hide_youtube_links: bool | None
 ) -> None:

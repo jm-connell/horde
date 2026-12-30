@@ -707,15 +707,16 @@ def sanitize_stored_ui() -> bool:
     return True
 
 
-def reset_to_defaults() -> dict[str, Any]:
-    """Replace the settings file with factory defaults (no ui/ai merge).
+def reset_to_defaults(keep: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Replace the settings file with factory defaults (no ui/ai merge), and
+    ``keep``: what belongs to the accounts, which a reset leaves alone.
 
     This is the one deliberate way out of a corrupt, unrecoverable file. No
     backup is kept and the ``.bak`` / ``.corrupt-*`` copies are deleted, since
     they would still contain secrets such as the AI API keys.
     """
     with _lock:
-        out = _factory_defaults(setup_completed=False)
+        out = {**_factory_defaults(setup_completed=False), **(keep or {})}
         _store.write(_path(), out, keep_backup=False)
         _store.purge_copies(_path())
         return out

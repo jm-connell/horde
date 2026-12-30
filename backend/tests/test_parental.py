@@ -196,6 +196,18 @@ def test_limits_do_not_come_on_without_what_was_to_be_hidden(
     assert row["allowed_channels"] is None
 
 
+def test_a_factory_reset_does_not_show_what_was_hidden(
+    client, member_client, member_user
+):
+    _hide(client, member_user, hide_comments=True, hide_youtube_links=False)
+    resp = client.post("/api/setup/reset", json={"confirm": "RESET"})
+    assert resp.status_code == 200, resp.text
+    # The account and its limits are still there.
+    me = member_client.get("/api/auth/state").json()["user"]
+    assert me["allowed_channels"]
+    assert _hidden(me) == (True, False)
+
+
 @pytest.mark.parametrize("damaged", ["yes", {"2": "yes"}, {"2": {"hide_comments": 0}}])
 def test_a_damaged_choice_hides(client, member_client, member_user, damaged):
     assert member_user.id == 2
