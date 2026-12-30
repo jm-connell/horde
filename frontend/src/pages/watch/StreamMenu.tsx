@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { absoluteUrl } from "../../api";
 import { button } from "../../components/buttons";
 import { ExternalIcon, MoreIcon } from "../../components/icons";
 import { MenuScroll } from "../../components/MenuFlyout";
 import { usePlaybackActions } from "../../context/PlaybackContext";
 import { useToast } from "../../context/ToastContext";
+import { useCopyLink } from "../../hooks/useCopyLink";
 import { FlipMenuPanel, useFlipMenu } from "../../hooks/useFlipMenu";
 import { extractYouTubeId } from "../../hooks/useSponsorBlock";
 import type { StreamPreviewMeta } from "../../types";
@@ -25,7 +27,8 @@ export default function StreamMenu({
 }) {
   const [open, setOpen] = useState(false);
   const { addToQueue } = usePlaybackActions();
-  const { showToast, showError } = useToast();
+  const { showToast } = useToast();
+  const copyLink = useCopyLink();
   const { flip, anchorRef } = useFlipMenu(open, () => setOpen(false), 220);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const link = safeHref(meta.source_url ?? url);
@@ -56,15 +59,9 @@ export default function StreamMenu({
     });
     showToast("Added to the queue");
   };
-  const copy = async () => {
+  const copy = (address: string) => {
     setOpen(false);
-    try {
-      await navigator.clipboard.writeText(link ?? url);
-      showToast("Link copied");
-    } catch {
-      // Over plain http there is no clipboard to write to.
-      showError("This browser doesn’t let Horde copy the link");
-    }
+    void copyLink(address);
   };
 
   return (
@@ -106,11 +103,23 @@ export default function StreamMenu({
           <button
             type="button"
             role="menuitem"
-            onClick={() => void copy()}
+            onClick={() =>
+              copy(absoluteUrl(`/watch?${new URLSearchParams({ url })}`))
+            }
             className={itemClass}
           >
             Copy link
           </button>
+          {link && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => copy(link)}
+              className={itemClass}
+            >
+              {onYouTube ? "Copy YouTube link" : "Copy source link"}
+            </button>
+          )}
           {link && (
             <a
               role="menuitem"

@@ -318,6 +318,16 @@ test("the links Horde hands out carry the base path", async ({
     await page.getByRole("link", { name: "Send to Horde" }).getAttribute("href")
   ).toContain(`${home}/download?url=`);
 
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(`${home}/`);
+  await videoCard(page, "Cedar Notes").first().click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  await expect(page.getByText("Link copied")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    front.origin + at(page)
+  );
+
   const manifest = await page.request.get(`${home}/manifest.json`);
   expect(await manifest.json()).toMatchObject({
     id: "/horde/",

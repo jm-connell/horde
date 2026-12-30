@@ -313,6 +313,32 @@ test("a streamed video links to its original page", async ({ page }) => {
   await expect(original).toHaveAttribute("target", "_blank");
 });
 
+test("a streamed video's menu copies its Horde address, or the one it came from", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mockStream(page);
+  await page.goto(WATCH);
+  const copied = async (item: string) => {
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: item, exact: true }).click();
+    await expect(page.getByText("Link copied").last()).toBeVisible();
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  const link = new URL(await copied("Copy link"));
+  expect(link.origin + link.pathname).toBe(`${baseURL}/watch`);
+  expect(link.searchParams.get("url")).toBe(STREAM_URL);
+  // Named after YouTube when it is a YouTube video.
+  await expect.poll(() => copied("Copy source link")).toBe(STREAM_URL);
+
+  await page.goto(link.href);
+  await expect(
+    page.getByRole("heading", { name: META.title, level: 1 })
+  ).toBeVisible();
+});
+
 test("stream details leave length and resolution to the player", async ({
   page,
 }) => {

@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { api, downloadFileUrl, triggerBrowserDownload } from "../api";
+import {
+  absoluteUrl,
+  api,
+  downloadFileUrl,
+  triggerBrowserDownload,
+} from "../api";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../hooks/useSettings";
 import { useToast } from "../context/ToastContext";
+import { useCopyLink } from "../hooks/useCopyLink";
 import { FlipMenuPanel, useFlipMenu } from "../hooks/useFlipMenu";
 import { extractYouTubeId } from "../hooks/useSponsorBlock";
 import { MenuScroll } from "./MenuFlyout";
@@ -51,6 +57,7 @@ export default function VideoActionsMenu({
   const [open, setOpen] = useState(false);
   const [settings, update] = useSettings();
   const { showToast, showError } = useToast();
+  const copyLink = useCopyLink();
   const { flip, anchorRef } = useFlipMenu(open, () => setOpen(false), 360);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const canNormalize =
@@ -188,6 +195,16 @@ export default function VideoActionsMenu({
               Save as a video file
             </button>
           )}
+          <button
+            onClick={() => {
+              setOpen(false);
+              void copyLink(absoluteUrl(`/watch/${video.id}`));
+            }}
+            role="menuitem"
+            className={itemClass}
+          >
+            Copy link
+          </button>
           {safeHref(video.source_url) && (
             <a
               href={safeHref(video.source_url)}

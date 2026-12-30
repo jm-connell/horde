@@ -1,9 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
+import { ACCOUNTS } from "./accounts";
 import {
+  anonymousContext,
   expect,
   hasDesktopPlayerChrome,
   morphDone,
   openNav,
+  signInWithForm,
   test,
   videoCard,
 } from "./fixtures";
@@ -288,6 +291,47 @@ test("more actions opens edit details", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: /Back to library/ })
   ).toBeVisible();
+});
+
+test("copy link gives an address that opens the video after signing in", async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await videoCard(page, "Kiln fire").click();
+  await page.getByTitle("More actions").click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  await expect(page.getByText("Link copied")).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toBe(baseURL + new URL(page.url()).pathname);
+
+  const friend = await anonymousContext(browser, baseURL);
+  const theirs = await friend.newPage();
+  await theirs.goto(link);
+  const { username, password } = ACCOUNTS.member;
+  await signInWithForm(theirs, username, password);
+  await expect(
+    theirs.getByRole("heading", { name: "Kiln fire", level: 1 })
+  ).toBeVisible();
+  expect(theirs.url()).toBe(link);
+  await friend.close();
+});
+
+test("without a clipboard, copy link shows the address to copy by hand", async ({
+  page,
+}) => {
+  // As over plain http, where a browser has none.
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", { value: undefined })
+  );
+  await page.goto("/");
+  await videoCard(page, "Kiln fire").click();
+  await page.getByTitle("More actions").click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  await expect(page.getByRole("alert")).toContainText(page.url());
 });
 
 test("more actions stays inside the window", async ({ page }) => {

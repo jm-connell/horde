@@ -113,7 +113,9 @@ Replacing the file with [another quality](downloads.md#change-resolution-library
 
 A streamed video and a library video have the same buttons: back, **+ Playlist**, [**Download**](downloads.md#watch-page) and **•••**. They are under the title: in the row of the channel and date where there is room, else in a row below it. The play queue (**Up next**) is beside the description and comments, or above them on a phone or in a narrow window.
 
-On library videos, **•••** includes edit, notes, **Save a clip…** (YouTube videos; see [Clips](#clips-of-a-stream)), normalize volume, **Save as a video file**, open source (labeled **Open on YouTube** / site when known), and delete. On streamed videos it has **Add to queue**, **Copy link**, **Open on YouTube** and, for a live or past stream, **Save a clip…**.
+On library videos, **•••** includes edit, notes, **Save a clip…** (YouTube videos; see [Clips](#clips-of-a-stream)), normalize volume, **Save as a video file**, **Copy link**, open source (labeled **Open on YouTube** / site when known), and delete. On streamed videos it has **Add to queue**, **Copy link**, **Copy YouTube link**, **Open on YouTube** and, for a live or past stream, **Save a clip…**.
+
+**Copy link** copies the address of the video in your Horde, for somebody who has an account on it: they sign in and land on that video. Over plain HTTP, where a browser has no clipboard, it shows the address to copy by hand.
 
 ## Stream → library handoff
 
