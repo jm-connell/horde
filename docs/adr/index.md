@@ -72,6 +72,7 @@ For the system as a whole see the [architecture map](../design/architecture.md).
 | [0064](0064-live-checks-only-while-somebody-looks.md) | YouTube is asked who is live only while somebody looks or wants to be told, and mostly about channels that stream | Accepted |
 | [0065](0065-back-closes-what-is-open.md) | Back closes the topmost open dialog, sheet or panel, through history entries of their own that the router does not see | Accepted |
 | [0066](0066-base-path.md) | `HORDE_BASE_PATH` serves Horde under a path of a shared address; the server takes it off requests, the frontend puts it on what the browser asks for | Accepted |
+| [0067](0067-remember-youtubes-addresses.md) | YouTube's addresses are looked up once in five minutes, and a mere subscription reads only a channel's newest videos | Accepted |
 
 ## Writing a new record
 

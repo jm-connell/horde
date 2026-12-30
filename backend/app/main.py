@@ -94,7 +94,7 @@ from .response_schemas import (
 from .schemas import ReadyResponse
 from .security import host_policy_warning, install_security
 from .services import app_settings as app_settings_svc
-from .services import desktop_status, ffmpeg_progress
+from .services import desktop_status, dns_cache, ffmpeg_progress
 from .services.ai.worker import recover_ai_jobs
 from .services.auth.accounts import AuthUser
 from .services.backup import media_restore
@@ -325,6 +325,7 @@ async def lifespan(app: FastAPI):
     ctx = injected or build_context(e2e=E2E)
     previous = activate(ctx)
     restore_signals = None
+    stop_dns_cache = None
     try:
         install_context(app, ctx)
         install_caches(app, ctx)
@@ -390,6 +391,7 @@ async def lifespan(app: FastAPI):
             # Never used offline, but a test serving a local stream needs it.
             await preview.init_preview_client()
         else:
+            stop_dns_cache = dns_cache.install()
             await _boot_production(app, ctx)
         yield
     finally:
@@ -404,6 +406,8 @@ async def lifespan(app: FastAPI):
             await asyncio.to_thread(ctx.live_chat.stop_all)
             await preview.close_preview_client()
         finally:
+            if stop_dns_cache is not None:
+                stop_dns_cache()
             if restore_signals is not None:
                 restore_signals()
             if ctx.server_log is not None:
