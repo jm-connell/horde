@@ -1,6 +1,7 @@
 import { ACCOUNTS } from "./accounts";
 import {
   anonymousContext,
+  CSRF_HEADERS,
   expect,
   hasChannelRail,
   hasDesktopPlayerChrome,
@@ -233,4 +234,34 @@ test("Delete user reads as a destructive action", async ({ page }) => {
     return [getComputedStyle(el).color, want];
   });
   expect(color).toBe(danger);
+});
+
+test("deleting your own account says so, and then signs you out", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const created = await page.request.post("/api/users", {
+    headers: CSRF_HEADERS,
+    data: { username: "second", password: "second-password", is_admin: true },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const ctx = await anonymousContext(browser, baseURL);
+  const own = await ctx.newPage();
+  await own.goto("/account");
+  await signInWithForm(own, "second", "second-password");
+  await own.getByRole("button", { name: "Edit second" }).click();
+  await own.getByRole("button", { name: "Delete user" }).click();
+
+  const dialog = own.getByRole("dialog", { name: "Delete your own account?" });
+  await expect(dialog).toContainText("You are signed out at once");
+  await dialog.getByRole("button", { name: "Delete my account" }).click();
+
+  await expect(
+    own.getByRole("heading", { name: "Sign in to Horde" })
+  ).toBeVisible();
+  await expect(own.getByText("Deleted second")).toBeVisible();
+  // Counted now: the message would go away by itself while an expect waits.
+  expect(await own.getByText("Could not load users").count()).toBe(0);
+  await ctx.close();
 });

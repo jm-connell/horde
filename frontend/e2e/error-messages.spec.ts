@@ -9,8 +9,10 @@ test("refusing to delete the last administrator shows the server's reason in a t
   await page.goto("/account");
   await page.getByRole("button", { name: "Edit admin", exact: true }).click();
   await page.getByRole("button", { name: "Delete user" }).click();
-  const dialog = page.getByRole("dialog", { name: "Delete admin?" });
-  await dialog.getByRole("button", { name: "Delete user" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Delete your own account?",
+  });
+  await dialog.getByRole("button", { name: "Delete my account" }).click();
 
   await expect(
     page.getByRole("alert").filter({

@@ -26,7 +26,7 @@ function describe(err: unknown): string {
 
 /** Administrators: everyone's accounts, and adding new ones. */
 export default function UsersSection() {
-  const { user: me } = useAuth();
+  const { user: me, refresh } = useAuth();
   const { showToast, showError } = useToast();
   const confirm = useConfirm();
   const [users, setUsers] = useState<UserAccount[] | null>(null);
@@ -58,10 +58,13 @@ export default function UsersSection() {
   }, [myAvatar, reload]);
 
   const remove = async (u: UserAccount) => {
+    const own = u.id === me?.id;
     const ok = await confirm({
-      title: `Delete ${u.username}?`,
-      body: "Their account, watch history, AI chats, private playlists and saved preferences are removed. Videos and App-wide playlists stay.",
-      confirmLabel: "Delete user",
+      title: own ? "Delete your own account?" : `Delete ${u.username}?`,
+      body: own
+        ? "You are signed out at once and can’t sign in with it again. Your watch history, AI chats, private playlists and saved preferences are removed. Videos and App-wide playlists stay."
+        : "Their account, watch history, AI chats, private playlists and saved preferences are removed. Videos and App-wide playlists stay.",
+      confirmLabel: own ? "Delete my account" : "Delete user",
       danger: true,
     });
     if (!ok) return;
@@ -69,7 +72,7 @@ export default function UsersSection() {
       await api.deleteUser(u.id);
       showToast(`Deleted ${u.username}`);
       setEditing(null);
-      await reload();
+      await (own ? refresh() : reload());
     } catch (err) {
       showError(describe(err));
     }
