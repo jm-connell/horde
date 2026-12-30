@@ -67,11 +67,12 @@ function ClipRangeMarks({
   const start = pct(range.start);
   const end = pct(range.end);
   // Where each end was last moved to. A held arrow key repeats faster than a
-  // move comes back round through the clip panel as a new `range`.
+  // move comes back round through the clip panel as a new `range`; until then
+  // the playing video has this rendered with the old one, again and again.
   const latest = useRef(range);
   useEffect(() => {
-    latest.current = range;
-  }, [range]);
+    latest.current = { start: range.start, end: range.end };
+  }, [range.start, range.end]);
 
   const handle = (which: ClipEnd, sec: number | null, at: number | null) => {
     if (sec == null || at == null) return null;
