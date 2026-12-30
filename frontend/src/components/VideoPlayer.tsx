@@ -657,7 +657,11 @@ export default function VideoPlayer({
               }
             : undefined
         }
-        onMouseLeave={onPlayerMouseLeave}
+        // Also for the mouse alone: after a tap the browser moves its mouse back
+        // to where a real one rests, which is no reason to hide the controls.
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") onPlayerMouseLeave();
+        }}
         // Tab reaches the controls while they are hidden: show where it is.
         onFocus={(e) => {
           if (e.target.matches(":focus-visible")) onPlayerMouseMove();

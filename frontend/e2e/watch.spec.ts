@@ -670,3 +670,59 @@ test("on a phone a tap shows or hides the controls and the centre button plays",
   await page.touchscreen.tap(box.x + box.width / 2, barBox.y + 8);
   await expect(bar).toHaveAttribute("data-visible", "false");
 });
+
+test("on a phone a tap keeps the controls up for a while, and a touch on them longer", async ({
+  page,
+}) => {
+  test.skip(hasDesktopPlayerChrome(page), "phone player only");
+  await page.goto("/");
+  // Clicked, not tapped: the mouse stays where the card was, below the player.
+  // After a tap the browser moves back to it, which looked like the mouse
+  // leaving the player.
+  await videoCard(page, "Aurora Drift").first().click();
+  await expect(page).toHaveURL(/\/watch\//);
+  await morphDone(page);
+  const video = page.locator("video").first();
+  await video.evaluate((v: HTMLVideoElement) => {
+    v.loop = true;
+    v.muted = true;
+    return v.play();
+  });
+  const bar = page.locator(".player-controlbar");
+  const box = (await video.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + box.height + 150);
+  // How long the controls stayed after the last touch, by the page's own
+  // clock: a busy machine can only make it longer.
+  await bar.evaluate((el) => {
+    const w = window as unknown as { touched: number; stayed: number[] };
+    w.stayed = [];
+    document.addEventListener(
+      "touchstart",
+      () => (w.touched = performance.now()),
+      true
+    );
+    new MutationObserver(() => {
+      if (el.dataset.visible === "false")
+        w.stayed.push(performance.now() - w.touched);
+    }).observe(el, { attributeFilter: ["data-visible"] });
+  });
+  const stayed = () =>
+    page.evaluate(() => (window as unknown as { stayed: number[] }).stayed);
+  await expect(bar).toHaveAttribute("data-visible", "false");
+  await page.evaluate(() => {
+    (window as unknown as { stayed: number[] }).stayed = [];
+  });
+
+  // The picture alone.
+  await page.touchscreen.tap(box.x + box.width / 4, box.y + box.height / 4);
+  await expect.poll(async () => (await stayed()).length).toBe(1);
+  expect((await stayed())[0]).toBeGreaterThan(2000);
+
+  // The picture, then the controls: the time starts again at the last touch.
+  await page.touchscreen.tap(box.x + box.width / 4, box.y + box.height / 4);
+  await expect(bar).toHaveAttribute("data-visible", "true");
+  await page.waitForTimeout(1000);
+  await bar.getByText(/^\d+:\d+ \/ \d+:\d+$/).tap();
+  await expect.poll(async () => (await stayed()).length).toBe(2);
+  expect((await stayed())[1]).toBeGreaterThan(2000);
+});
