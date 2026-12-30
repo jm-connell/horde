@@ -86,7 +86,7 @@ Playback-only — files on disk are unchanged. Skips can be undone from the skip
 | `filler` | Filler / tangents | off | Extra |
 | `music_offtopic` | Non-music | off | Extra |
 
-Common categories are always listed. Extra categories sit behind **More categories** (with explanation tooltips). Settings search for an extra name expands that list.
+Common categories are always listed. Extra categories sit behind **More categories**. Settings search for an extra name expands that list.
 
 Missing keys in an old `ui` blob keep these defaults (existing installs keep the original five categories on).
 
