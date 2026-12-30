@@ -461,7 +461,7 @@ test("the administrator chooses what downloads from new channels do", async ({
   ).toHaveAttribute("aria-pressed", "true");
   // There are members here, so whether they count is offered too.
   const members = page.getByRole("switch", {
-    name: /Include new channels from members/,
+    name: /Include other users’ downloads/,
   });
   await expect(members).toBeChecked();
 

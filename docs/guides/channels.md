@@ -48,7 +48,7 @@ What a finished download does when you do not subscribe to its channel is the ad
 - **Always**: you are subscribed to it, and Ask indexing is turned on for it as if you had subscribed by hand (when your account may turn Ask on; Ask indexes the channel's newest videos up to [its limit](ask.md#how-much-of-a-channel-is-indexed)).
 - **Never**: nothing happens.
 
-A channel you unsubscribed from is never subscribed again by a download. Videos do not need a subscription to their channel: nothing in the library depends on it. When the server has member accounts, **Include new channels from members** says whether their downloads count too; while it is on, a member's subscriptions may also turn Ask on for channels, even without **Manage channel indexing**.
+A channel you unsubscribed from is never subscribed again by a download. Videos do not need a subscription to their channel: nothing in the library depends on it. When the server has member accounts, **Include other users’ downloads** says whether their downloads count too; while it is on, a member's subscriptions may also turn Ask on for channels, even without **Manage channel indexing**.
 
 ## Channel pages
 

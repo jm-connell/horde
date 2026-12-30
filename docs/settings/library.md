@@ -154,9 +154,9 @@ A link to your [Subscriptions](../guides/channels.md#subscriptions). Administrat
 | Setting | Key | Default | Storage |
 |---------|-----|---------|---------|
 | Subscribe to new channels from downloads (**Ask on the download** / **Always** / **Never**) | `new_channel_subscribe` (`ask` / `always` / `never`) | `ask` | `app_settings.json` |
-| Include new channels from members | `new_channel_subscribe_members` | `true` | `app_settings.json` |
+| Include other users’ downloads | `new_channel_subscribe_members` | `true` | `app_settings.json` |
 
-The first says what a finished download does when its requester does not subscribe to the channel: subscribe them, offer it (a **New channel** tag on the channel's newest download card, and a line in the **Download** menu of its videos), or nothing. Only YouTube channels can be subscribed to, and a channel somebody said no to is not offered again. The second appears once the server has member accounts and the first is not **Never**: with it on, members' downloads count too, and their subscriptions may turn Ask on for channels up to 500 uploads without **Manage channel indexing**. Members read both (their download cards depend on them) but cannot change them. Details: [New channels from downloads](../guides/channels.md#new-channels-from-downloads).
+The first says what a finished download does when its requester does not subscribe to the channel: subscribe them, offer it (a **New channel** tag on the channel's newest download card, and a line in the **Download** menu of its videos), or nothing. Only YouTube channels can be subscribed to, and a channel somebody said no to is not offered again. The second appears once the server has member accounts and the first is not **Never**: with it on, members' downloads count too, and their subscriptions may turn Ask on for a channel without **Manage channel indexing**. Members read both (their download cards depend on them) but cannot change them. Details: [New channels from downloads](../guides/channels.md#new-channels-from-downloads).
 
 ## Ask
 

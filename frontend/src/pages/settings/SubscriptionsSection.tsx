@@ -69,9 +69,11 @@ export default function SubscriptionsSection() {
       {isAdmin && settings && mode !== "never" && hasMembers && (
         <SettingRow
           anchor="new-channel-members"
-          title="Include new channels from members"
-          description="Can turn Ask on for channels up to 500 videos."
-          hidden={!!q && !match("members", "new channels", "subscribe")}
+          title="Include other users’ downloads"
+          description="Their subscriptions can also turn on Ask."
+          hidden={
+            !!q && !match("other users", "members", "new channels", "subscribe")
+          }
           control={
             <Toggle
               checked={settings.new_channel_subscribe_members}

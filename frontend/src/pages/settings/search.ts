@@ -128,7 +128,8 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "library",
     access: "admin",
-    keywords: "new channels from downloads subscribe members",
+    keywords:
+      "subscribe to new channels from downloads include other users members",
   },
   {
     tab: "library",
