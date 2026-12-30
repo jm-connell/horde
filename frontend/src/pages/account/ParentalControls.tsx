@@ -2,12 +2,22 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useToast } from "../../context/ToastContext";
+import { addressesOf } from "../../offline/limits";
 import { queryKeys } from "../../queries/keys";
 import type { AllowedChannel, UserAccount } from "../../types";
 import { PANEL_BTN } from "../settings/constants";
 import { Toggle } from "../settings/ui";
 
-const key = (c: AllowedChannel) => (c.url || c.name || "").trim().toLowerCase();
+/** What makes two rows one channel: an address, however it is written, or the
+ *  name of one that has none. */
+function keysOf(c: AllowedChannel): string[] {
+  const addresses = addressesOf(c);
+  return addresses.length > 0
+    ? addresses
+    : [(c.name ?? "").trim().toLowerCase()];
+}
+const isIn = (keys: ReadonlySet<string>, c: AllowedChannel) =>
+  keysOf(c).some((key) => keys.has(key));
 
 /**
  * Parental controls for one member: when on, they see and play only the
@@ -44,14 +54,15 @@ export default function ParentalControls({
     const list: AllowedChannel[] = (channels ?? [])
       .map((c) => ({ url: c.channel_url ?? null, name: c.channel }))
       .sort((a, b) => a.name.localeCompare(b.name));
-    const known = new Set(list.map(key));
-    for (const c of picked) if (!known.has(key(c))) list.push(c);
-    return list;
+    const known = new Set(list.flatMap(keysOf));
+    return [...list, ...picked.filter((c) => !isIn(known, c))];
   }, [channels, picked]);
-  const chosen = new Set(picked.map(key));
-  const savedKeys = (user.allowed_channels ?? []).map(key);
+  const chosen = new Set(picked.flatMap(keysOf));
+  const saved = user.allowed_channels ?? [];
+  const savedKeys = new Set(saved.flatMap(keysOf));
   const changed =
-    savedKeys.length !== chosen.size || savedKeys.some((k) => !chosen.has(k));
+    saved.some((c) => !isIn(chosen, c)) ||
+    picked.some((c) => !isIn(savedKeys, c));
   const q = filter.trim().toLowerCase();
   const shown = q
     ? options.filter((c) => (c.name ?? c.url ?? "").toLowerCase().includes(q))
@@ -119,10 +130,9 @@ export default function ParentalControls({
             className="horde-scrollbar max-h-60 max-w-sm space-y-0.5 overflow-y-auto rounded-lg border border-ink-700 p-1"
           >
             {shown.map((c) => {
-              const id = key(c);
-              const checked = chosen.has(id);
+              const checked = isIn(chosen, c);
               return (
-                <li key={id}>
+                <li key={c.url ?? c.name}>
                   <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm text-gray-200 hover:bg-ink-800">
                     <input
                       type="checkbox"
@@ -130,7 +140,7 @@ export default function ParentalControls({
                       onChange={() =>
                         setPicked((prev) =>
                           checked
-                            ? prev.filter((p) => key(p) !== id)
+                            ? prev.filter((p) => !isIn(new Set(keysOf(c)), p))
                             : [...prev, c]
                         )
                       }

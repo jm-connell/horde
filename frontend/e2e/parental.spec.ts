@@ -21,6 +21,22 @@ async function follow(who: Page, handle: string, name: string) {
   expect(res.ok(), await res.text()).toBe(true);
 }
 
+/** Limit the member, as the signed-in administrator, to these channels. */
+async function limitMember(
+  admin: Page,
+  channels: { url?: string; name: string }[]
+) {
+  const users: { id: number; username: string }[] = await (
+    await admin.request.get("/api/users")
+  ).json();
+  const id = users.find((u) => u.username === "member")!.id;
+  const res = await admin.request.put(`/api/users/${id}/allowed-channels`, {
+    headers: CSRF_HEADERS,
+    data: { channels },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
 test("an admin limits a member to chosen channels", async ({
   page,
   browser,
@@ -215,4 +231,37 @@ test("a limited member is told plainly what is not theirs to watch", async ({
   } finally {
     await ctx.close();
   }
+});
+
+test("a channel is ticked however its address is written", async ({ page }) => {
+  // Chosen from a subscription; the library writes it as YouTube does.
+  await limitMember(page, [
+    { url: "https://youtube.com/@kidscraft", name: "Kids Craft" },
+  ]);
+  await page.route(/\/api\/channels\?.*subscribed/, (route) =>
+    route.fulfill({
+      json: [
+        {
+          channel: "Kids Craft",
+          channel_url: "https://www.youtube.com/@KidsCraft",
+          count: 1,
+        },
+        { channel: "Kiln", channel_url: null, count: 1 },
+      ],
+    })
+  );
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Edit member" }).click();
+  const controls = page.getByRole("region", {
+    name: "Parental controls for member",
+  });
+  await expect(controls.getByLabel("Kiln")).toBeVisible();
+  await expect(controls.getByLabel("Kids Craft")).toHaveCount(1);
+  await expect(controls.getByLabel("Kids Craft")).toBeChecked();
+  const save = controls.getByRole("button", { name: "Save allowed channels" });
+  await expect(save).toBeDisabled();
+  await controls.getByLabel("Kids Craft").uncheck();
+  await expect(controls.getByText("0 chosen, not saved yet")).toBeVisible();
+  await controls.getByLabel("Kids Craft").check();
+  await expect(save).toBeDisabled();
 });
