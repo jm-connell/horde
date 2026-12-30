@@ -27,6 +27,8 @@ export const queryKeys = {
     firstPage: ["discover", "first-page"] as const,
     /** Channel suggestions for today's order. */
     channels: ["discover", "channels"] as const,
+    /** The feed as it was left, for Back (useKeptForBack). */
+    left: ["discover", "left"] as const,
   },
   ai: {
     status: ["ai", "status"] as const,

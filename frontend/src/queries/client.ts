@@ -12,8 +12,8 @@ import { queryKeys } from "./keys";
  *   did; pollers simply try again on their next tick.
  * - `refetchOnWindowFocus` is off by default; status data opts in per query.
  * - Background tabs do not poll (`refetchIntervalInBackground: false`).
- * - Recommended's first page and the channel pages' lists are kept for the
- *   whole session (see below).
+ * - Recommended's list and the channel pages' lists are kept for the whole
+ *   session (see below).
  */
 export function createQueryClient(): QueryClient {
   const client = new QueryClient({
@@ -37,8 +37,9 @@ export function createQueryClient(): QueryClient {
   // server may take seconds to rank again after something was watched).
   client.setQueryDefaults(queryKeys.discover.firstPage, { gcTime: Infinity });
   client.setQueryDefaults(queryKeys.discover.channels, { gcTime: Infinity });
-  // So do the videos a channel page had loaded: Back from a video, however
-  // long, returns to the same place in the list.
+  // So do the videos a channel page and Recommended had loaded: Back from a
+  // video, however long, returns to the same place in the list.
   client.setQueryDefaults(queryKeys.channels.feeds, { gcTime: Infinity });
+  client.setQueryDefaults(queryKeys.discover.left, { gcTime: Infinity });
   return client;
 }

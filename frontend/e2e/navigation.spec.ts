@@ -318,6 +318,96 @@ test("Back finds the place after a stream said where its channel lives", async (
   await expect(card).toBeInViewport();
 });
 
+/** Recommended with 120 picks, handed over 24 at a time and in another order
+ *  at every new first page, as after watching something. */
+async function stubLongRecommended(page: import("@playwright/test").Page) {
+  const picks = Array.from({ length: 120 }, (_, i) => {
+    const id = `pick${String(i).padStart(7, "0")}`;
+    return {
+      key: id,
+      source: "new",
+      reason: { kind: "new_channel", text: "New channel for you" },
+      stream: {
+        id,
+        url: `https://www.youtube.com/watch?v=${id}`,
+        title: `Pick ${i + 1}.`,
+        channel: "Kiln",
+        duration: 600,
+        in_library: false,
+        youtube_watched: false,
+      },
+    };
+  });
+  let ranked = 0;
+  await page.route(/\/api\/discover\/feed\?/, async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const offset = Number(params.get("cursor") ?? 0);
+    if (offset === 0) ranked += 1;
+    const order = [...picks.slice(ranked * 7), ...picks.slice(0, ranked * 7)];
+    const next = offset + 24;
+    await route.fulfill({
+      json: {
+        items: order.slice(offset, next),
+        next_cursor: next < order.length ? String(next) : null,
+        status: { enabled: true, gathering: false, backing_off: false },
+        more: "none",
+        categories: [],
+        mix: [],
+        blocked: [],
+      },
+    });
+  });
+  await page.route(/\/api\/preview\//, (route) =>
+    route.fulfill({ status: 404, json: { detail: "offline", code: "x" } })
+  );
+}
+
+test("Back returns to the place in Recommended, the cards as they were", async ({
+  page,
+}) => {
+  await stubLongRecommended(page);
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Recommended", exact: true }).click();
+  const cards = page.locator("[data-rec-key]");
+  await expect(cards.first()).toBeVisible();
+  await expect(async () => {
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    );
+    expect(await cards.count()).toBeGreaterThan(72);
+  }).toPass();
+  const keys = () =>
+    cards.evaluateAll((els) => els.map((el) => el.dataset.recKey));
+  const card = cards.nth(60);
+  await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const key = await card.getAttribute("data-rec-key");
+  const top = () =>
+    page
+      .locator(`[data-rec-key="${key}"]`)
+      .evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const left = await top();
+  // More may load while the card is brought into view.
+  const before = await keys();
+  await card.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/watch\?/);
+  await expect(cards).toHaveCount(0);
+
+  await page.goBack();
+  await expect(cards.first()).toBeAttached();
+  for (const wait of [0, 500]) {
+    // Nor does a new first page come in later.
+    await page.waitForTimeout(wait);
+    expect((await keys()).slice(0, 61)).toEqual(before.slice(0, 61));
+    expect(Math.abs((await top()) - left)).toBeLessThan(80);
+  }
+
+  // Another tab and this one again asks anew, as it did.
+  await page.getByRole("tab", { name: "Library", exact: true }).click();
+  await expect(cards).toHaveCount(0);
+  await page.getByRole("tab", { name: "Recommended", exact: true }).click();
+  await expect(cards.first()).not.toHaveAttribute("data-rec-key", before[0]!);
+});
+
 test("a window made narrow and wide again keeps the channel rail open", async ({
   page,
 }) => {
