@@ -48,7 +48,7 @@ def frontend(app, tmp_path):
     }.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, newline="\n")
     mount_frontend(app, root, root / "wiki")
 
 

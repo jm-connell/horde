@@ -461,7 +461,8 @@ def test_a_device_download_keeps_its_subtitles(
 
     def write(media: Path, info: dict) -> None:
         given.append(info)
-        media.with_name(f"{media.stem}.en.vtt").write_text("WEBVTT\n\nhello")
+        track = media.with_name(f"{media.stem}.en.vtt")
+        track.write_text("WEBVTT\n\nhello", newline="\n")
 
     monkeypatch.setattr("app.services.downloads.subtitles.write_known_subtitles", write)
     job_id = _add_job(init_db, destination=DownloadDestination.device.value)

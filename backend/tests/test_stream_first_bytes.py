@@ -600,7 +600,10 @@ def test_every_early_request_gives_its_connection_back(monkeypatch, use):
         server = await asyncio.start_server(_serve_ranges, "127.0.0.1", 0)
         port = server.sockets[0].getsockname()[1]
         limits = httpx.Limits(max_connections=2, max_keepalive_connections=2)
-        async with httpx.AsyncClient(limits=limits, timeout=1.0) as pool:
+        # A lost connection is one waited for in vain; to open one takes a busy
+        # Windows machine more than a second.
+        timeout = httpx.Timeout(20.0, pool=1.0)
+        async with httpx.AsyncClient(limits=limits, timeout=timeout) as pool:
 
             async def send(_client, method, url, headers, *, stream):
                 request = pool.build_request(method, url, headers=headers)
