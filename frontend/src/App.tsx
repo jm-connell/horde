@@ -269,12 +269,16 @@ function UserScope({ children }: { children: React.ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new user must get a new client even though the factory does not read the id
   const queryClient = useMemo(() => createQueryClient(), [userId]);
   useEffect(() => () => queryClient.clear(), [queryClient]);
-  // Promoted or demoted in place: what the server answers depends on the role
-  // (members get trimmed settings and status), so nothing cached under the
-  // old one may be shown. A layout effect, so it runs before the screens'
-  // own effects read the cache in the same commit.
+  // Promoted or demoted in place, or given other channels to watch: what the
+  // server answers depends on it (members get trimmed settings and status), so
+  // nothing cached under the old role may be shown. A layout effect, so it runs
+  // before the screens' own effects read the cache in the same commit.
   const role = user
-    ? `${user.is_admin}:${[...user.permissions].sort().join(",")}`
+    ? JSON.stringify([
+        user.is_admin,
+        [...user.permissions].sort(),
+        user.allowed_channels ?? null,
+      ])
     : "";
   const lastRole = useRef(role);
   useLayoutEffect(() => {

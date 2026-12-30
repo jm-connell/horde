@@ -268,6 +268,33 @@ test("a channel is ticked however its address is written", async ({ page }) => {
   await expect(save).toBeDisabled();
 });
 
+test("a channel taken away leaves the page that is open", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await limitMember(page, [{ name: "Kiln" }, { name: "Northwind" }]);
+  const ctx = await contextAs(browser, baseURL, "member");
+  const member = await ctx.newPage();
+  try {
+    await member.goto("/");
+    await expect(videoCard(member, "Aurora Drift").first()).toBeVisible();
+    await limitMember(page, [{ name: "Kiln" }]);
+    // Coming back to the app asks who is signed in (at most every 3 s).
+    await expect(async () => {
+      await member.evaluate(() =>
+        document.dispatchEvent(new Event("visibilitychange"))
+      );
+      await expect(videoCard(member, "Aurora Drift")).toHaveCount(0, {
+        timeout: 2_000,
+      });
+    }).toPass({ timeout: 15_000 });
+    await expect(videoCard(member, "Kiln fire").first()).toBeVisible();
+  } finally {
+    await ctx.close();
+  }
+});
+
 test.describe("the next account in the same tab", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
