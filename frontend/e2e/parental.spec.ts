@@ -330,4 +330,44 @@ test.describe("the next account in the same tab", () => {
     await expect(videoCard(page, "Kiln fire").first()).toBeVisible();
     await expect(queue).toHaveCount(0);
   });
+
+  test("does not get the page of the one before with Back", async ({
+    playwright,
+    baseURL,
+  }) => {
+    // Playwright turns off what keeps a page whole for Back.
+    const browser = await playwright.chromium.launch({
+      executablePath: process.env.PW_CHROMIUM_EXECUTABLE || undefined,
+      ignoreDefaultArgs: ["--disable-back-forward-cache"],
+    });
+    try {
+      const page = await browser.newPage({ baseURL });
+      await page.goto("/login");
+      await signIn(page, ACCOUNTS.admin);
+      await expect(videoCard(page, "Aurora Drift").first()).toBeVisible();
+      await page.evaluate(() =>
+        window.addEventListener("pageshow", () =>
+          sessionStorage.setItem(
+            "shown-again",
+            String(document.body.offsetHeight > 0)
+          )
+        )
+      );
+      await signOut(page);
+      await signIn(page, ACCOUNTS.member);
+      await page.goBack({ waitUntil: "commit" });
+      await expect
+        .poll(() =>
+          page
+            .evaluate(() => sessionStorage.getItem("shown-again"))
+            .catch(() => null)
+        )
+        .toBe("false");
+      await expect(page.locator('[data-horde="account-menu"]')).toContainText(
+        "member"
+      );
+    } finally {
+      await browser.close();
+    }
+  });
 });

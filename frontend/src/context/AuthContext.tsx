@@ -254,6 +254,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     deviceResume.setOwner(null);
     // Before the page goes: the service worker outlives it.
     await deviceAccounts.setViewer(null);
+    // A browser can keep this page whole and show it again on Back, to whoever
+    // has signed in since: leave it blank, to be loaded anew.
+    document.body.style.display = "none";
+    window.addEventListener("pageshow", () => window.location.reload());
     window.location.assign(withBase(to));
   }, []);
 
