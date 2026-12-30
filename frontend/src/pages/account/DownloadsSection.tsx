@@ -51,7 +51,10 @@ export default function DownloadsSection() {
   };
 
   return (
-    <section aria-labelledby="downloads-heading">
+    <section
+      aria-labelledby="downloads-heading"
+      data-setting="shared-downloads"
+    >
       <h2
         id="downloads-heading"
         className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400"

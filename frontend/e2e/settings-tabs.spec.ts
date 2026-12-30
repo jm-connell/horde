@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { contextAs, expect, test } from "./fixtures";
 
 test("the tab bar moves with the arrow keys and keeps the chosen tab", async ({
   page,
@@ -71,6 +71,63 @@ test("the settings search never leaves the panel blank", async ({ page }) => {
   await expect(panel.getByText('No settings match "xyzzy".')).toBeVisible();
   await search.fill("");
   await expect(panel.getByText("No settings match")).toHaveCount(0);
+});
+
+test("the settings search leads to what is on the Account page", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.goto("/settings?tab=appearance");
+  const search = page.getByLabel("Search settings");
+  const panel = page.getByRole("tabpanel");
+  const anchors = new Set<string>();
+  for (const [word, name] of [
+    ["invite", "Invite links"],
+    ["members", "Users"],
+    ["parental", "Parental controls: edit a member under Users"],
+    ["password", "Change password"],
+    ["two-step", "Two-step sign-in"],
+    ["signed-in devices", "Signed-in devices"],
+    ["profile picture", "Profile"],
+    ["shared device", "Downloads on shared devices"],
+    ["algorithm", "Recommendation algorithm"],
+    ["not interested", "Hidden from recommendations"],
+  ]) {
+    await search.fill(word);
+    const link = panel.getByRole("link", { name, exact: true });
+    await expect(link, word).toBeVisible();
+    await expect(panel.getByText("No settings match")).toHaveCount(0);
+    const href = (await link.getAttribute("href")) ?? "";
+    anchors.add(new URLSearchParams(href.split("?")[1]).get("find") ?? "");
+  }
+  // Nothing of it without a search.
+  await search.fill("");
+  await expect(panel.getByRole("link", { name: "Invite links" })).toHaveCount(
+    0
+  );
+
+  await search.fill("invite");
+  await panel.getByRole("link", { name: "Invite links" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  const invites = page.getByRole("region", { name: "Invite links" });
+  await expect(invites).toBeFocused();
+  await expect(invites).toBeInViewport();
+  // Every one of the links has its section there.
+  for (const anchor of anchors)
+    await expect(page.locator(`[data-setting="${anchor}"]`)).toHaveCount(1);
+
+  // A member is not led to what only an administrator has.
+  const ctx = await contextAs(browser, baseURL, "member");
+  const member = await ctx.newPage();
+  await member.goto("/settings");
+  await member.getByLabel("Search settings").fill("invite");
+  await expect(member.getByText('No settings match "invite".')).toBeVisible();
+  await member.getByLabel("Search settings").fill("password");
+  await expect(
+    member.getByRole("link", { name: "Change password" })
+  ).toBeVisible();
+  await ctx.close();
 });
 
 test("a theme saved on the appearance tab can be applied and deleted", async ({

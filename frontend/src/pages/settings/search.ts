@@ -286,6 +286,77 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   },
 ];
 
+export interface AccountSection {
+  label: string;
+  /** Its `data-setting` on the Account page (`?find=`). */
+  find: string;
+  keywords: string;
+  access?: SettingAccess;
+}
+
+/** What is on the Account page, which a search here leads to. */
+const ACCOUNT_SECTIONS: AccountSection[] = [
+  { label: "Profile", find: "profile", keywords: "picture avatar username" },
+  { label: "Change password", find: "password", keywords: "sign in login" },
+  {
+    label: "Two-step sign-in",
+    find: "two-factor",
+    keywords: "two factor 2fa totp authenticator app recovery codes login",
+  },
+  {
+    label: "Downloads on shared devices",
+    find: "shared-downloads",
+    keywords: "offline saved videos private share other accounts",
+  },
+  {
+    label: "Recommendation algorithm",
+    find: "recommended-algorithm",
+    keywords: "recommended feed tune shorts",
+  },
+  {
+    label: "Hidden from recommendations",
+    find: "recommendations",
+    keywords: "not interested recommended channels videos",
+  },
+  {
+    label: "Signed-in devices",
+    find: "devices",
+    keywords: "sessions browsers sign out log out",
+  },
+  {
+    label: "Users",
+    find: "users",
+    keywords: "accounts members people household permissions add user",
+    access: "admin",
+  },
+  {
+    // In a member's editor, which is closed until somebody opens it.
+    label: "Parental controls: edit a member under Users",
+    find: "users",
+    keywords: "kids children child limit allowed channels restrict",
+    access: "admin",
+  },
+  {
+    label: "Invite links",
+    find: "invites",
+    keywords: "invitation new member account join sign up register",
+    access: "admin",
+  },
+];
+
+/** The Account page's sections the user has that match. */
+export function matchingAccountSections(
+  query: string,
+  allowed: AccessCheck
+): AccountSection[] {
+  if (!query) return [];
+  return ACCOUNT_SECTIONS.filter(
+    (s) =>
+      (!s.access || allowed(s.access)) &&
+      matchesQuery(query, s.label, s.keywords)
+  );
+}
+
 export function matchesQuery(
   query: string,
   ...parts: (string | undefined | null)[]
