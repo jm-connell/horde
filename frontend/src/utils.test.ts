@@ -218,10 +218,10 @@ describe("misc helpers", () => {
     expect(formatViewCount(1_000_000)).toBe("1M views");
     expect(formatViewCount(1_500_000)).toBe("1.5M views");
     expect(formatCompactCount(23_000)).toBe("23K");
-    expect(formatLikeRatio(92, 8)).toBe("92%");
-    expect(joinDotList(["Sep 5, 2026", "83K views", "99%", "", null])).toBe(
-      "Sep 5, 2026 · 83K views · 99%"
-    );
+    expect(formatLikeRatio(92, 8)).toBe("92% liked");
+    expect(
+      joinDotList(["Sep 5, 2026", "83K views", "99% liked", "", null])
+    ).toBe("Sep 5, 2026 · 83K views · 99% liked");
   });
   it("effectiveSourceUrl falls back to path id", () => {
     expect(

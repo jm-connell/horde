@@ -325,7 +325,7 @@ export function joinDotList(
     .join(" · ");
 }
 
-/** Compact like ratio label (e.g. "92%") when both counts are known. */
+/** Compact like ratio label (e.g. "92% liked") when both counts are known. */
 export function formatLikeRatio(
   likes: number | null | undefined,
   dislikes: number | null | undefined
@@ -334,7 +334,7 @@ export function formatLikeRatio(
   if (likes < 0 || dislikes < 0) return "";
   const total = likes + dislikes;
   if (total <= 0) return "";
-  return `${Math.round((likes / total) * 100)}%`;
+  return `${Math.round((likes / total) * 100)}% liked`;
 }
 
 const YOUTUBE_VIDEO_ID_RE = /^[\w-]{11}$/;
