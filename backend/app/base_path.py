@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import re
+from html import escape
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -68,7 +69,9 @@ def _unless_started(html: str, text: str) -> str:
     """The page with a hint that shows only while the app has not: where the
     proxy and Horde do not agree on the path, its scripts are not found, and
     without this the page stays white."""
-    css = "".join(c if c.isalnum() or c in " .,:/_-()" else " " for c in text)
+    # Part of it can be the address asked for: no quote, tag or escape gets through.
+    # (Nothing is left to escape then; it says so to the code scanner.)
+    css = escape("".join(c if c.isalnum() or c in " .,:/_-()" else " " for c in text))
     return html.replace(
         "</head>",
         "  <style>@keyframes horde-hint{to{visibility:visible}}"
