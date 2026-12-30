@@ -15,6 +15,7 @@ from app.models import (
     ChannelCatalog,
     ChannelCatalogVideo,
     DownloadJob,
+    DownloadRequester,
     JobStatus,
     UserWatchTime,
     Video,
@@ -26,6 +27,7 @@ from app.services import (
     stream_preview,
     ytdlp_extract,
 )
+from app.services.downloads import staging
 
 KIDS_URL = "https://www.youtube.com/@kidscraft"
 
@@ -593,6 +595,44 @@ def test_downloads_reach_only_allowed_videos(member_client, restricted):
     )
     assert resp.status_code == 403
     assert member_client.get("/api/downloads").json() == []
+
+
+def test_their_own_downloads_from_before_the_limits_are_hidden(
+    client, member_client, member_user, library, session
+):
+    """Saved to the device while there were none: the server still has the files."""
+    for channel, yt_id in [("Kids Craft", "kidsvideo02"), ("Night Frights", "scary01")]:
+        job = DownloadJob(
+            url=f"https://www.youtube.com/watch?v={yt_id}",
+            title=f"From {channel}",
+            channel=channel,
+            destination="device",
+            status=JobStatus.completed,
+        )
+        session.add(job)
+        session.flush()
+        folder = staging.device_job_dir(job.id)
+        folder.mkdir(parents=True)
+        (folder / "video.mp4").write_bytes(b"video")
+        root = get_paths().downloads
+        job.device_file_path = str((folder / "video.mp4").relative_to(root))
+        session.add(DownloadRequester(job_id=job.id, user_id=member_user.id))
+    session.commit()
+
+    def reachable():
+        jobs = member_client.get("/api/downloads").json()
+        files = [
+            member_client.get(f"/api/downloads/{job_id}/file").status_code
+            for job_id in (1, 2)
+        ]
+        return sorted(j["title"] for j in jobs), files
+
+    both = ["From Kids Craft", "From Night Frights"]
+    assert reachable() == (both, [200, 200])
+    _restrict(client, member_user, [{"url": KIDS_URL, "name": "Kids Craft"}])
+    assert reachable() == (["From Kids Craft"], [200, 404])
+    _restrict(client, member_user, None)
+    assert reachable() == (both, [200, 200])
 
 
 def test_a_url_without_a_readable_youtube_id_is_refused(member_client, restricted):

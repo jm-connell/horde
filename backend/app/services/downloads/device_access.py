@@ -15,7 +15,9 @@ from collections.abc import Iterable
 from sqlmodel import Session, col, select
 
 from ...models import DownloadDestination, DownloadJob, DownloadRequester, User
+from .. import parental
 from ..auth.accounts import AuthUser
+from ..url_clean import youtube_video_id
 
 
 def _is_device(job: DownloadJob) -> bool:
@@ -30,7 +32,9 @@ def hidden_job_ids(
         return set()
     if user.allowed is not None:
         # Parental controls: only the member's own jobs (they can start
-        # downloads of allowed videos to their device, nothing else).
+        # downloads of allowed videos to their device, nothing else), and of
+        # those from before the limits only the allowed channels'.
+        jobs = list(jobs)
         ids = [j.id for j in jobs if j.id is not None]
         mine = set(
             session.exec(
@@ -40,7 +44,21 @@ def hidden_job_ids(
                 )
             ).all()
         )
-        return {i for i in ids if i not in mine}
+        allowed = user.allowed
+        return {
+            j.id
+            for j in jobs
+            if j.id is not None
+            and not (
+                j.id in mine
+                and (
+                    allowed.allows(None, j.channel)
+                    or parental.stream_allowed(
+                        session, allowed, user.id, youtube_video_id(j.url)
+                    )
+                )
+            )
+        }
     device_ids = [j.id for j in jobs if j.id is not None and _is_device(j)]
     if not device_ids:
         return set()
