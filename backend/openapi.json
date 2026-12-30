@@ -15515,6 +15515,17 @@
               {
                 "type": "string"
               },
+          "ask_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Status"
+          },
               {
                 "type": "null"
               }

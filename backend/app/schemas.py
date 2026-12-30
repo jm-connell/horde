@@ -2237,6 +2237,8 @@ class SubscriptionRead(BaseModel):
 
 class SubscriptionList(BaseModel):
     items: list[SubscriptionRead] = []
+    #: What Ask is doing with its captions (``AskChannelRead.status``; None: off).
+    ask_status: str | None = None
     next_cursor: str | None = None
 
 

@@ -343,13 +343,26 @@ def counts(session: Session) -> dict[int, ChannelCounts]:
             c.no_captions += n
         else:
             c.unavailable += n
+    # Every row, by the index alone: telling the passages from the row each read
+    # video has for its title and description (``indexing._replace_chunks``) would
+    # read them all from disk, seconds on a server with a hundred thousand.
     for channel_id, n in session.exec(
-        select(KbChunk.kb_channel_id, func.count())
-        .where(col(KbChunk.chunk_index) >= 0)
-        .group_by(col(KbChunk.kb_channel_id))
+        select(KbChunk.kb_channel_id, func.count()).group_by(col(KbChunk.kb_channel_id))
     ).all():
-        out.setdefault(channel_id, ChannelCounts()).passages = n
+        c = out.setdefault(channel_id, ChannelCounts())
+        # (A video without either has no such row, but at least one passage.)
+        c.passages = max(c.fetched, n - c.fetched - c.no_captions)
     return out
+
+
+def statuses(session: Session) -> list[tuple[str, str | None, str]]:
+    """(address, name, status) of every Ask channel, without its counts."""
+    return [
+        (url, name, KbChannelStatus(status).value)
+        for url, name, status in session.exec(
+            select(KbChannel.channel_url, KbChannel.channel_name, KbChannel.status)
+        ).all()
+    ]
 
 
 def channel_totals(session: Session) -> dict[str, int]:

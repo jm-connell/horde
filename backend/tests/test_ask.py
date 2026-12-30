@@ -426,6 +426,16 @@ def test_list_channels_counts_progress(client, session):
     assert item["passages"] >= 1
 
 
+def test_a_title_is_not_counted_as_a_passage(client, session):
+    channel = _channel(session)
+    _index(session, _video(session, channel, "aaaaaaaaaaa", title="With captions"))
+    silent = _video(session, channel, "bbbbbbbbbbb", title="Without")
+    indexing.apply_result(session, silent, captions.CaptionResult(captions.NO_CAPTIONS))
+    [item] = client.get("/api/ask/channels").json()["items"]
+    rows = session.exec(select(KbChunk.chunk_index)).all()
+    assert item["passages"] == sum(1 for i in rows if i >= 0) == len(rows) - 2
+
+
 def test_members_see_a_generic_error(member_client, session):
     _channel(
         session,

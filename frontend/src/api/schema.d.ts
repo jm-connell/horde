@@ -11075,6 +11075,8 @@ export interface components {
             /** Channel Name */
             channel_name?: string | null;
             /** Channel Url */
+            /** Ask Status */
+            ask_status?: string | null;
             channel_url: string;
             /** Checked At */
             checked_at?: string | null;
