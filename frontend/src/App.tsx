@@ -47,6 +47,7 @@ import { HomeResetProvider } from "./context/HomeResetContext";
 import { HelpChatHost, HelpChatProvider } from "./context/HelpChatContext";
 import { useApplySettings, useSetupGate } from "./hooks/useSettings";
 import { useOfflineQuotaToast } from "./hooks/useOfflineQuotaToast";
+import { usePageTitle } from "./hooks/usePageTitle";
 import { useServiceWorkerUpdate } from "./hooks/useServiceWorkerUpdate";
 import RequirePermission from "./components/auth/RequirePermission";
 import { KeepLoginLook } from "./components/auth/LoginLook";
@@ -88,6 +89,7 @@ function SettingsRoute() {
 function AppRoutes() {
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
+  usePageTitle();
 
   useEffect(() => {
     applyPageId(location.pathname);
