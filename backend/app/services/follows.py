@@ -183,6 +183,17 @@ def declined_urls(session: Session, user_id: int) -> list[str]:
     return [r.channel_url for r in _user_rows(session, user_id) if not r.followed]
 
 
+def left_channels(session: Session, user_id: int) -> tuple[set[str], set[str]]:
+    """(addresses, lowercase names) of the channels the user unsubscribed from or
+    said no to, without any they follow by its other address."""
+    rows = _user_rows(session, user_id)
+    keys = channel_keys((r.channel_url, r.channel_name) for r in rows)
+    followed = {keys[r.channel_url] for r in rows if r.followed}
+    left = [r for r in rows if keys[r.channel_url] not in followed]
+    names = {(r.channel_name or "").strip().lower() for r in left}
+    return {r.channel_url for r in left}, names - {""}
+
+
 def live_urls(session: Session, user_id: int) -> set[str]:
     """Followed channels whose live streams the user wants to see."""
     return {
