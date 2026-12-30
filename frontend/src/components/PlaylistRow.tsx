@@ -58,6 +58,7 @@ export default function PlaylistRow({
   onPlaylistDragStart,
   onPlaylistDragOver,
   onPlaylistDrop,
+  onPlaylistMove,
   onPlaylistDragEnd,
 }: {
   playlist: Playlist;
@@ -69,6 +70,8 @@ export default function PlaylistRow({
   onPlaylistDragStart: (id: number) => void;
   onPlaylistDragOver: (id: number) => void;
   onPlaylistDrop: (id: number) => void;
+  /** Up (-1) or down (1) by one place, with the arrow keys. */
+  onPlaylistMove: (by: -1 | 1, handle: HTMLElement) => void;
   onPlaylistDragEnd: () => void;
 }) {
   const { can, user } = useAuth();
@@ -428,7 +431,8 @@ export default function PlaylistRow({
       >
         {canEdit ? (
           <DragHandle
-            label="Drag to reorder playlists"
+            label="Drag to reorder playlists, or use the arrow keys"
+            onMove={onPlaylistMove}
             onDragStart={(event) => {
               beginReorderDrag(event, String(playlist.id), headerRef.current);
               onPlaylistDragStart(playlist.id);

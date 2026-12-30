@@ -421,3 +421,53 @@ test("the arrow keys move a playlist's video, and the order is saved", async ({
   await page.reload();
   await expect(entries).toHaveText([cedar, kiln, aurora]);
 });
+
+test("the arrow keys move a playlist in the list, and the order is saved", async ({
+  page,
+}) => {
+  const rows = page.locator("[id^='playlist-row-']");
+  await page.goto("/playlists");
+  await expect(rows).toHaveText([/Evening set/, /Watch later/]);
+  for (const name of ["Third", "Fourth"]) {
+    const created = await page.request.post("/api/playlists", {
+      headers: CSRF_HEADERS,
+      data: { name },
+    });
+    expect(created.ok()).toBeTruthy();
+  }
+  // A slow server: an answer comes back after the next keys were pressed.
+  const saves: number[] = [];
+  await page.route("**/api/playlists/reorder", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const response = await route.fetch();
+    saves.push(response.status());
+    await route.fulfill({ response });
+  });
+  await page.reload();
+  // The newest comes first.
+  await expect(rows).toHaveText([
+    /Fourth/,
+    /Third/,
+    /Evening set/,
+    /Watch later/,
+  ]);
+  const handle = rows
+    .filter({ hasText: "Fourth" })
+    .getByRole("button", { name: "Drag to reorder playlists" });
+  const said = page.getByRole("status").filter({ hasText: "is now" });
+  await handle.focus();
+  // Already the first one.
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  const order = [/Third/, /Evening set/, /Fourth/, /Watch later/];
+  await expect(rows).toHaveText(order);
+  await expect(handle).toBeFocused();
+  await expect(said).toHaveText("Fourth is now 3 of 4");
+
+  await expect.poll(() => saves).toEqual([200, 200, 200, 200]);
+  await page.reload();
+  await expect(rows).toHaveText(order);
+});

@@ -61,6 +61,8 @@ export default function Playlists() {
   };
 
   const reorderMutation = useMutation({
+    // One at a time, in the order they were made: keys come fast.
+    scope: { id: "playlists-order" },
     mutationFn: (ids: number[]) => api.reorderPlaylists(ids),
     onError: () => void load(),
   });
@@ -78,18 +80,10 @@ export default function Playlists() {
         ]
       : [{ title: null, items: playlists }];
 
-  const dropOn = (group: Playlist[], id: number) => {
-    const fromId = playlistDragFrom.current;
-    playlistDragFrom.current = null;
-    setDraggingId(null);
-    setDragOverId(null);
-    if (fromId == null || fromId === id) return;
-    const reordered = moveItem(
-      group,
-      group.findIndex((row) => row.id === fromId),
-      group.findIndex((row) => row.id === id)
-    );
-    if (reordered === group) return;
+  /** Move one of a group's playlists, and save it; false when it cannot go there. */
+  const reorder = (group: Playlist[], from: number, to: number) => {
+    const reordered = moveItem(group, from, to);
+    if (reordered === group) return false;
     // The group takes the places it already held in the full list.
     const inGroup = new Set(group.map((row) => row.id));
     const queue = [...reordered];
@@ -97,13 +91,54 @@ export default function Playlists() {
       prev.map((row) => (inGroup.has(row.id) ? queue.shift()! : row))
     );
     reorderMutation.mutate(reordered.map((row) => row.id));
+    return true;
   };
+
+  const dropOn = (group: Playlist[], id: number) => {
+    const fromId = playlistDragFrom.current;
+    playlistDragFrom.current = null;
+    setDraggingId(null);
+    setDragOverId(null);
+    if (fromId == null || fromId === id) return;
+    reorder(
+      group,
+      group.findIndex((row) => row.id === fromId),
+      group.findIndex((row) => row.id === id)
+    );
+  };
+
+  const [movedMessage, setMovedMessage] = useState("");
+  const movedHandle = useRef<HTMLElement | null>(null);
+  const moveBy = (
+    group: Playlist[],
+    { id, name }: Playlist,
+    by: -1 | 1,
+    handle: HTMLElement
+  ) => {
+    const inGroup = new Set(group.map((row) => row.id));
+    // The order as it is now: the next key can come before it is drawn.
+    const now = (
+      queryClient.getQueryData<Playlist[]>(queryKeys.playlists.list) ?? []
+    ).filter((row) => inGroup.has(row.id));
+    const to = now.findIndex((row) => row.id === id) + by;
+    if (!reorder(now, to - by, to)) return;
+    movedHandle.current = handle;
+    setMovedMessage(`${name} is now ${to + 1} of ${now.length}`);
+  };
+  // Keep the moved playlist on the screen, once it is drawn in its new place.
+  useEffect(() => {
+    movedHandle.current?.scrollIntoView({ block: "nearest" });
+    movedHandle.current = null;
+  }, [playlists]);
 
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="mb-4 text-2xl font-bold text-gray-100">Playlists</h1>
       <NewPlaylist onCreated={addToList} />
 
+      <p role="status" className="sr-only">
+        {movedMessage}
+      </p>
       {unknownOpen && (
         <p
           role="status"
@@ -148,6 +183,9 @@ export default function Playlists() {
                       if (playlistDragFrom.current != null) setDragOverId(id);
                     }}
                     onPlaylistDrop={(id) => dropOn(section.items, id)}
+                    onPlaylistMove={(by, handle) =>
+                      moveBy(section.items, p, by, handle)
+                    }
                     onPlaylistDragEnd={() => {
                       playlistDragFrom.current = null;
                       setDraggingId(null);
