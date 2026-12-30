@@ -9,402 +9,182 @@ All notable changes to Horde are documented here. The format follows
 
 ## [1.6.1] - 2026-12-30
 
-**TL;DR**
-
-- **Horde can live at a path of your address**, such as `example.com/horde`.
-- **Far fewer requests to YouTube and to your DNS server.** Horde looks who is live
-  only while somebody wants to know.
-- **On a phone, everything you can do with a video is in one ••• menu**, and Back
-  closes what is open before it leaves the page.
-- **Parental controls go further.** They can hide comments, live chat and links to
-  other sites, and cover the videos saved on a device.
-- **Subscriptions show up complete at once**, and the newest videos of one you just
-  added reach Recommended.
-- **Settings say more with fewer words**, and searching keeps up with your typing.
-
 **Upgrading to v1.6.1 does not require any additional action after upgrade.** The
-database is unchanged. A server that subscribes you to a channel when you download
-from it goes on doing so; you can change that under Settings → Library →
-Subscriptions. Members you already limited with parental controls keep seeing
-comments and links until you hide them in their account.
+database is unchanged. What you set before stays: a server with saved settings goes on
+subscribing you to channels you download from (Settings → Library → Subscriptions), and
+members you already limited keep seeing comments and links until you hide them.
 
-### Reported issues fixed in this version
+### Reported issues
 
-- **[#275](https://github.com/jm-connell/horde/issues/275): a constant stream of
-  DNS lookups for YouTube.** A live check of one channel went through up to three
-  redirects, each with its own lookup, for every channel, every five minutes, day
-  and night. It is one request now, made only while Horde is open somewhere or you
-  want to be told when a channel goes live.
-- **[#276](https://github.com/jm-connell/horde/issues/276): no way to run Horde at
-  a path behind a reverse proxy.** Set `HORDE_BASE_PATH=/horde`; the proxy no longer
-  has to rewrite anything.
-- **[#281](https://github.com/jm-connell/horde/issues/281): searching at every
-  letter froze the browser and lost what was typed.** The page now follows a moment
-  after you stop typing.
+- Typing in a search box no longer freezes the page or loses letters
+  ([#281](https://github.com/jm-connell/horde/issues/281)).
+- Horde can run under a path, such as `example.com/horde`
+  ([#276](https://github.com/jm-connell/horde/issues/276),
+  [how to set it up](docs/ops/remote-access.md#base-path)).
+- Far fewer DNS lookups; some remain while Ask reads the captions of new videos
+  ([#275](https://github.com/jm-connell/horde/issues/275)).
 
-Thank you for the reports! If any of these issues are not resolved with v1.6.1,
-please say so on the issue or open a new issue.
+Thank you for the reports! If one of these is not solved for you with v1.6.1, please
+say so on the issue.
 
-### Added
+### New
 
-- **Horde can live at a path of a shared address,** such as
-  `https://example.com/horde`. Set `HORDE_BASE_PATH=/horde` and point your reverse
-  proxy's path at Horde; no rewriting of pages is needed any more. Sign-in, videos,
-  live streams, the wiki, the installed app and offline videos all work there. A
-  name of its own (`horde.example.com`) is still the better choice when you have
-  one: [how, and what to know](docs/ops/remote-access.md#base-path) (#276).
-- **Import tells you when you already have a file.** A second copy names the video
-  it is the same as, whatever the file is called, and you decide what to do with
-  it.
-- **Parental controls can hide comments and links to other sites.** For an account
-  limited to chosen channels you choose whether it sees YouTube comments and live
-  chat, and links that lead out of Horde. Hidden, addresses are cut out of
-  descriptions altogether, so they cannot be copied either. Both start hidden when
-  you limit somebody; accounts that are limited already keep what they see until
-  you change it.
-- **"Skip to content" for the keyboard.** It is the first Tab on every page, on
-  Home past the channel list too.
+- Parental controls can hide comments, live chat and links to other sites.
+- Parental controls cover videos saved on a device, also without a connection.
+- Import tells you when you already have a file, whatever it is called.
+- Subscribe to a pasted channel without downloading its uploads.
+- Pick the quality of a channel's new uploads as you subscribe.
+- Subscriptions show who is live and how many subscribe to each channel.
+- An administrator can stop Ask from reading captions, for all channels at once.
+- Up next can be reordered with the keyboard.
+- "Skip to content" is the first Tab on every page.
 
 ### Changed
 
-- **Downloading a video no longer subscribes you to its channel.** Horde offers it
-  instead, on the download's card and as a small line in the **Download** menu,
-  once per channel and never for sites without channels to subscribe to. A server
-  that already has its settings saved keeps what it does now; an administrator can
-  change it under Settings → Library → Subscriptions.
-- **Horde asks YouTube who is live only while somebody wants to know.** Before, it
-  asked about every subscribed channel every five minutes, day and night. Now it
-  does while Horde is open somewhere, or when you turned on the **Subscribed
-  channel went live** notification. Channels that streamed in the last month are
-  checked every five minutes, the others every six hours. With 1,000
-  subscriptions that is about 2,300 requests on a usual day instead of 37,000.
-  Opening Horde after a while, the live list takes a few seconds to fill. See
-  [ADR 0064](docs/adr/0064-live-checks-only-while-somebody-looks.md).
-- **Ask can turn off reading captions.** Horde fetches the captions of your
-  channels' newest videos from YouTube in the background, for Ask and for **Said in
-  videos** in the search bar. An administrator who does not want that can tell Ask
-  to stop it for every channel; what is indexed already still works.
-- **Subscribe to a pasted channel without downloading its uploads.** The Download
-  page has two switches now, **Subscribe** and **Download new uploads**, and each
-  does only what it says: the channel's older videos are left out unless you pick
-  them.
-- **Clearing the downloads list clears your own.** An administrator is asked
-  before other people's finished downloads go too; for everybody else they stay.
-- **"Copy link" copies the address of the video in your Horde.** Library videos
-  have it now too, and whoever opens the link lands on that video after signing
-  in. For a stream, the original address is under **Copy YouTube link**.
-- **On a phone, everything you can do with a video is in one ••• menu,** at the end
-  of the line with its channel and date. The buttons came after the description and
-  all the comments. While something downloads, its progress ring sits beside the
-  dots. In a narrow window the buttons are right under the title, and **Up next**
-  comes before the comments in both.
-- **The Download panel is tidier.** The qualities fill their rows instead of leaving
-  one alone on a second row, and a library video no longer shows all of them for a
-  moment before the ones YouTube really has.
-- **A search result shows one match, on its card.** The lines a video was found by
-  hung below it and pulled the cards beside it apart. The best one now takes two
-  lines of the card, and rows are even; **Sections** still lists them all.
-- **The arrow under a video goes back to where you opened it,** at the same place,
-  as Back does. A video opened from a link still leads to the library or its
-  channel.
-- **Browser tabs and bookmarks are named after the page,** such as "Kiln fire ·
-  Horde", instead of "Horde" for all of them.
-- **Sorting by Title starts at A.** It started at Z.
-- **Subscriptions show how many subscribe to each channel.** Only channels with a
-  downloaded video had the number. It comes from the page the picture is read from,
-  so YouTube gets no more requests.
-- **Less text on the Settings, Subscriptions and Account pages.** The paragraphs
-  under the headings are gone, long pages are grouped under short headings, and
-  labels say what a setting does: **Progress expiry** is **Forget video progress
-  after** now, and **Hold-click speed** is **Speed while holding down**. What stayed
-  is what could cost you data, money or disk space.
-- **Home uses its whole width when the channel list is folded.** The list left an
-  empty column down the page for one arrow, which is now beside **Library** and
-  **Recommended**.
-- **Pick the quality of a channel's new uploads as you subscribe.** It is beside
-  **Download new uploads** once that is on, on the Subscriptions and the Download
-  page. One always took 1080p before, the other whatever was chosen for the videos
-  below it.
-- **Two-step sign-in is called two-factor authentication.** It works as before.
-- **Save as preset** names your own mix of recommendations. It was called "Save
-  as…", and was also offered when there was nothing of yours to save.
+- Downloading a video no longer subscribes you to its channel; Horde offers it instead.
+- Horde checks who is live only while somebody uses it or wants to be told.
+- On a phone, everything you can do with a video is in one ••• menu.
+- On a phone and in a narrow window, Up next comes before the comments.
+- "Copy link" copies the video's address in your Horde, for library videos too.
+- A stream's original address is under "Copy YouTube link".
+- Clearing the downloads list clears your own; administrators are asked about the rest.
+- Settings, Subscriptions and Account have less text and clearer labels.
+- The Download panel shows its qualities in even rows.
+- A search result shows its best match on the card; "Sections" lists them all.
+- The arrow under a video goes back to where you opened it.
+- Browser tabs and bookmarks are named after the page.
+- Sorting by Title starts at A.
+- Home uses its whole width when the channel list is folded.
+- Two-step sign-in is now called two-factor authentication.
+- "Save as…" for your mix of recommendations is now "Save as preset".
 
 ### Fixed
 
-- **The next video no longer takes your note along.** When a video ended while you
-  were writing a note, editing its details or picking a clip, Horde went on to the
-  next one and the text was gone. It now waits. A link on the page asks before it
-  drops what you typed, and so does closing or reloading the tab.
-- **The mini player no longer takes you off the page.** When its video ended, Horde
-  opened the next one's page, whatever you were doing. The queue now goes on in the
-  mini player, and nothing else starts there by itself.
-- **The countdown to the next video fits a phone,** and looks like the rest of
-  Horde. Its buttons were cut off at the edge of the picture. **Escape** and playing the video again stop it now.
-- **A clip or a copy on your device no longer marks the video as replaced.** The
-  Download page crossed the video out, though it was still in the library.
-- **Subscriptions show their pictures and counts at once.** Horde forgot them with
-  every restart and read each channel's page from YouTube again, one by one, while
-  you waited. It keeps them now, and a list with many channels asks YouTube for far
-  less. The **Ask** tags, seconds late on a large server, come with the list too.
-- **New uploads of a channel you just subscribed to show up in Recommended.** Horde
-  listed a channel only once somebody opened its page, and went through hundreds of
-  its older videos before it looked at the next channel. Now subscribing is enough,
-  and every channel's newest videos come first.
-- **Recommended leaves out channels you unsubscribed from.** They came back as "New
-  channel for you". Horde also stops reading a channel's captions for **Ask** when
-  nobody subscribes to it any more, unless you turned Ask on for it yourself; what
-  it has read still answers.
-- **Horde asks about a video's title only when YouTube's has changed.** After you
-  renamed one, the question came back on every visit, even after **Keep mine**.
-- **Closing a question leaves the page where it was.** On long pages, such as
-  Settings and Account, it jumped to the top.
-- **The time and the quality no longer overlap in the player** on a phone with the
-  largest text.
-- **Subscriptions show who is live,** with a link to the broadcast. On a phone
-  there was no other place for it.
-- **The YT switch in the search bar is only shown to administrators.** For everybody
-  else it answered "Administrator access required".
-- **The keys go back to the player after you set the volume with the mouse.** Space
-  scrolled the page and the arrows changed the volume; now they pause and seek
-  again. Reached with Tab, the slider still takes the arrows.
-- **Up next can be reordered with the keyboard.** Tab to the grip and press the up
-  and down arrows. Removing a video with the keyboard moves on to the next one
-  instead of losing your place.
-- **Changing `--accent` in custom CSS recolors links, the logo and the open menu
-  item too.** The example in Settings and the wiki's recipe now cover the whole
-  accent in every theme.
-- **Settings → System agrees with itself about updates.** The checklist no longer
-  reports a failed check on a server that is up to date, and when a check does
-  fail, Updates says so.
-- **"More like this" shows its last line whole at a large text size,** the "?" on a
-  YouTube result no longer covers **+ Queue**, and making a playlist no longer
-  scrolls it out of sight.
-- **A backup without videos says which ones you would lose.** Files you imported
-  have no link to download them from, so "No videos" now shows how many it leaves
-  out, and the automatic backups say it too.
-- **An invite link that only works on your own computer says so.** If you have
-  Horde open at `localhost` or `127.0.0.1`, a note beside the link tells you to
-  make it at the address the others use.
-- **Import names the files it can't take.** Drop an .avi or a photo together with
-  videos, and the list shows which files were left out and which types work. A
-  link without https gets a readable message there too.
-- **Deleting your own account says that it is yours,** and that you will be signed
-  out. The welcome for a new member only suggests what the account can do.
-- **Parental controls now cover videos saved on a device.** An account limited to
-  chosen channels finds only those channels' saved videos, also without a
-  connection and whoever saved them. Taking a channel away hides its copies the
-  next time the device reaches the server, and giving it back shows them again.
-- **Parental controls can't be left half set up.** The account editor has one button,
-  **Save now**, for the account type, the permissions and the parental controls;
-  nothing changes until you press it, and leaving with unsaved changes asks first.
-  Turning them off
-  and on again keeps the chosen channels, and channels can be chosen that nobody
-  has downloaded from, if somebody here is subscribed.
-- **An allowed channel stays allowed, however it is written.** One chosen from the
-  subscriptions stopped working in places after its first download, because
-  YouTube gives a channel two addresses; Horde now keeps both. Names and handles
-  with an accented or non-Latin capital are recognized, two allowed channels of
-  the same name are both listed, and the parental controls show a chosen channel
-  once, ticked. Taking a channel away also takes its videos off a page that is
-  open.
-- **A shared device keeps less of the account before.** Pictures and subtitles the
-  browser had kept, **Up next**, and the last page behind Back could show the next
-  account what the one before had watched, a child with parental controls too.
-- **Private downloads can be unlocked while a child is signed in.** Without a
-  connection the Offline page left the unlock out for an account with parental
-  controls, so a parent could not get at their own videos.
-- **A shared phone can be handed back without a connection.** After unlocking your
-  private downloads, **Lock again** returns to the account before. Signing out there
-  shut everybody out of the saved videos until the connection was back, and then
-  you were still signed in; Horde now says that it takes a connection.
-- **A child with parental controls finds every chosen channel on a phone.** The
-  Subscriptions page lists them, also those nobody has saved a video from. The
-  list of users marks limited accounts.
-- **Saved videos play on a device without free space** where an account with
-  parental controls had signed in. A download to the device also waits when
-  another account signs in, instead of failing.
-- **Removing an account no longer opens its downloads to others.** What it had
-  downloaded to a device and left on the server became visible to every member,
-  private or not. Now only administrators see it.
-- **Typing in the search bar and on the Subscriptions page no longer stutters.**
-  With many videos or subscriptions the whole page was drawn again at each letter,
-  which froze the browser for seconds. It now follows a moment after you stop
-  typing (#281).
-- **History counts a finished video once,** in its chart as in the total above it. A
-  video from 21 years ago is no longer 22 years old, tags on the Subscriptions page
-  are not cut off, and **Refresh tags (AI)** is only offered when AI is set up.
-- **Live checks no longer flood your DNS server.** Every check of a subscribed
-  channel, every five minutes, went through up to three redirects (in the EU,
-  by way of YouTube's consent page), each with its own request and DNS lookup.
-  It is one request now (#275).
-- **Videos deleted from YouTube no longer hold up the others.** The daily refresh
-  of titles, views and captions tried them again every hour, and twenty of them
-  kept every other video from being refreshed at all.
-- **Fewer pointless requests to YouTube.** A channel that is gone is no longer
-  tried again every hour by Ask, for good. While YouTube refuses to answer, Horde
-  asks once in a while instead of about every channel and video, and picks up where
-  it left off when YouTube answers again.
-- **When YouTube refuses your server, Horde says so.** The message no longer
-  sends you to a PO token provider that works, and a stream or a pasted link
-  that failed has a **Retry** button.
-- **A channel opened while the server is offline is no longer shown as empty** for
-  the next five minutes. Horde says that it could not load it.
-- **Live channels no longer drop off the list between checks** when
-  `HORDE_LIVE_POLL_SEC` is set to more than 20 minutes.
-- **A video keeps playing when you open another page.** Going to Playlists,
-  Subscriptions, Download or Import paused it; it now goes on in the mini
-  player on every page.
-- **Keys scroll the page again while the mini player is open.** The arrows changed
-  the volume and skipped in the video, and Space paused it. As the shortcuts page
-  says, the player's keys now work only on the player's own page.
-- **The channel list stays open after a narrow window.** Making the window narrow
-  collapsed it for good, on your other computers too.
-- **The player no longer shrinks just after a video starts.** In the normal view
-  it keeps the room for "More like this" from the start, also when there is
-  nothing to list, and a vertical video gets its shape at once. In a window too
-  narrow for a side column, "More like this" is under the player again instead
-  of missing.
-- **The player's speed menu closes when you pick a speed,** as the quality menu
-  does; its slider stays open for finding one. Picked with the keyboard, a speed
-  or a quality leaves the focus on the menu's button.
-- **H.264 and HEVC videos in an .mkv file play again** in browsers that can play
-  them. Horde said "This device can't decode H.264 video" and offered a copy it
-  then would not make.
-- **A video whose file is gone says so.** When a file was moved, renamed or
-  deleted outside Horde, the watch page said to check your connection. It now
-  says the file isn't there and where it belongs, with **Download again** where
-  there is a link.
-- **A video downloaded as audio only looks like audio.** The player shows its
-  thumbnail with an "Audio only" badge instead of a black box, and Horde no
-  longer starts on seek previews for it each time you open it.
-- **Back closes what is open first.** A dialog, question, sheet or the phone's
-  menu closes, topmost first, instead of the page behind it going away; so do
-  Ask on a phone and any open list or menu on a phone or tablet. The iPhone app's
-  swipe from the left edge does the same.
-- **A finger can move the mini player** on a tablet. It stopped after a few pixels.
-- **Back returns to your place on a long channel page**, with the same tab, sort
-  and search, instead of the top of its first videos.
-- **A search survives a reload.** It is in the page's address now (`/?q=…`), as an
-  open channel is, so Back and Forward go in and out of it too.
-- **"Keep my downloads private" says what it does not cover.** Administrators see
-  downloads to a device in the download list, private or not.
-- **Clearer words for a link that does not work.** A page without a video was
-  called removed or private, and text that is no link "not a valid URL". Horde now
-  says what is wrong with it.
-- **A custom theme with a light background is readable.** Its text goes dark and
-  its panels and boxes get visible edges, as in the built-in light themes.
-- **More of Horde works with the keyboard alone.** The size settings take Enter and
-  Space, Tab reaches the player in Fit and brings hidden controls back, the speed
-  menu has its own arrow keys, and Escape in a list brings the old choice back (a
-  theme, for example). Theater, Fit, the ☰ menu and questions opened from a menu
-  keep the focus, the channels found on the Subscriptions page follow the arrow
-  keys, and the Download page's errors are read out.
-- **Large text and zoom hide less.** The menu scrolls when it is taller than the
-  window, and a channel's buttons wrap on a phone.
-- **The player's controls can be read in light themes.** They are on the video,
-  which is dark, but turned dark with the page's text.
-- **Selects are as see-through as the controls beside them.** The library's sort
-  select, and every other one, had a more solid fill than the buttons next to it.
-- **The library's sort select fits its text.** It no longer has empty space after
-  "Recently added", and stays the same width whichever sort you pick.
-- **Turning a channel's automatic downloads or cleanup off works right away.** The
-  switches in the channel's settings were forgotten unless **Save** was pressed
-  too, so a cleanup you had turned off went on moving videos to the trash.
-  Turning one on still waits for **Save**, and now says so.
-- **A failed or cancelled download is no longer called "Working…".** One that
-  ended before its title was known shows its link.
-- **Resync metadata says what it did.** Resyncing selected videos always said
-  "Synced 0 videos"; now it says how many were synced once that is known, and
-  why others were not: no source link, YouTube refusing the server, or a sync
-  that runs already.
-- **A download to somebody else's device no longer says "To this device".** It
-  says whose or which device, as far as you may know.
-- **No AI jobs pile up while AI is not set up.** Following a channel queued
-  hundreds that waited for good. They are taken off the queue, and what needs
-  embedding is found once you set a provider up.
-- **No refusals for things you did not do.** An account that may not download, or
-  is limited to some channels, got a red message on nearly every page, from
-  requests Horde made by itself. It no longer makes them.
-- **Private videos of a removed account can be deleted from a shared phone.**
-  Only their owner could, who can no longer sign in. The Offline page now offers
-  it to whoever uses the device, without showing what they were.
-- **Videos saved straight to a device have subtitles.** Only library videos did.
-  The English ones come along with one more request to the site; videos saved
-  before have to be saved again.
-- **Home opens quickly with a large library.** With 1,000 videos the browser could
-  freeze for ten seconds or more when you went back to Home or searched from
-  another page.
-- **Back returns to your place in Recommended and in the search results,** with
-  the same cards in the same order, also after a long video.
-- **Back no longer throws away what you typed.** Horde asks before it discards a
-  note, a video's details or a channel's new name, and Ask keeps a half-typed
-  question. Back also ends selecting videos before it leaves the page, and goes
-  one step back in the first setup.
-- **One Back after signing in leaves Horde** for where you came from.
-- **A page left paused no longer overwrites your newer place.** If you watched on
-  elsewhere, pressing play on the old page now goes to the newer place first.
-- **Adding a channel to Ask by hand works again,** and so do its live streams and
-  its own limit. The server refused these changes.
-- **Every quality can be picked on a phone.** Held upright, the top of the list
-  (Auto and the highest qualities) was cut off by the edge of the picture.
-- **A small or zoomed window keeps the player's controls.** With a mouse you get
-  volume, picture-in-picture and Fit there, and a click plays and pauses.
-- **The mini player no longer covers a tablet's screen.** It starts at about half
-  of the window until you resize it.
-- **Card previews stay silent while a video plays.** Their sound played over the
-  mini player.
-- **The player's controls stay up after a tap** on a touch screen where a mouse
-  had been used too.
-- **The top bar no longer overlaps itself in Theater** with a 4:3 video, nor grows
-  when a download starts.
-- **"Save a clip" shows its form when you pick it,** instead of below the edge of
-  the screen, and a clip has the chapters of its own part. Clips you saved earlier
-  keep the old ones; remove the time lines from their description to clear them.
-- **"Next part" is only said of videos that are one.** Another song could be
-  called that because both titles said "(Official Video)".
-- **A small video is offered in its own size.** The Download menu says 240p for a
-  240p video, not 480p, and saving it no longer ends with "Requested 480p but file
-  is 240p".
-- **Offline, a video that is not saved on your device says so.** It used to say
-  "Video not found", also after the connection was back. Now it links to your
-  offline videos and loads by itself once you are connected.
-- **Playlists work better on a phone and with the keyboard.** The buttons of an
-  open playlist no longer lie on top of each other, titles have room, the arrow
-  keys on the handle put videos and playlists in order, the search box keeps the
-  cursor after each video you add, and **+ Playlist** says who will see a new one.
-- **A running upload is still there when you come back to Import,** and closing
-  the tab in the middle asks first. An upload that your reverse proxy refuses as
-  too large says so, and stays until you dismiss it.
-- **Import keeps up with the folder.** Files that are gone leave the list, a
-  thumbnail that is being made says so instead of showing a broken picture, and
-  members are told that everybody sees the same files.
-- **Recent downloads.** A finished download keeps its channel, administrators are
-  told whose download failed, and members can no longer take other people's cards
-  off everybody's list.
-- **The settings search finds more:** what is on the Account page, such as invite
-  links, password and two-factor authentication, and settings by their name, such as "Show
-  live chat" and "PO token".
-- **Clearer about what a switch or button does.** "Keep my downloads private" says
-  when it is not on yet, turning on two-factor authentication says that it signs out your
-  other browsers, the two download permissions say what they cover, and clearing
-  Continue watching asks first.
-- **Clearer words.** A busy server no longer speaks of "too many link checks",
-  History says how much of the library you started, the percentage on a channel's
-  cards reads "99% liked", its switch is called **Include undownloaded**, the
-  YouTube history import says that your views are in History, an address without a
-  video or playlist says so, and the welcome card says where Ask really is.
-- **The first setup is easier to follow.** The bar shows all eight steps, and the
-  step about video formats asks about your devices.
-- **The API reference at `/docs` works again, also without internet,** and `/wiki`
-  opens the documentation without the last slash. The documentation's search shows
-  its results on a phone.
-- **Easier to monitor and to run behind a proxy.** A new monitoring token comes
-  with the addresses to use it at, and the Security card names what your proxy
-  leaves out.
-- **Screen readers hear about downloads,** when yours start and are done, and the
-  buttons on a card name their video.
-- **Small labels follow your text size,** the sign-in page keeps it, and the
-  search box on a phone has room for your words with the largest sizes.
+**Player**
+
+- Videos keep playing in the mini player when you open another page.
+- The mini player goes on with the queue without taking you off the page.
+- The next video waits while you write a note, edit details or pick a clip.
+- H.264 and HEVC videos in .mkv files play again.
+- Every quality can be picked on a phone held upright.
+- The countdown to the next video fits a phone, and Escape stops it.
+- The time and the quality no longer overlap on a phone with the largest text.
+- The player no longer shrinks just after a video starts.
+- The speed menu closes when you pick a speed.
+- Space and the arrows work again after you set the volume with the mouse.
+- Keys scroll the page again while the mini player is open.
+- On a tablet, the mini player starts smaller and a finger can move it.
+- A small or zoomed window keeps the volume, picture-in-picture and Fit.
+- The controls stay up after a tap on a touch screen that also has a mouse.
+- The controls can be read in light themes.
+- The top bar no longer overlaps itself in Theater.
+- Card previews stay silent while a video plays.
+- A page left paused no longer overwrites your newer place in the video.
+- An audio-only download shows its thumbnail instead of a black box.
+- A video whose file is gone says so, and offers to download it again.
+- "Next part" is only said of videos that are one.
+- "Save a clip" opens in view, and a new clip has the chapters of its own part.
+
+**Subscriptions and Recommended**
+
+- Pictures, counts and Ask tags show at once, also after a restart.
+- New uploads of a channel you just subscribed to show up in Recommended.
+- Channels you unsubscribed from no longer come back in Recommended.
+- Turning off a channel's automatic downloads or cleanup works without "Save".
+- A channel opened while the server is offline is no longer shown as empty.
+- Live channels stay on the list when `HORDE_LIVE_POLL_SEC` is over 20 minutes.
+
+**Library and search**
+
+- Home opens quickly with a large library.
+- A search is in the page's address, so it survives a reload.
+- Titles, views and captions refresh again when some videos are gone from YouTube.
+- Horde asks about a video's title only when YouTube's has changed.
+- Resync metadata says how many videos it synced, and why others were not.
+- History counts a finished video once, and a video's age is no longer a year too high.
+- "Refresh tags (AI)" is only offered when AI is set up.
+- The sort menu fits its text and looks like the controls beside it.
+
+**Back and unsaved text**
+
+- Back closes what is open first, such as a menu, a question or Ask.
+- Back returns to your place in Recommended, search results and long channel pages.
+- Back ends selecting videos before it leaves, and goes one step back in the setup.
+- One Back after signing in leaves Horde for where you came from.
+- Horde asks before it discards a note, details or a name you typed.
+- Ask keeps a half-typed question.
+- Closing a question leaves the page where it was.
+
+**Downloads, Import and playlists**
+
+- A small video is offered in its own size: 240p no longer says 480p.
+- A clip or a copy on your device no longer marks the video as replaced.
+- A failed or cancelled download is no longer called "Working…".
+- A download to somebody else's device no longer says "To this device".
+- A finished download keeps its channel, and administrators see whose download failed.
+- Members can no longer take other people's downloads off the list.
+- A link that does not work says what is wrong with it.
+- Import names the files it can't take, and files that are gone leave its list.
+- A running upload is still there when you come back to Import.
+- An upload your proxy refuses as too large says so.
+- An open playlist's buttons no longer overlap on a phone.
+- Playlists and their videos can be put in order with the arrow keys.
+- "+ Playlist" says who will see a new one.
+
+**Accounts and parental controls**
+
+- Removing an account no longer shows its private downloads to other members.
+- A shared device no longer shows one account what another watched.
+- One "Save now" covers an account's type, permissions and parental controls.
+- Turning parental controls off and on again keeps the chosen channels.
+- An allowed channel stays allowed after its first download, however it is written.
+- A limited account finds every chosen channel on a phone.
+- Private downloads can be unlocked on a device where a child is signed in.
+- A shared phone can be locked again without a connection.
+- Private videos of a removed account can be deleted from a shared phone.
+- No more red messages about permissions for things you did not do.
+- The YT switch in the search bar is only shown to administrators, who can use it.
+- Deleting your own account says that it is yours.
+- An invite link that only works on your own computer says so.
+
+**Saved on a device**
+
+- Videos saved straight to a device have subtitles; save older ones again to get them.
+- Saved videos play without free space, also where a limited account had signed in.
+- A download to a device waits when another account signs in, instead of failing.
+- Offline, a video that is not saved says so, and loads once you are connected.
+- "Keep my downloads private" says that administrators still see them in the list.
+
+**YouTube, Ask and AI**
+
+- When YouTube refuses your server, Horde says so and offers "Retry".
+- The daily look for new uploads reads a channel's newest videos, not its whole list.
+- Horde asks YouTube far less while it refuses, and about channels that are gone.
+- Adding a channel to Ask by hand works again, with its live streams and its limit.
+- Ask stops reading a channel's captions when nobody subscribes to it any more.
+- AI jobs no longer pile up while AI is not set up.
+
+**Settings and running a server**
+
+- Settings → System no longer reports a failed update check on an up-to-date server.
+- The settings search finds the Account page, and settings by their name.
+- A backup without videos says which ones you would lose.
+- The first setup shows all eight steps and asks about your devices.
+- The API reference at `/docs` works again, also without internet.
+- `/wiki` opens without the last slash, and its search works on a phone.
+- A new monitoring token comes with the addresses to use it at.
+- The Security card names what your proxy leaves out.
+- Clearer words on many switches, buttons and messages.
+
+**Themes, text size and keyboard**
+
+- A custom theme with a light background is readable.
+- Changing `--accent` in custom CSS recolors links, the logo and menus too.
+- Large text and zoom no longer cut off menus, buttons and "More like this".
+- Small labels, the sign-in page and the phone's search box follow your text size.
+- More works with the keyboard alone, such as the size settings, menus and lists.
+- Screen readers hear when your downloads start and are done.
+- The channel list stays open after a narrow window.
 
 ## [1.6.0] - 2026-12-29
 
