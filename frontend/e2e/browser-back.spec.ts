@@ -79,6 +79,8 @@ const test = base.extend<{ tab: Tab }>({
 
 const QUESTION = '[role="dialog"][aria-modal="true"]';
 const ASK = '[data-horde="help-chat"]';
+/** The selection bar: its "Add note" button. */
+const SELECTING = 'button[aria-haspopup="dialog"]';
 
 /** Playlists, then the library. */
 async function openLibrary({ page }: Tab) {
@@ -96,6 +98,10 @@ test("Back closes a question, then goes back a page", async ({ tab }) => {
   await expect(page.getByRole("dialog")).toBeVisible();
   await tab.back();
   await expect.poll(() => tab.shows(QUESTION)).toBe(false);
+  expect(tab.path()).toBe("/");
+  // Select mode, which the question was asked from, is next.
+  await tab.back();
+  await expect.poll(() => tab.shows(SELECTING)).toBe(false);
   expect(tab.path()).toBe("/");
   await tab.back();
   await expect.poll(tab.path).toBe("/playlists");
@@ -121,6 +127,10 @@ test("Back from a question that is busy stays in Horde", async ({ tab }) => {
   await page.waitForTimeout(500);
   expect(await tab.shows(QUESTION)).toBe(true);
   expect(tab.path()).toBe("/");
+  // Select mode is under it, and has an entry of its own.
+  await tab.back();
+  await page.waitForTimeout(500);
+  expect(await tab.shows(QUESTION)).toBe(true);
   await tab.back();
   await expect.poll(tab.path).toBe("/playlists");
 });

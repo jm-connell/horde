@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useMenuBackToClose } from "../hooks/useMenuBackToClose";
 import { useTrashRetentionDays } from "../queries/trash";
 import { deleteConfirmCopy } from "../trash";
 import ConfirmDialog from "./ConfirmDialog";
@@ -52,6 +53,8 @@ export default function LibraryBulkBar({
   const inApp = !useOfflineDownloads().unsupported;
   const playlistTriggerRef = useRef<HTMLButtonElement>(null);
   const noteTriggerRef = useRef<HTMLButtonElement>(null);
+  useMenuBackToClose(playlistOpen, onTogglePlaylist);
+  useMenuBackToClose(bulkNoteOpen, onToggleNote);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const deleteCopy = deleteConfirmCopy(useTrashRetentionDays(), {

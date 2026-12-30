@@ -61,7 +61,7 @@ Click **Select** in the toolbar to enter multi-select:
 | **Download** | Queue undownloaded / catalog items for download |
 | **Delete** | Remove selected videos from the library and move their files to the [trash](#trash) |
 
-Exit with **Cancel** or by leaving select mode.
+Exit with **Cancel** or Back.
 
 ## Trash { #trash }
 

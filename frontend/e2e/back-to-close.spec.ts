@@ -69,6 +69,13 @@ test("Back closes a question without answering it, then leaves the page", async 
   await expect(page).toHaveURL(/\/$/);
   // Still selecting, and nothing was deleted.
   await expect(page.getByText("1 selected")).toBeVisible();
+  // Then select mode, then the page.
+  await page.goBack();
+  await expect(page.getByText("1 selected")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("button", { name: "Select", exact: true })
+  ).toBeVisible();
   await page.goBack();
   await onPlaylists(page);
   await page.goForward();
@@ -88,8 +95,13 @@ test("a dialog closed any other way leaves nothing behind for Back", async ({
     const dialog = await askToDelete(page);
     await close(dialog);
     await expect(dialog).toHaveCount(0);
-    await settled(page);
+    await settled(page, 1); // select mode
   }
+  await page
+    .getByRole("button", { name: "Cancel", exact: true })
+    .last()
+    .click();
+  await settled(page);
   await page.goBack();
   await onPlaylists(page);
   await page.goForward();
@@ -259,6 +271,22 @@ test("a question half typed to Ask is still there when it opens again", async ({
   await expect(box).toHaveCount(0);
   await open.click();
   await expect(box).toHaveValue("Where do my");
+});
+
+test("Back ends selecting in the history before it leaves", async ({
+  page,
+}) => {
+  await openLibrary(page);
+  await page.getByRole("link", { name: /^History/ }).click();
+  await page.getByRole("button", { name: "Select" }).click();
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  await expect(done).toBeVisible();
+  await settled(page, 1);
+  await page.goBack();
+  await expect(done).toHaveCount(0);
+  await expect(page).toHaveURL(/\/history$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("a sheet opened by the address closes for good", async ({ page }) => {
@@ -497,6 +525,47 @@ test.describe("on a phone", () => {
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(/\/watch\//);
     await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test("Back closes the search box, then leaves the page", async ({ page }) => {
+    await openLibrary(page);
+    const box = page.getByLabel("Search library");
+    const search = page.getByRole("button", { name: "Search", exact: true });
+    await search.click();
+    await expect(box).toBeFocused();
+    await settled(page, 1);
+    await page.goBack();
+    await expect(box).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+
+    // With results: Back leaves the search, box and all.
+    await search.click();
+    await box.fill("kiln");
+    await expect(page).toHaveURL("/?q=kiln");
+    await settled(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(box).toHaveCount(0);
+    await page.goBack();
+    await onPlaylists(page);
+  });
+
+  test("Back closes a menu of the selection before the selection", async ({
+    page,
+  }) => {
+    await openLibrary(page);
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await videoCard(page, "Kiln fire").click();
+    await page.getByRole("button", { name: "Add note" }).click();
+    const note = page.getByRole("dialog", { name: "Note for selected videos" });
+    await expect(note).toBeVisible();
+    await settled(page, 2);
+    await page.goBack();
+    await expect(note).toHaveCount(0);
+    await expect(page.getByText("1 selected")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByText("1 selected")).toHaveCount(0);
     await expect(page).toHaveURL(/\/$/);
   });
 

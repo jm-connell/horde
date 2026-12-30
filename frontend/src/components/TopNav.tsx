@@ -152,9 +152,12 @@ export default function TopNav() {
       ? new URLSearchParams(location.search).get("q")
       : null;
   const typing = useRef(false);
+  const navigationType = useNavigationType();
   useEffect(() => {
     if (searchedFor) setSearchOpen(true);
-  }, [searchedFor]);
+    // Back out of the results: the box goes with them.
+    else if (navigationType === "POP") setSearchOpen(false);
+  }, [searchedFor, navigationType]);
 
   useEffect(() => {
     if (!useHamburger) {
@@ -344,7 +347,6 @@ export default function TopNav() {
 
   // A result opened from the home page's search keeps that search (not Back
   // to a video, which leaves a half-typed search in the box).
-  const navigationType = useNavigationType();
   const lastPathname = useRef(location.pathname);
   useEffect(() => {
     const from = lastPathname.current;
@@ -411,6 +413,8 @@ export default function TopNav() {
     onClose: () => setMenuOpen(false),
     triggerRef: menuBtnRef,
   });
+  // With results under it, Back leaves both.
+  useBackToClose(searchOpen && useHamburger && !searchedFor, closeSearch);
 
   const toggleMenu = () => {
     setSearchOpen(false);

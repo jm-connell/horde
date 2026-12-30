@@ -19,6 +19,7 @@ import {
   useContinueWatchingDismiss,
   useContinueYoutubeDismiss,
 } from "../hooks/useContinueWatchingDismiss";
+import { useBackToClose } from "../hooks/useBackToClose";
 import { useSettings } from "../hooks/useSettings";
 import { useOfflineMode } from "../offline/hooks";
 import { allowsVideo } from "../offline/limits";
@@ -125,6 +126,13 @@ function OnlineLibrary() {
     [debouncedSearch, searchOrder, videos, otherVideos]
   );
   const selection = useBulkSelection(selectableIds);
+  // Back ends select mode before it leaves the page. (A channel page and
+  // Recommended show no more of it than the bar of what is selected.)
+  useBackToClose(
+    selection.selectMode &&
+      (selection.selectedIds.size > 0 || !(onChannelPage || onRecommendedTab)),
+    selection.exit
+  );
   const bulkBar = useBulkActions({
     selectedIds: selection.selectedIds,
     videos,
