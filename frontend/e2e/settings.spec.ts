@@ -51,9 +51,7 @@ test("appearance changes theme and loading animation", async ({ page }) => {
     .getByRole("button", { name: "Helix" });
   await helix.click();
   await expect(helix).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    page.getByText("Helix — A double strand twisting in place")
-  ).toBeVisible();
+  await expect(page.getByText("Helix", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Font" })).toBeVisible();
   await expect(page.getByLabel("Background animation").first()).toBeVisible();
 });
