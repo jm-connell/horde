@@ -452,13 +452,14 @@ def test_preview_extraction_times_out_instead_of_hanging(client, app, monkeypatc
     assert slow.status_code == 504
     # The timed-out read still holds the only slot, so the next caller is told to wait.
     assert busy.status_code == 429
+    assert busy.json()["detail"] == "The server is busy. Try again in a moment."
 
 
 def test_thumbnail_candidate_grabs_are_capped(client, app, add_video):
     from app.services.limits import ConcurrencyLimit
 
     video = add_video(write_file=True)
-    app.state.thumbnail_grab_limit = ConcurrencyLimit("thumbnail grabs", 1, 0.05)
+    app.state.thumbnail_grab_limit = ConcurrencyLimit(1, 0.05)
 
     with app.state.thumbnail_grab_limit.slot():
         resp = client.post(f"/api/videos/{video.id}/thumbnail/candidates")

@@ -234,6 +234,8 @@ def test_requests_beyond_the_yt_dlp_slots_get_429_without_taking_threads(
         )
         assert second.status_code == 429
         assert second.headers["Retry-After"] == "5"
+        # The slots also carry feeds, comments and the player: not "link checks".
+        assert second.json()["detail"] == "The server is busy. Try again in a moment."
         assert time.monotonic() - started < 2
     finally:
         release.set()
