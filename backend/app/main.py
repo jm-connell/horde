@@ -11,12 +11,14 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
     JSONResponse,
     PlainTextResponse,
+    RedirectResponse,
     Response,
 )
 from fastapi.staticfiles import StaticFiles
@@ -756,6 +758,25 @@ class _ImmutableStaticFiles(StaticFiles):
         return response
 
 
+#: Where the public copy of the wiki is (``site_url`` in mkdocs.yml). MkDocs links
+#: from its not-found page, which shows at any depth, with this in front.
+WIKI_SITE_PATH = "/horde/"
+
+
+class _WikiFiles(StaticFiles):
+    """The wiki, with a not-found page whose links and styles are this Horde's."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code != 404 or not isinstance(response, FileResponse):
+            return response
+        page = await run_in_threadpool(Path(response.path).read_text, "utf-8")
+        here = base_path.public_path("/wiki/")
+        return HTMLResponse(
+            page.replace(f'"{WIKI_SITE_PATH}', f'"{here}'), status_code=404
+        )
+
+
 # Files the browser / service worker must revalidate on every load so app
 # updates are picked up promptly. Everything else at the root (icons) may be
 # cached briefly.
@@ -787,13 +808,12 @@ def _spa_file_response(path: Path) -> Response:
 
 def mount_frontend(target: FastAPI, frontend_dir: Path, wiki_dir: Path) -> None:
     """Serve the built React app (and wiki) from ``frontend_dir``."""
+    # Pages that are not the app's, asked for with a slash too many or too few.
+    respelled = {"docs/": "/docs", "redoc/": "/redoc"}
     # Mount before the SPA catch-all so /wiki/ is not swallowed by index.html.
     if wiki_dir.is_dir():
-        target.mount(
-            "/wiki",
-            StaticFiles(directory=wiki_dir, html=True),
-            name="wiki",
-        )
+        target.mount("/wiki", _WikiFiles(directory=wiki_dir, html=True), name="wiki")
+        respelled["wiki"] = "/wiki/"
 
     # In dev only the wiki is built here; the Vite server serves the SPA.
     if not (frontend_dir / "index.html").is_file():
@@ -813,6 +833,8 @@ def mount_frontend(target: FastAPI, frontend_dir: Path, wiki_dir: Path) -> None:
 
     @target.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str):
+        if full_path in respelled:
+            return RedirectResponse(respelled[full_path])
         # Serve real files when present, otherwise fall back to the SPA entry.
         candidate = (frontend_dir / full_path).resolve()
         if full_path and candidate.is_file() and candidate.is_relative_to(root):

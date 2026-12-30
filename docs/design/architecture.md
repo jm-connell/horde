@@ -95,7 +95,7 @@ errors anywhere -> install_error_handlers -> one JSON envelope
 - **Routers stay thin** (`app/api/`, one per area); logic lives in `app/services/`. New endpoints declare a `response_model` (`schemas.py`, `response_schemas.py`) or, for bytes and streams, a media type in `openapi_responses.py`.
 - **Errors** always have the shape `{detail, code, fields?, extra?, request_id?}` ([ADR 0005](../adr/0005-error-envelope-and-cursors.md)). An unexpected exception becomes a generic `500` carrying only the request id; the traceback goes to the log.
 - **Lists** (`/api/videos`, `/api/review`, tags) return `{items, next_cursor, total?}` and are walked with opaque cursors.
-- **Static files**: after the API routers, `mount_frontend` serves `/assets` (immutable), `/wiki` and the SPA fallback. Unknown `/api/...` paths and `sw.js` return a JSON 404, never `index.html`.
+- **Static files**: after the API routers, `mount_frontend` serves `/assets` (immutable), `/wiki` and the SPA fallback. Unknown `/api/...` paths and `sw.js` return a JSON 404, never `index.html`; `/wiki` and `/docs/` redirect to the page with the right slash. The wiki's not-found page is built with the path of the public site in its links (`site_url`), which is replaced as it is served.
 
 Detail: [Security](../ops/security.md), [Accounts and sign-in](../ops/authentication.md), [API overview](../architecture/api-overview.md).
 

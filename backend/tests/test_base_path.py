@@ -23,6 +23,11 @@ MANIFEST = {
     "icons": [{"src": "/icon-192.png"}],
     "share_target": {"action": "/download"},
 }
+# As MkDocs writes it: at any depth, so with the path of the public site.
+WIKI_404 = """<link rel="stylesheet" href="/horde/stylesheets/extra.css">
+<a href="/horde/features/">Features</a>
+<a href="https://github.com/jm-connell/horde">Source</a>
+<script id="__config">{"base": "/horde/"}</script>"""
 
 
 @pytest.fixture
@@ -38,6 +43,7 @@ def frontend(app, tmp_path):
         "assets/index-1.js": "// app",
         "wiki/index.html": "wiki",
         "wiki/guides/index.html": "guides",
+        "wiki/404.html": WIKI_404,
     }.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -143,6 +149,46 @@ def test_the_page_and_its_files(client, prefix):
     assert client.get(f"{prefix}/wiki/guides/").text == "guides"
     assert client.get(f"{prefix}/api/ping").json()
     assert client.get(f"{prefix}/api/nothing").json()["code"] == "not_found"
+
+
+@pytest.mark.usefixtures("frontend")
+@pytest.mark.parametrize("base", ["", "/horde"])
+def test_the_wiki_and_the_api_pages_with_and_without_a_slash(client, monkeypatch, base):
+    monkeypatch.setattr(config, "BASE_PATH", base)
+    for asked, page in {
+        "/wiki": "/wiki/",
+        "/docs/": "/docs",
+        "/redoc/": "/redoc",
+    }.items():
+        moved = client.get(base + asked, follow_redirects=False)
+        assert moved.headers.get("location") == base + page, asked
+
+
+@pytest.mark.usefixtures("frontend")
+@pytest.mark.parametrize("base", ["", "/horde", "/apps/horde"])
+def test_the_wikis_not_found_page_leads_back_into_it(client, monkeypatch, base):
+    monkeypatch.setattr(config, "BASE_PATH", base)
+    page = client.get(f"{base}/wiki/no/such/page/")
+    assert page.status_code == 404
+    assert page.headers["content-type"].startswith("text/html")
+    assert f'href="{base}/wiki/stylesheets/extra.css"' in page.text
+    assert f'href="{base}/wiki/features/"' in page.text
+    assert f'"base": "{base}/wiki/"' in page.text
+    assert 'href="https://github.com/jm-connell/horde"' in page.text
+
+
+def test_the_public_site_is_at_the_path_the_not_found_page_is_built_for():
+    from pathlib import Path
+
+    from app import main
+
+    config_file = Path(__file__).resolve().parents[2] / "mkdocs.yml"
+    site = next(
+        line.split()[1]
+        for line in config_file.read_text(encoding="utf-8").splitlines()
+        if line.startswith("site_url:")
+    )
+    assert site.endswith(f"github.io{main.WIKI_SITE_PATH}")
 
 
 @pytest.mark.usefixtures("frontend", "under_horde")
