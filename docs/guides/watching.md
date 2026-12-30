@@ -32,6 +32,7 @@ to Horde has their own position in the same video.
 | **Near end** | At **≥ 90%** of duration, progress is **cleared** (treated as finished; next open starts from the beginning) |
 | **Resume** | Reopening `/watch/:id` seeks to the saved position when it is meaningful, as saved by any of your devices (no reload needed) |
 | **Coming back to a paused tab** | If you moved on in the same video on another device meanwhile, the paused player jumps to that position when the tab or window comes back to the front. It does not start playing, and a playing video is never moved |
+| **A page left paused** | Pressing play on it after you moved on in the same video on another device goes to that newer position first, so the old one is not saved over it |
 | **Mini-player** | Expanding the mini-player (or opening the video it is playing) carries on from the playhead, unless another device of yours has saved a newer position since |
 
 Continue watching on the [Library](library.md) and [History](history.md) pages uses the same progress fields.

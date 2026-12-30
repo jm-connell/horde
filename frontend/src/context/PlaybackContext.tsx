@@ -177,7 +177,11 @@ export interface PlaybackActions {
    * floats the chat.
    */
   setChatDocked: (floatChat: (() => void) | null) => void;
-  playVideo: (video: Video, opts?: { queue?: QueueEntry[] }) => void;
+  /** `savedSec`: the account's saved place, when the video starts elsewhere. */
+  playVideo: (
+    video: Video,
+    opts?: { queue?: QueueEntry[]; savedSec?: number }
+  ) => void;
   playStream: (session: StreamSession) => void;
   /** Latest stream playback position (seconds). */
   getStreamPosition: () => number;
@@ -335,7 +339,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   // Persist the watch position for this account (throttled; see the hook).
   const streamPlayingRef = useRef(false);
   streamPlayingRef.current = stream !== null;
-  const { noteSaved, startPosition } = useAccountPosition({
+  const { noteSaved, startPosition, maySave } = useAccountPosition({
     currentRef,
     streamPlayingRef,
     hostRef,
@@ -558,8 +562,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const playVideo = useCallback(
-    (opened: Video, opts?: { queue?: QueueEntry[] }) => {
-      const from = startPosition(opened);
+    (opened: Video, opts?: { queue?: QueueEntry[]; savedSec?: number }) => {
+      const from = startPosition(opened, opts?.savedSec);
       const video =
         from === opened.last_position_sec
           ? opened
@@ -1228,7 +1232,9 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         initialPosition={current.last_position_sec}
         onProgress={(sec) => {
           libraryPosRef.current = sec;
-          progressSaver.report(current.id, sec, current.duration_sec);
+          if (maySave(current, sec)) {
+            progressSaver.report(current.id, sec, current.duration_sec);
+          }
         }}
         chapters={libraryChapters}
         sponsorSegments={sponsorSegments}
