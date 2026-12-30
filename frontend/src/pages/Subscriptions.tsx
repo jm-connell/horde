@@ -12,6 +12,7 @@ import { useSettings } from "../hooks/useSettings";
 import { useAskChannels } from "../queries/ask";
 import {
   useChannelAvatar,
+  useChannelFace,
   useLiveNow,
   useSubscribe,
   useSubscriptions,
@@ -19,7 +20,7 @@ import {
 import { queryKeys } from "../queries/keys";
 import { useChannels } from "../queries/videos";
 import type { AskChannel, LiveChannel, Subscription } from "../types";
-import { formatCompactCount, formatRelative } from "../utils";
+import { formatCompactCount } from "../utils";
 import { askChannelFinder } from "./ask/askLinks";
 import { saveChannelUrl } from "./libraryStorage";
 import AddChannel from "./subscriptions/AddChannel";
@@ -40,6 +41,9 @@ function channelHref(sub: Subscription): string {
 function channelName(sub: Subscription): string {
   return sub.channel_name ?? sub.channel_url;
 }
+
+const CARDS =
+  "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
 const chip =
   "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-ink-800 px-1.5 py-px text-[11px] leading-4 text-gray-300 ring-1 ring-ink-700";
@@ -127,11 +131,6 @@ function SettingsButton({
   );
 }
 
-function videoCount(sub: Subscription): string {
-  if (sub.video_count === 0) return "";
-  return sub.video_count === 1 ? "1 video" : `${sub.video_count} videos`;
-}
-
 const SubscriptionCard = memo(function SubscriptionCard({
   sub,
   ask,
@@ -142,97 +141,93 @@ const SubscriptionCard = memo(function SubscriptionCard({
   ask: AskChannel | null;
   /** The broadcast that is on now. */
   live: LiveChannel | undefined;
-  onOpen: (sub: Subscription) => void;
+  /** Its settings, if there are any for this account. */
+  onOpen: ((sub: Subscription) => void) | undefined;
 }) {
   const name = channelName(sub);
+  const face = useChannelFace(sub.channel_url);
+  const subscribers = face.data?.subscriber_count ?? sub.subscriber_count;
   return (
     <li className="ui-panel flex items-center gap-2.5 rounded-xl bg-ink-900 py-2 pl-2.5 pr-1.5 ring-1 ring-ink-700">
       <Avatar sub={sub} size="md" />
       <div className="min-w-0 flex-1">
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-baseline gap-1.5">
-            <Link
-              to={channelHref(sub)}
-              onClick={() => saveChannelUrl(name, sub.channel_url)}
-              className="min-w-0 truncate text-sm font-medium text-gray-100 hover:text-accent"
-            >
-              {name}
-            </Link>
-            {sub.subscriber_count != null && (
-              <span
-                className="shrink-0 text-xs text-muted"
-                title={`${sub.subscriber_count.toLocaleString()} subscribers on YouTube`}
-              >
-                {formatCompactCount(sub.subscriber_count)} subs
-              </span>
-            )}
-          </div>
-          <div className="flex min-w-0 items-center gap-1.5">
-            {live && (
-              <Link
-                to={liveHref(live)}
-                title={live.title ?? undefined}
-                aria-label={`Watch ${name} live`}
-                className={`${chip} hover:text-accent`}
-              >
-                <span
-                  aria-hidden
-                  className="h-1.5 w-1.5 rounded-full bg-red-500/80"
-                />
-                Live
-              </Link>
-            )}
-            <p
-              className="min-w-0 shrink-[2] truncate text-xs text-muted empty:hidden"
-              title={
-                sub.checked_at
-                  ? `Checked ${formatRelative(sub.checked_at)}`
-                  : undefined
-              }
-            >
-              {videoCount(sub)}
-            </p>
-            <StatusChips sub={sub} ask={ask} />
-          </div>
+        <Link
+          to={channelHref(sub)}
+          onClick={() => saveChannelUrl(name, sub.channel_url)}
+          className="block truncate text-sm font-medium text-gray-100 hover:text-accent"
+        >
+          {name}
+        </Link>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <p className="shrink-0 text-xs text-muted empty:hidden">
+            {subscribers != null
+              ? `${formatCompactCount(subscribers)} ${subscribers === 1 ? "subscriber" : "subscribers"}`
+              : // Its line is kept while it is read, so the name stays put.
+                face.isLoading && "\u00a0"}
+          </p>
+          <StatusChips sub={sub} ask={ask} />
         </div>
       </div>
-      <SettingsButton sub={sub} onOpen={onOpen} />
+      {live && (
+        <Link
+          to={liveHref(live)}
+          title={live.title ?? undefined}
+          aria-label={`Watch ${name} live`}
+          className={`${chip} hover:text-accent`}
+        >
+          <span
+            aria-hidden
+            className="h-1.5 w-1.5 rounded-full bg-red-500/80"
+          />
+          Live
+        </Link>
+      )}
+      {onOpen && <SettingsButton sub={sub} onOpen={onOpen} />}
     </li>
   );
 });
 
 /**
- * Parental controls: the channels this account may watch, as the server lists
- * them. A phone has no other list, and one nobody has saved a video from is on
- * no other page.
+ * Parental controls: every channel this account may watch, subscribed or not. A
+ * phone has no other list, and one nobody has saved a video from is on no other
+ * page.
  */
-function AllowedChannels() {
+function AllowedChannels({
+  subscriptions,
+  liveOf,
+  onOpen,
+}: {
+  subscriptions: Subscription[];
+  liveOf: ReadonlyMap<string | null, LiveChannel>;
+  onOpen: (sub: Subscription) => void;
+}) {
   const channels = useChannels("alphabetical", "asc").data ?? [];
-  if (channels.length === 0) return null;
   return (
-    <section className="mt-8">
-      <h2
-        id="allowed-channels"
-        className="mb-2 text-sm font-medium text-gray-200"
-      >
-        Your channels
-      </h2>
-      <ul className="flex flex-wrap gap-2" aria-labelledby="allowed-channels">
-        {channels.map((c) => (
-          <li key={c.channel} className="min-w-0">
-            <Link
-              to={`/?${new URLSearchParams({ channel: c.channel })}`}
-              onClick={() =>
-                c.channel_url && saveChannelUrl(c.channel, c.channel_url)
-              }
-              className={`${button("secondary", "sm")} block max-w-full truncate`}
-            >
-              {c.channel}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ul className={CARDS} aria-label="Subscriptions">
+      {channels.map((c) => {
+        const url = normalizeChannelUrl(c.channel_url ?? "");
+        const sub = subscriptions.find(
+          (s) => url !== null && normalizeChannelUrl(s.channel_url) === url
+        );
+        return (
+          <SubscriptionCard
+            key={c.channel}
+            sub={{
+              following: false,
+              autodownload: false,
+              ...sub,
+              channel_url: c.channel_url ?? "",
+              channel_name: c.channel,
+              video_count: c.count,
+              subscriber_count: c.subscriber_count,
+            }}
+            ask={null}
+            live={liveOf.get(url)}
+            onOpen={sub && onOpen}
+          />
+        );
+      })}
+    </ul>
   );
 }
 
@@ -363,7 +358,7 @@ export default function Subscriptions() {
     <div className="mx-auto max-w-6xl">
       <div className="mb-4 flex flex-wrap items-baseline gap-x-3">
         <h1 className="text-2xl font-bold text-gray-100">Subscriptions</h1>
-        {allMine.length > 0 && (
+        {allMine.length > 0 && !limited && (
           <span className="text-sm text-muted">{allMine.length}</span>
         )}
       </div>
@@ -392,19 +387,20 @@ export default function Subscriptions() {
         </p>
       ) : (
         <>
-          {mine.length === 0 ? (
-            !limited && (
-              <p className="py-10 text-center text-lg text-muted">
-                {can("manage_subscriptions")
-                  ? "No subscriptions yet"
-                  : "Your account can’t subscribe to channels"}
-              </p>
-            )
+          {limited ? (
+            <AllowedChannels
+              subscriptions={mine}
+              liveOf={liveOf}
+              onOpen={setOpen}
+            />
+          ) : mine.length === 0 ? (
+            <p className="py-10 text-center text-lg text-muted">
+              {can("manage_subscriptions")
+                ? "No subscriptions yet"
+                : "Your account can’t subscribe to channels"}
+            </p>
           ) : (
-            <ul
-              className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-              aria-label="Subscriptions"
-            >
+            <ul className={CARDS} aria-label="Subscriptions">
               {mine.map((sub) => (
                 <SubscriptionCard
                   key={sub.channel_url}
@@ -416,7 +412,6 @@ export default function Subscriptions() {
               ))}
             </ul>
           )}
-          {limited && <AllowedChannels />}
           {server.length > 0 && (
             <section className="mt-8" aria-labelledby="server-channels">
               <h2

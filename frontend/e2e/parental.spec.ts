@@ -184,7 +184,7 @@ test("a member can be given a channel nobody downloaded from", async ({
     await member.goto("/");
     await member.getByRole("link", { name: "Your channels" }).click();
     await member
-      .getByRole("list", { name: "Your channels" })
+      .getByRole("list", { name: "Subscriptions" })
       .getByRole("link", { name: "NASA" })
       .click();
     await expect(feedCard(member, "Liftoff")).toBeVisible();
@@ -233,7 +233,9 @@ test("a limited member is told plainly what is not theirs to watch", async ({
 
     await member.goto("/subscriptions");
     await expect(
-      member.getByRole("list", { name: "Your channels" })
+      member
+        .getByRole("list", { name: "Subscriptions" })
+        .getByRole("link", { name: "Kiln" })
     ).toBeVisible();
   } finally {
     await ctx.close();

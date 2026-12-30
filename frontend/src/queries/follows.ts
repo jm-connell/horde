@@ -183,15 +183,19 @@ export function useLiveViewers(videoId: string | null) {
   return query.data?.viewers ?? null;
 }
 
-/** A YouTube channel's profile picture URL (null when it has none or is not known). */
-export function useChannelAvatar(url: string | null) {
-  const query = useQuery({
+/** What a YouTube channel's page shows of it: picture and subscribers. */
+export function useChannelFace(url: string | null) {
+  return useQuery({
     queryKey: queryKeys.channels.avatar(url ?? ""),
     queryFn: ({ signal }) => api.getChannelAvatar(url ?? "", { signal }),
     enabled: Boolean(url),
     staleTime: Infinity,
   });
-  return query.data?.url ?? null;
+}
+
+/** A YouTube channel's profile picture URL (null when it has none or is not known). */
+export function useChannelAvatar(url: string | null) {
+  return useChannelFace(url).data?.url ?? null;
 }
 
 function liveFeedEntry(live: LiveChannel): ChannelFeedEntry {

@@ -61,8 +61,11 @@ All notable changes to Horde are documented here. The format follows
 - **Browser tabs and bookmarks are named after the page,** such as "Kiln fire ·
   Horde", instead of "Horde" for all of them.
 - **Sorting by Title starts at A.** It started at Z.
+- **Subscriptions show how many subscribe to each channel.** Only channels with a
+  downloaded video had the number. It comes from the page the picture is read from,
+  so YouTube gets no more requests.
 - **Less text on the Subscriptions and Account pages.** The paragraphs under the
-  headings are gone.
+  headings are gone, and the permissions are described in a few words.
 
 ### Fixed
 

@@ -1472,7 +1472,8 @@ export interface paths {
         };
         /**
          * Get Channel Avatar
-         * @description The channel's profile picture, read from its YouTube page and remembered.
+         * @description The channel's profile picture and subscriber count, read from its YouTube page
+         *     and remembered.
          */
         get: operations["get_channel_avatar_api_channels_avatar_get"];
         put?: never;
@@ -6850,9 +6851,12 @@ export interface components {
         };
         /**
          * ChannelAvatarRead
-         * @description A channel's profile picture on YouTube's image host (null when unknown).
+         * @description A channel's profile picture on YouTube's image host, and its subscribers as
+         *     YouTube rounds them (null when unknown).
          */
         ChannelAvatarRead: {
+            /** Subscriber Count */
+            subscriber_count?: number | null;
             /** Url */
             url?: string | null;
         };

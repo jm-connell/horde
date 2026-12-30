@@ -137,12 +137,12 @@ def preview_channel(
         raise CodedHTTPException(
             502, "YouTube is not answering right now", "youtube_unavailable"
         ) from exc
-    avatar = channel_avatar.parse_avatar(page)
-    channel_avatar.cache().put(url, avatar)
+    face = channel_avatar.parse_face(page)
+    channel_avatar.cache().put(url, face)
     return FollowPreviewRead(
         channel_url=url,
         channel_name=name or parse_channel_name(page),
-        avatar_url=avatar,
+        avatar_url=face.avatar,
     )
 
 

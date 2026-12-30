@@ -550,9 +550,11 @@ class ChannelStat(BaseModel):
 
 
 class ChannelAvatarRead(BaseModel):
-    """A channel's profile picture on YouTube's image host (null when unknown)."""
+    """A channel's profile picture on YouTube's image host, and its subscribers as
+    YouTube rounds them (null when unknown)."""
 
     url: str | None = None
+    subscriber_count: int | None = None
 
 
 class ChannelSearchHit(BaseModel):

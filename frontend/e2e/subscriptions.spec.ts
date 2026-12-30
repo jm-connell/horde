@@ -171,32 +171,29 @@ test("unticking Ask indexing subscribes without indexing", async ({ page }) => {
   expect(asked).toBe(0);
 });
 
-test("a card shows the channel's subscriber count beside its name", async ({
-  page,
-}) => {
-  await page.route(/\/api\/channels\/subscriptions$/, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as {
-      items: { channel_url: string; subscriber_count: number | null }[];
-    };
-    body.items = body.items.map((item) =>
-      item.channel_url.endsWith("@e2esubcount")
-        ? { ...item, subscriber_count: 19_500_000 }
-        : item
-    );
-    return route.fulfill({ response, json: body });
-  });
-  await page.goto("/subscriptions");
-  await page
-    .getByLabel("Find a YouTube channel: name, link or @handle")
-    .fill("@e2esubcount");
-  await page.getByLabel(/Index for Ask and search/).uncheck();
-  await page.getByRole("button", { name: "Subscribe", exact: true }).click();
-  const row = card(page, "e2esubcount");
-  await expect(row.getByText("19.5M subs")).toHaveAttribute(
-    "title",
-    "19,500,000 subscribers on YouTube"
+test("every card says how many subscribe to its channel", async ({ page }) => {
+  // Read from the channel's page, along with its picture.
+  await page.route(/\/api\/channels\/avatar\?/, (route) =>
+    route.fulfill({
+      json: {
+        url: null,
+        subscriber_count: route.request().url().includes("e2esubcount")
+          ? 19_500_000
+          : 225_000,
+      },
+    })
   );
+  await page.goto("/subscriptions");
+  for (const handle of ["e2esubcount", "e2esmallone"]) {
+    await page
+      .getByLabel("Find a YouTube channel: name, link or @handle")
+      .fill(`@${handle}`);
+    await page.getByLabel(/Index for Ask and search/).uncheck();
+    await page.getByRole("button", { name: "Subscribe", exact: true }).click();
+    await expect(card(page, handle)).toBeVisible();
+  }
+  await expect(card(page, "e2esubcount")).toContainText("19.5M subscribers");
+  await expect(card(page, "e2esmallone")).toContainText("225K subscribers");
 });
 
 test("typing a name searches YouTube and shows the pick before subscribing", async ({
