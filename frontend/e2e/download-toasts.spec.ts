@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { expect, test, videoCard } from "./fixtures";
+import { contextAs, CSRF_HEADERS, expect, test, videoCard } from "./fixtures";
 
 type Job = { id: number; status: string; title: string | null };
 
@@ -149,4 +149,38 @@ test("the fields of a new download and the buttons on a card say what they are f
       exact: true,
     })
   ).toBeAttached();
+});
+
+test("an administrator is told whose download failed", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const ctx = await contextAs(browser, baseURL, "member");
+  const added = await ctx.request.post("/api/downloads", {
+    headers: CSRF_HEADERS,
+    data: { url: "https://example.com/theirs", quality_preset: "best" },
+  });
+  expect(added.ok()).toBeTruthy();
+  const { id } = (await added.json()) as Job;
+  await ctx.close();
+  let failed = false;
+  await streamEvents(page, () => [
+    failed
+      ? {
+          job_id: id,
+          status: "error",
+          error_kind: "unknown",
+          error: "Their failure text",
+        }
+      : { job_id: id, status: "downloading", progress: 10 },
+  ]);
+
+  const listed = page.waitForResponse("**/api/downloads");
+  await page.goto("/history");
+  await listed;
+  failed = true;
+  await expect(
+    page.getByText("member’s download: Their failure text")
+  ).toBeVisible();
 });

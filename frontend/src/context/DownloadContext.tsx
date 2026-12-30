@@ -458,13 +458,17 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
         seenActive.current.add(jobId);
         return;
       }
+      // Set for administrators, on other people's downloads.
+      const owner = cached?.find((j) => j.id === jobId)?.requested_by;
+      const say = (text: string) =>
+        showToast(owner ? `${owner}\u2019s download: ${text}` : text);
       refreshJob(jobId);
       const announce = seenActive.current.has(jobId);
       if (event.status === "completed") {
         const videoId = event.video_id ?? null;
         completionListeners.current.forEach((cb) => cb(videoId, event));
         if (announce && event.quality_warning) {
-          showToast(event.quality_warning);
+          say(event.quality_warning);
         }
         return;
       }
@@ -475,7 +479,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
           !toastedCancelled.current.has(jobId)
         ) {
           toastedCancelled.current.add(jobId);
-          showToast("Cancelled");
+          say("Cancelled");
         }
         return;
       }
@@ -486,7 +490,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       ) {
         if (restartingJobs.current.has(jobId)) return;
         toastedErrors.current.add(jobId);
-        showToast(downloadErrorToast(event.error_kind, event.error));
+        say(downloadErrorToast(event.error_kind, event.error));
       }
     },
     [
