@@ -68,6 +68,9 @@ All notable changes to Horde are documented here. The format follows
   were writing a note, editing its details or picking a clip, Horde went on to the
   next one and the text was gone. It now waits. A link on the page asks before it
   drops what you typed, and so does closing or reloading the tab.
+- **The mini player no longer takes you off the page.** When its video ended, Horde
+  opened the next one's page, whatever you were doing. The queue now goes on in the
+  mini player, and nothing else starts there by itself.
 - **The countdown to the next video fits a phone.** Its buttons were cut off at the
   edge of the picture. **Escape** and playing the video again stop it now.
 - **A clip or a copy on your device no longer marks the video as replaced.** The
@@ -76,6 +79,21 @@ All notable changes to Horde are documented here. The format follows
   there was no other place for it.
 - **The YT switch in the search bar is only shown to administrators.** For everybody
   else it answered "Administrator access required".
+- **The keys go back to the player after you set the volume with the mouse.** Space
+  scrolled the page and the arrows changed the volume; now they pause and seek
+  again. Reached with Tab, the slider still takes the arrows.
+- **Up next can be reordered with the keyboard.** Tab to the grip and press the up
+  and down arrows. Removing a video with the keyboard moves on to the next one
+  instead of losing your place.
+- **Changing `--accent` in custom CSS recolors links, the logo and the open menu
+  item too.** The example in Settings and the wiki's recipe now cover the whole
+  accent in every theme.
+- **Settings → System agrees with itself about updates.** The checklist no longer
+  reports a failed check on a server that is up to date, and when a check does
+  fail, Updates says so.
+- **"More like this" shows its last line whole at a large text size,** the "?" on a
+  YouTube result no longer covers **+ Queue**, and making a playlist no longer
+  scrolls it out of sight.
 - **Parental controls now cover videos saved on a device.** An account limited to
   chosen channels finds only those channels' saved videos, also without a
   connection and whoever saved them. Taking a channel away hides its copies the

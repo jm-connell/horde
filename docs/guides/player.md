@@ -133,7 +133,7 @@ The watch queue is stored in **`sessionStorage`** under the key `horde.queue`.
 
 - Queue from playlists (**Play all**), related picks, or UI queue actions
 - Drag a video by the grip on its left to reorder, or move the focus to it with Tab and press the up and down arrow keys
-- Queue advances immediately when the current item ends
+- Queue advances immediately when the current item ends. Beside another page it goes on in the mini player, and the page stays; a video that is not downloaded waits until you open it
 - Closing the browser tab clears `sessionStorage` (queue is session-scoped)
 
 ## Related

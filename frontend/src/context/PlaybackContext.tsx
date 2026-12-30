@@ -504,6 +504,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const miniPlayerActive = Boolean(
     activeSession && !dock && !(!touchPhone && mode === "windowed")
   );
+  const isMiniRef = useRef(miniPlayerActive);
+  isMiniRef.current = miniPlayerActive;
 
   // Publish mini-player bounds so floating UI (download panel / queue) can avoid it.
   useEffect(() => {
@@ -806,6 +808,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     (video: QueueEntry, note: string | null = null) => {
       clearUpNext();
       if (!atEnd.current || holds.current > 0) return;
+      // Beside another page the card is not shown, and nobody asked to leave.
+      if (isMiniRef.current) return;
       setUpNext(video);
       setUpNextNote(note);
       setUpNextSeconds(8);
@@ -829,6 +833,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const advance = useCallback(() => {
     const [next, ...rest] = queueRef.current;
     if (!next) return;
+    // Beside another page the queue goes on in the mini player. A stream only
+    // plays on its own page: it waits in the queue.
+    const mini = isMiniRef.current;
+    if (mini && isQueuedStream(next)) return;
     setQueue(rest);
     if (isQueuedStream(next)) {
       // The watch page loads it and starts playback, as when its card is opened.
@@ -838,7 +846,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     setStream(null);
     setMediaSuspended(false);
     setCurrent(next);
-    navigate(`/watch/${next.id}`);
+    if (!mini) navigate(`/watch/${next.id}`);
   }, [navigate]);
 
   // Reset saved progress when a video finishes so it leaves Continue watching.

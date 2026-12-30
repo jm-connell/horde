@@ -92,6 +92,7 @@ If **Autoplay related** is on and the play queue is empty when a video ends, Hor
 
 - Cancel or play immediately from the overlay controls
 - **Cancel**, **Escape**, playing the video again or turning autoplay off cancels the overlay
+- In the mini player there is no countdown: beside another page only the queue goes on
 - Nothing starts by itself, the queue included, while you edit the details or a note, or pick a clip
 - Items already in the [player queue](player.md) advance immediately without the related countdown
 

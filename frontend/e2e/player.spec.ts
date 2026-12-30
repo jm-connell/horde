@@ -775,6 +775,22 @@ test.describe("mini player", () => {
     await expect(page.locator("video")).toHaveCount(0);
   });
 
+  test("the queue goes on in it and leaves the page alone", async ({
+    page,
+  }) => {
+    const mini = await toMiniPlayer(page);
+    const card = videoCard(page, "Kiln fire");
+    await card.hover();
+    await card.getByRole("button", { name: /Queue/ }).click();
+    await page
+      .locator("video")
+      .first()
+      .evaluate((v) => v.dispatchEvent(new Event("ended")));
+    await expect(mini).toContainText("Kiln fire");
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+    await expect(page).not.toHaveURL(/\/watch\//);
+  });
+
   test("the keys belong to the page while the player is mini", async ({
     page,
   }) => {
