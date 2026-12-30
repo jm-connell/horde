@@ -190,6 +190,8 @@ while everything is fine.
 In **offline mode**:
 
 - Home shows only downloaded videos, and they play from local storage.
+- A video that is not saved on this device says so when you open it, and loads
+  by itself once the connection is back.
 - Playlists, History, Download and Import are greyed out.
 - Videos other accounts keep private are not listed; the Offline page says how
   many there are and offers **Unlock** (see [above](#sharing)).

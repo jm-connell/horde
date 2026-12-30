@@ -96,13 +96,14 @@ export default function Watch() {
   const { mode, queue, fileMissingId } = usePlaybackSession();
 
   const libraryValid = Number.isFinite(libraryId) && libraryId !== 0;
-  const { source, setSource, loading, error, retry, setVideo } = useWatchVideo({
-    libraryId,
-    libraryValid,
-    streamUrlParam,
-    channelParam,
-    startParam,
-  });
+  const { source, setSource, loading, error, offline, retry, setVideo } =
+    useWatchVideo({
+      libraryId,
+      libraryValid,
+      streamUrlParam,
+      channelParam,
+      startParam,
+    });
   // What a stream does not need to start waits until it has (see the hook).
   const streamStarted = useStreamStarted(source);
   const streamDownload = useStreamDownload({
@@ -346,6 +347,11 @@ export default function Watch() {
           <button type="button" onClick={retry} className={button("primary")}>
             Retry
           </button>
+        )}
+        {offline && (
+          <Link to="/offline" className={`${button("primary")} inline-block`}>
+            Offline videos
+          </Link>
         )}
         <div>
           <Link
