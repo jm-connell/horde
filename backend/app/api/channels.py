@@ -6,7 +6,14 @@ import logging
 from collections.abc import Iterable
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+)
 from sqlmodel import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -164,24 +171,36 @@ def list_channels(
 @router.get("/channels/avatar", response_model=ChannelAvatarRead)
 async def get_channel_avatar(
     request: Request,
+    background: BackgroundTasks,
     url: str = Query(..., max_length=2048, description="The channel's URL"),
 ):
     """The channel's profile picture and subscriber count, read from its YouTube page
-    and remembered."""
+    and remembered. Older than a week they are answered as they are, and read again
+    after that."""
     channel_url = follows.normalize_channel_url(url)
     if not channel_url or not ytdlp_extract.is_youtube_url(channel_url):
         raise CodedHTTPException(400, "Not a YouTube channel URL", "invalid_url")
     avatars = channel_avatar.cache()
     known, face = avatars.get(channel_url)
-    if not known and not e2e_mode.enabled():
+
+    async def read() -> channel_avatar.ChannelFace:
+        found = face
         try:
             async with request.app.state.ytdlp_slots.slot():
-                face = await run_in_threadpool(channel_avatar.read_face, channel_url)
+                found = await run_in_threadpool(channel_avatar.read_face, channel_url)
         except channel_avatar.AvatarUnreadable:
             # Keep what was known (or remember "none") and try again later.
             logger.debug("could not read the channel page of %s", url, exc_info=True)
-        avatars.put(channel_url, face)
-    return ChannelAvatarRead(url=face.avatar, subscriber_count=face.subscribers)
+        await run_in_threadpool(avatars.put, channel_url, found)
+        return found
+
+    shown = face
+    if not known and not e2e_mode.enabled():
+        if face.avatar:
+            background.add_task(read)
+        else:
+            shown = await read()
+    return ChannelAvatarRead(url=shown.avatar, subscriber_count=shown.subscribers)
 
 
 def _retention_summary(row: ChannelRetention | None) -> ChannelRetentionSummary | None:

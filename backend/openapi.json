@@ -15510,6 +15510,17 @@
             "title": "Autodownload",
             "type": "boolean"
           },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
           "channel_name": {
             "anyOf": [
               {
@@ -22835,7 +22846,7 @@
     },
     "/api/channels/avatar": {
       "get": {
-        "description": "The channel's profile picture and subscriber count, read from its YouTube page\nand remembered.",
+        "description": "The channel's profile picture and subscriber count, read from its YouTube page\nand remembered. Older than a week they are answered as they are, and read again\nafter that.",
         "operationId": "get_channel_avatar_api_channels_avatar_get",
         "parameters": [
           {

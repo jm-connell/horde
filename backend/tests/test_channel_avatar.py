@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.context import current
 from app.services import channel_avatar
 from app.services.url_safety import FetchResult, UrlFetchError
 
@@ -103,3 +104,21 @@ def test_a_failed_refresh_keeps_the_known_avatar(client, pages, monkeypatch):
     assert body["url"] and "=s176" in body["url"]
     assert body["subscriber_count"] == 71
     assert len(pages.fetched) == 2
+
+
+def test_after_a_restart_the_pictures_come_with_the_subscriptions(client, pages):
+    pages.body = _page(AVATAR, "71 thousand subscribers")
+    followed = client.put(
+        "/api/follows", json={"channel_url": CHANNEL, "channel_name": "Kiln Works"}
+    )
+    assert followed.status_code == 200, followed.text
+
+    def listed():
+        (sub,) = client.get("/api/channels/subscriptions").json()["items"]
+        return sub["avatar_url"], sub["subscriber_count"]
+
+    assert listed() == (None, None)
+    known = client.get("/api/channels/avatar", params={"url": CHANNEL}).json()
+    current().caches.clear()
+    assert listed() == (known["url"], 71_000)
+    assert len(pages.fetched) == 1

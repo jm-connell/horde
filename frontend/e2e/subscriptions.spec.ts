@@ -224,6 +224,37 @@ test("every card says how many subscribe to its channel", async ({ page }) => {
   await expect(card(page, "e2esmallone")).toContainText("225K subscribers");
 });
 
+test("pictures the server knows come with the list, not one by one", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  await page.route(/\/api\/channels\/avatar\?/, (route) => {
+    asked.push(decodeURIComponent(route.request().url()));
+    return route.fulfill({ json: { url: null, subscriber_count: 900 } });
+  });
+  await page.route(/\/api\/channels\/subscriptions$/, (route) =>
+    route.fulfill({
+      json: {
+        items: ["known", "unread"].map((name) => ({
+          channel_url: `https://youtube.com/@${name}`,
+          channel_name: name,
+          following: true,
+          autodownload: false,
+          video_count: 0,
+          subscriber_count: name === "known" ? 71_000 : null,
+          avatar_url: name === "known" ? "/icon-192.png" : null,
+        })),
+        next_cursor: null,
+      },
+    })
+  );
+  await page.goto("/subscriptions");
+  await expect(card(page, "known")).toContainText("71K subscribers");
+  await expect(card(page, "known").locator("img")).toBeVisible();
+  await expect(card(page, "unread")).toContainText("900 subscribers");
+  expect(asked.filter((url) => url.includes("@known"))).toEqual([]);
+});
+
 test("typing a name searches YouTube and shows the pick before subscribing", async ({
   page,
 }) => {

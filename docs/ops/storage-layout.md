@@ -125,6 +125,7 @@ data/
   app_settings.json        # Settings UI persistence
   feed_meta_cache.json     # Channel feed metadata cache
   live_channels.json       # When subscribed channels were last checked and last live
+  channel_faces.json       # Channels' profile pictures (addresses) and subscriber counts
   thumbnails/              # Cached poster images (`{id}.jpg`, `{id}_sm.jpg`, `playlist_{id}.jpg`)
   sprites/                 # Seek-preview sprite sheets (+ JSON sidecars)
   backgrounds/             # Custom UI backgrounds
@@ -143,6 +144,7 @@ data/
 | `app_settings.json` | Prefer keep; otherwise reconfigure in Settings |
 | `feed_meta_cache.json` | Yes — rebuilt as feeds are browsed |
 | `live_channels.json` | Yes — rebuilt by the next live checks |
+| `channel_faces.json` | Yes — read again from YouTube as the channels are shown |
 | `thumbnails/` | Yes — regenerate from media / source |
 | `sprites/` | Yes — regenerate on demand |
 | `backgrounds/`, `fonts/` | User uploads — keep if you customized appearance |

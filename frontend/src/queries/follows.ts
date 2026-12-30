@@ -12,6 +12,7 @@ import {
   normalizeChannelUrl,
 } from "../utils/followUrl";
 import type {
+  ChannelAvatar,
   ChannelFeedEntry,
   FollowedChannel,
   LiveChannel,
@@ -61,9 +62,20 @@ export function useSubscribeOffer(
 
 /** The Subscriptions page: follows, automatic downloads and cleanup rules. */
 export function useSubscriptions() {
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.follows.subscriptions,
-    queryFn: ({ signal }) => api.listSubscriptions({ signal }),
+    queryFn: async ({ signal }) => {
+      const list = await api.listSubscriptions({ signal });
+      // The pictures the server knows come along: no request for each of them.
+      for (const s of list.items)
+        if (s.avatar_url)
+          queryClient.setQueryData<ChannelAvatar>(
+            queryKeys.channels.avatar(s.channel_url),
+            { url: s.avatar_url, subscriber_count: s.subscriber_count }
+          );
+      return list;
+    },
   });
   return { ...query, items: query.data?.items ?? NO_SUBSCRIPTIONS };
 }

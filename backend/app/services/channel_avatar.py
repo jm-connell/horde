@@ -2,23 +2,28 @@
 
 The page's ``og:image`` is the avatar on YouTube's image host; the browser loads
 it from there like video thumbnails. The count is as YouTube shows it, rounded to
-three digits. Answers are remembered on the app context
-(a week when found, a few hours when not) so a channel page does not read
-YouTube on every visit.
+three digits. Answers are remembered (a week when found, a few hours when not) so
+a channel page does not read YouTube on every visit, nor the Subscriptions page
+every channel's after a restart: a small JSON file in ``DATA_DIR`` keeps them.
 """
 
 from __future__ import annotations
 
 import html
+import json
+import logging
 import re
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..context import current
+from ..context import current, get_paths
 from .live.page import PAGE_HEADERS, www_url
 from .url_safety import UnsafeUrlError, UrlFetchError, fetch_bytes
+
+logger = logging.getLogger(__name__)
 
 FOUND_TTL_SEC = 7 * 24 * 3600
 MISSING_TTL_SEC = 6 * 3600
@@ -73,14 +78,36 @@ def parse_face(page: str) -> ChannelFace:
 
 
 class FaceCache:
-    """channel URL -> (its picture and subscribers, when they were read)."""
+    """channel URL -> (its picture and subscribers, when they were read), kept in
+    ``path`` over a restart. Losing the file only costs reading them again."""
 
-    def __init__(self) -> None:
+    def __init__(self, path: Path) -> None:
+        self._path = path
         self._lock = threading.Lock()
-        self._entries: dict[str, tuple[ChannelFace, float]] = {}
+        self._entries = self._load()
+
+    def _load(self) -> dict[str, tuple[ChannelFace, float]]:
+        try:
+            kept = json.loads(self._path.read_text(encoding="utf-8"))
+            return {
+                str(url): (
+                    ChannelFace(
+                        None if avatar is None else str(avatar),
+                        None if subscribers is None else int(subscribers),
+                    ),
+                    float(at),
+                )
+                for url, (avatar, subscribers, at) in kept.items()
+            }
+        except FileNotFoundError:
+            return {}
+        except OSError, ValueError, TypeError, AttributeError:
+            logger.warning("ignoring an unreadable %s", self._path, exc_info=True)
+            return {}
 
     def get(self, channel_url: str) -> tuple[bool, ChannelFace]:
-        """(known, face): ``known`` is False when the channel must be read."""
+        """(known, face): ``known`` is False when the channel must be read, and
+        ``face`` then the one from before, if there was one."""
         with self._lock:
             entry = self._entries.get(channel_url)
         if entry is None:
@@ -92,10 +119,25 @@ class FaceCache:
     def put(self, channel_url: str, face: ChannelFace) -> None:
         with self._lock:
             self._entries[channel_url] = (face, time.time())
+            kept = {
+                url: (face.avatar, face.subscribers, at)
+                for url, (face, at) in self._entries.items()
+            }
+            try:
+                self._path.write_text(json.dumps(kept), encoding="utf-8")
+            except OSError:
+                logger.warning("could not write %s", self._path, exc_info=True)
+
+
+def path() -> Path:
+    return get_paths().data / "channel_faces.json"
 
 
 def cache() -> FaceCache:
-    found: FaceCache = current().caches.setdefault("channel_avatars", FaceCache())
+    caches = current().caches
+    if "channel_avatars" not in caches:
+        caches.setdefault("channel_avatars", FaceCache(path()))
+    found: FaceCache = caches["channel_avatars"]
     return found
 
 

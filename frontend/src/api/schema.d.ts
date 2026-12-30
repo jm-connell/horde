@@ -1473,7 +1473,8 @@ export interface paths {
         /**
          * Get Channel Avatar
          * @description The channel's profile picture and subscriber count, read from its YouTube page
-         *     and remembered.
+         *     and remembered. Older than a week they are answered as they are, and read again
+         *     after that.
          */
         get: operations["get_channel_avatar_api_channels_avatar_get"];
         put?: never;
@@ -11069,6 +11070,8 @@ export interface components {
              * @default false
              */
             autodownload: boolean;
+            /** Avatar Url */
+            avatar_url?: string | null;
             /** Channel Name */
             channel_name?: string | null;
             /** Channel Url */

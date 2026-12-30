@@ -103,6 +103,10 @@ All notable changes to Horde are documented here. The format follows
   Horde. Its buttons were cut off at the edge of the picture. **Escape** and playing the video again stop it now.
 - **A clip or a copy on your device no longer marks the video as replaced.** The
   Download page crossed the video out, though it was still in the library.
+- **Subscriptions show their pictures and counts at once.** Horde forgot them with
+  every restart and read each channel's page from YouTube again, one by one, while
+  you waited. It keeps them now, and a list with many channels asks YouTube for far
+  less.
 - **Subscriptions show who is live,** with a link to the broadcast. On a phone
   there was no other place for it.
 - **The YT switch in the search bar is only shown to administrators.** For everybody
