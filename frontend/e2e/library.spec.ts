@@ -270,6 +270,24 @@ test("continue watching dismisses from the row", async ({ page }) => {
   await expect(videoCard(page, "Aurora Drift")).toBeVisible();
 });
 
+test("clearing Continue watching asks first and says what stays", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const row = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Continue watching" }),
+  });
+  await row.getByRole("button", { name: "Clear all" }).click();
+  const ask = page.getByRole("dialog", { name: "Clear Continue watching?" });
+  await expect(ask).toContainText("Your history stays");
+  await ask.getByRole("button", { name: "Keep them" }).click();
+  await expect(row.getByText("Aurora Drift")).toBeVisible();
+
+  await row.getByRole("button", { name: "Clear all" }).click();
+  await ask.getByRole("button", { name: "Clear all" }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test("a library the server hands over in pages still shows every video", async ({
   page,
 }) => {
