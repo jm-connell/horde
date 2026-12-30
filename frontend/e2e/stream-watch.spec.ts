@@ -2,6 +2,7 @@ import {
   CSRF_HEADERS,
   contextAs,
   expect,
+  onPhone,
   openSearchBox,
   test,
 } from "./fixtures";
@@ -296,19 +297,24 @@ test("on a phone the control bar stays on one line, and so do a stream's details
   expect((await posted.boundingBox())!.x).toBeGreaterThan(
     channelBox.x + channelBox.width
   );
-  const original = page.getByRole("link", { name: /^Source$/ });
-  for (const detail of [page.getByText("1.2K views"), original])
+  const more = page.getByTitle("More actions");
+  for (const detail of [page.getByText("1.2K views"), more])
     expect(
       Math.abs((await centerY(detail)) - (await centerY(channel)))
     ).toBeLessThan(6);
-  const originalBox = (await original.boundingBox())!;
-  expect(originalBox.x + originalBox.width).toBeLessThanOrEqual(430);
+  const moreBox = (await more.boundingBox())!;
+  expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(430);
 });
 
 test("a streamed video links to its original page", async ({ page }) => {
   await mockStream(page);
   await page.goto(WATCH);
-  const original = page.getByRole("link", { name: /^Source$/ });
+  // Beside the details; on a phone in the menu at the end of their line.
+  const phone = await onPhone(page);
+  if (phone) await page.getByTitle("More actions").click();
+  const original = phone
+    ? page.getByRole("menuitem", { name: "Open the source" })
+    : page.getByRole("link", { name: /^Source$/ });
   await expect(original).toHaveAttribute("href", STREAM_URL);
   await expect(original).toHaveAttribute("target", "_blank");
 });
