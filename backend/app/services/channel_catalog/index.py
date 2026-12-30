@@ -45,11 +45,13 @@ from .runtime import (
     _DESC_LIMIT,
     _MAX_DESC_CHARS,
     _PAGE_SIZE,
+    DETAILS,
     _enabled,
     _max_videos,
     _normalize_channel_url,
     _set_runtime,
     get_catalog_by_url,
+    others_first,
     should_stop,
 )
 from .skips import (
@@ -60,6 +62,9 @@ from .skips import (
 )
 
 logger = logging.getLogger(__name__)
+
+#: A channel's newest uploads whose details are read before others get their turn.
+_DETAILS_FIRST = 10
 
 
 def _fetch_flat_page(channel_url: str, offset: int, limit: int) -> dict[str, Any]:
@@ -430,22 +435,24 @@ def _fetch_description(
     return desc_out, published
 
 
-def _run_description_pass(session: Session, catalog: ChannelCatalog) -> None:
+def _run_description_pass(session: Session, catalog: ChannelCatalog) -> bool:
     """Fetch the missing descriptions of the newest uploads, one request each.
 
     YouTube refusing one ends the pass: the rest wait until ``catalog_pause`` is
-    over, as does a pass that would start during it.
+    over, as does a pass that would start during it. After the first
+    ``_DETAILS_FIRST`` a channel whose turn is before this one's ends it too: it
+    is queued to go on later, and the answer is True.
     """
     pause = current().catalog_pause
     catalog_id = require_id(catalog)
     if pause.seconds_paused() > 0:
         pause.wait_for_end(catalog_id)
-        return
-    catalog.phase = "descriptions"
+        return False
+    catalog.phase = DETAILS
     catalog.updated_at = utcnow()
     session.add(catalog)
     session.commit()
-    _set_runtime(current_phase="descriptions")
+    _set_runtime(current_phase=DETAILS)
 
     rows = session.exec(
         select(ChannelCatalogVideo)
@@ -457,7 +464,7 @@ def _run_description_pass(session: Session, catalog: ChannelCatalog) -> None:
     _set_runtime(done=0, total=total)
     for i, row in enumerate(rows):
         if should_stop():
-            return
+            return False
         if is_members_only_entry({"title": row.title}) and not cookie_configured():
             purge_catalog_video(session, row)
             _set_runtime(done=i + 1)
@@ -465,6 +472,12 @@ def _run_description_pass(session: Session, catalog: ChannelCatalog) -> None:
         if row.description is not None or pause.was_refused(row.yt_id):
             _set_runtime(done=i + 1)
             continue
+        if i >= _DETAILS_FIRST and others_first(session, catalog):
+            catalog.status = ChannelCatalogStatus.queued
+            catalog.updated_at = utcnow()
+            session.add(catalog)
+            session.commit()
+            return True
         try:
             desc, published = _fetch_description(
                 row.url, title=row.title, channel=catalog.channel_name
@@ -473,7 +486,7 @@ def _run_description_pass(session: Session, catalog: ChannelCatalog) -> None:
             pause.push_back()
             pause.refuse(row.yt_id)
             pause.wait_for_end(catalog_id)
-            return
+            return False
         except (CatalogSkipError, MembersOnlyError) as skip:
             skip_kind = getattr(skip, "kind", ERROR_KIND_MEMBERS)
             reason = "members_only" if skip_kind == ERROR_KIND_MEMBERS else skip_kind
@@ -504,6 +517,7 @@ def _run_description_pass(session: Session, catalog: ChannelCatalog) -> None:
             session.add(row)
             session.commit()
         _set_runtime(done=i + 1)
+    return False
 
 
 def _enqueue_catalog_embeds(catalog_id: int) -> None:
@@ -582,11 +596,13 @@ def index_catalog(catalog_id: int) -> None:
         catalog = session.get(ChannelCatalog, catalog_id)
         if catalog is None:
             return
+        # Listed before, and another channel had its turn since.
+        listed = catalog.phase == DETAILS and catalog.indexed_count > 0
         catalog.status = ChannelCatalogStatus.indexing
         catalog.started_at = utcnow()
         catalog.finished_at = None
         catalog.last_error = None
-        catalog.phase = "flat"
+        catalog.phase = DETAILS if listed else "flat"
         catalog.max_videos = _max_videos()
         catalog.updated_at = utcnow()
         session.add(catalog)
@@ -596,6 +612,7 @@ def index_catalog(catalog_id: int) -> None:
         channel_url = catalog.channel_url
         channel_name = catalog.channel_name
         max_videos = catalog.max_videos
+        channel_total = catalog.channel_total if listed else None
 
     _set_runtime(
         running=True,
@@ -621,10 +638,9 @@ def index_catalog(catalog_id: int) -> None:
         offset = 0
         position = 0
         reached_end = False
-        channel_total: int | None = None
         listing_skips = 0
         with _flat_pages(channel_url) as fetch_page:
-            while position < max_videos and not should_stop():
+            while not listed and position < max_videos and not should_stop():
                 limit = min(_PAGE_SIZE, max_videos - position)
                 try:
                     data = fetch_page(offset, limit)
@@ -731,12 +747,14 @@ def index_catalog(catalog_id: int) -> None:
             catalog.updated_at = utcnow()
             session.add(catalog)
             session.commit()
-            _set_runtime(current_phase="descriptions")
+            _set_runtime(current_phase=DETAILS)
             act.update(
                 detail=f"{channel_name or channel_url} · fetching descriptions",
                 label="Adding details to the channel video list",
             )
-            _run_description_pass(session, catalog)
+            if _run_description_pass(session, catalog):
+                act.finish(detail=channel_name or channel_url)
+                return
             catalog = session.get(ChannelCatalog, catalog_id)
             if catalog is None:
                 act.discard()

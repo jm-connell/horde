@@ -25,7 +25,7 @@ from ..schemas import (
 )
 from ..services import channel_avatar, follows
 from ..services.auth.accounts import AuthUser
-from ..services.channel_catalog.runtime import is_youtube_channel_url
+from ..services.channel_catalog.runtime import enqueue_channel, is_youtube_channel_url
 from ..services.knowledge import channels as kb_channels
 from ..services.knowledge import search as kb_search
 from ..services.limits import ytdlp_slot
@@ -182,6 +182,9 @@ def follow_channel(
         item = follows.follow(session, user.id, url, name)
     except ValueError as exc:
         raise CodedHTTPException(400, str(exc), "not_followable") from exc
+    if not ctx.e2e:
+        # Its new uploads are in Recommended once they are listed.
+        enqueue_channel(url, channel_name=item.channel_name)
     _wake_poller(request)
     return _read(item)
 
