@@ -88,7 +88,11 @@ export default function TestsPane() {
     ? embedList.embedding_models
     : (embedList?.models ?? []);
   const aiOff = !aiDraft.enabled || aiStatus?.configured === false;
-  const offReason = aiOff ? "Turn on AI in Providers first." : null;
+  const offReason = !aiOff
+    ? null
+    : aiDraft.enabled
+      ? "Set up a provider first."
+      : "Turn on AI in Providers first.";
 
   const back = () =>
     setParams((p) => {

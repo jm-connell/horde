@@ -410,9 +410,10 @@ export function formatRelative(iso: string | null): string {
   if (diffHr < 24) return `${diffHr}h ago`;
   const diffDay = Math.floor(diffHr / 24);
   if (diffDay < 30) return `${diffDay}d ago`;
-  const diffMo = Math.floor(diffDay / 30);
-  if (diffMo < 12) return `${diffMo}mo ago`;
-  return `${Math.floor(diffMo / 12)}y ago`;
+  // Twelve times 30 days is no year: it made a video from 21 years ago 22.
+  const years = Math.floor(diffDay / 365.25);
+  if (years > 0) return `${years}y ago`;
+  return `${Math.min(11, Math.floor(diffDay / 30))}mo ago`;
 }
 
 export { clipboardTextToUrl, readClipboardText } from "./clipboard";
