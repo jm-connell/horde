@@ -17,7 +17,10 @@ import { PauseIcon, PlayIcon } from "../icons";
 
 interface Props {
   visible: boolean;
+  /** The small layout: the player has the full width already, so no Theater. */
   isMobile: boolean;
+  /** A phone in the hand: the volume is on its side, and Fit has no use. */
+  touchPhone: boolean;
   mode: ViewMode;
   playing: boolean;
   togglePlay: () => void;
@@ -87,6 +90,7 @@ export interface LiveControl {
 export default function ControlBar({
   visible,
   isMobile,
+  touchPhone,
   mode,
   playing,
   togglePlay,
@@ -181,7 +185,7 @@ export default function ControlBar({
           {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
 
-        {!isMobile && (
+        {!touchPhone && (
           <VolumeControl
             volume={volume}
             muted={muted}
@@ -256,32 +260,28 @@ export default function ControlBar({
               Cast
             </button>
           )}
-          {isMobile && (
-            <FullscreenButton
-              active={isNativeFullscreen}
-              onClick={onToggleFullscreen}
-            />
-          )}
-          {!isMobile && (
+          {!touchPhone && (
             <>
               <button
                 type="button"
                 onClick={onTogglePiP}
-                className={playerChromeBtn(false)}
+                className={`${playerChromeBtn(false)} max-sm:hidden`}
                 aria-label="PiP (picture in picture)"
                 title="Picture in picture"
               >
                 PiP
               </button>
-              <button
-                type="button"
-                onClick={onToggleTheater}
-                className={playerChromeBtn(mode === "theater")}
-                aria-pressed={mode === "theater"}
-                title="Theater mode (t)"
-              >
-                Theater
-              </button>
+              {!isMobile && (
+                <button
+                  type="button"
+                  onClick={onToggleTheater}
+                  className={playerChromeBtn(mode === "theater")}
+                  aria-pressed={mode === "theater"}
+                  title="Theater mode (t)"
+                >
+                  Theater
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onToggleWindowed}
@@ -292,12 +292,12 @@ export default function ControlBar({
               >
                 Fit
               </button>
-              <FullscreenButton
-                active={isNativeFullscreen}
-                onClick={onToggleFullscreen}
-              />
             </>
           )}
+          <FullscreenButton
+            active={isNativeFullscreen}
+            onClick={onToggleFullscreen}
+          />
         </div>
       </div>
     </div>

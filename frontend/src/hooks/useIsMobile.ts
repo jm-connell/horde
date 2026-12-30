@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useMediaQuery } from "./useMediaQuery";
 
 const QUERY =
   "(max-width: 768px), (orientation: landscape) and (max-height: 500px)";
@@ -18,4 +19,15 @@ export function useIsMobile(): boolean {
   }, []);
 
   return isMobile;
+}
+
+/**
+ * A phone in the hand: the small layout, and no mouse. A small window on a
+ * computer (or a page at 200% zoom) has the small layout alone, and keeps what
+ * a mouse and a keyboard work with.
+ */
+export function useTouchPhone(): boolean {
+  const isMobile = useIsMobile();
+  const mouse = useMediaQuery("(hover: hover) and (pointer: fine)");
+  return isMobile && !mouse;
 }

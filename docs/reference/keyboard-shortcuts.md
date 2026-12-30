@@ -9,8 +9,8 @@ Player shortcuts are handled globally while the full player is active. They mirr
 | ++slash++ | Focus the search bar (any page) |
 | ++space++ or ++k++ | Play / pause |
 | ++c++ | Cycle captions / subtitle track |
-| ++t++ | Toggle theater mode |
-| ++f++ | Toggle windowed fullscreen (in-page) |
+| ++t++ | Toggle theater mode; not in a [small window](../guides/player.md#layout-modes), where the player has the full width already |
+| ++f++ | Toggle windowed fullscreen (in-page); not on a phone |
 | ++escape++ | Exit windowed mode (when currently windowed) |
 | ++arrow-right++ | Seek forward 5 seconds |
 | ++arrow-left++ | Seek backward 5 seconds |

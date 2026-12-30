@@ -10,8 +10,8 @@ Horde’s player is shared across library watch and stream preview. It supports 
 | **Theater** | Wider player, reduced chrome |
 | **Windowed** | Immersive fullscreen-style layout (page scroll locked) |
 
-!!! important "Mobile"
-    On mobile viewports, Horde **forces standard** mode — theater and windowed are desktop-only.
+!!! important "Phones and small windows"
+    A phone always has **standard** mode: no theater, no windowed mode, and no volume control (its own buttons do that). A small window on a computer (768px wide or less, or 500px high or less; a page at 200% zoom counts too) gives the player the full width anyway, so it has no theater button and ++t++ does nothing there. Volume, picture-in-picture and windowed mode (**Fit**, ++f++) stay; below 640px of width the volume slider and the PiP button make room, and the arrow keys and the mute button remain.
 
 Leave windowed with ++escape++ (or the UI control).
 
@@ -25,8 +25,8 @@ Shortcuts apply when focus is not in a text field:
 |-----|--------|
 | ++space++ or ++k++ | Play / pause |
 | ++c++ | Toggle subtitles |
-| ++t++ | Theater mode |
-| ++f++ | Windowed mode |
+| ++t++ | Theater mode (not in a small window) |
+| ++f++ | Windowed mode (not on a phone) |
 | ++escape++ | Exit windowed |
 | ++arrow-left++ / ++arrow-right++ | Seek **−5s** / **+5s** |
 | ++arrow-up++ / ++arrow-down++ | Volume **±5%** |

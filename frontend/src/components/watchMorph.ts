@@ -13,7 +13,6 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePlaybackSession } from "../context/PlaybackContext";
-import { useIsMobile } from "../hooks/useIsMobile";
 import { queryKeys } from "../queries/keys";
 import { videoDetailQuery } from "../queries/videos";
 import { streamUrlFromHref, watchKey } from "../utils/watchHref";
@@ -153,9 +152,8 @@ export function useWatchMorph() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const { mode } = usePlaybackSession();
-  const isMobile = useIsMobile();
   // Fit window keeps the player over the whole window, outside the page.
-  const windowed = mode === "windowed" && !isMobile;
+  const windowed = mode === "windowed";
   const held = useRef<(() => void) | null>(null);
   const release = useCallback(() => {
     held.current?.();

@@ -359,6 +359,54 @@ test.describe("player controls", () => {
     await expect.poll(() => videoState(page).then((s) => s.muted)).toBe(true);
   });
 
+  test("a small window with a mouse keeps what a phone does without", async ({
+    page,
+  }) => {
+    // 1440x900 at 200% zoom.
+    await page.setViewportSize({ width: 720, height: 450 });
+    const fit = page.getByRole("button", { name: "Fit window" });
+    const theater = page.getByRole("button", { name: "Theater", exact: true });
+    const video = page.locator("video").first();
+    await revealControls(page);
+    await expect(page.getByRole("slider", { name: "Volume" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^PiP/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Play video" })).toHaveCount(
+      0
+    );
+    // A click plays, as in a large window.
+    await video.click({ position: { x: 40, y: 40 } });
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+    await video.click({ position: { x: 40, y: 40 } });
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(true);
+
+    await page.keyboard.press("f");
+    await expect(fit).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(async () => (await video.boundingBox())!.height)
+      .toBe(450);
+    await page.keyboard.press("Escape");
+    await expect(fit).toHaveAttribute("aria-pressed", "false");
+
+    // It has the full width already: no theater, and T does not keep one for
+    // the next large window.
+    await expect(theater).toHaveCount(0);
+    await page.keyboard.press("t");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(theater).toHaveAttribute("aria-pressed", "false");
+
+    // As narrow as a phone, the slider makes room; the mute button stays.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(page.getByRole("slider", { name: "Volume" })).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Mute", exact: true })
+    ).toBeVisible();
+    const right = async (name: string) => {
+      const box = await page.getByRole("button", { name }).boundingBox();
+      return box!.x + box!.width;
+    };
+    await expect.poll(() => right("Fullscreen")).toBeLessThanOrEqual(390);
+  });
+
   test("the speed menu applies a rate and closes", async ({ page }) => {
     const button = page.getByTitle("Playback speed");
     const menu = page.getByRole("dialog", { name: "Playback speed" });

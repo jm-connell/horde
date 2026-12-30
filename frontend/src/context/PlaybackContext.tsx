@@ -30,7 +30,7 @@ import VideoPlayer, { type ViewMode } from "../components/VideoPlayer";
 import type { ClipMarkers } from "../components/videoPlayerTypes";
 import type { AsideOpener } from "../components/player/playerAside";
 import { loadSettings, useSettings } from "../hooks/useSettings";
-import { useIsMobile } from "../hooks/useIsMobile";
+import { useIsMobile, useTouchPhone } from "../hooks/useIsMobile";
 import { useSponsorBlock } from "../hooks/useSponsorBlock";
 import { enabledSponsorBlockCategories } from "../sponsorBlock";
 import {
@@ -264,6 +264,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     [settings.hotkeys]
   );
   const isMobile = useIsMobile();
+  const touchPhone = useTouchPhone();
   const [current, setCurrent] = useState<Video | null>(null);
   const [stream, setStream] = useState<StreamSession | null>(null);
   const [streamReady, setStreamReady] = useState<string | null>(null);
@@ -329,8 +330,9 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const shownMode: ViewMode =
     chatDocked && mode === "standard" ? "theater" : mode;
-  // Mobile always uses the inline standard layout (no theater/fullscreen).
-  const effectiveMode: ViewMode = isMobile ? "standard" : shownMode;
+  // A phone always has the inline standard layout. A small window on a
+  // computer has it too, but can fill itself with the player (fit window).
+  const effectiveMode: ViewMode = touchPhone ? "standard" : shownMode;
 
   const hostRef = useRef<HTMLDivElement | null>(null);
   if (hostRef.current === null) {
@@ -387,7 +389,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   useLayoutEffect(() => {
     const host = hostRef.current!;
     const nextState: "windowed" | "dock" | "mini" | "hidden" =
-      !isMobile && mode === "windowed" && activeSession
+      !touchPhone && mode === "windowed" && activeSession
         ? "windowed"
         : dock && activeSession
           ? "dock"
@@ -475,13 +477,14 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     stream,
     activeSession,
     isMobile,
+    touchPhone,
     mode,
     miniWidth,
     miniPos,
   ]);
 
   const miniPlayerActive = Boolean(
-    activeSession && !dock && !(!isMobile && mode === "windowed")
+    activeSession && !dock && !(!touchPhone && mode === "windowed")
   );
 
   // Publish mini-player bounds so floating UI (download panel / queue) can avoid it.
@@ -544,13 +547,13 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
 
   // Hide page scroll while windowed fullscreen is active.
   useEffect(() => {
-    if (!isMobile && mode === "windowed" && activeSession) {
+    if (!touchPhone && mode === "windowed" && activeSession) {
       document.body.style.overflow = "hidden";
       return () => {
         document.body.style.overflow = "";
       };
     }
-  }, [isMobile, mode, activeSession]);
+  }, [touchPhone, mode, activeSession]);
 
   useEffect(() => {
     const host = hostRef.current!;

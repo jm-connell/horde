@@ -30,7 +30,7 @@ import { usePlayerMenu } from "./player/usePlayerMenu";
 import { usePlayerKeyboard } from "./player/usePlayerKeyboard";
 import SubtitleOverlay from "./SubtitleOverlay";
 import { useSettings } from "../hooks/useSettings";
-import { useIsMobile } from "../hooks/useIsMobile";
+import { useIsMobile, useTouchPhone } from "../hooks/useIsMobile";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useShakaDashLoad } from "../hooks/useShakaDash";
 import { clipBarRange, clipMarkAtBar } from "./player/clipMarkers";
@@ -48,6 +48,7 @@ import { ArrowIcon, PauseIcon, PlayIcon } from "./icons";
 export type { StreamType, SubtitleSource, ViewMode } from "./videoPlayerTypes";
 
 const DEFAULT_HOTKEYS = resolveHotkeys({});
+const noTheater = () => undefined;
 
 export default function VideoPlayer({
   src,
@@ -109,6 +110,7 @@ export default function VideoPlayer({
   const streamType = live ? "dash" : streamTypeProp;
   const progressiveFallbackSrc = live ? undefined : progressiveFallbackProp;
   const isMobile = useIsMobile();
+  const touchPhone = useTouchPhone();
   const [settings] = useSettings();
   const videoRef = useRef<HTMLVideoElement>(null);
   const shakaPlayerRef = useRef<ShakaPlayer | null>(null);
@@ -156,7 +158,7 @@ export default function VideoPlayer({
     toggleNativeFullscreen,
     userInitiatedFullscreen,
   } = useFullscreen(playerRootRef, videoRef);
-  const { requestPiP } = usePictureInPicture(videoRef, isMobile);
+  const { requestPiP } = usePictureInPicture(videoRef, touchPhone);
   usePlayerBodyFlags(playing, isMini, mode);
   // The file's own shape once it is read; until then the one it should have,
   // never the shape of the file that played before it.
@@ -479,7 +481,8 @@ export default function VideoPlayer({
     volume,
     hasChapters: chapters.length > 0,
     togglePlay,
-    toggleTheater,
+    // The small layout gives the player the full width: no theater there.
+    toggleTheater: isMobile ? noTheater : toggleTheater,
     toggleWindowed,
     exitWindowed,
     cycleCaptions,
@@ -492,7 +495,7 @@ export default function VideoPlayer({
 
   // Phones, YouTube-style: a tap on the picture shows or hides the controls;
   // the large centre button plays and pauses.
-  const touchControls = isMobile && !isMini;
+  const touchControls = touchPhone && !isMini;
   const onMobileTap = useCallback(() => {
     if (menuOpen) closeMenus();
     else if (controlsVisible) hideControls();
@@ -508,7 +511,7 @@ export default function VideoPlayer({
   } = useHoldToSpeed({
     videoRef,
     isMini,
-    isMobile,
+    isMobile: touchPhone,
     rate,
     setRate,
     holdPlaybackRate: settings.holdPlaybackRate,
@@ -795,6 +798,7 @@ export default function VideoPlayer({
           <ControlBar
             visible={controlsVisible}
             isMobile={isMobile}
+            touchPhone={touchPhone}
             mode={mode}
             playing={playing}
             togglePlay={togglePlay}
