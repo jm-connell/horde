@@ -67,6 +67,8 @@ export default function TopNav() {
   const [menuShown, setMenuShown] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [useHamburger, setUseHamburger] = useState(false);
+  /** The bar has room to be as narrow as the picture in theater. */
+  const [insetFits, setInsetFits] = useState(false);
   const [navHidden, showNav] = useHiddenOnScroll(
     useHamburger,
     menuOpen || searchOpen || menuRendered
@@ -234,7 +236,11 @@ export default function TopNav() {
       const gap = 16;
       const menuW = 48;
       const available = row.clientWidth - brandW - rightW - menuW - gap * 3;
-      setUseHamburger(measure.scrollWidth > available - 4);
+      const spare = available - 4 - measure.scrollWidth;
+      setUseHamburger(spare < 0);
+      // The menu's bar is short enough; the links' one has what is spare. The
+      // usual gutter (24px a side) is counted in that already.
+      setInsetFits(spare < 0 || 2 * (videoFrameInset - 24) <= spare);
     };
     check();
     const ro = new ResizeObserver(check);
@@ -255,6 +261,7 @@ export default function TopNav() {
     net.status,
     net.offerOffline,
     NAV_LINKS.length,
+    videoFrameInset,
   ]);
 
   useLayoutEffect(() => {
@@ -514,11 +521,11 @@ export default function TopNav() {
           style={
             isTheaterWide
               ? {
-                  // Align with the letterboxed video frame, but never closer
-                  // to the edge than the normal md:px-6 gutter (a video that
-                  // fills the width has a 0 inset).
-                  paddingLeft: `max(${videoFrameInset}px, 1.5rem)`,
-                  paddingRight: `max(${videoFrameInset}px, 1.5rem)`,
+                  // Align with the letterboxed video frame if the bar fits
+                  // in its width, but never closer to the edge than the
+                  // normal md:px-6 gutter (a video that fills the width has a
+                  // 0 inset).
+                  paddingInline: `max(${insetFits ? videoFrameInset : 0}px, 1.5rem)`,
                 }
               : undefined
           }

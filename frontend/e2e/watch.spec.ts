@@ -444,6 +444,42 @@ test("theater mode keeps the nav brand off the window edge", async ({
   await expect(row).toHaveCSS("padding-right", "24px");
 });
 
+test("the top bar follows a 4:3 picture in theater only where it fits", async ({
+  page,
+}) => {
+  test.skip(!hasDesktopPlayerChrome(page), "theater is desktop only");
+  await page.addInitScript(() => {
+    for (const [name, value] of [
+      ["videoWidth", 640],
+      ["videoHeight", 480],
+    ] as const)
+      Object.defineProperty(HTMLVideoElement.prototype, name, {
+        get: () => value,
+      });
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/");
+  await videoCard(page, "Aurora Drift").first().click();
+  await expect(page).toHaveURL(/\/watch\//);
+  await page.locator("video").first().hover();
+  await page.getByRole("button", { name: "Theater", exact: true }).click();
+  const nav = page.locator('[data-horde="nav"]');
+  const row = nav.locator("> div").first();
+  const box = async (name: RegExp, role: "link" | "button") =>
+    (await nav.getByRole(role, { name }).boundingBox())!;
+
+  // The picture is 1224px wide here, and the bar lines up with it.
+  await expect(row).toHaveCSS("padding-left", "348px");
+  // Here it is 1020px: less than the links and buttons need.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(async () => {
+    const settings = await box(/^Settings/, "link");
+    const ask = await box(/^Ask$/, "button");
+    expect(settings.x + settings.width).toBeLessThanOrEqual(ask.x);
+  }).toPass({ timeout: 15_000 });
+  await expect(row).toHaveCSS("padding-left", "24px");
+});
+
 test("ambient light glows around the theater player only when it is on", async ({
   page,
 }) => {
