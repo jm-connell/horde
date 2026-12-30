@@ -156,18 +156,12 @@ export default function Watch() {
         : null;
   // The stream the clip picker is open for (closed on another stream).
   const [clipOpenFor, setClipOpenFor] = useState<string | null>(null);
+  const [clipAsked, setClipAsked] = useState(0);
   const clipOpen = clip != null && clipOpenFor === clip.url;
   const openClip = clip
     ? () => {
         setClipOpenFor(clip.url);
-        // Back up to the video: the clip is picked while watching it.
-        window.scrollTo({
-          top: 0,
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-            .matches
-            ? "auto"
-            : "smooth",
-        });
+        setClipAsked((n) => n + 1);
       }
     : undefined;
   const ai = useWatchAi(source, setVideo);
@@ -512,6 +506,7 @@ export default function Watch() {
                 title={clip.title}
                 live={clip.live}
                 library={video != null}
+                asked={clipAsked}
                 onClose={() => setClipOpenFor(null)}
               />
             ) : null
