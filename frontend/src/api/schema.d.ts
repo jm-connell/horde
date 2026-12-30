@@ -1430,7 +1430,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Channels */
+        /**
+         * List Channels
+         * @description The library's channels. A member limited to chosen channels gets those
+         *     without a video too, with a count of 0: nothing else names them.
+         */
         get: operations["list_channels_api_channels_get"];
         put?: never;
         post?: never;
@@ -15317,6 +15321,8 @@ export interface operations {
             query?: {
                 sort?: string;
                 order?: string;
+                /** @description For an administrator: also the channels anybody here is subscribed to and nothing was downloaded from, with a count of 0. */
+                subscribed?: boolean;
             };
             header?: never;
             path?: never;

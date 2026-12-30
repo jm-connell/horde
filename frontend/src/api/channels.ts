@@ -24,6 +24,8 @@ import { type ReadOptions, request } from "./client";
 export interface ChannelQuery {
   sort?: string;
   order?: string;
+  /** Administrators: also what anybody here is subscribed to, without a video. */
+  subscribed?: boolean;
   signal?: AbortSignal;
 }
 

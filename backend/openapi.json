@@ -22500,6 +22500,7 @@
     },
     "/api/channels": {
       "get": {
+        "description": "The library's channels. A member limited to chosen channels gets those\nwithout a video too, with a count of 0: nothing else names them.",
         "operationId": "list_channels_api_channels_get",
         "parameters": [
           {
@@ -22520,6 +22521,18 @@
               "default": "desc",
               "title": "Order",
               "type": "string"
+            }
+          },
+          {
+            "description": "For an administrator: also the channels anybody here is subscribed to and nothing was downloaded from, with a count of 0.",
+            "in": "query",
+            "name": "subscribed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "For an administrator: also the channels anybody here is subscribed to and nothing was downloaded from, with a count of 0.",
+              "title": "Subscribed",
+              "type": "boolean"
             }
           }
         ],

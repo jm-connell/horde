@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useToast } from "../../context/ToastContext";
-import { useChannels } from "../../queries/videos";
+import { queryKeys } from "../../queries/keys";
 import type { AllowedChannel, UserAccount } from "../../types";
 import { PANEL_BTN } from "../settings/constants";
 import { Toggle } from "../settings/ui";
@@ -10,8 +11,8 @@ const key = (c: AllowedChannel) => (c.url || c.name || "").trim().toLowerCase();
 
 /**
  * Parental controls for one member: when on, they see and play only the
- * chosen library channels (the server enforces it everywhere), cannot search
- * YouTube, and keep only offline saving of what they may watch.
+ * chosen channels (the server enforces it everywhere), cannot search YouTube,
+ * and keep only offline saving of what they may watch.
  */
 export default function ParentalControls({
   user,
@@ -21,7 +22,12 @@ export default function ParentalControls({
   onChanged: () => Promise<void>;
 }) {
   const { showToast, showError } = useToast();
-  const channels = useChannels("alphabetical", "asc").data;
+  // The library's, and those anybody here is subscribed to.
+  const channels = useQuery({
+    queryKey: queryKeys.channels.list("subscribed", undefined),
+    queryFn: ({ signal }) => api.listChannels({ subscribed: true, signal }),
+    staleTime: 0,
+  }).data;
   /** In force: the switch alone changes nothing until the list is saved. */
   const limited = user.allowed_channels != null;
   const [turningOn, setTurningOn] = useState(false);
@@ -33,12 +39,11 @@ export default function ParentalControls({
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // The library's channels, plus any chosen one no longer in it.
+  // The channels this server knows, plus any chosen one it no longer does.
   const options = useMemo(() => {
-    const list: AllowedChannel[] = (channels ?? []).map((c) => ({
-      url: c.channel_url ?? null,
-      name: c.channel,
-    }));
+    const list: AllowedChannel[] = (channels ?? [])
+      .map((c) => ({ url: c.channel_url ?? null, name: c.channel }))
+      .sort((a, b) => a.name.localeCompare(b.name));
     const known = new Set(list.map(key));
     for (const c of picked) if (!known.has(key(c))) list.push(c);
     return list;
@@ -137,7 +142,8 @@ export default function ParentalControls({
             })}
             {shown.length === 0 && (
               <li className="px-2 py-1 text-xs text-muted">
-                No channels in the library match.
+                No channel here matches. Subscribe to a channel, or download
+                from it, to be able to choose it.
               </li>
             )}
           </ul>

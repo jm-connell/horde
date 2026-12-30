@@ -1312,6 +1312,10 @@ def extract_stream_preview_meta(
         "title": info.get("title"),
         "channel": info.get("uploader") or info.get("channel"),
         "channel_url": info.get("uploader_url") or info.get("channel_url"),
+        # Its @handle and its /channel/UC… address (parental.check_stream_meta).
+        "channel_urls": [
+            u for u in (info.get("uploader_url"), info.get("channel_url")) if u
+        ],
         "thumbnail_url": _best_thumbnail_url(info, info.get("id")),
         "description": info.get("description"),
         "duration": duration,

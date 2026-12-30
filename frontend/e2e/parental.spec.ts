@@ -1,4 +1,24 @@
-import { contextAs, expect, test, videoCard } from "./fixtures";
+import type { Page } from "@playwright/test";
+import {
+  contextAs,
+  CSRF_HEADERS,
+  expect,
+  feedCard,
+  test,
+  videoCard,
+} from "./fixtures";
+
+/** Subscribe `who` to a channel nothing was downloaded from. */
+async function follow(who: Page, handle: string, name: string) {
+  const res = await who.request.put("/api/follows", {
+    headers: CSRF_HEADERS,
+    data: {
+      channel_url: `https://www.youtube.com/@${handle}`,
+      channel_name: name,
+    },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+}
 
 test("an admin limits a member to chosen channels", async ({
   page,
@@ -87,4 +107,61 @@ test("the controls say they are not on until the list is saved", async ({
   await expect(controls.getByLabel("Kiln")).toBeChecked();
   await expect(controls.getByText("1 chosen")).toBeVisible();
   await expect(save).toBeEnabled();
+});
+
+test("a member can be given a channel nobody downloaded from", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await follow(page, "nasa", "NASA");
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Edit member" }).click();
+  const controls = page.getByRole("region", {
+    name: "Parental controls for member",
+  });
+  await controls
+    .getByRole("switch", { name: "Limit member to chosen channels" })
+    .click();
+  await controls.getByLabel("Find a channel").fill("nasa");
+  await controls.getByLabel("NASA").check();
+  await controls.getByLabel("Find a channel").fill("nobody");
+  await expect(
+    controls.getByText("No channel here matches", { exact: false })
+  ).toBeVisible();
+  await controls.getByRole("button", { name: "Save allowed channels" }).click();
+  await expect(page.getByText("member can watch 1 channel")).toBeVisible();
+
+  const ctx = await contextAs(browser, baseURL, "member");
+  const member = await ctx.newPage();
+  const feeds: (string | null)[] = [];
+  await member.route(/\/api\/channels\/feed\?/, (route) => {
+    const url = new URL(route.request().url()).searchParams.get("url");
+    feeds.push(url);
+    return route.fulfill({
+      json: {
+        channel: "NASA",
+        channel_url: url,
+        entries: [
+          {
+            id: "nasavideo01",
+            url: "https://www.youtube.com/watch?v=nasavideo01",
+            title: "Liftoff",
+            channel: "NASA",
+            channel_url: url,
+            in_library: false,
+          },
+        ],
+        has_more: false,
+      },
+    });
+  });
+  try {
+    await member.goto("/");
+    await member.getByRole("button", { name: /NASA/ }).click();
+    await expect(feedCard(member, "Liftoff")).toBeVisible();
+    expect(new Set(feeds)).toEqual(new Set(["https://youtube.com/@nasa"]));
+  } finally {
+    await ctx.close();
+  }
 });

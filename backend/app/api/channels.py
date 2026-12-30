@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -80,16 +81,43 @@ def _checked_url(raw: str | None) -> str | None:
     return url
 
 
+def _without_videos(
+    rows: list[ChannelStat], channels: Iterable[tuple[str, str | None]]
+) -> list[ChannelStat]:
+    """The ``channels`` (url, name) that ``rows`` lack, one row each, with a count
+    of 0."""
+    normalize = follows.normalize_channel_url
+    listed = [(normalize(r.channel_url), r.channel) for r in rows if r.channel_url]
+    more = [(normalize(url), name) for url, name in channels]
+    keys = follows.channel_keys([*listed, *more])
+    seen = {keys[url] for url, _name in listed}
+    out = []
+    # Of a channel's two addresses the handle: streams and downloads go by it.
+    for url, name in sorted(more, key=lambda c: "/channel/" in c[0]):
+        if keys[url] not in seen:
+            seen.add(keys[url])
+            label = name or url.rsplit("/", 1)[-1]
+            out.append(ChannelStat(channel=label, count=0, channel_url=url))
+    return sorted(out, key=lambda row: row.channel.casefold())
+
+
 @router.get("/channels", response_model=list[ChannelStat])
 def list_channels(
     sort: str = Query("recent_download"),
     order: str = Query("desc"),
+    subscribed: bool = Query(
+        False,
+        description="For an administrator: also the channels anybody here is "
+        "subscribed to and nothing was downloaded from, with a count of 0.",
+    ),
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
+    """The library's channels. A member limited to chosen channels gets those
+    without a video too, with a count of 0: nothing else names them."""
     rules = {r.channel: r for r in channel_retention.enabled_rows(session)}
     allowed = user.allowed
-    return [
+    rows = [
         ChannelStat(
             channel=row.channel,
             count=row.count,
@@ -101,6 +129,19 @@ def list_channels(
         for row in library.channel_stats(session, sort=sort, order=order)
         if allowed is None or allowed.allows_library(row.channel_url, row.channel)
     ]
+    if allowed is not None:
+        names = {row.channel.casefold() for row in rows}
+        rows += _without_videos(
+            rows,
+            [
+                (c.url, c.name)
+                for c in allowed.channels
+                if c.url and (c.name or "").casefold() not in names
+            ],
+        )
+    elif subscribed and user.is_admin:
+        rows += _without_videos(rows, follows.all_followed_urls(session).items())
+    return rows
 
 
 @router.get("/channels/avatar", response_model=ChannelAvatarRead)

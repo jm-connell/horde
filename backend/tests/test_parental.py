@@ -15,7 +15,13 @@ from app.models import (
     ChannelCatalogVideo,
     UserWatchTime,
 )
-from app.services import app_settings, parental, stream_preview, ytdlp_extract
+from app.services import (
+    app_settings,
+    follows,
+    parental,
+    stream_preview,
+    ytdlp_extract,
+)
 
 KIDS_URL = "https://www.youtube.com/@kidscraft"
 
@@ -207,6 +213,96 @@ def test_a_stream_plays_only_from_an_allowed_channel(
         "/api/preview/subtitles", params={"url": kids, "lang": "en"}
     )
     assert resp.status_code != 403
+
+
+NASA_ID_URL = "https://youtube.com/channel/UCnasa0000000000000000A"
+NASA_HANDLE_URL = "https://www.youtube.com/@NASA"
+
+
+def test_channels_somebody_subscribes_to_can_be_chosen(
+    client, member_client, member_user, admin_user, session, library
+):
+    """One row a channel: the library's, and what anybody here follows."""
+    follows.follow(session, member_user.id, NASA_ID_URL, "NASA")
+    follows.follow(session, admin_user.id, NASA_HANDLE_URL, "NASA")
+    # Already in the library, under its other address.
+    follows.follow(
+        session, admin_user.id, "https://www.youtube.com/channel/UCkids", "Kids Craft"
+    )
+    follows.follow(session, admin_user.id, "https://www.youtube.com/@gone", "Gone")
+    follows.unfollow(session, admin_user.id, "https://youtube.com/@gone")
+
+    def listed(who, **params):
+        params = {"sort": "alphabetical", "order": "asc", **params}
+        rows = who.get("/api/channels", params=params).json()
+        return [(r["channel"], r["channel_url"], r["count"]) for r in rows]
+
+    in_library = [("Kids Craft", KIDS_URL, 1), ("Night Frights", NIGHT_URL, 1)]
+    assert listed(client) == in_library
+    # By its handle: that is how streams and downloads name it.
+    nasa = ("NASA", "https://youtube.com/@nasa", 0)
+    assert listed(client, subscribed=True) == [*in_library, nasa]
+    # Whom the others subscribe to is not for a member to see.
+    assert listed(member_client, subscribed=True) == in_library
+    # A limited member's own list names what they may watch, and only that.
+    _restrict(
+        client,
+        member_user,
+        [{"url": nasa[1], "name": "NASA"}, {"url": KIDS_URL, "name": "Kids Craft"}],
+    )
+    assert listed(member_client) == [in_library[0], nasa]
+
+
+@pytest.mark.parametrize("url", [NASA_ID_URL, "https://youtube.com/@nasa"])
+def test_a_channel_without_downloads_opens_and_streams(
+    client, member_client, member_user, library, monkeypatch, url
+):
+    """Chosen by either address; yt-dlp names a stream's channel by both."""
+    _restrict(client, member_user, [{"url": url, "name": "NASA"}])
+    pages = []
+
+    def feed(channel_url, **_kw):
+        pages.append(channel_url)
+        return {"entries": [], "has_more": False}
+
+    def info(url, *_args, **_kw):
+        nasa = url.endswith("nasastream1")
+        return {
+            "id": url.rsplit("=", 1)[-1],
+            "title": "A stream",
+            "uploader": "NASA",
+            "uploader_url": NASA_HANDLE_URL if nasa else NIGHT_URL,
+            "channel_url": NASA_ID_URL if nasa else f"{NASA_ID_URL}x",
+            "is_live": True,  # nothing is built ahead for a broadcast
+        }
+
+    monkeypatch.setattr(ytdlp_extract, "fetch_channel_feed", feed)
+    monkeypatch.setattr(stream_preview, "_extract_preview_info", info)
+    assert (
+        member_client.get("/api/channels/feed", params={"url": url}).status_code == 200
+    )
+    assert pages == [url]
+    watch = "https://www.youtube.com/watch?v="
+    meta = member_client.get("/api/preview/meta", params={"url": f"{watch}nasastream1"})
+    assert meta.status_code == 200, meta.text
+    # One that only carries its name is still another channel.
+    fake = member_client.get("/api/preview/meta", params={"url": f"{watch}fakestream1"})
+    assert fake.status_code == 403
+    other = member_client.get("/api/channels/feed", params={"url": NIGHT_URL})
+    assert other.status_code == 403
+
+
+def test_a_chosen_subscription_covers_its_later_downloads(
+    client, member_client, member_user, add_video
+):
+    """A subscription's address is normalized, a download's is as YouTube has it."""
+    _restrict(
+        client, member_user, [{"url": "https://youtube.com/@nasa", "name": "NASA"}]
+    )
+    add_video(title="Liftoff", channel="NASA", channel_url=NASA_HANDLE_URL)
+    add_video(title="Not it", channel="NASA", channel_url=f"{NASA_HANDLE_URL}2")
+    titles = [v["title"] for v in member_client.get("/api/videos").json()["items"]]
+    assert titles == ["Liftoff"]
 
 
 def test_downloads_reach_only_allowed_videos(member_client, restricted):

@@ -84,8 +84,13 @@ class AllowList:
 
     @cached_property
     def raw_urls(self) -> frozenset[str]:
-        """The URLs as stored and normalized, for SQL (which cannot normalize)."""
-        return frozenset(c.url for c in self.channels if c.url) | self.urls
+        """The URLs as stored, normalized and as YouTube writes them, for SQL
+        (which cannot normalize)."""
+        return (
+            frozenset(c.url for c in self.channels if c.url)
+            | self.urls
+            | {u.replace("//youtube.com/", "//www.youtube.com/") for u in self.urls}
+        )
 
     @cached_property
     def names(self) -> frozenset[str]:
@@ -204,6 +209,10 @@ def video_clause(allowed: AllowList) -> Any:
         clauses.append(func.lower(col(Video.channel)).in_(bare))
     if urls:
         clauses.append(col(Video.channel_url).in_(urls))
+    handles = sorted(u.lower() for u in urls if "/@" in u)
+    if handles:
+        # A handle is the same in any case, and stored as its channel writes it.
+        clauses.append(func.lower(col(Video.channel_url)).in_(handles))
     if not clauses:
         return col(Video.id).is_(None)  # nothing
     return or_(*clauses)
@@ -295,7 +304,9 @@ def check_stream_meta(
     allowed, else raise ``Restricted``."""
     if allowed is None:
         return
-    if allowed.allows(meta.get("channel_url"), meta.get("channel")):
+    # YouTube names the channel by both its addresses; either may be the one chosen.
+    urls = meta.get("channel_urls") or [meta.get("channel_url")]
+    if any(allowed.allows(url, meta.get("channel")) for url in urls):
         if yt_id:
             verified_streams().add(user_id, yt_id)
         return
