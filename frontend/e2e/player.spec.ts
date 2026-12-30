@@ -657,6 +657,20 @@ test.describe("mini player", () => {
     await expect(page.locator(".player-mini")).toBeVisible();
   });
 
+  test("starts at a size that leaves the page usable", async ({ page }) => {
+    const mini = await toMiniPlayer(page);
+    const width = async () => (await mini.boundingBox())!.width;
+    await expect.poll(width).toBeCloseTo(704, -1);
+    // A tablet, on its side and upright, and the desktop again.
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await expect.poll(width).toBeLessThan(1180 * 0.6);
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expect.poll(width).toBeLessThan(820 * 0.6);
+    expect(await width()).toBeGreaterThan(400);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(width).toBeCloseTo(704, -1);
+  });
+
   test("a card's preview has no sound while the mini player plays", async ({
     page,
   }) => {

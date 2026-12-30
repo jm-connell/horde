@@ -234,8 +234,11 @@ const ActionsCtx = createContext<PlaybackActions | null>(null);
 
 const QUEUE_KEY = "horde.queue";
 const MINI_WIDTH_KEY = "horde.mini-width";
-const DEFAULT_MINI_WIDTH_MOBILE = 224;
-const DEFAULT_MINI_WIDTH_DESKTOP = 704;
+
+/** Until it is resized by hand: on a tablet it leaves the page usable too. */
+function defaultMiniWidth(isMobile: boolean): number {
+  return isMobile ? 224 : Math.min(704, Math.round(window.innerWidth * 0.55));
+}
 
 function loadMiniWidth(): number | null {
   const raw = getItem(MINI_WIDTH_KEY);
@@ -433,10 +436,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       host.style.height = "";
     } else if (nextState === "mini") {
       moveTo(document.body);
-      const defaultWidth = isMobile
-        ? DEFAULT_MINI_WIDTH_MOBILE
-        : DEFAULT_MINI_WIDTH_DESKTOP;
-      const width = miniWidth ?? defaultWidth;
+      const width = miniWidth ?? defaultMiniWidth(isMobile);
       const pos = miniPosLiveRef.current ?? miniPos;
       const heightGuess = width * (9 / 16);
       host.style.width = `${width}px`;
@@ -498,10 +498,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     };
 
     const onWindowResize = () => {
-      const defaultWidth = isMobile
-        ? DEFAULT_MINI_WIDTH_MOBILE
-        : DEFAULT_MINI_WIDTH_DESKTOP;
-      const width = miniWidth ?? defaultWidth;
+      const width = miniWidth ?? defaultMiniWidth(isMobile);
+      host.style.width = `${width}px`;
       const height = host.getBoundingClientRect().height || width * (9 / 16);
       const pos = miniPosLiveRef.current;
       if (pos) {
@@ -1106,7 +1104,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     (left: number, top: number) => {
       const host = hostRef.current;
       if (!host) return;
-      const width = host.offsetWidth || miniWidth || DEFAULT_MINI_WIDTH_DESKTOP;
+      const width = host.offsetWidth || miniWidth || defaultMiniWidth(isMobile);
       const height = host.offsetHeight || width * (9 / 16);
       const clamped = clampMiniPos(left, top, width, height);
       applyMiniHostInsets(

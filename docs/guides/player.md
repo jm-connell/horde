@@ -104,7 +104,7 @@ Use the PiP control (or browser PiP) to keep video visible while browsing. When 
 Navigate away from the watch page while a session is active and the player becomes a **floating mini player**:
 
 - **Drag** to reposition
-- **Resize** width between **160px and 960px**
+- **Resize** width between **160px and 960px**; until you do, it is 704px wide, and narrower in a small window or on a tablet (just over half of the window)
 - Session starts bottom-right after close/reopen of the mini shell
 - Stays pinned to that corner when the window resizes (a dragged player is clamped on-screen)
 
