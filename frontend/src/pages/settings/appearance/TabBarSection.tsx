@@ -27,7 +27,7 @@ export default function TabBarSection() {
     <Section
       anchor="tab-bar"
       title="Tab bar"
-      description={`On a phone, the installed app (added to the Home Screen) shows these tabs in a floating bar at the bottom of the screen, up to ${TAB_BAR_MAX}. Tabs this account cannot use, or that need the server while offline, are left out. A browser tab keeps the menu at the top.`}
+      description={`In the installed app on a phone. Up to ${TAB_BAR_MAX}.`}
       action={
         !isDefault && (
           <button

@@ -154,3 +154,11 @@ export function useReviewCount(opts: PollOptions = {}) {
     ...statusOptions(opts),
   });
 }
+
+/** The video Horde already has that is the same file as review item `id`. */
+export function useSameFile(id: number) {
+  return useQuery({
+    queryKey: queryKeys.review.sameFile(id),
+    queryFn: ({ signal }) => api.sameFile(id, { signal }),
+  });
+}

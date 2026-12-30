@@ -59,7 +59,10 @@ beforeEach(() => {
     dispatchEvent: () => true,
     addEventListener: () => undefined,
   });
-  vi.stubGlobal("document", { addEventListener: () => undefined });
+  vi.stubGlobal("document", {
+    addEventListener: () => undefined,
+    querySelector: () => null,
+  });
 });
 afterEach(() => {
   vi.useRealTimers();

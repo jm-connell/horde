@@ -1,7 +1,10 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useInstalledApp } from "../hooks/useInstalledApp";
+import { useIsMobile } from "../hooks/useIsMobile";
 import { useSettings } from "../hooks/useSettings";
 import { button } from "./buttons";
+import { withBase } from "../basePath";
 
 /**
  * A member's first look at Home: what is theirs, what is shared and where to
@@ -10,6 +13,8 @@ import { button } from "./buttons";
 export default function MemberWelcome() {
   const { user, can } = useAuth();
   const [settings, update] = useSettings();
+  const installed = useInstalledApp();
+  const isMobile = useIsMobile();
   if (!user || user.is_admin || settings.memberWelcomeDone) return null;
   return (
     <section
@@ -24,12 +29,14 @@ export default function MemberWelcome() {
           The library is shared with everyone here. Your watch history, Continue
           watching and the look of the app are yours alone.
         </li>
-        <li>
-          <Link to="/subscriptions" className="text-accent hover:underline">
-            Subscribe to channels
-          </Link>{" "}
-          to see when they go live and get their new uploads in Recommended.
-        </li>
+        {can("manage_subscriptions") && (
+          <li>
+            <Link to="/subscriptions" className="text-accent hover:underline">
+              Subscribe to channels
+            </Link>{" "}
+            to see when they go live and get their new uploads in Recommended.
+          </li>
+        )}
         {can("download") && (
           <li>
             Paste a link on{" "}
@@ -42,14 +49,23 @@ export default function MemberWelcome() {
         <li>
           On a phone, add Horde to your home screen for the installed app (
           <a
-            href="/wiki/guides/offline/"
+            href={withBase("/wiki/guides/offline/")}
             className="text-accent hover:underline"
           >
             how
           </a>
-          ). <strong className="font-medium">Ask</strong>, at the bottom of
-          every page, answers questions.
+          ).
         </li>
+        {can("use_ai") && (
+          <li>
+            <strong className="font-medium">Ask</strong>,{" "}
+            {/* As TopNav and BottomTabBar have it. */}
+            {installed && isMobile
+              ? "in the bar at the bottom"
+              : "the speech bubble at the top of every page"}
+            , answers questions.
+          </li>
+        )}
       </ul>
       <button
         type="button"

@@ -1,4 +1,12 @@
-import { expect, queuedJobId, streamQueueEvents, test } from "./fixtures";
+import type { APIRequestContext, Page } from "@playwright/test";
+import {
+  contextAs,
+  CSRF_HEADERS,
+  expect,
+  queuedJobId,
+  streamQueueEvents,
+  test,
+} from "./fixtures";
 
 test("download form previews a link and switches destination", async ({
   page,
@@ -142,6 +150,11 @@ test("the Download link rings the progress of running downloads", async ({
   // Only queued: the count, but nothing is running yet.
   await expect(link).toContainText("1");
   await expect(ring).toHaveCount(0);
+  const barHeight = () =>
+    page
+      .locator("header[data-horde='nav']")
+      .evaluate((bar) => bar.getBoundingClientRect().height);
+  const height = await barHeight();
 
   frames = [
     {
@@ -153,6 +166,8 @@ test("the Download link rings the progress of running downloads", async ({
     },
   ];
   await expect(ring).toHaveAttribute("data-current-value", "40");
+  // The ring is taller than the count: the bar, and the page under it, stay.
+  expect(await barHeight()).toBe(height);
 
   // The ring goes with the count when the count is turned off.
   await page.goto("/settings?tab=library");
@@ -344,6 +359,10 @@ test("a queued download can be renamed, cancelled and cleared; a failed one retr
 
   // Cancelling asks first, then stops the job.
   await renamed.getByRole("button", { name: "Cancel download" }).click();
+  // The other answer is not a second "Cancel".
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Keep downloading" })
+  ).toBeVisible();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Cancel download" })
@@ -450,4 +469,125 @@ test("two links pasted on two lines are both kept", async ({ page }) => {
   await expect(url).toHaveValue(
     "https://youtu.be/aaaaaaaaaaa, https://youtu.be/bbbbbbbbbbb"
   );
+});
+
+test("a download that ended before its title was known shows its link", async ({
+  page,
+}) => {
+  await page.route(/\/api\/downloads$/, async (route) => {
+    const response = await route.fetch();
+    const [seed] = (await response.json()) as Record<string, unknown>[];
+    const untitled = { ...seed, title: null, title_override: null };
+    await route.fulfill({
+      response,
+      json: [
+        {
+          ...untitled,
+          id: 9101,
+          status: "error",
+          url: "https://www.youtube.com/watch?v=e2efailed01",
+        },
+        {
+          ...untitled,
+          id: 9102,
+          status: "cancelled",
+          url: "https://vimeo.com/76979871",
+        },
+        { ...untitled, id: 9103, status: "cancelled", url: "" },
+        {
+          ...untitled,
+          id: 9104,
+          status: "queued",
+          url: "https://example.invalid/waiting",
+        },
+      ],
+    });
+  });
+  await page.goto("/download");
+  await expect(
+    page.getByText("youtube.com/watch?v=e2efailed01", { exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText("vimeo.com/76979871", { exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("Untitled video", { exact: true })).toBeVisible();
+  // Only what still waits or runs is being worked on.
+  await expect(page.getByText("Working…")).toHaveCount(1);
+});
+
+test("other people's downloads are named as theirs, and cleared only on request", async ({
+  page,
+  request,
+  browser,
+  baseURL,
+}) => {
+  const member = await contextAs(browser, baseURL, "member");
+  /** A download to a device that was cancelled, so it is in the recent ones. */
+  const deviceJob = async (api: APIRequestContext, name: string) => {
+    const added = await api.post("/api/downloads", {
+      headers: CSRF_HEADERS,
+      data: {
+        url: `https://example.invalid/watch?v=${name}`,
+        quality_preset: "720p",
+        destination: "device",
+        title_override: name,
+      },
+    });
+    expect(added.ok(), await added.text()).toBeTruthy();
+    const { id } = (await added.json()) as Job;
+    const ended = await api.post(`/api/downloads/${id}/cancel`, {
+      headers: CSRF_HEADERS,
+    });
+    expect(ended.ok()).toBeTruthy();
+  };
+  await deviceJob(member.request, "Members clip");
+  await deviceJob(request, "Admins clip");
+
+  // The administrator is told whose device; nobody else is.
+  const card = (on: Page, title: string) =>
+    on.locator(".ui-panel").filter({ hasText: title }).last();
+  await page.goto("/download");
+  await expect(card(page, "Members clip")).toContainText("To member’s device");
+  await expect(card(page, "Admins clip")).toContainText("To your device");
+  const theirs = await member.newPage();
+  await theirs.goto("/download");
+  await expect(card(theirs, "Members clip")).toContainText("To your device");
+  await expect(card(theirs, "Admins clip")).toContainText("To another device");
+
+  // The list is everyone's: a member takes only their own cards off it.
+  const remove = { name: "Remove from list" };
+  await expect(
+    card(theirs, "Members clip").getByRole("button", remove)
+  ).toBeVisible();
+  await expect(
+    card(theirs, "Admins clip").getByRole("button", remove)
+  ).toHaveCount(0);
+  await expect(
+    card(page, "Members clip").getByRole("button", remove)
+  ).toBeVisible();
+
+  // A member clears their own list only.
+  await theirs.getByRole("button", { name: "Clear yours" }).click();
+  await expect(theirs.getByText("Members clip")).toHaveCount(0);
+  await expect(theirs.getByText("Admins clip")).toBeVisible();
+  await theirs.getByRole("button", { name: "Clear yours" }).click();
+  await expect(
+    theirs.getByText("None of these downloads are yours")
+  ).toBeVisible();
+
+  // An administrator too, unless they say it is for everybody.
+  await deviceJob(member.request, "Members second clip");
+  await page.reload();
+  await page.getByRole("button", { name: "Clear all" }).click();
+  const ask = page.getByRole("dialog", {
+    name: "Clear other people’s downloads too?",
+  });
+  await expect(ask).toContainText("1 finished download of other people");
+  await ask.getByRole("button", { name: "Keep them" }).click();
+  await expect(page.getByText("Admins clip")).toHaveCount(0);
+  await expect(page.getByText("Members second clip")).toBeVisible();
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await ask.getByRole("button", { name: "Clear for everybody" }).click();
+  await expect(page.getByText("Members second clip")).toHaveCount(0);
+  await member.close();
 });

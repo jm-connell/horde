@@ -207,14 +207,12 @@ test.describe("player keyboard shortcuts", () => {
     expect((await videoBox()).height).toBeLessThanOrEqual(cap + 1);
 
     await page.keyboard.press("t");
-    // `hover:text-accent` is on every button; the active one has it bare.
-    const active = /(^|\s)text-accent(\s|$)/;
-    await expect(theater).toHaveClass(active);
+    await expect(theater).toHaveAttribute("aria-pressed", "true");
     await expect
       .poll(async () => (await videoBox()).height)
       .toBeCloseTo(cap, 0);
     await page.keyboard.press("t");
-    await expect(theater).not.toHaveClass(active);
+    await expect(theater).toHaveAttribute("aria-pressed", "false");
 
     await page.keyboard.press("f");
     await expect(fit).toHaveAttribute("aria-pressed", "true");
@@ -230,6 +228,26 @@ test.describe("player keyboard shortcuts", () => {
     await expect
       .poll(async () => (await videoBox()).height)
       .toBeLessThanOrEqual(cap + 1);
+  });
+
+  test("Tab goes to the player in fit window, not to the page under it", async ({
+    page,
+  }) => {
+    const fit = page.getByRole("button", { name: "Fit window" });
+    await page.keyboard.press("f");
+    await expect(fit).toHaveAttribute("aria-pressed", "true");
+    // From the top of the page.
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("slider", { name: "Seek" })).toBeFocused();
+
+    // Left again, the page is there for the keyboard as before.
+    await fit.focus();
+    await page.keyboard.press("Enter");
+    await expect(fit).toHaveAttribute("aria-pressed", "false");
+    await expect(fit).toBeFocused();
+    await page.getByRole("link", { name: "HORDE" }).focus();
+    await expect(page.getByRole("link", { name: "HORDE" })).toBeFocused();
   });
 
   test("n jumps to the next chapter and c cycles the captions", async ({
@@ -341,20 +359,205 @@ test.describe("player controls", () => {
     await expect.poll(() => videoState(page).then((s) => s.muted)).toBe(true);
   });
 
-  test("the speed menu applies a rate and closes on Escape", async ({
+  test("a volume set with the mouse leaves the keys to the player", async ({
     page,
   }) => {
-    await page.getByTitle("Playback speed").click();
-    await page.getByRole("button", { name: "2x", exact: true }).click();
-    await expect.poll(() => videoState(page).then((s) => s.rate)).toBe(2);
-    await page.getByRole("slider", { name: "Playback speed" }).fill("0.5");
-    await expect.poll(() => videoState(page).then((s) => s.rate)).toBe(0.5);
-    await page.keyboard.press("Escape");
-    await expect(page.getByTitle("Playback speed")).toHaveAttribute(
-      "aria-expanded",
-      "false"
+    await revealControls(page);
+    const slider = page.getByRole("slider", { name: "Volume" });
+    const box = (await slider.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width * 0.8, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.3, y, { steps: 4 });
+    // Let go a little beside it, as a hand does.
+    await page.mouse.move(box.x + box.width * 0.3, y + 15);
+    await page.mouse.up();
+    await expect
+      .poll(() => videoState(page).then((s) => s.volume))
+      .toBeLessThan(0.5);
+    const { volume } = await videoState(page);
+
+    await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(() => videoState(page).then((s) => s.currentTime))
+      .toBeCloseTo(5, 0);
+    expect((await videoState(page)).volume).toBe(volume);
+    await page.keyboard.press("Space");
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("the volume slider reached with Tab takes the arrows, and Space plays", async ({
+    page,
+  }) => {
+    const slider = page.getByRole("slider", { name: "Volume" });
+    await page.getByRole("button", { name: "Mute", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(slider).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect
+      .poll(() => videoState(page).then((s) => s.volume))
+      .toBeCloseTo(0.98, 5);
+    await page.keyboard.press("Space");
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(slider).toBeFocused();
+  });
+
+  test("a small window with a mouse keeps what a phone does without", async ({
+    page,
+  }) => {
+    // 1440x900 at 200% zoom.
+    await page.setViewportSize({ width: 720, height: 450 });
+    const fit = page.getByRole("button", { name: "Fit window" });
+    const theater = page.getByRole("button", { name: "Theater", exact: true });
+    const video = page.locator("video").first();
+    await revealControls(page);
+    await expect(page.getByRole("slider", { name: "Volume" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^PiP/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Play video" })).toHaveCount(
+      0
     );
-    await expect(page.getByTitle("Playback speed")).toBeFocused();
+    // A click plays, as in a large window.
+    await video.click({ position: { x: 40, y: 40 } });
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+    await video.click({ position: { x: 40, y: 40 } });
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(true);
+
+    await page.keyboard.press("f");
+    await expect(fit).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(async () => (await video.boundingBox())!.height)
+      .toBe(450);
+    await page.keyboard.press("Escape");
+    await expect(fit).toHaveAttribute("aria-pressed", "false");
+
+    // It has the full width already: no theater, and T does not keep one for
+    // the next large window.
+    await expect(theater).toHaveCount(0);
+    await page.keyboard.press("t");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(theater).toHaveAttribute("aria-pressed", "false");
+
+    // As narrow as a phone, the slider makes room; the mute button stays.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(page.getByRole("slider", { name: "Volume" })).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Mute", exact: true })
+    ).toBeVisible();
+    const right = async (name: string) => {
+      const box = await page.getByRole("button", { name }).boundingBox();
+      return box!.x + box!.width;
+    };
+    await expect.poll(() => right("Fullscreen")).toBeLessThanOrEqual(390);
+  });
+
+  test("Home, End and the page keys leave no preview on the seek bar", async ({
+    page,
+  }) => {
+    const slider = page.getByRole("slider", { name: "Seek" });
+    const preview = seekBar(page).getByText(/^\d+:\d\d$/);
+    await slider.focus();
+    for (const [key, moved] of [
+      ["End", (t: number) => t > 15],
+      ["PageDown", (t: number) => t < 19],
+      ["PageUp", (t: number) => t > 15],
+      ["Home", (t: number) => t < 1],
+    ] as const) {
+      await page.keyboard.press(key);
+      await expect
+        .poll(() => videoState(page).then((s) => moved(s.currentTime)), {
+          message: key,
+        })
+        .toBe(true);
+      await expect(preview, key).toHaveCount(0);
+    }
+    // The mouse still has it.
+    const bar = await scrubBox(page);
+    await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+    await expect(preview).toHaveCount(1);
+  });
+
+  test("the speed menu applies a rate and closes", async ({ page }) => {
+    const button = page.getByTitle("Playback speed");
+    const menu = page.getByRole("dialog", { name: "Playback speed" });
+    const slider = menu.getByRole("slider", { name: "Playback speed" });
+    const rate = () => videoState(page).then((s) => s.rate);
+
+    await button.click();
+    await menu.getByRole("button", { name: "2x", exact: true }).click();
+    await expect.poll(rate).toBe(2);
+    await expect(menu).toHaveCount(0);
+    // Space is the player's again, not the menu button's.
+    await page.keyboard.press("Space");
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+    await expect(menu).toHaveCount(0);
+
+    // With the keyboard it starts on the speed in use, and the button it was
+    // opened from has the focus again.
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu.getByRole("button", { name: "2x" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect.poll(rate).toBe(2.5);
+    await expect(menu).toHaveCount(0);
+    await expect(button).toBeFocused();
+
+    // The slider is for finding a speed: it stays until it is done with.
+    await button.click();
+    await slider.fill("0.75");
+    await slider.press("ArrowRight");
+    await expect.poll(rate).toBe(0.8);
+    await expect(slider).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(button).toBeFocused();
+    // A speed between the presets is the slider's.
+    await page.keyboard.press("Enter");
+    await expect(slider).toBeFocused();
+  });
+
+  test("the arrow keys move through the speed menu, not the volume", async ({
+    page,
+  }) => {
+    const menu = page.getByRole("dialog", { name: "Playback speed" });
+    const speed = (name: string) =>
+      menu.getByRole("button", { name, exact: true });
+    await page.getByTitle("Playback speed").focus();
+    await page.keyboard.press("Enter");
+    await expect(speed("1x")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(speed("1.25x")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(speed("2.5x")).toBeFocused();
+    // Nothing further down: the key stays the menu's.
+    await page.keyboard.press("ArrowDown");
+    await expect(speed("2.5x")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowLeft");
+    await expect(speed("1x")).toBeFocused();
+    expect(await videoState(page)).toMatchObject({ volume: 1, currentTime: 0 });
+  });
+
+  test("a press beside a player menu only closes it", async ({ page }) => {
+    const button = page.getByTitle("Playback speed");
+    const menu = page.getByRole("dialog", { name: "Playback speed" });
+    const video = page.locator("video").first();
+
+    await button.click();
+    await expect(menu).toBeVisible();
+    await video.click({ position: { x: 40, y: 40 } });
+    await expect(menu).toHaveCount(0);
+    expect((await videoState(page)).paused).toBe(true);
+    await video.click({ position: { x: 40, y: 40 } });
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+
+    await button.click();
+    await expect(menu).toBeVisible();
+    await page.getByRole("heading", { name: "Aurora Drift" }).first().click();
+    await expect(menu).toHaveCount(0);
   });
 
   test("the fullscreen button enters and leaves fullscreen", async ({
@@ -482,6 +685,57 @@ test.describe("SponsorBlock skipping", () => {
   });
 });
 
+// The video stays dark on a light page, so what is written on it stays light.
+for (const [theme, settings] of [
+  ["light", { theme: "light" }],
+  ["earthy", { theme: "earthy" }],
+  [
+    "a light custom",
+    {
+      theme: "custom",
+      customColors: { background: "#f5e6c8", accent: "#7c2d12" },
+    },
+  ],
+] as const) {
+  test(`the player's controls can be read in ${theme} theme`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (value) => localStorage.setItem("horde.settings", value),
+      JSON.stringify(settings)
+    );
+    await openPlayer(page);
+    await page.keyboard.press("t"); // Theater is on: a chip in the accent
+    await expect(page.getByRole("button", { name: "Theater" })).toBeVisible();
+    await expect
+      .poll(() =>
+        page.locator(".player-controlbar").evaluate((bar) => {
+          const pen = document.createElement("canvas").getContext("2d")!;
+          const dim: string[] = [];
+          for (const el of bar.querySelectorAll("button, span")) {
+            if (!el.textContent?.trim() && !el.querySelector("svg")) continue;
+            pen.fillStyle = "#000";
+            pen.fillRect(0, 0, 1, 1);
+            pen.fillStyle = getComputedStyle(el).color;
+            pen.fillRect(0, 0, 1, 1);
+            const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map(
+              (v) => {
+                const c = v / 255;
+                return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+              }
+            );
+            const onBlack =
+              (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) / 0.05;
+            if (onBlack < 4.5)
+              dim.push(el.getAttribute("title") ?? el.textContent ?? "");
+          }
+          return dim;
+        })
+      )
+      .toEqual([]);
+  });
+}
+
 test.describe("mini player", () => {
   async function toMiniPlayer(page: Page) {
     await openPlayer(page);
@@ -519,6 +773,135 @@ test.describe("mini player", () => {
       .getByRole("button", { name: "Close" })
       .click();
     await expect(page.locator("video")).toHaveCount(0);
+  });
+
+  test("the queue goes on in it and leaves the page alone", async ({
+    page,
+  }) => {
+    const mini = await toMiniPlayer(page);
+    const card = videoCard(page, "Kiln fire");
+    await card.hover();
+    await card.getByRole("button", { name: /Queue/ }).click();
+    await page
+      .locator("video")
+      .first()
+      .evaluate((v) => v.dispatchEvent(new Event("ended")));
+    await expect(mini).toContainText("Kiln fire");
+    await expect.poll(() => videoState(page).then((s) => s.paused)).toBe(false);
+    await expect(page).not.toHaveURL(/\/watch\//);
+  });
+
+  test("the keys belong to the page while the player is mini", async ({
+    page,
+  }) => {
+    // Low enough for the seeded library to need scrolling.
+    await page.setViewportSize({ width: 1440, height: 420 });
+    await toMiniPlayer(page);
+    const video = page.locator("video").first();
+    const state = () =>
+      video.evaluate((v: HTMLVideoElement) => [v.volume, v.paused]);
+    const before = await state();
+    const top = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press("ArrowDown");
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(top);
+    await page.keyboard.press("k");
+    await page.keyboard.press("f");
+    await page.waitForTimeout(300);
+    expect(await state()).toEqual(before);
+    await expect(page.locator(".player-mini")).toBeVisible();
+  });
+
+  test("starts at a size that leaves the page usable", async ({ page }) => {
+    const mini = await toMiniPlayer(page);
+    const width = async () => (await mini.boundingBox())!.width;
+    await expect.poll(width).toBeCloseTo(704, -1);
+    // A tablet, on its side and upright, and the desktop again.
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await expect.poll(width).toBeLessThan(1180 * 0.6);
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expect.poll(width).toBeLessThan(820 * 0.6);
+    expect(await width()).toBeGreaterThan(400);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(width).toBeCloseTo(704, -1);
+  });
+
+  test("a card's preview has no sound while the mini player plays", async ({
+    page,
+  }) => {
+    const mini = await toMiniPlayer(page);
+    const playing = mini.locator("video");
+    await playing.evaluate((v: HTMLVideoElement) => (v.loop = true));
+    const card = videoCard(page, "Harbor Lights").last();
+    const preview = card.locator("[data-horde='card-preview']");
+    const shown = () =>
+      expect
+        .poll(() => preview.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(0);
+    const muted = () => preview.evaluate((v: HTMLVideoElement) => v.muted);
+
+    await card.hover();
+    await shown();
+    expect(await muted()).toBe(true);
+    // Its own button still turns the sound on.
+    await card.getByRole("button", { name: "Unmute preview" }).click();
+    expect(await muted()).toBe(false);
+
+    // Nothing else plays any more: with sound again, as it is set.
+    await mini.hover();
+    await expect(preview).toHaveCount(0);
+    await playing.evaluate((v: HTMLVideoElement) => v.pause());
+    await card.hover();
+    await shown();
+    expect(await muted()).toBe(false);
+  });
+
+  test("a playing video goes on in the mini player on every page", async ({
+    page,
+  }) => {
+    await openPlayer(page);
+    const video = page.locator("video").first();
+    await video.evaluate((v: HTMLVideoElement) => {
+      v.loop = true;
+      v.dataset.pauses = "0";
+      v.addEventListener("pause", () => {
+        v.dataset.pauses = String(Number(v.dataset.pauses) + 1);
+      });
+      return v.play();
+    });
+    // Each page's code loads on its first visit here, as after a page load.
+    for (const label of [
+      "Home",
+      "Playlists",
+      "Subscriptions",
+      "History",
+      "Download",
+      "Import",
+      "Settings",
+    ] as const) {
+      await openNav(page, label);
+      await expect(page).not.toHaveURL(/\/watch\//);
+      const mini = page.locator(".player-mini");
+      await expect(mini).toBeVisible();
+      await expect(
+        page.getByRole("status").filter({ hasText: /^Loading$/ })
+      ).toHaveCount(0);
+      const at = (await videoState(page)).currentTime;
+      await expect
+        .poll(() => videoState(page).then((s) => s.currentTime), {
+          message: `still playing on ${label}`,
+        })
+        .not.toBe(at);
+      await expect(
+        video,
+        `never paused on the way to ${label}`
+      ).toHaveAttribute("data-pauses", "0");
+      await mini.hover();
+      await mini.getByRole("button", { name: "Expand" }).click();
+      await expect(page).toHaveURL(/\/watch\//);
+      await expect(mini).toHaveCount(0);
+    }
   });
 
   test("closing the mini player mid-drag leaves no window listeners behind", async ({
@@ -738,5 +1121,27 @@ They're<00:00:00.400><c> all</c><00:00:18.000><c> lab-made</c>
       .toEqual([["center", "They're all"]]);
     await fire("leavepictureinpicture");
     await expect.poll(modes).toEqual(["hidden"]);
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("a fit window saved on a computer leaves the page in reach", async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "horde.settings",
+        JSON.stringify({ playbackMode: "windowed" })
+      )
+    );
+    await openPlayer(page);
+    await page.getByRole("link", { name: "HORDE" }).click();
+    await expect(page).not.toHaveURL(/\/watch\//);
   });
 });

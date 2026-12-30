@@ -13,6 +13,7 @@ import {
   DIALOG_BACKDROP_ENTER,
   DIALOG_PANEL_ENTER,
 } from "../../../components/dialogMotion";
+import { withBase } from "../../../basePath";
 
 export default function ResetHordePanel({
   storage,
@@ -31,31 +32,22 @@ export default function ResetHordePanel({
   const expectedPhrase = eraseMedia ? "ERASE MEDIA" : "RESET";
   const canReset = confirmText.trim() === expectedPhrase;
   const resetDialogRef = useRef<HTMLDivElement>(null);
-  // Escape is handled below (it must also respect `resetting`).
-  useFocusTrap(resetDialogRef, { active: open });
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !resetting) {
-        setOpen(false);
-        setConfirmText("");
-      }
-    };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKey);
     };
-  }, [open, resetting]);
+  }, [open]);
 
   const close = () => {
-    if (resetting) return;
+    if (resetting) return false;
     setOpen(false);
     setConfirmText("");
   };
+  useFocusTrap(resetDialogRef, { active: open, onEscape: close });
 
   const runReset = async () => {
     if (resetting || !canReset) return;
@@ -63,7 +55,7 @@ export default function ResetHordePanel({
     try {
       await api.resetApp(eraseMedia, confirmText.trim());
       clearHordeBrowserState();
-      window.location.assign("/setup");
+      window.location.assign(withBase("/setup"));
     } catch (err) {
       setResetting(false);
       showToast(err instanceof Error ? err.message : "Reset failed");
@@ -73,9 +65,7 @@ export default function ResetHordePanel({
   return (
     <>
       <p className="mb-3 text-xs text-muted">
-        Restore factory settings and run the setup wizard again. Media volumes
-        and Docker environment variables are not changed unless you erase the
-        library.
+        Your videos stay unless you choose to erase them.
       </p>
       <button type="button" onClick={() => setOpen(true)} className={PANEL_BTN}>
         Reset Horde…
@@ -104,8 +94,8 @@ export default function ResetHordePanel({
                     Reset Horde?
                   </h2>
                   <p className="mt-2 text-sm text-gray-300">
-                    Appearance, download, playback, and AI settings return to
-                    defaults. You will go through the setup wizard again.
+                    Appearance, download, playback and AI settings return to
+                    defaults, and the setup wizard runs again.
                   </p>
                   <label className="mt-4 flex items-start gap-3 text-sm text-gray-200">
                     <input
@@ -126,14 +116,13 @@ export default function ResetHordePanel({
                         {storage?.total_bytes
                           ? ` (${formatSize(storage.total_bytes)})`
                           : ""}{" "}
-                        plus playlists and channel video lists. Files on the
-                        downloads volume are removed.
+                        plus playlists and channel video lists.
                       </span>
                     </span>
                   </label>
                   <Collapse open={!eraseMedia}>
                     <p className="pt-3 text-xs text-muted">
-                      Library files, playlists, and watch progress stay on disk.
+                      Videos, playlists and watch progress stay.
                     </p>
                   </Collapse>
                   <div className="pt-4">

@@ -1,9 +1,11 @@
 """The Ask worker: lists channels' uploads and fetches their captions, one at a time.
 
-Each pass does one unit of work, in this order:
+Unless an administrator turned it off (``channels.reading``), each pass does one
+unit of work, in this order:
 
-1. list a channel that is new, failed listing an hour ago, or was last listed a
-   day ago (new uploads join this way);
+1. list a channel that is new, was last listed a day ago (new uploads join this
+   way), or failed listing (after an hour, doubling up to a day). When YouTube
+   refuses or cannot be reached, only what somebody asks for is listed for an hour;
 2. fetch the next video's captions, newest uploads first and channels in
    turn (each channel's newest, then each one's next), videos that failed
    before after all the others. A rate limit pauses every caption fetch for
@@ -27,10 +29,11 @@ from sqlmodel import Session, col, or_, select
 from ...context import current, get_engine
 from ...models import KbChannel, KbChannelStatus, KbVideo, as_utc, require_id, utcnow
 from .. import activity
+from ..extract_failure import PAUSING_KINDS
 from ..follows import normalize_channel_url
 from ..subtitle_retry import BACKOFF_SECONDS, next_due_video
 from ..workers import BackgroundWorker
-from ..ytdlp_common import classify_ytdlp_error
+from ..ytdlp_common import ERROR_KIND_NETWORK, classify_ytdlp_error
 from . import captions, embed, indexing, listing, sponsorblock, subscriptions
 from . import channels as kb_channels
 
@@ -60,16 +63,28 @@ def recover() -> int:
         return len(rows)
 
 
+def _retry_listing_after(channel: KbChannel) -> timedelta:
+    """How long a channel that failed waits: YouTube has some of them no more."""
+    failures = current().knowledge.listing_failures.get(require_id(channel), 1)
+    return min(RELIST_AFTER, RETRY_LISTING_AFTER * (1 << min(failures - 1, 5)))
+
+
 def _channel_due_for_listing(session: Session) -> KbChannel | None:
     now = datetime.now(UTC)
+    paused = time.monotonic() < current().knowledge.listing_paused_until
     for channel in session.exec(
-        select(KbChannel).order_by(col(KbChannel.created_at))
+        # One that failed goes last, so it never holds up the others.
+        select(KbChannel).order_by(
+            col(KbChannel.status) == KbChannelStatus.error, col(KbChannel.created_at)
+        )
     ).all():
         listed = as_utc(channel.last_listed_at)
         if channel.status == KbChannelStatus.queued:
             return channel
+        if paused:
+            continue
         if channel.status == KbChannelStatus.error:
-            if now - as_utc(channel.updated_at) >= RETRY_LISTING_AFTER:
+            if now - as_utc(channel.updated_at) >= _retry_listing_after(channel):
                 return channel
         elif channel.status in _ACTIVE and (
             listed is None or now - listed >= RELIST_AFTER
@@ -93,6 +108,7 @@ def list_due_channel() -> bool:
         channel.status = KbChannelStatus.listing
         session.add(channel)
         session.commit()
+    runtime = current().knowledge
     try:
         with activity.track(
             "ask", "Listing a channel for Ask", engine="yt-dlp", detail=name
@@ -101,7 +117,15 @@ def list_due_channel() -> bool:
                 url, include_streams=include_streams, max_videos=max_videos
             )
     except Exception as exc:
-        _, message = classify_ytdlp_error(exc, url=url)
+        kind, message = classify_ytdlp_error(exc, url=url)
+        if kind in PAUSING_KINDS or kind == ERROR_KIND_NETWORK:
+            runtime.listing_paused_until = (
+                time.monotonic() + RETRY_LISTING_AFTER.total_seconds()
+            )
+        else:
+            runtime.listing_failures[channel_id] = (
+                runtime.listing_failures.get(channel_id, 0) + 1
+            )
         if isinstance(exc, listing.ChannelNotFound):
             message = "YouTube has no channel at this address"
         logger.warning("Ask: listing %s failed", url, exc_info=True)
@@ -114,6 +138,7 @@ def list_due_channel() -> bool:
                 session.add(channel)
                 session.commit()
         return True
+    runtime.listing_failures.pop(channel_id, None)
     with Session(get_engine()) as session:
         channel = session.get(KbChannel, channel_id)
         # Removed, paused or its streams choice changed while listing.
@@ -231,6 +256,12 @@ def _queue_embedding() -> None:
         logger.warning("Ask: queueing embeddings failed", exc_info=True)
 
 
+def _work_once() -> bool:
+    if not kb_channels.reading():
+        return False
+    return list_due_channel() or fetch_next_video() or sponsorblock.step()
+
+
 def _loop(worker: BackgroundWorker) -> None:
     try:
         recover()
@@ -248,7 +279,7 @@ def _loop(worker: BackgroundWorker) -> None:
     while not worker.stopping:
         worked = False
         try:
-            worked = list_due_channel() or fetch_next_video() or sponsorblock.step()
+            worked = _work_once()
         except Exception:
             logger.warning("Ask: worker pass failed", exc_info=True)
         if worked:
@@ -258,9 +289,10 @@ def _loop(worker: BackgroundWorker) -> None:
             embeddings_checked = time.monotonic()
             _queue_embedding()
         wait: float = IDLE_POLL_SEC
-        if _has_pending():
+        reading = kb_channels.reading()
+        if reading and _has_pending():
             wait = min(wait, current().timedtext.seconds_until_background())
-        if sponsorblock.has_due():
+        if reading and sponsorblock.has_due():
             wait = min(wait, current().knowledge.sponsor.seconds_until_free())
         if worker.wait_for_wake(max(1.0, wait)):
             return

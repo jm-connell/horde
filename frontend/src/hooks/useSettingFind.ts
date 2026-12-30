@@ -5,11 +5,35 @@ import { useLocation, useNavigate } from "react-router-dom";
 const RING_MS = 1600;
 /** How long to wait for a lazy tab or server data to render the anchor. */
 const WAIT_MS = 4000;
+/** Input that means the person scrolls or goes on themselves. */
+const TAKES_OVER = ["wheel", "touchstart", "pointerdown", "keydown"];
+
+/**
+ * Scroll `el` to the middle of the screen, and again while what is above it
+ * loads and pushes it down, unless the person has taken over by then.
+ */
+function bringIntoView(el: HTMLElement) {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const scroll = () =>
+    el.scrollIntoView({
+      block: "center",
+      behavior: reduced ? "auto" : "smooth",
+    });
+  // It reports the size once at the start: that is the first scroll.
+  const grown = new ResizeObserver(scroll);
+  grown.observe(el.closest("main") ?? el);
+  const stop = () => {
+    grown.disconnect();
+    for (const type of TAKES_OVER) window.removeEventListener(type, stop);
+  };
+  for (const type of TAKES_OVER)
+    window.addEventListener(type, stop, { passive: true });
+  window.setTimeout(stop, WAIT_MS);
+}
 
 /** Scroll `el` to the middle of the screen, move focus there and ring it. */
 export function flashSetting(el: HTMLElement) {
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+  bringIntoView(el);
   if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
   el.focus({ preventScroll: true });
   el.classList.add("setting-flash");

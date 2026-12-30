@@ -7,7 +7,7 @@ Controls under **Settings → Playback** (`?tab=playback`). All of these keys sy
 | Setting | Key | Default | Notes |
 |---------|-----|---------|--------|
 | Show description | `showDescription` | `true` | Description block on the watch page |
-| Show related videos in sidebar | `showRelatedVideos` | `true` | Desktop normal view: recommendations to the right of the player |
+| Show related videos in sidebar | `showRelatedVideos` | `true` | Desktop normal view: recommendations to the right of the player (under it in a window narrower than 1280 pixels). The player keeps room for them from the start, so it does not change size when they appear |
 | Show live chat | `showChatReplay` | `true` | A livestream's chat beside the video, live now or replayed in step with a past stream; **Hide** on the chat turns this off ([Live chat](../guides/watching.md#live-chat), [replay](../guides/watching.md#live-chat-replay)) |
 | Live chat position | `chatPosition` | `beside` | **Beside the video** or **Under the video**, in standard view and theater; also switched by the button in the chat's header. Fit window keeps the chat beside the picture, and phones keep their own places |
 | Autoplay related | `autoplayRelated` | `true` | When a video ends and the queue is empty, count down and play the [next part](../guides/watching.md#autoplay-the-next-part) of a series if there is one, otherwise (library videos) a related video (also toggled in player controls) |
@@ -36,7 +36,9 @@ You can still change quality in the player for the current session.
 
 ## Autoplay previews on hover
 
-`previewOnHover` (default `true`) plays a muted preview on video cards: on hover with a mouse or trackpad, and on phones and tablets on the card whose picture covers the middle of the screen, which stops as soon as the picture scrolls off the middle. One setting covers both. It does not affect the watch page player.
+`previewOnHover` (default `true`) plays a preview on video cards: on hover with a mouse or trackpad, and on phones and tablets on the card whose picture covers the middle of the screen, which stops as soon as the picture scrolls off the middle. One setting covers both. It does not affect the watch page player.
+
+A preview has sound where your browser allows it, at the player's volume; the speaker button on it turns the sound off for all previews. While the player is playing with sound, in the mini player for example, previews are silent.
 
 ## Subtitle size
 
@@ -84,7 +86,7 @@ Playback-only — files on disk are unchanged. Skips can be undone from the skip
 | `filler` | Filler / tangents | off | Extra |
 | `music_offtopic` | Non-music | off | Extra |
 
-Common categories are always listed. Extra categories sit behind **More categories** (with explanation tooltips). Settings search for an extra name expands that list.
+Common categories are always listed. Extra categories sit behind **More categories**. Settings search for an extra name expands that list.
 
 Missing keys in an old `ui` blob keep these defaults (existing installs keep the original five categories on).
 

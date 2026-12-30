@@ -25,7 +25,7 @@ Paste a [yt-dlp](https://github.com/yt-dlp/yt-dlp)-supported URL (YouTube is the
 ![Download page with URL field, quality, and destination](assets/screenshots/downloads.webp)
 
 - **Quality presets** from **best** (highest AV1 when YouTube offers it) through height caps (2160p down to 480p) and audio-only, with a default you choose once. YouTube Shorts download only when you ask for one.
-- **One Download button on every watch page**, for a streamed video and one in your library alike: choose the library or this device, and the quality.
+- **One Download button on every watch page** (on a phone in its **•••** menu), for a streamed video and one in your library alike: choose the library or this device, and the quality.
 - **Change the resolution** later (say 1080p to 4K) with the same button; the file is replaced.
 - **Send links from anywhere**: a bookmarklet, and the installed app in Android's share sheet.
 - **Clips**: save a part of a live stream, a past stream or a downloaded YouTube video as its own video.
@@ -142,8 +142,8 @@ One administrator plus as many members as you like. Each account has its own wat
 
 - **Permissions**: the administrator decides what each member may do, such as download, delete, manage subscriptions or use AI
 - **Invite links**: send a one-time link instead of choosing someone's password
-- **Parental controls**: limit a member to chosen channels; the server enforces it everywhere, links included
-- **Two-step sign-in** with an authenticator app, a list of signed-in devices, and password reset through the server log
+- **Parental controls**: limit a member to chosen channels (the server enforces it everywhere, links included), and hide comments, live chat and links to YouTube from them
+- **Two-factor authentication** with an authenticator app, a list of signed-in devices, and password reset through the server log
 
 Details: [Accounts and sign-in](ops/authentication.md).
 

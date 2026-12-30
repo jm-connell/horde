@@ -177,11 +177,14 @@ async def validation_exception_handler(
     fields = [{"loc": list(e["loc"]), "msg": e["msg"]} for e in errors]
     parts = []
     for e in errors:
+        if e["type"] == "value_error":
+            # A validator of ours: its sentence is written for people.
+            parts.append(e["msg"].removeprefix("Value error, "))
+            continue
         where = _where(tuple(e["loc"]))
         parts.append(f"{where}: {e['msg']}" if where else e["msg"])
-    return error_response(
-        422, "; ".join(parts) or "Invalid request", "validation_error", fields=fields
-    )
+    detail = "; ".join(dict.fromkeys(parts)) or "Invalid request"
+    return error_response(422, detail, "validation_error", fields=fields)
 
 
 async def account_error_handler(_request: Request, exc: Exception) -> JSONResponse:

@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 
 from ..models import ChannelAutodownload, ChannelCatalog, ChannelRetention
 from ..schemas import ChannelRetentionSummary, SubscriptionRead
-from . import follows, library
+from . import channel_avatar, follows, library
 from .parental import AllowList
 
 
@@ -98,12 +98,17 @@ def list_for(
         if not listed.channel_name:
             listed.channel_name = catalog.channel_name
 
+    faces = channel_avatar.cache()
     names_by_key = {keys[normalize(url)]: name for name, url in url_by_name.items()}
     for key, sub in rows.items():
         # The library's name for the channel wins: it is what the sidebar shows.
         sub.channel_name = names_by_key.get(key) or sub.channel_name
         sub.video_count = count_by_name.get(sub.channel_name or "", 0)
         sub.subscriber_count = subs_by_name.get(sub.channel_name or "")
+        known, face = faces.get(sub.channel_url)
+        if known and face.avatar:
+            sub.avatar_url = face.avatar
+            sub.subscriber_count = face.subscribers or sub.subscriber_count
     return sorted(
         rows.values(), key=lambda s: (s.channel_name or s.channel_url).casefold()
     )

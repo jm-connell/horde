@@ -16,6 +16,7 @@ const job = {
   file_size: 2000,
   height_px: 360,
   device_file_path: `_device/${JOB}/clip.mp4`,
+  subtitles: [{ lang: "en", auto: false }],
   created_at: "2026-01-01T00:00:00Z",
 };
 
@@ -44,6 +45,12 @@ async function finishedDownload(page: Page) {
   ).body();
   await page.route(`**/api/downloads/${JOB}/thumbnail`, (route) =>
     route.fulfill({ contentType: "image/png", body: picture })
+  );
+  await page.route(`**/api/downloads/${JOB}/subtitles/en`, (route) =>
+    route.fulfill({
+      contentType: "text/vtt",
+      body: "WEBVTT\n\n00:00.000 --> 00:59.000\nKept with the clip\n",
+    })
   );
   let finished = false;
   await streamQueueEvents(page, () =>
@@ -110,6 +117,9 @@ test("a device download is saved only on the device that asked for it", async ({
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("horde.deviceJobs")))
       .toContain(`"job":${JOB}`);
+    await expect(
+      page.getByText("To this device", { exact: true })
+    ).toBeVisible();
     // Away while the server finishes it.
     await page.goto("about:blank");
     status = "completed";
@@ -135,6 +145,15 @@ test("a device download is saved only on the device that asked for it", async ({
     await expect(
       page.getByRole("heading", { name: TITLE, level: 1 })
     ).toBeVisible();
+    // Its subtitles came along, and the player finds them where it looks.
+    const captions = await page.evaluate(async (id) => {
+      const kept = await caches.match(`/api/videos/-${id}/subtitles/en`);
+      return (await kept?.text()) ?? null;
+    }, JOB);
+    expect(captions).toContain("Kept with the clip");
+    await expect(
+      page.getByRole("button", { name: "CC (subtitles)", includeHidden: true })
+    ).toHaveCount(1);
     await page.waitForTimeout(500);
     await expect(page.locator("[data-horde='comments']")).toHaveCount(0);
     expect(asked.filter((url) => /comments|related/.test(url))).toEqual([]);

@@ -119,11 +119,14 @@ class AuthUser:
     share_downloads: bool = True
     #: Signs in with a second step (services/auth/two_factor.py).
     two_factor_enabled: bool = False
-    #: The administrator requires two-step sign-in and this account has not set it
+    #: The administrator requires two-factor authentication and this account has not set it
     #: up: set by ``AuthMiddleware``, which then refuses everything but enrollment.
     must_enroll_two_factor: bool = False
     #: Parental controls: the channels this member may watch (None: any).
     allowed: parental.AllowList | None = None
+    #: Parental controls, in force: no comments or live chat, no links to YouTube.
+    hide_comments: bool = False
+    hide_youtube_links: bool = False
 
     @property
     def restricted(self) -> bool:
@@ -131,6 +134,10 @@ class AuthUser:
 
     @classmethod
     def of(cls, user: User) -> AuthUser:
+        allowed = None if user.is_admin else parental.parse(user.allowed_channels)
+        hidden = parental.Options()
+        if allowed is not None:
+            hidden = parental.options(_uid(user))
         return cls(
             id=_uid(user),
             username=user.username,
@@ -140,7 +147,9 @@ class AuthUser:
             share_downloads=user.share_downloads,
             two_factor_enabled=user.totp_enabled_at is not None
             and bool(user.totp_secret),
-            allowed=None if user.is_admin else parental.parse(user.allowed_channels),
+            allowed=allowed,
+            hide_comments=bool(hidden.hide_comments),
+            hide_youtube_links=bool(hidden.hide_youtube_links),
         )
 
     def can(self, permission: str) -> bool:
@@ -316,7 +325,7 @@ def authenticate(
 
     An unknown name still pays for a full hash check (against ``dummy_hash``) so
     response time does not reveal which names exist. Disabled accounts fail
-    exactly like a wrong password. An account with two-step sign-in is not signed
+    exactly like a wrong password. An account with two-factor authentication is not signed
     in by this alone: its ``last_login_at`` waits for the second step (``mark_login``).
     """
     user = get_by_username(session, username)
@@ -335,7 +344,7 @@ def authenticate(
 
 
 def mark_login(session: Session, user: User) -> None:
-    """Record a completed sign-in (the second step of a two-step one)."""
+    """Record a completed sign-in (the second step of a two-factor one)."""
     user.last_login_at = utcnow()
     session.add(user)
     session.commit()
@@ -439,6 +448,17 @@ def update_user(
     return user
 
 
+def existing_ids(session: Session, user_ids: list[int]) -> set[int]:
+    """Those of ``user_ids`` that are accounts, disabled ones too."""
+    return {
+        found
+        for found in session.scalars(
+            select(col(User.id)).where(col(User.id).in_(user_ids))
+        )
+        if found is not None
+    }
+
+
 def delete_user(
     session: Session, user_id: int, *, successor_id: int | None = None
 ) -> None:
@@ -501,6 +521,7 @@ def delete_user(
             raise LastAdmin("This is the last administrator and cannot be deleted")
     session.commit()
     playlist_owners.remove_covers(covers)
+    parental.forget_account(user_id)
 
 
 # --- Sessions ----------------------------------------------------------------

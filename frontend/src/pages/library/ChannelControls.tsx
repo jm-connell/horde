@@ -148,7 +148,7 @@ export default function ChannelControls({
         </button>
       </div>
       <label className="inline-flex shrink-0 items-center gap-2 px-1 text-sm text-gray-300">
-        Undownloaded
+        Include undownloaded
         <Toggle checked={showUndownloaded} onChange={onToggleUndownloaded} />
       </label>
       <div

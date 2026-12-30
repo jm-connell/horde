@@ -120,7 +120,11 @@ def list_channels(
         for c in kb_channels.list_channels(session)
         if user.allowed is None or user.allowed.allows(c.channel_url, c.channel_name)
     ]
-    return AskChannelList(items=items, available=kb_search.fts_available(session))
+    return AskChannelList(
+        items=items,
+        available=kb_search.fts_available(session),
+        reading=kb_channels.reading(),
+    )
 
 
 @router.get(

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { usePlaybackActions } from "../../context/PlaybackContext";
+import { useHoldUpNext } from "../../hooks/useHoldUpNext";
 import { useToast } from "../../context/ToastContext";
 import { formatTimestamp } from "../../utils";
 import {
@@ -33,7 +34,6 @@ function MarkField({
   label,
   mark,
   live,
-  focusOnMount = false,
   onChange,
   onUseCurrent,
 }: {
@@ -41,17 +41,11 @@ function MarkField({
   /** Null while the typed text is not a time. */
   mark: ClipMark | null;
   live: boolean;
-  focusOnMount?: boolean;
   onChange: (mark: ClipMark | null) => void;
   onUseCurrent: () => void;
 }) {
   const id = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(() => (mark ? markLabel(mark) : ""));
-  useEffect(() => {
-    // The page scrolls up to the player itself: focus without jumping.
-    if (focusOnMount) inputRef.current?.focus({ preventScroll: true });
-  }, [focusOnMount]);
   return (
     <div className="min-w-0 flex-1">
       <label htmlFor={id} className="mb-1 block text-sm text-gray-300">
@@ -67,7 +61,6 @@ function MarkField({
           </output>
         ) : (
           <input
-            ref={inputRef}
             id={id}
             value={text}
             inputMode="numeric"
@@ -98,6 +91,7 @@ export default function ClipPanel({
   title,
   live,
   library = false,
+  asked,
   onClose,
 }: {
   url: string;
@@ -105,6 +99,8 @@ export default function ClipPanel({
   live: boolean;
   /** A downloaded video: "current time" is the library player's position. */
   library?: boolean;
+  /** Goes up each time the panel is asked for, also while it is open. */
+  asked: number;
   onClose: () => void;
 }) {
   const {
@@ -114,7 +110,18 @@ export default function ClipPanel({
     setClipMarkers,
   } = usePlaybackActions();
   const { showToast, showError } = useToast();
+  useHoldUpNext();
   const headingId = useId();
+  const panelRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Whole on the screen, with as much of the video over it as fits. At
+    // once: on a phone the menu it was picked from takes its history entry
+    // along just now, which would end a smooth scroll where it began.
+    panelRef.current?.scrollIntoView({ block: "end" });
+    panelRef.current
+      ?.querySelector<HTMLElement>("form input, form button")
+      ?.focus({ preventScroll: true });
+  }, [asked]);
 
   const current = (): ClipMark =>
     live
@@ -172,8 +179,9 @@ export default function ClipPanel({
 
   return (
     <section
+      ref={panelRef}
       aria-labelledby={headingId}
-      className="ui-panel mt-4 rounded-xl bg-ink-900 p-4 ring-1 ring-ink-700"
+      className="ui-panel mt-4 scroll-mb-[calc(1rem+var(--horde-bottom-bar,0px))] rounded-xl bg-ink-900 p-4 ring-1 ring-ink-700"
     >
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 id={headingId} className="text-sm font-semibold text-gray-100">
@@ -197,7 +205,6 @@ export default function ClipPanel({
             label="Start"
             mark={start}
             live={live}
-            focusOnMount={startRev === 0}
             onChange={setStart}
             onUseCurrent={() => {
               setStart(current());

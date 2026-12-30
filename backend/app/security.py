@@ -39,7 +39,9 @@ from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from . import config
 from .auth import AuthMiddleware
+from .base_path import BasePathMiddleware
 from .errors import error_response, install_error_handlers
 from .request_context import RequestIdMiddleware
 from .services import limits, uploads
@@ -195,6 +197,8 @@ def security_headers(path: str, *, https: bool = False) -> dict[str, str]:
     ``https`` is whether the request really came over TLS (see
     ``AuthRuntime.is_https``); only then is HSTS sent, since a browser ignores it
     over HTTP and a plain-HTTP LAN install must not be told to insist on TLS.
+    Nor under a base path: the name is shared, and HSTS would cut off the other
+    apps there that have a plain-HTTP port. That is for the proxy to say.
     """
     headers = {
         "Content-Security-Policy": content_security_policy(path),
@@ -202,7 +206,7 @@ def security_headers(path: str, *, https: bool = False) -> dict[str, str]:
         "Referrer-Policy": "same-origin",
         "X-Frame-Options": "SAMEORIGIN",
     }
-    if https:
+    if https and not config.BASE_PATH:
         headers["Strict-Transport-Security"] = HSTS_VALUE
     return headers
 
@@ -489,6 +493,8 @@ def build_stack(
 ) -> list[MiddlewareSpec]:
     """The security middleware, outermost first. This list *is* the order."""
     return [
+        # First: everything after it sees the paths of a Horde at the root.
+        MiddlewareSpec(BasePathMiddleware),
         MiddlewareSpec(SecurityHeadersMiddleware),
         MiddlewareSpec(RequestIdMiddleware),
         MiddlewareSpec(HostAllowlistMiddleware, {"policy": policy}),

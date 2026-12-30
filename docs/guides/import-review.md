@@ -21,7 +21,7 @@ On `/import`, drop or choose files. Accepted extensions:
 - `.m4v`
 - `.mov`
 
-Unsupported types are rejected with a toast.
+Other types are not uploaded: a toast says so, and when they come together with videos, the list names the files that were left out. An upload goes on while you use other pages of Horde, and Import shows how far it is when you come back; closing or reloading the tab ends it, so the browser asks first. An upload that fails stays in the list with the reason until you dismiss it or upload the file again. If that says the web server in front of Horde refused the file, see [Troubleshooting](../ops/troubleshooting.md#proxy-too-large).
 
 ### Scanner drops
 
@@ -31,9 +31,17 @@ Files that appear under the configured media/import paths (watchdog + poll scann
 
 **Scan for new files** walks the media folder immediately instead of waiting for the watchdog or poll interval. It queues any video that is not already in the library, including files that were in the import queue and then **Skip**ped (or otherwise removed) without being approved into Horde. Library videos with a channel are left alone. The background poller does not undo Skip — only this button does.
 
+A file that you deleted, moved or renamed on disk leaves the queue as well: at once with this button, and within a few minutes without it (a renamed file comes back under its new name). Nothing leaves it while none of Horde's files can be found, because then the drive is probably not mounted.
+
 ## Review queue
 
 Each pending item needs metadata before it becomes a first-class library video.
+
+There is one queue for the whole server: Horde does not record who added a file. Everybody with the `download` permission sees the same files, the number beside **Import** counts all of them, and whoever has `edit_metadata` can approve any of them.
+
+### Files you already have
+
+**You already have this** above a file means that the same file is in the library (the link opens it) or has been waiting here longer. Horde compares size and content, not the name, so a renamed copy is found too, while another download or a re-encoded version of the same video is not. Nothing is refused or removed: approve, skip or delete it as you like. For very large files the comparison reads parts from the start to the end, not every byte.
 
 ### Filled in for you
 
@@ -85,9 +93,9 @@ Horde groups **possible duplicates** (same or near-same content / ids / heuristi
 | **Keep this** | Deletes the other files in the group (confirm lists titles) |
 | Delete | Remove one video from disk + DB |
 | **Not a duplicate** | Hides the group in this browser (`localStorage`) |
-| **AI duplicate confirmation** | Optional — scores borderline pairs when AI is enabled |
+| **Check for duplicates with AI** | Optional — scores borderline pairs when AI is enabled |
 
-Enable **AI duplicate confirmation** under [Settings → AI](../settings/ai.md) (`ai_duplicates`). Scoring runs **on demand from the Import API** when the groups endpoint loads — not as a background batch job.
+Enable **Check for duplicates with AI** under [Settings → AI](../settings/ai.md) (`ai_duplicates`). Scoring runs **on demand from the Import API** when the groups endpoint loads — not as a background batch job.
 
 ## After approval
 

@@ -9,18 +9,20 @@ import {
 } from "../../queries/status";
 import type { HealthStats, UpdateCheck } from "../../types";
 import { useUpdateRun } from "./system/useUpdateRun";
+import { withBase } from "../../basePath";
 
 /** State and polling of the System tab: versions, storage, catalog and job activity. */
 export function useSystemState() {
   const storage = useStorageStats().data ?? null;
   const [health, setHealth] = useState<HealthStats | null>(null);
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);
-  const [updateChecking, setUpdateChecking] = useState(false);
+  // The first check starts with the page (below).
+  const [updateChecking, setUpdateChecking] = useState(true);
   const [catalogIndexing, setCatalogIndexing] = useState(false);
   const updateRun = useUpdateRun();
 
   useEffect(() => {
-    fetch("/api/health")
+    fetch(withBase("/api/health"))
       .then((r) => r.json())
       .then(setHealth)
       .catch(() => undefined);

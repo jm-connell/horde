@@ -30,76 +30,23 @@ export { FLOWING_PRESET_OPTIONS } from "./flowingGradient";
 export const BACKGROUND_EFFECT_OPTIONS: {
   value: BackgroundEffect;
   label: string;
-  description: string;
 }[] = [
-  { value: "none", label: "None", description: "Solid theme background" },
-  {
-    value: "custom-image",
-    label: "Custom image",
-    description: "Uploaded still or animated background",
-  },
-  {
-    value: "constellation",
-    label: "Constellation",
-    description: "Drifting linked stars",
-  },
-  {
-    value: "contours",
-    label: "Contours",
-    description: "Survey-map lines over land that slowly reshapes",
-  },
-  { value: "dust", label: "Dust", description: "Rising motes in the air" },
-  {
-    value: "lightspeed",
-    label: "Lightspeed",
-    description: "Subtle tunnel of light streaks",
-  },
-  { value: "matrix", label: "Matrix", description: "Cascading glyph rain" },
-  {
-    value: "mesh-gradient",
-    label: "Mesh gradient",
-    description: "Colors drifting and blending, smooth and banding-free",
-  },
-  {
-    value: "modern-grid",
-    label: "Modern grid",
-    description: "Color gradient with a grid and floating dust",
-  },
-  {
-    value: "northern-lights",
-    label: "Northern lights",
-    description: "Curtains of light rippling across the sky",
-  },
-  {
-    value: "rain",
-    label: "Rain",
-    description: "Soft rain in three depths, slanted by the wind",
-  },
-  {
-    value: "scanlines",
-    label: "Scanlines",
-    description: "CRT-style line sweep",
-  },
-  {
-    value: "silk",
-    label: "Silk",
-    description: "Slow folds of satin with a sheen along each crest",
-  },
-  {
-    value: "snowfall",
-    label: "Snowfall",
-    description: "Snow in three depths, moved by one gusting wind",
-  },
-  {
-    value: "spiral-galaxy",
-    label: "Spiral galaxy",
-    description: "Two arms of stars wheeling round a bright core",
-  },
-  {
-    value: "warp-grid",
-    label: "Warp grid",
-    description: "A grid gently distorted by noise",
-  },
+  { value: "none", label: "None" },
+  { value: "custom-image", label: "Custom image" },
+  { value: "constellation", label: "Constellation" },
+  { value: "contours", label: "Contours" },
+  { value: "dust", label: "Dust" },
+  { value: "lightspeed", label: "Lightspeed" },
+  { value: "matrix", label: "Matrix" },
+  { value: "mesh-gradient", label: "Mesh gradient" },
+  { value: "modern-grid", label: "Modern grid" },
+  { value: "northern-lights", label: "Northern lights" },
+  { value: "rain", label: "Rain" },
+  { value: "scanlines", label: "Scanlines" },
+  { value: "silk", label: "Silk" },
+  { value: "snowfall", label: "Snowfall" },
+  { value: "spiral-galaxy", label: "Spiral galaxy" },
+  { value: "warp-grid", label: "Warp grid" },
 ];
 
 type EffectFactory = (canvas: HTMLCanvasElement) => EffectController;

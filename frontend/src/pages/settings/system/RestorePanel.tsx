@@ -424,15 +424,14 @@ function Preview({
       </div>
       {firstRun ? (
         <p className="text-xs text-muted">
-          Horde restarts with this library. Then sign in with your account from
-          the backup.
+          Horde restarts. Then sign in with your account from the backup.
         </p>
       ) : (
         <>
           <p className="text-xs text-warning">
-            Restoring replaces everything on this Horde: accounts, settings,
-            playlists and history. Horde restarts, and everyone signs in again
-            with their password from the backup.
+            Replaces everything on this Horde: accounts, settings, playlists and
+            history. Everyone signs in again with their password from the
+            backup.
           </p>
           <div>
             <label htmlFor={id} className="block text-xs text-muted">

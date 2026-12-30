@@ -4,7 +4,7 @@ Controls under **Settings → System** (`?tab=system`). This tab is mostly **sta
 
 ## Updates
 
-The first section of the tab shows this install's version and, when GitHub reports a newer one, **Update available** with the latest version or commit and a link to its release notes (or the commit). **Check for updates** checks again now. With the [update button](../getting-started/updating.md#update-from-the-app) set up, **Update now** installs it; otherwise the section explains how to set the button up or run `bash update.sh` on the server.
+The first section of the tab shows this install's version and, when GitHub reports a newer one, **Update available** with the latest version or commit and a link to its release notes (or the commit). **Check for updates** checks again now; when GitHub does not answer, the section says **Could not check for updates**. With the [update button](../getting-started/updating.md#update-from-the-app) set up, **Update now** installs it; otherwise the section explains how to set the button up or run `bash update.sh` on the server.
 
 See also [Updating](../getting-started/updating.md).
 
@@ -14,11 +14,11 @@ Where Horde sends messages (ntfy, Discord or a webhook) and which events each ta
 
 ## Security
 
-Administrators only. **Require two-step sign-in** (*Optional*, *Administrators*, *Everyone*) decides who must use a code from an authenticator app; see [Two-step sign-in](../ops/authentication.md#two-step-sign-in). Below it is a short **checklist**, computed by the server from what it can see: whether this page came over HTTPS, a proxy forwarding without `HORDE_TRUST_PROXY`, `HORDE_ALLOWED_HOSTS=*`, the two-step requirement, administrators without it, `HORDE_AUTH_DISABLED`, `HORDE_ALLOW_PRIVATE_URLS` and a waiting update. A tick is fine, a `!` is worth a look, and *How* opens the [internet exposure checklist](../ops/internet-exposure.md). It is guidance for exposing Horde, not a scanner. API: `GET /api/system/security-checklist`.
+Administrators only. **Require two-factor authentication** (*Optional*, *Administrators*, *Everyone*) decides who must use a code from an authenticator app; see [Two-factor authentication](../ops/authentication.md#two-step-sign-in). Below it is a short **checklist**, computed by the server from what it can see: whether this page came over HTTPS, a proxy forwarding without `HORDE_TRUST_PROXY`, `HORDE_ALLOWED_HOSTS=*`, the two-factor requirement, administrators without it, `HORDE_AUTH_DISABLED`, `HORDE_ALLOW_PRIVATE_URLS` and a waiting update (or an update check that failed). A tick is fine, a `!` is worth a look, and *How* opens the [internet exposure checklist](../ops/internet-exposure.md). It is guidance for exposing Horde, not a scanner. API: `GET /api/system/security-checklist`.
 
 ## Monitoring
 
-Administrators only. A read-only token for dashboards such as Homepage, and for Prometheus: **Create token** shows it once (copy it then; Horde keeps only a hash), after which the section shows its first characters, when it was made and when it was last used. **Rotate** replaces it, **Revoke** deletes it. It reads the stats summary, the health snapshot and the metrics and nothing else. Setup examples are in [Monitoring](../ops/monitoring.md#token). API: `GET`, `POST`, `DELETE /api/system/monitoring-token`, `POST /api/system/monitoring-token/rotate`.
+Administrators only. A read-only token for dashboards such as Homepage, and for Prometheus: **Create token** shows it once, with the addresses to use it at (copy it then; Horde keeps only a hash), after which the section shows its first characters, when it was made and when it was last used. **Rotate** replaces it, **Revoke** deletes it. It reads the stats summary, the health snapshot and the metrics and nothing else. Setup examples are in [Monitoring](../ops/monitoring.md#token). API: `GET`, `POST`, `DELETE /api/system/monitoring-token`, `POST /api/system/monitoring-token/rotate`.
 
 ## Documentation
 
@@ -30,7 +30,7 @@ When the wiki is bundled (`health.wiki_available`):
 | API (Swagger) | `/docs` on this Horde host | Interactive OpenAPI / Swagger UI |
 
 !!! note "Two different `/docs`"
-    In the running app, **`/docs`** is the FastAPI Swagger UI. The product wiki is **`/wiki/`**. This markdown tree is what MkDocs builds into `/wiki/`.
+    In the running app, **`/docs`** is the API reference (Swagger UI). The product wiki is **`/wiki/`**. This markdown tree is what MkDocs builds into `/wiki/`.
 
 ## Status
 
@@ -40,7 +40,7 @@ Health snapshot from `GET /api/health`:
 |-----|--------|
 | Horde | The release it runs (`horde_version`, for example `v1.5.1`; a `main` follower shows commits past it, `v1.5.1-3-gabc1234`; a build from source without a release tag shows its short commit). Hover for the full commit. Plus update available / up to date when the update check succeeds |
 | yt-dlp | `yt_dlp_version` |
-| PO token provider | Connected / version, or error detail |
+| PO token provider | Connected / version, or error detail; **Not set up** when `YTDLP_POT_BASE_URL` is empty |
 | AI provider | Disabled / Not set up / Connected (with the kind: OpenRouter, Ollama, OpenAI-compatible) / Not reachable — shows `ai.last_error` when not reachable |
 | Cookies | Configured / Not configured (`youtube.cookies_configured`) |
 | Library | Video count and library size (same figures as Storage above) |

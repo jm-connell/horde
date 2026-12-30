@@ -28,9 +28,13 @@ const TERMS = [
   "ntfy",
   "discord",
   "webhook",
+  "home assistant",
+  "n8n",
+  "node-red",
   "message",
   "failed download",
   "disk full",
+  "live channel",
   "send test",
 ];
 
@@ -118,7 +122,6 @@ export default function NotificationsSection() {
     <Section
       anchor="notifications"
       title="Notifications"
-      description="Send a message to ntfy, Discord or any webhook when something needs you, such as a failed download or a full disk. Nothing is sent until you add a target."
       hidden={!match(...TERMS)}
     >
       <div className="space-y-3">
@@ -129,9 +132,8 @@ export default function NotificationsSection() {
         )}
         {config && !config.public_url_set && (
           <p className="max-w-2xl text-xs text-muted">
-            Messages carry no link back to Horde. Set{" "}
-            <span className="font-mono">HORDE_PUBLIC_URL</span> to the address
-            you open Horde at to add one.
+            Set <span className="font-mono">HORDE_PUBLIC_URL</span> to put a
+            link to Horde in the messages.
           </p>
         )}
 

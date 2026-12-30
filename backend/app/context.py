@@ -170,6 +170,9 @@ class AppContext:
     lookups: JobLookups = field(default_factory=lambda: _new_lookups())
     #: Playlist and channel links being listed, or listed just now.
     listings: PlaylistListings = field(default_factory=lambda: _new_listings())
+    #: Whether the PO token provider answered the last ping (services/health); None
+    #: until the first one, or without a provider.
+    pot_provider_up: bool | None = None
     #: The app's ``AuthRuntime`` (``install_context`` copies it from ``app.state``).
     auth: AuthRuntime | None = None
     #: The server log file handler while ``lifespan`` runs (services/server_log).

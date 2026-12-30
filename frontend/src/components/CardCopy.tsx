@@ -45,6 +45,20 @@ function contentBox(el: HTMLElement): { width: number; height: number } {
   };
 }
 
+/**
+ * Whether the card is off the screen and the browser has not laid out its text
+ * (`content-visibility` in index.css). Measuring it would lay out that one card
+ * by itself, seconds for a library of a thousand; the ResizeObserver measures it
+ * when it comes near the screen. A card just added counts as not laid out on the
+ * screen too, so where it is decides.
+ */
+function isSkipped(box: HTMLElement): boolean {
+  if (box.checkVisibility?.({ contentVisibilityAuto: true }) !== false)
+    return false;
+  const { top, bottom } = (box.parentElement ?? box).getBoundingClientRect();
+  return bottom < 0 || top > window.innerHeight;
+}
+
 function useNode<T extends HTMLElement>(): [
   T | null,
   (node: T | null) => void,
@@ -77,6 +91,7 @@ export default function CardCopy({
   required = facts.length,
   resolution,
   action,
+  foot = 0,
   className = "",
 }: {
   title: string;
@@ -94,6 +109,8 @@ export default function CardCopy({
   resolution?: string | null;
   /** Always at the bottom right: download, downloaded, upcoming. */
   action?: ReactNode;
+  /** Text lines kept free at the bottom, for what is laid over the card there. */
+  foot?: number;
   /** Classes for the box (padding, background). */
   className?: string;
 }) {
@@ -119,6 +136,7 @@ export default function CardCopy({
   useLayoutEffect(() => {
     if (!box || !titleSizer || !sizers) return;
     const measure = () => {
+      if (isSkipped(box)) return;
       const unit = UNIT_REM * remPx();
       const content = contentBox(box);
       const lineHeight = parseFloat(getComputedStyle(titleSizer).lineHeight);
@@ -134,7 +152,7 @@ export default function CardCopy({
           .width ?? 0;
       const next = {
         titleNeeded,
-        units: Math.floor((content.height + 1) / unit),
+        units: Math.floor((content.height + 1) / unit) - foot,
         width: content.width,
         channelWidth: channel ? widthOf("[data-sizer='c']") : 0,
         noteWidth: noteText ? widthOf("[data-sizer='note']") : 0,
@@ -169,6 +187,7 @@ export default function CardCopy({
     resolution,
     factKey,
     title,
+    foot,
   ]);
 
   // The channel and its note are one item to the plan, so a taller row never
@@ -230,7 +249,7 @@ export default function CardCopy({
         aria-hidden
         // A title line is one unit; each details line is its 0.25rem gap plus
         // a 1rem line: also one unit.
-        style={{ height: `${plan.naturalUnits * UNIT_REM}rem` }}
+        style={{ height: `${(plan.naturalUnits + foot) * UNIT_REM}rem` }}
       />
       {/* Sizers draw their text from a data attribute (::before), so the
           title and channel are not on the page twice. */}
@@ -265,7 +284,10 @@ export default function CardCopy({
           />
         ) : null}
       </div>
-      <div className="absolute inset-3 flex flex-col justify-between gap-1">
+      <div
+        className="absolute inset-3 flex flex-col justify-between gap-1"
+        style={foot ? { bottom: `${0.75 + foot * UNIT_REM}rem` } : undefined}
+      >
         <CardTitle
           text={title}
           truncated={plan.titleLines < measures.titleNeeded}

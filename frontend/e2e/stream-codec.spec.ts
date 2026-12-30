@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   H264_MEDIA,
@@ -228,4 +228,131 @@ test("a quality YouTube refuses is left out, not a reason to play at 360p", asyn
     .toBeGreaterThanOrEqual(2);
   expect(asked.webm).toBeGreaterThan(0);
   expect(compat).toEqual([]);
+});
+
+test("a quality picked with the keyboard leaves the focus on its button", async ({
+  page,
+}) => {
+  await stubDecoding(page, true);
+  await serveStream(page);
+  await open(page);
+
+  await page.getByRole("button", { name: "Auto · 4K" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("menuitemradio", { name: "Auto · 4K" })
+  ).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("menu", { name: "Stream quality" })).toHaveCount(
+    0
+  );
+  const button = page.getByTitle("Stream quality");
+  await expect(button).toHaveText("4K");
+  await expect(button).toBeFocused();
+});
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  const HEIGHTS = [1080, 720, 480, 360, 240, 144];
+
+  /** A paused stream with YouTube's usual qualities, up to 1080p. */
+  async function openPaused(page: Page) {
+    await stubDecoding(page, false);
+    await serveStream(page);
+    const ladder = HEIGHTS.map(
+      (h) =>
+        `<Representation id="r${h}" bandwidth="${h * 40}" width="${Math.round((h * 16) / 9)}" height="${h}"/>`
+    ).join("");
+    await page.route(/\/api\/preview\/manifest\?/, (route) =>
+      route.fulfill({
+        contentType: "application/dash+xml",
+        body: MPD.replace(/<Representation id="hd".*\/>/, ladder),
+      })
+    );
+    await open(page);
+    await expect(page.getByTitle("Stream quality")).toHaveText(/^Auto · /);
+    await page.locator("video").evaluate((v: HTMLVideoElement) => v.pause());
+  }
+
+  /** `part` shows inside `whole`, which cuts off what is outside it. */
+  const inside = (part: Locator, whole: Locator) =>
+    expect(async () => {
+      const outer = (await whole.boundingBox())!;
+      const inner = (await part.boundingBox())!;
+      expect(inner.height).toBeGreaterThan(10);
+      expect(inner.y).toBeGreaterThanOrEqual(outer.y - 1);
+      expect(inner.y + inner.height).toBeLessThanOrEqual(
+        outer.y + outer.height + 1
+      );
+    }).toPass({ timeout: 15_000 });
+
+  for (const textSize of ["medium", "xl"]) {
+    test(`every quality and speed can be reached in a small picture (${textSize} text)`, async ({
+      page,
+    }) => {
+      await page.addInitScript(
+        (size) =>
+          localStorage.setItem(
+            "horde.settings",
+            JSON.stringify({ fontSize: size, textSize: size })
+          ),
+        textSize
+      );
+      await openPaused(page);
+      const player = page.locator(".player-touch");
+      const quality = page.getByTitle("Stream quality");
+      const menu = page.getByRole("menu", { name: "Stream quality" });
+      const speeds = page.getByRole("dialog", { name: "Playback speed" });
+
+      for (const size of [
+        { width: 390, height: 844 },
+        { width: 844, height: 390 },
+      ]) {
+        await page.setViewportSize(size);
+        // From one end of the list to the other.
+        for (const name of ["144p", "1080p"]) {
+          await quality.tap();
+          await inside(menu, player);
+          await menu.getByRole("menuitemradio", { name, exact: true }).tap();
+          await expect(quality).toHaveText(name);
+          await expect(menu).toHaveCount(0);
+        }
+        await page.getByTitle("Playback speed").tap();
+        await inside(speeds, player);
+        await speeds.getByRole("button", { name: "0.25x" }).tap();
+        await expect(speeds).toHaveCount(0);
+      }
+    });
+  }
+
+  test("the arrow keys bring a quality into view", async ({ page }) => {
+    await openPaused(page);
+    await page.getByTitle("Stream quality").focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu", { name: "Stream quality" });
+    const auto = menu.getByRole("menuitemradio", { name: /^Auto/ });
+    const lowest = menu.getByRole("menuitemradio", { name: "144p" });
+    await expect(auto).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(lowest).toBeFocused();
+    await inside(lowest, menu);
+    await page.keyboard.press("ArrowDown");
+    await expect(auto).toBeFocused();
+    await inside(auto, menu);
+
+    // Opened again, it shows the one in use.
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(lowest).toBeFocused();
+    await inside(lowest, menu);
+  });
 });

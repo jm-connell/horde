@@ -21,6 +21,7 @@ import { BACKGROUND_EFFECT_WORDS } from "../search";
 import type { AppearanceState } from "../useAppearanceState";
 import { CloseIcon } from "../../../components/icons";
 import { pointerOrigin, revealTheme } from "./themeReveal";
+import { withBase } from "../../../basePath";
 
 const EFFECT_SELECT_OPTIONS = BACKGROUND_EFFECT_OPTIONS.map((o) => ({
   value: o.value,
@@ -134,23 +135,15 @@ export default function BackgroundSection({
       }
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <ThemedSelect
-            aria-label="Background animation"
-            value={effect}
-            options={EFFECT_SELECT_OPTIONS}
-            onChange={(value) =>
-              update({ backgroundEffect: value as BackgroundEffect })
-            }
-            className="w-48 min-w-44"
-          />
-          <p className="text-xs text-muted">
-            {
-              BACKGROUND_EFFECT_OPTIONS.find((o) => o.value === effect)
-                ?.description
-            }
-          </p>
-        </div>
+        <ThemedSelect
+          aria-label="Background animation"
+          value={effect}
+          options={EFFECT_SELECT_OPTIONS}
+          onChange={(value) =>
+            update({ backgroundEffect: value as BackgroundEffect })
+          }
+          className="w-48 min-w-44"
+        />
 
         {effect === "custom-image" && (
           <>
@@ -182,7 +175,7 @@ export default function BackgroundSection({
 
             {!isAdmin && bgLibrary.length === 0 && (
               <p className="text-xs text-muted">
-                No background images yet. An administrator can upload them.
+                No images yet. An administrator can add them.
               </p>
             )}
 
@@ -213,7 +206,9 @@ export default function BackgroundSection({
                       >
                         {(item.mime || "").startsWith("video/") ? (
                           <video
-                            src={item.url || `/api/backgrounds/${item.id}`}
+                            src={withBase(
+                              item.url || `/api/backgrounds/${item.id}`
+                            )}
                             className="aspect-video w-full object-cover"
                             muted
                             loop
@@ -225,7 +220,9 @@ export default function BackgroundSection({
                             decoding="async"
                             width={320}
                             height={180}
-                            src={item.url || `/api/backgrounds/${item.id}`}
+                            src={withBase(
+                              item.url || `/api/backgrounds/${item.id}`
+                            )}
                             alt={item.filename || "Background"}
                             className="aspect-video w-full object-cover"
                           />
@@ -254,7 +251,9 @@ export default function BackgroundSection({
               <div className="overflow-hidden rounded-lg border border-ink-700 bg-ink-950">
                 {(settings.customBackgroundMime || "").startsWith("video/") ? (
                   <video
-                    src={`/api/backgrounds/${settings.customBackgroundId}`}
+                    src={withBase(
+                      `/api/backgrounds/${settings.customBackgroundId}`
+                    )}
                     className="max-h-40 w-full object-cover"
                     muted
                     loop
@@ -267,7 +266,9 @@ export default function BackgroundSection({
                     decoding="async"
                     width={320}
                     height={180}
-                    src={`/api/backgrounds/${settings.customBackgroundId}`}
+                    src={withBase(
+                      `/api/backgrounds/${settings.customBackgroundId}`
+                    )}
                     alt="Custom background preview"
                     className="max-h-40 w-full object-cover"
                   />

@@ -2,14 +2,22 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { apiDocs } from "./vite-plugin-api-docs";
 import { hordeServiceWorker } from "./vite-plugin-sw";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), hordeServiceWorker()],
+  plugins: [react(), tailwindcss(), hordeServiceWorker(), apiDocs()],
   test: {
     environment: "node",
     // Playwright specs live next to the app but are not Vitest tests.
     exclude: ["e2e/**", "**/node_modules/**", "**/dist/**"],
+  },
+  experimental: {
+    // The server may have to serve the app under a path (HORDE_BASE_PATH), known
+    // only when it runs. Scripts and styles find each other relative to
+    // themselves; the page's own links are absolute, and the server adds the path.
+    renderBuiltUrl: (filename, { hostType }) =>
+      hostType === "html" ? `/${filename}` : { relative: true },
   },
   build: {
     rollupOptions: {

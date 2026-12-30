@@ -11,6 +11,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { appSettingsQuery, useUpdateAppSettings } from "../queries/app";
 
 interface SearchContextValue {
+  /** What the search box holds. On the home page the address (`/?q=`) says
+   *  what is searched for, and follows the box after a pause in typing. */
   search: string;
   setSearch: (value: string) => void;
   clearSearch: () => void;

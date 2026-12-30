@@ -40,7 +40,7 @@ def _http_url(value: str | None) -> str | None:
     except ValueError as exc:
         raise ValueError("Not a valid URL") from exc
     if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
-        raise ValueError("Must be an http:// or https:// URL")
+        raise ValueError("A link must start with http:// or https://")
     return text
 
 
@@ -404,6 +404,10 @@ class DownloadJobRead(BaseModel):
     status: JobStatus
     #: The caller asked for it (a finished one is then saved on their device).
     mine: bool = False
+    #: The other account that asked for it. For administrators only.
+    requested_by: str | None = None
+    #: Finished, the caller may take it off the list, which everybody sees.
+    may_remove: bool = True
     progress: float
     title: str | None
     title_override: str | None
@@ -416,6 +420,9 @@ class DownloadJobRead(BaseModel):
     error_kind: str | None = None
     destination: DownloadDestination = DownloadDestination.library
     device_file_path: str | None = None
+    #: Of a finished download to a device, kept with its file. A library video has
+    #: its own.
+    subtitles: list[SubtitleTrack] = []
     video_id: int | None
     replace_video_id: int | None = None
     file_size: int | None
@@ -487,6 +494,13 @@ class DownloadsChanged(BaseModel):
     changed: int
 
 
+class DownloadsCleared(BaseModel):
+    cleared: int
+    #: Finished ones of other people, which stay. Only counted for an administrator,
+    #: who may clear them too (``everyone=true``).
+    others: int = 0
+
+
 class DownloadMove(BaseModel):
     #: The waiting job to follow; None puts it first.
     after_id: int | None
@@ -536,9 +550,11 @@ class ChannelStat(BaseModel):
 
 
 class ChannelAvatarRead(BaseModel):
-    """A channel's profile picture on YouTube's image host (null when unknown)."""
+    """A channel's profile picture on YouTube's image host, and its subscribers as
+    YouTube rounds them (null when unknown)."""
 
     url: str | None = None
+    subscriber_count: int | None = None
 
 
 class ChannelSearchHit(BaseModel):
@@ -584,11 +600,14 @@ class NextPartRead(BaseModel):
     """The upload that clearly continues a video (same series), if there is one.
 
     ``entry`` is None when the channel's next upload is not clearly the next
-    part, or the channel is unknown; ``reason`` says why it matched.
+    part, or the channel is unknown; ``reason`` says why it matched. ``numbered``:
+    the titles count ("Part 3", "Part 4"), so it may be called the next part;
+    one that only shares a series tag is a suggestion like any other.
     """
 
     entry: ChannelFeedEntry | None = None
     reason: str | None = None
+    numbered: bool = False
 
 
 class StreamRelatedPage(BaseModel):
@@ -1042,6 +1061,8 @@ class MetadataSyncStatus(BaseModel):
     current_video_id: int | None = None
     fields: list[str] = []
     last_error: str | None = None
+    #: What kind of failure that was, as on a download (``bot``, ``network``, ...).
+    last_error_kind: str | None = None
     finished_at: str | None = None
 
 
@@ -1118,12 +1139,19 @@ class AllowedChannelRead(BaseModel):
 
     url: str | None = Field(default=None, max_length=2048)
     name: str | None = Field(default=None, max_length=300)
+    #: The channel's other YouTube address, once a video of it has shown that both
+    #: are one channel. Horde adds it; ignored when it is sent.
+    also: str | None = Field(default=None, max_length=2048)
 
 
 class AllowedChannelsWrite(BaseModel):
     """The channels a member may watch; ``null`` lifts the restriction."""
 
     channels: list[AllowedChannelRead] | None = Field(default=None, max_length=500)
+    #: Hide YouTube comments, live chat and chat replay. Omitted: left as it is.
+    hide_comments: bool | None = None
+    #: Hide links to YouTube. Omitted: left as it is.
+    hide_youtube_links: bool | None = None
 
 
 class AuthUserRead(BaseModel):
@@ -1139,11 +1167,15 @@ class AuthUserRead(BaseModel):
     share_downloads: bool = True
     #: Signs in with a code from an authenticator app (or a recovery code) as well.
     two_factor_enabled: bool = False
-    #: An administrator requires two-step sign-in and this account has not set it up:
+    #: An administrator requires two-factor authentication and this account has not set it up:
     #: until it does, the server answers everything but the setup routes with 403.
     two_factor_enrollment_required: bool = False
     #: Parental controls: the only channels this account may watch (null: any).
     allowed_channels: list[AllowedChannelRead] | None = None
+    #: In force for this account (false while it has no limits): no comments or
+    #: live chat, no links to YouTube.
+    hide_comments: bool = False
+    hide_youtube_links: bool = False
 
 
 class AuthState(BaseModel):
@@ -1151,6 +1183,10 @@ class AuthState(BaseModel):
     authenticated: bool
     user: AuthUserRead | None = None
     setup_completed: bool
+
+
+class RemovedAccounts(BaseModel):
+    removed: list[int]
 
 
 class LoginRequest(BaseModel):
@@ -1174,7 +1210,7 @@ class SecurityChecklistRead(BaseModel):
 
 
 class TotpLoginRequest(BaseModel):
-    """The second step of a two-step sign-in."""
+    """The second step of a two-factor sign-in."""
 
     #: The ``extra.pending_token`` of the ``totp_required`` answer.
     pending_token: str = Field(max_length=400)
@@ -1186,7 +1222,7 @@ class TwoFactorStatus(BaseModel):
     enabled: bool
     enabled_at: datetime | None = None
     recovery_codes_left: int = 0
-    #: An administrator requires two-step sign-in of this account.
+    #: An administrator requires two-factor authentication of this account.
     required: bool = False
 
 
@@ -1209,7 +1245,7 @@ class TwoFactorConfirm(BaseModel):
 
 
 class TwoFactorProof(BaseModel):
-    """Turning two-step sign-in off, or replacing its recovery codes."""
+    """Turning two-factor authentication off, or replacing its recovery codes."""
 
     current_password: str = Field(max_length=2000)
     #: A code from the authenticator app (or an unused recovery code).
@@ -1261,10 +1297,10 @@ class PasswordVerify(BaseModel):
 
 
 class ReauthRequest(BaseModel):
-    """Prove the password again (and a code, if the account has two-step sign-in)."""
+    """Prove the password again (and a code, if the account has two-factor authentication)."""
 
     password: str = Field(max_length=2000)
-    #: An authenticator code or recovery code; needed when two-step sign-in is on.
+    #: An authenticator code or recovery code; needed when two-factor authentication is on.
     code: str = Field(default="", max_length=64)
 
 
@@ -1315,6 +1351,13 @@ class UserRead(BaseModel):
     two_factor_enabled: bool = False
     #: Parental controls: the only channels this member may watch (null: any).
     allowed_channels: list[AllowedChannelRead] | None = None
+    #: While there are no limits: the channels chosen when they were last lifted,
+    #: to offer again.
+    last_allowed_channels: list[AllowedChannelRead] | None = None
+    #: What an administrator chose to hide from this member while it is limited;
+    #: null: never chosen (nothing is hidden).
+    hide_comments: bool | None = None
+    hide_youtube_links: bool | None = None
 
 
 class UserCreate(BaseModel):
@@ -1390,6 +1433,8 @@ class FollowListResponse(BaseModel):
 
     items: list[FollowedChannelRead] = []
     next_cursor: str | None = None
+    #: Channels unfollowed, or turned down when offered: not offered again.
+    declined: list[str] = []
 
 
 class FollowRequest(BaseModel):
@@ -1468,6 +1513,8 @@ class LiveListResponse(BaseModel):
     next_cursor: str | None = None
     #: False when the server's live checks are turned off (``HORDE_LIVE_POLL_SEC=0``).
     enabled: bool = True
+    #: Channels that may be live are still being looked at: ask again in a moment.
+    checking: bool = False
 
 
 class LiveViewersRead(BaseModel):
@@ -1895,6 +1942,8 @@ class AskChannelList(BaseModel):
     next_cursor: str | None = None
     #: False on a SQLite without FTS5: Ask cannot index or search.
     available: bool = True
+    #: False while an administrator has turned fetching captions off.
+    reading: bool = True
 
 
 class AskChannelPreview(BaseModel):
@@ -2176,9 +2225,12 @@ class SubscriptionRead(BaseModel):
     retention: ChannelRetentionSummary | None = None
     #: Videos of the channel in the library.
     video_count: int = 0
-    #: Its YouTube subscriber count, as last read for a library video (None:
-    #: no video of it in the library carries one).
+    #: Its YouTube subscriber count, as last read from its page or for a library
+    #: video (None: neither has one).
     subscriber_count: int | None = None
+    #: Its profile picture, when that was read lately (None: ``/channels/avatar``
+    #: reads it, and the count).
+    avatar_url: str | None = None
     #: When Horde last finished reading the channel's uploads.
     checked_at: datetime | None = None
 

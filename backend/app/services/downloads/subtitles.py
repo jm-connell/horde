@@ -4,6 +4,8 @@ import contextlib
 import logging
 import re
 import shutil
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -142,14 +144,51 @@ def download_with_subtitles(ydl: Any, url: str) -> dict[str, Any]:
     return dict(ydl.process_ie_result(info, download=True) or {})
 
 
+@contextlib.contextmanager
+def _written_beside(media: Path) -> Iterator[str]:
+    """An output template for yt-dlp; the ``.vtt`` files it writes there are put
+    next to ``media``. It writes to a temp dir to avoid Windows locks."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        yield str(Path(tmpdir) / f"{media.stem}.%(ext)s")
+        for entry in Path(tmpdir).iterdir():
+            if not entry.is_file() or entry.suffix.lower() != ".vtt":
+                continue
+            dest = media.parent / entry.name
+            try:
+                shutil.copy2(entry, dest)
+            except OSError:
+                safe_unlink(dest)
+                with contextlib.suppress(OSError):
+                    shutil.copy2(entry, dest)
+
+
+def write_known_subtitles(media: Path, info: dict[str, Any]) -> None:
+    """Fetch the subtitles ``info`` names, next to ``media``; never raises.
+
+    ``info`` is what yt-dlp returned for the download itself, so the captions are
+    the only thing requested. ``download_subtitles`` looks the video up again.
+    """
+    import yt_dlp
+
+    try:
+        with (
+            _written_beside(media) as outtmpl,
+            yt_dlp.YoutubeDL(subtitle_ydl_opts(outtmpl)) as ydl,
+        ):
+            # Without the traces of the download, as yt-dlp --load-info-json has it.
+            known = ydl.sanitize_info(dict(info), remove_private_keys=True)
+            drop_translated_captions(known)
+            ydl.process_ie_result(known, download=True)
+    except Exception:
+        logger.debug("no subtitles for %s", media.name, exc_info=True)
+
+
 def download_subtitles(media: Path, source_url: str):
-    """Best-effort subtitle fetch; never raises. Uses a temp dir to avoid Windows locks.
+    """Best-effort subtitle fetch; never raises.
 
     Returns a ``SubtitleFetchOutcome``: tracks when VTT landed, or ``retryable``
     when timedtext should be tried again later.
     """
-    import tempfile
-
     import yt_dlp
 
     from ..subtitle_retry import SubtitleFetchOutcome, outcome_from_fetch
@@ -157,15 +196,12 @@ def download_subtitles(media: Path, source_url: str):
     if not media.exists():
         return SubtitleFetchOutcome(tracks=[], retryable=True)
 
-    parent = media.parent
-    stem = media.stem
-    cleanup_subtitle_partials(parent, stem)
+    cleanup_subtitle_partials(media.parent, media.stem)
     ytdlp_logger = SubtitleYtdlpLogger()
     last_exc: BaseException | None = None
 
     try:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            outtmpl = str(Path(tmpdir) / f"{stem}.%(ext)s")
+        with _written_beside(media) as outtmpl:
             with_cookies = url_cookie_required(source_url)
             try:
                 with yt_dlp.YoutubeDL(
@@ -187,17 +223,6 @@ def download_subtitles(media: Path, source_url: str):
                     )
                 ) as ydl:
                     download_with_subtitles(ydl, source_url)
-
-            for entry in Path(tmpdir).iterdir():
-                if not entry.is_file() or entry.suffix.lower() != ".vtt":
-                    continue
-                dest = parent / entry.name
-                try:
-                    shutil.copy2(entry, dest)
-                except OSError:
-                    safe_unlink(dest)
-                    with contextlib.suppress(OSError):
-                        shutil.copy2(entry, dest)
     except Exception as exc:
         logger.debug("subtitle fetch attempt failed", exc_info=True)
         last_exc = exc

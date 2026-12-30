@@ -134,6 +134,26 @@ export function PlayIcon({ className = "" }: { className?: string }) {
   );
 }
 
+/** ♪: sound without a picture. */
+export function NoteIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={cx(className)}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M6 11.75V3.5l7-1.25v8.25" />
+      <circle cx="4.25" cy="11.75" r="1.75" />
+      <circle cx="11.25" cy="10.5" r="1.75" />
+    </svg>
+  );
+}
+
 /** ❚❚: pause. */
 export function PauseIcon({ className = "" }: { className?: string }) {
   return (

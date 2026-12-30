@@ -26,8 +26,14 @@ export const PRESET_LABELS: Record<string, string> = {
   "audio-64": "Audio · 64 kbps",
 };
 
-/** A quality in as few letters as fit a small button. */
-export function qualityLabel(preset: string): string {
+/**
+ * A quality in as few letters as fit a small button. The lowest preset also
+ * stands for everything smaller: with the `height` it gives, it says that
+ * ("240p") instead of promising 480p.
+ */
+export function qualityLabel(preset: string, height?: number | null): string {
+  if (height && preset === "480p" && height < 420)
+    return formatResolution(height);
   if (preset === "best") return "Best";
   if (preset === "audio") return "Audio only";
   if (isAudioPreset(preset)) return `Audio ${preset.slice("audio-".length)}k`;
@@ -49,6 +55,13 @@ export function presetForHeight(height: number): string {
   const off = (tier: number) => Math.abs(height - tier);
   return `${tiers.reduce((best, tier) => (off(tier) < off(best) ? tier : best))}p`;
 }
+
+/**
+ * What a channel's new uploads are saved in until another quality is picked:
+ * the server's own default (`channel_autodownload.DEFAULT_PRESET`). Not the
+ * account's default quality, which is for downloads started by hand.
+ */
+export const NEW_UPLOADS_PRESET = "1080p";
 
 /** Choices for the default download quality (Settings → Library, setup). */
 export const DEFAULT_PRESET_OPTIONS = PRESET_ORDER.map((value) => ({

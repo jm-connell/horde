@@ -10,8 +10,8 @@ Horde’s player is shared across library watch and stream preview. It supports 
 | **Theater** | Wider player, reduced chrome |
 | **Windowed** | Immersive fullscreen-style layout (page scroll locked) |
 
-!!! important "Mobile"
-    On mobile viewports, Horde **forces standard** mode — theater and windowed are desktop-only.
+!!! important "Phones and small windows"
+    A phone always has **standard** mode: no theater, no windowed mode, and no volume control (its own buttons do that). A small window on a computer (768px wide or less, or 500px high or less; a page at 200% zoom counts too) gives the player the full width anyway, so it has no theater button and ++t++ does nothing there. Volume, picture-in-picture and windowed mode (**Fit**, ++f++) stay; below 640px of width the volume slider and the PiP button make room, and the arrow keys and the mute button remain.
 
 Leave windowed with ++escape++ (or the UI control).
 
@@ -25,8 +25,8 @@ Shortcuts apply when focus is not in a text field:
 |-----|--------|
 | ++space++ or ++k++ | Play / pause |
 | ++c++ | Toggle subtitles |
-| ++t++ | Theater mode |
-| ++f++ | Windowed mode |
+| ++t++ | Theater mode (not in a small window) |
+| ++f++ | Windowed mode (not on a phone) |
 | ++escape++ | Exit windowed |
 | ++arrow-left++ / ++arrow-right++ | Seek **−5s** / **+5s** |
 | ++arrow-up++ / ++arrow-down++ | Volume **±5%** |
@@ -104,7 +104,7 @@ Use the PiP control (or browser PiP) to keep video visible while browsing. When 
 Navigate away from the watch page while a session is active and the player becomes a **floating mini player**:
 
 - **Drag** to reposition
-- **Resize** width between **160px and 960px**
+- **Resize** width between **160px and 960px**; until you do, it is 704px wide, and narrower in a small window or on a tablet (just over half of the window)
 - Session starts bottom-right after close/reopen of the mini shell
 - Stays pinned to that corner when the window resizes (a dragged player is clamped on-screen)
 
@@ -132,7 +132,8 @@ You can turn individual categories on or off (sponsors, self-promo, interaction,
 The watch queue is stored in **`sessionStorage`** under the key `horde.queue`.
 
 - Queue from playlists (**Play all**), related picks, or UI queue actions
-- Queue advances immediately when the current item ends
+- Drag a video by the grip on its left to reorder, or move the focus to it with Tab and press the up and down arrow keys
+- Queue advances immediately when the current item ends. Beside another page it goes on in the mini player, and the page stays; a video that is not downloaded waits until you open it
 - Closing the browser tab clears `sessionStorage` (queue is session-scoped)
 
 ## Related

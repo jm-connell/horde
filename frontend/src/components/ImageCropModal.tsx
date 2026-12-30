@@ -248,7 +248,8 @@ export default function ImageCropModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, {
     onEscape: () => {
-      if (!busy) onCancel();
+      if (busy) return false;
+      onCancel();
     },
   });
 

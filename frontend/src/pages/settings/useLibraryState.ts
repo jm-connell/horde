@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { describeError } from "../../apiErrors";
 import { useAuth } from "../../context/AuthContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useSearch } from "../../context/SearchContext";
+import { useMetadataResync } from "../../hooks/useMetadataResync";
 import { useUpdateAppSettings } from "../../queries/app";
 import {
   dataOrNull,
-  metadataSyncStatusQuery,
   useChannelCatalogStatus,
   useMetadataSyncStatus,
   useSystemStats,
@@ -20,14 +19,13 @@ import { useLoadedAppSettings } from "./useLoadedAppSettings";
 /** State, polling and saves of the Library tab (display, catalog, metadata sync). */
 export function useLibraryState() {
   const { update, showToast, showError } = useSettingsPage();
-  const queryClient = useQueryClient();
   const saveAppSettings = useUpdateAppSettings();
   const confirm = useConfirm();
   const { setYoutubeVideoSearch } = useSearch();
   const [expiryInput, setExpiryInput] = useState<string>("");
   const [catalogMaxInput, setCatalogMaxInput] = useState<string>("1000");
   const [syncIntervalInput, setSyncIntervalInput] = useState<string>("24");
-  const [metadataSyncing, setMetadataSyncing] = useState(false);
+  const resync = useMetadataResync();
   const [metadataSyncFields, setMetadataSyncFields] = useState<string[]>([
     "all",
   ]);
@@ -133,7 +131,7 @@ export function useLibraryState() {
   };
 
   const resyncAllMetadata = async () => {
-    if (metadataSyncing) return;
+    if (resync.syncing) return;
     const fields =
       metadataSyncFields.includes("all") || metadataSyncFields.length === 0
         ? ["all"]
@@ -145,46 +143,7 @@ export function useLibraryState() {
       confirmLabel: "Resync",
     });
     if (!ok) return;
-    setMetadataSyncing(true);
-    try {
-      const result = await api.refreshMetadataBulk(undefined, fields);
-      if (!result.started) {
-        showToast(result.detail || "Could not start metadata sync");
-        setMetadataSyncing(false);
-        return;
-      }
-      showToast(result.detail || "Metadata sync started");
-      const poll = async () => {
-        for (;;) {
-          await new Promise((r) => setTimeout(r, 1500));
-          try {
-            const status = await queryClient.fetchQuery({
-              ...metadataSyncStatusQuery(),
-              staleTime: 0,
-            });
-            if (!status.running) {
-              showToast(
-                `Synced ${status.done} video${status.done === 1 ? "" : "s"}` +
-                  (status.failed ? ` (${status.failed} failed)` : "") +
-                  (status.skipped ? ` (${status.skipped} skipped)` : "")
-              );
-              break;
-            }
-          } catch {
-            break;
-          }
-        }
-        setMetadataSyncing(false);
-      };
-      void poll();
-    } catch (err) {
-      showToast(
-        err instanceof Error && err.message
-          ? err.message
-          : "Metadata sync failed"
-      );
-      setMetadataSyncing(false);
-    }
+    await resync.start(undefined, fields);
   };
 
   const toggleSyncField = (field: string) => {
@@ -211,7 +170,7 @@ export function useLibraryState() {
     metadataSyncFields,
     toggleSyncField,
     resyncAllMetadata,
-    metadataSyncing: metadataSyncing || !!metadataSyncStatus?.running,
+    metadataSyncing: resync.syncing || !!metadataSyncStatus?.running,
     metadataSyncStatus,
     expiryInput,
     setExpiryInput,

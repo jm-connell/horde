@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { ApiError } from "./api/client";
 import {
+  canRetryLookup,
   downloadErrorHint,
   downloadErrorLabel,
   downloadErrorToast,
@@ -11,13 +13,29 @@ describe("downloadErrors", () => {
   it("labels and hints known kinds", () => {
     expect(downloadErrorLabel("bot")).toBe("Bot check");
     expect(downloadErrorLabel("cookies")).toBe("Age-restricted / private");
-    expect(downloadErrorHint("pot")).toContain("bgutil-pot");
+    // The server's message knows whether the provider answers; a hint does not.
+    expect(downloadErrorHint("bot")).toBeNull();
+    expect(downloadErrorHint("pot")).toBeNull();
     expect(downloadErrorHint("cookies")).toMatch(/retries|signed-in|access/i);
     expect(downloadErrorLabel(null)).toBe("Failed");
     expect(downloadErrorHint("unknown")).toBeNull();
     expect(downloadErrorLabel("network")).toBe("Can’t reach site");
     expect(downloadErrorHint("network")).toMatch(/internet/);
     expect(downloadErrorLabel("disk_full")).toBe("Disk full");
+  });
+
+  it("offers to look again unless it is about the video itself", () => {
+    const failed = (kind?: string, status = 400) =>
+      new ApiError("no", { status, extra: kind ? { error_kind: kind } : {} });
+    for (const kind of ["bot", "pot", "rate_limit", "network", "unknown"]) {
+      expect(canRetryLookup(failed(kind))).toBe(true);
+    }
+    for (const kind of ["members", "cookies", "unavailable"]) {
+      expect(canRetryLookup(failed(kind))).toBe(false);
+    }
+    expect(canRetryLookup(failed())).toBe(false);
+    expect(canRetryLookup(failed(undefined, 504))).toBe(true);
+    expect(canRetryLookup(new TypeError("Failed to fetch"))).toBe(true);
   });
 
   it("splits extract failure target from the message", () => {

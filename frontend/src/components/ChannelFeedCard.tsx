@@ -151,7 +151,7 @@ function FeedAction({
         onDownload();
       }}
       disabled={downloading}
-      aria-label={downloading ? "Downloading" : "Download"}
+      aria-label={`${downloading ? "Downloading" : "Download"} ${entry.title || "Untitled"}`}
       title={downloading ? "Downloading" : "Download"}
       // A 16px line holds a 20px button: the margins keep the line's height,
       // and the ::after widens what a finger can hit (44px on touch screens).
@@ -330,6 +330,7 @@ export default function ChannelFeedCard({
   onChannelClick,
   progress,
   viewers,
+  foot,
 }: {
   /** How much of it was watched (0 to 1), shown on the thumbnail. */
   progress?: number;
@@ -347,8 +348,11 @@ export default function ChannelFeedCard({
   skipRemotePreview?: boolean;
   searchQuery?: string;
   onChannelClick?: (hit: { name: string; url: string | null }) => void;
+  /** Lines kept free below the text (see CardCopy). */
+  foot?: number;
 }) {
   const { can } = useAuth();
+  const mayDownload = can("download");
   const isLive = entry.live_status === "is_live";
   const thumbSrc = youtubeThumbnailUrl(entry.id, entry.thumbnail_url);
   const duration = formatDuration(entry.duration);
@@ -450,7 +454,7 @@ export default function ChannelFeedCard({
       setMaxRes(cachedRes);
       return;
     }
-    if (skipRemotePreview || inLibrary) return;
+    if (skipRemotePreview || inLibrary || !mayDownload) return;
 
     const el = cardRef.current;
     if (!el) return;
@@ -486,6 +490,7 @@ export default function ChannelFeedCard({
     entry.max_height,
     skipRemotePreview,
     inLibrary,
+    mayDownload,
   ]);
 
   const cardInner =
@@ -598,8 +603,10 @@ export default function ChannelFeedCard({
           }
           onChannelNoteFits={setViewersFit}
           facts={feedFacts(entry, inLibrary)}
-          required={feedFacts(entry, false).length}
+          // Above something else, one fact will do: the rest only when it fits.
+          required={foot ? 1 : feedFacts(entry, false).length}
           resolution={maxRes}
+          foot={foot}
           action={
             isLive ? null : (
               <FeedAction

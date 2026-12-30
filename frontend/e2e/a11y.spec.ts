@@ -197,6 +197,42 @@ for (const theme of ["light", "earthy", "frozen", "mocha", "nord", "slate"]) {
   });
 }
 
+// Any background can be picked for the Custom theme: on a light one the grey
+// text goes dark, as in the built-in light themes. White, a cream and a grey
+// on which black only just reads.
+for (const [background, accent] of [
+  ["#ffffff", "#22d3ee"],
+  ["#f5e6c8", "#b45309"],
+  ["#8c8c8c", "#1d4ed8"],
+]) {
+  test(`a custom theme on ${background} has no serious accessibility violations`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (customColors) => {
+        localStorage.setItem(
+          "horde.settings",
+          JSON.stringify({ theme: "custom", customColors })
+        );
+      },
+      { background, accent }
+    );
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "custom");
+    await expect(
+      page.locator("[data-horde='video-card']").first()
+    ).toBeVisible();
+    await expectNoSeriousViolations(page, "library");
+    await page.goto("/download");
+    await expect(page.getByText("Failed extract").first()).toBeVisible();
+    await expectNoSeriousViolations(page, "download");
+    await page.goto("/settings?tab=appearance");
+    await expect(page.getByRole("button", { name: /^Theme/ })).toBeVisible();
+    await expect(page.locator("main [role='status']")).toHaveCount(0);
+    await expectNoSeriousViolations(page, "settings/appearance");
+  });
+}
+
 test("sign-in page has no serious accessibility violations", async ({
   page,
   browser,

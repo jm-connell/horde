@@ -3,6 +3,7 @@ import {
   CSRF_HEADERS,
   expect,
   morphDone,
+  openDownload,
   queuedJobId,
   streamQueueEvents,
   test,
@@ -180,6 +181,53 @@ test("the first page of the app has nothing to swipe back to", async ({
   await drag(cdp, [[4, 600], ...rightwards(4, 200, 600)]);
   await page.waitForTimeout(300);
   await expect(page).toHaveURL(/\/history$/);
+});
+
+test("a swipe closes the dialog or sheet on top before it goes back", async ({
+  page,
+}) => {
+  await openFirstVideo(page);
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = () => drag(cdp, [[4, 760], ...rightwards(4, 200, 760)]);
+  await page.getByTitle("More actions").click();
+  await page.getByRole("menuitem", { name: /^Delete/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await swipe();
+  await expect(dialog).toHaveCount(0);
+
+  const sheet = page.getByRole("dialog", { name: "Download" });
+  // On the sheet, and on the dimmed page above it.
+  for (const y of [760, 300]) {
+    await openDownload(page);
+    await drag(cdp, [[4, y], ...rightwards(4, 200, y)]);
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/watch\//);
+  }
+
+  await swipe();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("the Home tab goes to the top, also from under Ask", async ({ page }) => {
+  await launch(page, "/");
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+  const bar = page.locator("[data-horde='tab-bar']");
+  const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await scrollUpABit(page);
+  await bar.getByRole("button", { name: "Ask" }).click();
+  await expect(page.locator("[data-horde='help-chat']")).toBeVisible();
+  // The tab bar is away while the question box has the focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  expect(await scrolled()).toBeGreaterThan(500);
+  await bar.getByRole("link", { name: "Home" }).click();
+  await expect(page.locator("[data-horde='help-chat']")).toHaveCount(0);
+  await expect.poll(scrolled).toBe(0);
+  // It is not taken back down as Ask's history entry goes.
+  await page.waitForTimeout(300);
+  expect(await scrolled()).toBe(0);
 });
 
 test("a browser tab has no edge swipe", async ({ page }) => {

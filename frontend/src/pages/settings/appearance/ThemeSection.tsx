@@ -138,10 +138,6 @@ export default function ThemeSection({
       )}
       <Collapse open={settings.theme === "custom"}>
         <div className="mt-4 max-w-xl space-y-3 rounded-lg border border-ink-700 bg-ink-950 p-4">
-          <p className="text-xs text-muted">
-            Pick your own accent and background. Surface colors are derived
-            automatically.
-          </p>
           <label className="flex items-center justify-between gap-4">
             <span className="text-sm text-gray-300">Accent</span>
             <input

@@ -7,19 +7,27 @@
  * - Offline videos: `/api/videos/{id}/stream` is answered from chunked Cache
  *   Storage (with HTTP Range support) when the video is fully downloaded.
  * - Offline extras (thumbnails, subtitles): cache-first from EXTRAS_CACHE.
+ *   Both only for Horde's pages, when whoever uses the device may watch the
+ *   video (`savedCopy`); otherwise the server answers, as if nothing were saved.
  * - Everything else under /api goes straight to the network.
  */
 import {
   EXTRAS_CACHE,
+  MAY_WATCH,
   MEDIA_CACHE,
   chunkUrl,
+  extraVideoId,
+  getAllDeviceAccounts,
   getItem,
+  readViewer,
   streamVideoId,
   type OfflineItem,
 } from "./db";
+import { mayWatch } from "./accounts";
 import { chunkSlices, parseRange, type ByteRange } from "./ranges";
 import { matchPreferCurrent } from "./cacheLookup";
 import { isServerOnlyPath } from "./serverPaths";
+import { withBase, withoutBase } from "../basePath";
 
 declare const __PRECACHE__: string[];
 declare const __SW_VERSION__: string;
@@ -30,12 +38,26 @@ interface ExtendableEvent extends Event {
 }
 interface FetchEvent extends ExtendableEvent {
   request: Request;
+  /** The page that asks; empty for a page being opened. */
+  clientId: string;
   respondWith(r: Response | Promise<Response>): void;
 }
 interface SwScope {
   location: Location;
   skipWaiting(): Promise<void>;
-  clients: { claim(): Promise<void> };
+  registration: { unregister(): Promise<boolean> };
+  clients: {
+    claim(): Promise<void>;
+    matchAll(options: {
+      type: "window";
+    }): Promise<{ url: string; navigate(url: string): Promise<unknown> }[]>;
+    get(
+      id: string
+    ): Promise<
+      | { postMessage(message: unknown, transfer: Transferable[]): void }
+      | undefined
+    >;
+  };
   addEventListener(
     type: "install" | "activate",
     fn: (e: ExtendableEvent) => void
@@ -44,6 +66,18 @@ interface SwScope {
   addEventListener(type: "message", fn: (e: MessageEvent) => void): void;
 }
 const sw = self as unknown as SwScope;
+
+/** Horde's base path ("" at the root). The server writes it here, which also
+ *  makes the file a new one, so browsers notice when it is set or changed. */
+const SET_BASE: string = "__HORDE_BASE_PATH__";
+const BASE = SET_BASE.startsWith("/") ? SET_BASE : "";
+/**
+ * A worker from before Horde moved to another path of this address. It still
+ * answers for the old one (the whole address, if Horde was at the root) with a
+ * page that knows nothing of the move, and only its own script can end that.
+ */
+const LEFT_BEHIND =
+  new URL(".", sw.location.href).pathname !== withBase("/", BASE);
 
 // Bump when the shape of runtime-cached responses changes; activation deletes
 // every other horde-runtime-* cache.
@@ -54,11 +88,11 @@ const SHELL_PREFIX = "horde-shell-";
 const SHELL_CACHE = `${SHELL_PREFIX}${__SW_VERSION__}`;
 /** Remembers which shell caches were activated, oldest first. */
 const META_CACHE = "horde-sw-meta";
-const VERSIONS_URL = "/__horde-shell-versions";
+const VERSIONS_URL = withBase("/__horde-shell-versions", BASE);
 /** Shell generations kept after activation: this release plus the previous. */
 const SHELL_GENERATIONS_KEPT = 2;
 const RUNTIME_MAX_ENTRIES = 60;
-const INDEX_URL = "/index.html";
+const INDEX_URL = withBase("/index.html", BASE);
 
 /*
  * Update lifecycle
@@ -77,19 +111,43 @@ const INDEX_URL = "/index.html";
  * until it reloads.
  */
 sw.addEventListener("install", (event) => {
+  if (LEFT_BEHIND) {
+    // Nobody has to be asked: the page there does not work any more.
+    event.waitUntil(sw.skipWaiting());
+    return;
+  }
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL_CACHE);
       // `reload` bypasses the HTTP cache so a new version never precaches
       // stale files.
       await cache.addAll(
-        __PRECACHE__.map((u) => new Request(u, { cache: "reload" }))
+        __PRECACHE__.map(
+          (u) => new Request(withBase(u, BASE), { cache: "reload" })
+        )
       );
     })()
   );
 });
 
+/** End this worker and load its pages again, from the server. Saved videos stay,
+ *  and the worker at the new path tidies up the shells. */
+async function retire(): Promise<void> {
+  const meta = await caches.open(META_CACHE);
+  await meta.delete(new URL("__horde-shell-versions", sw.location.href));
+  await sw.clients.claim();
+  await sw.registration.unregister();
+  const pages = await sw.clients.matchAll({ type: "window" });
+  await Promise.all(
+    pages.map((page) => page.navigate(page.url).catch(() => undefined))
+  );
+}
+
 sw.addEventListener("activate", (event) => {
+  if (LEFT_BEHIND) {
+    event.waitUntil(retire());
+    return;
+  }
   event.waitUntil(
     (async () => {
       // Releases that were actually active before this one, oldest first.
@@ -149,16 +207,20 @@ async function writeShellVersions(versions: string[]): Promise<void> {
 }
 
 sw.addEventListener("fetch", (event) => {
+  if (LEFT_BEHIND) return;
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== sw.location.origin) return;
-  const path = url.pathname;
+  const path = withoutBase(url.pathname, BASE);
 
   if (req.mode === "navigate" && !isServerOnlyPath(path)) {
     event.respondWith(shellNavigation(req));
     return;
   }
+  // An address opened by itself, not by Horde's page: the note of who uses the
+  // device can be older than the session, so the server decides.
+  if (req.mode === "navigate") return;
 
   if (path.startsWith("/assets/") || __PRECACHE__.includes(path)) {
     event.respondWith(cacheFirst(req, SHELL_CACHE));
@@ -167,15 +229,13 @@ sw.addEventListener("fetch", (event) => {
 
   const streamId = streamVideoId(path);
   if (streamId !== null) {
-    event.respondWith(offlineStream(streamId, req));
+    event.respondWith(offlineStream(streamId, event));
     return;
   }
 
-  if (
-    /^\/api\/thumbnails\/-?\d+$/.test(path) ||
-    /^\/api\/videos\/-?\d+\/subtitles\/[^/]+$/.test(path)
-  ) {
-    event.respondWith(extrasFirst(req));
+  const extraId = extraVideoId(path);
+  if (extraId !== null) {
+    event.respondWith(extrasFirst(extraId, event));
     return;
   }
 
@@ -210,11 +270,58 @@ async function cacheFirst(req: Request, cacheName: string): Promise<Response> {
   return resp;
 }
 
-async function extrasFirst(req: Request): Promise<Response> {
+/** How long a page has to answer `pageAllows`. */
+const PAGE_ANSWER_MS = 2_000;
+
+/**
+ * Ask the page behind a request whether its account may watch the video (see
+ * `OfflineManager.answerWorker`). It knows even when the note could not be kept.
+ */
+async function pageAllows(clientId: string, videoId: number): Promise<boolean> {
+  const page = clientId ? await sw.clients.get(clientId) : undefined;
+  if (!page) return false;
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = (e) => resolve(e.data === true);
+    setTimeout(() => resolve(false), PAGE_ANSWER_MS);
+    page.postMessage({ type: MAY_WATCH, videoId }, [port2]);
+  });
+}
+
+/** The saved video, if whoever uses this device now may watch it. */
+async function savedCopy(
+  videoId: number,
+  clientId: string
+): Promise<OfflineItem | undefined> {
+  try {
+    const item = await getItem(videoId);
+    if (!item) return undefined;
+    const [viewer, accounts] = await Promise.all([
+      readViewer(),
+      getAllDeviceAccounts(),
+    ]);
+    const registry = new Map(accounts.map((a) => [a.userId, a]));
+    const allowed =
+      mayWatch(item, viewer, registry) ||
+      (viewer === undefined && (await pageAllows(clientId, videoId)));
+    return allowed ? item : undefined;
+  } catch (err) {
+    console.warn("Could not look for a saved copy", err);
+    return undefined;
+  }
+}
+
+async function extrasFirst(
+  videoId: number,
+  { request: req, clientId }: FetchEvent
+): Promise<Response> {
   const cache = await caches.open(EXTRAS_CACHE);
-  const hit = await cache.match(req);
-  if (hit) return hit;
-  return fetch(req);
+  const { pathname, search } = new URL(req.url);
+  const hit =
+    (await cache.match(req)) ??
+    // Saved before Horde had a base path, at the same address.
+    (BASE && (await cache.match(withoutBase(pathname, BASE) + search)));
+  return hit && (await savedCopy(videoId, clientId)) ? hit : fetch(req);
 }
 
 async function staleWhileRevalidate(
@@ -247,13 +354,11 @@ async function trimCache(cache: Cache, max: number): Promise<void> {
   for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
 }
 
-async function offlineStream(videoId: number, req: Request): Promise<Response> {
-  let item: OfflineItem | undefined;
-  try {
-    item = await getItem(videoId);
-  } catch {
-    item = undefined;
-  }
+async function offlineStream(
+  videoId: number,
+  { request: req, clientId }: FetchEvent
+): Promise<Response> {
+  const item = await savedCopy(videoId, clientId);
   if (!item || item.status !== "complete" || !item.totalBytes) {
     return fetch(req);
   }

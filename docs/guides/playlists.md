@@ -20,9 +20,9 @@ Every playlist is **App-wide** or **Private**, and the create form has a switch 
 | Created by | Members with the **Manage playlists** permission (administrators always) | Any account |
 | Edited and deleted by | Its owner, and anyone with **Manage playlists** | Its owner |
 
-New playlists start as App-wide for accounts that may share and Private for the rest. The owner can switch a playlist with the pencil (**Edit playlist**) at any time; making a Private playlist App-wide needs **Manage playlists**. Other people's App-wide playlists show "by <name>" and, without **Manage playlists**, can be opened and played but not changed. When you have your own playlists and shared ones from others, the page lists them under **Your playlists** and **Shared with everyone**; each list is dragged into order on its own.
+New playlists start as App-wide for accounts that may share and Private for the rest. The owner can switch a playlist with the pencil (**Edit playlist**) at any time; making a Private playlist App-wide needs **Manage playlists**. Other people's App-wide playlists show "by <name>" and, without **Manage playlists**, can be opened and played but not changed. When you have your own playlists and shared ones from others, the page lists them under **Your playlists** and **Shared with everyone**; each list is put into order on its own: drag the grip on the left, or move the focus to it with Tab and press the up and down arrow keys.
 
-The **+ Playlist** menus (on the watch page, the Download page and the library's bulk bar) offer only the playlists you can add to. Choosing a playlist you cannot change as the target of a download is refused. If an account is deleted, its Private playlists are deleted with it and its App-wide ones go to the administrator who deleted it. Playlists that existed before accounts could own them belong to the first administrator and stay App-wide.
+The **+ Playlist** menus (on the watch page, the Download page and the library's bulk bar) offer only the playlists you can add to, and say who will see one you make there. Choosing a playlist you cannot change as the target of a download is refused. If an account is deleted, its Private playlists are deleted with it and its App-wide ones go to the administrator who deleted it. Playlists that existed before accounts could own them belong to the first administrator and stay App-wide.
 
 ## Subscribe to a YouTube playlist
 
@@ -92,9 +92,9 @@ See [Video player](player.md) for queue vs related autoplay (queue wins; related
 
 ## Managing a playlist
 
-Click a playlist row on `/playlists` to expand it (or open `/playlists?open=<id>`). From there you can:
+Click a playlist row on `/playlists` to expand it (or open `/playlists?open=<id>`; an address of a playlist that does not exist, or is not shared with you, says so above your list). From there you can:
 
-- Browse members in order (drag the grip on the left to reorder)
+- Browse members in order (drag the grip on the left to reorder, or move the focus to it with Tab and press the up and down arrow keys)
 - Add videos with **Add video** (library search, or a link to add without downloading)
 - **Download all** or **Remove from server** (see [Downloaded and streamed videos](#downloaded-and-streamed-videos))
 - Open any item in the [watch](watching.md) player

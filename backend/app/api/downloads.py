@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
@@ -31,10 +32,17 @@ from ..models import (
     DownloadRequester,
     JobStatus,
     Playlist,
+    User,
     Video,
     require_id,
 )
-from ..openapi_responses import EVENT_STREAM, FILE_DOWNLOAD, IMAGE_JPEG, RAW
+from ..openapi_responses import (
+    EVENT_STREAM,
+    FILE_DOWNLOAD,
+    IMAGE_JPEG,
+    RAW,
+    SUBTITLES,
+)
 from ..parental_guard import NOT_ALLOWED
 from ..schemas import (
     ClipCreate,
@@ -50,7 +58,9 @@ from ..schemas import (
     DownloadQueueStatus,
     DownloadsCancelled,
     DownloadsChanged,
+    DownloadsCleared,
     SubscribePrompt,
+    SubtitleTrack,
 )
 from ..services import follows, parental, playlists, ytdlp_extract, ytdlp_formats
 from ..services.auth.accounts import AuthUser
@@ -61,6 +71,7 @@ from ..services.downloads import jobs as download_jobs
 from ..services.downloads import progress as download_progress
 from ..services.downloads import staging as download_staging
 from ..services.downloads.queue import download_queue, queue_rank
+from ..services.downloads.subtitles import collect_subtitles
 from ..services.limits import ExtractionGate, extraction_gate, ytdlp_slot
 from ..services.paths import safe_filename
 from ..services.playlist_listings import job_fields
@@ -86,6 +97,7 @@ from ..services.ytdlp_formats import (
     default_download_video_codec,
     normalize_video_codec,
 )
+from .private_file import ASK_EACH_TIME, private_file
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +134,20 @@ def _visible_job(session: Session, user: AuthUser, job_id: int) -> DownloadJob:
     return job
 
 
+def _device_subtitles(job: DownloadJob) -> dict[str, Path]:
+    """The subtitles kept with a finished device download, by language."""
+    rel = (job.device_file_path or "").replace("\\", "/")
+    if job.status != JobStatus.completed or not download_staging.is_device_staging_path(
+        rel
+    ):
+        return {}
+    downloads = get_paths().downloads
+    return {
+        track["lang"]: downloads / track["path"]
+        for track in collect_subtitles(downloads / rel)
+    }
+
+
 def _subscribe_prompts(
     session: Session,
     user: AuthUser,
@@ -129,7 +155,8 @@ def _subscribe_prompts(
     video_by_id: dict[int, Video],
 ) -> dict[int, SubscribePrompt]:
     """Finished downloads the caller queued from channels new to them, when the
-    administrator chose to ask about new channels: job id -> its channel."""
+    administrator chose to ask about new channels: job id -> its channel. A channel
+    is on its newest download only."""
     if follows.new_channel_mode(user.is_admin, user.permissions) != "ask":
         return {}
     done = {
@@ -149,7 +176,7 @@ def _subscribe_prompts(
     )
     known = follows.known_urls(session, user.id)
     out: dict[int, SubscribePrompt] = {}
-    for job_id, job in done.items():
+    for job_id, job in sorted(done.items(), reverse=True):
         if job_id not in mine or job.video_id is None:
             continue
         video = video_by_id[job.video_id]
@@ -161,7 +188,21 @@ def _subscribe_prompts(
             and not follows.is_known(session, user.id, url, video.channel)
         ):
             out[job_id] = SubscribePrompt(channel_url=url, channel_name=video.channel)
+            known.add(url)
     return out
+
+
+_Fetched = tuple[str, bool, float | None, float | None]
+
+
+def _what_it_fetched(job: DownloadJob) -> _Fetched | None:
+    """Finished downloads with the same value replace each other. A clip, or a copy
+    for a device, leaves the library's video alone."""
+    url = (job.url or "").strip()
+    if not url:
+        return None
+    on_device = job.destination == DownloadDestination.device.value
+    return url, on_device, job.clip_start_sec, job.clip_end_sec
 
 
 def _enrich_jobs(
@@ -207,7 +248,7 @@ def _enrich_jobs(
 
     # Newest completed job wins per video_id and per URL.
     latest_by_video: dict[int, int] = {}
-    latest_by_url: dict[str, int] = {}
+    latest_by_url: dict[_Fetched, int] = {}
     for j in jobs:
         if j.status != JobStatus.completed:
             continue
@@ -216,23 +257,26 @@ def _enrich_jobs(
             prev = latest_by_video.get(j.video_id)
             if prev is None or job_id > prev:
                 latest_by_video[j.video_id] = job_id
-        url_key = (j.url or "").strip()
+        url_key = _what_it_fetched(j)
         if url_key:
             prev = latest_by_url.get(url_key)
             if prev is None or job_id > prev:
                 latest_by_url[url_key] = job_id
 
-    mine = set(
-        session.exec(
-            select(DownloadRequester.job_id).where(
-                col(DownloadRequester.job_id).in_([j.id for j in jobs]),
-                DownloadRequester.user_id == user.id,
-            )
+    requesters = {
+        job_id: (user_id, username)
+        for job_id, user_id, username in session.exec(
+            select(DownloadRequester.job_id, User.id, User.username)
+            .join(User, col(User.id) == col(DownloadRequester.user_id))
+            .where(col(DownloadRequester.job_id).in_([j.id for j in jobs]))
         ).all()
-    )
+    }
+    kept = set() if user.is_admin else download_jobs.of_others(session, user, jobs)
     lookups = current().lookups
     out: list[DownloadJobRead] = []
     for j in jobs:
+        requester_id, requester = requesters.get(require_id(j), (None, None))
+        mine = requester_id == user.id
         # Deleting a video nulls job.video_id (ON DELETE SET NULL); a finished
         # library job always had one, so a missing id means the video is gone.
         video_missing = (j.video_id is not None and j.video_id not in existing) or (
@@ -244,7 +288,7 @@ def _enrich_jobs(
         if j.status == JobStatus.completed:
             if j.video_id is not None and latest_by_video.get(j.video_id) != j.id:
                 superseded = True
-            url_key = (j.url or "").strip()
+            url_key = _what_it_fetched(j)
             if url_key and latest_by_url.get(url_key) != j.id:
                 superseded = True
         out.append(
@@ -253,7 +297,12 @@ def _enrich_jobs(
                     "playlist_id": j.playlist_id
                     if j.playlist_id in seen_playlists
                     else None,
-                    "mine": j.id in mine,
+                    "mine": mine,
+                    "requested_by": requester if user.is_admin and not mine else None,
+                    "may_remove": j.id not in kept,
+                    "subtitles": [
+                        SubtitleTrack(lang=lang) for lang in _device_subtitles(j)
+                    ],
                     "video_missing": video_missing,
                     "looked_up": j.status != JobStatus.queued
                     or bool(j.available_presets_json)
@@ -891,34 +940,20 @@ def move_job(
 
 @router.post(
     "/dismiss-finished",
-    status_code=204,
+    response_model=DownloadsCleared,
     dependencies=[Depends(require_permission("download"))],
 )
 def dismiss_finished_jobs(
-    session: Session = Depends(get_session), user: AuthUser = Depends(current_user)
+    everyone: bool = False,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
 ):
     """Remove completed, failed, and cancelled jobs from the list.
 
-    Another account's private device downloads stay.
+    Those other people asked for stay, unless an administrator says ``everyone``.
     """
-    statement = select(DownloadJob).where(
-        col(DownloadJob.status).in_(
-            [JobStatus.completed, JobStatus.error, JobStatus.cancelled]
-        )
-    )
-    jobs = list(session.exec(statement).all())
-    hidden = device_access.hidden_job_ids(session, user, jobs)
-    for job in jobs:
-        if job.id in hidden:
-            continue
-        if job.destination == DownloadDestination.device.value:
-            download_staging.cleanup_device_job_files(
-                require_id(job), job.device_file_path
-            )
-        download_progress.progress_store.pop(require_id(job), None)
-        session.delete(job)
-    session.commit()
-    return Response(status_code=204)
+    cleared, others = download_jobs.clear_finished(session, user, everyone=everyone)
+    return DownloadsCleared(cleared=cleared, others=others)
 
 
 @router.delete(
@@ -934,6 +969,13 @@ def dismiss_job(
         raise HTTPException(
             status_code=409,
             detail="Only finished jobs can be removed from the list",
+        )
+    # The list is everyone's, so this has the rule of clearing it.
+    if not user.is_admin and download_jobs.of_others(session, user, [job]):
+        raise CodedHTTPException(
+            403,
+            "Only who asked for this download, or an administrator, can remove it",
+            "not_your_download",
         )
     if job.destination == DownloadDestination.device.value:
         download_staging.cleanup_device_job_files(require_id(job), job.device_file_path)
@@ -996,7 +1038,8 @@ def download_device_file(
 ):
     """Serve an ephemeral device-destination download as a browser attachment.
 
-    Another account's download is a 404 unless that account shares its downloads.
+    Another account's download is a 404 unless that account shares its downloads,
+    and so is one of an account that was removed. Administrators get every one.
     """
     job = _visible_job(session, user, job_id)
     if job.destination != DownloadDestination.device.value:
@@ -1019,7 +1062,10 @@ def download_device_file(
     title = (job.title_override or job.title or path.stem).strip() or "video"
     filename = f"{safe_filename(title)}{path.suffix.lower()}"
     content_type = _CONTENT_TYPES.get(path.suffix.lower(), "application/octet-stream")
-    return FileResponse(path, media_type=content_type, filename=filename)
+    # Its owner may stop sharing it, or another account use this browser next.
+    return FileResponse(
+        path, media_type=content_type, filename=filename, headers=ASK_EACH_TIME
+    )
 
 
 @router.get(
@@ -1030,6 +1076,7 @@ def download_device_file(
 )
 def device_thumbnail(
     job_id: int,
+    request: Request,
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
@@ -1041,7 +1088,27 @@ def device_thumbnail(
     path = download_staging.device_thumbnail_path(job_id)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="No thumbnail")
-    return FileResponse(path, media_type="image/jpeg")
+    return private_file(request, path, "image/jpeg")
+
+
+@router.get(
+    "/{job_id}/subtitles/{lang}",
+    response_class=RAW,
+    responses=SUBTITLES,
+    dependencies=[Depends(require_permission("offline_download"))],
+)
+def device_subtitles(
+    job_id: int,
+    lang: str,
+    request: Request,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
+):
+    """Subtitles of a finished device-destination download, kept with its file."""
+    path = _device_subtitles(_visible_job(session, user, job_id)).get(lang)
+    if path is None or not path.is_file():
+        raise HTTPException(status_code=404, detail="Subtitle not found")
+    return private_file(request, path, "text/vtt")
 
 
 _TERMINAL_STATUSES = (JobStatus.completed, JobStatus.error, JobStatus.cancelled)

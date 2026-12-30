@@ -76,6 +76,7 @@ The middleware list is defined in exactly one place, `build_stack()` in `app/sec
 
 ```text
 request
+  |  BasePathMiddleware          takes HORDE_BASE_PATH off the path, puts it on redirects
   |  SecurityHeadersMiddleware   CSP, nosniff, referrer, framing (wraps rejections too)
   |  RequestIdMiddleware         X-Request-ID in/out, log context, request counters
   |  HostAllowlistMiddleware     400 for an unexpected Host (DNS rebinding)
@@ -94,7 +95,7 @@ errors anywhere -> install_error_handlers -> one JSON envelope
 - **Routers stay thin** (`app/api/`, one per area); logic lives in `app/services/`. New endpoints declare a `response_model` (`schemas.py`, `response_schemas.py`) or, for bytes and streams, a media type in `openapi_responses.py`.
 - **Errors** always have the shape `{detail, code, fields?, extra?, request_id?}` ([ADR 0005](../adr/0005-error-envelope-and-cursors.md)). An unexpected exception becomes a generic `500` carrying only the request id; the traceback goes to the log.
 - **Lists** (`/api/videos`, `/api/review`, tags) return `{items, next_cursor, total?}` and are walked with opaque cursors.
-- **Static files**: after the API routers, `mount_frontend` serves `/assets` (immutable), `/wiki` and the SPA fallback. Unknown `/api/...` paths and `sw.js` return a JSON 404, never `index.html`.
+- **Static files**: after the API routers, `mount_frontend` serves `/assets` (immutable), `/wiki` and the SPA fallback. Unknown `/api/...` paths and `sw.js` return a JSON 404, never `index.html`; `/wiki` and `/docs/` redirect to the page with the right slash. The wiki's not-found page is built with the path of the public site in its links (`site_url`), which is replaced as it is served.
 
 Detail: [Security](../ops/security.md), [Accounts and sign-in](../ops/authentication.md), [API overview](../architecture/api-overview.md).
 
@@ -185,7 +186,7 @@ A catalog is a local index of a YouTube channel's uploads, so the Library can br
 
 - **Indexing** (`services/channel_catalog/`: `runtime`, `index`, `query`, `skips`, `documents`): one catalog at a time on `horde-channel-catalog`, channels never indexed before the periodic refreshes. Phases `flat` (the upload list, read once as one streamed listing), `descriptions` (newest window), `embed` (queues `embed_catalog_video` jobs for the AI worker), then `ready`. Members-only, age-restricted and private ids go to `channel_catalog_skips`. A catalog left `indexing` at a crash is requeued at boot.
 - **Feed-head sync** (`sync_feed_head`) fetches only the newest uploads and is what keeps a catalog fresh and what autodownload uses.
-- **Autodownload** (`channel_autodownload.py`, policy rows in `channel_autodownloads`): every 15 minutes the `autodownload-poller` syncs the head of each enabled channel and enqueues matching videos as ordinary download jobs built from catalog metadata (no per-video extract).
+- **Autodownload** (`channel_autodownload.py`, policy rows in `channel_autodownloads`): every 15 minutes the `autodownload-poller` syncs the head of each enabled channel and enqueues matching videos as ordinary download jobs built from catalog metadata (no per-video extract). While YouTube refuses every channel (rate limit, bot check) each pass asks about one, and goes on with the rest as soon as it answers.
 - **Search**: `search_catalog` fuses keyword and semantic hits; catalog fetches share the global yt-dlp extract gate with previews (one call at a time, spaced, interactive requests first) so browsing never stampedes YouTube.
 
 Detail: [Channels](../guides/channels.md), [Background workers](../architecture/workers.md#catalog-worker).
@@ -206,7 +207,7 @@ React 18 + TypeScript + Vite + Tailwind under `frontend/src/`, built into `backe
 | `offline/` | Service worker, IndexedDB, offline downloads |
 | `effects/` | Canvas background effects |
 
-Provider nesting in `App.tsx`, outer to inner: `ErrorBoundary`, `ToastProvider`, `ConfirmProvider`, `AuthProvider`, `AuthGate` (shows sign-in or create-admin instead of the app), `DownloadProvider`, `SearchProvider`, `PlaybackProvider`. Until the setup wizard has completed only `/setup` is routed. Routes that need a grant are wrapped in `RequirePermission`, which only hides UI; the server enforces.
+Provider nesting in `App.tsx`, outer to inner: `ErrorBoundary`, `ToastProvider`, `ConfirmProvider`, `AuthProvider`, `AuthGate` (shows sign-in or create-admin instead of the app), `DownloadProvider`, `ImportUploadProvider`, `SearchProvider`, `PlaybackProvider`. Until the setup wizard has completed only `/setup` is routed. Routes that need a grant are wrapped in `RequirePermission`, which only hides UI; the server enforces.
 
 **Offline / PWA.** `offline/sw.ts` is bundled by a small Vite plugin into `dist/sw.js` with the build's precache list. It serves the app shell cache-first, so the installed app launches without the network, and answers `/api/videos/{id}/stream` from Cache Storage with HTTP Range support when the video was saved for offline. Saved videos are stored as 4 MiB chunks (so an interrupted download resumes) and one answer holds at most 8 MiB, however much the player asks for (Safari asks for the whole file, and an iPhone cannot hold a long one in memory), their metadata in IndexedDB (`horde-offline`), and thumbnails and subtitles under their real API URLs. Everything else under `/api` goes to the network. Progress saves that fail for lack of a connection are queued in IndexedDB under the signed-in account's id (`offline/pendingProgress.ts`) and sent when the connection is back, only for the account the server then reports as signed in. Because cache entries are keyed by the literal API URLs, the URL scheme is a compatibility surface ([ADR 0005](../adr/0005-error-envelope-and-cursors.md)). `sw.js`, `index.html` and `manifest.json` are served `no-cache` so updates are noticed.
 

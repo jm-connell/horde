@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CUSTOM_CSS_MAX_CHARS,
+  cssMissesBase,
   isCustomCssEnabled,
   normalizeCustomCss,
   pageIdFromPath,
@@ -24,6 +25,21 @@ describe("normalizeCustomCss", () => {
     expect(normalizeCustomCss("a\0b")).toBe("ab");
     const huge = "x".repeat(CUSTOM_CSS_MAX_CHARS + 50);
     expect(normalizeCustomCss(huge).length).toBe(CUSTOM_CSS_MAX_CHARS);
+  });
+});
+
+describe("cssMissesBase", () => {
+  it("finds an address of Horde's own that leaves the base path out", () => {
+    const at = (address: string) => `a { background: ${address}; }`;
+    for (const bad of ["url(/api/backgrounds/1)", "URL( '/api/fonts/2' )"])
+      expect(cssMissesBase(at(bad), "/horde")).toBe(true);
+    for (const good of [
+      "url(/horde/api/backgrounds/1)",
+      'url("data:image/png;base64,/9j/")',
+      "rgb(1 2 3 / 0.5)",
+    ])
+      expect(cssMissesBase(at(good), "/horde")).toBe(false);
+    expect(cssMissesBase(at("url(/api/backgrounds/1)"), "")).toBe(false);
   });
 });
 

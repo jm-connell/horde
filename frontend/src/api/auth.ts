@@ -1,10 +1,10 @@
 import type {
-  AllowedChannel,
   AuthState,
   AuthUser,
   Invite,
   InviteCreated,
   InviteInfo,
+  ParentalLimits,
   Permission,
   SecurityChecklist,
   TwoFactorSetup,
@@ -16,6 +16,7 @@ import type {
   UserUpdateInput,
 } from "../types";
 import { jsonInit, type ReadOptions, request } from "./client";
+import type { ApiResponse } from "./typed";
 
 export const authApi = {
   getAuthState(): Promise<AuthState> {
@@ -26,7 +27,7 @@ export const authApi = {
     return request("/api/auth/login", jsonInit("POST", { username, password }));
   },
 
-  /** Second step of a two-step sign-in: the ticket from `totp_required` and a code. */
+  /** Second step of a two-factor sign-in: the ticket from `totp_required` and a code. */
   loginTotp(pendingToken: string, code: string): Promise<{ user: AuthUser }> {
     return request(
       "/api/auth/login/totp",
@@ -117,6 +118,14 @@ export const authApi = {
     );
   },
 
+  /** Which of these accounts no longer exist. */
+  getRemovedAccounts(
+    ids: number[]
+  ): Promise<ApiResponse<"/api/auth/removed-accounts", "get">> {
+    const query = new URLSearchParams(ids.map((id) => ["id", String(id)]));
+    return request(`/api/auth/removed-accounts?${query}`);
+  },
+
   logout(): Promise<void> {
     return request<void>("/api/auth/logout", { method: "POST" });
   },
@@ -132,7 +141,7 @@ export const authApi = {
   },
 
   /**
-   * Prove your password (and a code, with two-step sign-in) again so the server
+   * Prove your password (and a code, with two-factor authentication) again so the server
    * lets this browser do the sensitive administrator actions for a few minutes.
    */
   reauthenticate(password: string, code = ""): Promise<void> {
@@ -154,7 +163,7 @@ export const authApi = {
     return request<TwoFactorStatus>("/api/auth/2fa");
   },
 
-  /** Start setting up two-step sign-in: a new secret and its QR code. */
+  /** Start setting up two-factor authentication: a new secret and its QR code. */
   startTwoFactor(currentPassword: string): Promise<TwoFactorSetup> {
     return request<TwoFactorSetup>(
       "/api/auth/2fa/setup",
@@ -189,7 +198,7 @@ export const authApi = {
     return res.recovery_codes;
   },
 
-  /** Administrators: take two-step sign-in off another account (signs them out). */
+  /** Administrators: take two-factor authentication off another account (signs them out). */
   resetUserTwoFactor(userId: number): Promise<void> {
     return request<void>(`/api/users/${userId}/two-factor`, {
       method: "DELETE",
@@ -247,14 +256,12 @@ export const authApi = {
     return request<UserAccount>(`/api/users/${id}`, jsonInit("PATCH", input));
   },
 
-  /** Parental controls: the channels a member may watch (null lifts it). */
-  setAllowedChannels(
-    id: number,
-    channels: AllowedChannel[] | null
-  ): Promise<UserAccount> {
+  /** Parental controls: the channels a member may watch (null lifts it), and
+   *  what is hidden from them (left out: stays as it is). */
+  setAllowedChannels(id: number, limits: ParentalLimits): Promise<UserAccount> {
     return request<UserAccount>(
       `/api/users/${id}/allowed-channels`,
-      jsonInit("PUT", { channels })
+      jsonInit("PUT", limits)
     );
   },
 

@@ -1,3 +1,5 @@
+import type { ChannelTab } from "../api";
+
 /**
  * Query keys, one place. A key starts with the area so `invalidateQueries({
  * queryKey: queryKeys.videos.all })` hits every list and detail of that area.
@@ -25,6 +27,8 @@ export const queryKeys = {
     firstPage: ["discover", "first-page"] as const,
     /** Channel suggestions for today's order. */
     channels: ["discover", "channels"] as const,
+    /** The feed as it was left, for Back (useKeptForBack). */
+    left: ["discover", "left"] as const,
   },
   ai: {
     status: ["ai", "status"] as const,
@@ -67,6 +71,10 @@ export const queryKeys = {
     youtubeSearch: (q: string) => ["channels", "youtube-search", q] as const,
     preview: (q: string) => ["channels", "preview", q] as const,
     autodownload: (url: string) => ["channels", "autodownload", url] as const,
+    /** What a channel page had loaded, and its own controls, for Back. */
+    feeds: ["channels", "feed"] as const,
+    feed: (channel: string, part: ChannelTab | "library" | "controls") =>
+      ["channels", "feed", channel, part] as const,
     retention: (channel: string) => ["channels", "retention", channel] as const,
     retentionPreview: (channel: string, limits: unknown) =>
       ["channels", "retention-preview", channel, limits] as const,
@@ -76,6 +84,8 @@ export const queryKeys = {
   },
   review: {
     count: ["review", "count"] as const,
+    sameFiles: ["review", "same-file"] as const,
+    sameFile: (id: number) => ["review", "same-file", id] as const,
   },
   downloads: {
     jobs: ["downloads", "jobs"] as const,
@@ -86,8 +96,16 @@ export const queryKeys = {
     all: ["videos"] as const,
     lists: ["videos", "list"] as const,
     list: (filters: unknown) => ["videos", "list", filters] as const,
+    /** The lists of the page left last (keepVideoLists). */
+    left: ["videos", "left"] as const,
     detail: (id: number) => ["videos", "detail", id] as const,
     related: (id: number) => ["videos", "related", id] as const,
+  },
+  /** What a home-page search had found, and how it was shown, for Back. */
+  search: {
+    left: ["search", "left"] as const,
+    found: (q: string, source: "stream" | "youtube") =>
+      ["search", "left", q, source] as const,
   },
   tags: {
     all: ["tags"] as const,
@@ -145,6 +163,7 @@ export const queryKeys = {
     list: ["users", "list"] as const,
   },
   ask: {
+    all: ["ask"] as const,
     channels: ["ask", "channels"] as const,
     threads: ["ask", "threads"] as const,
     search: (q: string, channelIds: number[]) =>

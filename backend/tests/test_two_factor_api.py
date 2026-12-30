@@ -1,4 +1,4 @@
-"""Two-step sign-in: enrolling, the code step, recovery codes, the requirement, resets."""
+"""Two-factor authentication: enrolling, the code step, recovery codes, the requirement, resets."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def _code(secret: str, clock: list[float], steps_ahead: int = 0) -> str:
 
 
 def _enroll(c, clock, password=ADMIN_PW) -> tuple[str, list[str]]:
-    """Set two-step sign-in up on ``c``'s account; returns (secret, recovery codes)."""
+    """Set two-factor authentication up on ``c``'s account; returns (secret, recovery codes)."""
     res = c.post("/api/auth/2fa/setup", json={"current_password": password})
     assert res.status_code == 200, res.text
     secret = res.json()["secret"]
@@ -65,7 +65,7 @@ def _signed_in(c) -> bool:
 
 @pytest.fixture
 def enrolled(client, anon_client, now):
-    """The admin has two-step sign-in on; ``anon_client`` is signed out."""
+    """The admin has two-factor authentication on; ``anon_client`` is signed out."""
     secret, codes = _enroll(client, now)
     return types.SimpleNamespace(secret=secret, codes=codes)
 

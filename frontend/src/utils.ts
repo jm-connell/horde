@@ -241,15 +241,17 @@ export function parseApiDate(iso: string): Date {
   return new Date(trimmed);
 }
 
+// Kept, because making one takes longer than drawing a whole video card.
+const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+});
+
 export function formatDate(iso: string | null): string {
   if (!iso) return "";
   const d = parseApiDate(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return Number.isNaN(d.getTime()) ? "" : DATE_FORMAT.format(d);
 }
 
 const RELATIVE_AGO_RE =
@@ -323,7 +325,7 @@ export function joinDotList(
     .join(" · ");
 }
 
-/** Compact like ratio label (e.g. "92%") when both counts are known. */
+/** Compact like ratio label (e.g. "92% liked") when both counts are known. */
 export function formatLikeRatio(
   likes: number | null | undefined,
   dislikes: number | null | undefined
@@ -332,7 +334,7 @@ export function formatLikeRatio(
   if (likes < 0 || dislikes < 0) return "";
   const total = likes + dislikes;
   if (total <= 0) return "";
-  return `${Math.round((likes / total) * 100)}%`;
+  return `${Math.round((likes / total) * 100)}% liked`;
 }
 
 const YOUTUBE_VIDEO_ID_RE = /^[\w-]{11}$/;
@@ -462,6 +464,17 @@ export function backdropClick(onClose: () => void) {
     if (e.target === e.currentTarget) onClose();
     else e.stopPropagation();
   };
+}
+
+/** Whether a link leads to YouTube (parental controls can hide those). */
+export function isYoutubeUrl(url: string | null | undefined): boolean {
+  const href = safeHref(url);
+  return (
+    href !== undefined &&
+    /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|youtubekids\.com)\.?$/.test(
+      new URL(href).hostname
+    )
+  );
 }
 
 /**

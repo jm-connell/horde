@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
-import { CSRF_HEADERS, expect, test, videoCard } from "./fixtures";
+import { CSRF_HEADERS, expect, settled, test, videoCard } from "./fixtures";
 
 /** Leave the library as a restore would: two videos not on disk and the prompt. */
 async function seedRestore(request: APIRequestContext) {
@@ -25,7 +25,12 @@ async function openCreateBackup(page: Page) {
 
 test("creating a backup downloads a zip", async ({ page }) => {
   const dialog = await openCreateBackup(page);
-  await dialog.getByRole("radio", { name: /^No videos/ }).check();
+  const none = dialog.getByRole("radio", { name: /^No videos/ });
+  // The seeded library has files with no link.
+  await expect(none).toHaveAccessibleName(
+    /Leaves out \d+ videos that can't be downloaded again/
+  );
+  await none.check();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download" }).click();
 
@@ -34,13 +39,23 @@ test("creating a backup downloads a zip", async ({ page }) => {
   );
 });
 
+test("automatic backups say which videos they leave out", async ({ page }) => {
+  await page.goto("/settings?tab=system&find=backup");
+  const hint = page.getByText("Leaves out videos that can't be downloaded");
+  await expect(hint).toBeVisible();
+
+  await page.getByRole("button", { name: "Videos in each backup" }).click();
+  await page.getByRole("option", { name: "All videos" }).click();
+  await expect(hint).toHaveCount(0);
+});
+
 test("the all-videos option warns about size", async ({ page }) => {
   const dialog = await openCreateBackup(page);
-  await expect(dialog.getByText(/copies every video file/)).toHaveCount(0);
+  await expect(dialog.getByText(/Most backups don't need this/)).toHaveCount(0);
 
   await dialog.getByRole("radio", { name: /^All videos/ }).check();
 
-  await expect(dialog.getByText(/copies every video file/)).toBeVisible();
+  await expect(dialog.getByText(/Most backups don't need this/)).toBeVisible();
 });
 
 test("the passphrase must be typed twice", async ({ page }) => {
@@ -80,6 +95,7 @@ test("restore finished offers to queue the downloads", async ({
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Queued 1 video to download")).toBeVisible();
   // Answered: it doesn't come back.
+  await settled(page);
   await page.reload();
   await expect(videoCard(page, "Aurora Drift").first()).toBeVisible();
   await expect(

@@ -24,7 +24,7 @@ export default function SubscribePromptTag({
   const onSubscribe = async () => {
     try {
       await subscribe(prompt.channel_url, prompt.channel_name);
-      showToast(`Subscribed to ${name}`);
+      showToast(`Subscribed to ${name}. New videos show up in Recommended.`);
       onAnswered();
     } catch (err) {
       showError(`Could not subscribe: ${describeError(err)}`);
@@ -33,7 +33,10 @@ export default function SubscribePromptTag({
 
   const onDecline = () =>
     decline.mutate(prompt.channel_url, {
-      onSuccess: onAnswered,
+      onSuccess: () => {
+        showToast(`Horde won't offer ${name} again`);
+        onAnswered();
+      },
       onError: (err) => showError(`Could not save that: ${describeError(err)}`),
     });
 

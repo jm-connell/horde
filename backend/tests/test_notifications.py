@@ -154,7 +154,7 @@ def test_the_list_carries_the_event_registry(client):
     completed = next(e for e in body["events"] if e["name"] == "download_completed")
     assert completed["options"][0]["key"] == "only_automatic"
     assert completed["options"][0]["default"] is True
-    assert completed["label"] and completed["description"]
+    assert completed["label"]
 
 
 def test_a_new_target_gets_the_default_events_and_hides_its_token(client):
@@ -1087,21 +1087,25 @@ def _broadcast(video_id: str = "live0000001"):
 
 
 def test_a_channel_going_live_notifies_once(notifier):
-    from app.services.live.directory import ChannelLiveState, _announce_if_new
+    from app.services.live.directory import LiveCheck, LiveDirectory, record_check
 
     n, sent, _clock = notifier()
     _add_target(events=["channel_live"])
-    offline = ChannelLiveState("https://yt/c/a", "Chan", None, 1.0)
-    live = ChannelLiveState("https://yt/c/a", "Chan", _broadcast(), 2.0, 2.0)
+    directory = LiveDirectory()
+    directory.announcing_since = 0.0
 
-    _announce_if_new(None, "https://yt/c/a", "Chan", _broadcast())  # first look: quiet
-    _announce_if_new(live, "https://yt/c/a", "Chan", _broadcast())  # still live: quiet
-    _announce_if_new(offline, "https://yt/c/a", "Chan", None)  # not live: quiet
+    def check(broadcast=None) -> None:
+        record_check(directory, "https://yt/c/a", "Chan", LiveCheck(broadcast))
+
+    check(_broadcast())  # first look: quiet
+    check(_broadcast())  # still live: quiet
+    check()  # not live: quiet
     n.pump()
     assert sent.sent == []
 
-    _announce_if_new(offline, "https://yt/c/a", "Chan", _broadcast())
-    _announce_if_new(offline, "https://yt/c/a", "Chan", _broadcast())  # flapped
+    check(_broadcast())
+    check()
+    check(_broadcast())  # flapped
     n.pump()
     assert len(sent.sent) == 1
     assert sent.sent[0][1].title == "Chan is live"

@@ -7,6 +7,7 @@ import type { SecurityCheckItem, TwoFactorRequirement } from "../../../types";
 import { Chip, Section } from "../ui";
 import { useSettingsPage } from "../context";
 import { CheckIcon } from "../../../components/icons";
+import { withBase } from "../../../basePath";
 
 const REQUIREMENTS: { value: TwoFactorRequirement; label: string }[] = [
   { value: "off", label: "Optional" },
@@ -29,7 +30,7 @@ function Mark({ status }: { status: SecurityCheckItem["status"] }) {
 }
 
 /**
- * Who must use two-step sign-in, and a short pass/warn list about how this
+ * Who must use two-factor authentication, and a short pass/warn list about how this
  * server is exposed. The server computes every line from what it can see.
  */
 export default function SecuritySection({ wiki }: { wiki: boolean }) {
@@ -49,10 +50,10 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
       await save({ require_two_factor: value });
       showToast(
         value === "off"
-          ? "Two-step sign-in is optional"
+          ? "Two-factor authentication is optional"
           : value === "admins"
-            ? "Administrators must use two-step sign-in"
-            : "Everyone must use two-step sign-in"
+            ? "Administrators must use two-factor authentication"
+            : "Everyone must use two-factor authentication"
       );
       void checklist.refetch();
     } catch (err) {
@@ -71,7 +72,6 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
     <Section
       anchor="security"
       title="Security"
-      description="Sign-in safety for a server other people can reach. Keeping Horde on your own network is simplest; to put it on the internet, follow the exposure guide."
       hidden={
         !match(
           "security",
@@ -96,11 +96,10 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
           id="require-two-factor-label"
           className="text-sm font-medium text-gray-200"
         >
-          Require two-step sign-in
+          Require two-factor authentication
         </p>
         <p className="mb-2 text-xs text-muted">
-          Accounts that must use it are taken to the setup screen at their next
-          request and can do nothing else until it is done.
+          Accounts without it must set it up before anything else.
           {mustEnrollSelf ? " That includes you." : ""}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -124,8 +123,8 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
           <>
             <p className="mb-2 text-xs text-muted">
               {checklist.data.exposed
-                ? "A public host name is allowed, so Horde is meant to be reached from outside."
-                : "Horde only accepts local host names. These matter if you put it on the internet."}
+                ? "A public host name is allowed, so this matters now."
+                : "Before you put Horde on the internet"}
             </p>
             <ul className="divide-y divide-ink-700 rounded-lg border border-ink-700">
               {checklist.data.items.map((item) => (
@@ -141,11 +140,12 @@ export default function SecuritySection({ wiki }: { wiki: boolean }) {
                     <span className="block font-medium text-gray-200">
                       {item.title}
                     </span>
-                    <span className="block text-xs text-muted">
-                      {item.detail}{" "}
-                      {wiki && (
+                    <span className="block text-xs text-muted empty:hidden">
+                      {item.detail}
+                      {item.status !== "ok" && wiki && " "}
+                      {item.status !== "ok" && wiki && (
                         <a
-                          href={`/wiki/${item.docs}`}
+                          href={withBase(`/wiki/${item.docs}`)}
                           target="_blank"
                           rel="noreferrer"
                           className="text-accent underline underline-offset-2"

@@ -1,4 +1,5 @@
 import { connectivity } from "../offline/connectivity";
+import { withBase } from "../basePath";
 
 /** One entry of a 422 response's `fields`: where the problem is and what it is. */
 export interface ApiErrorField {
@@ -126,6 +127,9 @@ export function jsonInit(method: string, body: unknown): RequestInit {
   };
 }
 
+/** `code` of a 413 from the reverse proxy. Horde's own comes with its code. */
+export const PROXY_TOO_LARGE = "proxy_too_large";
+
 /** Build the ApiError for a non-2xx response, notifying auth listeners. */
 export async function apiErrorFrom(resp: Response): Promise<ApiError> {
   let message = resp.statusText;
@@ -142,6 +146,11 @@ export async function apiErrorFrom(resp: Response): Promise<ApiError> {
   } catch {
     // non-JSON error body; keep status text
   }
+  if (resp.status === 413 && !code) {
+    code = PROXY_TOO_LARGE;
+    message =
+      "The web server in front of Horde refused this file as too large. Its upload limit has to be raised.";
+  }
   notifyAuthFailure(resp.status, code, message);
   return new ApiError(message, {
     status: resp.status,
@@ -150,6 +159,16 @@ export async function apiErrorFrom(resp: Response): Promise<ApiError> {
     extra,
     headers: resp.headers,
   });
+}
+
+/** `apiErrorFrom` for an upload that shows its progress (an XMLHttpRequest). */
+export function apiErrorFromXhr(xhr: XMLHttpRequest): Promise<ApiError> {
+  const body =
+    xhr.responseType === "json"
+      ? JSON.stringify(xhr.response)
+      : xhr.responseText;
+  const { status, statusText } = xhr;
+  return apiErrorFrom(new Response(body, { status, statusText }));
 }
 
 /**
@@ -167,7 +186,7 @@ export async function send(
   let resp: Response;
   const t0 = performance.now();
   try {
-    resp = await fetch(url, withCsrf(init));
+    resp = await fetch(withBase(url), withCsrf(init));
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw err;
@@ -214,7 +233,7 @@ export async function postEventStream(
   opts: ChatStreamOptions
 ): Promise<void> {
   const resp = await fetch(
-    url,
+    withBase(url),
     withCsrf({
       method: "POST",
       headers: {

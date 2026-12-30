@@ -7,6 +7,7 @@ import LoadingIndicator from "../components/LoadingIndicator";
 import LiquidGlass from "../components/LiquidGlass";
 import VideoCard from "../components/VideoCard";
 import { useDownloads } from "../context/DownloadContext";
+import { useBackToClose } from "../hooks/useBackToClose";
 import { useToast } from "../context/ToastContext";
 import {
   useHistoryWatches,
@@ -167,6 +168,7 @@ export default function History() {
     setSelecting(false);
     setSelected(new Set());
   };
+  useBackToClose(selecting, stopSelecting);
 
   const setUse = (keys: string[], use: boolean) => {
     taste.mutate(

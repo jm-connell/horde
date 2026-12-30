@@ -1,9 +1,10 @@
+import { withBase } from "../basePath";
 import type { Playlist, Video } from "../types";
 import { youtubeThumbnailUrl } from "../utils";
 
 /** HLS master playlist of a followed channel's live stream (by YouTube video id). */
 export function liveMasterUrl(videoId: string): string {
-  return `/api/live/${videoId}/master.m3u8`;
+  return withBase(`/api/live/${videoId}/master.m3u8`);
 }
 
 /**
@@ -18,12 +19,12 @@ export function liveVariantsUrl(masterUrl: string): string | null {
 }
 
 export function thumbnailUrl(video: Video): string | null {
-  return video.has_thumbnail ? `/api/thumbnails/${video.id}` : null;
+  return video.has_thumbnail ? withBase(`/api/thumbnails/${video.id}`) : null;
 }
 
 /** ~320px JPEG for download-list tiles; falls back to full size if missing. */
 export function listThumbnailUrl(videoId: number): string {
-  return `/api/thumbnails/${videoId}?size=sm`;
+  return withBase(`/api/thumbnails/${videoId}?size=sm`);
 }
 
 export function playlistCoverUrl(playlist: Playlist): string | null {
@@ -34,7 +35,7 @@ export function playlistCoverUrl(playlist: Playlist): string | null {
       : null;
   }
   if (playlist.has_custom_cover) {
-    return `/api/playlists/${playlist.id}/thumbnail?v=c`;
+    return withBase(`/api/playlists/${playlist.id}/thumbnail?v=c`);
   }
   if (playlist.thumbnail_video_id) {
     return listThumbnailUrl(playlist.thumbnail_video_id);
@@ -44,15 +45,15 @@ export function playlistCoverUrl(playlist: Playlist): string | null {
 
 /** A profile picture; the version in the URL changes on every upload. */
 export function avatarUrl(userId: number, version: number): string {
-  return `/api/auth/avatar/${userId}?v=${version}`;
+  return withBase(`/api/auth/avatar/${userId}?v=${version}`);
 }
 
 export function spritesMetaUrl(id: number): string {
-  return `/api/videos/${id}/sprites/meta`;
+  return withBase(`/api/videos/${id}/sprites/meta`);
 }
 
 export function spritesImageUrl(id: number): string {
-  return `/api/videos/${id}/sprites`;
+  return withBase(`/api/videos/${id}/sprites`);
 }
 
 /**
@@ -69,7 +70,12 @@ export function withMediaToken(url: string, token: string): string {
 }
 
 export function absoluteUrl(path: string): string {
-  return new URL(path, window.location.origin).href;
+  return new URL(withBase(path), window.location.origin).href;
+}
+
+/** Whether a host name means the computer itself, which no other device can open. */
+export function isLoopbackHost(hostname: string): boolean {
+  return /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/i.test(hostname);
 }
 
 export type Rendition = "original" | "compat";
@@ -78,34 +84,44 @@ export function streamUrl(
   id: number,
   rendition: Rendition = "original"
 ): string {
-  return rendition === "compat"
-    ? `/api/videos/${id}/stream?rendition=compat`
-    : `/api/videos/${id}/stream`;
+  return withBase(
+    rendition === "compat"
+      ? `/api/videos/${id}/stream?rendition=compat`
+      : `/api/videos/${id}/stream`
+  );
 }
 
 export function previewStreamUrl(url: string): string {
-  return `/api/preview/stream?url=${encodeURIComponent(url)}`;
+  return withBase(`/api/preview/stream?url=${encodeURIComponent(url)}`);
 }
 
 export function previewManifestUrl(url: string): string {
-  return `/api/preview/manifest?url=${encodeURIComponent(url)}`;
+  return withBase(`/api/preview/manifest?url=${encodeURIComponent(url)}`);
 }
 
 export function previewSubtitleUrl(url: string, lang: string): string {
-  return `/api/preview/subtitles?url=${encodeURIComponent(url)}&lang=${encodeURIComponent(lang)}`;
+  return withBase(
+    `/api/preview/subtitles?url=${encodeURIComponent(url)}&lang=${encodeURIComponent(lang)}`
+  );
 }
 
 export function downloadFileUrl(id: number): string {
-  return `/api/videos/${id}/file`;
+  return withBase(`/api/videos/${id}/file`);
 }
 
 export function deviceDownloadFileUrl(jobId: number): string {
-  return `/api/downloads/${jobId}/file`;
+  return withBase(`/api/downloads/${jobId}/file`);
+}
+
+export function deviceSubtitleUrl(jobId: number, lang: string): string {
+  return withBase(
+    `/api/downloads/${jobId}/subtitles/${encodeURIComponent(lang)}`
+  );
 }
 
 export function triggerBrowserDownload(url: string): void {
   const a = document.createElement("a");
-  a.href = url;
+  a.href = withBase(url);
   a.download = "";
   document.body.appendChild(a);
   a.click();
@@ -113,5 +129,5 @@ export function triggerBrowserDownload(url: string): void {
 }
 
 export function subtitleUrl(id: number, lang: string): string {
-  return `/api/videos/${id}/subtitles/${encodeURIComponent(lang)}`;
+  return withBase(`/api/videos/${id}/subtitles/${encodeURIComponent(lang)}`);
 }

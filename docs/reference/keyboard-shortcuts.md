@@ -9,8 +9,8 @@ Player shortcuts are handled globally while the full player is active. They mirr
 | ++slash++ | Focus the search bar (any page) |
 | ++space++ or ++k++ | Play / pause |
 | ++c++ | Cycle captions / subtitle track |
-| ++t++ | Toggle theater mode |
-| ++f++ | Toggle windowed fullscreen (in-page) |
+| ++t++ | Toggle theater mode; not in a [small window](../guides/player.md#layout-modes), where the player has the full width already |
+| ++f++ | Toggle windowed fullscreen (in-page); not on a phone |
 | ++escape++ | Exit windowed mode (when currently windowed) |
 | ++arrow-right++ | Seek forward 5 seconds |
 | ++arrow-left++ | Seek backward 5 seconds |
@@ -24,14 +24,18 @@ Player shortcuts are handled globally while the full player is active. They mirr
     These shortcuts are **disabled while the mini player is active** so typing and browsing are not hijacked. Expand back to the Watch page (or docked player) for hotkeys. See [Player architecture](../design/player-architecture.md).
 
 !!! note "Form fields"
-    Shortcuts are ignored when focus is in an `INPUT`, `TEXTAREA`, `SELECT` or any `contenteditable` element so you can type titles, notes, and search queries normally. They are also ignored when ++ctrl++, ++alt++ or ++cmd++ is held, and ++space++ / the arrow keys are left to a focused button, menu item or slider.
+    Shortcuts are ignored when focus is in an `INPUT`, `TEXTAREA`, `SELECT` or any `contenteditable` element so you can type titles, notes, and search queries normally. They are also ignored when ++ctrl++, ++alt++ or ++cmd++ is held, and ++space++ is left to a focused button or menu item, the arrow keys to a focused slider or menu. A volume set with the mouse gives the arrow keys back to the player.
 
 !!! tip "Turn single-character hotkeys off"
     **Settings → Playback → Hotkeys → Single-character hotkeys** disables the letter, punctuation and ++space++ shortcuts (WCAG 2.1.4), for example when speech-input software types into the page. Arrow keys and ++escape++ keep working. The choice is stored with the other playback preferences.
 
+## Past the menu
+
+The first ++tab++ on a page shows **Skip to content**; ++enter++ on it moves the focus past the menu, and on Home past the channel list too.
+
 ## Menus and dialogs
 
-Menus (video actions, stream quality, download quality, bulk playlist picker) open with ++enter++ or ++space++ on their button. ++arrow-down++ / ++arrow-up++, ++home++ and ++end++ move between items, ++escape++ closes the menu and returns focus to its button, and ++tab++ closes it. Dialogs keep ++tab++ inside them, close on ++escape++ and give focus back to where you were.
+Menus (video actions, stream quality, download quality, bulk playlist picker) open with ++enter++ or ++space++ on their button. ++arrow-down++ / ++arrow-up++, ++home++ and ++end++ move between items, ++escape++ closes the menu and returns focus to its button, and ++tab++ closes it. The player's speed menu starts on the speed in use; the arrow keys go from preset to preset and ++tab++ reaches the slider under them. Dialogs keep ++tab++ inside them, close on ++escape++ and give focus back to where you were.
 
 ## Tips
 

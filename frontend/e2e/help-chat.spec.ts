@@ -307,6 +307,33 @@ test("a setting link opens its tab and rings it, and Apply changes it", async ({
   await expect(panel).toBeVisible();
 });
 
+test("Ask turns reading captions off, and the Ask settings on again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/settings?tab=library&find=ask-channels");
+  const section = page.locator('[data-setting="ask-channels"]');
+  await expect(section.getByRole("listitem").first()).toBeVisible();
+  // On, it is not something the settings mention.
+  const off = section.getByText("Reading captions is off");
+  await expect(off).toHaveCount(0);
+
+  await stubAnswer(page, "I can stop that: [[set:ask-read-captions=false]]");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const panel = await ask(page, "stop fetching captions from YouTube");
+  await panel.getByRole("button", { name: "Apply" }).click();
+  await expect(panel.getByRole("status")).toContainText(
+    "Read captions in the background is now"
+  );
+
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toHaveCount(0);
+  await page.goto("/settings?tab=library&find=ask-channels");
+  await expect(off).toBeVisible();
+  await section.getByRole("button", { name: "Turn on" }).click();
+  await expect(off).toHaveCount(0);
+});
+
 test("an unknown ?find= searches Settings for the words", async ({ page }) => {
   await page.goto("/settings?tab=playback&find=sponsor");
   await expect(
@@ -364,7 +391,7 @@ test("Use my data is a setting, not a switch in the chat", async ({ page }) => {
   // The e2e server's AI is not on the local network: local-only sends nothing.
   await choices.getByRole("button", { name: "AI on my network only" }).click();
   await expect(
-    page.getByText("nothing is sent until you choose")
+    page.getByText("not on your network: nothing is sent")
   ).toBeVisible();
   await choices
     .getByRole("button", { name: "Any AI, including cloud" })
@@ -590,15 +617,13 @@ test("watching with the chat docked shows the player as theater", async ({
   await videoCard(page, "Aurora Drift").first().click();
   await expect(page).toHaveURL(/\/watch\//);
   const theater = page.getByRole("button", { name: "Theater", exact: true });
-  // `hover:text-accent` is on every button; the active one has it bare.
-  const active = /(^|\s)text-accent(\s|$)/;
   const reveal = async () => {
     const box = (await page.locator("video").first().boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2);
   };
   await reveal();
-  await expect(theater).not.toHaveClass(active);
+  await expect(theater).toHaveAttribute("aria-pressed", "false");
 
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const panel = page.locator('[data-horde="help-chat"]');
@@ -606,7 +631,7 @@ test("watching with the chat docked shows the player as theater", async ({
     .getByRole("button", { name: "Dock the chat at the side" })
     .click();
   await reveal();
-  await expect(theater).toHaveClass(active);
+  await expect(theater).toHaveAttribute("aria-pressed", "true");
   // Full bleed stops at the chat, so the player's own controls stay clickable.
   await expect
     .poll(async () => {
@@ -619,19 +644,19 @@ test("watching with the chat docked shows the player as theater", async ({
   // Floating it again brings back the saved standard layout.
   await panel.getByRole("button", { name: "Float the chat" }).click();
   await reveal();
-  await expect(theater).not.toHaveClass(active);
+  await expect(theater).toHaveAttribute("aria-pressed", "false");
 
   // Docked again, leaving theater from the player floats the chat.
   await panel
     .getByRole("button", { name: "Dock the chat at the side" })
     .click();
   await reveal();
-  await expect(theater).toHaveClass(active);
+  await expect(theater).toHaveAttribute("aria-pressed", "true");
   await reveal();
   await theater.click();
   await expect(panel).not.toHaveAttribute("data-docked", "true");
   await reveal();
-  await expect(theater).not.toHaveClass(active);
+  await expect(theater).toHaveAttribute("aria-pressed", "false");
 });
 
 /** The Ask reply the page is reading, fed one event at a time by the test. */

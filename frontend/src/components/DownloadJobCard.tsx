@@ -16,7 +16,7 @@ import {
   triggerBrowserDownload,
 } from "../api";
 import { offlineManager } from "../offline/manager";
-import { useOfflineItem } from "../offline/hooks";
+import { useAskedHere, useOfflineItem } from "../offline/hooks";
 import { useDownloads, jobStatus } from "../context/DownloadContext";
 import { useToast } from "../context/ToastContext";
 import {
@@ -51,9 +51,11 @@ import {
   canEditDownloadJobNotes,
   canManageCompletedLibraryVideo,
   canRedownloadRemovedJob,
+  deviceJobLabel,
   heldReasonFor,
   isLibraryVideoGone,
   showsWorkingSheen,
+  untitledDownloadName,
 } from "./downloadJobCardState";
 
 import { getItem, setItem } from "../storage";
@@ -61,6 +63,7 @@ import DownloadBar from "./DownloadBar";
 import { ArrowIcon, CheckIcon, CloseIcon, ToTopIcon } from "./icons";
 import RollingNumber from "./RollingNumber";
 import { percentText } from "./rollingNumber";
+import { withBase } from "../basePath";
 interface Props {
   job: DownloadJob;
   live?: ProgressEvent;
@@ -90,7 +93,7 @@ function DownloadJobCard({
   active = false,
   canGoNext = false,
 }: Props) {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const {
     updateJobOverrides,
     retryJob,
@@ -127,6 +130,7 @@ function DownloadJobCard({
   const completed = status === "completed";
   const failed = status === "error";
   const cancelled = status === "cancelled";
+  const ended = completed || failed || cancelled;
   const canChangeQuality = canChangeJobQuality(
     status,
     failed,
@@ -138,6 +142,12 @@ function DownloadJobCard({
   const { item: offlineItem, progress: offlineProgress } = useOfflineItem(
     isDeviceJob ? -job.id : null
   );
+  const askedHere = useAskedHere(job.id, user?.id);
+  const deviceLabel = deviceJobLabel({
+    here: offlineItem !== undefined || askedHere,
+    mine: job.mine,
+    requestedBy: job.requested_by,
+  });
   const videoGone = isLibraryVideoGone(
     isDeviceJob,
     job.video_missing,
@@ -338,7 +348,7 @@ function DownloadJobCard({
   };
 
   const onDismiss = async () => {
-    if (completed || failed || cancelled) {
+    if (ended) {
       if (skipDismissConfirm()) {
         await dismissJob(job.id);
         return;
@@ -449,7 +459,7 @@ function DownloadJobCard({
   const thumbFallbacks = [
     completed && videoId ? listThumbnailUrl(videoId) : null,
     remoteList,
-    completed && videoId ? `/api/thumbnails/${videoId}` : null,
+    completed && videoId ? withBase(`/api/thumbnails/${videoId}`) : null,
     job.thumbnail_url,
   ].filter((u, i, arr): u is string => !!u && arr.indexOf(u) === i);
   const thumbSrc = thumbFallbacks[0] ?? null;
@@ -542,9 +552,13 @@ function DownloadJobCard({
                   // Pointer shortcut; keyboard users use the "Edit title" button.
                   role="presentation"
                   onClick={startTitleEdit}
-                  title={title || undefined}
+                  title={title || job.url || undefined}
                 >
-                  {title || "Working…"}
+                  {title ||
+                    untitledDownloadName(
+                      completed || failed || cancelled,
+                      job.url
+                    )}
                 </span>
                 {canEditTitle && (
                   <button
@@ -587,8 +601,11 @@ function DownloadJobCard({
               </span>
             )}
             {isDeviceJob && (
-              <span className="shrink-0 rounded-sm bg-accent/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent">
-                To this device
+              <span
+                className="max-w-36 shrink-0 truncate rounded-sm bg-accent/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent"
+                title={deviceLabel}
+              >
+                {deviceLabel}
               </span>
             )}
           </span>
@@ -598,29 +615,28 @@ function DownloadJobCard({
                 {statusLabel}
               </span>
             )}
-            <button
-              type="button"
-              onClick={onDismiss}
-              className={
-                completed || failed || cancelled
-                  ? "flex h-7 w-7 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-400 hover:bg-ink-700 hover:text-gray-200"
-                  : "flex h-7 w-7 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-300 hover:border-danger/60 hover:bg-danger/10 hover:text-danger"
-              }
-              title={
-                completed || failed || cancelled
-                  ? completed
-                    ? "Remove from list (video stays in library)"
-                    : "Remove from list"
-                  : "Cancel download"
-              }
-              aria-label={
-                completed || failed || cancelled
-                  ? "Remove from list"
-                  : "Cancel download"
-              }
-            >
-              <CloseIcon />
-            </button>
+            {/* Finished, it goes off everybody's list: not somebody else's. */}
+            {(!ended || job.may_remove !== false) && (
+              <button
+                type="button"
+                onClick={onDismiss}
+                className={
+                  ended
+                    ? "flex h-7 w-7 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-400 hover:bg-ink-700 hover:text-gray-200"
+                    : "flex h-7 w-7 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-300 hover:border-danger/60 hover:bg-danger/10 hover:text-danger"
+                }
+                title={
+                  ended
+                    ? completed
+                      ? "Remove from list (video stays in library)"
+                      : "Remove from list"
+                    : "Cancel download"
+                }
+                aria-label={ended ? "Remove from list" : "Cancel download"}
+              >
+                <CloseIcon />
+              </button>
+            )}
           </div>
         </div>
 
@@ -938,6 +954,7 @@ function DownloadJobCard({
           title="Cancel this download?"
           body="The download will stop. You can retry it later from this page."
           confirmLabel="Cancel download"
+          cancelLabel="Keep downloading"
           danger
           onCancel={() => setCancelConfirm(false)}
           onConfirm={() => void confirmCancel()}

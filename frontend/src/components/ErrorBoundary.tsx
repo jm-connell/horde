@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { getItem, setItem } from "../storage";
 import { button } from "./buttons";
+import { withBase } from "../basePath";
 
 interface Props {
   children: ReactNode;
@@ -99,7 +100,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             </button>
             {/* A real navigation so the app restarts from a clean state. */}
             <a
-              href="/"
+              href={withBase("/")}
               className="rounded-lg bg-ink-700 px-4 py-2 text-sm font-medium text-gray-200 hover:bg-ink-600"
             >
               Go home

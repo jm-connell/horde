@@ -642,7 +642,7 @@ class User(SQLModel, table=True):
     # member may watch, ``[{"url": ..., "name": ...}]``. NULL: no restriction.
     # Meaningful for members only; an administrator is never restricted.
     allowed_channels: str | None = None
-    # Two-step sign-in (services/auth/two_factor.py). ``totp_secret`` is the base32
+    # Two-factor authentication (services/auth/two_factor.py). ``totp_secret`` is the base32
     # secret, stored as is like the other keys in DATA_DIR; with ``totp_enabled_at``
     # still empty it is an enrollment waiting for its first code and is not used to
     # sign in. ``totp_last_step`` is the newest 30 second step accepted (no replays).

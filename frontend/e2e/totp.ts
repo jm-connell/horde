@@ -19,7 +19,7 @@ function base32Decode(text: string): Buffer {
 
 /**
  * The 6-digit code an authenticator app shows for `secret` (RFC 6238, SHA-1,
- * 30 s). `stepsAhead` moves to a later step: the step used to turn two-step
+ * 30 s). `stepsAhead` moves to a later step: the step used to turn two-factor authentication
  * sign-in on is spent, so the next sign-in needs the following one (the server
  * accepts one step ahead).
  */

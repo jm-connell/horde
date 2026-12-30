@@ -10,7 +10,7 @@ import { DIALOG_BACKDROP_ENTER, DIALOG_PANEL_ENTER } from "../dialogMotion";
 /**
  * "Confirm your password": the step-up before a sensitive administrator action
  * (a new account, another account's password, ...). Asks for a code as well
- * when the account signs in with two-step sign-in.
+ * when the account signs in with two-factor authentication.
  */
 export default function ReauthDialog({
   needsCode,
@@ -34,7 +34,8 @@ export default function ReauthDialog({
 
   useFocusTrap(panelRef, {
     onEscape: () => {
-      if (!busyRef.current) onDoneRef.current(false);
+      if (busyRef.current) return false;
+      onDoneRef.current(false);
     },
   });
 

@@ -1,5 +1,6 @@
 import type { SystemStats } from "../../types";
 import { formatSize } from "../../utils";
+import { withBase } from "../../basePath";
 
 export default function SystemStatsSnippet({
   stats,
@@ -94,7 +95,7 @@ export default function SystemStatsSnippet({
       <>
         <span className="block text-gray-400">None detected</span>
         <a
-          href="/wiki/ops/environment/#gpu"
+          href={withBase("/wiki/ops/environment/#gpu")}
           className="mt-1 block text-xs text-accent underline underline-offset-2"
         >
           Why?

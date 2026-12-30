@@ -6,12 +6,14 @@ import type {
   TakeoutImportResult,
 } from "../types";
 import {
+  apiErrorFromXhr,
   CSRF_HEADER,
   jsonInit,
   type Page,
   type ReadOptions,
   request,
 } from "./client";
+import { withBase } from "../basePath";
 
 export const takeoutApi = {
   /** The signed-in account's imported YouTube watch history, summed up. */
@@ -34,7 +36,7 @@ export const takeoutApi = {
   ): Promise<TakeoutImportResult> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/takeout/import");
+      xhr.open("POST", withBase("/api/takeout/import"));
       xhr.setRequestHeader(CSRF_HEADER, "1");
       xhr.responseType = "json";
       xhr.upload.onprogress = (e) => {
@@ -46,13 +48,7 @@ export const takeoutApi = {
           resolve(xhr.response as TakeoutImportResult);
           return;
         }
-        let detail = xhr.statusText || "Import failed";
-        const body: unknown = xhr.response;
-        if (body && typeof body === "object" && "detail" in body) {
-          const d = (body as { detail: unknown }).detail;
-          detail = typeof d === "string" ? d : detail;
-        }
-        reject(new Error(detail));
+        void apiErrorFromXhr(xhr).then(reject);
       };
       xhr.onerror = () => reject(new Error("Network error during upload"));
       xhr.onabort = () => reject(new Error("Upload aborted"));

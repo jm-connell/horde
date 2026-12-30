@@ -32,6 +32,7 @@ to Horde has their own position in the same video.
 | **Near end** | At **≥ 90%** of duration, progress is **cleared** (treated as finished; next open starts from the beginning) |
 | **Resume** | Reopening `/watch/:id` seeks to the saved position when it is meaningful, as saved by any of your devices (no reload needed) |
 | **Coming back to a paused tab** | If you moved on in the same video on another device meanwhile, the paused player jumps to that position when the tab or window comes back to the front. It does not start playing, and a playing video is never moved |
+| **A page left paused** | Pressing play on it after you moved on in the same video on another device goes to that newer position first, so the old one is not saved over it |
 | **Mini-player** | Expanding the mini-player (or opening the video it is playing) carries on from the playhead, unless another device of yours has saved a newer position since |
 
 Continue watching on the [Library](library.md) and [History](history.md) pages uses the same progress fields.
@@ -90,13 +91,15 @@ Which videos are on the topic is told by AI embeddings. A description is often m
 If **Autoplay related** is on and the play queue is empty when a video ends, Horde shows an up-next overlay with an **8-second countdown**, then starts the suggested related video.
 
 - Cancel or play immediately from the overlay controls
-- Turning autoplay off mid-countdown cancels the overlay
+- **Cancel**, **Escape**, playing the video again or turning autoplay off cancels the overlay
+- In the mini player there is no countdown: beside another page only the queue goes on
+- Nothing starts by itself, the queue included, while you edit the details or a note, or pick a clip
 - Items already in the [player queue](player.md) advance immediately without the related countdown
 
 
 ## Autoplay the next part
 
-With **Autoplay related** on (Settings → Playback or the player controls, on by default), a video that ends with an empty queue first looks for the channel's **next part** of the series. If there is one, the up-next countdown plays it, downloaded or not ("Next part · not downloaded" on the card); otherwise a library video falls back to a related video as above, and a stream preview stops.
+With **Autoplay related** on (Settings → Playback or the player controls, on by default), a video that ends with an empty queue first looks for the channel's **next part** of the series. If there is one, the up-next countdown plays it, downloaded or not; otherwise a library video falls back to a related video as above, and a stream preview stops.
 
 "Next part" is strict, because a wrong guess plays something unrelated. Shorts, live streams and premieres are skipped. Among the channel's next 50 uploads, the first whose title is the next numbered part wins, even past unrelated uploads in between: either the same title with a number one higher ("Day 12" → "Day 13", "Part 3" → "Part 4"), or the same series name of 2+ words or 5+ letters right before a number one higher, whatever the episode is called ("I Created A City Full Of Intersections | Cities: Skylines #2" → "The Biggest Roundabout of All Time | Cities Skylines #3"). Failing that, the very next upload still counts when it shares the same series tag set off by `|`, `:`, `-` or brackets ("GTA RP | …"). A tag that names the channel, or one the channel puts on more than 40% of its recent uploads (a format such as "| xQc Reacts"), does not count. The uploads are read from the channel's video list when it has been listed, otherwise (library videos only) from its downloaded videos in publish order. A stream preview needs its channel's video list. The API is `GET /api/videos/{id}/next-part`, and `GET /api/preview/next-part?url=…` for a stream.
 ## Title / description drift
@@ -111,9 +114,11 @@ Replacing the file with [another quality](downloads.md#change-resolution-library
 
 ## Buttons under the video { #watch-overflow-menu }
 
-A streamed video and a library video have the same buttons: back, **+ Playlist**, [**Download**](downloads.md#watch-page) and **•••**. On a computer they share the row under the title with the channel and date; on a phone they are above **More like this**.
+A streamed video and a library video have the same buttons: back, **+ Playlist**, [**Download**](downloads.md#watch-page) and **•••**. The arrow goes back to the page you opened the video from, at the place you left it; a video opened by its address (a link, a new tab) leads to the library, or to its channel for a stream opened from a channel page. They are under the title: in the row of the channel and date where there is room, else in a row below it. On a phone all of them are in the **•••** menu at the end of that row. The play queue (**Up next**) is beside the description and comments, or above them on a phone or in a narrow window.
 
-On library videos, **•••** includes edit, notes, **Save a clip…** (YouTube videos; see [Clips](#clips-of-a-stream)), normalize volume, **Save as a video file**, open source (labeled **Open on YouTube** / site when known), and delete. On streamed videos it has **Add to queue**, **Copy link**, **Open on YouTube** and, for a live or past stream, **Save a clip…**.
+On library videos, **•••** includes edit, notes, **Save a clip…** (YouTube videos; see [Clips](#clips-of-a-stream)), normalize volume, **Save as a video file**, **Copy link**, open source (labeled **Open on YouTube** / site when known), and delete. Back closes the form for details and notes, and asks first when you changed something in it. On streamed videos it has **Add to queue**, **Copy link**, **Copy YouTube link**, **Open on YouTube** and, for a live or past stream, **Save a clip…**.
+
+**Copy link** copies the address of the video in your Horde, for somebody who has an account on it: they sign in and land on that video. Over plain HTTP, where a browser has no clipboard, it shows the address to copy by hand.
 
 ## Stream → library handoff
 
@@ -121,9 +126,9 @@ While watching a **stream preview** (`/watch?url=…`), you can start a download
 
 ## Clips of a stream
 
-On a **live** or **past** YouTube stream, and on a **downloaded** video that came from YouTube, the **•••** button has **Save a clip…**. For a downloaded video the clip is still fetched from YouTube, at the same times as your copy (a copy that is not the whole video, such as one recorded part-way into a live stream, may not line up). The page scrolls back up to the video and the clip picker opens right under it, so you keep watching while you choose. Pick the start and end (**Use current time** takes the player's position; on a past stream you can also type `h:mm:ss`), then **Save clip**. While the picker is open the chosen start and end are marked on the seek bar (amber handles and the span between them); playback is not moved there. Drag a handle to move that end, and the time in the picker follows; a focused handle also moves with the arrow keys (1 s, or 10 s with Shift). It needs the *download* permission.
+On a **live** or **past** YouTube stream, and on a **downloaded** video that came from YouTube, the **•••** button has **Save a clip…**. For a downloaded video the clip is still fetched from YouTube, at the same times as your copy (a copy that is not the whole video, such as one recorded part-way into a live stream, may not line up). The clip picker opens right under the video and the page scrolls to show all of it, with as much of the video as fits, so you keep watching while you choose. Pick the start and end (**Use current time** takes the player's position; on a past stream you can also type `h:mm:ss`), then **Save clip**. While the picker is open the chosen start and end are marked on the seek bar (amber handles and the span between them); playback is not moved there. Drag a handle to move that end, and the time in the picker follows; a focused handle also moves with the arrow keys (1 s, or 10 s with Shift). It needs the *download* permission.
 
-The clip is downloaded on its own and saved to your library as a **separate video**, titled like *Stream title (clip 1:02:03–1:05:00)*, with a line at the top of its description saying what it was cut from. It is not treated as a copy of the full stream: you can save several clips of one stream, and still download the whole stream as well. A clip has no source link, so it has no subtitles, SponsorBlock segments or other qualities to replace it with.
+The clip is downloaded on its own and saved to your library as a **separate video**, titled like *Stream title (clip 1:02:03–1:05:00)*, with a line at the top of its description saying what it was cut from. When the part spans more than one chapter of the video, the clip has those chapters at its own times. It is not treated as a copy of the full stream: you can save several clips of one stream, and still download the whole stream as well. A clip has no source link, so it has no subtitles, SponsorBlock segments or other qualities to replace it with.
 
 - **Past streams** are cut by yt-dlp on the nearest keyframes, so a clip can start or end a second or two away from the times you picked.
 - **Live streams** are cut from the broadcast's own segments while it is still live. You can clip as far back as the player lets you scrub (the DVR window); the positions are matched to the broadcast's timeline from the player's distance behind live, so they can be off by a few seconds. Play the stream before saving a clip of it. If the stream ends before the clip runs, it is cut from the finished video instead; while YouTube is still processing the recording the clip fails with a message, and **Retry** on the Download page tries again later.

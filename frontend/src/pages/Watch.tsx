@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   Link,
@@ -6,6 +13,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
+import BackLink from "../components/BackLink";
 import LoadingIndicator from "../components/LoadingIndicator";
 import {
   usePlaybackActions,
@@ -50,6 +58,7 @@ import { useStreamStarted } from "./watch/useStreamStarted";
 import { useWatchActions } from "./watch/useWatchActions";
 import { useWatchAi } from "./watch/useWatchAi";
 import { useWatchVideo } from "./watch/useWatchVideo";
+import { button } from "../components/buttons";
 import { ArrowIcon } from "../components/icons";
 
 /**
@@ -85,16 +94,17 @@ export default function Watch() {
   const startParam = parseStartParam(searchParams.get("t"));
   const [settings, updateSettings] = useSettings();
   const isMobile = useIsMobile();
-  const { mode, queue } = usePlaybackSession();
+  const { mode, queue, fileMissingId } = usePlaybackSession();
 
   const libraryValid = Number.isFinite(libraryId) && libraryId !== 0;
-  const { source, setSource, loading, error, setVideo } = useWatchVideo({
-    libraryId,
-    libraryValid,
-    streamUrlParam,
-    channelParam,
-    startParam,
-  });
+  const { source, setSource, loading, error, offline, retry, setVideo } =
+    useWatchVideo({
+      libraryId,
+      libraryValid,
+      streamUrlParam,
+      channelParam,
+      startParam,
+    });
   // What a stream does not need to start waits until it has (see the hook).
   const streamStarted = useStreamStarted(source);
   const streamDownload = useStreamDownload({
@@ -105,7 +115,17 @@ export default function Watch() {
     channelParam,
     streamStarted,
   });
-  const video = source?.kind === "library" ? source.video : null;
+  const loaded = source?.kind === "library" ? source.video : null;
+  // Its file turned out to be gone as it was to play: from here on the page
+  // treats it like one restored without its file.
+  const fileMissing = loaded != null && loaded.id === fileMissingId;
+  const video = useMemo(
+    () =>
+      loaded && fileMissing
+        ? { ...loaded, status: "missing" as const }
+        : loaded,
+    [loaded, fileMissing]
+  );
   const actions = useWatchActions({ video, setSource });
   // The chat answers questions about this video from its channel (Ask).
   const location = useLocation();
@@ -118,7 +138,7 @@ export default function Watch() {
       streamMeta?.id ||
       null
   );
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   // Live and past broadcasts can be clipped, and downloaded YouTube videos
   // (the clip comes from YouTube; the library file shares its timeline).
   const clip = !can("download")
@@ -138,18 +158,12 @@ export default function Watch() {
         : null;
   // The stream the clip picker is open for (closed on another stream).
   const [clipOpenFor, setClipOpenFor] = useState<string | null>(null);
+  const [clipAsked, setClipAsked] = useState(0);
   const clipOpen = clip != null && clipOpenFor === clip.url;
   const openClip = clip
     ? () => {
         setClipOpenFor(clip.url);
-        // Back up to the video: the clip is picked while watching it.
-        window.scrollTo({
-          top: 0,
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-            .matches
-            ? "auto"
-            : "smooth",
-        });
+        setClipAsked((n) => n + 1);
       }
     : undefined;
   const ai = useWatchAi(source, setVideo);
@@ -171,7 +185,8 @@ export default function Watch() {
   const { getCurrentPosition, getStreamPosition, getStreamBehindLive } =
     usePlaybackActions();
   const { playerAside } = usePlaybackLayout();
-  const chatFor = source ? chatTarget(source) : null;
+  // Parental controls hide it like the comments: no chat, and no button for one.
+  const chatFor = source && !user?.hide_comments ? chatTarget(source) : null;
   // Read on while the panel closes, so it leaves with its messages.
   const chatKept = useHeldOn(settings.showChatReplay);
   const chatId = chatKept && chatFor ? chatFor.youtubeId : null;
@@ -282,9 +297,11 @@ export default function Watch() {
 
   // Registered here, above the early returns: the loading and error views must
   // not unregister the dock, or the player would jump to the mini player.
+  // A layout effect: the player moves in and out with the page itself, not a
+  // moment later (see where PlaybackContext moves it).
   const { registerDock, setAsideOpener } = usePlaybackActions();
   const dockRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!source) return;
     registerDock(dockRef.current);
     return () => registerDock(null);
@@ -328,23 +345,40 @@ export default function Watch() {
     return (
       <div className="mx-auto max-w-lg space-y-4 py-16 text-center">
         <p className="text-gray-300">{error || "Video unavailable"}</p>
-        <Link
-          to={backHref}
-          className="inline-flex items-center gap-1 text-sm text-accent hover:underline"
-        >
-          <ArrowIcon />
-          Back
-        </Link>
+        {retry && (
+          <button type="button" onClick={retry} className={button("primary")}>
+            Retry
+          </button>
+        )}
+        {offline && (
+          <Link to="/offline" className={`${button("primary")} inline-block`}>
+            Offline videos
+          </Link>
+        )}
+        <div>
+          <BackLink
+            to={backHref}
+            label="Back"
+            className="inline-flex items-center gap-1 text-sm text-accent hover:underline"
+          >
+            <ArrowIcon />
+            Back
+          </BackLink>
+        </div>
       </div>
     );
   }
 
   const isWide = !isMobile && mode === "theater";
-  const showRelatedRight =
+  // Normal view on a wide window: "More like this" has its column beside the
+  // player from the start, before it is known what goes in it and also when
+  // nothing does, so the player never changes size under the viewer. (A video
+  // saved only to this device, a negative id, never has any.)
+  const relatedRight =
     !isMobile &&
-    mode === "standard" &&
+    chatLayout.wide &&
     settings.showRelatedVideos &&
-    relatedItems.length > 0;
+    !(video && video.id < 0);
   const queueVisible = queue.length > 0;
   // Theater: "More like this" beside the comments, under the chapters, then
   // across the width (the queue, when there is one, has that column).
@@ -364,7 +398,7 @@ export default function Watch() {
     source.kind === "library" ? (
       <LibraryButtons
         key={source.video.id}
-        video={source.video}
+        video={video ?? source.video}
         actions={actions}
         onVideoUpdated={setVideo}
         onSaveClip={openClip}
@@ -385,7 +419,7 @@ export default function Watch() {
   // the page apart until the chat had folded, then snap shut.)
   const leavesHere = (place: "sidebar" | "inline") =>
     pageChatLeaving === place &&
-    (place === "inline" || showRelatedRight || chatPlace === "sidebar");
+    (place === "inline" || relatedRight || chatPlace === "sidebar");
   const pageChat = (place: "sidebar" | "inline") =>
     chatReady && (pageChatAt === place || leavesHere(place)) ? (
       <ChatReplayPanel
@@ -418,7 +452,7 @@ export default function Watch() {
       </>
     ) : null;
   const chatInSidebar = sidebarChat != null;
-  const sidebarShown = showRelatedRight || chatInSidebar;
+  const sidebarShown = relatedRight || chatInSidebar;
   // Theater puts the player full-bleed, so the column only holds the details
   // under it: keep it at a readable width, centred under the video.
   const contentClass = sidebarShown
@@ -444,8 +478,7 @@ export default function Watch() {
           isWide={isWide}
           ambientLight={isWide && settings.ambientLight}
           channelParam={channelParam}
-          // A phone has them under the comments, in reach of a thumb.
-          buttons={isMobile ? undefined : buttons}
+          buttons={buttons}
           onVideoUpdated={setVideo}
           dockRef={dockRef}
           unavailable={
@@ -481,6 +514,7 @@ export default function Watch() {
                 title={clip.title}
                 live={clip.live}
                 library={video != null}
+                asked={clipAsked}
                 onClose={() => setClipOpenFor(null)}
               />
             ) : null
@@ -504,22 +538,17 @@ export default function Watch() {
             chatInline={pageChat("inline") ?? undefined}
             chatToggle={chatPlace === "sidebar" ? null : showChatButton}
             commentsRow={(comments) =>
-              !comments && !relatedBeside && !isMobile ? null : (
+              !comments && !relatedBeside ? null : (
                 <TheaterRelated
                   columns={relatedBeside}
-                  main={
-                    <>
-                      {comments}
-                      {isMobile && <div className="mt-5">{buttons}</div>}
-                    </>
-                  }
+                  main={comments}
                   cards={relatedBeside ? relatedCards(related) : []}
                   footer={relatedBeside && <RelatedMore feed={related} />}
                 />
               )
             }
           />
-          {!showRelatedRight && !relatedBeside && relatedItems.length > 0 && (
+          {!relatedRight && !relatedBeside && relatedItems.length > 0 && (
             <RelatedGrid feed={related} />
           )}
         </WatchPlayerSection>
@@ -527,7 +556,7 @@ export default function Watch() {
         {sidebarShown && (
           <WatchSidebar
             chat={sidebarChat ?? undefined}
-            items={showRelatedRight ? relatedItems : []}
+            related={relatedRight ? relatedItems : null}
             feed={related}
             hasQueue={queueVisible}
           />

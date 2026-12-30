@@ -25,7 +25,7 @@ export default function NavBarSection() {
     <Section
       anchor="nav-bar"
       title="Top bar"
-      description="On a wider screen, the top bar links to these pages, in this order, on every device you sign in on. Settings always stays. Pages this account cannot use are left out, and Offline shows only when this device has offline downloads. On a phone or a narrow window the ☰ menu still lists every page."
+      description="On wide screens."
       action={
         !isDefault && (
           <button

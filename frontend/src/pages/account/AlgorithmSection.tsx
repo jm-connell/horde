@@ -11,19 +11,16 @@ export default function AlgorithmSection() {
       data-setting="recommended-algorithm"
       className="space-y-3"
     >
-      <div>
-        <h2
-          id="algorithm-heading"
-          className="text-xs font-semibold uppercase tracking-wider text-gray-400"
-        >
-          Recommendation algorithm
-        </h2>
-        <p className="mt-1 text-sm text-muted">
-          How your Recommended feed is picked. Only your feed changes; open
-          Algorithm on the feed to watch it re-rank as you go.
-        </p>
-      </div>
-      <TuningPanel variant="page" />
+      <TuningPanel
+        heading={
+          <h2
+            id="algorithm-heading"
+            className="text-xs font-semibold uppercase tracking-wider text-gray-400"
+          >
+            Recommendation algorithm
+          </h2>
+        }
+      />
     </section>
   );
 }

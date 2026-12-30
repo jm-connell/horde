@@ -22,6 +22,8 @@ interface Options {
   toggleWindowed: () => void;
   /** Escape in fit-window mode: back to the mode before it. */
   exitWindowed: () => void;
+  /** Escape while the next video is about to start: it does not. */
+  cancelUpNext?: () => void;
   cycleCaptions: () => void;
   seekTo: (sec: number) => void;
   /** Start of the chapter after `time`, if there is one. */
@@ -34,7 +36,7 @@ interface Options {
 
 /**
  * Window-level player shortcuts (rebindable, see `hotkeys.ts`), plus Escape to
- * leave fit-window mode.
+ * leave fit-window mode. None of them act while the player is mini.
  * Typing in a field and Ctrl/Cmd/Alt chords are left alone, and buttons and
  * sliders keep the keys they already use.
  */
@@ -50,6 +52,7 @@ export function usePlayerKeyboard({
   toggleTheater,
   toggleWindowed,
   exitWindowed,
+  cancelUpNext,
   cycleCaptions,
   seekTo,
   nextChapterStart,
@@ -58,12 +61,18 @@ export function usePlayerKeyboard({
   revealControls,
 }: Options) {
   useEffect(() => {
+    // Beside another page, the keys are that page's: arrows and Space scroll.
+    if (isMini) return;
     const handler = (e: KeyboardEvent) => {
       // Never hijack browser/OS shortcuts or typing.
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isTextEntryTarget(e.target)) return;
+      if (e.key === "Escape" && cancelUpNext) {
+        cancelUpNext();
+        return;
+      }
       if (e.key === "Escape" && mode === "windowed") {
-        if (!isMini) revealControls();
+        revealControls();
         exitWindowed();
         return;
       }
@@ -76,7 +85,7 @@ export function usePlayerKeyboard({
       if (!action || action === "focusSearch") return;
       // A bound key never also does its browser default (Space scrolling).
       e.preventDefault();
-      if (!isMini) revealControls();
+      revealControls();
       const video = videoRef.current;
       switch (action) {
         case "playPause":
@@ -132,6 +141,7 @@ export function usePlayerKeyboard({
     toggleTheater,
     toggleWindowed,
     exitWindowed,
+    cancelUpNext,
     mode,
     stepRate,
     isMini,

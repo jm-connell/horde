@@ -48,8 +48,11 @@ from ..services.live.directory import (
     RATE_LIMIT_BACKOFF_SEC,
     STALE_LIVE_SEC,
     ChannelLiveState,
+    LiveCheck,
+    LiveDirectory,
     also_live,
     check_channel,
+    record_check,
 )
 from ..services.live.page import LiveBroadcast
 from ..services.live.sessions import (
@@ -99,9 +102,18 @@ def live_now(
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
-    """Followed channels that are live right now (from the background checks)."""
+    """Followed channels that are live right now (from the background checks, which
+    run while somebody asks for this)."""
     followed = follows.live_urls(session, user.id)
-    directory = get_ctx(request).live.directory
+    live = get_ctx(request).live
+    live.look(user.id)
+    directory = live.directory
+    checking = (
+        LIVE_POLL_SEC > 0
+        and time.time() >= directory.paused_until
+        and not e2e_mode.enabled()
+        and directory.catching_up(followed, LIVE_POLL_SEC)
+    )
     items: list[LiveChannelRead] = []
     seen: set[str] = set()
     for state in directory.live(followed):
@@ -114,7 +126,22 @@ def live_now(
             continue
         seen.add(item.video_id)
         items.append(item)
-    return LiveListResponse(items=items, enabled=LIVE_POLL_SEC > 0)
+    return LiveListResponse(items=items, enabled=LIVE_POLL_SEC > 0, checking=checking)
+
+
+def _take_in(
+    session: Session,
+    directory: LiveDirectory,
+    channel_url: str,
+    name: str | None,
+    found: LiveCheck,
+) -> None:
+    """Keep what a channel page's check found. For a followed channel it may be the
+    first to see a broadcast somebody wants to be told about."""
+    if channel_url in follows.all_followed_urls(session):
+        record_check(directory, channel_url, name, found)
+    else:
+        directory.record(channel_url, name, found.broadcast, found.last_live_at)
 
 
 def _live_read(state: ChannelLiveState) -> LiveChannelRead | None:
@@ -141,6 +168,7 @@ def _broadcast_read(state: ChannelLiveState, b: LiveBroadcast) -> LiveChannelRea
 async def channel_live(
     request: Request,
     url: str = Query(..., max_length=2048, description="The channel's URL"),
+    session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
     """Whether one channel is live right now, and with which broadcasts (for its
@@ -171,7 +199,7 @@ async def channel_live(
         name = state.channel_name if state else None
         try:
             async with request.app.state.ytdlp_slots.slot():
-                broadcast = await run_in_threadpool(check_channel, channel_url)
+                found = await run_in_threadpool(check_channel, channel_url)
         except UrlFetchError as exc:
             directory.record_failure(channel_url, name)
             if "429" in str(exc):
@@ -190,7 +218,9 @@ async def channel_live(
             directory.record_failure(channel_url, name)
             logger.warning("live check failed for %s", channel_url, exc_info=True)
         else:
-            directory.record(channel_url, name, broadcast)
+            await run_in_threadpool(
+                _take_in, session, directory, channel_url, name, found
+            )
         state = directory.get(channel_url)
     if state is None or time.time() - state.confirmed_at > STALE_LIVE_SEC:
         # Never confirmed, or failed checks kept an old answer too long.
@@ -486,6 +516,7 @@ def live_chat(
     behind_ms: int = Query(0, ge=0, le=86_400_000),
     after: int = Query(0, ge=0),
     ahead_ms: int = Query(0, ge=0, le=60_000),
+    user: AuthUser = Depends(current_user),
 ):
     """A live broadcast's chat at the moment being watched (``behind_ms`` behind
     the player's live edge), after ``after``. ``ahead_ms`` also returns what is
@@ -493,6 +524,9 @@ def live_chat(
     reaches it; ``cutoff_ms`` stays the moment being watched. Read from YouTube
     once per broadcast for every viewer; kept in memory, never saved.
     """
+    if user.hide_comments:
+        # Parental controls: as for a broadcast without a chat.
+        return LiveChatRead(status="none", cutoff_ms=now_ms() - behind_ms)
     session = _live_session(video_id)
     lag = session.edge_lag_sec() if session is not None else None
     # After the broadcast ended the player's live edge stops at its end, so

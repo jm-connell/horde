@@ -25,6 +25,8 @@
   --color-accent-deep: rgb(var(--accent-deep));
   /* Text and icons on an accent fill (primary buttons, pills). */
   --color-on-accent: rgb(var(--on-accent));
+  /* The accent as text on a video, which is dark on a light page too. */
+  --color-video-accent: rgb(var(--video-accent));
 
   /* Status roles: failures and destructive actions, waiting/held/warning
      states, success. Tuned per theme to 4.5:1 as text on every surface,
@@ -80,6 +82,24 @@
   --text-2xl--line-height: calc(2rem * var(--ui-text-scale, 1));
   --text-3xl--line-height: calc(2.25rem * var(--ui-text-scale, 1));
   --text-4xl--line-height: calc(2.5rem * var(--ui-text-scale, 1));
+}
+
+/* Labels smaller than text-xs, and the CSS box, name their size in pixels. That
+   is their size at the default settings: they grow and shrink with the
+   Interface size and Text size settings like the type scale above. */
+@layer utilities {
+  .text-\[9px\] {
+    font-size: calc(0.5625rem * var(--ui-text-scale, 1));
+  }
+  .text-\[10px\] {
+    font-size: calc(0.625rem * var(--ui-text-scale, 1));
+  }
+  .text-\[11px\] {
+    font-size: calc(0.6875rem * var(--ui-text-scale, 1));
+  }
+  .text-\[13px\] {
+    font-size: calc(0.8125rem * var(--ui-text-scale, 1));
+  }
 }
 
 /* Tailwind 3 preflight defaults that Tailwind 4 changed and the UI relies on. */
@@ -241,8 +261,11 @@ select.ui-select-chevron {
   --accent: 34 211 238;
   --accent-soft: 103 232 249;
   --text-muted: 135 138 145;
-  --accent-text: 34 211 238;
+  /* The accent as text. A theme whose accent is too dark or too light to read
+     has a value of its own. */
+  --accent-text: var(--accent);
   --accent-deep: 8 145 178;
+  --video-accent: var(--accent-text);
   /* Dark themes put the page color on the accent; light ones override. */
   --on-accent: var(--ink-950);
   /* Status roles for dark themes; mid-tone and light themes override. */
@@ -261,7 +284,7 @@ select.ui-select-chevron {
   --accent: 34 211 238;
   --accent-soft: 103 232 249;
   --text-muted: 127 128 134;
-  --accent-text: 34 211 238;
+  --accent-text: var(--accent);
   --accent-deep: 8 145 178;
 }
 
@@ -276,7 +299,7 @@ select.ui-select-chevron {
   --accent: 74 222 128;
   --accent-soft: 134 239 172;
   --text-muted: 128 143 133;
-  --accent-text: 74 222 128;
+  --accent-text: var(--accent);
   --accent-deep: 34 197 94;
 }
 
@@ -342,7 +365,7 @@ select.ui-select-chevron {
   --accent: 0 245 255;
   --accent-soft: 100 250 255;
   --text-muted: 157 157 170;
-  --accent-text: 0 245 255;
+  --accent-text: var(--accent);
   --accent-deep: 0 200 210;
 }
 
@@ -448,6 +471,23 @@ select.ui-select-chevron {
   --success: 6 95 70;
 }
 
+/* ─── Custom, on a light background (applyToDom.ts sets the colors) ─── */
+[data-custom-light] {
+  color-scheme: light;
+}
+
+/* On a video, which is dark on a light page too: the accent itself where it is
+   bright enough (4.5:1 on black), else a lighter one. For a custom theme
+   applyToDom.ts works it out. */
+[data-theme="light"],
+[data-theme="frozen"],
+[data-theme="mocha"] {
+  --video-accent: var(--accent);
+}
+[data-theme="earthy"] {
+  --video-accent: 217 140 64;
+}
+
 html,
 body,
 #root {
@@ -498,6 +538,10 @@ body {
 
 [data-theme="mocha"] body {
   color: #374151;
+}
+
+[data-custom-light] body {
+  color: rgb(var(--text-strong));
 }
 
 /* These rules override utility classes, so they sit in the utilities layer:
@@ -575,6 +619,35 @@ body {
     color: #374151;
   }
 
+  /* A custom theme's light background can be any color, so its dark text is
+     worked out to read on it. */
+  [data-custom-light] .text-gray-100,
+  [data-custom-light] .text-gray-200,
+  [data-custom-light] .text-gray-300,
+  [data-custom-light] .hover\:text-gray-100:hover,
+  [data-custom-light] .hover\:text-gray-200:hover,
+  [data-custom-light] .hover\:text-gray-300:hover {
+    color: rgb(var(--text-strong));
+  }
+
+  [data-custom-light] .text-gray-400,
+  [data-custom-light] .hover\:text-gray-400:hover,
+  [data-custom-light] ::placeholder {
+    color: rgb(var(--text-muted));
+  }
+
+  /* The button of a file input, in the input's own text color. */
+  :is(
+      [data-theme="light"],
+      [data-theme="earthy"],
+      [data-theme="frozen"],
+      [data-theme="mocha"],
+      [data-custom-light]
+    )
+    .file\:text-gray-200::file-selector-button {
+    color: inherit;
+  }
+
   /* Accent used as TEXT colour: the raw accent can fail AA on some surfaces
      (teal on white, indigo on dark navy), so text uses a per-theme adjusted
      --accent-text that keeps the hue. Fills, rings and borders keep --accent. */
@@ -618,6 +691,13 @@ input[type="range"].accent-scrubber {
   border-radius: 9999px;
   background: rgb(var(--ink-600));
   cursor: pointer;
+}
+
+/* The player's own sliders, on the video, where a dark accent is lost. */
+:is([data-theme="earthy"], [data-custom-light])
+  .player-controlbar
+  input[type="range"].accent-scrubber:not(.ui-menu *) {
+  --accent: var(--video-accent);
 }
 
 /* The volume level left of the thumb, tinted with the accent (subtle, so the
@@ -1458,6 +1538,17 @@ html[data-hover-motion="spotlight"]
     .ui-card:is(:hover, :where(.ui-card-hover-area:hover) *) {
     transform: translateY(-5px);
     filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.45));
+  }
+
+  /* Text laid over the foot of a card rises with it. */
+  html:is([data-hover-motion="subtle"], [data-hover-motion="glow"])
+    .ui-card-hover-area:hover
+    > .ui-card-foot {
+    transform: translateY(-2px);
+  }
+
+  html[data-hover-motion="lift"] .ui-card-hover-area:hover > .ui-card-foot {
+    transform: translateY(-5px);
   }
 
   html[data-hover-motion="glow"]

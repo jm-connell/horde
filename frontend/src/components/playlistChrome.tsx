@@ -66,10 +66,13 @@ export function DragHandle({
   label,
   onDragStart,
   onDragEnd,
+  onMove,
 }: {
   label: string;
   onDragStart: (event: DragEvent<HTMLSpanElement>) => void;
   onDragEnd?: () => void;
+  /** Up (-1) or down (1) by one place, with the arrow keys. */
+  onMove?: (by: -1 | 1, handle: HTMLElement) => void;
 }) {
   return (
     <span
@@ -79,10 +82,16 @@ export function DragHandle({
       title={label}
       aria-label={label}
       onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (!onMove || (event.key !== "ArrowUp" && event.key !== "ArrowDown"))
+          return;
+        event.preventDefault();
+        onMove(event.key === "ArrowUp" ? -1 : 1, event.currentTarget);
+      }}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      className="inline-flex shrink-0 cursor-grab items-center justify-center self-stretch px-1.5 text-muted hover:text-gray-400 active:cursor-grabbing"
+      className="inline-flex shrink-0 scroll-my-24 cursor-grab items-center justify-center self-stretch px-1.5 text-muted hover:text-gray-400 active:cursor-grabbing"
     >
       <svg
         width="10"

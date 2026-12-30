@@ -7,8 +7,12 @@
  * device, not encryption: the files stay readable to anyone with full access to
  * the browser profile.
  *
- * Because the connection may be gone, the sharing choice of every account that
- * signed in here is kept on the device (refreshed whenever the server answers).
+ * An account with parental controls sees only the saved videos of its channels,
+ * whoever saved them, its own included (`offline/limits`).
+ *
+ * Because the connection may be gone, the sharing choice and the limits of every
+ * account that signed in here are kept on the device (refreshed whenever the
+ * server answers).
  * For an account that does not share, the registry can also keep a check value
  * for its password, so the owner can unlock the downloads with no connection and
  * nobody is locked out of them (see `createVerifier`). A check value is a
@@ -22,10 +26,13 @@ import {
   getAllDeviceAccounts,
   getAllItems,
   putDeviceAccount,
+  writeViewer,
   type DeviceAccount,
   type OfflineItem,
   type PasswordVerifier,
+  type Viewer,
 } from "./db";
+import { allowsVideo, limitsOf } from "./limits";
 
 /** PBKDF2-SHA256 work factor (the OWASP recommendation for this function). */
 export const VERIFIER_ITERATIONS = 600_000;
@@ -119,38 +126,84 @@ export function isVisible(
   return owner === undefined || owner.shareDownloads;
 }
 
+/**
+ * Whether `viewer` may watch a saved video at all: `isVisible`, within the
+ * viewer's own limits. With nobody signed in (null) no copy is handed out.
+ *
+ * `undefined`: the service worker does not know who uses the device (the app was
+ * just updated, or there was no room to note it). It then answers as it always
+ * did, unless an account here has limits, or may have: then the page has to say
+ * (`pageAllows` in sw.ts).
+ */
+export function mayWatch(
+  item: Pick<OfflineItem, "owner" | "video">,
+  viewer: Viewer | null | undefined,
+  registry: AccountRegistry
+): boolean {
+  if (viewer === undefined)
+    return [...registry.values()].every((a) => limitsOf(a) === null);
+  return (
+    viewer !== null &&
+    allowsVideo(viewer.limits, item.video) &&
+    isVisible(item, viewer.id, registry)
+  );
+}
+
+/** The account the server says is signed in, as this device keeps it. */
+export function viewerOf(user: AuthUser | null | undefined): Viewer | null {
+  if (!user) return null;
+  return {
+    id: user.id,
+    username: user.username,
+    limits: limitsOf({
+      isAdmin: user.is_admin,
+      permissions: user.permissions,
+      allowedChannels: user.allowed_channels,
+    }),
+  };
+}
+
 /** Private downloads of one other account, for the notice that mentions them. */
 export interface HiddenGroup {
   owner: number;
   name: string;
+  /** 0: the viewer's limits allow none of them, so there is no word of them;
+   *  only their owner can still unlock them. */
   count: number;
   /** The device can check this account's password (unlock with no connection). */
   unlockable: boolean;
+  /** The account is gone, so whoever uses the device may delete them. */
+  removed?: boolean;
 }
 
-/** The items `viewer` may not see, counted per owner. */
+/** The items `viewer` may not see, counted per owner within the viewer's limits. */
 export function hiddenGroups(
   items: readonly OfflineItem[],
   viewer: number | null,
-  registry: AccountRegistry
+  registry: AccountRegistry,
+  allows: (item: OfflineItem) => boolean = () => true
 ): HiddenGroup[] {
   const groups = new Map<number, HiddenGroup>();
   for (const item of items) {
     if (item.owner === undefined || isVisible(item, viewer, registry)) continue;
+    const counted = allows(item) ? 1 : 0;
     const group = groups.get(item.owner);
     if (group) {
-      group.count += 1;
+      group.count += counted;
       continue;
     }
     const account = registry.get(item.owner);
     groups.set(item.owner, {
       owner: item.owner,
       name: account?.username ?? item.ownerName ?? "another account",
-      count: 1,
+      count: counted,
       unlockable: account?.verifier !== undefined,
+      ...(account?.removed ? { removed: true } : {}),
     });
   }
-  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...groups.values()]
+    .filter((g) => g.count > 0 || g.unlockable)
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function sameAccount(a: DeviceAccount, b: DeviceAccount): boolean {
@@ -158,7 +211,12 @@ function sameAccount(a: DeviceAccount, b: DeviceAccount): boolean {
     a.username === b.username &&
     a.shareDownloads === b.shareDownloads &&
     a.isAdmin === b.isAdmin &&
+    a.removed === b.removed &&
     a.verifier === b.verifier &&
+    // A record of an older version has none, which is not the same as null.
+    JSON.stringify(a.allowedChannels) === JSON.stringify(b.allowedChannels) &&
+    a.hideComments === b.hideComments &&
+    a.hideYoutubeLinks === b.hideYoutubeLinks &&
     a.permissions.length === b.permissions.length &&
     a.permissions.every((p, i) => p === b.permissions[i])
   );
@@ -168,11 +226,14 @@ function sameAccount(a: DeviceAccount, b: DeviceAccount): boolean {
 export interface AccountStore {
   getAll(): Promise<DeviceAccount[]>;
   put(account: DeviceAccount): Promise<void>;
+  /** Tell the service worker who uses the device now. */
+  putViewer(viewer: Viewer | null): Promise<void>;
 }
 
 const indexedDbStore: AccountStore = {
   getAll: getAllDeviceAccounts,
   put: putDeviceAccount,
+  putViewer: writeViewer,
 };
 
 /** Whether this device holds downloads saved by the account (swapped in tests). */
@@ -187,17 +248,13 @@ const ownsItemsInIndexedDb: OwnsItems = async (userId) => {
   }
 };
 
-/** The signed-in account as the device knows it. */
-export interface Viewer {
-  id: number;
-  username: string;
-}
-
 const NO_ACCOUNTS: AccountRegistry = new Map();
 
 export class DeviceAccounts {
   private accounts: AccountRegistry = NO_ACCOUNTS;
   private viewer: Viewer | null = null;
+  /** The last note of the viewer for the service worker. */
+  private noting: Promise<void> = Promise.resolve();
   private loading: Promise<void> | null = null;
   private listeners = new Set<() => void>();
   private setupFor: number | null = null;
@@ -235,15 +292,21 @@ export class DeviceAccounts {
     return () => this.listeners.delete(fn);
   };
 
-  /** Called whenever the signed-in account is (re)established or cleared. */
-  setViewer(viewer: Viewer | null): void {
-    if (
-      viewer?.id === this.viewer?.id &&
-      viewer?.username === this.viewer?.username
-    )
-      return;
+  /**
+   * Called whenever the signed-in account, or what it may watch, is
+   * (re)established or cleared. Resolves once the service worker can know.
+   */
+  setViewer(viewer: Viewer | null): Promise<void> {
+    const changed = JSON.stringify(viewer) !== JSON.stringify(this.viewer);
     this.viewer = viewer;
-    this.notify();
+    // One after the other, so the last one stands.
+    this.noting = this.noting
+      .then(() => this.store.putViewer(viewer))
+      .catch((err) => {
+        console.warn("Could not note who uses this device", err);
+      });
+    if (changed) this.notify();
+    return this.noting;
   }
 
   /** The account the UI should ask to confirm a password for (see `requestSetup`). */
@@ -297,6 +360,9 @@ export class DeviceAccounts {
       shareDownloads,
       isAdmin: user.is_admin,
       permissions: user.permissions,
+      allowedChannels: user.allowed_channels,
+      hideComments: user.hide_comments,
+      hideYoutubeLinks: user.hide_youtube_links,
       ...(verifier ? { verifier } : {}),
     };
     if (password === undefined && existing && sameAccount(existing, next))
@@ -326,6 +392,22 @@ export class DeviceAccounts {
     await this.put(without);
   }
 
+  /** Note whether the server still has this account. */
+  async setRemoved(userId: number, removed: boolean): Promise<void> {
+    await this.load();
+    const account = this.accounts.get(userId);
+    if (!account || Boolean(account.removed) === removed) return;
+    const next: DeviceAccount = { ...account };
+    if (removed) {
+      next.removed = true;
+      // Nobody may act as it any more, here either.
+      delete next.verifier;
+    } else {
+      delete next.removed;
+    }
+    await this.put(next);
+  }
+
   private async tryCreateVerifier(
     password: string,
     fallback: PasswordVerifier | undefined
@@ -350,10 +432,17 @@ export class DeviceAccounts {
     }
   }
 
+  /** Whether the signed-in account's limits allow this saved video. */
+  allows(item: Pick<OfflineItem, "video">): boolean {
+    return this.viewer !== null && allowsVideo(this.viewer.limits, item.video);
+  }
+
   /** Whether the signed-in account may see this saved video. */
-  async canSee(item: Pick<OfflineItem, "owner">): Promise<boolean> {
+  async canSee(item: Pick<OfflineItem, "owner" | "video">): Promise<boolean> {
     await this.load();
-    return isVisible(item, this.viewer?.id ?? null, this.accounts);
+    // The service worker is asked for the video next: it must know by then.
+    await this.noting;
+    return mayWatch(item, this.viewer, this.accounts);
   }
 
   /** The account, if `password` is right and the device holds its check value. */

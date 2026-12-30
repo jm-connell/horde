@@ -172,6 +172,7 @@ GATES: dict[tuple[str, str], str] = {
     # --- offline_download ---
     ("GET", "/api/downloads/{job_id}/file"): "offline_download",
     ("GET", "/api/downloads/{job_id}/thumbnail"): "offline_download",
+    ("GET", "/api/downloads/{job_id}/subtitles/{lang}"): "offline_download",
     ("GET", "/api/videos/{video_id}/file"): "offline_download",
     # --- edit_metadata ---
     **{
@@ -293,7 +294,7 @@ OPEN_MUTATIONS = {
     ("POST", "/api/auth/reauth"),  # proves your own password again
     ("PATCH", "/api/auth/me"),  # your own preferences
     ("POST", "/api/auth/sessions/revoke-others"),  # your own signed-in devices
-    # Your own two-step sign-in; each needs your password (and a code to turn it off).
+    # Your own two-factor authentication; each needs your password (and a code to turn it off).
     ("POST", "/api/auth/2fa/setup"),
     ("POST", "/api/auth/2fa/confirm"),
     ("POST", "/api/auth/2fa/disable"),
@@ -446,6 +447,13 @@ def test_every_permission_is_used_and_documented():
         "manage_subscriptions",
         "use_ai",
     } == permissions.DEFAULT_PERMISSIONS
+
+
+def test_the_two_download_permissions_say_where_a_video_goes():
+    """Without "Download and import" the watch page's "This device" stays."""
+    table = {p.name: p for p in permissions.PERMISSION_TABLE}
+    assert "library" in table["download"].description
+    assert "own phone or computer" in table["offline_download"].description
 
 
 # --- behaviour ---------------------------------------------------------------

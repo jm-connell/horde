@@ -30,8 +30,11 @@ export function useAskChannels(enabled = true, { poll = false } = {}) {
     queryKey: queryKeys.ask.channels,
     queryFn: ({ signal }) => api.askChannels({ signal }),
     enabled,
-    refetchInterval: (query) =>
-      poll && query.state.data?.items.some(isAskChannelBusy) ? 5000 : false,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      const busy = data?.reading && data.items.some(isAskChannelBusy);
+      return poll && busy ? 5000 : false;
+    },
   });
 }
 

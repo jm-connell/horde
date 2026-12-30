@@ -16,9 +16,10 @@ Horde has three probe endpoints, a stats summary for dashboards and a Prometheus
 
 Dashboards and Prometheus have no browser session. Give them the monitoring token instead: an administrator makes it in **Settings → System → Monitoring** (**Create token**).
 
-- It looks like `hrd_mon_` followed by 43 random characters. Horde shows it once, when it is made, and keeps only its SHA-256 hash, so copy it then. Settings shows its first characters, when it was made and when it was last used.
+- It looks like `hrd_mon_` followed by 43 random characters. Horde shows it once, when it is made, and keeps only its SHA-256 hash, so copy it then. The full addresses of the summary and the metrics are shown with it, as your browser reaches them; a dashboard in a container may need another host name for the same server. Settings shows its first characters, when it was made and when it was last used.
 - Send it as a header, `Authorization: Bearer hrd_mon_...`. It is never read from a query string, so it does not end up in access logs or browser history.
 - It reads `GET /api/stats/summary`, `GET /api/health` (the full snapshot, trimmed the way a member sees it: no video titles, channel names, addresses or error text) and `GET /api/metrics`. Anywhere else, and for any method other than GET, the header is ignored: the request is answered as if it carried no credentials (`401 auth_required`).
+- With Horde at a [path of a shared address](remote-access.md#base-path), put the path first: `https://example.com/horde/api/metrics`. On Horde's own port both forms work.
 - It is not an account. It gets no session or cookie and cannot play media, read titles, change settings or reach any other route.
 - **Rotate** replaces it (the old token stops working at once) and **Revoke** deletes it. The same actions are `POST /api/system/monitoring-token`, `POST /api/system/monitoring-token/rotate` and `DELETE /api/system/monitoring-token`, administrators only.
 - A wrong or revoked token on those three routes is answered `401 invalid_token` and logged as a warning with the path and the client address, never the token. After five wrong tokens from one address, further wrong tokens from it are answered `429 rate_limited` (with `Retry-After`) for a while, as failed sign-ins are. The right token is always accepted, so a forgotten old token on the same host never locks out a dashboard that has the new one.
@@ -82,7 +83,7 @@ Treat the token like a read-only password for your stats. Anyone who has it can 
 | `downloads.paused` | The queue is paused. |
 | `downloads.held_code` | Why queued downloads wait for disk space (`library_full`, `would_exceed`, `low_disk` or `disk_full`), `null` when they do not. |
 | `live.followed_channels` | Channels anyone follows, each counted once. |
-| `live.live_now` | Followed channels live at their last check. |
+| `live.live_now` | Followed channels live at their last check. Horde only checks while somebody has it open or wants "Subscribed channel went live" [notifications](notifications.md), so without either this drops to 0 after 20 minutes. |
 | `live.recording_now` | Live broadcasts Horde is relaying right now (someone is watching them through Horde, which buffers them for rewind). Horde does not record whole broadcasts. |
 | `watch.watch_seconds_7d`, `watch.videos_finished_7d` | Time watched and videos played to the end in the last 7 days, every account together. |
 | `ai.jobs_queued`, `ai.jobs_running` | The AI queue. |

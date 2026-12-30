@@ -11,7 +11,7 @@ function svgSource(svg: string): string {
 }
 
 /**
- * Setting up two-step sign-in, start to finish: password, scan or type the key,
+ * Setting up two-factor authentication, start to finish: password, scan or type the key,
  * a first code, then the recovery codes. Used in Account settings and on the
  * screen an account sees when an administrator requires it.
  */
@@ -70,8 +70,11 @@ export default function TwoFactorEnroll({
   if (codes) {
     return (
       <div>
-        <p className="mb-3 text-sm font-medium text-success" role="status">
-          Two-step sign-in is on.
+        <p className="text-sm font-medium text-success" role="status">
+          Two-factor authentication is on.
+        </p>
+        <p className="mb-3 text-sm text-gray-300">
+          Your other browsers were signed out.
         </p>
         <RecoveryCodes username={username} codes={codes} />
         <button
@@ -117,12 +120,13 @@ export default function TwoFactorEnroll({
           onChange={setCode}
           autoComplete="one-time-code"
           inputMode="numeric"
+          hint="Turning it on signs out your other browsers."
           focusOnMount
         />
         <FormError message={error} />
         <div className="flex gap-2">
           <button type="submit" disabled={busy} className={AUTH_PRIMARY}>
-            {busy ? "Checking…" : "Turn on two-step sign-in"}
+            {busy ? "Checking…" : "Turn on two-factor authentication"}
           </button>
         </div>
       </form>

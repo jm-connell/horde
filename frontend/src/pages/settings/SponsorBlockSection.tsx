@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import Collapse from "../../components/Collapse";
-import HelpTip from "../../components/HelpTip";
 import {
   SPONSOR_BLOCK_COMMON_CATEGORIES,
   SPONSOR_BLOCK_EXTRA_CATEGORIES,
@@ -39,7 +38,7 @@ export default function SponsorBlockSection() {
     <Section
       anchor="sponsorblock"
       title="SponsorBlock"
-      description="Skip sponsored segments and other non-content during YouTube playback. Has no effect on other sources. Files on disk are unchanged."
+      description="YouTube videos only."
       hidden={!!q && !match(SPONSOR_BLOCK_SEARCH_KEYWORDS)}
     >
       <div className="space-y-4">
@@ -144,14 +143,12 @@ export default function SponsorBlockSection() {
                     <SettingRow
                       key={cat.id}
                       title={cat.label}
+                      description={cat.description}
                       control={
-                        <div className="flex items-center gap-2">
-                          <HelpTip text={cat.description} />
-                          <Toggle
-                            checked={settings.sponsorBlockCategories[cat.id]}
-                            onChange={() => toggleCategory(cat.id)}
-                          />
-                        </div>
+                        <Toggle
+                          checked={settings.sponsorBlockCategories[cat.id]}
+                          onChange={() => toggleCategory(cat.id)}
+                        />
                       }
                     />
                   ))}

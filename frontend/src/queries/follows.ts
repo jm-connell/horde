@@ -12,6 +12,7 @@ import {
   normalizeChannelUrl,
 } from "../utils/followUrl";
 import type {
+  ChannelAvatar,
   ChannelFeedEntry,
   FollowedChannel,
   LiveChannel,
@@ -33,11 +34,48 @@ export function useFollows(enabled = true) {
   return { ...query, follows: query.data?.items ?? NO_FOLLOWS };
 }
 
+/**
+ * Whether to offer a subscription beside a download from this channel: it is a
+ * YouTube channel, not subscribed to and never turned down, and the
+ * administrator chose to ask (`follows.new_channel_mode`).
+ */
+export function useSubscribeOffer(
+  channelUrl: string | null | undefined,
+  channelName: string | null | undefined
+): boolean {
+  const { can, isAdmin } = useAuth();
+  const settings = useQuery(appSettingsQuery()).data;
+  const asked =
+    isYoutubeChannelUrl(channelUrl) &&
+    can("manage_subscriptions") &&
+    settings?.new_channel_subscribe === "ask" &&
+    (isAdmin || settings.new_channel_subscribe_members);
+  const { data, follows } = useFollows(asked);
+  if (!asked || !channelUrl || !data) return false;
+  const url = normalizeChannelUrl(channelUrl);
+  return (
+    url !== null &&
+    !followOf(follows, url, channelName ?? null) &&
+    !(data.declined ?? []).includes(url)
+  );
+}
+
 /** The Subscriptions page: follows, automatic downloads and cleanup rules. */
 export function useSubscriptions() {
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.follows.subscriptions,
-    queryFn: ({ signal }) => api.listSubscriptions({ signal }),
+    queryFn: async ({ signal }) => {
+      const list = await api.listSubscriptions({ signal });
+      // The pictures the server knows come along: no request for each of them.
+      for (const s of list.items)
+        if (s.avatar_url)
+          queryClient.setQueryData<ChannelAvatar>(
+            queryKeys.channels.avatar(s.channel_url),
+            { url: s.avatar_url, subscriber_count: s.subscriber_count }
+          );
+      return list;
+    },
   });
   return { ...query, items: query.data?.items ?? NO_SUBSCRIPTIONS };
 }
@@ -124,7 +162,8 @@ export function useChannelFollow(
 
 /**
  * Followed channels that are live. Polls every minute while the tab is
- * visible; with `enabled: false` nothing is fetched at all.
+ * visible, and more often while the server is catching up: it checks channels
+ * only while somebody asks here. With `enabled: false` nothing is fetched at all.
  */
 export function useLiveNow({ enabled }: { enabled: boolean }) {
   const query = useQuery({
@@ -132,7 +171,8 @@ export function useLiveNow({ enabled }: { enabled: boolean }) {
     queryFn: ({ signal }) => api.getLiveNow({ signal }),
     enabled,
     staleTime: 30_000,
-    refetchInterval: 60_000,
+    refetchInterval: (q) =>
+      q.state.data?.checking && q.state.status === "success" ? 5_000 : 60_000,
     refetchIntervalInBackground: false,
   });
   return { ...query, live: query.data?.items ?? NO_LIVE };
@@ -155,15 +195,19 @@ export function useLiveViewers(videoId: string | null) {
   return query.data?.viewers ?? null;
 }
 
-/** A YouTube channel's profile picture URL (null when it has none or is not known). */
-export function useChannelAvatar(url: string | null) {
-  const query = useQuery({
+/** What a YouTube channel's page shows of it: picture and subscribers. */
+export function useChannelFace(url: string | null) {
+  return useQuery({
     queryKey: queryKeys.channels.avatar(url ?? ""),
     queryFn: ({ signal }) => api.getChannelAvatar(url ?? "", { signal }),
     enabled: Boolean(url),
     staleTime: Infinity,
   });
-  return query.data?.url ?? null;
+}
+
+/** A YouTube channel's profile picture URL (null when it has none or is not known). */
+export function useChannelAvatar(url: string | null) {
+  return useChannelFace(url).data?.url ?? null;
 }
 
 function liveFeedEntry(live: LiveChannel): ChannelFeedEntry {
@@ -268,9 +312,35 @@ export function useSubscribe() {
   };
 
   /**
-   * Subscribe and, with a preset, have the channel's new uploads downloaded.
-   * That is one setting for everyone: where it is on already, it stays as it is.
+   * Have a channel's new uploads downloaded, for everyone and whether or not
+   * this account subscribes to it. Where that is on already it stays as it is.
    */
+  const turnOnDownloads = async (
+    url: string,
+    channel: string,
+    preset: string
+  ) => {
+    const current = await api.getChannelAutodownload({ url });
+    if (!current.enabled) {
+      await api.updateChannelAutodownload({
+        url,
+        channel,
+        enabled: true,
+        previous_mode: "none",
+        quality_preset: preset,
+        include_completed_streams: false,
+      });
+    }
+    // Subscribing read the list before automatic downloads were on.
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.follows.subscriptions,
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["channels", "autodownload"],
+    });
+  };
+
+  /** Subscribe and, with a preset, have the channel's new uploads downloaded. */
   const subscribeAndDownload = async (
     url: string,
     name: string,
@@ -278,37 +348,28 @@ export function useSubscribe() {
   ) => {
     const followed = await subscribe(url, name, { indexAsk });
     const channel = followed.channel_name ?? name;
-    if (preset) {
-      const current = await api.getChannelAutodownload({
-        url: followed.channel_url,
-      });
-      if (!current.enabled) {
-        await api.updateChannelAutodownload({
-          url: followed.channel_url,
-          channel,
-          enabled: true,
-          previous_mode: "none",
-          quality_preset: preset,
-          include_completed_streams: false,
-        });
-      }
-    }
+    if (preset) await turnOnDownloads(followed.channel_url, channel, preset);
     showToast(
       preset
         ? `Subscribed to ${channel}; new uploads will download by themselves`
         : `Subscribed to ${channel}`
     );
-    if (preset) {
-      // Subscribing read the list before automatic downloads were on.
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.follows.subscriptions,
-      });
-    }
+  };
+
+  /** Have a channel's new uploads downloaded without subscribing to it. */
+  const downloadNewUploads = async (
+    url: string,
+    name: string,
+    preset: string
+  ) => {
+    await turnOnDownloads(url, name, preset);
+    showToast(`New uploads of ${name} will download by themselves`);
   };
 
   return {
     subscribe,
     subscribeAndDownload,
+    downloadNewUploads,
     pending: follow.isPending,
     mayIndex,
   };

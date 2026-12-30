@@ -12,7 +12,7 @@ Instead Horde documents a **small stable surface**:
 
 | Kind | Examples |
 |------|----------|
-| CSS variables | `--accent`, `--on-accent`, `--ink-950` … `--ink-600`, `--danger`, `--warning`, `--success` |
+| CSS variables | `--accent`, `--accent-text`, `--on-accent`, `--ink-950` … `--ink-600`, `--danger`, `--warning`, `--success` |
 | Page hook | `html[data-page="watch"]` |
 | Theme hook | `html[data-theme="oled"]` |
 | Landmark hooks | `[data-horde="nav"]`, `[data-horde="video-card"]` |
@@ -49,7 +49,8 @@ Colors are **space-separated RGB** (no commas) so Tailwind utilities can do `rgb
   --ink-800: 20 23 31;
   --ink-700: 28 33 43;    /* borders */
   --ink-600: 42 49 63;
-  --accent: 34 211 238;
+  --accent: 34 211 238;   /* fills, underlines, badges */
+  --accent-text: 34 211 238;  /* the accent as text: links, the open page in the menu */
   --accent-soft: 103 232 249;
   --accent-deep: 8 145 178;
   --on-accent: 8 9 12;    /* text on accent fills */
@@ -109,10 +110,13 @@ Warm accent over any built-in palette:
 ```css
 :root {
   --accent: 255 120 40;
+  --accent-text: 255 120 40;
   --accent-soft: 255 170 110;
   --accent-deep: 200 80 20;
 }
 ```
+
+`--accent-text` is separate because an accent that looks right as a fill can be hard to read as text. The default, OLED, Terminal and Neon Cyber palettes take it from `--accent`; the others have their own, so set both. On a light palette pick a darker one, such as `170 70 10`.
 
 `--on-accent` is the text color on accent fills (primary buttons, count pills). Dark themes use the page background; light, frozen and mocha use a dark ink. If you set a much lighter or darker `--accent`, set `--on-accent` to whichever of a near-black or white reads on it.
 
@@ -127,7 +131,7 @@ Rounder library cards:
 }
 ```
 
-Custom CSS cannot load anything from another site. When you save, Horde removes `@import` rules and replaces with `none` every `url()`, `image-set()`, `image()`, `cross-fade()` or `src()` that points elsewhere (a scheme such as `https:`, or a `//host` prefix), that is malformed, or that takes its address from `var()`, `env()` or `attr()`. `data:` URLs and same-origin paths such as an uploaded background (`url(/api/backgrounds/...)`) keep working. To use another typeface, add it under [Appearance → Fonts](appearance.md#fonts) instead of importing it.
+Custom CSS cannot load anything from another site. When you save, Horde removes `@import` rules and replaces with `none` every `url()`, `image-set()`, `image()`, `cross-fade()` or `src()` that points elsewhere (a scheme such as `https:`, or a `//host` prefix), that is malformed, or that takes its address from `var()`, `env()` or `attr()`. `data:` URLs and same-origin paths such as an uploaded background (`url(/api/backgrounds/...)`) keep working. When Horde is served [under a path](../ops/remote-access.md#base-path), those addresses start with it (`url(/horde/api/backgrounds/...)`); the editor says so, and warns when one does not. To use another typeface, add it under [Appearance → Fonts](appearance.md#fonts) instead of importing it.
 
 ## Saved themes
 

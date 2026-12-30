@@ -4,7 +4,9 @@
 
 **Symptoms:** downloads fail with bot, PO token, or “sign in” style errors; previews hang; feed cards never load metadata. Download cards may show a typed label such as **Bot check**, **PO token**, or **Age-restricted / private** (`error_kind` on the job).
 
-**Checks:**
+"YouTube is refusing this server for now" means that the PO token provider works and YouTube turned the server away anyway: wait a while, then press **Retry**.
+
+**Checks**, when it does not pass or the message is another one:
 
 1. Is `bgutil-pot` running? Health → `pot_provider` should be `ok` (`GET /api/health`). The desktop app starts its own copy; lines from it in `horde.log` begin with `[helper]`.
 2. `YTDLP_POT_BASE_URL` reachable from the Horde container (`http://bgutil-pot:4416` in Compose).
@@ -148,6 +150,19 @@ M1/M2 iPads and Macs in Safari, iPhones before the 15 Pro, and many TVs and olde
 To avoid the overlay, set Settings → Library → **Playback compatibility** to **AV1 + H.264 copy** (new downloads get a copy automatically, and **Create N copies** backfills existing videos), or to an H.264 mode if no device you use can play AV1. If creating the copy fails, the overlay shows the error with **Try again**; on a box with no GPU encoder it can be slow (see [GPU](environment.md#gpu)). "Try playing the original anyway" forces the AV1 file and will likely show a black or frozen picture. See [Playback compatibility](../guides/downloads.md#compatibility-codecs).
 
 **If it still fails:** the source may only offer VP9 (Safari has no VP9-in-MP4). Re-download so the AV1 (or H.264) selector runs, or create a compatible copy. DevTools device mode still uses the desktop decoder and cannot reproduce this.
+
+## A white page, or "Can't reach Horde", behind a proxy { #proxy-path }
+
+- **A white page at `example.com/horde/`** (after a few seconds with a line about `HORDE_BASE_PATH`): Horde and the proxy do not agree on the path. Set `HORDE_BASE_PATH` to exactly the path the proxy serves Horde at, capitals included, and recreate the container. The log says which path is in use at every start. See [Under a path](remote-access.md#base-path).
+- **"Can't reach Horde" for every app at the name, though Horde runs**: this browser knew Horde there without a path. Do not clear its data, that deletes the videos saved offline: one more rule in the proxy heals it. See [Moving a Horde that people use already](remote-access.md#base-path-move).
+- **"Origin does not match this server" when signing in**: the proxy passes a host without its port on. Use `proxy_set_header Host $http_host;` in nginx, not `$host`, in every `location` that leads to Horde.
+
+## "The web server in front of Horde refused this file as too large" { #proxy-too-large }
+
+A video, backup or picture you upload passes through your reverse proxy first, and that has a limit of its own. A file over one of [Horde's own limits](security.md#upload-limits) gets another message.
+
+- **nginx** takes 1 MB unless told otherwise. Put `client_max_body_size 0;` (no limit, Horde still has its own) in the `server` or `location` block that leads to Horde and reload nginx. In Nginx Proxy Manager it goes in the proxy host's **Advanced** tab. Complete examples: [a name of its own](internet-exposure.md), [under a path](remote-access.md#base-path).
+- **Cloudflare** (proxied names and tunnels) takes 100 MB on its free plan, which cannot be raised there. Upload at Horde's address at home, or copy the file into the media folder, where [Import](../guides/import-review.md#scanner-drops) finds it.
 
 ## Stale UI after update
 

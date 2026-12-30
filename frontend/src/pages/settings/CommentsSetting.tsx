@@ -6,7 +6,8 @@ import {
 } from "../../queries/comments";
 import { describeError } from "../../apiErrors";
 import { formatSize } from "../../utils";
-import { Toggle } from "./ui";
+import { SUBHEAD } from "./constants";
+import { SettingRow, Toggle } from "./ui";
 
 function plural(n: number, one: string, many: string): string {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -51,33 +52,26 @@ export default function CommentsSetting({
   };
 
   let usage: string;
-  if (storage.isError) usage = "Could not work out how much space they take.";
-  else if (!used) usage = "Working out how much space they take…";
-  else if (none) usage = "No comments are saved.";
+  if (storage.isError) usage = "Could not work out their size.";
+  else if (!used) usage = "Working out their size…";
+  else if (none) usage = "None saved";
   else
-    usage = `Saved comments take ${formatSize(used.bytes)} (${plural(used.comments, "comment", "comments")} of ${plural(used.videos, "video", "videos")}).${
-      enabled ? " Turn comments off to delete them." : ""
+    usage = `${formatSize(used.bytes)} (${plural(used.comments, "comment", "comments")} of ${plural(used.videos, "video", "videos")})${
+      enabled ? " · to delete them, turn comments off first" : ""
     }`;
 
   return (
-    <div data-setting="comments" className="space-y-2">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-gray-200">Comments</p>
-          <p className="text-xs text-muted">
-            Shows YouTube comments under videos. Horde saves the top 100 of
-            every YouTube video in the library, with replies to the most popular
-            ones, in the background, and uses them in search and video chat. Off
-            hides them everywhere and stops fetching; saved comments are kept
-            and come back when it is on again.
-          </p>
-        </div>
-        <Toggle
-          checked={enabled}
-          onChange={() => onToggle(!enabled)}
-          label="Comments"
-        />
-      </div>
+    <div
+      data-setting="comments"
+      className="space-y-3 border-t border-ink-700 pt-6"
+    >
+      <h3 className={SUBHEAD}>Comments</h3>
+      <SettingRow
+        title="Show YouTube comments"
+        control={
+          <Toggle checked={enabled} onChange={() => onToggle(!enabled)} />
+        }
+      />
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"

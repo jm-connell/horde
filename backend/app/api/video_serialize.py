@@ -353,14 +353,16 @@ def _to_read(
 
 
 def resolve_media(video: Video) -> Path:
+    file_missing = CodedHTTPException(
+        404, "This video's file isn't on this server", "video_file_missing"
+    )
     if video.status == VideoStatus.missing:
-        raise CodedHTTPException(
-            404, "This video's file isn't on this server", "video_file_missing"
-        )
+        raise file_missing
     path = (get_paths().downloads / video.file_path).resolve()
     # Guard against path traversal escaping the downloads root.
     if get_paths().downloads not in path.parents and path != get_paths().downloads:
         raise HTTPException(status_code=400, detail="Invalid file path")
+    # Moved, renamed or deleted outside Horde, or on a drive that is not mounted.
     if not path.exists():
-        raise HTTPException(status_code=404, detail="File missing on disk")
+        raise file_missing
     return path

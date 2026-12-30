@@ -29,7 +29,12 @@ from ..services.channel_catalog.runtime import is_youtube_channel_url
 from ..services.knowledge import channels as kb_channels
 from ..services.knowledge import search as kb_search
 from ..services.limits import ytdlp_slot
-from ..services.live.page import fetch_live_page, parse_channel_name, parse_live_page
+from ..services.live.page import (
+    fetch_live_page,
+    last_live_at,
+    parse_channel_name,
+    parse_live_page,
+)
 from ..services.url_safety import UnsafeUrlError, UrlFetchError, validate_public_url
 
 router = APIRouter(prefix="/api/follows", tags=["follows"])
@@ -79,7 +84,18 @@ def list_follows(
     user: AuthUser = Depends(current_user),
 ):
     return FollowListResponse(
-        items=[_read(f) for f in follows.list_follows(session, user.id)]
+        items=[
+            _read(f)
+            for f in follows.list_follows(session, user.id)
+            # Parental controls: a channel outside the list is not named.
+            if user.allowed is None
+            or user.allowed.allows(f.channel_url, f.channel_name)
+        ],
+        declined=[
+            url
+            for url in follows.declined_urls(session, user.id)
+            if user.allowed is None or user.allowed.allows(url, None)
+        ],
     )
 
 
@@ -121,12 +137,12 @@ def preview_channel(
         raise CodedHTTPException(
             502, "YouTube is not answering right now", "youtube_unavailable"
         ) from exc
-    avatar = channel_avatar.parse_avatar(page)
-    channel_avatar.cache().put(url, avatar)
+    face = channel_avatar.parse_face(page)
+    channel_avatar.cache().put(url, face)
     return FollowPreviewRead(
         channel_url=url,
         channel_name=name or parse_channel_name(page),
-        avatar_url=avatar,
+        avatar_url=face.avatar,
     )
 
 
@@ -161,7 +177,7 @@ def follow_channel(
             broadcast = None
         name = name or (broadcast.channel_name if broadcast else None)
         name = name or parse_channel_name(html)
-        directory.record(url, name, broadcast)
+        directory.record(url, name, broadcast, last_live_at(html, time.time()))
     try:
         item = follows.follow(session, user.id, url, name)
     except ValueError as exc:
@@ -173,6 +189,7 @@ def follow_channel(
 @router.patch("", response_model=FollowedChannelRead)
 def update_follow(
     payload: FollowUpdate,
+    request: Request,
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
@@ -185,6 +202,7 @@ def update_follow(
     )
     if item is None:
         raise CodedHTTPException(404, "You do not follow this channel", "not_followed")
+    _wake_poller(request)  # hidden ones are not checked
     return _read(item)
 
 

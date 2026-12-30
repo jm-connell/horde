@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { contextAs, CSRF_HEADERS, expect, test, videoCard } from "./fixtures";
+import { CUSTOM_CSS_PLACEHOLDER } from "../src/customCss";
 
 /**
  * The response to the PATCH /api/settings that carries `field` set to `value`.
@@ -50,9 +51,7 @@ test("appearance changes theme and loading animation", async ({ page }) => {
     .getByRole("button", { name: "Helix" });
   await helix.click();
   await expect(helix).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    page.getByText("Helix — A double strand twisting in place")
-  ).toBeVisible();
+  await expect(page.getByText("Helix", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Font" })).toBeVisible();
   await expect(page.getByLabel("Background animation").first()).toBeVisible();
 });
@@ -110,6 +109,56 @@ test("a theme picked with the mouse grows from its option; keys just switch", as
   await page.keyboard.press("ArrowDown");
   await expect(html).not.toHaveAttribute("data-theme", "light");
   expect((await log()).reveals).toHaveLength(1);
+});
+
+test("the theme list shows the current theme, and Escape and Back bring it back", async ({
+  page,
+}) => {
+  // Back closes a list where there is no room for a mouse.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/settings?tab=appearance");
+  const html = page.locator("html");
+  const trigger = page.getByRole("button", { name: "Theme" });
+  const list = page.getByRole("listbox");
+  const chosen = list.locator("[aria-selected='true']");
+  await trigger.click();
+  await page.getByRole("option", { name: "Minimal Neutrals + Teal" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(list).toHaveCount(0);
+
+  // It is below the first ones the list has room for.
+  await trigger.press("Enter");
+  await expect(chosen).toHaveText("Minimal Neutrals + Teal");
+  await expect(chosen).toBeInViewport({ ratio: 1 });
+  for (const close of [
+    () => page.keyboard.press("Escape"),
+    () => page.goBack(),
+  ]) {
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(html).toHaveAttribute("data-theme", "mocha");
+    await expect(chosen).toBeInViewport({ ratio: 1 });
+    await close();
+    await expect(html).toHaveAttribute("data-theme", "light");
+    await expect(list).toHaveCount(0);
+    await expect(page).toHaveURL(/\/settings/);
+    await trigger.press("Enter");
+    await expect(chosen).toBeInViewport({ ratio: 1 });
+  }
+
+  // Enter keeps the one the keys stopped at, and Escape has nothing to undo
+  // when the list was only opened again.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(list).toHaveCount(0);
+  await expect(html).not.toHaveAttribute("data-theme", "light");
+  const kept = await html.getAttribute("data-theme");
+  await trigger.press("Enter");
+  await expect(chosen).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(html).toHaveAttribute("data-theme", kept!);
 });
 
 test("a background shows only its own controls, and they stick", async ({
@@ -406,6 +455,47 @@ test("the confirmation dialog's glass stays behind it as it scrolls", async ({
   }
 });
 
+test("no text keeps its size when everything is made larger", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "horde.settings",
+      JSON.stringify({ fontSize: "xl", textSize: "xl" })
+    )
+  );
+  // The smallest text there is is 9px, 14px at this size.
+  const small = () =>
+    page.evaluate(() => {
+      const found = new Set<string>();
+      const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
+      const walk = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT
+      );
+      while (walk.nextNode()) {
+        const el = walk.currentNode.parentElement!;
+        const text = walk.currentNode.textContent!.trim();
+        if (text && el.getClientRects().length > 0 && size(el) < 14)
+          found.add(`${size(el)}px: ${text}`);
+      }
+      for (const el of document.querySelectorAll("input, textarea"))
+        if (el.getClientRects().length > 0 && size(el) < 16)
+          found.add(`${size(el)}px: ${el.getAttribute("aria-label")}`);
+      return [...found];
+    });
+  for (const [path, shown] of [
+    ["/", page.getByText("1080p").first()],
+    ["/settings", page.getByRole("textbox", { name: "Custom CSS" })],
+    ["/settings?tab=library", page.getByText("Most compatible")],
+    ["/history", page.getByText("12 AM", { exact: true })],
+  ] as const) {
+    await page.goto(path);
+    await expect(shown).toBeVisible();
+    expect(await small(), path).toEqual([]);
+  }
+});
+
 test("text size and card size change without the interface size", async ({
   page,
 }) => {
@@ -507,7 +597,7 @@ test("library settings persist sort default, dates, and progress expiry", async 
 
   await page.goto("/settings?tab=library");
   await expect(
-    page.getByRole("heading", { name: "Progress expiry" })
+    page.getByRole("heading", { name: "Forget video progress after" })
   ).toBeVisible();
   await expect(page.getByText("Show dates on video cards")).toBeVisible();
   await expect(
@@ -520,7 +610,7 @@ test("library settings persist sort default, dates, and progress expiry", async 
   await saved;
 
   const expiry = page
-    .getByRole("heading", { name: "Progress expiry" })
+    .getByRole("heading", { name: "Forget video progress after" })
     .locator("xpath=..");
   await expiry.getByRole("spinbutton").fill("21");
   const expirySaved = page.waitForResponse(
@@ -590,14 +680,19 @@ test("AI panes and system status render without calling providers", async ({
   await expect(page.getByText("AI video chapters")).toBeVisible();
   await page.getByRole("button", { name: "Jobs" }).click();
   await expect(page.getByRole("heading", { name: "Run now" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Automatic" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "When to process new videos" })
+  ).toBeVisible();
 
   await page.goto("/settings?tab=system");
   await expect(page.getByText("yt-dlp", { exact: true })).toBeVisible();
   await expect(page.getByText("Pending import")).toBeVisible();
   await expect(page.getByText("Active downloads")).toBeVisible();
   await expect(page.getByText("Cookies", { exact: true })).toBeVisible();
-  await expect(page.getByText("PO token provider")).toHaveCount(0);
+  // The message about YouTube's bot check sends people to this row.
+  await expect(
+    page.getByText("PO token provider", { exact: true }).locator("..")
+  ).toHaveText(/Not set up$/);
   await page.getByRole("button", { name: "Reset Horde…" }).click();
   const dialog = page.getByRole("dialog", { name: "Reset Horde?" });
   await expect(dialog).toBeVisible();
@@ -618,6 +713,102 @@ test("AI panes and system status render without calling providers", async ({
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/tab=system/);
+});
+
+test("a failed update check is not called up to date", async ({ page }) => {
+  let failed = true;
+  await page.route(/\/api\/updates(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        error: failed ? "GitHub request failed" : null,
+      },
+    });
+  });
+  await page.goto("/settings?tab=system");
+  const check = page.getByRole("button", { name: "Check for updates" });
+  const version = check.locator("..");
+  const said = version.getByText("Could not check for updates");
+  await expect(said).toBeVisible();
+  await expect(page.getByText(/^(· )?up to date$/i)).toHaveCount(0);
+
+  failed = false;
+  await check.click();
+  await expect(version.getByText("Up to date")).toBeVisible();
+  await expect(said).toHaveCount(0);
+
+  // Not the answer of the time before, when Horde itself does not answer.
+  await page.route(/\/api\/updates(\?|$)/, (route) => route.abort());
+  await check.click();
+  await expect(said).toBeVisible();
+  await expect(version.getByText("Up to date")).toHaveCount(0);
+});
+
+test("one line of custom CSS recolors the accent's text too", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "horde.settings",
+      JSON.stringify({
+        customCssEnabled: true,
+        customCss: ":root { --accent: 255 120 40; }",
+      })
+    )
+  );
+  await page.goto("/playlists");
+  const orange = "rgb(255, 120, 40)";
+  await expect(
+    page.getByRole("link", { name: "HORDE" }).getByText("HORDE")
+  ).toHaveCSS("color", orange);
+  await expect(
+    page.getByRole("link", { name: /^Playlists/ }).locator("visible=true")
+  ).toHaveCSS("color", orange);
+});
+
+test("the custom CSS examples recolor the whole accent in every theme", async ({
+  page,
+}) => {
+  const read = (path: string) =>
+    readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
+  const recipe = /Warm accent[^`]*```css\n([^`]*)```/.exec(
+    read("../../docs/settings/custom-css.md")
+  )![1];
+  const themes = Array.from(
+    read("../src/index.css").matchAll(/^\[data-theme="(\w+)"\] \{$/gm),
+    (match) => match[1]
+  );
+  expect(themes).toContain("light");
+  await page.goto("/");
+  for (const css of [CUSTOM_CSS_PLACEHOLDER, recipe]) {
+    const kept = await page.evaluate(
+      ([example, names]) => {
+        const root = document.documentElement;
+        const accents = ["", "-soft", "-deep", "-text"].map(
+          (suffix) => `--accent${suffix}`
+        );
+        const colors = () =>
+          accents.map((name) => getComputedStyle(root).getPropertyValue(name));
+        const style = document.createElement("style");
+        style.textContent = example;
+        const found: string[] = [];
+        for (const theme of ["default", ...names]) {
+          root.setAttribute("data-theme", theme);
+          const own = colors();
+          document.head.append(style);
+          colors().forEach((color, i) => {
+            if (color === own[i]) found.push(`${theme} ${accents[i]}`);
+          });
+          style.remove();
+        }
+        return found;
+      },
+      [css, themes] as const
+    );
+    expect(kept, css).toEqual([]);
+  }
 });
 
 test("a change made just before a reload is still saved", async ({ page }) => {
@@ -789,7 +980,7 @@ test("a section's Reset button keeps clear of the text under it", async ({
   await page.goto("/settings?tab=appearance");
   const section = page.locator("[data-setting='nav-bar']");
   const reset = section.getByRole("button", { name: "Reset" });
-  const description = section.getByText("On a wider screen, the top bar");
+  const description = section.getByText("On wide screens.");
   await expect(reset).toBeVisible();
   const button = (await reset.boundingBox())!;
   const text = (await description.boundingBox())!;

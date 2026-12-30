@@ -366,7 +366,7 @@ def get_security_checklist(
     """Pass/warn lines about how this server is exposed (for the Settings → System card).
 
     Computed from what the process knows: this request, the proxy and host settings,
-    the two-step requirement, which administrators have it, the environment switches
+    the two-factor requirement, which administrators have it, the environment switches
     and the cached update check.
     """
     from ..security import HostPolicy
@@ -375,16 +375,27 @@ def get_security_checklist(
     policy: HostPolicy = request.app.state.host_policy
     lan_only = HostPolicy()
     forwarded = ("x-forwarded-for", "x-forwarded-proto", "x-forwarded-host")
+    # What the browser calls this page; the Referrer-Policy sends it to Horde itself.
+    browser_https = request.headers.get("referer", "").startswith("https://")
+    proxied = any(name in request.headers for name in forwarded) or (
+        browser_https and request.url.scheme == "http"
+    )
+    needed = ["X-Forwarded-For"] + (["X-Forwarded-Proto"] if browser_https else [])
     update_info = updates.check_for_updates(offline=get_ctx(request).e2e)
-    update_available: bool | None = None
-    if update_info.get("update_available"):
-        update_available = True
-    elif update_info.get("latest_sha"):
-        update_available = False
     facts = security_checklist.Facts(
         https=runtime.is_https(request),
         trust_proxy=runtime.config.trust_proxy,
-        proxied=any(name in request.headers for name in forwarded),
+        proxied=proxied,
+        browser_https=browser_https,
+        unlisted_proxy=request.client.host
+        if proxied
+        and request.client
+        and runtime.config.trust_proxy
+        and not runtime.trusts_forwarding(request)
+        else None,
+        missing_headers=tuple(
+            name for name in needed if proxied and name not in request.headers
+        ),
         public_hosts=tuple(h for h in policy.extra if not lan_only.allows(h)),
         any_host=policy.allow_any,
         require_two_factor=two_factor.normalize_requirement(
@@ -394,7 +405,9 @@ def get_security_checklist(
         members_without_two_factor=tuple(two_factor.members_without(session)),
         auth_disabled=runtime.config.disabled,
         allow_private_urls=url_safety.allow_private_urls(),
-        update_available=update_available,
+        update_available=None
+        if update_info["error"]
+        else update_info["update_available"],
     )
     return security_checklist.evaluate(facts)
 

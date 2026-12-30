@@ -82,7 +82,14 @@ interface DownloadContextValue {
   /** Put a waiting download right after another one (null: first). */
   moveJob: (jobId: number, afterId: number | null) => Promise<void>;
   dismissJob: (jobId: number) => Promise<void>;
-  dismissFinishedJobs: () => Promise<void>;
+  /**
+   * Clear one's own finished downloads (and automatic ones) off the list; with
+   * `everyone`, other people's too. How many went and how many of other people
+   * are left (told to an administrator only); null when it failed.
+   */
+  dismissFinishedJobs: (
+    everyone?: boolean
+  ) => Promise<{ cleared: number; others: number } | null>;
   pauseQueue: () => Promise<void>;
   resumeQueue: () => Promise<void>;
   /** Settles once the list is read. */
@@ -302,6 +309,32 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     }
   }, [jobs, listed, me, saveDeviceJob]);
 
+  // For a screen reader: a download of one's own that starts or is done, and
+  // nothing in between. One that fails has its toast, which is read out, and so
+  // has one that this device goes on to save.
+  const [announcement, setAnnouncement] = useState("");
+  const lastStatus = useRef<Map<number, string> | null>(null);
+  useEffect(() => {
+    if (!listed) return;
+    const before = lastStatus.current;
+    const now = new Map(jobs.map((j) => [j.id, jobStatus(j, progress[j.id])]));
+    lastStatus.current = now;
+    // The list as the page finds it is no news.
+    if (!before) return;
+    const news = jobs.flatMap((job) => {
+      const was = before.get(job.id);
+      const is = now.get(job.id);
+      if (!job.mine || was === is) return [];
+      const name = job.title_override ?? job.title ?? "a video";
+      if (is === "downloading" && (was === undefined || was === "queued"))
+        return [`Download started: ${name}`];
+      if (is === "completed" && was && job.destination !== "device")
+        return [`Download finished: ${name}`];
+      return [];
+    });
+    if (news.length > 0) setAnnouncement(news.join(". "));
+  }, [jobs, progress, listed]);
+
   /** Read the job list again unless a read is already in flight. */
   const refreshJobs = useCallback(
     () =>
@@ -425,13 +458,17 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
         seenActive.current.add(jobId);
         return;
       }
+      // Set for administrators, on other people's downloads.
+      const owner = cached?.find((j) => j.id === jobId)?.requested_by;
+      const say = (text: string) =>
+        showToast(owner ? `${owner}\u2019s download: ${text}` : text);
       refreshJob(jobId);
       const announce = seenActive.current.has(jobId);
       if (event.status === "completed") {
         const videoId = event.video_id ?? null;
         completionListeners.current.forEach((cb) => cb(videoId, event));
         if (announce && event.quality_warning) {
-          showToast(event.quality_warning);
+          say(event.quality_warning);
         }
         return;
       }
@@ -442,7 +479,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
           !toastedCancelled.current.has(jobId)
         ) {
           toastedCancelled.current.add(jobId);
-          showToast("Cancelled");
+          say("Cancelled");
         }
         return;
       }
@@ -453,7 +490,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
       ) {
         if (restartingJobs.current.has(jobId)) return;
         toastedErrors.current.add(jobId);
-        showToast(downloadErrorToast(event.error_kind, event.error));
+        say(downloadErrorToast(event.error_kind, event.error));
       }
     },
     [
@@ -694,9 +731,10 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
   });
 
   const { mutateAsync: dismissFinishedAsync } = useMutation({
-    mutationFn: () => api.dismissFinished(),
+    mutationFn: (everyone: boolean) => api.dismissFinished(everyone),
     onSuccess: () => {
-      setJobs((prev) => prev.filter((j) => !TERMINAL.has(j.status)));
+      // The server knows whose is whose.
+      rereadJobs();
       setProgress((prev) => {
         const next = { ...prev };
         for (const key of Object.keys(next)) {
@@ -829,7 +867,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     [dismissAsync]
   );
   const dismissFinishedJobs = useCallback(
-    () => dismissFinishedAsync().then(noop, noop),
+    (everyone = false) => dismissFinishedAsync(everyone).catch(() => null),
     [dismissFinishedAsync]
   );
   const pauseQueue = useCallback(
@@ -913,7 +951,14 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+    </Ctx.Provider>
+  );
 }
 
 export function useDownloads(): DownloadContextValue {

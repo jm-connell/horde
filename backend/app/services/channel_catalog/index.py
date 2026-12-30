@@ -510,9 +510,10 @@ def _enqueue_catalog_embeds(catalog_id: int) -> None:
     try:
         from ...models import AiJobKind
         from ..ai import worker as ai_worker
+        from ..ai.provider import embeddings_configured
 
-        ai = app_settings.ai_settings()
-        if not ai.get("enabled", True) or ai.get("paused"):
+        # Not without a model: the AI timer calls this for every list once one is set.
+        if app_settings.ai_settings().get("paused") or not embeddings_configured():
             return
         with Session(get_engine()) as session:
             rows = session.exec(
@@ -549,6 +550,15 @@ def _enqueue_catalog_embeds(catalog_id: int) -> None:
                 )
     except Exception:
         logger.debug("catalog embed enqueue skipped", exc_info=True)
+
+
+def enqueue_missing_embeds() -> None:
+    """Queue embeds for every channel's list, as after reading it."""
+    with Session(get_engine()) as session:
+        ids = session.exec(select(col(ChannelCatalog.id))).all()
+    for catalog_id in ids:
+        if catalog_id is not None:
+            _enqueue_catalog_embeds(catalog_id)
 
 
 def _note_catalog_warning(catalog_id: int, message: str) -> None:

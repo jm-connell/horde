@@ -3,6 +3,7 @@
  * the service worker (bundled into sw.js), so keep this free of DOM / React.
  */
 import type { Permission, Video } from "../types";
+import type { Limits } from "./limits";
 
 export const DB_NAME = "horde-offline";
 /**
@@ -25,6 +26,12 @@ export const DEVICE_ACCOUNTS_STORE = "deviceAccounts";
 export const MEDIA_CACHE = "horde-offline-media-v1";
 /** Thumbnails / subtitles keyed by their real API URL. */
 export const EXTRAS_CACHE = "horde-offline-extras-v1";
+/** Who uses the device now (see `readViewer`). */
+const VIEWER_CACHE = "horde-offline-viewer";
+const VIEWER_URL = "/__offline__/viewer";
+/** The service worker's question to a page, `{ type, videoId }`, when that note
+ *  is missing: may the account there watch this saved video? */
+export const MAY_WATCH = "MAY_WATCH";
 
 export const CHUNK_SIZE = 4 * 1024 * 1024;
 
@@ -99,6 +106,24 @@ export interface DeviceAccount {
   /** What the account may do, so it can be acted as offline once unlocked. */
   isAdmin: boolean;
   permissions: Permission[];
+  /**
+   * The only channels it may watch, as the server last said (null: any).
+   * Missing when an older version wrote this (see `limitsOf`).
+   */
+  allowedChannels?: Limits;
+  /** Hidden from it while it is limited; missing when an older version wrote this. */
+  hideComments?: boolean;
+  hideYoutubeLinks?: boolean;
+  /** The server has no such account any more: nobody can sign in to it. */
+  removed?: boolean;
+}
+
+/** The account that uses this device now. */
+export interface Viewer {
+  id: number;
+  username: string;
+  /** The only channels it may watch (parental controls); null for any. */
+  limits: Limits;
 }
 
 /** One account's place in one video, as recorded on this device. */
@@ -315,8 +340,45 @@ export async function putDeviceAccount(account: DeviceAccount): Promise<void> {
   await wrap((await store(DEVICE_ACCOUNTS_STORE, "readwrite")).put(account));
 }
 
+/**
+ * Who uses the device now, for the service worker: it answers for the saved
+ * videos and cannot ask the page. In Cache Storage, since a new object store
+ * would keep an older version from opening the database after a rollback.
+ */
+export async function readViewer(): Promise<Viewer | null | undefined> {
+  const cache = await caches.open(VIEWER_CACHE);
+  const hit = await cache.match(VIEWER_URL);
+  return hit ? ((await hit.json()) as Viewer | null) : undefined;
+}
+
+export async function writeViewer(viewer: Viewer | null): Promise<void> {
+  // Without them (plain http) nothing is saved, and there is no worker.
+  if (typeof caches === "undefined") return;
+  const note = JSON.stringify(viewer);
+  const cache = await caches.open(VIEWER_CACHE);
+  // Another tab may have changed it since this one last did, so look. On a full
+  // device the right note stays, where writing it again would fail.
+  const noted = await cache.match(VIEWER_URL);
+  if (noted && (await noted.text()) === note) return;
+  try {
+    await cache.put(VIEWER_URL, new Response(note));
+  } catch (err) {
+    // No room, say. Nobody noted is safer than whoever was here before.
+    await cache.delete(VIEWER_URL);
+    throw err;
+  }
+}
+
 /** `/api/videos/12/stream` → 12, `/api/videos/-3/stream` → -3. */
 export function streamVideoId(pathname: string): number | null {
   const m = /^\/api\/videos\/(-?\d+)\/stream$/.exec(pathname);
+  return m ? Number(m[1]) : null;
+}
+
+/** The video a thumbnail or subtitle URL is of, as `streamVideoId`. */
+export function extraVideoId(pathname: string): number | null {
+  const m =
+    /^\/api\/thumbnails\/(-?\d+)$/.exec(pathname) ??
+    /^\/api\/videos\/(-?\d+)\/subtitles\/[^/]+$/.exec(pathname);
   return m ? Number(m[1]) : null;
 }

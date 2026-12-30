@@ -20,8 +20,8 @@ import type { WatchSource } from "./useWatchVideo";
 
 /**
  * Under the title: the AI summary, description, chapters, tags
- * and notes, then the comments, with the playback queue beside them when the
- * sidebar is not shown.
+ * and notes, then the comments, with the playback queue beside them (above
+ * them in a narrow window) when the sidebar is not shown.
  */
 export default function WatchInfoPanels({
   source,
@@ -101,6 +101,12 @@ export default function WatchInfoPanels({
             : `mt-4 space-y-4 ${columnBounded ? "" : "max-w-5xl"}`
       }
     >
+      {/* First, so that Tab reaches it before the comments, which load more as
+          it goes through them; beside them where there is room, else on top
+          and no higher than a few videos. */}
+      {queueBeside && (
+        <PlaybackQueue className="max-lg:max-h-80 max-lg:overflow-y-auto lg:sticky lg:top-20 lg:order-last lg:self-start" />
+      )}
       <div className={sideBySide ? "contents" : "min-w-0 space-y-4"}>
         {chatInline}
         {showAi && ai.target && (
@@ -163,10 +169,6 @@ export default function WatchInfoPanels({
 
         {commentsRow ? commentsRow(comments) : comments}
       </div>
-
-      {queueBeside && (
-        <PlaybackQueue className="lg:sticky lg:top-20 lg:self-start" />
-      )}
     </div>
   );
 }

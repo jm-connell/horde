@@ -3,8 +3,9 @@ following a channel *subscribing* (the Subscriptions page).
 
 A user follows a channel by hand, or when a library download they queued
 finishes, as the administrator's ``new_channel_subscribe`` setting says
-(``new_channel_mode``): always, by asking on the download's card, or never. An administrator's list is also seeded from the library at startup
-(``seed_administrators``), because every download before follows existed was
+(``new_channel_mode``): by asking on the download's card (the default), always, or
+never. With always, an administrator's list is also seeded from the library at
+startup (``seed_administrators``), because every download before follows existed was
 theirs. Unfollowing keeps a
 row with ``followed = False`` so the next download does not follow it again.
 """
@@ -177,6 +178,11 @@ def followed_urls(session: Session, user_id: int) -> set[str]:
     return {r.channel_url for r in _user_rows(session, user_id) if r.followed}
 
 
+def declined_urls(session: Session, user_id: int) -> list[str]:
+    """Channels the user said no to, or unfollowed: not to be offered again."""
+    return [r.channel_url for r in _user_rows(session, user_id) if not r.followed]
+
+
 def live_urls(session: Session, user_id: int) -> set[str]:
     """Followed channels whose live streams the user wants to see."""
     return {
@@ -327,9 +333,9 @@ def seed_from_library(session: Session, user_id: int) -> int:
 
 
 def seed_administrators() -> int:
-    """At startup: seed every administrator who has no follow rows yet (not
-    when the administrator chose that downloads never subscribe anyone)."""
-    if new_channel_setting()[0] == "never":
+    """At startup: seed every administrator who has no follow rows yet, when the
+    administrator chose that downloads subscribe whoever queued them."""
+    if new_channel_setting()[0] != "always":
         return 0
     with Session(get_engine()) as session:
         admin_ids = session.exec(
@@ -365,7 +371,7 @@ def new_channel_setting() -> tuple[NewChannelMode, bool]:
     data = app_settings.load()
     mode = data.get("new_channel_subscribe")
     return (
-        mode if mode in NEW_CHANNEL_MODES else "always",
+        mode if mode in NEW_CHANNEL_MODES else "ask",
         bool(data.get("new_channel_subscribe_members", True)),
     )
 

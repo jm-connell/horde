@@ -129,6 +129,8 @@ class AppSettingsRead(BaseModel):
     channel_catalog_max_videos: int = 1000
     # Newest uploads Ask indexes per channel, unless the channel has its own limit.
     ask_max_videos: int = 500
+    # Whether captions are fetched for Ask and the search bar.
+    ask_read_captions: bool = True
     direct_youtube_search: bool = True
     youtube_video_search: bool = True
     # Recommended looks for videos on YouTube (needs youtube_video_search too).
@@ -169,6 +171,7 @@ class AppSettingsUpdate(BaseModel):
         ge=app_settings.ASK_MAX_VIDEOS_MIN,
         le=app_settings.ASK_MAX_VIDEOS_MAX,
     )
+    ask_read_captions: bool | None = None
     direct_youtube_search: bool | None = None
     youtube_video_search: bool | None = None
     discovery_enabled: bool | None = None
@@ -213,6 +216,7 @@ MEMBER_HIDDEN_FIELDS = (
     "channel_catalog_enabled",
     "channel_catalog_max_videos",
     "ask_max_videos",
+    "ask_read_captions",
     "max_library_bytes",
     "media_server_sidecars",
     "require_two_factor",
@@ -306,12 +310,17 @@ def _ai_read(data: dict[str, Any], *, admin: bool = True) -> AiSettingsRead:
 
 
 def _settings_read(
-    data: dict[str, Any], ui: dict[str, Any] | None = None, *, admin: bool = True
+    data: dict[str, Any],
+    ui: dict[str, Any] | None = None,
+    *,
+    admin: bool = True,
+    hide_comments: bool = False,
 ) -> AppSettingsRead:
     """``ui`` is the caller's effective preferences; default: the server-wide blob.
 
     ``admin=False`` trims the AI block to ``MEMBER_VISIBLE_AI_FIELDS`` and leaves
     the server-only fields (``MEMBER_HIDDEN_FIELDS``) at their defaults.
+    ``hide_comments`` (parental controls) answers as if comments were off.
     """
     if ui is None:
         server_ui = data.get("ui")
@@ -330,6 +339,7 @@ def _settings_read(
             data.get("channel_catalog_max_videos")
         ),
         ask_max_videos=app_settings.clamp_ask_max_videos(data.get("ask_max_videos")),
+        ask_read_captions=bool(data.get("ask_read_captions", True)),
         direct_youtube_search=app_settings.direct_youtube_search_system(data),
         youtube_video_search=app_settings.youtube_video_search_system(data),
         discovery_enabled=bool(data.get("discovery_enabled", True)),
@@ -338,7 +348,8 @@ def _settings_read(
             data.get("max_library_bytes")
         ),
         media_server_sidecars=bool(data.get(media_sidecars.SETTING)),
-        comments_enabled=bool(data.get(comments_svc.SETTING, True)),
+        comments_enabled=not hide_comments
+        and bool(data.get(comments_svc.SETTING, True)),
         require_two_factor=cast(
             TwoFactorRequirement,
             two_factor.normalize_requirement(data.get("require_two_factor")),
@@ -368,6 +379,7 @@ def get_settings(
         app_settings.load(),
         user_settings.effective_ui(session, user.id),
         admin=user.is_admin,
+        hide_comments=user.hide_comments,
     )
 
 
@@ -405,6 +417,8 @@ def update_settings(
         )
     if payload.ask_max_videos is not None:
         updates["ask_max_videos"] = payload.ask_max_videos
+    if payload.ask_read_captions is not None:
+        updates["ask_read_captions"] = payload.ask_read_captions
     if payload.direct_youtube_search is not None:
         updates["direct_youtube_search"] = bool(payload.direct_youtube_search)
     if payload.youtube_video_search is not None:
@@ -490,6 +504,8 @@ def update_settings(
     data = app_settings.save(updates) if updates else app_settings.load()
     if ask_limit_changed:
         kb_channels.default_limit_changed(session)
+    if updates.get("ask_read_captions") is True:
+        ctx.knowledge.wake.set()
     if turned_on:
         ctx.sidecars.write_all()
     if updates.get(comments_svc.SETTING) is True:
@@ -501,7 +517,9 @@ def update_settings(
         ui = user_settings.save_ui(session, user.id, ui_patch)
     else:
         ui = user_settings.effective_ui(session, user.id)
-    return _settings_read(data, ui, admin=user.is_admin)
+    return _settings_read(
+        data, ui, admin=user.is_admin, hide_comments=user.hide_comments
+    )
 
 
 class MediaSidecarsRemoval(BaseModel):

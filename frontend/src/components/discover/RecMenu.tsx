@@ -32,7 +32,7 @@ export default function RecMenu({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { flip, anchorRef } = useFlipMenu(open, 120);
+  const { flip, anchorRef } = useFlipMenu(open, () => setOpen(false), 120);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {

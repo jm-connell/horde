@@ -16,6 +16,7 @@ from ..models import Video, VideoComment, VideoCommentState, require_id
 from ..parental_guard import stream_guard, video_guard
 from ..schemas import CommentRead, LiveCommentsRead, VideoCommentsRead
 from ..services import comments as comments_svc
+from ..services.auth.accounts import AuthUser
 from ..services.comments import fetch, live, store
 from ..services.comments import worker as comments_worker
 from ..services.comments.fetch import FetchedComment
@@ -62,8 +63,15 @@ def _threads[C: (VideoComment, FetchedComment)](
     return [_comment(t.comment, t.replies) for t in store.threads(comments)]
 
 
-def _video_comments(session: Session, video: Video) -> VideoCommentsRead:
-    if not comments_svc.enabled():
+def _shown_to(user: AuthUser) -> bool:
+    """Comments are on for everyone, and not hidden from this member."""
+    return comments_svc.enabled() and not user.hide_comments
+
+
+def _video_comments(
+    session: Session, video: Video, user: AuthUser
+) -> VideoCommentsRead:
+    if not _shown_to(user):
         return VideoCommentsRead(status="off")
     if video.youtube_id is None:
         return VideoCommentsRead(status="not_youtube")
@@ -90,9 +98,13 @@ def _video_or_404(session: Session, video_id: int) -> Video:
 
 
 @router.get("/videos/{video_id}/comments", response_model=VideoCommentsRead)
-def video_comments(video_id: int, session: Session = Depends(get_session)):
+def video_comments(
+    video_id: int,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
+):
     """The comments saved with a library video, top-level in YouTube's order."""
-    return _video_comments(session, _video_or_404(session, video_id))
+    return _video_comments(session, _video_or_404(session, video_id), user)
 
 
 @router.post(
@@ -104,13 +116,14 @@ def refresh_video_comments(
     video_id: int,
     session: Session = Depends(get_session),
     ctx: AppContext = Depends(get_ctx),
+    user: AuthUser = Depends(current_user),
 ):
     """Fetch and save a library video's top comments now, then return them.
 
     The background schedule carries on from here (the next refresh age).
     """
     video = _video_or_404(session, video_id)
-    _require_enabled()
+    _require_shown(user)
     if video.youtube_id is None:
         raise CodedHTTPException(
             409, "This video did not come from YouTube", "not_youtube"
@@ -126,11 +139,11 @@ def refresh_video_comments(
         ctx.comments.pause(comments_worker.PAUSE_ON_LIMIT_SEC)
     _raise_for_failure(result)
     session.refresh(video)
-    return _video_comments(session, video)
+    return _video_comments(session, video, user)
 
 
-def _require_enabled() -> None:
-    if not comments_svc.enabled():
+def _require_shown(user: AuthUser) -> None:
+    if not _shown_to(user):
         raise CodedHTTPException(409, "Comments are turned off", "comments_off")
 
 
@@ -154,13 +167,17 @@ def _raise_for_failure(result: fetch.FetchResult) -> None:
     response_model=LiveCommentsRead,
     dependencies=[Depends(stream_guard), Depends(ytdlp_slot)],
 )
-def live_comments(youtube_id: str, limit: int = fetch.TOP_COMMENTS):
+def live_comments(
+    youtube_id: str,
+    limit: int = fetch.TOP_COMMENTS,
+    user: AuthUser = Depends(current_user),
+):
     """The top ``limit`` comments of any YouTube video, read from YouTube now.
 
     ``limit`` is one of 100, 300 or 1000 (follow ``next_limit``). Not saved; a
     result is kept in memory for 30 minutes.
     """
-    _require_enabled()
+    _require_shown(user)
     if not _YT_ID.fullmatch(youtube_id):
         raise CodedHTTPException(422, "Not a YouTube video id", "invalid_youtube_id")
     if limit not in live.LIVE_STEPS:

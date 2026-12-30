@@ -1,13 +1,16 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { ApiError } from "../../api/client";
 import { describeError } from "../../apiErrors";
 import Collapse from "../../components/Collapse";
+import NewUploadsOption from "../../components/NewUploadsOption";
 import { button } from "../../components/buttons";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
+import { useAfterPause } from "../../hooks/useAfterPause";
 import { useSubscribe } from "../../queries/follows";
+import { NEW_UPLOADS_PRESET } from "../../presets";
 import { queryKeys } from "../../queries/keys";
 import { formatCompactCount } from "../../utils";
 import { normalizeChannelUrl } from "../../utils/followUrl";
@@ -99,10 +102,13 @@ function Avatar({
  */
 export default function AddChannel({
   subscribed,
+  downloading,
   onTextChange,
 }: {
   subscribed: Set<string>;
-  /** The box's text as typed, so the page can show matching subscriptions. */
+  /** Channels whose new uploads are downloaded already (for everyone). */
+  downloading: Set<string>;
+  /** The box's text once typing pauses, for the page to show matching subscriptions. */
   onTextChange: (text: string) => void;
 }) {
   const { can } = useAuth();
@@ -111,14 +117,17 @@ export default function AddChannel({
   const { subscribeAndDownload, mayIndex } = useSubscribe();
   const inputId = useId();
   const resultsId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLUListElement>(null);
   const [value, setValue] = useState("");
   const [picked, setPicked] = useState<Candidate | null>(null);
   const [autodownload, setAutodownload] = useState(false);
+  const [uploadsPreset, setUploadsPreset] = useState(NEW_UPLOADS_PRESET);
   const [indexAsk, setIndexAsk] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const text = value.trim();
-  useEffect(() => onTextChange(text), [text, onTextChange]);
+  useAfterPause(text, onTextChange);
   const debounced = useDebounced(text);
   const isLink = LINK_RE.test(debounced);
   const ready = debounced.length >= 2 && !picked;
@@ -159,6 +168,9 @@ export default function AddChannel({
   const already =
     !!found && subscribed.has(normalizeChannelUrl(found.channelUrl) ?? "");
 
+  const downloads =
+    !!found && downloading.has(normalizeChannelUrl(found.channelUrl) ?? "");
+
   let note: string | null = null;
   if (!loading && ready && isLink && preview.isError)
     note =
@@ -181,6 +193,13 @@ export default function AddChannel({
     setValue(hit.name);
   };
 
+  /** The i-th channel found; before the first, the box. */
+  const focusResult = (i: number) => {
+    const hits = resultsRef.current?.querySelectorAll("button") ?? [];
+    if (i < 0) inputRef.current?.focus();
+    else hits[Math.min(i, hits.length - 1)]?.focus();
+  };
+
   const add = async () => {
     if (!found || already) {
       if (results[0]) pick(results[0]);
@@ -190,7 +209,7 @@ export default function AddChannel({
     try {
       await subscribeAndDownload(found.channelUrl, found.name, {
         indexAsk,
-        preset: autodownload ? "1080p" : null,
+        preset: autodownload && !downloads ? uploadsPreset : null,
       });
       setValue("");
       setPicked(null);
@@ -205,8 +224,10 @@ export default function AddChannel({
   };
 
   return (
+    // On a phone it is no box: straight on the page, level with the list. The
+    // important marks beat .ui-panel's own fill and blur.
     <form
-      className="ui-panel mb-6 rounded-xl bg-ink-900 p-4 ring-1 ring-ink-700"
+      className="ui-panel mb-6 rounded-xl bg-ink-900 p-4 ring-1 ring-ink-700 max-sm:mb-4 max-sm:rounded-none max-sm:bg-transparent! max-sm:p-0 max-sm:ring-0 max-sm:backdrop-filter-none!"
       onSubmit={(e) => {
         e.preventDefault();
         void add();
@@ -218,13 +239,19 @@ export default function AddChannel({
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <input
+            ref={inputRef}
             id={inputId}
             value={value}
             onChange={(e) => {
               setValue(e.target.value);
               setPicked(null);
             }}
-            placeholder="Add a channel: search, link or @handle"
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowDown" || results.length === 0) return;
+              e.preventDefault();
+              focusResult(0);
+            }}
+            placeholder="Name, link or @handle"
             autoComplete="off"
             aria-controls={results.length ? resultsId : undefined}
             aria-busy={loading || undefined}
@@ -251,17 +278,33 @@ export default function AddChannel({
 
       {results.length > 0 && (
         <ul
+          ref={resultsRef}
           id={resultsId}
           aria-label="Channels found"
           className="mt-2 space-y-0.5"
         >
-          {results.map((hit) => {
+          {results.map((hit, i) => {
             const known = subscribed.has(normalizeChannelUrl(hit.url) ?? "");
             return (
               <li key={hit.url}>
                 <button
                   type="button"
-                  onClick={() => pick(hit)}
+                  onClick={(e) => {
+                    pick(hit);
+                    // The list goes: with the keyboard, Enter in the box is
+                    // the way on.
+                    if (e.detail === 0) focusResult(-1);
+                  }}
+                  onKeyDown={(e) => {
+                    const to = {
+                      ArrowDown: i + 1,
+                      ArrowUp: i - 1,
+                      Escape: -1,
+                    }[e.key];
+                    if (to === undefined) return;
+                    e.preventDefault();
+                    focusResult(to);
+                  }}
                   className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-ink-800 focus-visible:bg-ink-800"
                 >
                   <Avatar
@@ -309,16 +352,20 @@ export default function AddChannel({
                 </p>
               </div>
             </div>
+            {!already && downloads && (
+              <p className="text-xs text-muted">
+                New uploads of this channel are downloaded already.
+              </p>
+            )}
             {!already && (can("download") || mayIndex) && (
-              <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-200">
-                {can("download") && (
-                  <label className="flex items-center gap-2.5">
-                    <Toggle
-                      checked={autodownload}
-                      onChange={() => setAutodownload((v) => !v)}
-                    />
-                    Download new uploads (1080p)
-                  </label>
+              <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-200 empty:hidden">
+                {can("download") && !downloads && (
+                  <NewUploadsOption
+                    on={autodownload}
+                    onToggle={() => setAutodownload((v) => !v)}
+                    preset={uploadsPreset}
+                    onPreset={setUploadsPreset}
+                  />
                 )}
                 {mayIndex && (
                   <label className="flex items-center gap-2.5">

@@ -180,6 +180,38 @@ test("a large saved copy is served in parts, however much is asked for", async (
   expect(result.misplaced).toBe(0);
 });
 
+// Every failed load used to read "Video not found", also after the connection
+// was back.
+test("offline, a video that is not saved here says so and loads once connected", async ({
+  page,
+  context,
+}) => {
+  const { items } = await (await page.request.get("/api/videos")).json();
+  const { id } = items.find((v: { title: string }) => v.title === TITLE);
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
+    .toBe(true);
+
+  await context.setOffline(true);
+  await page.goto(`/watch/${id}`);
+  await expect(
+    page.getByText("You’re offline, and this video isn’t saved on this device.")
+  ).toBeVisible();
+  await expect(page.getByText("Video not found")).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Offline videos" })
+  ).toHaveAttribute("href", "/offline");
+
+  await context.setOffline(false);
+  await expect(
+    page.getByRole("heading", { name: TITLE, level: 1 })
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("video")).toHaveCount(1);
+});
+
 test.describe("offline downloads (mobile)", () => {
   test.use({
     viewport: { width: 390, height: 844 },
@@ -215,10 +247,10 @@ test.describe("offline downloads (mobile)", () => {
       await expect(
         page.getByRole("heading", { name: TITLE, level: 1 })
       ).toBeVisible();
-      const btn = page.locator("[data-horde='download-button']");
-      await expect(btn).toHaveAttribute("data-status", "none");
+      const actions = page.locator("[data-horde='watch-actions']");
+      await expect(actions).toHaveAttribute("data-download", "none");
       await saveToDevice(page);
-      await expect(btn).toHaveAttribute("data-status", "saved", {
+      await expect(actions).toHaveAttribute("data-download", "saved", {
         timeout: 45_000,
       });
     });

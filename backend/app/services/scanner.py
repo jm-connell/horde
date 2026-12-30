@@ -479,20 +479,58 @@ def scan_once(
 
 def scan_for_new_files() -> tuple[int, int]:
     """User-triggered scan from the Import page. Waits for any in-flight walk."""
-    return scan_once(
+    found = scan_once(
         blocking=True,
         requeue_skipped=True,
         record_empty=True,
         reason="Manual scan from the Import page",
         reprobe_unplayable=True,
     )
+    if not _suspended.is_set():
+        cleanup_orphans(_gone_review_ids())
+    return found
 
 
-def cleanup_orphans() -> int:
-    """Remove review rows that point at files which no longer exist on disk.
+def _gone_review_ids() -> set[int]:
+    """The review rows whose file is not on disk. None of them when no file that
+    Horde knows is there: that is a drive which is not mounted."""
+    root = get_paths().downloads
+    with Session(get_engine()) as session:
+        waiting = session.exec(
+            select(col(Video.id), col(Video.file_path))
+            .where(Video.needs_review == True)  # noqa: E712 - SQL column comparison, not a Python truth test
+            .where(col(Video.status) != VideoStatus.missing)
+        ).all()
+        gone = {
+            vid
+            for vid, path in waiting
+            if vid is not None and not (root / path).exists()
+        }
+        if gone and not any((root / p).exists() for p in _known_file_paths(session)):
+            return set()
+    return gone
 
-    These are typically leftovers from before the fragment-aware scanner, e.g.
-    a yt-dlp fragment that was ingested and then deleted once the merge ran.
+
+def forget_gone_files(gone_before: set[int]) -> set[int]:
+    """Drop the review rows whose file was gone at the last look as well, and
+    return the others that are gone now.
+
+    One look is not enough: an approval moves the file before it saves the row.
+    """
+    if _suspended.is_set():
+        return set()
+    gone = _gone_review_ids()
+    cleanup_orphans(gone & gone_before)
+    return gone - gone_before
+
+
+def cleanup_orphans(only: set[int] | None = None) -> int:
+    """Remove review rows (all, or ``only`` these) that point at files which no
+    longer exist on disk.
+
+    At startup these are typically leftovers from before the fragment-aware
+    scanner, e.g. a yt-dlp fragment that was ingested and then deleted once the
+    merge ran.
     """
     removed = 0
     doomed: list[Path] = []
@@ -504,6 +542,8 @@ def cleanup_orphans() -> int:
             .where(col(Video.status) != VideoStatus.missing)
         ).all()
         for video in rows:
+            if only is not None and video.id not in only:
+                continue
             if (get_paths().downloads / video.file_path).exists():
                 continue
             doomed += delete_video_cascade(session, video, False, commit=False)
@@ -570,9 +610,16 @@ def _polling_loop(worker: BackgroundWorker) -> None:
     # while a large library is walked; the watchdog already covers new files.
     scan_failures = FailureLog(logger, "library scan failed")
     expire_failures = FailureLog(logger, "expiring stale import progress failed")
+    gone_failures = FailureLog(logger, "dropping import entries without a file failed")
+    gone: set[int] = set()
     _scan_pass(worker, scan_failures, expire_failures, expire_progress=False)
     while not worker.sleep(SCAN_INTERVAL_SEC):
         _scan_pass(worker, scan_failures, expire_failures, expire_progress=True)
+        try:
+            gone = forget_gone_files(gone)
+            gone_failures.ok()
+        except Exception:  # noqa: BLE001 - FailureLog logs the traceback
+            gone_failures.failed()
 
 
 def create_scanner_workers() -> list[ManagedWorker]:

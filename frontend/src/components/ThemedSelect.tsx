@@ -25,6 +25,16 @@ export function filterThemedSelectOptions<T extends string>(
   );
 }
 
+/** Scroll the list to its chosen option. Not `scrollIntoView`: that also moves
+ *  the menu around the list, which is still unfolding. */
+function showChosen(option: HTMLElement | null) {
+  const list = option?.closest(".horde-meta-scrollbar");
+  if (!option || !list) return;
+  const row = option.getBoundingClientRect();
+  const box = list.getBoundingClientRect();
+  list.scrollTop += (row.top + row.bottom - box.top - box.bottom) / 2;
+}
+
 interface Props<T extends string> {
   value: T;
   options: ThemedSelectOption<T>[];
@@ -42,6 +52,9 @@ interface Props<T extends string> {
   /** Shown when `value` is none of the options (a menu that acts, not a choice). */
   placeholder?: string;
   defaultOpen?: boolean;
+  /** As wide as its longest option, so picking another one moves nothing
+   *  beside it. Without it the control follows the current label or its box. */
+  fitOptions?: boolean;
 }
 
 export default function ThemedSelect<T extends string>({
@@ -59,6 +72,7 @@ export default function ThemedSelect<T extends string>({
   searchPlaceholder = "Search…",
   placeholder,
   defaultOpen = false,
+  fitOptions = false,
 }: Props<T>) {
   const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
@@ -69,16 +83,24 @@ export default function ThemedSelect<T extends string>({
     options.find((o) => o.value === value) ??
     (placeholder ? undefined : options[0]);
   const compact = size === "compact";
-  const { flip, anchorRef } = useFlipMenu(open, compact ? 200 : 320);
-  const visible = useMemo(
-    () => (searchable ? filterThemedSelectOptions(options, query) : options),
-    [searchable, options, query]
-  );
-
   const close = () => {
     setOpen(false);
     setQuery("");
   };
+  // The arrow keys apply each option as they reach it: Escape and Back put the
+  // one from before them back.
+  const before = useRef<T | null>(null);
+  const cancel = () => {
+    if (before.current !== null) onChange(before.current);
+    close();
+  };
+  const cancelRef = useRef(cancel);
+  cancelRef.current = cancel;
+  const { flip, anchorRef } = useFlipMenu(open, cancel, compact ? 200 : 320);
+  const visible = useMemo(
+    () => (searchable ? filterThemedSelectOptions(options, query) : options),
+    [searchable, options, query]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -89,6 +111,7 @@ export default function ThemedSelect<T extends string>({
 
   useEffect(() => {
     if (!open) return;
+    before.current = null;
     const onDoc = (e: MouseEvent) => {
       const t = e.target as Node;
       if (anchorRef.current?.contains(t)) return;
@@ -96,7 +119,7 @@ export default function ThemedSelect<T extends string>({
       close();
     };
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") cancelRef.current();
     };
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
@@ -119,7 +142,10 @@ export default function ThemedSelect<T extends string>({
     }
     const idx = options.findIndex((o) => o.value === value);
     const next = options[(idx + dir + options.length) % options.length];
-    if (next) onChange(next.value);
+    if (!next) return;
+    // A menu that acts has no choice to go back to.
+    if (idx >= 0) before.current ??= value;
+    onChange(next.value);
   };
 
   const listClass = listClassName || (compact ? "max-h-56" : "max-h-64");
@@ -153,7 +179,12 @@ export default function ThemedSelect<T extends string>({
                   {opt.group}
                 </li>
               ) : null}
-              <li role="option" aria-selected={active} id={optId}>
+              <li
+                ref={open && active && !searchable ? showChosen : undefined}
+                role="option"
+                aria-selected={active}
+                id={optId}
+              >
                 <button
                   type="button"
                   className={`flex w-full items-start gap-3 px-3 py-2 text-left transition-colors ${
@@ -223,7 +254,7 @@ export default function ThemedSelect<T extends string>({
     <div ref={anchorRef} className={`relative inline-block ${className}`}>
       {searchable ? (
         <div
-          className={`ui-panel ui-menu ui-interactive inline-flex max-w-full items-center border border-ink-700 bg-ink-900 text-left outline-hidden focus-within:border-accent ${
+          className={`ui-panel ui-interactive inline-flex max-w-full items-center border border-ink-700 bg-ink-900 text-left outline-hidden focus-within:border-accent ${
             compact
               ? "gap-1 rounded-sm px-1.5 py-0.5"
               : "gap-2 rounded-lg px-3 py-2"
@@ -293,14 +324,27 @@ export default function ThemedSelect<T extends string>({
           aria-controls={listId}
           onClick={() => !disabled && setOpen((v) => !v)}
           onKeyDown={onTriggerKeyDown}
-          className={`ui-panel ui-menu ui-interactive inline-flex max-w-full items-center border border-ink-700 bg-ink-900 text-left outline-hidden hover:border-accent focus:border-accent disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`ui-panel ui-interactive inline-flex max-w-full items-center border border-ink-700 bg-ink-900 text-left outline-hidden hover:border-accent focus:border-accent disabled:cursor-not-allowed disabled:opacity-50 ${
             compact
               ? "gap-1 rounded-sm px-1.5 py-0.5 text-xs text-gray-400"
               : "gap-2 rounded-lg px-3 py-2 text-sm text-gray-100"
           } ${buttonClassName}`}
         >
-          <span className="min-w-0 truncate">
-            {selected?.label ?? placeholder ?? value}
+          <span className="grid min-w-0 grid-cols-[minmax(0,auto)]">
+            <span className="truncate">
+              {selected?.label ?? placeholder ?? value}
+            </span>
+            {/* Every label sets the width without showing (generated content,
+                so it is not in the control's text either). */}
+            {fitOptions &&
+              options.map((o) => (
+                <span
+                  key={o.value}
+                  aria-hidden
+                  data-label={o.label}
+                  className="invisible h-0 overflow-hidden whitespace-nowrap before:content-[attr(data-label)]"
+                />
+              ))}
           </span>
           {selected?.hint ? (
             <span

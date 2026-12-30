@@ -32,6 +32,7 @@ function job(patch: Partial<DownloadJob> & { url: string }): DownloadJob {
     id: 1,
     quality_preset: "1080p",
     mine: true,
+    may_remove: true,
     status: "queued",
     progress: 0,
     title: null,
@@ -51,6 +52,7 @@ function job(patch: Partial<DownloadJob> & { url: string }): DownloadJob {
     looked_up: true,
     video_missing: false,
     superseded: false,
+    subtitles: [],
     ...patch,
   };
 }

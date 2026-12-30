@@ -23,7 +23,14 @@ from ...models import (
     VideoStatus,
     require_id,
 )
-from .. import activity, compat_rendition, library, media_sidecars, scanner
+from .. import (
+    activity,
+    compat_rendition,
+    library,
+    media_sidecars,
+    parental,
+    scanner,
+)
 from ..fsutil import MoveJournal, is_within, safe_unlink
 from ..media_info import apply_stream_info, needs_compat, probe_stream_info
 from ..metadata import (
@@ -234,6 +241,7 @@ def complete_download(task: PostprocessTask) -> int | None:
     if spec.is_device:
         # Before the job is done: the device asks for it as soon as it hears so.
         fetch_to(info.get("thumbnail"), device_thumbnail_path(spec.job_id))
+        subtitles.write_known_subtitles(media.final_path, info)
         if task.cancel_event.is_set():
             raise DownloadCancelled()
         _complete_device(spec, info, media.final_path, facts, warnings)
@@ -280,6 +288,7 @@ def _complete_device(
         status=JobStatus.completed,
         progress=100.0,
         title=title,
+        channel=channel,
         device_file_path=to_rel_path(final_path),
         file_size=facts.file_size,
         height_px=facts.height,
@@ -468,6 +477,7 @@ def _complete_library(
         status=JobStatus.completed,
         progress=100.0,
         title=info.get("title"),
+        channel=committed.channel_name,
         video_id=video_id,
         file_size=facts.file_size,
         height_px=facts.height,
@@ -679,6 +689,10 @@ def commit_library_video(request: CommitRequest) -> CommittedVideo:
         _apply_channel(video, request, job)
         _apply_remote_metadata(session, video, request.info, is_replace)
         _apply_file_facts(video, request)
+        info = request.info
+        parental.learn_addresses(
+            session, info.get("uploader_url"), info.get("channel_url")
+        )
 
         session.commit()
         session.refresh(video)

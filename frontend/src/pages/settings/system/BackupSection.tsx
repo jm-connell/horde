@@ -1,15 +1,12 @@
 import { useState } from "react";
 import { useLastRestore } from "../../../queries/backup";
 import { useSettingsPage } from "../context";
-import { PANEL_BTN } from "../constants";
+import { PANEL_BTN, SUBHEAD } from "../constants";
 import { Section } from "../ui";
 import AutomaticBackups from "./AutomaticBackups";
 import CreateBackupDialog from "./CreateBackupDialog";
 import LastRestoreReport from "./LastRestoreReport";
 import RestorePanel from "./RestorePanel";
-
-const SUBHEAD =
-  "mb-2 text-xs font-semibold uppercase tracking-wider text-muted";
 
 /** Settings → System → Backup: create, schedule and restore backups. */
 export default function BackupSection() {
@@ -29,18 +26,15 @@ export default function BackupSection() {
           "import",
           "move",
           "migrate",
-          "passphrase"
+          "passphrase",
+          "automatic backups",
+          "folder",
+          "network share"
         )
       }
     >
-      <p className="mb-4 max-w-2xl text-xs text-muted">
-        A backup holds the accounts, settings, playlists, subscriptions, watch
-        history, notes and tags. Restore it on a new Horde and the library comes
-        back, ready to download its videos again.
-      </p>
       <div className="space-y-6">
         <div>
-          <h3 className={SUBHEAD}>Create a backup</h3>
           <button
             type="button"
             className={PANEL_BTN}

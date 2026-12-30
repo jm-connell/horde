@@ -22,7 +22,7 @@ export default function ForgotPassword({
   /** Signed in with the new password. */
   onSignedIn: (user: AuthUser, password: string) => void | Promise<void>;
   /**
-   * The password was reset, but the account has two-step sign-in: the sign-in
+   * The password was reset, but the account has two-factor authentication: the sign-in
    * continues with the code step, using this ticket.
    */
   onSecondStep: (pendingToken: string, password: string) => void;

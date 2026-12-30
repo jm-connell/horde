@@ -49,10 +49,10 @@ test("members see only their own preferences and what their permissions allow", 
 }) => {
   await page.goto("/settings?tab=library");
   await expect(
-    page.getByRole("heading", { name: "Metadata and video lists" })
+    page.getByRole("heading", { name: "Search and Recommended" })
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Progress expiry" })
+    page.getByRole("heading", { name: "Forget video progress after" })
   ).toBeVisible();
 
   const ctx = await contextAs(browser, baseURL, "member");
@@ -80,7 +80,9 @@ test("members see only their own preferences and what their permissions allow", 
     "Use my data",
     "Downloads",
   ]);
-  await expect(member.getByLabel("Progress expiry in days")).toHaveCount(0);
+  await expect(
+    member.getByLabel("Forget video progress after, in days")
+  ).toHaveCount(0);
   // A search for a server setting finds nothing to jump to.
   await member.getByLabel("Search settings").fill("catalog");
   await expect(tabs.getByRole("tab", { name: "Library" })).toHaveAttribute(
@@ -98,7 +100,7 @@ test("members see only their own preferences and what their permissions allow", 
   expect(picked.ok()).toBeTruthy();
   await member.goto("/settings?tab=appearance");
   await expect(
-    member.getByText("An administrator can upload them.")
+    member.getByText("An administrator can add them.")
   ).toBeVisible();
   await expect(member.getByText("Image or GIF / WebM")).toHaveCount(0);
   await expect(
@@ -198,7 +200,9 @@ test("a second administrator sees every setting the first one does", async ({
   await expect(
     second.getByRole("radiogroup", { name: "Playback compatibility" })
   ).toBeVisible();
-  await expect(second.getByLabel("Progress expiry in days")).toBeVisible();
+  await expect(
+    second.getByLabel("Forget video progress after, in days")
+  ).toBeVisible();
   // And the server lets them change server-wide settings.
   const saved = await ctx.request.patch("/api/settings", {
     headers: CSRF_HEADERS,
@@ -237,7 +241,7 @@ test("a promotion or demotion reaches an open page without a reload", async ({
   );
   await expect(tabs.getByRole("tab")).toHaveCount(5);
   await expect(
-    member.getByRole("heading", { name: "Metadata and video lists" })
+    member.getByRole("heading", { name: "Search and Recommended" })
   ).toBeVisible();
   // The provider setup is the real one, not the member's trimmed copy.
   await tabs.getByRole("tab", { name: "AI" }).click();
@@ -451,12 +455,13 @@ test("the administrator chooses what downloads from new channels do", async ({
 }) => {
   await page.goto("/settings?tab=library&find=new-channel-subscribe");
   const choice = page.locator('[data-setting="new-channel-subscribe"]');
+  // A download subscribes nobody unless the administrator says so.
   await expect(
-    choice.getByRole("button", { name: "Subscribe", exact: true })
+    choice.getByRole("button", { name: "Ask on the download" })
   ).toHaveAttribute("aria-pressed", "true");
   // There are members here, so whether they count is offered too.
   const members = page.getByRole("switch", {
-    name: /Include new channels from members/,
+    name: /Include other users’ downloads/,
   });
   await expect(members).toBeChecked();
 
@@ -466,18 +471,19 @@ test("the administrator chooses what downloads from new channels do", async ({
       r.request().method() === "PATCH" &&
       r.ok()
   );
-  await choice.getByRole("button", { name: "Ask on the download" }).click();
+  await choice.getByRole("button", { name: "Always" }).click();
   expect((await saved).request().postDataJSON()).toEqual({
-    new_channel_subscribe: "ask",
+    new_channel_subscribe: "always",
   });
-  await expect(
-    choice.getByRole("button", { name: "Ask on the download" })
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(choice.getByRole("button", { name: "Always" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
 
   // Never leaves nothing for members to be included in.
   await choice.getByRole("button", { name: "Never" }).click();
   await expect(members).toHaveCount(0);
-  await choice.getByRole("button", { name: "Subscribe", exact: true }).click();
+  await choice.getByRole("button", { name: "Ask on the download" }).click();
   await expect(members).toBeVisible();
 });
 
@@ -503,10 +509,27 @@ test("the administrator makes a monitoring token that only reads stats", async (
     const token = (await shown.textContent())!.trim();
     const auth = { Authorization: `Bearer ${token}` };
 
-    // The token reads the summary and nothing that needs an account.
-    const summary = await dashboard.get("/api/stats/summary", {
+    // It says where to send it, and the token reads what is there.
+    const address = section.getByLabel("Metrics address", { exact: true });
+    await expect(address).toHaveText(`${baseURL}/api/metrics`);
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await section.getByRole("button", { name: "Copy metrics address" }).click();
+    await expect(section.getByText("Copied.")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      `${baseURL}/api/metrics`
+    );
+    const metrics = await dashboard.get((await address.textContent())!, {
       headers: auth,
     });
+    expect(await metrics.text()).toContain("horde_library_videos");
+    const summary = await dashboard.get(
+      (await section
+        .getByLabel("Summary address", { exact: true })
+        .textContent())!,
+      { headers: auth }
+    );
     expect(summary.status()).toBe(200);
     expect((await summary.json()).library.video_count).toBeGreaterThan(0);
     expect(
@@ -524,7 +547,7 @@ test("the administrator makes a monitoring token that only reads stats", async (
       .getByRole("dialog")
       .getByRole("button", { name: "Revoke" })
       .click();
-    await expect(section.getByText(/^No token\./)).toBeVisible();
+    await expect(section.getByText("No token")).toBeVisible();
     expect(
       (await dashboard.get("/api/stats/summary", { headers: auth })).status()
     ).toBe(401);

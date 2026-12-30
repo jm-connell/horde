@@ -7,10 +7,11 @@ from dataclasses import asdict
 from datetime import timedelta
 from typing import cast
 
-from fastapi import APIRouter, Depends, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
+from .. import base_path, config
 from ..auth import (
     CodedHTTPException,
     current_user,
@@ -37,6 +38,7 @@ from ..schemas import (
     PasswordResetRequest,
     PasswordVerify,
     ReauthRequest,
+    RemovedAccounts,
     SessionList,
     SessionRead,
     TotpLoginRequest,
@@ -88,9 +90,9 @@ def user_read(user: AuthUser) -> AuthUserRead:
         two_factor_enrollment_required=user.must_enroll_two_factor,
         allowed_channels=None
         if user.allowed is None
-        else [
-            AllowedChannelRead(url=c.url, name=c.name) for c in user.allowed.channels
-        ],
+        else [AllowedChannelRead(**asdict(c)) for c in user.allowed.channels],
+        hide_comments=user.hide_comments,
+        hide_youtube_links=user.hide_youtube_links,
     )
 
 
@@ -104,8 +106,47 @@ def _set_session_cookie(
         httponly=True,
         samesite="lax",
         secure=runtime.is_https(request),
-        path="/",
+        path=base_path.cookie_path(),
     )
+    _drop_root_cookie(response, accounts.SESSION_COOKIE)
+
+
+def _drop_root_cookie(response: Response, name: str) -> None:
+    """Under a base path, end the cookie from before it was set: the browser
+    sends both, and the old one would win."""
+    if config.BASE_PATH:
+        response.delete_cookie(name, path="/")
+
+
+def _narrow_cookies(request: Request, response: Response) -> None:
+    """Give a browser that is signed in its cookies again, for the base path only.
+
+    From before Horde moved there they hold for the whole address, so the other
+    apps at it receive them. The request does not say which kind it carries.
+    """
+    runtime = _runtime(request)
+    for name, max_age in (
+        (accounts.SESSION_COOKIE, int(accounts.SESSION_TTL / timedelta(seconds=1))),
+        (device_cookie.COOKIE, device_cookie.MAX_AGE_SEC),
+    ):
+        value = base_path.first_cookie(request, name)
+        if value is None:
+            continue
+        response.set_cookie(
+            name,
+            value,
+            max_age=max_age,
+            httponly=True,
+            samesite="lax",
+            secure=runtime.is_https(request),
+            path=base_path.cookie_path(),
+        )
+        _drop_root_cookie(response, name)
+
+
+def _end_session_cookie(response: Response) -> None:
+    response.delete_cookie(accounts.SESSION_COOKIE, path=base_path.cookie_path())
+    _drop_root_cookie(response, accounts.SESSION_COOKIE)
 
 
 def _announce_new_device(
@@ -149,9 +190,13 @@ def _open_session(
 
 
 @router.get("/state", response_model=AuthState)
-def auth_state(request: Request, session: Session = Depends(get_session)):
+def auth_state(
+    request: Request, response: Response, session: Session = Depends(get_session)
+):
     """What the SPA needs to decide between setup, sign-in and the app."""
     user: AuthUser | None = getattr(request.state, "user", None)
+    if config.BASE_PATH and user:
+        _narrow_cookies(request, response)
     return AuthState(
         users_exist=accounts.count_users(session) > 0,
         authenticated=user is not None,
@@ -221,7 +266,7 @@ def _known_device(
     request: Request, runtime: AuthRuntime, user: User | None
 ) -> str | None:
     """The device id if the browser holds a current known-device cookie for ``user``."""
-    value = request.cookies.get(device_cookie.COOKIE)
+    value = base_path.first_cookie(request, device_cookie.COOKIE)
     return device_cookie.verify(runtime.secret(), value, user) if value else None
 
 
@@ -239,8 +284,9 @@ def _remember_device(
         httponly=True,
         samesite="lax",
         secure=runtime.is_https(request),
-        path="/",
+        path=base_path.cookie_path(),
     )
+    _drop_root_cookie(response, device_cookie.COOKIE)
 
 
 def _note_failed_sign_in(
@@ -406,11 +452,11 @@ def logout(
     session: Session = Depends(get_session),
     _user: AuthUser = Depends(current_user),
 ):
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     if token:
         accounts.end_session(session, token)
     response = Response(status_code=204)
-    response.delete_cookie(accounts.SESSION_COOKIE, path="/")
+    _end_session_cookie(response)
     return response
 
 
@@ -609,7 +655,7 @@ def change_password(
 ):
     """Change your own password. Your other browsers are signed out."""
     row = _verify_current_password(request, session, user, payload.current_password)
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     with _runtime(request).hashing.slot():
         accounts.set_password(
             session,
@@ -643,14 +689,14 @@ def reauthenticate(
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
-    """Prove your password (and a code, with two-step sign-in) to this browser again.
+    """Prove your password (and a code, with two-factor authentication) to this browser again.
 
     The sensitive administrator actions (a new account, another account's
     password, ...) need this within the last 10 minutes of a sign-in; they answer
     403 ``reauth_required`` otherwise. Same throttle as the other password checks.
     """
     row = _own_row(session, request, user)
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     if not token:
         raise CodedHTTPException(401, "Sign in to continue", "auth_required")
     if two_factor.is_enabled(row):
@@ -685,14 +731,29 @@ def update_me(
     return user_read(AuthUser.of(row))
 
 
-# --- Two-step sign-in -----------------------------------------------------------
+@router.get("/removed-accounts", response_model=RemovedAccounts)
+def removed_accounts(
+    ids: list[int] = Query(default=[], alias="id", max_length=100),
+    session: Session = Depends(get_session),
+):
+    """Which of these accounts no longer exist.
+
+    A browser that several people use asks about those that saved private downloads
+    in it: only the owner may remove those, so once the account is gone the others
+    may. It tells nothing else about an account.
+    """
+    existing = accounts.existing_ids(session, ids)
+    return RemovedAccounts(removed=sorted(set(ids) - existing))
+
+
+# --- Two-factor authentication -----------------------------------------------------------
 
 #: Secrets and recovery codes must not be kept by any cache.
 _NO_STORE = {"Cache-Control": "no-store"}
 
 
 def _own_row(session: Session, request: Request, user: AuthUser) -> User:
-    """The caller's row, for the two-step routes (which make no sense without sign-in)."""
+    """The caller's row, for the two-factor routes (which make no sense without sign-in)."""
     _refuse_when_auth_disabled(_runtime(request))
     row = accounts.get_user(session, user.id)
     if row is None:
@@ -705,7 +766,7 @@ def _prove_second_factor(
 ) -> User:
     """The caller's row once they gave the current password *and* a valid code.
 
-    Turning two-step sign-in off, or replacing its recovery codes, is as sensitive
+    Turning two-factor authentication off, or replacing its recovery codes, is as sensitive
     as signing in, so both factors are checked, and a wrong guess of either counts
     in the same per-user throttle as a wrong current password. A wrong code also
     feeds the name's code counter (see ``limiter``). One reserved try covers both
@@ -753,7 +814,7 @@ def two_factor_setup(
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
-    """Start setting up two-step sign-in: a new secret, as text and as a QR code.
+    """Start setting up two-factor authentication: a new secret, as text and as a QR code.
 
     Needs your current password (someone holding only a stolen session must not be
     able to attach their own authenticator). Nothing changes at sign-in until
@@ -793,7 +854,7 @@ def two_factor_confirm(
         except two_factor.InvalidCode:
             attempt.failure()
             raise
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     sessions.revoke_others(session, user.id, token)
     response.headers.update(_NO_STORE)
     return TwoFactorRecoveryCodes(recovery_codes=codes)
@@ -806,7 +867,7 @@ def two_factor_disable(
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
-    """Turn two-step sign-in off. Needs your password and a current (or recovery) code."""
+    """Turn two-factor authentication off. Needs your password and a current (or recovery) code."""
     _own_row(session, request, user)
     row = _prove_second_factor(
         request, session, user, payload.current_password, payload.code
@@ -842,7 +903,7 @@ def list_my_sessions(
     user: AuthUser = Depends(current_user),
 ):
     """Your signed-in devices, most recently active first."""
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     rows = sessions.list_sessions(session, user.id, current_token=token)
     return SessionList(items=[SessionRead(**asdict(row)) for row in rows])
 
@@ -855,7 +916,7 @@ def revoke_other_sessions(
     user: AuthUser = Depends(current_user),
 ):
     """Sign out everywhere except this browser."""
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     sessions.revoke_others(session, user.id, token)
     return Response(status_code=204)
 
@@ -870,9 +931,9 @@ def revoke_my_session(
     """Sign one of your devices out. Ending this browser's own session signs you out."""
     revoked = sessions.revoke(session, user.id, session_id)
     response = Response(status_code=204)
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = base_path.first_cookie(request, accounts.SESSION_COOKIE)
     if token and accounts.hash_token(token) == revoked:
-        response.delete_cookie(accounts.SESSION_COOKIE, path="/")
+        _end_session_cookie(response)
     return response
 
 

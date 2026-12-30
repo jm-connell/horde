@@ -32,12 +32,13 @@ import { offlineManager } from "../offline/manager";
 import HttpsHelp from "../components/HttpsHelp";
 import { formatDuration, formatSize } from "../utils";
 import { button } from "../components/buttons";
+import { withBase } from "../basePath";
 
 /** Both sizes are saved with a library video; a device download has only one. */
 function thumbUrl(item: OfflineItem, small: boolean): string {
   return small && item.videoId > 0
     ? listThumbnailUrl(item.videoId)
-    : `/api/thumbnails/${item.videoId}`;
+    : withBase(`/api/thumbnails/${item.videoId}`);
 }
 
 function Thumb({
@@ -77,12 +78,13 @@ function savedBy(
   return `Saved by ${accounts.get(item.owner)?.username ?? item.ownerName ?? "another account"}`;
 }
 
-function useRemove() {
+function useRemove(viewer: number | undefined, accounts: AccountRegistry) {
   const confirm = useConfirm();
   return async (item: OfflineItem) => {
+    const other = savedBy(item, viewer, accounts);
     const ok = await confirm({
       title: "Remove offline download?",
-      body: `"${item.video.title}" will be removed from this device.`,
+      body: `"${item.video.title}" will be removed from this device${other ? `, for everybody. ${other}.` : "."}`,
       confirmLabel: "Remove",
       danger: true,
     });
@@ -358,8 +360,13 @@ export default function OfflinePage({
   const positions = useOfflineResumePositions();
   const conn = useConnectivity();
   const accounts = useDeviceAccounts();
-  const viewer = useAuth().user?.id;
-  const remove = useRemove();
+  const { user, refresh } = useAuth();
+  const viewer = user?.id;
+  // A copy plays without asking the server, so ask here what the account may
+  // watch by now (parental controls).
+  useEffect(() => void refresh(), [refresh]);
+  const limited = user?.allowed_channels != null;
+  const remove = useRemove(viewer, accounts);
   const { jobs } = useDownloads();
   /** The server's file of a saved video: the library's, or its download's. */
   const fileUrl = (item: OfflineItem): string | null => {
@@ -491,9 +498,11 @@ export default function OfflinePage({
       {!snap.unsupported && snap.ready && snap.items.length === 0 ? (
         <div className="py-16 text-center">
           <p className="text-lg text-gray-200">
-            {snap.hidden.length > 0
+            {snap.hidden.some((group) => group.count > 0)
               ? "No downloads for this account yet"
-              : "No downloads yet"}
+              : limited
+                ? "Nothing saved here that you can watch"
+                : "No downloads yet"}
           </p>
           <p className="mt-1 text-sm text-muted">
             Tap Download on any video to save it for offline viewing.

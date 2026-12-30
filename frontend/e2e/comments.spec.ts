@@ -559,7 +559,7 @@ test("saved comments are kept when comments go off, and can then be deleted", as
   const remove = setting.getByRole("button", { name: "Delete saved comments" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(setting).toContainText(
-    /Saved comments take [\d.]+ (KB|MB) \(12 comments of 1 video\)\. Turn comments off to delete them\./
+    /[\d.]+ (KB|MB) \(12 comments of 1 video\) · to delete them, turn comments off first/
   );
   await expect(remove).toBeDisabled();
 
@@ -571,7 +571,7 @@ test("saved comments are kept when comments go off, and can then be deleted", as
   const dialog = page.getByRole("dialog", { name: "Delete saved comments?" });
   await expect(dialog).toContainText("12 comments saved for 1 video");
   await dialog.getByRole("button", { name: "Delete comments" }).click();
-  await expect(setting).toContainText("No comments are saved.");
+  await expect(setting).toContainText("None saved");
   await expect(remove).toBeDisabled();
 
   // On again, the video has nothing saved (it is fetched afresh).

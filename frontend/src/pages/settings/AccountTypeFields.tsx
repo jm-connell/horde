@@ -55,11 +55,11 @@ export default function AccountTypeFields({
               Member
             </label>
           </div>
-          <p className="mt-1 text-xs text-muted">
-            {isAdmin
-              ? "Admins can do everything, including managing users and server settings."
-              : "Members can browse, watch and keep their own history. Choose what else they may do."}
-          </p>
+          {isAdmin && (
+            <p className="mt-1 text-xs text-muted">
+              Full access, users and server settings included.
+            </p>
+          )}
         </fieldset>
       )}
       {!isAdmin && (

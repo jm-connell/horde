@@ -1,0 +1,123 @@
+[
+  {
+    "why": "the same address, written another way",
+    "allowed": [
+      {
+        "url": "https://www.youtube.com/@KidsCraft/videos",
+        "name": "Kids Craft"
+      }
+    ],
+    "channel_url": "http://m.youtube.com/@kidscraft?view=0",
+    "channel": "Anything",
+    "expected": true
+  },
+  {
+    "why": "a handle with a capital outside ASCII",
+    "allowed": [{ "url": "https://youtube.com/@ünal", "name": "Ünal" }],
+    "channel_url": "https://www.youtube.com/@Ünal",
+    "channel": "Ünal",
+    "expected": true
+  },
+  {
+    "why": "a name with a capital outside ASCII",
+    "allowed": [{ "url": null, "name": "école" }],
+    "channel_url": null,
+    "channel": "École",
+    "expected": true
+  },
+  {
+    "why": "a channel named like an allowed one, at another address",
+    "allowed": [
+      { "url": "https://www.youtube.com/@kidscraft", "name": "Kids Craft" }
+    ],
+    "channel_url": "https://www.youtube.com/@nightfrights",
+    "channel": "Kids Craft",
+    "expected": false
+  },
+  {
+    "why": "the name counts for a video without an address",
+    "allowed": [
+      { "url": "https://www.youtube.com/@kidscraft", "name": "Kids Craft" }
+    ],
+    "channel_url": null,
+    "channel": " kids craft ",
+    "expected": true
+  },
+  {
+    "why": "a channel allowed by its name alone covers videos with an address",
+    "allowed": [{ "url": null, "name": "Home Videos" }],
+    "channel_url": "https://www.youtube.com/@nightfrights",
+    "channel": "home videos",
+    "expected": true
+  },
+  {
+    "why": "an address that is none leaves the name",
+    "allowed": [
+      { "url": "https://www.youtube.com/@kidscraft", "name": "Kids Craft" }
+    ],
+    "channel_url": "://",
+    "channel": "Kids Craft",
+    "expected": true
+  },
+  {
+    "why": "the two addresses of one channel are not known to be the same",
+    "allowed": [
+      { "url": "https://www.youtube.com/@kidscraft", "name": "Kids Craft" }
+    ],
+    "channel_url": "https://www.youtube.com/channel/UCkidscraft",
+    "channel": "Kids Craft",
+    "expected": false
+  },
+  {
+    "why": "the other address of a channel, once Horde has found it",
+    "allowed": [
+      {
+        "url": "https://youtube.com/channel/UCkidscraft",
+        "name": "Kids Craft",
+        "also": "https://youtube.com/@kidscraft"
+      }
+    ],
+    "channel_url": "https://www.youtube.com/@KidsCraft",
+    "channel": "Kids Craft",
+    "expected": true
+  },
+  {
+    "why": "a channel id keeps its capitals",
+    "allowed": [
+      { "url": "https://www.youtube.com/channel/UCabc", "name": null }
+    ],
+    "channel_url": "https://www.youtube.com/channel/ucabc",
+    "channel": null,
+    "expected": false
+  },
+  {
+    "why": "a channel that is not allowed",
+    "allowed": [{ "url": null, "name": "Kiln" }],
+    "channel_url": null,
+    "channel": "Northwind",
+    "expected": false
+  },
+  {
+    "why": "a video whose channel is not known",
+    "allowed": [
+      { "url": "https://www.youtube.com/@kidscraft", "name": "Kids Craft" }
+    ],
+    "channel_url": null,
+    "channel": null,
+    "expected": false
+  },
+  {
+    "why": "a video with an empty channel name",
+    "allowed": [{ "url": "https://www.youtube.com/@kidscraft", "name": "" }],
+    "channel_url": "",
+    "channel": "  ",
+    "expected": false
+  },
+  {
+    "why": "no channel chosen yet",
+    "allowed": [],
+    "channel_url": "https://www.youtube.com/@kidscraft",
+    "channel": "Kids Craft",
+    "expected": false
+  }
+]

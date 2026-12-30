@@ -17,6 +17,8 @@ URL
     -> optional loudnorm / h264_convert re-encode (ffmpeg slot; bar uses out_time)
     -> library only: FFmpegSubtitlesConvertor -> .vtt, thumbnails + sprites, Video row
     -> device: browser GET /api/downloads/{id}/file; delete on dismiss
+       (its thumbnail and English .vtt, from the lookup the download made, are
+       kept beside it: /thumbnail, /subtitles/{lang})
     -> library: optional AI enqueue (embed / tags / summary)
     -> sidecar mode: queue the H.264 copy (compat job, see below)
 ```
@@ -77,7 +79,7 @@ Download-related code is split for maintainability. The queue, the yt-dlp attemp
 - Failures set `DownloadJob.error` plus a typed `error_kind` (`bot`, `pot`, `cookies`, `members`, `rate_limit`, `unavailable`, `postprocess`, `disk_full`, `network`, `cancelled`, `unknown`) for actionable UI. Cancel races are coerced off `status=error`.
 - Retry (`POST /api/downloads/{id}/retry`) resets a failed/cancelled job to `queued`. Extra retries while it is already active return that same job. A second paste of an already-queued video is **409** (`already_queued` / `already_downloading` / `already_in_library`), not a silent reuse.
 - Enqueue with `quality_preset: "best"` stays `best` until the metadata filler resolves the highest concrete source tier. `POST /api/downloads/{id}/quality` changes preset on a queued/downloading job; in-flight work is cancelled, partials deleted, and the same job is re-queued (no cancelled toast).
-- List responses always include **all** `queued`/`downloading` jobs plus a bounded recent terminal list. They flag `video_missing` / `superseded`, and include `height_px`. **Clear all** dismisses completed, failed, **and cancelled**. The Download UI offers **Redownload** only for missing library videos.
+- List responses always include **all** `queued`/`downloading` jobs plus a bounded recent terminal list. They flag `video_missing` / `superseded`, and include `height_px`. **Clear all** (a member: **Clear yours**) dismisses completed, failed, **and cancelled** jobs the caller asked for, those of their own playlists, and automatic ones: `POST /api/downloads/dismiss-finished` answers `{cleared, others}`, and an administrator is told how many of other people are left and clears them with `?everyone=true`. The Download UI offers **Redownload** only for missing library videos.
 
 Members-only detection aborts/skips rather than looping forever.
 

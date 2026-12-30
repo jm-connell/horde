@@ -11,11 +11,13 @@ from sqlmodel import Session, col, select
 
 from ..context import get_engine, get_paths
 from ..models import Video, require_id
-from . import activity, media_sidecars
+from . import activity, media_sidecars, parental
+from .extract_failure import PAUSING_KINDS
 from .thumbnails import save_from_url
 from .workers import BackgroundWorker
 from .ytdlp_common import (
     EXTRACT_PRIORITY_BACKGROUND,
+    classify_ytdlp_error,
     extract_info_gated,
     is_network_error,
     youtube_extractor_args,
@@ -38,6 +40,7 @@ _job_state: dict[str, Any] = {
     "current_video_id": None,
     "fields": [],
     "last_error": None,
+    "last_error_kind": None,
     "finished_at": None,
 }
 
@@ -186,6 +189,9 @@ def refresh_video_metadata(
 
         video.metadata_synced_at = datetime.now(UTC)
         session.add(video)
+        parental.learn_addresses(
+            session, info.get("uploader_url"), info.get("channel_url")
+        )
         session.commit()
 
     media_sidecars.refresh(video_id)
@@ -240,20 +246,7 @@ def _should_sync(video: Video, min_interval_hours: int = 24) -> bool:
     return synced < cutoff
 
 
-def _run_bulk_job(video_ids: list[int], fields: list[str]) -> None:
-    want = sorted(_normalize_fields(fields))
-    _set_job(
-        running=True,
-        total=len(video_ids),
-        done=0,
-        failed=0,
-        skipped=0,
-        current_title=None,
-        current_video_id=None,
-        fields=want,
-        last_error=None,
-        finished_at=None,
-    )
+def _run_bulk_job(video_ids: list[int], want: list[str]) -> None:
     act = activity.start(
         "metadata_sync",
         "Syncing video metadata",
@@ -287,6 +280,7 @@ def _run_bulk_job(video_ids: list[int], fields: list[str]) -> None:
                 _set_job(
                     failed=_job_state["failed"] + 1,
                     last_error=str(exc),
+                    last_error_kind=classify_ytdlp_error(exc)[0],
                 )
         act.finish(
             detail=(
@@ -313,17 +307,20 @@ def start_bulk_sync(
     fields: list[str] | None = None,
 ) -> dict[str, Any]:
     """Queue a background bulk metadata sync. Returns immediate status."""
-    with _job_lock:
-        if _job_state["running"]:
-            return {
-                "started": False,
-                "detail": "Metadata sync already running",
-                **dict(_job_state),
-            }
-
     with Session(get_engine()) as session:
         if video_ids:
-            ids = [vid for vid in video_ids if session.get(Video, vid) is not None]
+            chosen = [video for vid in video_ids if (video := session.get(Video, vid))]
+            ids = [require_id(video) for video in chosen]
+            if chosen and not any(video.source_url for video in chosen):
+                return {
+                    "started": False,
+                    "detail": (
+                        "The selected video has no source link to sync from"
+                        if len(chosen) == 1
+                        else "None of the selected videos has a source link to sync from"
+                    ),
+                    "total": 0,
+                }
         else:
             ids = [
                 vid
@@ -332,12 +329,34 @@ def start_bulk_sync(
                 ).all()
                 if vid is not None
             ]
-            ids = [vid for vid in ids if vid is not None]
 
     if not ids:
         return {"started": False, "detail": "No videos to sync", "total": 0}
 
-    want = list(_normalize_fields(fields))
+    want = sorted(_normalize_fields(fields))
+    with _job_lock:
+        if _job_state["running"]:
+            return {
+                "started": False,
+                "detail": "Metadata sync already running",
+                **dict(_job_state),
+            }
+        # Running from here on, not from when the thread gets going: whoever
+        # started it asks how it went, and two must not start side by side.
+        _job_state.update(
+            running=True,
+            total=len(ids),
+            done=0,
+            failed=0,
+            skipped=0,
+            current_title=None,
+            current_video_id=None,
+            fields=want,
+            last_error=None,
+            last_error_kind=None,
+            finished_at=None,
+        )
+
     t = threading.Thread(
         target=_run_bulk_job,
         args=(ids, want),
@@ -353,17 +372,73 @@ def start_bulk_sync(
     }
 
 
+class _Failures:
+    """Which videos the periodic sync leaves alone for now, after they failed.
+
+    A video that is gone from YouTube waits the interval like one that worked. Tried
+    again every hour, a batch of them was asked for around the clock and no other
+    video got its turn. When YouTube refuses or cannot be reached it is not the
+    video's fault: after a few of those in a row the pass ends, and nothing waits
+    longer than for the next one.
+    """
+
+    #: Refusals in a row that mean an outage, not videos YouTube always refuses.
+    IN_A_ROW = 3
+
+    def __init__(self) -> None:
+        self._tried_at: dict[int, datetime] = {}
+        self._waits: set[int] = set()
+        self._refused: list[int] = []
+
+    def next_first(self, videos: list[Video], interval_hours: int) -> list[Video]:
+        """``videos`` that may be tried now, the longest untried first."""
+        cutoff = datetime.now(UTC) - timedelta(hours=interval_hours)
+        never = datetime.min.replace(tzinfo=UTC)
+
+        def tried_at(video: Video) -> datetime:
+            return self._tried_at.get(require_id(video), never)
+
+        ready = [
+            v
+            for v in videos
+            if require_id(v) not in self._waits or tried_at(v) <= cutoff
+        ]
+        self._refused = []
+        return sorted(ready, key=tried_at)
+
+    def answered(self) -> None:
+        """YouTube answered, so the refusals just before were about those videos."""
+        self._waits.update(self._refused)
+        self._refused = []
+
+    def outage(self, video_id: int, exc: Exception) -> bool:
+        """Take in a failure. True when it looks like YouTube is not answering."""
+        self._tried_at[video_id] = datetime.now(UTC)
+        self._waits.discard(video_id)
+        kind, _ = classify_ytdlp_error(exc)
+        if kind not in PAUSING_KINDS and not is_network_error(exc):
+            self.answered()
+            self._waits.add(video_id)
+            return False
+        self._refused.append(video_id)
+        return len(self._refused) >= self.IN_A_ROW
+
+
 def run_periodic_sync(
     worker: BackgroundWorker, interval_hours: int = 24, batch_size: int = 20
 ) -> None:
     """Worker loop: refresh stale metadata for all syncable videos, hourly."""
+    failures = _Failures()
     while not worker.stopping:
         with _sync_lock:
             with Session(get_engine()) as session:
                 all_videos = session.exec(
                     select(Video).where(col(Video.source_url).is_not(None))
                 ).all()
-                stale = [v for v in all_videos if _should_sync(v, interval_hours)]
+                stale = failures.next_first(
+                    [v for v in all_videos if _should_sync(v, interval_hours)],
+                    interval_hours,
+                )
 
             batch = stale[:batch_size]
             if batch:
@@ -382,10 +457,13 @@ def run_periodic_sync(
                         act.update(done=i, detail=video.title)
                         try:
                             refresh_video_metadata(require_id(video))
+                            failures.answered()
                         except Exception as exc:  # noqa: BLE001 - logged by _log_refresh_failure
                             _log_refresh_failure(
                                 "periodic metadata refresh", video.id, exc
                             )
+                            if failures.outage(require_id(video), exc):
+                                break
                     act.finish(detail=f"{len(batch)} video(s)")
                 except Exception as exc:
                     logger.warning("periodic metadata refresh failed", exc_info=True)

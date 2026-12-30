@@ -22,7 +22,6 @@ export default function AskSection({
     <SettingsSection
       id="ask"
       title="Ask"
-      description="Index what this channel says in its videos, so the search bar finds it and Ask can answer from it."
       readOnlyNote={
         found || manage
           ? null

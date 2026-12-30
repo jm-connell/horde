@@ -4,9 +4,26 @@ import {
   canEditDownloadJobNotes,
   canManageCompletedLibraryVideo,
   canRedownloadRemovedJob,
+  deviceJobLabel,
   heldReasonFor,
   isLibraryVideoGone,
 } from "./downloadJobCardState";
+
+describe("deviceJobLabel", () => {
+  it("says this device only when it is", () => {
+    expect(deviceJobLabel({ here: true, mine: true })).toBe("To this device");
+    expect(deviceJobLabel({ here: false, mine: true })).toBe("To your device");
+  });
+
+  it("names somebody else only when told who it is", () => {
+    expect(
+      deviceJobLabel({ here: false, mine: false, requestedBy: "jane" })
+    ).toBe("To jane’s device");
+    expect(
+      deviceJobLabel({ here: false, mine: false, requestedBy: null })
+    ).toBe("To another device");
+  });
+});
 
 describe("isLibraryVideoGone", () => {
   it("is true for missing or replaced library videos", () => {

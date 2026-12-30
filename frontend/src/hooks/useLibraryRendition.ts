@@ -53,30 +53,38 @@ export function nextSafariPrepStep(
 }
 
 /**
- * Whether a failed original is the device's fault (it cannot decode or read the
- * format) rather than a missing file or the network. Chrome also reports a 404
- * on a plain <video src> as MEDIA_ERR_SRC_NOT_SUPPORTED, so that code only
- * counts when the server actually serves the file.
+ * Why an original failed to play: the device cannot decode or read the format,
+ * its file is not on the server's disk, or something else (the network). A
+ * media element says only that it failed, and Chrome reports a 404 on a plain
+ * <video src> as MEDIA_ERR_SRC_NOT_SUPPORTED too, so the server is asked.
  */
-export async function isFormatFailure(
+async function originalFailure(
   error: MediaError | null,
   url: string
-): Promise<boolean> {
-  if (error?.code === MediaError.MEDIA_ERR_DECODE) return true;
-  if (error?.code !== MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) return false;
+): Promise<"format" | "file-missing" | "other"> {
+  if (error?.code === MediaError.MEDIA_ERR_DECODE) return "format";
   try {
     const res = await fetch(url, { headers: { Range: "bytes=0-0" } });
-    void res.body?.cancel();
-    return res.ok;
+    if (res.ok) {
+      void res.body?.cancel();
+      return error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
+        ? "format"
+        : "other";
+    }
+    const { code } = (await res.json()) as { code?: string };
+    return code === "video_file_missing" ? "file-missing" : "other";
   } catch {
-    return false;
+    // No answer, or not Horde's.
+    return "other";
   }
 }
 
 export function useLibraryRendition(
   video: Video | null,
   mode: DownloadVideoCodec,
-  onCompatReady: (video: Video) => void
+  onCompatReady: (video: Video) => void,
+  /** The video cannot play because its file is not on the server's disk. */
+  onFileMissing: (video: Video) => void
 ): LibraryRenditionState {
   const [support, setSupport] = useState<OriginalSupport>("unknown");
   /** The file `support` is about; another one is still being checked. */
@@ -254,16 +262,21 @@ export function useLibraryRendition(
     async (error: MediaError | null): Promise<boolean> => {
       if (!video || offline) return false;
       if (choice.rendition !== "original") return false;
-      // H.264 originals failing is a real error (missing file, network).
-      if (video.vcodec === "h264" && (video.bit_depth ?? 8) <= 8) return false;
-      if (!(await isFormatFailure(error, streamUrl(video.id)))) return false;
+      const failure = await originalFailure(error, streamUrl(video.id));
       // Another video opened while checking: nothing to show for this one.
       if (videoIdRef.current !== video.id) return true;
+      if (failure === "file-missing") {
+        onFileMissing(video);
+        return true;
+      }
+      // Every device plays H.264: it failing is a real error.
+      if (video.vcodec === "h264" && (video.bit_depth ?? 8) <= 8) return false;
+      if (failure !== "format") return false;
       setForced(false);
       setOriginalFailed(true);
       return true;
     },
-    [video, offline, choice.rendition]
+    [video, offline, choice.rendition, onFileMissing]
   );
 
   return {

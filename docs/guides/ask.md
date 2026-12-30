@@ -29,6 +29,8 @@ Ask indexes a channel's newest videos up to a limit: 500 unless an administrator
 
 Indexing runs in the background and can take hours: Horde fetches about four videos' captions a minute, waits when YouTube rate-limits it, and always lets your own library's caption fetches go first. The newest uploads are indexed first, so Ask is useful long before it finishes. New uploads are picked up once a day. Videos you have downloaded use their caption file, with no request to YouTube.
 
+It runs without AI too, because the search bar uses the captions. There is no switch for it on the settings page: an administrator who wants it off asks Ask (*"stop reading captions in the background"*) and presses **Apply**. That stops it for every channel and keeps what is indexed; Settings → Library → Ask then says so, with a button to turn it on again. **Pause** on a channel stops that one alone.
+
 That section shows each channel's progress: videos indexed, videos without captions (Ask cannot use those) and videos it could not fetch (members-only, removed). **Pause** stops fetching; **Turn off** deletes everything indexed for the channel.
 
 Only the administrator, and members given **Manage channel indexing** (Account → Users), see that section and add or remove channels. Everyone can search and, with the **Use AI** permission, ask.

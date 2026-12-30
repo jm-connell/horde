@@ -9,8 +9,8 @@ import { useSettingsPage } from "./context";
 import { Chip, SettingRow, Toggle } from "./ui";
 
 const MODES: { value: NewChannelMode; label: string }[] = [
-  { value: "always", label: "Subscribe" },
   { value: "ask", label: "Ask on the download" },
+  { value: "always", label: "Always" },
   { value: "never", label: "Never" },
 ];
 
@@ -29,7 +29,7 @@ export default function SubscriptionsSection() {
     enabled: isAdmin,
   }).data;
   const hasMembers = (users ?? []).some((u) => !u.is_admin);
-  const mode = settings?.new_channel_subscribe ?? "always";
+  const mode = settings?.new_channel_subscribe ?? "ask";
 
   const change = (patch: Parameters<typeof save>[0]) =>
     save(patch).catch((err: unknown) =>
@@ -40,25 +40,19 @@ export default function SubscriptionsSection() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-300">
+      <p className="text-sm">
         <Link to="/subscriptions" className="text-accent underline">
           Your subscriptions
-        </Link>{" "}
-        list each channel you subscribe to, with its automatic downloads,
-        cleanup and Ask indexing.
+        </Link>
       </p>
       {isAdmin && settings && (
         <div
           data-setting="new-channel-subscribe"
           hidden={!!q && !match("new channels", "subscribe", "downloads")}
         >
-          <h3 className="text-sm font-medium text-gray-200">
-            New channels from downloads
+          <h3 className="mb-2 text-sm font-medium text-gray-200">
+            Subscribe to new channels from downloads
           </h3>
-          <p className="mb-2 text-xs text-muted">
-            When a download finishes from a channel its owner does not subscribe
-            to (and never unsubscribed from).
-          </p>
           <div className="flex flex-wrap gap-2">
             {MODES.map((m) => (
               <Chip
@@ -75,9 +69,11 @@ export default function SubscriptionsSection() {
       {isAdmin && settings && mode !== "never" && hasMembers && (
         <SettingRow
           anchor="new-channel-members"
-          title="Include new channels from members"
-          description="Members' downloads count too, and their subscriptions may turn Ask on for channels up to 500 videos."
-          hidden={!!q && !match("members", "new channels", "subscribe")}
+          title="Include other users’ downloads"
+          description="Their subscriptions can also turn on Ask."
+          hidden={
+            !!q && !match("other users", "members", "new channels", "subscribe")
+          }
           control={
             <Toggle
               checked={settings.new_channel_subscribe_members}

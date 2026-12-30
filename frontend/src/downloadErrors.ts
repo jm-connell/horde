@@ -1,5 +1,6 @@
 /** Shared copy for classified download / yt-dlp failures. */
 
+import { ApiError } from "./api/client";
 import { formatTimestamp, parseApiDate } from "./utils";
 
 export type DownloadErrorKind =
@@ -29,15 +30,15 @@ const LABELS: Record<string, string> = {
   unknown: "Failed",
 };
 
+// Not for a refusal (bot, pot, rate_limit): the server's message says what to do,
+// which depends on whether the PO token provider answers.
 const HINTS: Record<string, string> = {
   members:
     "Member videos can’t be downloaded without a signed-in account that has membership.",
-  bot: "Check PO token health (Settings → System / YouTube access docs). Cookies are not sent for bot checks.",
-  pot: "Ensure bgutil-pot is running and YTDLP_POT_BASE_URL is reachable.",
   cookies:
     "Horde retries this video with cookies after an anonymous block. If it still failed, the signed-in account does not have access.",
-  rate_limit: "Wait and retry; avoid bursty browsing while downloads run.",
-  unavailable: "The source may have removed or geo-blocked this video.",
+  unavailable:
+    "The video may be gone or blocked in the server's country, or the link is not one to a video.",
   postprocess:
     "Check that ffmpeg is installed on the server and the disk is writable, then retry.",
   disk_full:
@@ -49,6 +50,17 @@ const HINTS: Record<string, string> = {
 export function downloadErrorLabel(kind: string | null | undefined): string {
   if (!kind) return LABELS.unknown;
   return LABELS[kind] ?? LABELS.unknown;
+}
+
+/** The site's answer about the video itself, which asking again does not change. */
+const FINAL = new Set(["members", "cookies", "unavailable"]);
+
+/** Whether reading a link again may work after it failed with `err`. */
+export function canRetryLookup(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true;
+  if (err.errorKind) return !FINAL.has(err.errorKind);
+  // Without a kind it is a link Horde does not take, or a busy server.
+  return err.status === 0 || err.status >= 429;
 }
 
 export function downloadErrorHint(

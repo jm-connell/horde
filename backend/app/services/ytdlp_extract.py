@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 from .url_clean import is_playlist_only_url
 from .ytdlp_common import (
     ERROR_KIND_BOT,
+    ERROR_KIND_NETWORK,
     ERROR_KIND_POT,
     ERROR_KIND_RATE_LIMIT,
     EXTRACT_PRIORITY_BACKGROUND,
@@ -791,11 +792,16 @@ def fetch_channel_feed(
 
     raw_entries = list(info.get("entries") or [])
     if not raw_entries and ytdlp_logger.last_error:
-        # ``ignoreerrors`` logs a refused read instead of raising it. A rate limit
-        # or bot check reaches the caller rather than being cached as an empty
+        # ``ignoreerrors`` logs a refused read instead of raising it. A rate limit,
+        # bot check or lost connection reaches the caller rather than being cached as an empty
         # tab; anything else (a channel without a Live tab) stays an empty page.
         kind, message = classify_ytdlp_error(ytdlp_logger.last_error, url=channel_url)
-        if kind in (ERROR_KIND_RATE_LIMIT, ERROR_KIND_BOT, ERROR_KIND_POT):
+        if kind in (
+            ERROR_KIND_RATE_LIMIT,
+            ERROR_KIND_BOT,
+            ERROR_KIND_POT,
+            ERROR_KIND_NETWORK,
+        ):
             record_extract_failure(kind, message, url=channel_url)
             raise RuntimeError(ytdlp_logger.last_error)
     entries: list[dict[str, Any]] = []

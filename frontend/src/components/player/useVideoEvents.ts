@@ -34,6 +34,8 @@ interface Options {
   /** The first frame can be shown, or the media failed (see `onReady`). */
   onReady?: () => void;
   onEnded?: () => void;
+  /** It plays: from the start again, say, after its end. */
+  onStarted?: () => void;
   /** Library file failed to play; resolves true when the caller recovers. */
   onSourceError?: (error: MediaError | null) => Promise<boolean>;
 }
@@ -70,6 +72,7 @@ export function useVideoEvents({
   onProgress,
   onReady,
   onEnded,
+  onStarted,
   onSourceError,
 }: Options) {
   const fileReloadBudget = useRef(new ReloadBudget());
@@ -77,6 +80,7 @@ export function useVideoEvents({
     onPlay: () => {
       setPlaying(true);
       setCaptionMode();
+      onStarted?.();
     },
     onPause: () => setPlaying(false),
     onTimeUpdate: (e: VideoEvent) => {

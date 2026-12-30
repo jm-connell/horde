@@ -15,37 +15,37 @@ import { videoGridClassName } from "./videoGridClassName";
 /** Cards shown while the library, catalogs and captions are searched. */
 const LOADING_CARDS = 8;
 
-/** Up to two moments where the video says the words, each a link to it. */
-function Moments({
+/** Lines a card keeps free for its moment: two of text, and the gap above. */
+const MOMENT_LINES = 2;
+
+/**
+ * Where the video says the words: a link to that moment, on the last lines of
+ * its card. One for each card, and never more than two lines, so that the cards
+ * beside it can fill theirs (see cardCopyPlan). It lies over the card, since the
+ * card is a link itself.
+ */
+function Moment({
   moments,
   libraryVideoId,
 }: {
   moments: AskSearchHit[];
   libraryVideoId: number | null;
 }) {
-  if (!moments.length) return null;
+  const hit = moments.find((m) => !m.in_description) ?? moments[0];
+  if (!hit) return null;
   return (
-    <ul className="space-y-1 px-3 pb-3 pt-2 sm:px-1">
-      {moments.slice(0, 2).map((hit) => (
-        <li
-          key={`${hit.start_sec}-${hit.in_description}`}
-          className="line-clamp-2 text-xs text-gray-400"
-        >
-          <Link
-            to={askWatchPath({
-              ...hit,
-              library_video_id: libraryVideoId ?? hit.library_video_id,
-            })}
-            className="mr-1.5 font-mono text-accent hover:underline"
-          >
-            {hit.in_description
-              ? "Description"
-              : formatTimestamp(hit.start_sec)}
-          </Link>
-          <Snippet text={hit.snippet} />
-        </li>
-      ))}
-    </ul>
+    <p className="ui-card-foot pointer-events-none absolute transition-transform duration-200 ease-fluid motion-reduce:transition-none inset-x-3 bottom-3 line-clamp-2 text-xs leading-4 text-gray-400">
+      <Link
+        to={askWatchPath({
+          ...hit,
+          library_video_id: libraryVideoId ?? hit.library_video_id,
+        })}
+        className="pointer-events-auto mr-1.5 font-mono text-accent hover:underline"
+      >
+        {hit.in_description ? "Description" : formatTimestamp(hit.start_sec)}
+      </Link>
+      <Snippet text={hit.snippet} />
+    </p>
   );
 }
 
@@ -95,46 +95,44 @@ export default function MixedResults({
           key={item.key}
           data-horde="mixed-item"
           data-key={item.key}
-          className="flex flex-col"
+          className="ui-card-hover-area group relative"
         >
           {item.kind === "slot" ? (
             <SearchPlaceholderCard />
           ) : item.kind === "library" ? (
             <>
-              <div className="flex-1">
-                <VideoCard
-                  video={item.video}
-                  layout="feed"
-                  searchQuery={query}
-                  showViewCount={grid.showViewCount}
-                  progress={
-                    grid.showProgress ? videoProgress(item.video) : undefined
-                  }
-                  selectable={grid.selectMode}
-                  selected={grid.selectedIds.has(item.video.id)}
-                  onSelect={(id, e) =>
-                    grid.onToggle(id, selectIndex.get(id) ?? 0, e.shiftKey)
-                  }
-                />
-              </div>
-              <Moments moments={item.moments} libraryVideoId={item.video.id} />
+              <VideoCard
+                video={item.video}
+                layout="feed"
+                searchQuery={query}
+                showViewCount={grid.showViewCount}
+                progress={
+                  grid.showProgress ? videoProgress(item.video) : undefined
+                }
+                selectable={grid.selectMode}
+                selected={grid.selectedIds.has(item.video.id)}
+                onSelect={(id, e) =>
+                  grid.onToggle(id, selectIndex.get(id) ?? 0, e.shiftKey)
+                }
+                foot={item.moments.length ? MOMENT_LINES : 0}
+              />
+              <Moment moments={item.moments} libraryVideoId={item.video.id} />
             </>
           ) : (
             <>
-              <div className="flex-1">
-                <ChannelFeedCard
-                  entry={item.entry}
-                  channelName={item.entry.channel || "Unknown channel"}
-                  layout="grid"
-                  inLibrary={false}
-                  searchQuery={query}
-                  onDownload={() => global.queueRemoteDownload(item.entry)}
-                  downloading={global.streamDownloading.has(item.entry.url)}
-                  skipRemotePreview
-                  onChannelClick={onChannelClick}
-                />
-              </div>
-              <Moments moments={item.moments} libraryVideoId={null} />
+              <ChannelFeedCard
+                entry={item.entry}
+                channelName={item.entry.channel || "Unknown channel"}
+                layout="grid"
+                inLibrary={false}
+                searchQuery={query}
+                onDownload={() => global.queueRemoteDownload(item.entry)}
+                downloading={global.streamDownloading.has(item.entry.url)}
+                skipRemotePreview
+                onChannelClick={onChannelClick}
+                foot={item.moments.length ? MOMENT_LINES : 0}
+              />
+              <Moment moments={item.moments} libraryVideoId={null} />
             </>
           )}
         </div>

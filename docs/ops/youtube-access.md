@@ -26,6 +26,8 @@ The [bgutil yt-dlp POT provider](https://github.com/Brainicism/bgutil-ytdlp-pot-
 
 If the sidecar is down, downloads and previews may fail with bot-check style errors (UI `error_kind` of `bot` or `pot`). Restart `bgutil-pot` and confirm the URL from inside the Horde container.
 
+The error says which it is, by the last ping: "the PO token provider is not answering" when the sidecar is the problem, or "YouTube is refusing this server for now" when it answers and YouTube turns the server away all the same. Nothing is broken then: wait a while and press **Retry** (on the watch page, under the link on the Download page, or on the failed download's card). Cookies do not help with a bot check; Horde does not send them for one.
+
 ## Cookie fallbacks
 
 Cookies identify a signed-in YouTube account, so Horde **does not send them on ordinary requests** (channel feeds, search, public downloads, public video-list extracts). When cookies are configured they are a **per-video fallback**:

@@ -67,11 +67,12 @@ function ClipRangeMarks({
   const start = pct(range.start);
   const end = pct(range.end);
   // Where each end was last moved to. A held arrow key repeats faster than a
-  // move comes back round through the clip panel as a new `range`.
+  // move comes back round through the clip panel as a new `range`; until then
+  // the playing video has this rendered with the old one, again and again.
   const latest = useRef(range);
   useEffect(() => {
-    latest.current = range;
-  }, [range]);
+    latest.current = { start: range.start, end: range.end };
+  }, [range.start, range.end]);
 
   const handle = (which: ClipEnd, sec: number | null, at: number | null) => {
     if (sec == null || at == null) return null;
@@ -263,13 +264,10 @@ export default function ScrubBar({
     seekTo(current + delta);
   };
 
-  const onSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const t = Number(e.target.value);
-    seekTo(t);
-    if (duration > 0) {
-      setScrubHover({ time: t, pct: (t / duration) * 100 });
-    }
-  };
+  // Home, End and the page keys: the pointer goes past the input (above). No
+  // preview, which only the pointer leaving the bar would take away again.
+  const onSeek = (e: React.ChangeEvent<HTMLInputElement>) =>
+    seekTo(Number(e.target.value));
 
   const progressPct = duration > 0 ? (current / duration) * 100 : 0;
 
@@ -335,13 +333,13 @@ export default function ScrubBar({
             <span
               className={`rounded bg-black/90 px-1.5 py-0.5 text-xs ${
                 hoveredChapter
-                  ? "max-w-[min(280px,70vw)] whitespace-normal text-center text-gray-100"
-                  : "font-mono text-accent"
+                  ? "max-w-[min(280px,70vw)] whitespace-normal text-center text-white/95"
+                  : "font-mono text-video-accent"
               }`}
             >
               {hoveredChapter ? (
                 <>
-                  <span className="font-mono text-accent">
+                  <span className="font-mono text-video-accent">
                     {formatTimestamp(hoveredChapter.startSec)}
                   </span>{" "}
                   {hoveredChapter.title}

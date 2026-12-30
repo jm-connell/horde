@@ -428,29 +428,38 @@ def test_job_events_closes_for_a_finished_job(client, session, monkeypatch):
 
 
 def test_preview_extraction_times_out_instead_of_hanging(client, app, monkeypatch):
-    import time
+    import threading
 
     from app.services import ytdlp_extract
     from app.services.limits import ExtractionGate
 
     app.state.extraction_gate = ExtractionGate(1, wait_sec=0.05, timeout_sec=0.1)
+    done = threading.Event()
     monkeypatch.setattr(
-        ytdlp_extract, "extract_preview", lambda *_a, **_k: time.sleep(0.5)
+        ytdlp_extract, "extract_preview", lambda *_a, **_k: done.wait(30)
     )
 
-    slow = client.get("/api/downloads/preview", params={"url": "https://example.com/v"})
-    busy = client.get("/api/downloads/preview", params={"url": "https://example.com/w"})
+    try:
+        slow = client.get(
+            "/api/downloads/preview", params={"url": "https://example.com/v"}
+        )
+        busy = client.get(
+            "/api/downloads/preview", params={"url": "https://example.com/w"}
+        )
+    finally:
+        done.set()
 
     assert slow.status_code == 504
     # The timed-out read still holds the only slot, so the next caller is told to wait.
     assert busy.status_code == 429
+    assert busy.json()["detail"] == "The server is busy. Try again in a moment."
 
 
 def test_thumbnail_candidate_grabs_are_capped(client, app, add_video):
     from app.services.limits import ConcurrencyLimit
 
     video = add_video(write_file=True)
-    app.state.thumbnail_grab_limit = ConcurrencyLimit("thumbnail grabs", 1, 0.05)
+    app.state.thumbnail_grab_limit = ConcurrencyLimit(1, 0.05)
 
     with app.state.thumbnail_grab_limit.slot():
         resp = client.post(f"/api/videos/{video.id}/thumbnail/candidates")

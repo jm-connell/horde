@@ -14,6 +14,8 @@ describe("matchesQuery", () => {
     expect(matchesQuery("theme color", "color theme palette")).toBe(true);
     expect(matchesQuery("missing", "color theme")).toBe(false);
     expect(matchesQuery("top bar", "desktop sidebar")).toBe(false);
+    expect(matchesQuery("show live chat", "live chat stream")).toBe(true);
+    expect(matchesQuery("show", "live chat stream")).toBe(false);
     expect(matchesQuery("", "anything")).toBe(true);
   });
 });

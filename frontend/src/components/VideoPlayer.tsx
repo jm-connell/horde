@@ -30,7 +30,7 @@ import { usePlayerMenu } from "./player/usePlayerMenu";
 import { usePlayerKeyboard } from "./player/usePlayerKeyboard";
 import SubtitleOverlay from "./SubtitleOverlay";
 import { useSettings } from "../hooks/useSettings";
-import { useIsMobile } from "../hooks/useIsMobile";
+import { useIsMobile, useTouchPhone } from "../hooks/useIsMobile";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useShakaDashLoad } from "../hooks/useShakaDash";
 import { clipBarRange, clipMarkAtBar } from "./player/clipMarkers";
@@ -41,12 +41,14 @@ import type { ShakaPlayer } from "shaka-player/dist/shaka-player.dash.js";
 
 import type { VideoPlayerProps } from "./videoPlayerTypes";
 import { resolveHotkeys } from "../hotkeys";
+import AudioCover from "./player/AudioCover";
 import UpNextOverlay from "./player/UpNextOverlay";
 import { ArrowIcon, PauseIcon, PlayIcon } from "./icons";
 
 export type { StreamType, SubtitleSource, ViewMode } from "./videoPlayerTypes";
 
 const DEFAULT_HOTKEYS = resolveHotkeys({});
+const noTheater = () => undefined;
 
 export default function VideoPlayer({
   src,
@@ -58,6 +60,8 @@ export default function VideoPlayer({
   storyboard = null,
   mimeType = "video/mp4",
   poster = null,
+  audioOnly = false,
+  aspect = null,
   mode,
   onModeChange,
   tracks = [],
@@ -106,6 +110,7 @@ export default function VideoPlayer({
   const streamType = live ? "dash" : streamTypeProp;
   const progressiveFallbackSrc = live ? undefined : progressiveFallbackProp;
   const isMobile = useIsMobile();
+  const touchPhone = useTouchPhone();
   const [settings] = useSettings();
   const videoRef = useRef<HTMLVideoElement>(null);
   const shakaPlayerRef = useRef<ShakaPlayer | null>(null);
@@ -146,15 +151,22 @@ export default function VideoPlayer({
     setPlaying,
   });
   const [rate, setRate] = useState(() => snapRateToStep(defaultRate));
-  const { openMenu, menuOpen, toggleMenu, closeMenu } = usePlayerMenu();
+  const { openMenu, menuOpen, toggleMenu, closeMenu, closeMenus } =
+    usePlayerMenu();
   const {
     isNativeFullscreen,
     toggleNativeFullscreen,
     userInitiatedFullscreen,
   } = useFullscreen(playerRootRef, videoRef);
-  const { requestPiP } = usePictureInPicture(videoRef, isMobile);
+  const { requestPiP } = usePictureInPicture(videoRef, touchPhone);
   usePlayerBodyFlags(playing, isMini, mode);
-  const [videoAspect, setVideoAspect] = useState<number | null>(null);
+  // The file's own shape once it is read; until then the one it should have,
+  // never the shape of the file that played before it.
+  const [measured, setMeasured] = useState<{
+    src: string;
+    aspect: number;
+  } | null>(null);
+  const videoAspect = measured?.src === src ? measured.aspect : aspect;
 
   useFrameInset(onFrameInsetChange, videoRef, {
     isMini,
@@ -469,9 +481,11 @@ export default function VideoPlayer({
     volume,
     hasChapters: chapters.length > 0,
     togglePlay,
-    toggleTheater,
+    // The small layout gives the player the full width: no theater there.
+    toggleTheater: isMobile ? noTheater : toggleTheater,
     toggleWindowed,
     exitWindowed,
+    cancelUpNext: upNext ? onCancelUpNext : undefined,
     cycleCaptions,
     seekTo,
     nextChapterStart,
@@ -482,11 +496,12 @@ export default function VideoPlayer({
 
   // Phones, YouTube-style: a tap on the picture shows or hides the controls;
   // the large centre button plays and pauses.
-  const touchControls = isMobile && !isMini;
+  const touchControls = touchPhone && !isMini;
   const onMobileTap = useCallback(() => {
-    if (controlsVisible) hideControls();
+    if (menuOpen) closeMenus();
+    else if (controlsVisible) hideControls();
     else revealControls();
-  }, [controlsVisible, hideControls, revealControls]);
+  }, [menuOpen, closeMenus, controlsVisible, hideControls, revealControls]);
 
   const {
     endHold,
@@ -497,12 +512,12 @@ export default function VideoPlayer({
   } = useHoldToSpeed({
     videoRef,
     isMini,
-    isMobile,
+    isMobile: touchPhone,
     rate,
     setRate,
     holdPlaybackRate: settings.holdPlaybackRate,
     suppressClick,
-    togglePlay,
+    togglePlay: menuOpen ? closeMenus : togglePlay,
     onMobileTap,
   });
 
@@ -519,7 +534,7 @@ export default function VideoPlayer({
     setPlaying,
     setCurrent,
     setDuration,
-    setVideoAspect,
+    setVideoAspect: (value) => setMeasured({ src, aspect: value }),
     setMediaError,
     setLoadedSrc,
     dropTracks,
@@ -531,6 +546,8 @@ export default function VideoPlayer({
     onProgress,
     onReady,
     onEnded,
+    // Whoever plays it again does not want the next one.
+    onStarted: onCancelUpNext,
     onSourceError,
   });
   // A failure that never reaches the media element (Shaka's own) ends the
@@ -635,7 +652,8 @@ export default function VideoPlayer({
         className={`${innerClass}${showAside ? " min-w-0" : ""}${
           !isMini && playing && !controlsVisible ? " cursor-none" : ""
         }`}
-        style={{ touchAction: "manipulation" }}
+        // Dragging the mini player with a finger is not scrolling the page.
+        style={{ touchAction: isMini && onMiniMove ? "none" : "manipulation" }}
         // After a tap, browsers send a mouse move that never happened, which
         // brought back the controls that the tap had just hidden. A pointer
         // event says what moved.
@@ -647,7 +665,15 @@ export default function VideoPlayer({
               }
             : undefined
         }
-        onMouseLeave={onPlayerMouseLeave}
+        // Also for the mouse alone: after a tap the browser moves its mouse back
+        // to where a real one rests, which is no reason to hide the controls.
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") onPlayerMouseLeave();
+        }}
+        // Tab reaches the controls while they are hidden: show where it is.
+        onFocus={(e) => {
+          if (e.target.matches(":focus-visible")) onPlayerMouseMove();
+        }}
         onTouchStart={
           isMini
             ? revealMiniControls
@@ -691,6 +717,8 @@ export default function VideoPlayer({
               />
             ))}
         </video>
+
+        {audioOnly && <AudioCover poster={poster} isMini={isMini} />}
 
         {activeSubtitleSrc && !nativeTextActive && !chromecastCasting && (
           <SubtitleOverlay
@@ -747,7 +775,7 @@ export default function VideoPlayer({
             onClick={asideOpener.open}
             aria-label={asideOpener.label}
             title={asideOpener.label}
-            className={`absolute right-3 top-3 z-6 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white transition-opacity duration-300 hover:text-accent focus-visible:opacity-100 ${
+            className={`absolute right-3 top-3 z-6 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white transition-opacity duration-300 hover:text-video-accent focus-visible:opacity-100 ${
               controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
             }`}
           >
@@ -773,6 +801,7 @@ export default function VideoPlayer({
           <ControlBar
             visible={controlsVisible}
             isMobile={isMobile}
+            touchPhone={touchPhone}
             mode={mode}
             playing={playing}
             togglePlay={togglePlay}

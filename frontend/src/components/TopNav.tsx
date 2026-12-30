@@ -7,6 +7,7 @@ import {
   useNavigationType,
 } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "../context/AuthContext";
 import { useDownloads } from "../context/DownloadContext";
 import {
   usePlaybackLayout,
@@ -14,11 +15,14 @@ import {
 } from "../context/PlaybackContext";
 import { useSearch } from "../context/SearchContext";
 import { useHomeReset } from "../context/HomeResetContext";
+import { useBackToClose } from "../hooks/useBackToClose";
 import { useHiddenOnScroll } from "../hooks/useHiddenOnScroll";
 import { useInstalledApp } from "../hooks/useInstalledApp";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useMenuKeyboard } from "../hooks/useMenuKeyboard";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { loadSettings, useSettings } from "../hooks/useSettings";
+import { FROM_SEARCH_BOX, withSearch } from "../pages/library/libraryQuery";
 import { addSearch, removeSearch } from "../searchHistory";
 import AccountMenu from "./auth/AccountMenu";
 import { AnimatedCircularProgressBar } from "./AnimatedCircularProgressBar";
@@ -53,12 +57,18 @@ const ICON_BTN =
 
 export default function TopNav() {
   const queryClient = useQueryClient();
-  const importCount = useReviewCount({ interval: 30_000 }).data ?? 0;
+  const { can, user } = useAuth();
+  // Import lists every channel's files: not for an account limited to some.
+  const mayImport = can("download") && user?.allowed_channels == null;
+  const reviewCount = useReviewCount({ interval: 30_000, enabled: mayImport });
+  const importCount = (mayImport && reviewCount.data) || 0;
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuRendered, setMenuRendered] = useState(false);
   const [menuShown, setMenuShown] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [useHamburger, setUseHamburger] = useState(false);
+  /** The bar has room to be as narrow as the picture in theater. */
+  const [insetFits, setInsetFits] = useState(false);
   const [navHidden, showNav] = useHiddenOnScroll(
     useHamburger,
     menuOpen || searchOpen || menuRendered
@@ -87,7 +97,8 @@ export default function TopNav() {
   // Private downloads of other accounts still earn the link: the page says
   // how to get at them.
   const hasOfflineItems =
-    offlineSnap.items.length > 0 || offlineSnap.hidden.length > 0;
+    offlineSnap.items.length > 0 ||
+    offlineSnap.hidden.some((group) => group.count > 0);
   const activeOffline = offlineSnap.items.find(
     (i) => i.status === "downloading" || i.status === "queued"
   );
@@ -136,6 +147,26 @@ export default function TopNav() {
     if (location.pathname !== "/") setSearchOpen(false);
   }, [location.pathname]);
 
+  // A search in the address (after a reload, or Back to the results) shows its
+  // words. Nobody tapped the box, so it does not take the focus: on a phone that
+  // would raise the keyboard over the results.
+  const searchedFor =
+    location.pathname === "/"
+      ? new URLSearchParams(location.search).get("q")
+      : null;
+  const typing = useRef(false);
+  const navigationType = useNavigationType();
+  const lastSearchedFor = useRef(searchedFor);
+  useEffect(() => {
+    const left = lastSearchedFor.current;
+    lastSearchedFor.current = searchedFor;
+    if (searchedFor) setSearchOpen(true);
+    // Back out of the results, or on to a tab: the box goes with them. (Emptied
+    // by hand, which replaces the address, it stays.)
+    else if (navigationType === "POP" || (left && navigationType === "PUSH"))
+      setSearchOpen(false);
+  }, [searchedFor, navigationType]);
+
   useEffect(() => {
     if (!useHamburger) {
       setMenuRendered(false);
@@ -180,7 +211,10 @@ export default function TopNav() {
       if (e.key === "Escape") setSearchOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    const id = window.setTimeout(() => searchInputRef.current?.focus(), 0);
+    const id = window.setTimeout(() => {
+      if (typing.current) searchInputRef.current?.focus();
+      typing.current = false;
+    }, 0);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.clearTimeout(id);
@@ -208,7 +242,11 @@ export default function TopNav() {
       const gap = 16;
       const menuW = 48;
       const available = row.clientWidth - brandW - rightW - menuW - gap * 3;
-      setUseHamburger(measure.scrollWidth > available - 4);
+      const spare = available - 4 - measure.scrollWidth;
+      setUseHamburger(spare < 0);
+      // The menu's bar is short enough; the links' one has what is spare. The
+      // usual gutter (24px a side) is counted in that already.
+      setInsetFits(spare < 0 || 2 * (videoFrameInset - 24) <= spare);
     };
     check();
     const ro = new ResizeObserver(check);
@@ -229,6 +267,7 @@ export default function TopNav() {
     net.status,
     net.offerOffline,
     NAV_LINKS.length,
+    videoFrameInset,
   ]);
 
   useLayoutEffect(() => {
@@ -254,6 +293,7 @@ export default function TopNav() {
   ]);
 
   const openSearch = () => {
+    typing.current = true;
     // Render the box and focus it within the tap: iOS only raises the
     // keyboard for a focus made while handling the user's gesture.
     flushSync(() => {
@@ -262,8 +302,13 @@ export default function TopNav() {
       setSearchOpen(true);
     });
     (useHamburger ? searchInputRef : desktopSearchRef).current?.focus();
-    if (location.pathname !== "/" || location.search) {
-      navigate({ pathname: "/", search: "" });
+    // To the home page, without a channel or tag but with any search.
+    const query = withSearch(new URLSearchParams(), search, null).toString();
+    if (
+      location.pathname !== "/" ||
+      new URLSearchParams(location.search).toString() !== query
+    ) {
+      navigate({ pathname: "/", search: query }, { state: FROM_SEARCH_BOX });
     }
   };
 
@@ -275,15 +320,15 @@ export default function TopNav() {
   });
 
   // Search lives in the nav on every page; results are the home page's, so
-  // typing anywhere else, or on a `?channel=` page, goes home (Library closes a
-  // channel opened from the sidebar itself). A tag filter on home is kept.
+  // typing anywhere else, or on a `?channel=` page, goes home. Library puts
+  // what is typed in the address (`/?q=`) and keeps a tag filter on home.
   // New results start at the top, however far down the page was scrolled.
   const onSearchInput = (value: string) => {
     setSearch(value);
     const onHome =
       location.pathname === "/" &&
       !new URLSearchParams(location.search).has("channel");
-    if (!onHome) navigate("/");
+    if (!onHome) navigate("/", { state: FROM_SEARCH_BOX });
     window.scrollTo({ top: 0 });
   };
 
@@ -315,7 +360,6 @@ export default function TopNav() {
 
   // A result opened from the home page's search keeps that search (not Back
   // to a video, which leaves a half-typed search in the box).
-  const navigationType = useNavigationType();
   const lastPathname = useRef(location.pathname);
   useEffect(() => {
     const from = lastPathname.current;
@@ -347,6 +391,7 @@ export default function TopNav() {
         // stray key press does not pull the user off the watch page.
         setMenuOpen(false);
         showNav();
+        typing.current = true;
         setSearchOpen(true);
       } else {
         desktopSearchRef.current?.focus();
@@ -372,6 +417,20 @@ export default function TopNav() {
     setSearchOpen(false);
     resetHome();
   };
+
+  useBackToClose(menuOpen && useHamburger, () => setMenuOpen(false));
+  // Tab past its last link closes it: the page under it cannot be seen.
+  useMenuKeyboard(menuPanelRef, menuOpen && menuShown, {
+    kind: "popup",
+    label: "Navigation",
+    onClose: () => setMenuOpen(false),
+    triggerRef: menuBtnRef,
+  });
+  // With results under it, or on their way, Back leaves both.
+  useBackToClose(
+    searchOpen && useHamburger && !searchedFor && !search.trim(),
+    closeSearch
+  );
 
   const toggleMenu = () => {
     setSearchOpen(false);
@@ -411,7 +470,7 @@ export default function TopNav() {
     <AnimatedCircularProgressBar
       value={runningPercent ?? 0}
       strokeWidth={9}
-      className="relative h-6 w-6 shrink-0"
+      className="relative -my-0.5 h-6 w-6 shrink-0"
     >
       <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-on-accent">
         <RollingNumber value={activeCount} />
@@ -465,17 +524,17 @@ export default function TopNav() {
         <LiquidGlass legible edges={["bottom"]} />
         <div
           ref={headerRowRef}
-          className={`relative z-50 mx-auto flex items-center gap-2 py-1.5 transition-[max-width] duration-300 ease-out md:py-3 ${
+          className={`@container relative z-50 mx-auto flex items-center gap-2 py-1.5 transition-[max-width] duration-300 ease-out md:py-3 ${
             isTheaterWide ? "max-w-none" : "max-w-[1920px] px-3 md:px-6"
           }`}
           style={
             isTheaterWide
               ? {
-                  // Align with the letterboxed video frame, but never closer
-                  // to the edge than the normal md:px-6 gutter (a video that
-                  // fills the width has a 0 inset).
-                  paddingLeft: `max(${videoFrameInset}px, 1.5rem)`,
-                  paddingRight: `max(${videoFrameInset}px, 1.5rem)`,
+                  // Align with the letterboxed video frame if the bar fits
+                  // in its width, but never closer to the edge than the
+                  // normal md:px-6 gutter (a video that fills the width has a
+                  // 0 inset).
+                  paddingInline: `max(${insetFits ? videoFrameInset : 0}px, 1.5rem)`,
                 }
               : undefined
           }
@@ -484,7 +543,11 @@ export default function TopNav() {
             ref={brandRef}
             to="/"
             onClick={onHomeClick}
-            className="ui-interactive mr-2 flex shrink-0 items-center gap-2 rounded-lg px-1.5 py-0.5 sm:mr-4 sm:px-2 sm:py-1"
+            // On a small phone, or one with a large interface, the open search
+            // box needs its room.
+            className={`ui-interactive mr-2 flex shrink-0 items-center gap-2 rounded-lg px-1.5 py-0.5 sm:mr-4 sm:px-2 sm:py-1 ${
+              useHamburger && searchOpen ? "@max-[20.5rem]:hidden" : ""
+            }`}
           >
             <span className="text-xl font-bold tracking-tight text-accent">
               HORDE
@@ -673,6 +736,7 @@ export default function TopNav() {
         <>
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Close navigation menu"
             className={`fixed inset-0 z-20 cursor-default bg-black/40 transition-opacity duration-300 ease-fluid motion-reduce:transition-none ${
               menuShown ? "opacity-100" : "pointer-events-none opacity-0"
@@ -695,37 +759,42 @@ export default function TopNav() {
                 }`}
               >
                 <LiquidGlass legible edges={["bottom"]} />
-                <LiquidNav
-                  className="mx-auto flex max-w-[1920px] flex-col gap-1 px-3 py-3 md:px-6"
-                  dependency={location.pathname}
+                <div
+                  className="relative overflow-y-auto overscroll-contain"
+                  style={{ maxHeight: `calc(100dvh - ${navOffset})` }}
                 >
-                  {NAV_LINKS.map((link) => {
-                    const active = isLinkActive(
-                      location.pathname,
-                      link.to,
-                      link.end
-                    );
-                    return (
-                      <NavLink
-                        key={link.to}
-                        to={link.to}
-                        end={link.end}
-                        onClick={link.to === "/" ? onHomeClick : undefined}
-                        className={mobileLinkClass}
-                        data-liquid-active={active ? "true" : undefined}
-                      >
-                        <span className="flex items-center gap-2">
-                          {link.label}
-                          {linkBadge(link.label)}
-                        </span>
-                      </NavLink>
-                    );
-                  })}
-                </LiquidNav>
-                <AccountMenu
-                  variant="list"
-                  onNavigate={() => setMenuOpen(false)}
-                />
+                  <LiquidNav
+                    className="mx-auto flex max-w-[1920px] flex-col gap-1 px-3 py-3 md:px-6"
+                    dependency={location.pathname}
+                  >
+                    {NAV_LINKS.map((link) => {
+                      const active = isLinkActive(
+                        location.pathname,
+                        link.to,
+                        link.end
+                      );
+                      return (
+                        <NavLink
+                          key={link.to}
+                          to={link.to}
+                          end={link.end}
+                          onClick={link.to === "/" ? onHomeClick : undefined}
+                          className={mobileLinkClass}
+                          data-liquid-active={active ? "true" : undefined}
+                        >
+                          <span className="flex items-center gap-2">
+                            {link.label}
+                            {linkBadge(link.label)}
+                          </span>
+                        </NavLink>
+                      );
+                    })}
+                  </LiquidNav>
+                  <AccountMenu
+                    variant="list"
+                    onNavigate={() => setMenuOpen(false)}
+                  />
+                </div>
               </div>
             </Collapse>
           </nav>

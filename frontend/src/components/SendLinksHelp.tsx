@@ -3,6 +3,7 @@ import { bookmarkletHref } from "../shareTarget";
 import Collapse from "./Collapse";
 import { ChevronIcon } from "./icons";
 import { button } from "./buttons";
+import { BASE_PATH } from "../basePath";
 
 /**
  * The link field's heading row (`children` is its label) with help at the right:
@@ -13,7 +14,7 @@ import { button } from "./buttons";
 export default function SendLinksHelp({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
-  const href = bookmarkletHref(window.location.origin);
+  const href = bookmarkletHref(window.location.origin + BASE_PATH);
 
   const copy = async () => {
     try {

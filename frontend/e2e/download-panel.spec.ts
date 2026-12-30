@@ -1,5 +1,12 @@
 import { devices, type Page } from "@playwright/test";
-import { expect, streamQueueEvents, test, videoCard } from "./fixtures";
+import {
+  expect,
+  openDownload,
+  settled,
+  streamQueueEvents,
+  test,
+  videoCard,
+} from "./fixtures";
 
 const STREAM = "https://www.youtube.com/watch?v=dlpanel0001";
 const OTHER = "https://www.youtube.com/watch?v=dlpanel0002";
@@ -7,8 +14,15 @@ const watchPath = (url: string) => `/watch?url=${encodeURIComponent(url)}`;
 const TITLE = "Rebuilding a whole homelab in one weekend, from the rack up";
 
 /** A streamed video whose media never loads (no yt-dlp here), sizes known. */
-async function openStream(page: Page, channel = "Northwind") {
-  const available_presets = ["1080p", "720p", "480p", "audio"];
+async function openStream(
+  page: Page,
+  channel = "Northwind",
+  channel_url: string | null = null,
+  {
+    available_presets = ["1080p", "720p", "480p", "audio"],
+    preview_height = 1080,
+  } = {}
+) {
   await page.route(/\/api\/preview\/meta\?/, (route) => {
     const other = decodeURIComponent(route.request().url()).includes(OTHER);
     return route.fulfill({
@@ -16,7 +30,7 @@ async function openStream(page: Page, channel = "Northwind") {
         id: other ? "dlpanel0002" : "dlpanel0001",
         title: other ? "Another stream" : TITLE,
         channel,
-        channel_url: null,
+        channel_url,
         description: "",
         duration: 600,
         thumbnail_url: null,
@@ -24,6 +38,7 @@ async function openStream(page: Page, channel = "Northwind") {
         library_video_id: null,
         subtitles: [],
         available_presets,
+        preview_height,
         view_count: 1200,
         published_at: "2024-05-01T00:00:00Z",
       },
@@ -54,15 +69,6 @@ async function openStream(page: Page, channel = "Northwind") {
 
 const button = (page: Page) => page.locator("[data-horde='download-button']");
 const panelOf = (page: Page) => page.getByRole("dialog", { name: "Download" });
-
-/** The page's buttons by name, in order. */
-const buttonNames = (page: Page) =>
-  page
-    .locator("[data-horde='watch-actions'] > * :is(button, a)")
-    .or(page.locator("[data-horde='watch-actions'] > a"))
-    .evaluateAll((els) =>
-      els.map((el) => el.getAttribute("aria-label") ?? el.textContent)
-    );
 
 test("a stream downloads to the library from the panel, and the button shows how far it is", async ({
   page,
@@ -128,6 +134,73 @@ test("a stream downloads to the library from the panel, and the button shows how
   await expect(panel.getByRole("button", { name: /^720p/ })).toHaveCount(0);
   await panel.getByRole("button", { name: "Cancel download" }).click();
   await expect(button(page)).toHaveAttribute("data-status", "none");
+});
+
+test("a small video is offered in its own size, not as 480p", async ({
+  page,
+}) => {
+  // The lowest preset is 480p: what a 240p source gives under it is 240p.
+  const available_presets = ["480p", "audio"];
+  const chips = panelOf(page).getByRole("group", { name: "Quality" });
+
+  await openStream(page, "Northwind", null, {
+    available_presets,
+    preview_height: 240,
+  });
+  await button(page).click();
+  await expect(chips.getByRole("button")).toHaveText([/^240p/, /^Audio only/]);
+
+  // A library video of that size, looked up at YouTube for other qualities.
+  await page.route(/\/api\/videos\/\d+$/, async (route) => {
+    const response = await route.fetch();
+    const json = { ...(await response.json()), height_px: 240 };
+    json.source_url = STREAM;
+    await route.fulfill({ response, json });
+  });
+  await page.goto("/");
+  await videoCard(page, "Kiln fire").first().click();
+  await button(page).click();
+  await panelOf(page).locator("[data-place='library']").click();
+  await expect(chips.getByRole("button")).toHaveText([/^240p/, /^Audio only/]);
+  await expect(chips.getByRole("button", { name: /^240p/ })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+});
+
+test("the panel offers a subscription to a YouTube channel, quietly", async ({
+  page,
+}) => {
+  const line = panelOf(page).getByText("Not subscribed to Panel Pottery");
+  await openStream(page, "Panel Pottery", "https://www.youtube.com/@panelpots");
+  await button(page).click();
+  await expect(line).toBeVisible();
+  // Downloading needs no answer to it.
+  await expect(
+    panelOf(page).getByRole("button", { name: /^Download/ })
+  ).toBeEnabled();
+  await panelOf(page).getByRole("button", { name: "Subscribe" }).click();
+  await expect(page.getByText("Subscribed to Panel Pottery")).toBeVisible();
+  await expect(line).toBeHidden();
+
+  // Turned down (or unsubscribed from): not offered again.
+  await page.request.delete(
+    `/api/follows?channel_url=${encodeURIComponent("https://www.youtube.com/@panelpots")}`,
+    { headers: { "X-Horde-Request": "1" } }
+  );
+  await page.reload();
+  await button(page).click();
+  await expect(panelOf(page)).toBeVisible();
+  await expect(line).toBeHidden();
+});
+
+test("the panel offers no subscription where there is none to have", async ({
+  page,
+}) => {
+  await openStream(page, "Someone", "https://x.com/someone");
+  await button(page).click();
+  await expect(panelOf(page)).toBeVisible();
+  await expect(panelOf(page).getByText("Not subscribed")).toHaveCount(0);
 });
 
 test("the panel grows out of its button and goes back into it", async ({
@@ -249,25 +322,26 @@ test.describe("on a phone", () => {
     hasTouch: true,
   });
 
-  test("a stream has a library video's buttons, and its panel leaves the video clear", async ({
+  test("everything is in the ••• menu, and the panel leaves the video clear", async ({
     page,
   }) => {
+    const firstItems = async () => {
+      await page.getByTitle("More actions").click();
+      const items = page.getByRole("menuitem");
+      await expect(items.nth(2)).toBeVisible();
+      const names = (await items.allTextContents()).slice(0, 3);
+      await page.keyboard.press("Escape");
+      await settled(page);
+      return names;
+    };
     await page.goto("/");
     await videoCard(page, "Kiln fire").first().click();
-    await expect(button(page)).toBeVisible();
-    const library = await buttonNames(page);
+    const library = await firstItems();
+    expect(library).toEqual(["Back", "Add to playlist…", "Download…"]);
     await openStream(page);
-    const stream = await buttonNames(page);
-    expect(library).toEqual([
-      "Back to library",
-      "+ Playlist",
-      "Download",
-      "More actions",
-    ]);
-    expect(stream).toEqual(["Back", ...library.slice(1)]);
+    expect(await firstItems()).toEqual(library);
 
-    await button(page).click();
-    const panel = panelOf(page);
+    const panel = await openDownload(page);
     await expect(panel.locator("[data-place='device']")).toContainText(
       "This deviceOffline · In-app"
     );
@@ -287,12 +361,135 @@ test.describe("on a phone", () => {
 
     // On its side the phone is low: all of the panel can still be reached.
     await page.setViewportSize({ width: 667, height: 340 });
-    await button(page).click();
+    await openDownload(page);
     const start = panel.getByRole("button", { name: /^Download/ });
     await start.scrollIntoViewIfNeeded();
     await expect(start).toBeInViewport();
     expect((await panel.boundingBox())!.y).toBeGreaterThan(0);
   });
+
+  test("the ••• ends the details line at every width and size", async ({
+    page,
+  }) => {
+    for (const size of ["medium", "xl"]) {
+      await page.addInitScript(
+        (size) =>
+          localStorage.setItem(
+            "horde.settings",
+            JSON.stringify({ fontSize: size, textSize: size })
+          ),
+        size
+      );
+      await openStream(
+        page,
+        "The Northwind Company of Homelab Builders and Friends"
+      );
+      for (const width of [320, 390, 768]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(async () => {
+          const dots = (await page
+            .getByTitle("More actions")
+            .locator("svg")
+            .boundingBox())!;
+          const views = (await page.getByText("1.2K views").boundingBox())!;
+          const title = (await page.locator("h1").boundingBox())!;
+          const middle = (box: typeof dots) => box.y + box.height / 2;
+          expect(Math.abs(middle(dots) - middle(views))).toBeLessThan(2);
+          expect(
+            Math.abs(dots.x + dots.width - (title.x + title.width))
+          ).toBeLessThan(2);
+        }).toPass({ timeout: 5000 });
+      }
+      await page.unrouteAll();
+    }
+  });
+
+  test("all of the ••• menu can be reached on a low screen", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 640, height: 340 });
+    await page.goto("/");
+    await videoCard(page, "Kiln fire").first().click();
+    const dots = page.getByTitle("More actions");
+    await dots.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await dots.click();
+    for (const name of ["Delete", "Back"]) {
+      const item = page.getByRole("menuitem", { name });
+      await item.scrollIntoViewIfNeeded();
+      await expect(item).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  test("a panel closed by a wider window stays closed", async ({ page }) => {
+    await openStream(page);
+    const panel = await openDownload(page);
+    await page.setViewportSize({ width: 950, height: 844 });
+    await expect(button(page)).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(button(page)).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
+  });
+
+  test("no quality is left alone on a row", async ({ page }) => {
+    const all = ["2160p", "1440p", "1080p", "720p", "480p", "audio"];
+    for (const [count, rows] of [
+      [4, [4]],
+      [5, [3, 2]],
+      [6, [3, 3]],
+    ] as const) {
+      await openStream(page, "Northwind", null, {
+        available_presets: all.slice(-count),
+      });
+      const panel = await openDownload(page);
+      const tops = await panel
+        .getByRole("group", { name: "Quality" })
+        .getByRole("button")
+        .evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetTop));
+      const lengths = [...new Set(tops)].map(
+        (top) => tops.filter((t) => t === top).length
+      );
+      expect(lengths).toEqual(rows);
+      await page.unrouteAll();
+    }
+  });
+});
+
+test("a library video offers no quality before it is known which there are", async ({
+  page,
+}) => {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/api\/videos\/\d+$/, async (route) => {
+    const response = await route.fetch();
+    const json = { ...(await response.json()), source_url: STREAM };
+    await route.fulfill({ response, json });
+  });
+  await page.route(/\/api\/downloads\/preview/, async (route) => {
+    await answered;
+    await route.fulfill({
+      json: {
+        is_playlist: false,
+        title: TITLE,
+        channel: "Kiln",
+        channel_url: null,
+        thumbnail_url: null,
+        entry_count: null,
+        available_presets: ["1080p", "720p", "480p", "audio"],
+        preset_sizes: {},
+      },
+    });
+  });
+  await page.goto("/");
+  await videoCard(page, "Kiln fire").first().click();
+  const panel = await openDownload(page);
+  await panel.locator("[data-place='library']").click();
+  const qualities = panel.getByRole("group", { name: "Quality" });
+  await expect(
+    panel.getByRole("status", { name: "Looking up qualities" })
+  ).toBeVisible();
+  await expect(qualities).toHaveCount(0);
+  answer();
+  await expect(qualities.getByRole("button")).toHaveCount(4);
 });
 
 test("the player keeps its place while a stream loads", async ({ page }) => {

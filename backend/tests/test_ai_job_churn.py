@@ -14,6 +14,7 @@ from app.models import (
     ChannelCatalogVideo,
     utcnow,
 )
+from app.services import app_settings
 from app.services.ai import worker
 from app.services.channel_catalog import catalog_content_hash
 from app.services.channel_catalog.index import _enqueue_catalog_embeds
@@ -58,6 +59,7 @@ def _queued_catalog_ids(session) -> set[int | None]:
 
 
 def test_refresh_queues_only_catalog_videos_whose_text_changed(session):
+    app_settings.save({"ai": {"base_url": "http://ai.test/v1", "embed_model": "e"}})
     catalog_id, (unchanged, edited, new) = _catalog_videos(
         session, ["Same title", "New title", "Never embedded"]
     )

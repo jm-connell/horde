@@ -106,7 +106,7 @@ test("the algorithm panel re-ranks the feed and stays in step with Account", asy
   await expect(section.getByLabel("New channels", { exact: true })).toHaveValue(
     "0"
   );
-  await section.getByRole("button", { name: "Reset" }).click();
+  await section.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(
     section.getByRole("button", { name: "Balanced", pressed: true })
   ).toBeVisible();
@@ -252,7 +252,11 @@ test("save an algorithm, share it, and save changes back to it", async ({
   await expect(
     panel.getByRole("button", { name: "Explorer", pressed: true })
   ).toBeVisible();
-  await panel.getByRole("button", { name: "Save as…" }).click();
+  // There is something to save once a setting has moved.
+  const saveAs = panel.getByRole("button", { name: "Save as preset" });
+  await expect(saveAs).toHaveCount(0);
+  await panel.getByLabel("New channels", { exact: true }).fill("20");
+  await saveAs.click();
   await panel.getByLabel("Name").fill("Weekend");
   await panel.getByLabel("Share with other accounts").check();
   await panel.getByRole("button", { name: "Save", exact: true }).click();

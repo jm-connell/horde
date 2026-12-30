@@ -21,7 +21,7 @@ Horde is configured primarily through environment variables. Most values have se
 | `HORDE_YTDLP_REQUEST_THREADS` | `8` | How many requests may be inside yt-dlp work (link checks, previews, feeds, searches) at once. Extra requests wait up to 15 s without using a worker thread, then get HTTP 429, so slow YouTube calls can never freeze the rest of the API. |
 | `HORDE_EXTRACT_QUEUE_TIMEOUT_SEC` | `180` | How long one yt-dlp call waits its turn on the global extract queue before giving up with an error. |
 | `HORDE_EXTRACT_QUEUE_TIMEOUT_BACKGROUND_SEC` | `540` (3x the above) | The same wait for background work (listing a channel's videos, metadata fills), which always queues behind interactive requests. |
-| `HORDE_LIVE_POLL_SEC` | `300` | How often each subscribed channel is checked for a live broadcast (seconds). `0` turns the checks off. See [Live streams](../design/live-streams.md). |
+| `HORDE_LIVE_POLL_SEC` | `300` | How often a subscribed channel that streamed in the last month is checked for a live broadcast (seconds), while somebody has Horde open or wants "went live" notifications. Other channels are checked every 6 hours, or this often when it is longer. `0` turns the checks off. See [Live streams](../design/live-streams.md). |
 | `HORDE_LIVE_POLL_SPACING_SEC` | `2` | Pause between two live checks, so a long subscription list never bursts requests at YouTube. |
 | `HORDE_LIVE_DVR_HOURS` | `24` | How far back the player can scrub in a live stream: the whole broadcast, up to this many hours (YouTube serves the segments that long and longer). |
 | `HORDE_BACKUP_ENABLED` | `1` | Default for **Automatic backups** in Settings → System → Backup: `0` starts with them off. Once an admin saves that section, the saved settings win. |
@@ -66,7 +66,8 @@ Cookie file wins over browser cookies when the file exists. Details: [YouTube ac
 | `HORDE_TRUSTED_USER_HEADER` | *(empty)* | With the two above: the header naming the existing Horde user to act as. Requires `HORDE_TRUST_PROXY=1`, otherwise Horde refuses to start. |
 | `HORDE_ALLOW_PRIVATE_URLS` | *(empty)* | `1` lets server-side fetches and link checks target private / loopback addresses (LAN download sources). See [Security](security.md#private-urls). |
 | `HORDE_MAX_UPLOAD_GB` | `50` | Largest video accepted by Import → upload. |
-| `HORDE_PUBLIC_URL` | *(empty)* | The address you open Horde at (`https://horde.example.com`, no trailing path). [Notifications](notifications.md) use it to link back to Horde; without it they carry no link. It must be an `http(s)://` URL with a host and no user name or password; an invalid value is ignored with a warning in the log at startup. |
+| `HORDE_PUBLIC_URL` | *(empty)* | The address you open Horde at (`https://horde.example.com`; with `HORDE_BASE_PATH`, its path is added when it is not there). [Notifications](notifications.md) use it to link back to Horde; without it they carry no link. It must be an `http(s)://` URL with a host and no user name or password; an invalid value is ignored with a warning in the log at startup. |
+| `HORDE_BASE_PATH` | *(empty)* | The path of a shared address a reverse proxy serves Horde at: `/horde` for `https://example.com/horde`. Letters, digits, dots, dashes and underscores; more than one part is fine (`/apps/horde`), but it cannot start with one of Horde's own paths such as `/api` or `/watch` (it is ignored then, with a warning in the log). Read at start; the log says which path is in use. See [Under a path](remote-access.md#base-path), and [Moving](remote-access.md#base-path-move) when the address opened Horde without a path before. |
 
 ## Deploy identity
 

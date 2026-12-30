@@ -22,11 +22,11 @@ Controls under **Settings → Library** (`?tab=library`). Display and download p
 
 **Show live streams** lists subscribed channels that are live. **Color-code Recommended** outlines each Recommended card by where it is from (a solid accent outline for a video you have downloaded, a faded one for a channel you follow or have listed, none for a channel new to you) and shows the key beside the home tabs; it is off by default. Your subscriptions themselves are on the [Subscriptions](../guides/channels.md#subscriptions) page.
 
-### Progress expiry
+### Forget video progress
 
 | Setting | Key | Default | Range | Storage |
 |---------|-----|---------|-------|---------|
-| Progress expiry (days) | `progress_expiry_days` | `14` | 1–365 | Top-level `app_settings.json` (mirrored locally as `progressExpiryDays`) |
+| Forget video progress after (days) | `progress_expiry_days` | `14` | 1–365 | Top-level `app_settings.json` (mirrored locally as `progressExpiryDays`) |
 
 Saved watch position resets after this many days of **inactivity**. Server-wide: shown to administrators only.
 
@@ -65,7 +65,7 @@ Formerly the separate Downloads settings tab (legacy `?tab=downloads` → Librar
 | Default quality | `defaultDownloadPreset` | `"best"` | Quality of every download you start: the Download page, the watch page, the one-click download buttons (Recommended, Continue watching, search, History), playlist subscriptions and imports, channel pages and Ask. One of `best`, `2160p`, `1440p`, `1080p`, `720p`, `480p`, `audio`, `audio-160`, `audio-128`, `audio-64`. A cap means "up to": a video without that tier gets the best one under it, and a link with no video at all (a podcast) gets its audio. You can still pick another each time; a resolution picked on a channel page applies until you leave it. Not affected: channel auto-download (its own per-channel quality), clips, retries and re-downloads (the job's quality) |
 | Normalize volume on download | `normalizeVolumeOnDownload` | `true` | Loudness normalization via ffmpeg on new downloads |
 | Playback compatibility | `downloadVideoCodec` | `"av1"` | `av1` \| `h264_native` \| `h264_convert` \| `sidecar` (server key `download_video_codec`). Stamped onto every new download as `video_codec`. Legacy `h264` / `h265` migrate to `h264_convert`. |
-| H.264 copy resolution | `compatCopyResolution` | `"1080p"` | `1080p` \| `source` (server key `compat_copy_resolution`). Short-side cap for H.264 copies: 1080 or full size up to 4K. See [copy resolution](../guides/downloads.md#how-the-sidecar-works). |
+| Resolution of compatibility copies (H.264) | `compatCopyResolution` | `"1080p"` | `1080p` \| `source` (server key `compat_copy_resolution`). Short-side cap for H.264 copies: 1080 or full size up to 4K. See [copy resolution](../guides/downloads.md#how-the-sidecar-works). |
 
 The **Playback compatibility** panel (both rows above and the library actions below) is server-wide and shown to administrators only. New downloads use this server-wide choice, so members never see the panel; the API refuses a member's change to `download_video_codec` or `compat_copy_resolution` with 403 `admin_required`, and `GET /api/compat/summary` is for administrators.
 
@@ -85,7 +85,7 @@ Changing the mode only affects **new** downloads. Library actions appear under t
 
 The summary line shows library size, how many copies exist and their size, and "checking codecs of N" while the one-time background probe of existing videos finishes. Full tradeoffs: [Playback compatibility](../guides/downloads.md#compatibility-codecs).
 
-## Metadata and video lists
+## Search and Recommended
 
 These are **top-level** keys (not the `ui` blob). The whole section is server-wide and shown to administrators only; `GET /api/settings` gives members the defaults of `metadata_sync_interval_hours`, `channel_catalog_enabled` and `channel_catalog_max_videos` (the two YouTube search switches and `comments_enabled` keep their real values, because member screens use them).
 
@@ -93,15 +93,15 @@ These are **top-level** keys (not the `ui` blob). The whole section is server-wi
 
 | Setting | Key | Default | Range |
 |---------|-----|---------|-------|
-| Keep channel video lists | `channel_catalog_enabled` | `true` | boolean |
+| Keep a list of each channel’s uploads | `channel_catalog_enabled` | `true` | boolean |
 | Max listed videos per channel | `channel_catalog_max_videos` | `1000` | 100–5000 |
 | YouTube results in channel search | `direct_youtube_search` | `true` | boolean |
 | YouTube results in library search | `youtube_video_search` | `true` | boolean |
 | Recommended looks on YouTube | `discovery_enabled` | `true` | boolean |
 | Recommendations learn from the household | `discovery_household` | `true` | boolean |
-| Comments | `comments_enabled` | `true` | boolean |
+| Show YouTube comments | `comments_enabled` | `true` | boolean |
 
-When the channel catalog is enabled, Horde lists **YouTube** channel uploads in the background (titles; descriptions for the newest ~200) when you download from a channel or open its feed, so feed search works beyond the loaded page. Non-YouTube channel URLs are skipped.
+The list and its size are under **Advanced**, at the end of the section. When the channel catalog is enabled, Horde lists **YouTube** channel uploads in the background (titles; descriptions for the newest ~200) when you download from a channel or open its feed, so feed search works beyond the loaded page. Non-YouTube channel URLs are skipped.
 
 **Max listed videos per channel** caps how many of each channel's uploads are listed, newest first, for channel feed search and auto-download. It does not limit how many videos you can download, or how many [Ask indexes](#videos-indexed-per-channel).
 
@@ -122,18 +122,18 @@ When the channel catalog is enabled, Horde lists **YouTube** channel uploads in 
 
 | Setting | Key | Default | Range |
 |---------|-----|---------|-------|
-| Refresh interval (hours) | `metadata_sync_interval_hours` | `24` | 1–168 |
+| Refresh automatically every (hours) | `metadata_sync_interval_hours` | `24` | 1–168 |
 
 How often Horde refreshes library video metadata and lists stale channel catalogs again in full.
 
 ### Metadata resync action
 
-From Library → Metadata and video lists:
+From Library → Search and Recommended:
 
 1. Choose fields: **Everything**, **Views**, **Thumbnails**, **Captions**, **Titles & descriptions**.
 2. Click **Resync metadata** to pull fresh data from each video’s source URL.
 
-Progress also appears under [System → Background activity](system.md#background-activity).
+Progress also appears under [System → Background activity](system.md#background-activity). When it is done, a message says how many videos were synced, and why others were not.
 
 ### Media-server files
 
@@ -153,10 +153,10 @@ A link to your [Subscriptions](../guides/channels.md#subscriptions). Administrat
 
 | Setting | Key | Default | Storage |
 |---------|-----|---------|---------|
-| New channels from downloads (**Subscribe** / **Ask on the download** / **Never**) | `new_channel_subscribe` (`always` / `ask` / `never`) | `always` | `app_settings.json` |
-| Include new channels from members | `new_channel_subscribe_members` | `true` | `app_settings.json` |
+| Subscribe to new channels from downloads (**Ask on the download** / **Always** / **Never**) | `new_channel_subscribe` (`ask` / `always` / `never`) | `ask` | `app_settings.json` |
+| Include other users’ downloads | `new_channel_subscribe_members` | `true` | `app_settings.json` |
 
-The first says what a finished download does when its requester does not subscribe to the channel: subscribe them, show a **New channel** tag on the download's card, or nothing. The second appears once the server has member accounts and the first is not **Never**: with it on, members' downloads count too, and their subscriptions may turn Ask on for channels up to 500 uploads without **Manage channel indexing**. Members read both (their download cards depend on them) but cannot change them. Details: [New channels from downloads](../guides/channels.md#new-channels-from-downloads).
+The first says what a finished download does when its requester does not subscribe to the channel: subscribe them, offer it (a **New channel** tag on the channel's newest download card, and a line in the **Download** menu of its videos), or nothing. Only YouTube channels can be subscribed to, and a channel somebody said no to is not offered again. The second appears once the server has member accounts and the first is not **Never**: with it on, members' downloads count too, and their subscriptions may turn Ask on for a channel without **Manage channel indexing**. Members read both (their download cards depend on them) but cannot change them. Details: [New channels from downloads](../guides/channels.md#new-channels-from-downloads).
 
 ## Ask
 
@@ -169,6 +169,10 @@ Whether Ask may read your own downloads, library, watch history and playlists (`
 ### Channels Ask can answer from
 
 Shown to anyone with the `manage_ask` permission (**Manage channel indexing**) and administrators. Subscribing to a channel, by hand or through a download, adds it here by itself (see [Subscriptions](../guides/channels.md#subscriptions)). The YouTube channels whose captions [Ask](../guides/ask.md) indexes, each with its status, a progress bar and how many videos are indexed, have no captions or could not be fetched. **Add channel** looks a channel up by link or `@handle` and starts indexing it (with **Index past live streams** when it has any). Per channel: **Pause** / **Resume**, **Turn off** (deletes everything indexed for it, after a confirm) and **Index past live streams**. A channel's own settings sheet has the same switch in its **Ask** section. What these channels said is searched from the search bar (**Said in videos**) by everyone, and Ask answers from them when a question names one, or from a channel's page.
+
+### Reading captions
+
+On by default (`ask_read_captions`), with or without AI, and not shown while it is on. An administrator can have Ask turn it off for every channel (*"stop reading captions in the background"*); the section then says that it is off and offers **Turn on**. See [Ask](../guides/ask.md#how-much-of-a-channel-is-indexed).
 
 ### Videos indexed per channel
 

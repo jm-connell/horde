@@ -19,6 +19,7 @@ import SecuritySection from "./system/SecuritySection";
 import MonitoringSection from "./system/MonitoringSection";
 import SystemStatsSnippet from "./SystemStatsSnippet";
 import RollingNumber from "../../components/RollingNumber";
+import { withBase } from "../../basePath";
 
 export default function SystemTab() {
   const confirm = useConfirm();
@@ -75,10 +76,6 @@ export default function SystemTab() {
           )
         }
       >
-        <p className="mb-3 max-w-2xl text-xs text-muted">
-          CPU, RAM, and GPU as seen from this Horde process. AI workload sizing
-          uses the Ollama machine instead (see AI → Providers).
-        </p>
         <SystemStatsSnippet stats={systemStats} />
       </Section>
 
@@ -87,7 +84,6 @@ export default function SystemTab() {
       <Section
         anchor="server-log"
         title="Server log"
-        description="Everything Horde logs, with its debug detail and how long each request took, kept across restarts. Read and follow it here instead of docker logs."
         action={
           <Link to="/logs" className={PANEL_BTN}>
             Open server log
@@ -111,7 +107,6 @@ export default function SystemTab() {
       <Section
         anchor="background-activity"
         title="Background activity"
-        description="Live and recent jobs — ffmpeg, downloads, AI, channel video lists, folder scans — with why each started. Refresh video lists picks up new channels and checks ready ones for new uploads; Full relist re-walks every channel."
         hidden={
           !match(
             "background tasks",
@@ -186,7 +181,7 @@ export default function SystemTab() {
                       if (catalogIndexing) return;
                       const ok = await confirm({
                         title: "List every channel again?",
-                        body: "Re-walk every channel’s upload list up to the max-videos cap. This can take a long time on large libraries.",
+                        body: "This can take a long time on large libraries.",
                         confirmLabel: "Relist",
                       });
                       if (!ok) return;
@@ -211,7 +206,7 @@ export default function SystemTab() {
                     }}
                     className={
                       PANEL_BTN +
-                      " px-2.5! py-1! text-xs! border-ink-600! text-gray-400! hover:text-gray-200!"
+                      " px-2.5! py-1! text-xs! border-ink-600! text-muted!"
                     }
                   >
                     Full relist…
@@ -368,12 +363,9 @@ export default function SystemTab() {
             )
           }
         >
-          <p className="mb-3 text-xs text-muted">
-            Product wiki and interactive API reference for Horde.
-          </p>
           <div className="flex flex-wrap gap-3">
             <a
-              href="/wiki/"
+              href={withBase("/wiki/")}
               target="_blank"
               rel="noreferrer"
               className={PANEL_BTN}
@@ -381,7 +373,7 @@ export default function SystemTab() {
               Wiki
             </a>
             <a
-              href="/docs"
+              href={withBase("/docs")}
               target="_blank"
               rel="noreferrer"
               className={PANEL_BTN}

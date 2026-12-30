@@ -10,6 +10,7 @@ import { Section } from "../ui";
 import type { SystemState } from "../useSystemState";
 import type { UpdateTone } from "./updateView";
 import { button } from "../../../components/buttons";
+import { withBase } from "../../../basePath";
 
 const TONE_CLASS: Record<UpdateTone, string> = {
   progress: "text-gray-200",
@@ -36,9 +37,7 @@ export function UpdateSetupHelp() {
   return (
     <div className="space-y-2">
       <p className="text-sm text-muted">
-        One-click updates aren’t set up on this server yet. An administrator
-        sets this up once on the server; after that anyone with admin access can
-        update from here.
+        One-click updates aren’t set up on this server yet.
       </p>
       <details>
         <summary className="cursor-pointer text-xs text-muted hover:text-gray-400">
@@ -46,10 +45,8 @@ export function UpdateSetupHelp() {
         </summary>
         <div className="mt-2 space-y-2 text-xs text-gray-400">
           <p className="rounded-md border border-ink-700 bg-ink-900/80 px-2 py-1.5 text-gray-300">
-            These are examples, not commands to paste as they are:{" "}
-            <span className="font-mono text-gray-100">{SHELL_PATH}</span> stands
-            for the folder you cloned Horde into, which is different on every
-            server. Put your own folder in its place each time.
+            Put the folder you cloned Horde into in place of{" "}
+            <span className="font-mono text-gray-100">{SHELL_PATH}</span>.
           </p>
           <ol className="list-decimal space-y-2 pl-5">
             <li>
@@ -57,8 +54,7 @@ export function UpdateSetupHelp() {
               Not Dockge’s Bash button: that shell is inside the container.
             </li>
             <li>
-              Run this with your Horde folder in place of {SHELL_PATH}. It
-              checks the connection and prints the exact command for your
+              Run this. It checks the connection and prints the command for your
               server:
               <Code>{`sudo bash ${SHELL_PATH}/scripts/update_watch.sh --setup`}</Code>
             </li>
@@ -69,15 +65,14 @@ export function UpdateSetupHelp() {
               the one step 2 printed (
               <span className="font-mono">
                 bash {SHELL_PATH}/scripts/update_watch.sh
-              </span>{" "}
-              with your folder). Run As User:{" "}
-              <span className="font-mono">root</span>. Schedule: Custom, every
-              minute (<span className="font-mono">* * * * *</span>
+              </span>
+              ). Run As User: <span className="font-mono">root</span>. Schedule:
+              Custom, every minute (<span className="font-mono">* * * * *</span>
               ). Leave “Hide Standard Output” checked and save.
               <br />
               Not on TrueNAS? Run{" "}
               <span className="font-mono">sudo crontab -e</span> and add this
-              line instead, with your Horde folder in place of the example:
+              line instead:
               <Code>{`* * * * * bash ${SHELL_PATH}/scripts/update_watch.sh`}</Code>
             </li>
             <li>Within a minute this page shows the Update now button.</li>
@@ -175,7 +170,9 @@ export default function UpdatesSection({ system }: { system: SystemState }) {
                 ? `Update available${latest ? `: ${latest}` : ""}`
                 : "Up to date"}
             </span>
-          ) : null}
+          ) : updateChecking ? null : (
+            <span className="text-muted">Could not check for updates</span>
+          )}
           {latestHref && (
             <a
               href={latestHref}
@@ -270,7 +267,7 @@ export default function UpdatesSection({ system }: { system: SystemState }) {
         {health?.wiki_available && (
           <p className="text-xs text-muted">
             <a
-              href="/wiki/getting-started/updating/"
+              href={withBase("/wiki/getting-started/updating/")}
               target="_blank"
               rel="noreferrer"
               className="text-accent underline underline-offset-2"

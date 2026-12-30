@@ -149,7 +149,14 @@ reads them through `@theme inline` (`bg-ink-900`, `text-accent`, `text-muted`).
 - **Usher** (#2a313f, `ink-600`): hovered borders, strongest neutral.
 - **Text**: `gray-100` (#f3f4f6) for headings and titles, `gray-200` (#e5e7eb)
   for body, `gray-300` for secondary, `text-muted` (#878a91, theme-tuned) for
-  metadata.
+  metadata. The grays go dark on light pages: `index.css` remaps the
+  `text-gray-*` classes for the built-in light themes, and for a custom theme
+  with a light background (`data-custom-light` on the root) to colors worked
+  out to read on it (`applyToDom.ts`).
+- **On a video**: the picture and the scrims over it are dark in every theme, so
+  text there is `text-white/90` (`/85` and `/65` for less of it) and
+  `text-video-accent`, never the grays or `text-accent`, which follow the page.
+  A menu or panel opened over the video has a theme surface and theme colors.
 - **Status**: three roles, tuned per theme like `text-muted` so they read
   at 4.5:1 as text on every surface (light themes use deep red, brown and
   green): `danger` (#f87171) for failures and destructive actions, `warning`
@@ -200,7 +207,9 @@ than by big type.
 ### Named Rules
 
 **The Small Type Rule.** Body copy is 14px and metadata 12px; anything smaller
-(10–11px) is reserved for badges over thumbnails. Text fields stay at 16px or
+(10–11px) is reserved for badges over thumbnails. Those are written in pixels
+(`text-[10px]`) and still follow the user's sizes: `index.css` lists each one,
+so a new size needs a line there. Text fields stay at 16px or
 more on touch screens so iOS does not zoom.
 
 ## Layout
@@ -208,10 +217,21 @@ more on touch screens so iOS does not zoom.
 Single-column app shell under a fixed translucent header. Pages sit in a centred
 container with a 16px gutter on phones, wider on desktop; settings and forms cap
 at `max-w-2xl`, the library grid and watch page use the full width. The library
-is a responsive card grid with an optional channel sidebar (one column on phones, then as many columns as fit the grid's own width at 200px or more each, at most five, four beside the open sidebar, both moved by the Card size setting: `.video-grid`, so docking the chat drops a column and never squeezes the cards); the watch page puts
+is a responsive card grid with an optional channel sidebar (one column on phones, then as many columns as fit the grid's own width at 200px or more each, at most five, four beside the open sidebar, both moved by the Card size setting: `.video-grid`, so docking the chat drops a column and never squeezes the cards). Folded, the
+sidebar takes no room: its arrow is the first thing in the header row (home,
+tag and channel pages alike) and the page starts at its left edge; open, the
+arrow is in the sidebar's own heading, in nearly the same place. The watch page puts
 the player first with metadata and a related-videos sidebar beside it on wide
-screens and below it on narrow ones. Sidebar rows are all one height, set by
-their 160px 16:9 thumbnail (the duration is its badge): two lines of title, the
+screens and below it on narrow ones. Its buttons are under the title, and on a
+phone all of them are in the ••• menu that ends the details line (bare dots,
+44px to tap, level with the text and flush with its right edge), never on a line
+of their own. They never come after the comments, which load more as they are scrolled or tabbed
+through; nor does the play queue where it has no column of its own. The sidebar keeps its column from the
+start, while the list loads and also when it stays empty (then it says so in
+one muted line), and a library video's player has the picture's own shape
+before the file is read: the player never changes size once it is there. Sidebar rows are all one height, set by
+their 160px 16:9 thumbnail (the duration is its badge), or by the text beside it
+at a large Text size: two lines of title, the
 channel, then date · views and marks (Live now, Downloaded) on one line. Spacing is a 4px rhythm, mostly 8px
 (`gap-2`) inside components and 12–16px between them; panels pad 16–20px.
 
@@ -382,6 +402,11 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   turns accent under the mouse, like "+ Queue". A button laid over a card from
   outside it (⋯, a ✕) shares a `group ui-card-hover-area` box with the card, so
   the card keeps its hover under it.
+- **Audio-only file.** The player shows its thumbnail (contained, on black)
+  where the picture would be, with an **Audio only** badge: a note icon and
+  11px text on `black/80`, `rounded-sm`, top left, or bottom left in the mini
+  player, whose buttons are along the top (`AudioCover`). Without a thumbnail
+  the badge stands alone. Presses go through to the player.
 - **Recommendation source marks.** Off by default (Settings → Library →
   **Color-code Recommended**, `showRecommendedSources`). When on, in Recommended, a
   1px accent outline over each card says where it comes from: solid `accent`
@@ -396,7 +421,9 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
 - **Home tabs and Recommended header.** Library / Recommended is a real
   tablist (`role="tab"`, `aria-selected`, arrow keys, as on Settings), 40px
   tall on coarse pointers. Library's Sort and Select sit on the tabs' row in
-  the header's right-hand slot. Recommended's row below it is the category
+  the header's right-hand slot. On phones they take the row under the tabs,
+  Sort at its start and Select at its end. Sort is as wide as its longest
+  option (`ThemedSelect`'s `fitOptions`), so another choice moves nothing. Recommended's row below it is the category
   row: "For you" and the user's categories as chips that scroll sideways
   (with arrow buttons when they overflow), then a 1px `ink-700` rule and
   Algorithm and Refresh at the right end, as text buttons from `md` and 40px
@@ -423,9 +450,11 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   frame, a thumbnail of `accent/15` fading into `ink-800`/`ink-900` with a
   slow light sheen (none with reduced motion), the user's loading mark in the
   middle, and a line saying what it waits for (`SearchPlaceholderCard`). Not a
-  grey skeleton. A moment under a card (captions that match) is a quiet
-  `text-xs` line: an `accent` mono timestamp link, then the caption with the
-  query's words marked.
+  grey skeleton. A moment (captions or a description that match) takes the last
+  two lines of its card's text box, never more and never below the card, so the
+  cards beside it can fill the same lines and a row stays even: an `accent` mono
+  timestamp link, then the caption in `text-xs` with the query's words marked.
+  One for each card, a spoken one before the description; "Sections" lists them all.
 - **Download job card.** Panel with title, status, thumbnail, progress and
   actions. Cards in Active downloads carry an accent bar on the outline: 4px
   down the left edge, fading out a few pixels into the rounded corners (a
@@ -439,12 +468,15 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   quiet ⋯ icon button (named
   "Settings for <channel>") that opens the channel settings sheet over the
   page. Cards are tight (8px vertical padding, 40px avatar), up to 4 columns. Channels you do not subscribe to
-  sit below as plain hover rows. The add box is one input and a primary
+  sit below as plain hover rows. The add box (a panel from `sm`; on phones no box,
+  straight on the page and level with the cards) is one input and a primary
   **Subscribe** that stays disabled until a channel is found; a small spinner
   sits inside the input's right edge while it looks, search results list
   under it as hover rows (32px avatar, name, muted subscriber count), and the
   found channel opens below a hairline (`Collapse`) as a card-like row with
-  `Toggle` switches for its options.
+  `Toggle` switches for its options. **Download new uploads** shows a compact
+  quality select beside it while it is on, here and on the Download page
+  (`NewUploadsOption`).
 - **New channel tag.** On a finished download card: an inline `rounded-lg`
   strip with a 10% accent fill and a 30% accent ring, "New channel" in
   accent, the channel name, a small accent **Subscribe** and a quiet **No
@@ -518,9 +550,17 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   its row on `ink-950`. Scrolled away from the top while following, new lines
   wait above and an accent pill near the top says how many.
 - **Inputs and selects.** `ink-800` fill, `ink-700` ring, accent focus ring;
-  `ThemedSelect` for custom option lists.
+  `ThemedSelect` for custom option lists. Its control is a plain `ui-panel`,
+  as see-through as the buttons beside it; only the open list is a `ui-menu`.
+  The list opens at the chosen option. Arrow keys apply each option as they
+  reach it; Escape and Back put the one from before back.
 - **Menus and dialogs.** `ui-menu` / `MenuFlyout` drop from their trigger in
-  150ms; dialogs centre. Both trap focus and close on Escape. An open menu
+  150ms; dialogs centre. Both trap focus and close on Escape. Dialogs, sheets
+  and panels over the page also close on Back, the topmost first, before Back
+  leaves the page (`useFocusTrap`, `useBackToClose`); a panel beside the page
+  (Ask on a wide screen) is a part of the window and stays. A form in which
+  something was changed asks "Discard your changes?" first
+  (`useAskToDiscard`). An open menu
   follows its trigger when the page moves, and changes sides only once it no
   longer fits on the one it is on.
 - **Ask in the top bar.** Left of the search box: a square outlined
@@ -645,7 +685,8 @@ are 1px rings in `ink-700`; selection and focus use the accent (2px outline or a
   not shown. `DownloadBar` draws it on the Download and Offline pages.
 
 - **Download button and panel** (`components/download/`). One button on every
-  watch page, the same for a streamed and a library video; what each place can
+  watch page (on a phone an item of the ••• menu, whose dots then have the
+  progress ring beside them), the same for a streamed and a library video; what each place can
   do comes from `useStreamPlaces` / `useLibraryPlaces`. The panel (`DropSheet`)
   is a sheet from the bottom on a phone, over a dim that starts below the
   player, and a window that grows out of the button (one scale, 300ms, back into

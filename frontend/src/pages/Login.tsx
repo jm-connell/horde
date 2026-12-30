@@ -14,6 +14,7 @@ import { clearLocalSettings } from "../hooks/useSettings";
 import { deviceAccounts } from "../offline/accounts";
 import { looksLikeRecoveryCode } from "../utils/twoFactor";
 import type { AuthUser } from "../types";
+import { withBase } from "../basePath";
 
 const LINK =
   "text-sm text-gray-400 underline-offset-2 hover:text-accent hover:underline";
@@ -43,7 +44,7 @@ function SignInForms() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
-  // The second step of a two-step sign-in. The password waits in a ref (not
+  // The second step of a two-factor sign-in. The password waits in a ref (not
   // state, never rendered) until the code is accepted: only then is the sign-in
   // real, and only then may this device keep a check value of the password.
   const [ticket, setTicket] = useState<string | null>(null);
@@ -52,9 +53,10 @@ function SignInForms() {
   const pendingPassword = useRef("");
 
   const enterApp = () => {
-    // A full load starts the app from a clean slate for this user.
+    // A full load starts the app from a clean slate for this user. It takes
+    // this page's place: Back onto the sign-in page would only lead here again.
     clearLocalSettings();
-    window.location.assign(safeNextPath(params.get("next")));
+    window.location.replace(withBase(safeNextPath(params.get("next"))));
   };
 
   const startSecondStep = (pendingToken: string, forPassword: string) => {
@@ -164,7 +166,7 @@ function SignInForms() {
 
   if (ticket) {
     return (
-      <AuthCard title="Two-step sign-in">
+      <AuthCard title="Two-factor authentication">
         <form onSubmit={submitCode}>
           <p className="mb-4 text-sm text-gray-400">
             {recovery

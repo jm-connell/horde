@@ -1,11 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Settings } from "../../hooks/useSettings";
+import { EASE_FLUID } from "../../motion";
 
 const NARROW_BELOW_PX = 1100;
+/** Tailwind's `md`: neither the rail nor its overlay shows on a phone. */
+const SHOWN_FROM_PX = 768;
+
+/** The open rail (`w-56`) and its gap (`gap-6`): what folding it moves the page by. */
+const RAIL_REM = 14 + 1.5;
 
 /**
- * The channel rail: collapsed or expanded on wide screens, an overlay opened
- * from the rail's toggle on narrow ones.
+ * The channel rail: folded or open on wide screens, an overlay on narrow ones.
+ * Folded, its arrow is in the page's header row (`expandRef`); open, in the
+ * rail or the overlay (`collapseRef`).
  */
 export function useSidebar(
   settings: Settings,
@@ -26,7 +33,7 @@ export function useSidebar(
       const narrow = width < NARROW_BELOW_PX;
       setViewportWidth(width);
       setNarrowViewport(narrow);
-      if (!narrow) {
+      if (!narrow || width < SHOWN_FROM_PX) {
         setSidebarOverlayOpen(false);
         setSidebarOverlayVisible(false);
       }
@@ -35,14 +42,32 @@ export function useSidebar(
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // On narrow viewports, keep the rail collapsed; expand opens as overlay.
-  useEffect(() => {
-    if (narrowViewport && !settings.sidebarCollapsed && !sidebarOverlayOpen) {
-      update({ sidebarCollapsed: true });
-    }
-  }, [narrowViewport]); // eslint-disable-line react-hooks/exhaustive-deps -- collapse only when the viewport becomes narrow; later setting changes must not re-collapse the rail
+  const expandRef = useRef<HTMLButtonElement>(null);
+  const collapseRef = useRef<HTMLButtonElement>(null);
+  const toggled = useRef(false);
+  const open = narrowViewport ? sidebarOverlayOpen : !settings.sidebarCollapsed;
+
+  // One arrow goes as the other comes: the focus moves along, and the header's
+  // stays where the eye is while the page slides in under it from the right.
+  useLayoutEffect(() => {
+    if (!toggled.current) return;
+    toggled.current = false;
+    const arrow = (open ? collapseRef : expandRef).current;
+    arrow?.focus({ preventScroll: true });
+    if (
+      open ||
+      narrowViewport ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    arrow?.animate([{ translate: `-${RAIL_REM}rem` }, { translate: "0" }], {
+      duration: 300,
+      easing: EASE_FLUID,
+    });
+  }, [open, narrowViewport]);
 
   const openSidebar = () => {
+    toggled.current = true;
     if (narrowViewport) {
       setSidebarOverlayVisible(true);
       // Next frame so the enter transition runs from the closed state.
@@ -55,8 +80,9 @@ export function useSidebar(
   };
 
   const closeSidebar = () => {
-    setSidebarOverlayOpen(false);
-    update({ sidebarCollapsed: true });
+    toggled.current = open;
+    if (narrowViewport) setSidebarOverlayOpen(false);
+    else update({ sidebarCollapsed: true });
   };
 
   // Unmount overlay after exit transition completes.
@@ -85,11 +111,16 @@ export function useSidebar(
   }, [narrowViewport]);
 
   return {
+    // Always collapsed on a narrow screen, which says nothing about how the
+    // person wants it on a wide one.
+    sidebarCollapsed: narrowViewport || settings.sidebarCollapsed,
     narrowViewport,
     viewportWidth,
     sidebarOverlayOpen,
     sidebarOverlayVisible,
     openSidebar,
     closeSidebar,
+    expandRef,
+    collapseRef,
   };
 }

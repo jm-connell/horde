@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { applyCustomCss } from "../customCss";
 import { applyUiFont } from "../fonts";
 import { applyMotionPrefs, applyTheme } from "./settings/applyToDom";
@@ -73,15 +79,42 @@ export function useSettings(): [Settings, (patch: Partial<Settings>) => void] {
     };
   }, []);
 
-  useEffect(() => {
-    applyTheme(settings.theme, settings.customColors);
-  }, [settings.theme, settings.customColors]);
+  const update = useCallback((patch: Partial<Settings>) => {
+    const before = loadSettings();
+    const next = normalizeSettings({ ...before, ...patch });
+    persistLocal(next);
+    // Nothing to send when no synced key changed (a local-only setting).
+    scheduleServerSync(changedServerUi(before, next));
+  }, []);
 
-  useEffect(() => {
+  return [settings, update];
+}
+
+/**
+ * Puts the theme, sizes, fonts and custom CSS on the page as they change. Once
+ * for the whole app, not in `useSettings`: a library card reads settings too,
+ * and a thousand cards mounting would each restyle the page. Layout effects, so
+ * what other components read from the page in their effects is the new look.
+ */
+export function useApplySettings(): void {
+  const [settings] = useSettings();
+
+  useLayoutEffect(() => {
     applyCustomCss(settings.customCss, settings.customCssEnabled);
   }, [settings.customCss, settings.customCssEnabled]);
 
-  useEffect(() => {
+  // Also after the custom CSS: it may change the page color, which the status
+  // bar takes over.
+  useLayoutEffect(() => {
+    applyTheme(settings.theme, settings.customColors);
+  }, [
+    settings.theme,
+    settings.customColors,
+    settings.customCss,
+    settings.customCssEnabled,
+  ]);
+
+  useLayoutEffect(() => {
     void applyUiFont({
       uiFont: settings.uiFont,
       customFonts: settings.customFonts,
@@ -91,7 +124,7 @@ export function useSettings(): [Settings, (patch: Partial<Settings>) => void] {
   const sizeKey = `${settings.fontSize}/${settings.textSize}`;
   const prevFontSize = useRef(sizeKey);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const sizeChanged = prevFontSize.current !== sizeKey;
     const pinEl = sizeChanged
       ? document.querySelector<HTMLElement>("[data-font-size-control]")
@@ -134,14 +167,4 @@ export function useSettings(): [Settings, (patch: Partial<Settings>) => void] {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-
-  const update = useCallback((patch: Partial<Settings>) => {
-    const before = loadSettings();
-    const next = normalizeSettings({ ...before, ...patch });
-    persistLocal(next);
-    // Nothing to send when no synced key changed (a local-only setting).
-    scheduleServerSync(changedServerUi(before, next));
-  }, []);
-
-  return [settings, update];
 }

@@ -63,6 +63,15 @@ def _configure_sqlite_connection(dbapi_conn: Any, _connection_record: Any) -> No
     finally:
         cursor.close()
     dbapi_conn.create_function("REGEXP", 2, _sqlite_regexp, deterministic=True)
+    # How channels are compared (``parental.video_clause``); SQLite's own
+    # ``lower()`` knows only ASCII. Imported here: services import this module.
+    from .services.follows import normalize_channel_url
+    from .services.parental import name_key
+
+    dbapi_conn.create_function(
+        "channel_key", 1, normalize_channel_url, deterministic=True
+    )
+    dbapi_conn.create_function("name_key", 1, name_key, deterministic=True)
 
 
 def create_sqlite_engine(url: str) -> Engine:

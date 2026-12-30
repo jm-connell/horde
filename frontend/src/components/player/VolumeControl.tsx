@@ -63,6 +63,8 @@ export default function VolumeControl({
     const value = Number(e.currentTarget.value);
     if (Number.isFinite(value)) onVolumeChange?.(value);
     volumePointerActive.current = false;
+    // Set with the mouse: the arrows go back to seeking, as after the seek bar.
+    e.currentTarget.blur();
     onInteractionEnd();
   };
 
@@ -70,7 +72,7 @@ export default function VolumeControl({
     <div className="flex items-center gap-2">
       <button
         onClick={toggleMute}
-        className="ui-nav-icon ui-player-chrome flex items-center justify-center hover:text-accent"
+        className="ui-nav-icon ui-player-chrome flex items-center justify-center hover:text-video-accent"
         title={silent ? "Unmute" : "Mute"}
         aria-label={silent ? "Unmute" : "Mute"}
       >
@@ -88,7 +90,7 @@ export default function VolumeControl({
         onPointerCancel={onVolumePointerUp}
         aria-label="Volume"
         aria-valuetext={`${Math.round((muted ? 0 : volume) * 100)}%`}
-        className="accent-scrubber accent-scrubber--fill w-25 sm:w-35 xl:w-45"
+        className="accent-scrubber accent-scrubber--fill w-35 max-sm:hidden! xl:w-45"
         style={
           {
             "--fill": `${(muted ? 0 : volume) * 100}%`,

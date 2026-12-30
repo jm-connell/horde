@@ -22,7 +22,6 @@ export default function CostsPane() {
     <Section
       anchor="ai-costs"
       title="Costs"
-      description="Spend the provider reports for Horde’s calls (summaries, chat, tags, embeddings). Only OpenRouter reports a cost per call."
       hidden={
         !!q &&
         !match(
@@ -73,10 +72,6 @@ export default function CostsPane() {
           </div>
         ))}
       </div>
-      <p className="mt-2 max-w-2xl text-xs text-muted">
-        Totals are recorded locally from the provider’s usage responses. They
-        may differ slightly from its dashboard.
-      </p>
 
       <div className="mt-4 max-w-2xl space-y-3 border-t border-ink-800 pt-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -125,8 +120,7 @@ export default function CostsPane() {
           </label>
         </div>
         <p className="text-xs text-muted">
-          Uses the rolling last 7 days total. Leave blank for no limit. You’ll
-          get a toast and a banner when spend crosses this amount.
+          Over the last 7 days. Empty for no limit.
         </p>
         <div
           className={`flex max-w-2xl items-center gap-3 ${
@@ -137,6 +131,7 @@ export default function CostsPane() {
             Stop AI calls when exceeded
           </span>
           <Toggle
+            label="Stop AI calls when exceeded"
             checked={aiDraft.budget_hard_limit}
             onChange={() => {
               if (aiDraft.weekly_budget_usd == null) return;
@@ -146,10 +141,6 @@ export default function CostsPane() {
             }}
           />
         </div>
-        <p className="text-xs text-muted">
-          When on, further AI calls are blocked and the AI queue pauses once the
-          weekly budget is hit.
-        </p>
         {openRouterCosts?.over_budget && aiDraft.weekly_budget_usd != null && (
           <div
             className={`rounded-lg border px-3 py-2 text-xs ${
@@ -164,9 +155,8 @@ export default function CostsPane() {
                 {formatUsdCost(aiDraft.weekly_budget_usd) ||
                   `$${aiDraft.weekly_budget_usd}`}{" "}
                 exceeded ({formatUsdCost(openRouterCosts.d7) || "$0"} in the
-                last 7 days). AI calls are blocked and the AI queue was paused.
-                Raise the limit, clear it, or turn off the hard stop — then
-                resume the queue.
+                last 7 days). AI calls are blocked and the AI queue is paused.
+                Raise the limit or turn the stop off, then resume the queue.
               </p>
             ) : (
               <p>
@@ -174,7 +164,7 @@ export default function CostsPane() {
                 (limit{" "}
                 {formatUsdCost(aiDraft.weekly_budget_usd) ||
                   `$${aiDraft.weekly_budget_usd}`}
-                ). Turn on Stop AI calls when exceeded to block further calls.
+                ).
               </p>
             )}
           </div>

@@ -283,6 +283,7 @@ const UpNextRow = memo(function UpNextRow({
       title: "Cancel this download?",
       body: name,
       confirmLabel: "Cancel download",
+      cancelLabel: "Keep downloading",
       danger: true,
     });
     if (ok) await onCancel(job.id);

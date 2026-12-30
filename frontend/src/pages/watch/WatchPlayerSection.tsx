@@ -29,8 +29,8 @@ export default function WatchPlayerSection({
   /** Light the page around the player from the picture (theater). */
   ambientLight: boolean;
   channelParam: string;
-  /** The page's buttons, where they go beside the details (not on a phone). */
-  buttons?: ReactNode;
+  /** The page's buttons, beside or under the details. */
+  buttons: ReactNode;
   onVideoUpdated: (video: Video) => void;
   /** The element the player is reparented into; registered by the page. */
   dockRef: RefObject<HTMLDivElement | null>;

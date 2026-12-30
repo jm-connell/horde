@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useToast } from "../context/ToastContext";
 import { useSettings } from "../hooks/useSettings";
 import { useSettingFind } from "../hooks/useSettingFind";
@@ -24,10 +24,12 @@ import {
   type AccessCheck,
   firstMatchingTab,
   matchesQuery,
+  matchingAccountSections,
   resolveAiPaneParam,
   tabMatchesQuery,
 } from "./settings/search";
 import type { SettingsTab } from "./settings/types";
+import { Section } from "./settings/ui";
 
 /**
  * The settings page shell: the tab bar, the search box and which tab is open
@@ -105,6 +107,8 @@ export default function Settings() {
     const next = firstMatchingTab(q, allowed, tabs);
     if (next && next !== tab) selectTab(next);
   }, [q, tab, selectTab, allowed, tabs]);
+
+  const onAccountPage = matchingAccountSections(q, allowed);
 
   const ctxValue: SettingsPageContextValue = {
     q,
@@ -190,6 +194,24 @@ export default function Settings() {
           aria-labelledby={`settings-tab-${tab}`}
           className="ui-panel space-y-6 rounded-xl bg-ink-900 p-6 ring-1 ring-ink-700"
         >
+          <Section
+            title="On the Account page"
+            first
+            hidden={onAccountPage.length === 0}
+          >
+            <ul className="mt-2 space-y-2 text-sm">
+              {onAccountPage.map((s) => (
+                <li key={s.label}>
+                  <Link
+                    to={`/account?find=${s.find}`}
+                    className="text-accent hover:underline"
+                  >
+                    {s.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
           {tab === "appearance" && <AppearanceTab />}
           {tab === "library" && <LibraryTab />}
           {tab === "playback" && <PlaybackTab />}

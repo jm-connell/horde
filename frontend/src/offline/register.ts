@@ -1,4 +1,6 @@
 /// <reference types="vite/client" />
+import { withBase } from "../basePath";
+
 /**
  * Register the service worker (production builds only; `vite dev` serves
  * modules that must not be cached).
@@ -154,7 +156,10 @@ export function registerServiceWorker(): void {
   const register = () => {
     navigator.serviceWorker
       // Always revalidate sw.js itself so app updates are noticed promptly.
-      .register("/sw.js", { scope: "/", updateViaCache: "none" })
+      .register(withBase("/sw.js"), {
+        scope: withBase("/"),
+        updateViaCache: "none",
+      })
       .then((registration) => swUpdates.watch(registration))
       .catch((err) => console.warn("Service worker registration failed", err));
   };

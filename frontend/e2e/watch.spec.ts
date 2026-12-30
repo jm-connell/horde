@@ -1,9 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
+import { ACCOUNTS } from "./accounts";
 import {
+  anonymousContext,
   expect,
   hasDesktopPlayerChrome,
   morphDone,
+  onPhone,
   openNav,
+  signInWithForm,
   test,
   videoCard,
 } from "./fixtures";
@@ -63,7 +67,7 @@ test("watch page shows metadata, chapters, and player controls", async ({
   if (hasDesktopPlayerChrome(page)) {
     await page.getByRole("button", { name: "Theater", exact: true }).click();
     const theater = page.getByRole("button", { name: "Theater", exact: true });
-    await expect(theater).toHaveClass(/text-accent/);
+    await expect(theater).toHaveAttribute("aria-pressed", "true");
     await expect(theater).not.toHaveClass(/text-gray-200/);
   }
 
@@ -264,7 +268,10 @@ test("a press while a card grows into the player ends the growing", async ({
 test("watch page can add the video to a playlist", async ({ page }) => {
   await page.goto("/");
   await videoCard(page, "Kiln fire").click();
-  await page.getByRole("button", { name: "+ Playlist" }).click();
+  if (await onPhone(page)) {
+    await page.getByTitle("More actions").click();
+    await page.getByRole("menuitem", { name: "Add to playlist" }).click();
+  } else await page.getByRole("button", { name: "+ Playlist" }).click();
   await page.getByRole("button", { name: "Evening set" }).click();
   await expect(page.getByText("Added to Evening set")).toBeVisible();
 
@@ -285,9 +292,48 @@ test("more actions opens edit details", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(
     0
   );
+  await expect(page.getByTitle("More actions")).toBeVisible();
+});
+
+test("copy link gives an address that opens the video after signing in", async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await videoCard(page, "Kiln fire").click();
+  await page.getByTitle("More actions").click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  await expect(page.getByText("Link copied")).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toBe(baseURL + new URL(page.url()).pathname);
+
+  const friend = await anonymousContext(browser, baseURL);
+  const theirs = await friend.newPage();
+  await theirs.goto(link);
+  const { username, password } = ACCOUNTS.member;
+  await signInWithForm(theirs, username, password);
   await expect(
-    page.getByRole("link", { name: /Back to library/ })
+    theirs.getByRole("heading", { name: "Kiln fire", level: 1 })
   ).toBeVisible();
+  expect(theirs.url()).toBe(link);
+  await friend.close();
+});
+
+test("without a clipboard, copy link shows the address to copy by hand", async ({
+  page,
+}) => {
+  // As over plain http, where a browser has none.
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", { value: undefined })
+  );
+  await page.goto("/");
+  await videoCard(page, "Kiln fire").click();
+  await page.getByTitle("More actions").click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  await expect(page.getByRole("alert")).toContainText(page.url());
 });
 
 test("more actions stays inside the window", async ({ page }) => {
@@ -398,6 +444,42 @@ test("theater mode keeps the nav brand off the window edge", async ({
   const row = page.locator('[data-horde="nav"] > div').first();
   await expect(row).toHaveCSS("padding-left", "24px");
   await expect(row).toHaveCSS("padding-right", "24px");
+});
+
+test("the top bar follows a 4:3 picture in theater only where it fits", async ({
+  page,
+}) => {
+  test.skip(!hasDesktopPlayerChrome(page), "theater is desktop only");
+  await page.addInitScript(() => {
+    for (const [name, value] of [
+      ["videoWidth", 640],
+      ["videoHeight", 480],
+    ] as const)
+      Object.defineProperty(HTMLVideoElement.prototype, name, {
+        get: () => value,
+      });
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/");
+  await videoCard(page, "Aurora Drift").first().click();
+  await expect(page).toHaveURL(/\/watch\//);
+  await page.locator("video").first().hover();
+  await page.getByRole("button", { name: "Theater", exact: true }).click();
+  const nav = page.locator('[data-horde="nav"]');
+  const row = nav.locator("> div").first();
+  const box = async (name: RegExp, role: "link" | "button") =>
+    (await nav.getByRole(role, { name }).boundingBox())!;
+
+  // The picture is 1224px wide here, and the bar lines up with it.
+  await expect(row).toHaveCSS("padding-left", "348px");
+  // Here it is 1020px: less than the links and buttons need.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(async () => {
+    const settings = await box(/^Settings/, "link");
+    const ask = await box(/^Ask$/, "button");
+    expect(settings.x + settings.width).toBeLessThanOrEqual(ask.x);
+  }).toPass({ timeout: 15_000 });
+  await expect(row).toHaveCSS("padding-left", "24px");
 });
 
 test("ambient light glows around the theater player only when it is on", async ({
@@ -669,4 +751,73 @@ test("on a phone a tap shows or hides the controls and the centre button plays",
   const barBox = (await bar.boundingBox())!;
   await page.touchscreen.tap(box.x + box.width / 2, barBox.y + 8);
   await expect(bar).toHaveAttribute("data-visible", "false");
+});
+
+test("on a phone a tap keeps the controls up for a while, and a touch on them longer", async ({
+  page,
+}) => {
+  test.skip(hasDesktopPlayerChrome(page), "phone player only");
+  await page.goto("/");
+  // Clicked, not tapped: the mouse stays where the card was, below the player.
+  // After a tap the browser moves back to it, which looked like the mouse
+  // leaving the player.
+  await videoCard(page, "Aurora Drift").first().click();
+  await expect(page).toHaveURL(/\/watch\//);
+  await morphDone(page);
+  const video = page.locator("video").first();
+  await video.evaluate((v: HTMLVideoElement) => {
+    v.loop = true;
+    v.muted = true;
+    return v.play();
+  });
+  const bar = page.locator(".player-controlbar");
+  const box = (await video.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + box.height + 150);
+  // How long the controls stayed after the last touch, by the page's own
+  // clock: a busy machine can only make it longer.
+  await bar.evaluate((el) => {
+    const w = window as unknown as { touched: number; stayed: number[] };
+    w.stayed = [];
+    document.addEventListener(
+      "touchstart",
+      () => (w.touched = performance.now()),
+      true
+    );
+    new MutationObserver(() => {
+      if (el.dataset.visible === "false")
+        w.stayed.push(performance.now() - w.touched);
+    }).observe(el, { attributeFilter: ["data-visible"] });
+  });
+  const stayed = () =>
+    page.evaluate(() => (window as unknown as { stayed: number[] }).stayed);
+  await expect(bar).toHaveAttribute("data-visible", "false");
+  await page.evaluate(() => {
+    (window as unknown as { stayed: number[] }).stayed = [];
+  });
+
+  // The picture alone.
+  await page.touchscreen.tap(box.x + box.width / 4, box.y + box.height / 4);
+  await expect.poll(async () => (await stayed()).length).toBe(1);
+  expect((await stayed())[0]).toBeGreaterThan(2000);
+
+  // The picture, then the controls: the time starts again at the last touch.
+  await page.touchscreen.tap(box.x + box.width / 4, box.y + box.height / 4);
+  await expect(bar).toHaveAttribute("data-visible", "true");
+  await page.waitForTimeout(1000);
+  await bar.getByText(/^\d+:\d+ \/ \d+:\d+$/).tap();
+  await expect.poll(async () => (await stayed()).length).toBe(2);
+  expect((await stayed())[1]).toBeGreaterThan(2000);
+});
+
+test("a watch address without a video says so and leads back", async ({
+  page,
+}) => {
+  for (const address of ["/watch/abc", "/watch"]) {
+    await page.goto(address);
+    await expect(
+      page.getByText("There is no video at this address.")
+    ).toBeVisible();
+  }
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(videoCard(page, "Kiln fire").first()).toBeVisible();
 });

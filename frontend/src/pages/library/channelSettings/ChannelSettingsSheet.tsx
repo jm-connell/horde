@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isYoutubeChannelUrl } from "../../../components/channelFeedYoutubeSearch";
+import { useAskToDiscard } from "../../../hooks/useAskToDiscard";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import type { ChannelAutodownload } from "../../../types";
 import { backdropClick } from "../../../utils";
@@ -46,7 +47,9 @@ export default function ChannelSettingsSheet({
     closeTimer.current = window.setTimeout(onClose, SHEET_EXIT_MS);
   };
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
-  useFocusTrap(dialogRef, { onEscape: close });
+  const [name, setName] = useState(channel);
+  const askToClose = useAskToDiscard(name.trim() !== channel, close);
+  useFocusTrap(dialogRef, { onEscape: askToClose });
   const titleId = useId();
   const youtube = isYoutubeChannelUrl(channelUrl);
 
@@ -77,7 +80,7 @@ export default function ChannelSettingsSheet({
         closing ? "bg-transparent duration-200" : "bg-black/60 duration-300"
       }`}
       role="presentation"
-      onClick={backdropClick(close)}
+      onClick={backdropClick(askToClose)}
     >
       <div
         ref={dialogRef}
@@ -113,7 +116,17 @@ export default function ChannelSettingsSheet({
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]"
         >
           <AutoDownloadSection
-            key={JSON.stringify(catalog.autodownload)}
+            // The form starts over from saved options, not on just on or off.
+            key={
+              catalog.autodownload &&
+              JSON.stringify([
+                policy.channel_url,
+                policy.previous_mode,
+                policy.previous_count,
+                policy.quality_preset,
+                policy.include_completed_streams,
+              ])
+            }
             youtube={youtube}
             policy={policy}
             saving={catalog.autodownloadSaving}
@@ -136,6 +149,8 @@ export default function ChannelSettingsSheet({
             catalogProgress={catalog.catalogProgress}
             indexing={catalog.indexingChannel}
             onIndex={() => void catalog.triggerChannelIndex()}
+            name={name}
+            onName={setName}
             onRename={onRename}
           />
         </div>

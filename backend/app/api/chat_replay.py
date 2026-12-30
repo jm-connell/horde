@@ -11,6 +11,7 @@ from ..auth import current_user
 from ..errors import CodedHTTPException
 from ..parental_guard import stream_guard
 from ..schemas import ChatReplayItem, ChatReplayRead
+from ..services.auth.accounts import AuthUser
 from ..services.chat_replay import service
 from ..services.chat_replay.youtube import ChatReplayError
 from ..services.comments.fetch import LATER, RETRY
@@ -34,6 +35,7 @@ def chat_replay(
     youtube_id: str,
     at_ms: int | None = Query(None, ge=0, le=MAX_AT_MS),
     cursor: str | None = None,
+    user: AuthUser = Depends(current_user),
 ):
     """The stretch of a past stream's chat around ``at_ms`` (default 0), or after
     ``cursor`` (an earlier page's ``next_cursor``). Not saved; stretches are kept
@@ -47,6 +49,9 @@ def chat_replay(
         )
     if cursor is not None and not service.CURSOR_RE.fullmatch(cursor):
         raise CodedHTTPException(422, "Not a chat replay cursor", "invalid_cursor")
+    if user.hide_comments:
+        # Parental controls: as for a video without a chat.
+        return ChatReplayRead(status="none")
     try:
         page = (
             service.read_next(youtube_id, cursor)

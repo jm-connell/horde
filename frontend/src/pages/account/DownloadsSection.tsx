@@ -51,7 +51,10 @@ export default function DownloadsSection() {
   };
 
   return (
-    <section aria-labelledby="downloads-heading">
+    <section
+      aria-labelledby="downloads-heading"
+      data-setting="shared-downloads"
+    >
       <h2
         id="downloads-heading"
         className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400"
@@ -61,6 +64,7 @@ export default function DownloadsSection() {
       <div className="max-w-md">
         <ShareDownloadsField
           own
+          pending={sharing && asking}
           checked={sharing && !asking}
           disabled={busy}
           onChange={(checked) => {
@@ -110,11 +114,6 @@ export default function DownloadsSection() {
           </form>
         )}
         {!asking && <FormError message={error} />}
-        <p className="mt-3 text-xs text-muted">
-          This keeps the people who share a device out of each other’s saved
-          videos. It does not encrypt them: anyone with full access to the
-          browser can still read the files.
-        </p>
       </div>
     </section>
   );

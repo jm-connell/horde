@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { AskChannel } from "../../types";
-import { askIndexedLabel, askWatchPath, snippetParts } from "./askLinks";
+import {
+  askChannelFinder,
+  askIndexedLabel,
+  askWatchPath,
+  snippetParts,
+} from "./askLinks";
 
 const channel = (over: Partial<AskChannel>): AskChannel => ({
   id: 1,
@@ -16,6 +21,23 @@ const channel = (over: Partial<AskChannel>): AskChannel => ({
   include_streams: false,
   created_at: "2026-01-01T00:00:00Z",
   ...over,
+});
+
+describe("askChannelFinder", () => {
+  it("finds a channel by its address before its name, the first of several", () => {
+    const named = channel({ id: 1, channel_name: "Kiln" });
+    const other = channel({
+      id: 2,
+      channel_url: "https://youtube.com/@other",
+      channel_name: "kiln ",
+    });
+    const find = askChannelFinder([named, other]);
+    expect(find("https://www.youtube.com/@Other/videos", "Kiln")).toBe(other);
+    expect(find("https://youtube.com/channel/UC1", " KILN")).toBe(named);
+    expect(find(null, "Kiln")).toBe(named);
+    expect(find("https://youtube.com/@new", null)).toBeNull();
+    expect(askChannelFinder([channel({})])(null, "")).toBeNull();
+  });
 });
 
 describe("askIndexedLabel", () => {
@@ -37,6 +59,10 @@ describe("askIndexedLabel", () => {
 
   it("covers a channel Ask does not have, one just added and a paused one", () => {
     expect(askIndexedLabel(null)).toBe("Not indexed");
+    // Nothing is under way while reading captions is turned off.
+    expect(
+      askIndexedLabel(channel({ videos: 0, status: "queued" }), false)
+    ).toBe("Not indexed");
     expect(askIndexedLabel(channel({ videos: 0, status: "queued" }))).toBe(
       "Indexing…"
     );

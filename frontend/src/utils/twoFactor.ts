@@ -1,4 +1,4 @@
-/** Small pure helpers for the two-step sign-in screens. */
+/** Small pure helpers for the two-factor authentication screens. */
 
 /** A recovery code is ten letters and digits, written in two groups of five. */
 const RECOVERY_SHAPE = /^[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}$/;

@@ -1,10 +1,11 @@
 import { safeHref } from "../utils";
+import { withBase } from "../basePath";
 
 /** Block parsing and link checks for `AiMarkdown` (kept apart for tests). */
 
 /** A link target the page may open: http(s), or a path on this server. */
 export function markdownHref(url: string): string | undefined {
-  return /^\/(?![/\\])/.test(url) ? url : safeHref(url);
+  return /^\/(?![/\\])/.test(url) ? withBase(url) : safeHref(url);
 }
 
 const UL_RE = /^\s*[-*+]\s+(.*)$/;

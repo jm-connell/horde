@@ -1887,6 +1887,18 @@
       "AllowedChannelRead": {
         "description": "A channel a restricted member may watch (parental controls).",
         "properties": {
+          "also": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Also"
+          },
           "name": {
             "anyOf": [
               {
@@ -1932,6 +1944,28 @@
               }
             ],
             "title": "Channels"
+          },
+          "hide_comments": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide Comments"
+          },
+          "hide_youtube_links": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide Youtube Links"
           }
         },
         "title": "AllowedChannelsWrite",
@@ -1946,6 +1980,11 @@
             "default": 500,
             "title": "Ask Max Videos",
             "type": "integer"
+          },
+          "ask_read_captions": {
+            "default": true,
+            "title": "Ask Read Captions",
+            "type": "boolean"
           },
           "channel_catalog_enabled": {
             "default": true,
@@ -2078,6 +2117,17 @@
               }
             ],
             "title": "Ask Max Videos"
+          },
+          "ask_read_captions": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Read Captions"
           },
           "channel_catalog_enabled": {
             "anyOf": [
@@ -2342,6 +2392,11 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "reading": {
+            "default": true,
+            "title": "Reading",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3044,6 +3099,16 @@
               }
             ],
             "title": "Avatar Version"
+          },
+          "hide_comments": {
+            "default": false,
+            "title": "Hide Comments",
+            "type": "boolean"
+          },
+          "hide_youtube_links": {
+            "default": false,
+            "title": "Hide Youtube Links",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -3840,8 +3905,19 @@
         "type": "object"
       },
       "ChannelAvatarRead": {
-        "description": "A channel's profile picture on YouTube's image host (null when unknown).",
+        "description": "A channel's profile picture on YouTube's image host, and its subscribers as\nYouTube rounds them (null when unknown).",
         "properties": {
+          "subscriber_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscriber Count"
+          },
           "url": {
             "anyOf": [
               {
@@ -6609,6 +6685,11 @@
             "title": "Looked Up",
             "type": "boolean"
           },
+          "may_remove": {
+            "default": true,
+            "title": "May Remove",
+            "type": "boolean"
+          },
           "mine": {
             "default": false,
             "title": "Mine",
@@ -6682,6 +6763,17 @@
             ],
             "title": "Replace Video Id"
           },
+          "requested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By"
+          },
           "status": {
             "$ref": "#/components/schemas/JobStatus"
           },
@@ -6694,6 +6786,14 @@
                 "type": "null"
               }
             ]
+          },
+          "subtitles": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SubtitleTrack"
+            },
+            "title": "Subtitles",
+            "type": "array"
           },
           "superseded": {
             "default": false,
@@ -7097,6 +7197,24 @@
           "changed"
         ],
         "title": "DownloadsChanged",
+        "type": "object"
+      },
+      "DownloadsCleared": {
+        "properties": {
+          "cleared": {
+            "title": "Cleared",
+            "type": "integer"
+          },
+          "others": {
+            "default": 0,
+            "title": "Others",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cleared"
+        ],
+        "title": "DownloadsCleared",
         "type": "object"
       },
       "DuplicateGroupPage": {
@@ -7604,6 +7722,14 @@
       "FollowListResponse": {
         "description": "Every channel the signed-in user follows (one page; ``next_cursor`` is null).",
         "properties": {
+          "declined": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Declined",
+            "type": "array"
+          },
           "items": {
             "default": [],
             "items": {
@@ -9679,6 +9805,11 @@
       "LiveListResponse": {
         "description": "Followed channels that are live now (one page; ``next_cursor`` is null).",
         "properties": {
+          "checking": {
+            "default": false,
+            "title": "Checking",
+            "type": "boolean"
+          },
           "enabled": {
             "default": true,
             "title": "Enabled",
@@ -10004,6 +10135,17 @@
               }
             ],
             "title": "Last Error"
+          },
+          "last_error_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Kind"
           },
           "running": {
             "default": false,
@@ -10459,7 +10601,7 @@
         "type": "object"
       },
       "NextPartRead": {
-        "description": "The upload that clearly continues a video (same series), if there is one.\n\n``entry`` is None when the channel's next upload is not clearly the next\npart, or the channel is unknown; ``reason`` says why it matched.",
+        "description": "The upload that clearly continues a video (same series), if there is one.\n\n``entry`` is None when the channel's next upload is not clearly the next\npart, or the channel is unknown; ``reason`` says why it matched. ``numbered``:\nthe titles count (\"Part 3\", \"Part 4\"), so it may be called the next part;\none that only shares a series tag is a suggestion like any other.",
         "properties": {
           "entry": {
             "anyOf": [
@@ -10470,6 +10612,11 @@
                 "type": "null"
               }
             ]
+          },
+          "numbered": {
+            "default": false,
+            "title": "Numbered",
+            "type": "boolean"
           },
           "reason": {
             "anyOf": [
@@ -12193,7 +12340,7 @@
         "type": "object"
       },
       "ReauthRequest": {
-        "description": "Prove the password again (and a code, if the account has two-step sign-in).",
+        "description": "Prove the password again (and a code, if the account has two-factor authentication).",
         "properties": {
           "code": {
             "default": "",
@@ -12769,6 +12916,22 @@
           "active"
         ],
         "title": "RecTuningWrite",
+        "type": "object"
+      },
+      "RemovedAccounts": {
+        "properties": {
+          "removed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "title": "RemovedAccounts",
         "type": "object"
       },
       "ReportQuestion": {
@@ -14187,7 +14350,8 @@
           "status": {
             "enum": [
               "ready",
-              "generating"
+              "generating",
+              "none"
             ],
             "title": "Status",
             "type": "string"
@@ -15346,6 +15510,17 @@
             "title": "Autodownload",
             "type": "boolean"
           },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
           "channel_name": {
             "anyOf": [
               {
@@ -16365,7 +16540,7 @@
         "type": "object"
       },
       "TotpLoginRequest": {
-        "description": "The second step of a two-step sign-in.",
+        "description": "The second step of a two-factor sign-in.",
         "properties": {
           "code": {
             "maxLength": 64,
@@ -16932,7 +17107,7 @@
         "type": "object"
       },
       "TwoFactorProof": {
-        "description": "Turning two-step sign-in off, or replacing its recovery codes.",
+        "description": "Turning two-factor authentication off, or replacing its recovery codes.",
         "properties": {
           "code": {
             "maxLength": 64,
@@ -17363,6 +17538,28 @@
             "title": "Disabled",
             "type": "boolean"
           },
+          "hide_comments": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide Comments"
+          },
+          "hide_youtube_links": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide Youtube Links"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -17370,6 +17567,20 @@
           "is_admin": {
             "title": "Is Admin",
             "type": "boolean"
+          },
+          "last_allowed_channels": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AllowedChannelRead"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Allowed Channels"
           },
           "last_login_at": {
             "anyOf": [
@@ -20046,7 +20257,7 @@
     },
     "/api/auth/2fa/disable": {
       "post": {
-        "description": "Turn two-step sign-in off. Needs your password and a current (or recovery) code.",
+        "description": "Turn two-factor authentication off. Needs your password and a current (or recovery) code.",
         "operationId": "two_factor_disable_api_auth_2fa_disable_post",
         "requestBody": {
           "content": {
@@ -20143,7 +20354,7 @@
     },
     "/api/auth/2fa/setup": {
       "post": {
-        "description": "Start setting up two-step sign-in: a new secret, as text and as a QR code.\n\nNeeds your current password (someone holding only a stolen session must not be\nable to attach their own authenticator). Nothing changes at sign-in until\n``/2fa/confirm`` accepts a code; calling this again starts over with a new secret.",
+        "description": "Start setting up two-factor authentication: a new secret, as text and as a QR code.\n\nNeeds your current password (someone holding only a stolen session must not be\nable to attach their own authenticator). Nothing changes at sign-in until\n``/2fa/confirm`` accepts a code; calling this again starts over with a new secret.",
         "operationId": "two_factor_setup_api_auth_2fa_setup_post",
         "requestBody": {
           "content": {
@@ -20776,7 +20987,7 @@
     },
     "/api/auth/reauth": {
       "post": {
-        "description": "Prove your password (and a code, with two-step sign-in) to this browser again.\n\nThe sensitive administrator actions (a new account, another account's\npassword, ...) need this within the last 10 minutes of a sign-in; they answer\n403 ``reauth_required`` otherwise. Same throttle as the other password checks.",
+        "description": "Prove your password (and a code, with two-factor authentication) to this browser again.\n\nThe sensitive administrator actions (a new account, another account's\npassword, ...) need this within the last 10 minutes of a sign-in; they answer\n403 ``reauth_required`` otherwise. Same throttle as the other password checks.",
         "operationId": "reauthenticate_api_auth_reauth_post",
         "requestBody": {
           "content": {
@@ -20814,6 +21025,64 @@
           }
         },
         "summary": "Reauthenticate",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/removed-accounts": {
+      "get": {
+        "description": "Which of these accounts no longer exist.\n\nA browser that several people use asks about those that saved private downloads\nin it: only the owner may remove those, so once the account is gone the others\nmay. It tells nothing else about an account.",
+        "operationId": "removed_accounts_api_auth_removed_accounts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 100,
+              "title": "Id",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedAccounts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Removed Accounts",
         "tags": [
           "auth"
         ]
@@ -22324,6 +22593,7 @@
     },
     "/api/channels": {
       "get": {
+        "description": "The library's channels. A member limited to chosen channels gets those\nwithout a video too, with a count of 0: nothing else names them.",
         "operationId": "list_channels_api_channels_get",
         "parameters": [
           {
@@ -22344,6 +22614,18 @@
               "default": "desc",
               "title": "Order",
               "type": "string"
+            }
+          },
+          {
+            "description": "For an administrator: also the channels anybody here is subscribed to and nothing was downloaded from, with a count of 0.",
+            "in": "query",
+            "name": "subscribed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "For an administrator: also the channels anybody here is subscribed to and nothing was downloaded from, with a count of 0.",
+              "title": "Subscribed",
+              "type": "boolean"
             }
           }
         ],
@@ -22564,7 +22846,7 @@
     },
     "/api/channels/avatar": {
       "get": {
-        "description": "The channel's profile picture, read from its YouTube page and remembered.",
+        "description": "The channel's profile picture and subscriber count, read from its YouTube page\nand remembered. Older than a week they are answered as they are, and read again\nafter that.",
         "operationId": "get_channel_avatar_api_channels_avatar_get",
         "parameters": [
           {
@@ -24968,10 +25250,29 @@
     },
     "/api/downloads/dismiss-finished": {
       "post": {
-        "description": "Remove completed, failed, and cancelled jobs from the list.\n\nAnother account's private device downloads stay.",
+        "description": "Remove completed, failed, and cancelled jobs from the list.\n\nThose other people asked for stay, unless an administrator says ``everyone``.",
         "operationId": "dismiss_finished_jobs_api_downloads_dismiss_finished_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "everyone",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Everyone",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadsCleared"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {
@@ -25590,7 +25891,7 @@
     },
     "/api/downloads/{job_id}/file": {
       "get": {
-        "description": "Serve an ephemeral device-destination download as a browser attachment.\n\nAnother account's download is a 404 unless that account shares its downloads.",
+        "description": "Serve an ephemeral device-destination download as a browser attachment.\n\nAnother account's download is a 404 unless that account shares its downloads,\nand so is one of an account that was removed. Administrators get every one.",
         "operationId": "download_device_file_api_downloads__job_id__file_get",
         "parameters": [
           {
@@ -25839,6 +26140,69 @@
           }
         },
         "summary": "Retry Job",
+        "tags": [
+          "downloads"
+        ]
+      }
+    },
+    "/api/downloads/{job_id}/subtitles/{lang}": {
+      "get": {
+        "description": "Subtitles of a finished device-destination download, kept with its file.",
+        "operationId": "device_subtitles_api_downloads__job_id__subtitles__lang__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lang",
+            "required": true,
+            "schema": {
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/vtt": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "WebVTT subtitles"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Device Subtitles",
         "tags": [
           "downloads"
         ]
@@ -26800,7 +27164,7 @@
     },
     "/api/live": {
       "get": {
-        "description": "Followed channels that are live right now (from the background checks).",
+        "description": "Followed channels that are live right now (from the background checks, which\nrun while somebody asks for this).",
         "operationId": "live_now_api_live_get",
         "responses": {
           "200": {
@@ -30347,6 +30711,67 @@
         ]
       }
     },
+    "/api/review/{video_id}/same-file": {
+      "get": {
+        "description": "The video Horde already has with the same content as this one, in the\nlibrary or waiting for review since earlier; ``null`` when there is none.",
+        "operationId": "same_file_as_api_review__video_id__same_file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/VideoRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Same File As Api Review  Video Id  Same File Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Same File As",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/api/review/{video_id}/skip": {
       "post": {
         "description": "Dismiss a review item without requiring a channel. The file stays in the\nlibrary keeping its filename-derived title.",
@@ -31225,7 +31650,7 @@
     },
     "/api/system/security-checklist": {
       "get": {
-        "description": "Pass/warn lines about how this server is exposed (for the Settings → System card).\n\nComputed from what the process knows: this request, the proxy and host settings,\nthe two-step requirement, which administrators have it, the environment switches\nand the cached update check.",
+        "description": "Pass/warn lines about how this server is exposed (for the Settings → System card).\n\nComputed from what the process knows: this request, the proxy and host settings,\nthe two-factor requirement, which administrators have it, the environment switches\nand the cached update check.",
         "operationId": "get_security_checklist_api_system_security_checklist_get",
         "responses": {
           "200": {
@@ -32666,7 +33091,7 @@
     },
     "/api/users/{user_id}/allowed-channels": {
       "put": {
-        "description": "Parental controls: limit a member to these channels (``null`` lifts it).\n\nA restricted member sees and plays only these channels' videos, cannot\nsearch YouTube, and keeps only the permissions that stay inside the list.\nAn administrator cannot be restricted.",
+        "description": "Parental controls: limit a member to these channels (``null`` lifts it).\n\nA restricted member sees and plays only these channels' videos, cannot\nsearch YouTube, and keeps only the permissions that stay inside the list.\nAn administrator cannot be restricted. ``hide_comments`` and\n``hide_youtube_links`` apply while the member is limited.",
         "operationId": "set_allowed_channels_api_users__user_id__allowed_channels_put",
         "parameters": [
           {
@@ -32881,7 +33306,7 @@
     },
     "/api/users/{user_id}/two-factor": {
       "delete": {
-        "description": "Take two-step sign-in off an account (a lost phone and recovery codes).\n\nSigns the account out everywhere; their next sign-in is password only (or the\nenrollment screen, if two-step sign-in is required). Not for your own account:\nturn that off in Account settings, which asks for your password and a code.",
+        "description": "Take two-factor authentication off an account (a lost phone and recovery codes).\n\nSigns the account out everywhere; their next sign-in is password only (or the\nenrollment screen, if two-factor authentication is required). Not for your own account:\nturn that off in Account settings, which asks for your password and a code.",
         "operationId": "reset_user_two_factor_api_users__user_id__two_factor_delete",
         "parameters": [
           {

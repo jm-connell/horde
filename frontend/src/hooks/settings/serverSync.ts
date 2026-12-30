@@ -23,6 +23,7 @@ import {
   settingsToServerUi,
   withoutServerOwnedUi,
 } from "./serverUi";
+import { withBase } from "../../basePath";
 
 export const SETUP_EVENT = "horde:setup-changed";
 
@@ -249,7 +250,7 @@ function flushPendingSync(): void {
     syncTimer = null;
   }
   fetch(
-    "/api/settings",
+    withBase("/api/settings"),
     withCsrf({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

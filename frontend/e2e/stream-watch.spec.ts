@@ -2,6 +2,7 @@ import {
   CSRF_HEADERS,
   contextAs,
   expect,
+  onPhone,
   openSearchBox,
   test,
 } from "./fixtures";
@@ -296,21 +297,52 @@ test("on a phone the control bar stays on one line, and so do a stream's details
   expect((await posted.boundingBox())!.x).toBeGreaterThan(
     channelBox.x + channelBox.width
   );
-  const original = page.getByRole("link", { name: /^Source$/ });
-  for (const detail of [page.getByText("1.2K views"), original])
+  const more = page.getByTitle("More actions");
+  for (const detail of [page.getByText("1.2K views"), more])
     expect(
       Math.abs((await centerY(detail)) - (await centerY(channel)))
     ).toBeLessThan(6);
-  const originalBox = (await original.boundingBox())!;
-  expect(originalBox.x + originalBox.width).toBeLessThanOrEqual(430);
+  const moreBox = (await more.boundingBox())!;
+  expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(430);
 });
 
 test("a streamed video links to its original page", async ({ page }) => {
   await mockStream(page);
   await page.goto(WATCH);
-  const original = page.getByRole("link", { name: /^Source$/ });
+  // Beside the details; on a phone in the menu at the end of their line.
+  const phone = await onPhone(page);
+  if (phone) await page.getByTitle("More actions").click();
+  const original = phone
+    ? page.getByRole("menuitem", { name: "Open the source" })
+    : page.getByRole("link", { name: /^Source$/ });
   await expect(original).toHaveAttribute("href", STREAM_URL);
   await expect(original).toHaveAttribute("target", "_blank");
+});
+
+test("a streamed video's menu copies its Horde address, or the one it came from", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mockStream(page);
+  await page.goto(WATCH);
+  const copied = async (item: string) => {
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: item, exact: true }).click();
+    await expect(page.getByText("Link copied").last()).toBeVisible();
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  const link = new URL(await copied("Copy link"));
+  expect(link.origin + link.pathname).toBe(`${baseURL}/watch`);
+  expect(link.searchParams.get("url")).toBe(STREAM_URL);
+  // Named after YouTube when it is a YouTube video.
+  await expect.poll(() => copied("Copy source link")).toBe(STREAM_URL);
+
+  await page.goto(link.href);
+  await expect(
+    page.getByRole("heading", { name: META.title, level: 1 })
+  ).toBeVisible();
 });
 
 test("stream details leave length and resolution to the player", async ({
@@ -358,7 +390,7 @@ test("the channel link on a stream reached from a search opens the channel", asy
   // Searching goes to the results; Back returns to the stream with the query
   // still set, as after opening a result.
   await (await openSearchBox(page)).fill("ridge");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL("/?q=ridge");
   await page.goBack();
 
   await channelLink.click();
@@ -414,6 +446,7 @@ test("when a stream ends, the next part of its series comes up next", async ({
           in_library: false,
         },
         reason: "ridge at dusk 3 follows 2",
+        numbered: true,
       },
     });
   });
@@ -424,8 +457,62 @@ test("when a stream ends, the next part of its series comes up next", async ({
 
   await expect(page.getByText(/^Playing next/)).toBeVisible();
   await expect(page.getByText("Ridge at dusk #3")).toBeVisible();
-  await expect(page.getByText("Next part · not downloaded")).toBeVisible();
   expect(asked).toEqual([STREAM_URL]);
+});
+
+test("the next video's card fits a phone's picture, and Escape or playing on stops it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockStream(page);
+  await page.route(/\/api\/preview\/next-part\?/, (route) =>
+    route.fulfill({
+      json: {
+        entry: {
+          id: "ridge000002",
+          url: "https://www.youtube.com/watch?v=ridge000002",
+          title:
+            "Ridge at dusk #2: the long way down to the old lake in the fog",
+          channel: "Test Channel",
+          in_library: false,
+          thumbnail_url: "/icon-512.png",
+        },
+        reason: "ridge at dusk 2 follows 1",
+        numbered: true,
+      },
+    })
+  );
+  await page.goto(WATCH);
+  const video = page.locator("video").first();
+  await expect(video).toBeAttached();
+  const fire = (type: string) =>
+    video.evaluate((el, type) => el.dispatchEvent(new Event(type)), type);
+  const next = page.getByText(/^Playing next/);
+  // The stream without media is tried again for a while, which counts as
+  // playing on.
+  const end = () =>
+    expect(async () => {
+      await fire("ended");
+      await expect(next).toBeVisible({ timeout: 1000 });
+    }).toPass();
+
+  await end();
+  const scrim = await page.locator(".ui-up-next-scrim").boundingBox();
+  for (const control of [
+    page.getByRole("button", { name: "Play now" }),
+    page.getByRole("button", { name: "Cancel" }),
+    page.getByRole("switch", { name: "Autoplay related" }),
+  ]) {
+    const box = await control.boundingBox();
+    expect(box!.y).toBeGreaterThan(scrim!.y);
+    expect(box!.y + box!.height).toBeLessThan(scrim!.y + scrim!.height);
+  }
+  await page.keyboard.press("Escape");
+  await expect(next).toHaveCount(0);
+
+  await end();
+  await fire("play");
+  await expect(next).toHaveCount(0);
 });
 
 test("when a stream with no next part ends, a related video comes up next", async ({
@@ -454,10 +541,8 @@ test("when a stream with no next part ends, a related video comes up next", asyn
 
   // A live broadcast is skipped for the next video along.
   await expect(page.getByText(/^Playing next/)).toBeVisible();
-  const overlay = page.getByText(/^Playing next/).locator("xpath=..");
+  const overlay = page.locator("[data-horde='up-next-card']");
   await expect(overlay).toContainText("Valley at dawn");
-  await expect(overlay).toContainText("Not downloaded");
-  await expect(overlay).not.toContainText("Next part");
 });
 
 test("a stream's AI is hidden when the server does not support it", async ({
@@ -575,24 +660,32 @@ test("related videos beside the player are rows of one height with 16:9 thumbnai
   await page.goto(WATCH);
   const rows = page.locator("aside [data-horde='related-item']");
   await expect(rows).toHaveCount(4);
-  const boxes = await rows.evaluateAll((els) =>
-    els.map((el) => {
-      const thumb = el.firstElementChild!.getBoundingClientRect();
-      return {
-        height: el.getBoundingClientRect().height,
-        ratio: thumb.width / thumb.height,
-        textFits: Array.from(el.querySelectorAll("a, p, span")).every(
-          (t) =>
-            t.getBoundingClientRect().bottom <=
-            el.getBoundingClientRect().bottom + 0.5
-        ),
-      };
-    })
-  );
-  for (const box of boxes) {
-    expect(box.height).toBeCloseTo(boxes[0].height, 0);
-    expect(box.ratio).toBeCloseTo(16 / 9, 1);
-    expect(box.textFits).toBe(true);
+  // The Text size setting, medium and XL.
+  for (const scale of ["1", "1.25"]) {
+    await page.evaluate(
+      (s) => document.documentElement.style.setProperty("--ui-text-scale", s),
+      scale
+    );
+    const boxes = await rows.evaluateAll((els) =>
+      els.map((el) => {
+        const [thumb, text] = Array.from(el.children, (child) =>
+          child.getBoundingClientRect()
+        );
+        return {
+          height: el.getBoundingClientRect().height,
+          ratio: thumb.width / thumb.height,
+          // The text's box cuts what is longer than it is.
+          textFits: Array.from(el.querySelectorAll("a, p, p span")).every(
+            (t) => t.getBoundingClientRect().bottom <= text.bottom + 0.5
+          ),
+        };
+      })
+    );
+    for (const box of boxes) {
+      expect(box.height).toBeCloseTo(boxes[0].height, 0);
+      expect(box.ratio).toBeCloseTo(16 / 9, 1);
+      expect(box.textFits, `text size ${scale}`).toBe(true);
+    }
   }
   // The live and downloaded marks still show, on the line of its facts.
   const both = rows.nth(2);
@@ -1076,4 +1169,46 @@ test("a live broadcast offers no chapters or caption-based AI", async ({
   await expect(
     page.getByRole("button", { name: "Generate chapters" })
   ).toHaveCount(0);
+});
+
+test("a stream YouTube refused can be tried again, a private one cannot", async ({
+  page,
+}) => {
+  await mockStream(page);
+  let refusal: { kind: string; why: string } | null = {
+    kind: "bot",
+    why: "YouTube is refusing this server for now (bot check).",
+  };
+  let asked = 0;
+  await page.route(/\/api\/preview\/meta\?/, (route) => {
+    asked += 1;
+    if (!refusal) return route.fallback();
+    return route.fulfill({
+      status: 400,
+      json: {
+        detail: `Could not load preview: ${refusal.why}`,
+        code: "extract_failed",
+        extra: { error_kind: refusal.kind },
+      },
+    });
+  });
+  await page.goto(WATCH);
+  const retry = page.getByRole("button", { name: "Retry", exact: true });
+  await expect(page.getByText(/refusing this server for now/)).toBeVisible();
+  await retry.click();
+  await expect.poll(() => asked).toBe(2);
+  await expect(page.getByText(/refusing this server for now/)).toBeVisible();
+
+  refusal = null;
+  await retry.click();
+  await expect(
+    page.getByRole("heading", { name: META.title, level: 1 })
+  ).toBeVisible();
+
+  // Asking again does not change what is private.
+  refusal = { kind: "cookies", why: "This looks like a private video." };
+  await page.goto(`${WATCH}&again=1`);
+  await expect(page.getByText(/This looks like a private video/)).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Back" })).toBeVisible();
 });

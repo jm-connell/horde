@@ -32,7 +32,7 @@ export default function FullscreenButton({
       type="button"
       onClick={onClick}
       className={`ui-nav-icon ui-player-chrome flex h-7 w-7 items-center justify-center bg-transparent p-0 ${
-        active ? "text-accent" : "text-gray-200 hover:text-accent"
+        active ? "text-video-accent" : "text-white/90 hover:text-video-accent"
       }`}
       title={label}
       aria-label={label}

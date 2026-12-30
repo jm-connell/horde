@@ -17,6 +17,10 @@ import {
  * other accounts keep their own.
  */
 
+/** A page paused this long asks where the account is before it goes on
+ *  (useAccountPosition). */
+const LEFT_OPEN_MS = 10_000;
+
 type IdOf = (title: string) => number;
 
 async function seededIds(page: Page): Promise<IdOf> {
@@ -267,6 +271,67 @@ test("a paused player picks up another device's progress when the tab comes back
     .toBeCloseTo(14, 0);
   // Brought up to date, not started.
   expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  await ctx.close();
+});
+
+test("a page left paused goes on from the newer place, and never saves its old one over it", async ({
+  page: phone,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const idOf = await seededIds(phone);
+  const kiln = idOf("Kiln fire");
+  const { ctx, page: pc } = await signedInDevice(browser, baseURL, "admin");
+  const video = player(pc);
+  const now = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
+  // The page stays open and in front: nothing but the press on Play tells it
+  // that it is used again.
+  const leaveThenPlay = async (meanwhile?: () => Promise<void>) => {
+    const left = Date.now();
+    await expect
+      .poll(() => Date.now() - left, { timeout: 30_000 })
+      .toBeGreaterThan(LEFT_OPEN_MS + 1000);
+    await meanwhile?.();
+    await video.hover();
+    await pc.getByRole("button", { name: "Play", exact: true }).first().click();
+  };
+
+  // Nobody watched meanwhile: it carries on where it was. Opened at a moment of
+  // its own, that is not where the account was, nor (so early) saved.
+  await pc.goto(`/watch/${kiln}`);
+  await watchTo(pc, kiln, 14);
+  await pc.goto(`/watch/${kiln}?t=2`);
+  await waitForMedia(pc);
+  await parkAt(pc, 3);
+  await trackRewinds(pc);
+  await leaveThenPlay();
+  await expect.poll(now).toBeGreaterThan(4);
+  expect(await now()).toBeLessThan(10);
+  expect(await rewinds(pc)).toEqual([]);
+
+  // Watched elsewhere to an earlier place: it goes there, also when the
+  // answer takes a moment, and saves nothing until it has.
+  await watchTo(pc, kiln, 13);
+  const saved: number[] = [];
+  pc.on("request", (r) => {
+    if (r.method() === "PATCH" && r.url().endsWith(`/${kiln}/progress`))
+      saved.push(r.postDataJSON().position_sec);
+  });
+  await pc.route(`**/api/videos/${kiln}`, async (route) => {
+    await new Promise((r) => setTimeout(r, 1000));
+    await route.continue();
+  });
+  await leaveThenPlay(async () => {
+    await phone.goto(`/watch/${kiln}`);
+    await watchTo(phone, kiln, 6);
+    await phone.goto("/");
+    saved.length = 0;
+  });
+  await expect.poll(now).toBeLessThan(10);
+  expect(await now()).toBeGreaterThanOrEqual(6);
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  expect(Math.max(...saved)).toBeLessThan(12);
   await ctx.close();
 });
 

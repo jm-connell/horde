@@ -955,3 +955,20 @@ def test_a_subscription_ask_already_has_under_another_address_is_dropped(
     session.expire_all()
     assert [c.id for c in session.exec(select(KbChannel)).all()] == [have.id]
     assert session.exec(select(KbVideo)).all() == []
+
+
+def test_reading_captions_can_be_turned_off(client, session, init_db):
+    from app.context import current
+
+    _channel(session)
+    assert client.get("/api/settings").json()["ask_read_captions"] is True
+    assert client.get("/api/ask/channels").json()["reading"] is True
+
+    client.patch("/api/settings", json={"ask_read_captions": False})
+    assert client.get("/api/ask/channels").json()["reading"] is False
+
+    wake = current().knowledge.wake
+    wake.clear()
+    client.patch("/api/settings", json={"ask_read_captions": True})
+    assert client.get("/api/ask/channels").json()["reading"] is True
+    assert wake.is_set()

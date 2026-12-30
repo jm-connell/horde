@@ -1,3 +1,5 @@
+import Collapse from "../../components/Collapse";
+import { ChevronIcon } from "../../components/icons";
 import { CHIP, CHIP_ACTIVE, PANEL_BTN } from "./constants";
 import { useShownSection } from "./context";
 
@@ -75,14 +77,14 @@ export function ProcessActionRow({
   heavy = false,
 }: {
   label: string;
-  description: string;
+  description?: string;
   busy: boolean;
   disabled: boolean;
   onClick: () => void;
   heavy?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+    <div className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-gray-200">
           {label}
@@ -92,7 +94,9 @@ export function ProcessActionRow({
             </span>
           )}
         </p>
-        <p className="mt-0.5 text-xs text-muted">{description}</p>
+        {description && (
+          <p className="mt-0.5 text-xs text-muted">{description}</p>
+        )}
       </div>
       <button
         type="button"
@@ -103,6 +107,38 @@ export function ProcessActionRow({
         {busy ? "Queuing…" : "Queue"}
       </button>
     </div>
+  );
+}
+
+/** Seldom needed controls under a button that unfolds them. */
+export function Fold({
+  label,
+  open,
+  onToggle,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="mb-2 inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wider text-muted hover:text-gray-300"
+      >
+        <ChevronIcon
+          className={`h-3 w-3 shrink-0 transition-transform duration-200 ease-fluid ${
+            open ? "" : "-rotate-90"
+          }`}
+        />
+        {label}
+      </button>
+      <Collapse open={open}>{children}</Collapse>
+    </>
   );
 }
 
@@ -130,7 +166,7 @@ export function Section({
   const heading = title ? (
     <h2
       className={`text-xs font-semibold uppercase tracking-wider text-gray-400 ${
-        action ? "" : "mb-1"
+        action ? "" : description ? "mb-1" : "mb-3"
       }`}
     >
       {title}
@@ -160,9 +196,11 @@ export function Section({
           {description}
         </p>
       )}
-      <div className={title || description ? undefined : "mt-0"}>
-        {children}
-      </div>
+      {children && (
+        <div className={action && !description ? "mt-3" : undefined}>
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -190,7 +228,15 @@ export function Chip({
       title={title}
       aria-label={ariaLabel}
       aria-pressed={active}
-      onClick={onClick}
+      // A chip that acts on the press has no press by keyboard: a click without
+      // a pointer stands for it.
+      onClick={
+        onPointerDown
+          ? (e) => {
+              if (e.detail === 0) onPointerDown();
+            }
+          : onClick
+      }
       onPointerDown={
         onPointerDown
           ? (e) => {

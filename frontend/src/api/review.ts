@@ -7,6 +7,7 @@ import type {
   Video,
 } from "../types";
 import {
+  apiErrorFromXhr,
   collectPages,
   CSRF_HEADER,
   type Page,
@@ -14,6 +15,7 @@ import {
   type ReadOptions,
   request,
 } from "./client";
+import { withBase } from "../basePath";
 
 export const reviewApi = {
   listDuplicateGroups(): Promise<DuplicateGroup[]> {
@@ -62,6 +64,11 @@ export const reviewApi = {
     );
   },
 
+  /** The video Horde already has with the same content as this one, if any. */
+  sameFile(id: number, opts?: ReadOptions): Promise<Video | null> {
+    return request<Video | null>(`/api/review/${id}/same-file`, opts);
+  },
+
   scanImport(): Promise<ImportScanResult> {
     return request<ImportScanResult>("/api/review/scan", { method: "POST" });
   },
@@ -80,7 +87,7 @@ export const reviewApi = {
   ): Promise<Video> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/review/upload");
+      xhr.open("POST", withBase("/api/review/upload"));
       xhr.setRequestHeader(CSRF_HEADER, "1");
       xhr.responseType = "json";
       xhr.upload.onprogress = (e) => {
@@ -92,13 +99,7 @@ export const reviewApi = {
           resolve(xhr.response as Video);
           return;
         }
-        let detail = xhr.statusText || "Upload failed";
-        const body = xhr.response;
-        if (body && typeof body === "object" && "detail" in body) {
-          const d = (body as { detail: unknown }).detail;
-          detail = typeof d === "string" ? d : detail;
-        }
-        reject(new Error(detail));
+        void apiErrorFromXhr(xhr).then(reject);
       };
       xhr.onerror = () => reject(new Error("Network error during upload"));
       xhr.onabort = () => reject(new Error("Upload aborted"));

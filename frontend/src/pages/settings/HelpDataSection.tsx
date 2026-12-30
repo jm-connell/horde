@@ -24,10 +24,10 @@ export default function HelpDataSection() {
   let status: string | null = null;
   if (info?.available && consent !== "off") {
     status = info.local
-      ? `Your AI is ${where}: your data stays there.`
+      ? `Your AI is ${where}, on your network.`
       : consent === "cloud"
         ? `Your AI is ${where}: what a question needs is sent there.`
-        : `Your AI is ${where}, so nothing is sent until you choose “Any AI, including cloud”.`;
+        : `Your AI is ${where}, not on your network: nothing is sent.`;
   }
 
   return (

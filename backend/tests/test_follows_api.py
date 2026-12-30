@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from app.main import _seed_follows
 from app.models import ChannelFollow, DownloadRequester, JobStatus
-from app.services import follows
+from app.services import app_settings, follows
 from app.services.url_safety import UrlFetchError
 
 CHANNEL_PAGE = (
@@ -150,6 +150,7 @@ def test_get_never_seeds(client, member_client, add_video):
 def test_seed_administrators_follows_library_channels_once(
     session, admin_user, add_video, init_db
 ):
+    app_settings.save({"new_channel_subscribe": "always"})
     add_video(channel="One", channel_url="https://www.youtube.com/@one")
     add_video(channel="Two", channel_url="https://www.youtube.com/@two/videos")
     add_video(channel="NoUrl", channel_url=None)
@@ -173,6 +174,7 @@ def test_seed_administrators_follows_library_channels_once(
 def test_seed_administrators_skips_members_and_disabled_admins(
     session, admin_user, member_user, add_video, init_db
 ):
+    app_settings.save({"new_channel_subscribe": "always"})
     from app.services.auth import accounts
 
     add_video(channel="One", channel_url="https://www.youtube.com/@one")
@@ -229,6 +231,7 @@ def _job(session, url: str = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"):
 def test_follow_from_download_follows_for_the_requester(
     session, admin_user, add_video, init_db
 ):
+    app_settings.save({"new_channel_subscribe": "always"})
     video = add_video(channel="Dl Chan", channel_url="https://www.youtube.com/@dlchan")
     job = _job(session)
     assert job.id is not None and video.id is not None
@@ -288,6 +291,7 @@ def test_follow_from_download_never_raises(session, admin_user):
 def test_followers_of_different_users_do_not_block_each_other(
     session, admin_user, member_user, add_video, init_db
 ):
+    app_settings.save({"new_channel_subscribe": "always"})
     video = add_video(channel="Dl Chan", channel_url="https://www.youtube.com/@dlchan")
     follows.unfollow(session, admin_user.id, "https://youtube.com/@dlchan")
     job = _job(session)

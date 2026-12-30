@@ -7,10 +7,10 @@ const THREADS_FIT = "--horde-comments-fit";
 
 /**
  * Theater: "More like this" is a grid of four cards to a row. The comments
- * (and the actions under them) take the first three columns, so the cards
- * fill the fourth for as far as the comments reach (`besideCount`) and all
- * four under them, every card the same size. The comment threads then grow
- * or shrink so the comments end level with the last card (`threadsFit`).
+ * take the first three columns, so the cards fill the fourth for as far as
+ * the comments reach (`besideCount`) and all four under them, every card the
+ * same size. The comment threads then grow or shrink so the comments end
+ * level with the last card (`threadsFit`).
  * Under `lg` every card goes under the comments.
  *
  * Every layout of the watch page renders the comments through this, with

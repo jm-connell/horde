@@ -225,7 +225,7 @@ test("the progress expiry saved in Settings is still there when Settings reopens
   await page.getByRole("tab", { name: "Library" }).click();
   const field = () =>
     page
-      .getByRole("heading", { name: "Progress expiry" })
+      .getByRole("heading", { name: "Forget video progress after" })
       .locator("xpath=..")
       .getByRole("spinbutton");
   await field().fill("22");
@@ -236,7 +236,7 @@ test("the progress expiry saved in Settings is still there when Settings reopens
       r.ok()
   );
   await page
-    .getByRole("heading", { name: "Progress expiry" })
+    .getByRole("heading", { name: "Forget video progress after" })
     .locator("xpath=..")
     .getByRole("button", { name: "Save" })
     .click();

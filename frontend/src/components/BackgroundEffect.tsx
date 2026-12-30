@@ -12,6 +12,7 @@ import {
   type BackgroundEffect as EffectId,
   type Settings,
 } from "../hooks/useSettings";
+import { withBase } from "../basePath";
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -73,7 +74,7 @@ export default function BackgroundEffect() {
   return (
     <BackgroundLayer
       look={settings}
-      imageUrl={id ? `/api/backgrounds/${id}` : null}
+      imageUrl={id ? withBase(`/api/backgrounds/${id}`) : null}
     />
   );
 }

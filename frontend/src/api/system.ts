@@ -10,9 +10,10 @@ import type {
   UpdateControl,
 } from "../types";
 import { type ReadOptions, request } from "./client";
+import { withBase } from "../basePath";
 
 /** Where the whole server log downloads as text (administrators only). */
-export const SERVER_LOG_DOWNLOAD_URL = "/api/system/logs/download";
+export const SERVER_LOG_DOWNLOAD_URL = withBase("/api/system/logs/download");
 
 export interface ServerLogParams {
   level: ServerLogLevel;

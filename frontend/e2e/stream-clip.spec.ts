@@ -1,6 +1,6 @@
 import path from "node:path";
-import type { Page } from "@playwright/test";
-import { CSRF_HEADERS, expect, test } from "./fixtures";
+import type { Locator, Page } from "@playwright/test";
+import { CSRF_HEADERS, expect, settled, test } from "./fixtures";
 import { appDownloads } from "./runtime";
 
 const YT = "clipstr0001";
@@ -11,7 +11,7 @@ const MEDIA = path.join(appDownloads, "Northwind/2024/Aurora Drift.mp4");
 
 const SHEET = "https://i.ytimg.com/sb/clipstr0001/storyboard3_L2/M0.jpg";
 
-async function mockPastStream(page: Page) {
+async function mockPastStream(page: Page, meta: object = {}) {
   await page.route(/\/api\/preview\/meta\?/, (route) =>
     route.fulfill({
       json: {
@@ -38,6 +38,7 @@ async function mockPastStream(page: Page) {
           count: 20,
           sheets: [SHEET],
         },
+        ...meta,
       },
     })
   );
@@ -214,4 +215,89 @@ test("a downloaded video without a YouTube source offers no clip", async ({
   await expect(
     page.getByRole("menuitem", { name: "Save a clip…" })
   ).toHaveCount(0);
+});
+
+/** All of `panel` is on the screen, and the page has stopped scrolling. */
+const staysOnScreen = (panel: Locator) =>
+  expect(async () => {
+    const before = await panel.boundingBox();
+    await panel.page().waitForTimeout(300);
+    expect(await panel.boundingBox()).toEqual(before);
+    await expect(panel).toBeInViewport({ ratio: 1, timeout: 100 });
+  }).toPass({ timeout: 15_000 });
+
+/** Pick "Save a clip…" with ••• near the top of the screen: the picker opens
+ *  above it, and has to be brought into view whole. */
+async function pickClipFromBelow(page: Page) {
+  const more = page.getByRole("button", { name: "More actions" });
+  await more.evaluate((el) =>
+    window.scrollBy(0, el.getBoundingClientRect().top - 120)
+  );
+  await more.click();
+  await page.getByRole("menuitem", { name: "Save a clip…" }).click();
+  const panel = page.getByRole("region", { name: "Save a clip" });
+  await staysOnScreen(panel);
+  await expect(page.locator("video")).toBeInViewport();
+  return panel;
+}
+
+test("the clip panel is on the screen and has the focus under a big picture", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator("[data-horde='video-card']", { hasText: "Cedar Notes" })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Cedar Notes" })
+  ).toBeVisible();
+  await page.keyboard.press("t");
+  // Theater leaves less than the picker's height under the picture.
+  await expect
+    .poll(async () => (await page.locator("video").boundingBox())?.height)
+    .toBeGreaterThan(740);
+  const panel = await pickClipFromBelow(page);
+  await expect(panel.getByLabel("Start")).toBeFocused();
+
+  // Picked again while it is open: back to it, with what was typed.
+  await panel.getByLabel("Start").fill("0:04");
+  await pickClipFromBelow(page);
+  await expect(panel.getByLabel("Start")).toBeFocused();
+  await expect(panel.getByLabel("Start")).toHaveValue("0:04");
+});
+
+test("the clip panel of a live stream has the focus on its first button", async ({
+  page,
+}) => {
+  await mockPastStream(page, { is_live: true, was_live: false });
+  const panel = await openClipPanel(page);
+  await expect(
+    panel.getByRole("button", { name: "Use current time" }).first()
+  ).toBeFocused();
+});
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("the page goes to the clip panel", async ({ page }) => {
+    await page.goto("/");
+    await page
+      .locator("[data-horde='video-card']", { hasText: "Cedar Notes" })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Cedar Notes" })
+    ).toBeVisible();
+    const panel = await pickClipFromBelow(page);
+    // The menu's place in the history goes a moment later, and the browser
+    // scrolls to where the page was then: the panel stays.
+    await settled(page);
+    await staysOnScreen(panel);
+    await expect(panel.getByLabel("Start")).toBeFocused();
+  });
 });

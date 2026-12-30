@@ -35,11 +35,20 @@ export interface DownloadPlace {
   failed?: boolean;
   /** Empty when there is nothing to choose. */
   qualities: QualityOption[];
+  /** They are being looked up: the panel keeps a row free for them. */
+  asking?: boolean;
   quality: string | null;
   onQuality?: (preset: string) => void;
   action: PlaceAction;
   /** A second, quieter choice (cancel, beside resume). */
   other?: PlaceAction;
+}
+
+/** How far everything running has come together, 0 to 1; null: nothing runs. */
+export function overallProgress(places: DownloadPlace[]): number | null {
+  const running = places.filter((p) => p.progress !== null);
+  if (running.length === 0) return null;
+  return running.reduce((sum, p) => sum + p.progress!, 0) / running.length;
 }
 
 const KEY = "horde.downloadPlace";

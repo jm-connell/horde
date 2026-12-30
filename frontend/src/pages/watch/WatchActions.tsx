@@ -1,44 +1,165 @@
-import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useRef, useState, type ReactNode } from "react";
 import AddToPlaylist from "../../components/AddToPlaylist";
+import BackLink from "../../components/BackLink";
 import { button } from "../../components/buttons";
 import DownloadMenu from "../../components/download/DownloadMenu";
-import type { PlaceId } from "../../components/download/places";
+import {
+  overallProgress,
+  type DownloadPlace,
+  type PlaceId,
+} from "../../components/download/places";
+import SubscribeLine from "../../components/download/SubscribeLine";
 import { ArrowIcon } from "../../components/icons";
-import VideoActionsMenu from "../../components/VideoActionsMenu";
+import MoreMenu from "../../components/MoreMenu";
+import VideoActionItems from "../../components/VideoActionItems";
 import VideoEditForm from "../../components/VideoEditForm";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import type { Video } from "../../types";
-import StreamMenu from "./StreamMenu";
+import { MENU_ITEM } from "../../uiMenu";
+import StreamActionItems from "./StreamActionItems";
 import { useLibraryPlaces } from "./useLibraryPlaces";
 import type { StreamDownload } from "./useStreamDownload";
 import { useStreamPlaces } from "./useStreamPlaces";
 import type { WatchActionsState } from "./useWatchActions";
 import type { WatchSource } from "./useWatchVideo";
 
-/** The buttons under any video, in one order: back, playlist, download, •••. */
-function Row({
+/**
+ * The actions of any video, in one order: back, playlist, download, •••. Where
+ * there is room they are a row of buttons; on a phone all of them are items of
+ * the ••• menu, whose button sits at the end of the details line.
+ */
+function Actions({
   back,
   backLabel,
-  children,
+  playlist,
+  places,
+  onShowPlace,
+  subscribe,
+  menuAlign,
+  menuHeight,
+  items,
 }: {
   back: string;
   backLabel: string;
-  children: ReactNode;
+  /** What to add to a playlist; null: nothing can be. */
+  playlist: { videoId: number } | { streamUrl: string } | null;
+  /** Where it can be downloaded to; empty: nothing to open a panel for. */
+  places: DownloadPlace[];
+  onShowPlace?: (place: PlaceId | null) => void;
+  /** Under the Download panel's buttons. */
+  subscribe: ReactNode;
+  menuAlign: "left" | "right";
+  menuHeight: number;
+  /** The rest of the menu; null: there is no more. */
+  items: ((close: () => void) => ReactNode) | null;
 }) {
-  return (
-    <div
-      data-horde="watch-actions"
-      className="relative flex flex-wrap items-stretch gap-2 whitespace-nowrap"
-    >
-      <Link
-        to={back}
-        aria-label={backLabel}
-        title={backLabel}
-        className={`${button("secondary")} inline-flex items-center`}
+  const phone = useIsMobile();
+  const progress = overallProgress(places);
+  const status =
+    progress !== null
+      ? "active"
+      : places.some((p) => p.saved)
+        ? "saved"
+        : "none";
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [panel, setPanel] = useState<"playlist" | "download" | null>(null);
+  // Not open again when a window made wider gets narrow.
+  if (!phone && panel) setPanel(null);
+
+  if (!phone)
+    return (
+      <div
+        data-horde="watch-actions"
+        data-download={status}
+        className="relative flex flex-wrap items-stretch gap-2 whitespace-nowrap"
       >
-        <ArrowIcon />
-      </Link>
-      {children}
+        <BackLink
+          to={back}
+          label={backLabel}
+          className={`${button("secondary")} inline-flex items-center`}
+        >
+          <ArrowIcon />
+        </BackLink>
+        {playlist && <AddToPlaylist {...playlist} />}
+        {places.length > 0 && (
+          <DownloadMenu places={places} onShow={onShowPlace}>
+            {subscribe}
+          </DownloadMenu>
+        )}
+        {items && (
+          <MoreMenu align={menuAlign} estimatedHeight={menuHeight}>
+            {items}
+          </MoreMenu>
+        )}
+      </div>
+    );
+
+  const from = (which: "playlist" | "download") => ({
+    triggerRef,
+    open: panel === which,
+    // One that closes late (a slow answer) leaves the other alone.
+    onClose: () => setPanel((open) => (open === which ? null : open)),
+  });
+  return (
+    <div data-horde="watch-actions" data-download={status} className="relative">
+      <MoreMenu
+        inline
+        align="right"
+        estimatedHeight={menuHeight + 110}
+        progress={progress}
+        triggerRef={triggerRef}
+      >
+        {(close) => (
+          <>
+            <BackLink to={back} label={backLabel} inMenu className={MENU_ITEM}>
+              Back
+            </BackLink>
+            {playlist && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close();
+                  setPanel("playlist");
+                }}
+                className={MENU_ITEM}
+              >
+                Add to playlist…
+              </button>
+            )}
+            {places.length > 0 && (
+              <button
+                type="button"
+                role="menuitem"
+                data-horde="download-button"
+                data-status={status}
+                onClick={() => {
+                  close();
+                  setPanel("download");
+                }}
+                className={`${MENU_ITEM} tabular-nums`}
+              >
+                {progress !== null
+                  ? `Downloading ${Math.round(progress * 100)}%`
+                  : status === "saved"
+                    ? "Downloaded"
+                    : "Download…"}
+              </button>
+            )}
+            {items?.(close)}
+          </>
+        )}
+      </MoreMenu>
+      {playlist && <AddToPlaylist {...playlist} from={from("playlist")} />}
+      {places.length > 0 && (
+        <DownloadMenu
+          places={places}
+          onShow={onShowPlace}
+          from={from("download")}
+        >
+          {subscribe}
+        </DownloadMenu>
+      )}
     </div>
   );
 }
@@ -59,30 +180,43 @@ export function LibraryButtons({
   const places = useLibraryPlaces(video, actions, shown);
   // Alone, "already in your library" is nothing to open a panel for.
   const useful = places.some(
-    (p) => !p.action.disabled || p.qualities.length > 0
+    (p) => !p.action.disabled || p.qualities.length > 0 || p.asking
   );
   return (
-    <Row back="/" backLabel="Back to library">
-      {video.id > 0 && <AddToPlaylist videoId={video.id} />}
-      {useful && <DownloadMenu places={places} onShow={setShown} />}
-      {video.id > 0 && (
-        <VideoActionsMenu
-          video={video}
-          onEdit={() => {
-            actions.setEditFocus(undefined);
-            actions.setEditing((v) => !v);
-          }}
-          onAddNote={() => {
-            actions.setEditFocus("notes");
-            actions.setEditing(true);
-          }}
-          onNormalizeVolume={actions.onNormalizeVolume}
-          onDelete={actions.onDelete}
-          onVideoUpdated={onVideoUpdated}
-          onSaveClip={onSaveClip}
-        />
-      )}
-    </Row>
+    <Actions
+      back="/"
+      backLabel="Back to library"
+      playlist={video.id > 0 ? { videoId: video.id } : null}
+      places={useful ? places : []}
+      onShowPlace={setShown}
+      subscribe={
+        <SubscribeLine channelUrl={video.channel_url} channel={video.channel} />
+      }
+      menuAlign="left"
+      menuHeight={360}
+      items={
+        video.id > 0
+          ? (close) => (
+              <VideoActionItems
+                video={video}
+                close={close}
+                onEdit={() => {
+                  actions.setEditFocus(undefined);
+                  actions.setEditing((v) => !v);
+                }}
+                onAddNote={() => {
+                  actions.setEditFocus("notes");
+                  actions.setEditing(true);
+                }}
+                onNormalizeVolume={actions.onNormalizeVolume}
+                onDelete={actions.onDelete}
+                onVideoUpdated={onVideoUpdated}
+                onSaveClip={onSaveClip}
+              />
+            )
+          : null
+      }
+    />
   );
 }
 
@@ -102,16 +236,30 @@ export function StreamButtons({
   // A broadcast still going has no end to download or keep in a playlist.
   const live = Boolean(source.meta.is_live);
   return (
-    <Row
+    <Actions
       back={
         channelParam ? `/?channel=${encodeURIComponent(channelParam)}` : "/"
       }
       backLabel="Back"
-    >
-      {!live && <AddToPlaylist streamUrl={source.url} />}
-      {!live && places.length > 0 && <DownloadMenu places={places} />}
-      <StreamMenu url={source.url} meta={source.meta} onSaveClip={onSaveClip} />
-    </Row>
+      playlist={live ? null : { streamUrl: source.url }}
+      places={live ? [] : places}
+      subscribe={
+        <SubscribeLine
+          channelUrl={source.meta.channel_url}
+          channel={source.meta.channel}
+        />
+      }
+      menuAlign="right"
+      menuHeight={220}
+      items={(close) => (
+        <StreamActionItems
+          url={source.url}
+          meta={source.meta}
+          close={close}
+          onSaveClip={onSaveClip}
+        />
+      )}
+    />
   );
 }
 
@@ -136,7 +284,7 @@ export function EditDetails({
   return (
     <div
       className="mt-4 scroll-mt-20"
-      // On a phone the button that opens it is further down the page.
+      // It can open below the edge of the screen.
       ref={bringIntoView}
     >
       <VideoEditForm

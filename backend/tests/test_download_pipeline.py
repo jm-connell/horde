@@ -110,6 +110,9 @@ def test_queue_runs_a_new_download_to_a_library_video(init_db, fake):
     job = _job(init_db, job_id)
     assert job.video_id == video.id
     assert (video.title, video.channel) == ("Clip", "Chan")
+    # Started at once, so nothing looked it up in the queue: its card and the
+    # notification name the channel from the download itself.
+    assert (job.title, job.channel) == ("Clip", "Chan")
     assert (init_db["downloads"] / video.file_path).is_file()
     assert not _staging(init_db, job_id).exists()
     snap = progress.progress_store[job_id]
@@ -448,6 +451,43 @@ def test_a_device_download_keeps_its_picture(client, init_db, fake, monkeypatch)
     assert not (init_db["downloads"] / "_device" / str(job_id)).exists()
 
 
+def test_a_device_download_keeps_its_subtitles(
+    client, member_client, init_db, fake, monkeypatch
+):
+    """Library videos saved to a device have them; a direct save had none."""
+    captions = {"en": [{"url": "https://captions.example/en", "ext": "vtt"}]}
+    fake.infos[URL].update(automatic_captions=captions)
+    given: list[dict] = []
+
+    def write(media: Path, info: dict) -> None:
+        given.append(info)
+        track = media.with_name(f"{media.stem}.en.vtt")
+        track.write_text("WEBVTT\n\nhello", newline="\n")
+
+    monkeypatch.setattr("app.services.downloads.subtitles.write_known_subtitles", write)
+    job_id = _add_job(init_db, destination=DownloadDestination.device.value)
+    run_job_inline(job_id)
+
+    # From what the download read already: the video is not looked up again.
+    assert [info["automatic_captions"] for info in given] == [captions]
+    job = client.get(f"/api/downloads/{job_id}").json()
+    assert job["subtitles"] == [{"lang": "en", "auto": False}]
+    track = client.get(f"/api/downloads/{job_id}/subtitles/en")
+    assert (track.status_code, track.text) == (200, "WEBVTT\n\nhello")
+    assert track.headers["content-type"].startswith("text/vtt")
+    assert client.get(f"/api/downloads/{job_id}/subtitles/fr").status_code == 404
+
+    # The library's own go to the library, not through here.
+    library = _add_job(init_db)
+    run_job_inline(library)
+    assert len(given) == 1
+    assert client.get(f"/api/downloads/{library}").json()["subtitles"] == []
+    assert client.get(f"/api/downloads/{library}/subtitles/en").status_code == 404
+
+    assert client.delete(f"/api/downloads/{job_id}").status_code == 204
+    assert not (init_db["downloads"] / "_device" / str(job_id)).exists()
+
+
 def test_a_cancel_while_the_picture_is_fetched_counts(init_db, fake, monkeypatch):
     job_id = _add_job(init_db, destination=DownloadDestination.device.value)
     fake.infos[URL].update(thumbnail="https://pbs.example/clip.png")
@@ -469,6 +509,7 @@ def test_device_download_stays_out_of_the_library(init_db, fake):
     job = _job(init_db, job_id)
     assert job.status == JobStatus.completed
     assert job.video_id is None
+    assert (job.title, job.channel) == ("Clip", "Chan")
     assert job.device_file_path.startswith(f"_device/{job_id}/")
     assert (init_db["downloads"] / job.device_file_path).is_file()
     assert _videos(init_db) == []

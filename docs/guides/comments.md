@@ -32,7 +32,9 @@ When comments are turned off on YouTube, or YouTube no longer shows them (the vi
 
 ## Turning it off
 
-**Settings → Library → Comments** (administrators) is one switch for the whole feature. Off, nothing is fetched from YouTube, no one sees a comments section (on library videos or streams), and search and the video chat leave comments out. Comments already saved are kept, and turning it back on brings them back as they were; the fetcher then carries on with its schedule. Deleting a video deletes its comments.
+**Settings → Library → Show YouTube comments** (administrators) is one switch for the whole feature. Off, nothing is fetched from YouTube, no one sees a comments section (on library videos or streams), and search and the video chat leave comments out. Comments already saved are kept, and turning it back on brings them back as they were; the fetcher then carries on with its schedule. Deleting a video deletes its comments.
+
+To hide comments from one member only, use [parental controls](../ops/authentication.md#parental-controls).
 
 Under the switch, Horde shows how much space the saved comments take (usually a few MB). While comments are off, **Delete saved comments** removes them all; turning comments on again afterwards fetches them from YouTube afresh.
 

@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
-from app.models import DownloadDestination, DownloadJob, JobStatus, User
+from app.models import DownloadDestination, DownloadJob, JobStatus, Playlist, User
 from app.services import follows
 from app.services.auth import accounts
 from tests.conftest import CSRF, MEMBER_PASSWORD, _session_cookie
@@ -122,6 +122,26 @@ def test_anonymous_cannot_change_it(anon_client):
     assert resp.status_code == 401
 
 
+# --- accounts that are gone ----------------------------------------------------
+
+
+def test_a_device_can_ask_which_of_its_accounts_were_removed(
+    client, member_client, anon_client, member_user, other_user
+):
+    """Their private downloads are stuck on the device otherwise."""
+    url = "/api/auth/removed-accounts"
+    asked = {"id": [member_user.id, other_user.id]}
+    assert member_client.get(url, params=asked).json() == {"removed": []}
+    # A disabled account can come back: its downloads are still its own.
+    client.patch(f"/api/users/{other_user.id}", json={"disabled": True})
+    assert member_client.get(url, params=asked).json() == {"removed": []}
+
+    assert client.delete(f"/api/users/{other_user.id}").status_code == 204
+    assert member_client.get(url, params=asked).json() == {"removed": [other_user.id]}
+    assert anon_client.get(url, params=asked).status_code == 401
+    assert member_client.get(url).json() == {"removed": []}
+
+
 # --- device jobs -------------------------------------------------------------
 
 
@@ -150,7 +170,7 @@ def _device_job(init_db, requester=None, *, title="Clip") -> int:
         return job.id
 
 
-def _library_job(init_db, requester) -> int:
+def _library_job(init_db, requester=None) -> int:
     with Session(init_db["engine"]) as s:
         job = DownloadJob(
             url="https://www.youtube.com/watch?v=aaaaaaaaaaa",
@@ -162,7 +182,8 @@ def _library_job(init_db, requester) -> int:
         s.commit()
         s.refresh(job)
         assert job.id is not None
-        follows.record_requester(s, job.id, requester.id)
+        if requester is not None:
+            follows.record_requester(s, job.id, requester.id)
         s.commit()
         return job.id
 
@@ -187,6 +208,10 @@ def test_a_private_device_job_is_a_404_for_other_members(
     _share(init_db, member_user, False)
 
     assert other_client.get(f"/api/downloads/{job_id}/file").status_code == 404
+    subtitles = init_db["downloads"] / f"_device/{job_id}/Clip.en.vtt"
+    subtitles.write_text("WEBVTT")
+    assert other_client.get(f"/api/downloads/{job_id}/subtitles/en").status_code == 404
+    assert member_client.get(f"/api/downloads/{job_id}/subtitles/en").status_code == 200
     assert other_client.get(f"/api/downloads/{job_id}").status_code == 404
     assert job_id not in _listed_ids(other_client)
     assert other_client.delete(f"/api/downloads/{job_id}").status_code == 404
@@ -203,9 +228,48 @@ def test_administrators_see_private_device_jobs(init_db, member_user, client):
 
 
 def test_jobs_nobody_requested_stay_visible(init_db, member_user, other_client):
-    job_id = _device_job(init_db, None)
+    job_id = _library_job(init_db)
     _share(init_db, member_user, False)
-    assert other_client.get(f"/api/downloads/{job_id}/file").status_code == 200
+    assert job_id in _listed_ids(other_client)
+
+
+@pytest.mark.parametrize("shared", [True, False])
+def test_who_may_save_somebodys_device_download(
+    init_db, member_user, member_client, other_client, client, shared
+):
+    """The owner and administrators always; other members while the owner has an
+    account and shares its downloads."""
+    job_id = _device_job(init_db, member_user)
+    (init_db["downloads"] / f"_device/{job_id}/Clip.en.vtt").write_text("WEBVTT")
+    (init_db["downloads"] / f"_device/{job_id}/thumbnail.jpg").write_bytes(b"jpg")
+    _share(init_db, member_user, shared)
+    routes = ("", "/file", "/thumbnail", "/subtitles/en")
+
+    def answers(c: TestClient) -> set[int]:
+        return {
+            c.get(f"/api/downloads/{job_id}{route}").status_code for route in routes
+        }
+
+    assert answers(member_client) == {200}
+    assert answers(client) == {200}
+    assert answers(other_client) == ({200} if shared else {404})
+
+    # Nobody shares the downloads of an account that is gone.
+    assert client.delete(f"/api/users/{member_user.id}").status_code == 204
+    assert answers(other_client) == {404}
+    assert job_id not in _listed_ids(other_client)
+    assert other_client.delete(f"/api/downloads/{job_id}").status_code == 404
+    assert answers(client) == {200}
+    # An administrator's Clear list takes it, and its file, off the server.
+    _clear(client)
+    assert not (init_db["downloads"] / f"_device/{job_id}").exists()
+
+
+def test_a_browser_asks_again_for_a_file_it_saved(init_db, member_user, member_client):
+    """The next account in that browser may not have it, nor may the same one later."""
+    job_id = _device_job(init_db, member_user)
+    saved = member_client.get(f"/api/downloads/{job_id}/file")
+    assert saved.headers["cache-control"] == "private, no-cache"
 
 
 def test_a_job_says_whether_the_caller_asked_for_it(
@@ -229,12 +293,106 @@ def test_dismiss_finished_leaves_another_accounts_private_jobs(
 ):
     private = _device_job(init_db, member_user, title="Private")
     _share(init_db, member_user, False)
-    mine = _device_job(init_db, None, title="Mine")
+    mine = _library_job(init_db)
 
-    assert other_client.post("/api/downloads/dismiss-finished").status_code == 204
+    _clear(other_client)
     assert private in _listed_ids(member_client)
     assert mine not in _listed_ids(member_client)
     assert (init_db["downloads"] / f"_device/{private}/Private.mp4").exists()
+
+
+def _clear(c: TestClient, **params: bool) -> dict[str, int]:
+    resp = c.post("/api/downloads/dismiss-finished", params=params)
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def test_clearing_the_list_leaves_what_other_people_asked_for(
+    init_db, admin_user, member_user, other_user, client, member_client, other_client
+):
+    theirs = _library_job(init_db, other_user)
+    shared = _device_job(init_db, other_user, title="Shared")
+    own = _library_job(init_db, member_user)
+    nobodys = _library_job(init_db)
+
+    # A member is not told how many downloads of others there are.
+    assert _clear(member_client) == {"cleared": 2, "others": 0}
+    assert _listed_ids(other_client) == {theirs, shared}
+    assert not {own, nobodys} & _listed_ids(client)
+    # Only an administrator may clear those, also when a member asks for it.
+    assert _clear(member_client, everyone=True) == {"cleared": 0, "others": 0}
+    assert _listed_ids(other_client) == {theirs, shared}
+
+    # An administrator is told of them first, and clears them on request.
+    admins = _library_job(init_db, admin_user)
+    assert _clear(client) == {"cleared": 1, "others": 2}
+    assert _listed_ids(client) == {theirs, shared}
+    assert (init_db["downloads"] / f"_device/{shared}/Shared.mp4").exists()
+    assert _clear(client, everyone=True) == {"cleared": 2, "others": 0}
+    assert _listed_ids(client) == set()
+    assert not (init_db["downloads"] / f"_device/{shared}/Shared.mp4").exists()
+    assert admins not in _listed_ids(other_client)
+
+
+def test_a_card_is_taken_off_the_list_by_whose_it_is(
+    init_db, admin_user, member_user, client, member_client
+):
+    """The list is everyone's: a member's x does not take other people's off it."""
+    admins = _library_job(init_db, admin_user)
+    own = _library_job(init_db, member_user)
+    automatic = _library_job(init_db)
+
+    def removable(c: TestClient) -> set[int]:
+        return {j["id"] for j in c.get("/api/downloads").json() if j["may_remove"]}
+
+    assert removable(member_client) == {own, automatic}
+    assert removable(client) == {admins, own, automatic}
+
+    refused = member_client.delete(f"/api/downloads/{admins}")
+    assert (refused.status_code, refused.json()["code"]) == (403, "not_your_download")
+    assert admins in _listed_ids(client)
+    assert member_client.delete(f"/api/downloads/{own}").status_code == 204
+    assert member_client.delete(f"/api/downloads/{automatic}").status_code == 204
+    members = _library_job(init_db, member_user)
+    assert client.delete(f"/api/downloads/{members}").status_code == 204
+
+
+def test_downloads_of_somebodys_playlist_are_theirs(
+    init_db, member_user, member_client, other_client
+):
+    """A subscribed playlist queues its new videos without a requester."""
+    with Session(init_db["engine"]) as s:
+        playlist = Playlist(name="Weekly", owner_user_id=member_user.id)
+        s.add(playlist)
+        s.commit()
+        job = DownloadJob(
+            url="https://www.youtube.com/watch?v=ccccccccccc",
+            quality_preset="best",
+            status=JobStatus.completed,
+            playlist_id=playlist.id,
+        )
+        s.add(job)
+        s.commit()
+        job_id = job.id
+    assert _clear(other_client)["cleared"] == 0
+    assert job_id in _listed_ids(member_client)
+    assert _clear(member_client)["cleared"] == 1
+
+
+def test_only_an_administrator_is_told_who_asked_for_a_download(
+    init_db, admin_user, member_user, client, member_client, other_client
+):
+    job_id = _device_job(init_db, member_user)
+
+    def requested_by(c: TestClient) -> str | None:
+        return c.get(f"/api/downloads/{job_id}").json()["requested_by"]
+
+    assert requested_by(client) == "member"
+    assert requested_by(other_client) is None
+    # Their own is theirs: "mine" says so.
+    assert requested_by(member_client) is None
+    own = _device_job(init_db, admin_user, title="Own")
+    assert client.get(f"/api/downloads/{own}").json()["requested_by"] is None
 
 
 # --- a private job is invisible through every route that takes a job id -----
@@ -340,7 +498,7 @@ def test_a_visible_duplicate_is_still_refused(init_db, member_user, other_client
             url=URL,
             quality_preset="720p",
             status=JobStatus.queued,
-            destination=DownloadDestination.device.value,
+            destination=DownloadDestination.library.value,
         )
         s.add(job)
         s.commit()
@@ -443,7 +601,7 @@ def test_the_hidden_filter_for_the_progress_stream(init_db, member_user, other_u
 
 
 def test_the_queue_stream_skips_a_hidden_jobs_progress(
-    app, init_db, member_user, other_client
+    app, init_db, member_user, other_user, other_client
 ):
     import threading
     import time
@@ -451,7 +609,7 @@ def test_the_queue_stream_skips_a_hidden_jobs_progress(
     from app.services.downloads.progress import progress_store
 
     hidden = _private_queued_job(init_db, member_user)
-    visible = _device_job(init_db, None, title="Open")
+    visible = _device_job(init_db, other_user, title="Open")
     progress_store[hidden] = {"status": "downloading", "title": "Secret title"}
     progress_store[visible] = {"status": "downloading", "title": "Open"}
     lines: list[str] = []

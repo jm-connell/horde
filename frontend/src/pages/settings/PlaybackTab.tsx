@@ -102,7 +102,6 @@ export default function PlaybackTab() {
           />
           <SettingRow
             title="Show live chat"
-            description="A livestream's chat beside the video: live now, or replayed in step with a past stream. Read from YouTube while you watch, never saved."
             hidden={!!q && !match("live chat", "chat replay", "stream")}
             control={
               <Toggle
@@ -118,7 +117,6 @@ export default function PlaybackTab() {
           <SettingRow
             anchor="chat-position"
             title="Live chat position"
-            description="Beside the video or under it, in standard view and theater. Fit window keeps it beside the picture; on a phone it stays under the video."
             hidden={
               !!q &&
               !match(
@@ -143,7 +141,7 @@ export default function PlaybackTab() {
           />
           <SettingRow
             title="Autoplay related"
-            description="When a video ends and the queue is empty, count down and play the next part of a series, or else a related video. Also available in the player controls."
+            description="The next part of a series first."
             hidden={!!q && !match("autoplay related", "next part", "series")}
             control={
               <Toggle
@@ -159,7 +157,7 @@ export default function PlaybackTab() {
           <SettingRow
             anchor="ambient-light"
             title="Ambient light"
-            description="In theater mode, the page around the player glows faintly with the colors of the picture. Not on phones, light themes or with reduced transparency."
+            description="In theater mode, the page glows with the picture’s colors. Dark themes only."
             hidden={
               !!q && !match("ambient light", "theater", "glow", "ambilight")
             }
@@ -177,7 +175,6 @@ export default function PlaybackTab() {
           <SettingRow
             anchor="show-undownloaded"
             title="Show undownloaded on channel pages"
-            description="When browsing a channel, include uploads that are not yet in your library. Turn off to show only downloaded videos."
             hidden={
               !!q &&
               !match("undownloaded", "channel", "feed", "show undownloaded")
@@ -298,9 +295,14 @@ export default function PlaybackTab() {
 
       <Section
         anchor="hold-speed"
-        title="Hold-click speed"
+        title="Speed while holding down"
         hidden={
-          !match("hold", "hold-click", "hold speed", "click to hold", "speed")
+          !match(
+            "speed while holding down",
+            "hold-click",
+            "click to hold",
+            "speed"
+          )
         }
         action={
           <span className="flex items-center gap-2">
@@ -310,7 +312,7 @@ export default function PlaybackTab() {
               max={16}
               step={0.05}
               inputMode="decimal"
-              aria-label="Hold-click playback speed"
+              aria-label="Speed while holding down"
               value={holdDraft}
               onChange={(e) => setHoldDraft(e.target.value)}
               onBlur={(e) => commitHoldRate(e.target.value)}
@@ -331,10 +333,10 @@ export default function PlaybackTab() {
         title="Offline mode"
         description={
           offlineMode && !net.manual
-            ? "On automatically: the server can’t be reached. Turn off to retry now."
+            ? "The server can’t be reached. Turn off to retry."
             : net.reconnecting
               ? "Connecting…"
-              : "Only show videos that have been saved for offline playback."
+              : "Shows only videos saved on this device."
         }
         hidden={
           !match(

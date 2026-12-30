@@ -96,7 +96,11 @@ export function useStreamPlaces(
   const choice = {
     qualities: download.presets.map((preset) => ({
       preset,
-      label: qualityLabel(preset),
+      label: qualityLabel(
+        preset,
+        // The best there is: nothing is said about the smaller ones.
+        preset === download.presets[0] ? download.sourceHeight : null
+      ),
       size: formatSize(download.presetSizes[preset]) || undefined,
     })),
     quality: selectedPreset,

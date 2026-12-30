@@ -14,8 +14,11 @@ import {
 } from "../utils/playbackRendition";
 import {
   ApiError,
+  AUTH_REQUIRED_EVENT,
   OFFLINE_PROGRESS_EVENT,
+  VIDEOS_DELETED_EVENT,
   api,
+  deviceSubtitleUrl,
   listThumbnailUrl,
   streamUrl,
   subtitleUrl,
@@ -28,12 +31,15 @@ import {
   deviceAccounts,
   hiddenGroups,
   isVisible,
+  mayWatch,
+  viewerOf,
   type HiddenGroup,
 } from "./accounts";
 import { connectivity } from "./connectivity";
 import {
   CHUNK_SIZE,
   EXTRAS_CACHE,
+  MAY_WATCH,
   MEDIA_CACHE,
   chunkCount,
   chunkUrl,
@@ -55,6 +61,7 @@ import {
   StorageQuotaError,
   type OfflineQuotaDetail,
 } from "./quota";
+import { withBase } from "../basePath";
 
 export interface OfflineSnapshot {
   /** The saved videos the signed-in account may see (see `offline/accounts`). */
@@ -104,7 +111,8 @@ export function videoFromJob(job: DownloadJob): Video {
     source_url: job.url,
     has_thumbnail: Boolean(job.thumbnail_url),
     has_sprites: false,
-    subtitles: [],
+    // Absent from a server that is older than this page.
+    subtitles: job.subtitles ?? [],
     file_path: job.device_file_path ?? "",
     duration_sec: null,
     file_size: job.file_size,
@@ -179,11 +187,19 @@ class OfflineManager {
         this.snapshot = { ...this.snapshot, unsupported: true };
       }
       this.emit(true);
-      // Who sees what changes with the signed-in account and with each
+      // Who sees what changes with the signed-in account, its limits and each
       // account's sharing choice.
-      deviceAccounts.subscribe(() => this.emit(true));
+      deviceAccounts.subscribe(() => {
+        this.stopForbidden();
+        this.emit(true);
+        this.pump();
+      });
       void deviceAccounts.load();
       connectivity.subscribe(() => this.onConnectivity());
+      navigator.serviceWorker?.addEventListener(
+        "message",
+        (e) => void this.answerWorker(e)
+      );
       window.addEventListener(OFFLINE_PROGRESS_EVENT, (e) => {
         const d = (e as CustomEvent<{ videoId: number; positionSec: number }>)
           .detail;
@@ -198,7 +214,15 @@ class OfflineManager {
   async download(video: Video): Promise<void> {
     await this.init();
     if (this.snapshot.unsupported) throw new Error(UNSUPPORTED_MESSAGE);
-    const existing = this.items.get(video.id);
+    let existing = this.items.get(video.id);
+    if (existing && !deviceAccounts.allows(existing)) {
+      // The server offers it, so its channel is another one by now.
+      const { channel, channel_url } = video;
+      existing = await this.save({
+        ...existing,
+        video: { ...existing.video, channel, channel_url },
+      });
+    }
     this.refuseIfPrivate(existing);
     if (existing && existing.status !== "error") {
       if (existing.status === "paused") this.resume(video.id);
@@ -258,11 +282,33 @@ class OfflineManager {
 
   /**
    * Remove a saved video. Anyone may remove one they can see (the device is
-   * shared); another account's private download only its owner can.
+   * shared); another account's private download only its owner can, while that
+   * account exists (see `removeOrphans`).
    */
   async remove(videoId: number): Promise<void> {
     const item = this.visible(videoId);
-    if (!item) return;
+    if (item) await this.discard(item);
+  }
+
+  /** Remove everything a since removed account saved here. */
+  async removeOrphans(owner: number): Promise<void> {
+    if (!deviceAccounts.getAccounts().get(owner)?.removed) return;
+    for (const item of [...this.items.values()]) {
+      if (item.owner === owner && deviceAccounts.allows(item))
+        await this.discard(item);
+    }
+  }
+
+  /** Ask the server which owners of the hidden videos are gone. */
+  async checkOwners(owners: number[]): Promise<void> {
+    const removed = new Set((await api.getRemovedAccounts(owners)).removed);
+    for (const owner of owners) {
+      await deviceAccounts.setRemoved(owner, removed.has(owner));
+    }
+  }
+
+  private async discard(item: OfflineItem): Promise<void> {
+    const { videoId } = item;
     if (this.active?.videoId === videoId) {
       this.active.ctrl.abort(new AbortReason("remove"));
     }
@@ -291,15 +337,42 @@ class OfflineManager {
   }
 
   private canSee(item: OfflineItem): boolean {
-    return isVisible(
+    return mayWatch(
       item,
-      deviceAccounts.getViewer()?.id ?? null,
+      deviceAccounts.getViewer(),
       deviceAccounts.getAccounts()
     );
   }
 
+  /** The service worker does not know who uses the device; this page does. */
+  private async answerWorker(e: MessageEvent): Promise<void> {
+    if (e.data?.type !== MAY_WATCH) return;
+    const item = this.items.get(e.data.videoId);
+    e.ports[0]?.postMessage(
+      item !== undefined && (await deviceAccounts.canSee(item))
+    );
+  }
+
+  /** The account or its limits changed: what it may not watch stops. */
+  private stopForbidden(): void {
+    const running = this.active && this.items.get(this.active.videoId);
+    // The server would refuse the rest: it goes on for the account that asked.
+    if (running && !deviceAccounts.allows(running))
+      this.active?.ctrl.abort(new AbortReason("offline"));
+    if (!deviceAccounts.getViewer()) return;
+    const ids = this.snapshot.items
+      .filter((i) => !deviceAccounts.allows(i))
+      .map((i) => i.videoId);
+    if (ids.length > 0)
+      window.dispatchEvent(
+        new CustomEvent(VIDEOS_DELETED_EVENT, { detail: { ids } })
+      );
+  }
+
   /** One copy of a video exists per device: it cannot be saved over a private one. */
   private refuseIfPrivate(existing: OfflineItem | undefined): void {
+    if (existing && !deviceAccounts.allows(existing))
+      throw new Error("This channel is not one you can watch");
     if (existing && !this.canSee(existing)) {
       const owner = deviceAccounts.getAccounts().get(existing.owner ?? -1);
       throw new Error(
@@ -403,7 +476,9 @@ class OfflineManager {
   private pump(): void {
     if (this.active || connectivity.offlineMode) return;
     const next = [...this.items.values()]
-      .filter((i) => i.status === "queued")
+      // The server refuses what the signed-in account's limits do: that waits
+      // for the account that asked for it.
+      .filter((i) => i.status === "queued" && deviceAccounts.allows(i))
       .sort((a, b) => a.createdAt - b.createdAt)[0];
     if (!next) return;
     const ctrl = new AbortController();
@@ -452,12 +527,35 @@ class OfflineManager {
         await this.failForQuota(current);
         return;
       }
-      await this.save({
-        ...current,
-        status: "error",
-        error: err instanceof Error ? err.message : String(err),
-      });
+      const changed = await this.accountChanged();
+      const now = this.items.get(videoId);
+      if (now?.status !== "downloading") return; // paused or removed meanwhile
+      await this.save(
+        changed
+          ? { ...now, status: "queued" }
+          : {
+              ...now,
+              status: "error",
+              error: err instanceof Error ? err.message : String(err),
+            }
+      );
     }
+  }
+
+  /**
+   * Whether another tab signed in someone else, or the account got other limits,
+   * which this page did not know: then the server refused the download for that.
+   */
+  private async accountChanged(): Promise<boolean> {
+    const state = await api.getAuthState().catch(() => null);
+    if (!state) return false;
+    const viewer = viewerOf(state.user);
+    if (JSON.stringify(viewer) === JSON.stringify(deviceAccounts.getViewer()))
+      return false;
+    await deviceAccounts.setViewer(viewer);
+    // The rest of the page follows.
+    window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+    return true;
   }
 
   /**
@@ -523,7 +621,7 @@ class OfflineManager {
       video = await api.getVideo(item.videoId).catch(() => item.video);
     }
     await this.ensureSafariReady(item.videoId, signal);
-    const resp = await fetch(item.sourceUrl, {
+    const resp = await fetch(withBase(item.sourceUrl), {
       headers: { Range: "bytes=0-0" },
       cache: "no-store",
       signal,
@@ -605,7 +703,7 @@ class OfflineManager {
     end: number,
     signal: AbortSignal
   ): Promise<Blob> {
-    const resp = await fetch(item.sourceUrl, {
+    const resp = await fetch(withBase(item.sourceUrl), {
       headers: { Range: `bytes=${start}-${end}` },
       cache: "no-store",
       signal,
@@ -645,7 +743,7 @@ class OfflineManager {
     const extras: string[] = [];
     const store = async (url: string, source = url) => {
       try {
-        const resp = await fetch(source, { signal });
+        const resp = await fetch(withBase(source), { signal });
         if (!resp.ok) return;
         await cache.put(url, resp);
         extras.push(url);
@@ -661,14 +759,19 @@ class OfflineManager {
         await store(full);
         await store(listThumbnailUrl(v.id));
       }
-      for (const track of v.subtitles ?? []) {
-        await store(subtitleUrl(v.id, track.lang));
-      }
     } else {
       const thumb = item.thumbnailSource;
       if (thumb) {
-        await store(`/api/thumbnails/${item.videoId}`, thumb);
+        await store(withBase(`/api/thumbnails/${item.videoId}`), thumb);
       }
+    }
+    for (const { lang } of v.subtitles ?? []) {
+      // The player asks for every video's in the same place.
+      const url = subtitleUrl(item.videoId, lang);
+      await store(
+        url,
+        item.videoId > 0 ? url : deviceSubtitleUrl(-item.videoId, lang)
+      );
     }
     const sponsorSegments = await fetchSponsorSegments(v, signal);
     return this.patch(item.videoId, { extras, sponsorSegments }, signal);
@@ -743,15 +846,17 @@ class OfflineManager {
   private publish(): void {
     const viewer = deviceAccounts.getViewer()?.id ?? null;
     const accounts = deviceAccounts.getAccounts();
+    // Outside the account's limits a video is not even counted.
+    const allows = (i: OfflineItem) => deviceAccounts.allows(i);
     const all = [...this.items.values()];
     const items = all
-      .filter((i) => isVisible(i, viewer, accounts))
+      .filter((i) => allows(i) && isVisible(i, viewer, accounts))
       .sort((a, b) => b.createdAt - a.createdAt);
     this.snapshot = {
       ...this.snapshot,
       items,
       byId: new Map(items.map((i) => [i.videoId, i])),
-      hidden: hiddenGroups(all, viewer, accounts),
+      hidden: hiddenGroups(all, viewer, accounts, allows),
       liveBytes: new Map(this.live),
       ready: this.initPromise !== null,
     };

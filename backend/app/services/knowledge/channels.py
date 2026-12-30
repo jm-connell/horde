@@ -172,6 +172,11 @@ def default_limit() -> int:
     return app_settings.clamp_ask_max_videos(app_settings.load().get("ask_max_videos"))
 
 
+def reading() -> bool:
+    """Whether captions are fetched at all, for Ask and the search bar."""
+    return bool(app_settings.load().get("ask_read_captions", True))
+
+
 def effective_limit(channel: KbChannel) -> int:
     """The channel's own limit, or the app-wide one."""
     return channel.max_videos or default_limit()

@@ -16,6 +16,15 @@ export function withPlayingPosition(playing: Video, fresh: Video): Video {
   };
 }
 
+/**
+ * A file with sound and no picture (an "Audio only" download). One saved to
+ * this device has no codecs on record, but keeps its audio extension.
+ */
+export function isAudioOnly(video: Video): boolean {
+  if (video.acodec) return !video.vcodec;
+  return /\.(m4a|mp3|opus|ogg|aac|flac|wav)$/i.test(video.file_path);
+}
+
 export function mimeFromPath(filePath: string): string {
   const ext = filePath.split(".").pop()?.toLowerCase();
   switch (ext) {

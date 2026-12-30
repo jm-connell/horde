@@ -1,4 +1,6 @@
 import {
+  channelRow,
+  CSRF_HEADERS,
   expect,
   feedCard,
   hasChannelRail,
@@ -26,7 +28,7 @@ test("home shows the library, continue watching, tag pages, and search", async (
   await expect(videoCard(page, "Kiln fire")).toBeVisible();
   if (hasChannelRail(page)) {
     await expect(page.getByRole("button", { name: /Northwind/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Kiln/ })).toBeVisible();
+    await expect(channelRow(page, "Kiln")).toBeVisible();
   }
 
   // No tags button on home (Recommended has categories); a video's tag links
@@ -95,6 +97,10 @@ test("channel page filters the local feed and switches layout", async ({
   await expect(feedCard(page, "Cedar Notes")).toBeVisible();
   await expect(page.getByPlaceholder("Search this channel")).toBeVisible();
   await expect(page.getByRole("button", { name: "Feed sort" })).toBeVisible();
+  // On, the page shows the downloaded videos as well: not "only undownloaded".
+  await expect(
+    page.getByRole("switch", { name: "Include undownloaded" })
+  ).toBeChecked();
 
   await page.getByTitle("List view").click();
   await page.getByPlaceholder("Search this channel").fill("Harbor");
@@ -133,13 +139,120 @@ test("sort control changes the library order", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Sort library" })
   ).toContainText("Title");
-  await page.getByTitle("Toggle sort direction").click();
+  // Titles start at A; the arrow turns them round.
   await expect(grid.locator("[data-horde='video-card']").first()).toContainText(
     "Aurora Drift"
   );
   await expect(grid.locator("[data-horde='video-card']").last()).toContainText(
     "Paper Kites"
   );
+  await page.getByTitle("Toggle sort direction").click();
+  // The first card is Continue watching's, so the last one tells.
+  await expect(grid.locator("[data-horde='video-card']").last()).toContainText(
+    "Aurora Drift"
+  );
+});
+
+/** Every built-in theme's `data-theme` (the default theme sets none). */
+const THEME_ATTRS = [
+  "",
+  "oled",
+  "terminal",
+  "nord",
+  "light",
+  "indigo",
+  "cyber",
+  "sunset",
+  "forest",
+  "slate",
+  "earthy",
+  "frozen",
+  "mocha",
+];
+
+test("the sort select is as see-through as the buttons beside it", async ({
+  page,
+}) => {
+  for (const [look, ui] of Object.entries({
+    "see-through panels": { translucent_panel_strength: 0.5 },
+    "opaque panels": { translucent_panel_strength: 0 },
+    "tinted panels": {
+      translucent_panel_strength: 0.5,
+      translucent_panel_tint_enabled: true,
+    },
+    "liquid glass": {
+      translucent_panel_strength: 0.5,
+      translucent_panel_tint_enabled: false,
+      liquid_glass: true,
+    },
+  })) {
+    const saved = await page.request.patch("/api/settings", {
+      headers: CSRF_HEADERS,
+      data: { ui },
+    });
+    expect(saved.ok()).toBe(true);
+    await page.goto("/");
+    await expect(
+      page.getByRole("button", { name: "Sort library" })
+    ).toBeVisible();
+    await page.addStyleTag({ content: "* { transition: none !important; }" });
+    const surfaces = await page.evaluate((themes) => {
+      const row = document.querySelector("[data-header-filters]")!;
+      const root = document.documentElement;
+      return themes.map((theme) => {
+        if (theme) root.dataset.theme = theme;
+        else delete root.dataset.theme;
+        return Array.from(row.querySelectorAll("button"), (button) => {
+          const css = getComputedStyle(button);
+          return [css.backgroundColor, css.backdropFilter, css.borderColor];
+        });
+      });
+    }, THEME_ATTRS);
+    surfaces.forEach(([sort, ...others], i) => {
+      expect(others.length).toBe(2);
+      for (const other of others)
+        expect(sort, `${THEME_ATTRS[i] || "default"}, ${look}`).toEqual(other);
+    });
+  }
+});
+
+test("the sort select fits its text and keeps its width for every sort", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const row = page.locator("[data-header-filters]");
+  const sort = page.getByRole("button", { name: "Sort library" });
+  await expect(sort).toContainText("Recently added");
+  const boxes = () =>
+    row.getByRole("button").evaluateAll((all) =>
+      all.map((el) => {
+        const { x, width } = el.getBoundingClientRect();
+        return [Math.round(x), Math.round(width)];
+      })
+    );
+  // The space from the text to the arrow, and from the arrow to the edge.
+  const gaps = () =>
+    sort.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      const words = text.getClientRects()[0];
+      const arrow = el.querySelector("svg")!.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return [arrow.left - words.right, box.right - arrow.right];
+    });
+  const before = await boxes();
+  const [toArrow, toEdge] = await gaps();
+  expect(toArrow).toBeLessThan(16);
+  expect(toEdge).toBeLessThan(16);
+
+  for (const name of ["Title", "File size", "Random", "Recently added"]) {
+    await sort.click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await expect(sort).toContainText(name);
+    expect(await boxes()).toEqual(before);
+    // The arrow stays at the edge, as in any select.
+    expect((await gaps())[1]).toBeCloseTo(toEdge, 0);
+  }
 });
 
 test("continue watching dismisses from the row", async ({ page }) => {
@@ -156,6 +269,24 @@ test("continue watching dismisses from the row", async ({ page }) => {
     page.getByRole("heading", { name: "Continue watching" })
   ).toHaveCount(0);
   await expect(videoCard(page, "Aurora Drift")).toBeVisible();
+});
+
+test("clearing Continue watching asks first and says what stays", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const row = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Continue watching" }),
+  });
+  await row.getByRole("button", { name: "Clear all" }).click();
+  const ask = page.getByRole("dialog", { name: "Clear Continue watching?" });
+  await expect(ask).toContainText("Your history stays");
+  await ask.getByRole("button", { name: "Keep them" }).click();
+  await expect(row.getByText("Aurora Drift")).toBeVisible();
+
+  await row.getByRole("button", { name: "Clear all" }).click();
+  await ask.getByRole("button", { name: "Clear all" }).click();
+  await expect(row).toHaveCount(0);
 });
 
 test("a library the server hands over in pages still shows every video", async ({
@@ -296,6 +427,77 @@ test("shift-click selects a range of cards and delete removes them", async ({
   await expect(cards).toHaveCount(titles.length - 2);
 });
 
+test("resyncing the selected videos says what came of it", async ({ page }) => {
+  await page.goto("/");
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  const resync = page.getByRole("button", { name: "Resync metadata" });
+  await select.click();
+  await videoCard(page, "Kiln fire").click();
+  // The seeded videos came from files: there is nothing to sync them with.
+  await resync.click();
+  await expect(
+    page.getByText("The selected video has no source link to sync from")
+  ).toBeVisible();
+  await expect(page.getByText("1 selected")).toBeVisible();
+
+  // The server works in the background: the result is only known later.
+  const status = {
+    running: true,
+    total: 3,
+    done: 1,
+    failed: 0,
+    skipped: 0,
+    fields: [],
+  };
+  let asked = 0;
+  await page.route(/\/api\/videos\/refresh-metadata$/, (route) =>
+    route.fulfill({
+      json: { started: true, detail: "Syncing 3 video(s)", total: 3 },
+    })
+  );
+  await page.route(/\/api\/videos\/refresh-metadata\/status$/, (route) => {
+    asked += 1;
+    return route.fulfill({
+      json:
+        asked < 2
+          ? status
+          : {
+              ...status,
+              running: false,
+              failed: 1,
+              skipped: 1,
+              last_error: "Sign in to confirm you're not a bot",
+              last_error_kind: "bot",
+            },
+    });
+  });
+  await resync.click();
+  await expect(
+    page.getByText("Syncing 3 videos in the background")
+  ).toBeVisible();
+  await expect(page.getByText("1 selected")).toHaveCount(0);
+  await expect(
+    page.getByText(
+      "Synced 1 video. Could not sync 1 video: YouTube is refusing this server for now. Skipped 1 video without a source link"
+    )
+  ).toBeVisible();
+
+  // One that runs already is not started again.
+  await page.route(/\/api\/videos\/refresh-metadata$/, (route) =>
+    route.fulfill({
+      json: {
+        started: false,
+        detail: "Metadata sync already running",
+        total: 3,
+      },
+    })
+  );
+  await select.click();
+  await videoCard(page, "Kiln fire").click();
+  await resync.click();
+  await expect(page.getByText("Metadata sync already running")).toBeVisible();
+});
+
 test("an in-app change of the ?tag= link replaces the open tag", async ({
   page,
 }) => {
@@ -374,15 +576,20 @@ test("the Recommended actions end the category row", async ({ page }) => {
   const forYou = row.getByRole("button", { name: "For you", exact: true });
   await expect(algorithm).toBeVisible();
   await expect(row.getByRole("button", { name: "Refresh" })).toBeVisible();
-  const tabsBox = (await tabs.boundingBox())!;
-  const algoBox = (await algorithm.boundingBox())!;
-  const chipBox = (await forYou.boundingBox())!;
+  // What is above still settles while the page loads: measure until it has.
+  await expect(async () => {
+    const tabsBox = (await tabs.boundingBox())!;
+    const algoBox = (await algorithm.boundingBox())!;
+    const chipBox = (await forYou.boundingBox())!;
+    expect(algoBox.y).toBeGreaterThan(tabsBox.y + tabsBox.height - 1);
+    expect(
+      Math.abs(
+        algoBox.y + algoBox.height / 2 - (chipBox.y + chipBox.height / 2)
+      )
+    ).toBeLessThan(8);
+    expect(chipBox.x).toBeLessThan(algoBox.x);
+  }).toPass({ timeout: 5000 });
   const rowBox = (await row.boundingBox())!;
-  expect(algoBox.y).toBeGreaterThan(tabsBox.y + tabsBox.height - 1);
-  expect(
-    Math.abs(algoBox.y + algoBox.height / 2 - (chipBox.y + chipBox.height / 2))
-  ).toBeLessThan(8);
-  expect(chipBox.x).toBeLessThan(algoBox.x);
   // Right aligned: Refresh ends where the row does.
   const refreshBox = (await row
     .getByRole("button", { name: "Refresh" })
@@ -591,10 +798,112 @@ test("search keeps YouTube's places while it loads", async ({ page }) => {
   expect(after).toHaveLength(before.length - 3);
 });
 
+test("a match shown on a search result leaves no holes in the row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const id = (i: number) => `harborstr0${i}`;
+  await page.route("**/api/channels/catalog/search**", (route) =>
+    route.fulfill({
+      json: {
+        channel: null,
+        entries: Array.from({ length: 8 }, (_, i) => ({
+          id: id(i),
+          url: `https://www.youtube.com/watch?v=${id(i)}`,
+          title: `Harbor stream ${i}, a title that needs its two lines to be read`,
+          channel: "Coastal Walks",
+          view_count: 6100,
+          published_at: i % 2 ? "2026-01-01T00:00:00Z" : null,
+          in_library: false,
+        })),
+        has_more: false,
+      },
+    })
+  );
+  // Two matches in one video, as long as they come: words and description.
+  await page.route("**/api/ask/search**", (route) =>
+    route.fulfill({
+      json: {
+        items: [true, false].map((inDescription) => ({
+          channel_id: 1,
+          yt_id: id(1),
+          title: "Harbor stream 1",
+          start_sec: inDescription ? 0 : 502,
+          end_sec: 510,
+          in_description: inDescription,
+          snippet: "down at the \u0002harbor\u0003 with everybody ".repeat(9),
+        })),
+        next_cursor: null,
+      },
+    })
+  );
+  await page.goto("/?q=harbor");
+  const items = page.locator('[data-horde="mixed-item"]');
+  const said = items.filter({
+    has: page.getByRole("link", { name: "8:22", exact: true }),
+  });
+  await expect(said).toHaveCount(1);
+  await expect(said.getByRole("link", { name: "Description" })).toHaveCount(0);
+
+  // The match is on the card, whose neighbours are at most as tall as two more
+  // lines of text make them: no line of theirs stands far from the next.
+  await expect(async () => {
+    const box = (await said.boundingBox())!;
+    const card = (await said
+      .locator("[data-horde='feed-card']")
+      .boundingBox())!;
+    const text = (await said.locator("p.ui-card-foot").boundingBox())!;
+    expect(card.height).toBeCloseTo(box.height, 0);
+    expect(text.y + text.height).toBeLessThan(card.y + card.height - 8);
+    const gaps = await items.evaluateAll((els) =>
+      els.flatMap((el) => {
+        const lines = [...el.querySelectorAll(".justify-between > *")].map(
+          (line) => line.getBoundingClientRect()
+        );
+        return lines.slice(1).map((line, i) => line.top - lines[i].bottom);
+      })
+    );
+    expect(gaps.length).toBeGreaterThan(8);
+    expect(Math.max(...gaps)).toBeLessThan(18);
+  }).toPass({ timeout: 5000 });
+});
+
+test("a YouTube result's queue button is clear of why it matched", async ({
+  page,
+}) => {
+  await page.route("**/api/channels/catalog/search**", (route) =>
+    route.fulfill({
+      json: {
+        channel: null,
+        entries: [
+          {
+            id: "ferrystream",
+            url: "https://www.youtube.com/watch?v=ferrystream",
+            title: "Ferry ride",
+            channel: "Coastal Walks",
+            in_library: false,
+            match_reason: { source: "description", snippet: "past the harbor" },
+          },
+        ],
+        has_more: false,
+      },
+    })
+  );
+  await page.goto("/?q=harbor");
+  const card = feedCard(page, "Ferry ride");
+  const why = await card
+    .getByRole("button", { name: "Why this video matched" })
+    .boundingBox();
+  const queue = await card.getByRole("button", { name: /Queue/ }).boundingBox();
+  expect(why!.x + why!.width).toBeLessThan(queue!.x);
+});
+
 test("in sections, the YouTube heading says it is searching", async ({
   page,
 }) => {
   await page.route("**/api/settings", async (route) => {
+    // Not the layout picked below: that save can outlast the test.
+    if (route.request().method() !== "GET") return route.fallback();
     const response = await route.fetch();
     const body = await response.json();
     await route.fulfill({
@@ -615,6 +924,9 @@ test("in sections, the YouTube heading says it is searching", async ({
     .getByRole("group", { name: "Results layout" })
     .getByRole("button", { name: "Sections" })
     .click();
+  await expect(
+    page.getByRole("button", { name: /^In your library/ })
+  ).toHaveAttribute("aria-expanded", "true");
   const heading = page.getByRole("button", { name: /On YouTube/ });
   await expect(heading).toContainText("Searching…");
   const nav = page.getByRole("navigation", { name: "Search results" });
