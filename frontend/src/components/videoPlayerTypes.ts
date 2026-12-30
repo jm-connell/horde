@@ -135,6 +135,7 @@ export interface VideoPlayerProps {
   mediaSuspended?: boolean;
   /** Covers the video (e.g. "this device can't decode AV1"); src may be "". */
   blockingOverlay?: ReactNode;
-  /** Library file failed to play; resolves true when the caller recovers. */
-  onSourceError?: (error: MediaError | null) => Promise<boolean>;
+  /** Library file failed to play; resolves true when the caller recovers, or
+   *  to what to say instead of "check your connection". */
+  onSourceError?: (error: MediaError | null) => Promise<boolean | string>;
 }

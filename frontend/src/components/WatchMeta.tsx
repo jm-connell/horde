@@ -13,6 +13,7 @@ import {
   panelHeightRange,
   usePanelSize,
 } from "../hooks/usePanelSize";
+import { useShownText } from "../hooks/useShownText";
 import { useSettings } from "../hooks/useSettings";
 import type { Chapter } from "../utils";
 import { ChevronIcon, CloseIcon } from "./icons";
@@ -174,7 +175,8 @@ export default function WatchMeta({
   const [tagDraft, setTagDraft] = useState("");
   const isMobile = useIsMobile();
 
-  const descriptionBody = (description ?? "").trim() ? description : null;
+  const shown = useShownText()(description ?? "");
+  const descriptionBody = shown.trim() ? shown : null;
   const hasTags = tags.length > 0 || aiTags.length > 0 || userTags.length > 0;
   const showLibraryExtras = !!(notes || hasTags);
   const showDescriptionText = settings.showDescription && !!descriptionBody;

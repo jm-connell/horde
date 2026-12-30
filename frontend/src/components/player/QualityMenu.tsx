@@ -41,9 +41,14 @@ export default function QualityMenu({
         className={`${playerChromeBtn(choice !== "auto" || open)} tabular-nums`}
         title="Stream quality"
       >
-        {choice === "auto" && activeQuality
-          ? `Auto · ${qualityMenuLabel(activeQuality)}`
-          : qualityMenuLabel(choice)}
+        {qualityMenuLabel(choice)}
+        {choice === "auto" && activeQuality && (
+          // Gone, not squeezed, where the bar has no room for it beside the
+          // time: 22em is a bar with every other button a phone has.
+          <span className="inline-block max-w-[clamp(0px,(100cqw-2rem-22em)*999,8em)] overflow-hidden whitespace-pre align-bottom">
+            {` · ${qualityMenuLabel(activeQuality)}`}
+          </span>
+        )}
       </button>
       <MenuFlyout
         open={open}

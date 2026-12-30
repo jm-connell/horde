@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PlayerOverlays from "./PlayerOverlays";
 import { SPEED_STEPS, snapRateToStep } from "./player/constants";
 import { useChapters } from "./player/useChapters";
@@ -30,6 +30,8 @@ import { usePlayerMenu } from "./player/usePlayerMenu";
 import { usePlayerKeyboard } from "./player/usePlayerKeyboard";
 import SubtitleOverlay from "./SubtitleOverlay";
 import { useSettings } from "../hooks/useSettings";
+import { useShownText } from "../hooks/useShownText";
+import type { Chapter } from "../utils";
 import { useIsMobile, useTouchPhone } from "../hooks/useIsMobile";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useShakaDashLoad } from "../hooks/useShakaDash";
@@ -49,6 +51,8 @@ export type { StreamType, SubtitleSource, ViewMode } from "./videoPlayerTypes";
 
 const DEFAULT_HOTKEYS = resolveHotkeys({});
 const noTheater = () => undefined;
+
+const NO_CHAPTERS: Chapter[] = [];
 
 export default function VideoPlayer({
   src,
@@ -82,7 +86,7 @@ export default function VideoPlayer({
   onReady,
   onLiveBehind,
   clipMarkers = null,
-  chapters = [],
+  chapters: allChapters = NO_CHAPTERS,
   sponsorSegments = [],
   sponsorShowNotice = true,
   sponsorSkipMode = "auto",
@@ -203,6 +207,11 @@ export default function VideoPlayer({
     sponsorShowNotice,
   });
   const { noteSeek } = skip;
+  const shown = useShownText();
+  const chapters = useMemo(
+    () => allChapters.map((c) => ({ ...c, title: shown(c.title) })),
+    [allChapters, shown]
+  );
   const { hoveredChapter, setHoveredChapterSec, nextChapterStart } =
     useChapters(chapters);
   const scrubberRef = useRef<HTMLDivElement>(null);

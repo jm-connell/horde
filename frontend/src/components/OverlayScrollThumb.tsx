@@ -14,7 +14,9 @@ function pageScrollLocked() {
   if (document.fullscreenElement) return true;
   if (document.body.classList.contains("player-fullscreen")) return true;
   if (document.body.classList.contains("watch-sideways")) return true;
-  return document.body.style.overflow === "hidden";
+  return [document.documentElement, document.body].some(
+    (el) => el.style.overflow === "hidden"
+  );
 }
 
 function viewportMetrics(): OverlayThumbLayout | null {

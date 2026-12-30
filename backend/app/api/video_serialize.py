@@ -33,7 +33,7 @@ from ..schemas import (
     VideoRead,
 )
 from ..services import chapters as chapters_svc
-from ..services import library, user_state
+from ..services import library, source_changes, user_state
 from ..services.auth.accounts import AuthUser
 from ..services.metadata import sprites_exist
 from ..services.ytdlp_extract import is_library_short
@@ -333,6 +333,10 @@ def _to_read(
         metadata_synced_at=as_utc(video.metadata_synced_at),
         source_title=video.source_title,
         source_description=video.source_description,
+        source_title_changed=video.title_is_custom
+        and source_changes.is_open(require_id(video), "title"),
+        source_description_changed=video.description_is_custom
+        and source_changes.is_open(require_id(video), "description"),
         title_is_custom=video.title_is_custom,
         description_is_custom=video.description_is_custom,
         subtitles_pending=video.subtitles_pending,

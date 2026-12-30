@@ -53,7 +53,7 @@ def _read(
     is_admin: bool,
 ) -> AskChannelRead:
     error = channel.last_error
-    if error and not is_admin:
+    if error and not is_admin and error != kb_channels.NOBODY_SUBSCRIBES:
         error = member_view.CATALOG_ERROR
     limit = kb_channels.effective_limit(channel)
     total = totals.get(channel.channel_url)

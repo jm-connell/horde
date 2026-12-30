@@ -332,6 +332,28 @@ test.describe("on a phone", () => {
     });
   }
 
+  test("the time and the quality have room in the largest text", async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "horde.settings",
+        JSON.stringify({ fontSize: "xl", textSize: "xl" })
+      )
+    );
+    await openPaused(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const quality = (await page.getByTitle("Stream quality").boundingBox())!;
+    const time = (await page
+      .getByText(/^\d+:\d+$/)
+      .first()
+      .boundingBox())!;
+    const total = page.getByText(/\/ \d+:\d+$/);
+    expect(time.x + time.width).toBeLessThanOrEqual(quality.x);
+    const end = (await total.boundingBox())!;
+    expect(end.x + end.width).toBeLessThanOrEqual(quality.x);
+  });
+
   test("the arrow keys bring a quality into view", async ({ page }) => {
     await openPaused(page);
     await page.getByTitle("Stream quality").focus();

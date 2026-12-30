@@ -13682,6 +13682,11 @@
             ],
             "title": "Source Description"
           },
+          "source_description_changed": {
+            "default": false,
+            "title": "Source Description Changed",
+            "type": "boolean"
+          },
           "source_title": {
             "anyOf": [
               {
@@ -13692,6 +13697,11 @@
               }
             ],
             "title": "Source Title"
+          },
+          "source_title_changed": {
+            "default": false,
+            "title": "Source Title Changed",
+            "type": "boolean"
           },
           "source_url": {
             "anyOf": [
@@ -15505,6 +15515,17 @@
       "SubscriptionRead": {
         "description": "A channel the user keeps up with, and how.",
         "properties": {
+          "ask_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Status"
+          },
           "autodownload": {
             "default": false,
             "title": "Autodownload",
@@ -18206,6 +18227,11 @@
             ],
             "title": "Source Description"
           },
+          "source_description_changed": {
+            "default": false,
+            "title": "Source Description Changed",
+            "type": "boolean"
+          },
           "source_title": {
             "anyOf": [
               {
@@ -18216,6 +18242,11 @@
               }
             ],
             "title": "Source Title"
+          },
+          "source_title_changed": {
+            "default": false,
+            "title": "Source Title Changed",
+            "type": "boolean"
           },
           "source_url": {
             "anyOf": [

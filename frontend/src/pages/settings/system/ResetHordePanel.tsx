@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { createPortal } from "react-dom";
 import { useSettingsPage } from "../context";
@@ -14,6 +14,7 @@ import {
   DIALOG_PANEL_ENTER,
 } from "../../../components/dialogMotion";
 import { withBase } from "../../../basePath";
+import { useScrollLock } from "../../../hooks/useScrollLock";
 
 export default function ResetHordePanel({
   storage,
@@ -33,14 +34,7 @@ export default function ResetHordePanel({
   const canReset = confirmText.trim() === expectedPhrase;
   const resetDialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [open]);
+  useScrollLock(open);
 
   const close = () => {
     if (resetting) return false;

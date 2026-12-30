@@ -8,7 +8,13 @@ import pytest
 from sqlmodel import Session, select
 
 from app.main import _seed_follows
-from app.models import ChannelFollow, DownloadRequester, JobStatus
+from app.models import (
+    ChannelCatalog,
+    ChannelCatalogStatus,
+    ChannelFollow,
+    DownloadRequester,
+    JobStatus,
+)
 from app.services import app_settings, follows
 from app.services.url_safety import UrlFetchError
 
@@ -527,3 +533,22 @@ def test_channels_that_only_share_a_name_stay_separate(client, fetched, init_db)
     client.delete("/api/follows", params={"channel_url": urls[2]})
     assert sorted(_listed(client)) == urls[:2]
     assert len(_rows(init_db["engine"])) == 3
+
+
+def test_subscribing_lists_the_channels_uploads(client, fetched, session):
+    """Its new uploads reach Recommended without a visit to its page."""
+    client.put("/api/follows", json={"channel_url": "@TomJerry"})
+    [catalog] = session.exec(select(ChannelCatalog)).all()
+    assert catalog.channel_url == "https://youtube.com/@tomjerry"
+    assert catalog.status == ChannelCatalogStatus.queued
+
+
+def test_subscribing_takes_no_list_over_by_its_name(client, fetched, session):
+    """Two channels can have one name; the list of the other is not this one's."""
+    other = "https://youtube.com/channel/UC" + "a" * 22
+    session.add(ChannelCatalog(channel_url=other, channel_name="Tom & Jerry"))
+    session.commit()
+    client.put("/api/follows", json={"channel_url": "@TomJerry"})
+    assert [c.channel_url for c in session.exec(select(ChannelCatalog)).all()] == [
+        other
+    ]

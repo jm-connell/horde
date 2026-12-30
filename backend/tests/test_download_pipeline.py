@@ -995,3 +995,9 @@ def test_same_source_tolerates_ids_yt_dlp_rewrites_in_file_names(info_id, token,
 
     video = Video(file_path=f"Chan/2024/Title [{token}].mp4", title="t")
     assert _same_source(video, {"id": info_id}) is same
+
+
+def test_a_small_video_is_what_the_lowest_quality_asks_for():
+    """The Download panel offers a 240p video as "240p" and sends 480p."""
+    assert postprocess.check_quality("480p", 240) is None
+    assert "Requested 1080p" in (postprocess.check_quality("1080p", 480) or "")

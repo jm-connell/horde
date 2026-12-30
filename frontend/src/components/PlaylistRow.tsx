@@ -39,7 +39,6 @@ import {
   formatRelative,
   formatSize,
   moveItem,
-  isYoutubeUrl,
   safeHref,
 } from "../utils";
 import { playlistEntryView, type PlaylistEntryView } from "./playlistEntries";
@@ -76,8 +75,7 @@ export default function PlaylistRow({
   onPlaylistDragEnd: () => void;
 }) {
   const { can, user } = useAuth();
-  const hideSource =
-    user?.hide_youtube_links && isYoutubeUrl(playlist.source_url);
+  const hideSource = user?.hide_youtube_links;
   const navigate = useNavigate();
   const confirm = useConfirm();
   const { showError } = useToast();

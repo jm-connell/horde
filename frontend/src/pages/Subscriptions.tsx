@@ -9,7 +9,6 @@ import { MoreIcon } from "../components/icons";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useSettings } from "../hooks/useSettings";
-import { useAskChannels } from "../queries/ask";
 import {
   useChannelAvatar,
   useChannelFace,
@@ -19,9 +18,8 @@ import {
 } from "../queries/follows";
 import { queryKeys } from "../queries/keys";
 import { useChannels } from "../queries/videos";
-import type { AskChannel, LiveChannel, Subscription } from "../types";
+import type { LiveChannel, Subscription } from "../types";
 import { formatCompactCount } from "../utils";
-import { askChannelFinder } from "./ask/askLinks";
 import { saveChannelUrl } from "./libraryStorage";
 import AddChannel from "./subscriptions/AddChannel";
 import { subscriptionMatches } from "./subscriptions/match";
@@ -67,20 +65,14 @@ function Avatar({ sub, size }: { sub: Subscription; size: "md" | "sm" }) {
   );
 }
 
-const ASK_STATE: Partial<Record<AskChannel["status"], string>> = {
+const ASK_STATE: Record<string, string> = {
   ready: "Ask",
   paused: "Ask · paused",
   error: "Ask · error",
 };
 
 /** What is on for the channel, as small chips (nothing for plain subscriptions). */
-function StatusChips({
-  sub,
-  ask,
-}: {
-  sub: Subscription;
-  ask: AskChannel | null;
-}) {
+function StatusChips({ sub }: { sub: Subscription }) {
   const autoTitle = autodownloadChipLabel(
     sub.autodownload
       ? { enabled: true, quality_preset: sub.quality_preset ?? "1080p" }
@@ -90,12 +82,10 @@ function StatusChips({
     ? `Auto ${sub.quality_preset ?? "1080p"}`
     : null;
   const keep = retentionChipLabel(sub.retention);
+  const ask = sub.ask_status;
   if (!auto && !keep && !ask) return null;
   return (
-    <ul
-      className="flex min-w-0 shrink gap-1 overflow-hidden"
-      aria-label="Turned on"
-    >
+    <ul className="flex min-w-0 flex-wrap gap-1" aria-label="Turned on">
       {auto && (
         <li className={chip} title={autoTitle ?? undefined}>
           {auto}
@@ -103,7 +93,7 @@ function StatusChips({
       )}
       {ask && (
         <li className={chip} title="Ask and the search bar use its captions">
-          {ASK_STATE[ask.status] ?? "Ask · indexing"}
+          {ASK_STATE[ask] ?? "Ask · indexing"}
         </li>
       )}
       {keep && <li className={chip}>{keep}</li>}
@@ -133,12 +123,10 @@ function SettingsButton({
 
 const SubscriptionCard = memo(function SubscriptionCard({
   sub,
-  ask,
   live,
   onOpen,
 }: {
   sub: Subscription;
-  ask: AskChannel | null;
   /** The broadcast that is on now. */
   live: LiveChannel | undefined;
   /** Its settings, if there are any for this account. */
@@ -158,14 +146,14 @@ const SubscriptionCard = memo(function SubscriptionCard({
         >
           {name}
         </Link>
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
           <p className="shrink-0 text-xs text-muted empty:hidden">
             {subscribers != null
               ? `${formatCompactCount(subscribers)} ${subscribers === 1 ? "subscriber" : "subscribers"}`
               : // Its line is kept while it is read, so the name stays put.
                 face.isLoading && "\u00a0"}
           </p>
-          <StatusChips sub={sub} ask={ask} />
+          <StatusChips sub={sub} />
         </div>
       </div>
       {live && (
@@ -221,7 +209,6 @@ function AllowedChannels({
               video_count: c.count,
               subscriber_count: c.subscriber_count,
             }}
-            ask={null}
             live={liveOf.get(url)}
             onOpen={sub && onOpen}
           />
@@ -234,11 +221,9 @@ function AllowedChannels({
 /** A channel that downloads or cleans up for everyone but you do not subscribe to. */
 function ServerChannelRow({
   sub,
-  ask,
   onOpen,
 }: {
   sub: Subscription;
-  ask: AskChannel | null;
   onOpen: (sub: Subscription) => void;
 }) {
   const { can } = useAuth();
@@ -256,7 +241,7 @@ function ServerChannelRow({
         {name}
       </Link>
       <div className="hidden sm:block">
-        <StatusChips sub={sub} ask={ask} />
+        <StatusChips sub={sub} />
       </div>
       <div className="flex shrink-0 gap-1">
         {can("manage_subscriptions") && (
@@ -325,11 +310,6 @@ export default function Subscriptions() {
   const { can, user } = useAuth();
   const limited = user?.allowed_channels != null;
   const { items, isLoading, isError, error } = useSubscriptions();
-  const askChannels = useAskChannels(true).data?.items;
-  const findAsk = useMemo(
-    () => askChannelFinder(askChannels ?? []),
-    [askChannels]
-  );
   const [{ showLiveStreams }] = useSettings();
   const { live } = useLiveNow({ enabled: showLiveStreams });
   // The first of a channel's broadcasts, as listed on Home.
@@ -412,7 +392,6 @@ export default function Subscriptions() {
                 <SubscriptionCard
                   key={sub.channel_url}
                   sub={sub}
-                  ask={findAsk(sub.channel_url, sub.channel_name)}
                   live={liveOf.get(normalizeChannelUrl(sub.channel_url))}
                   onOpen={setOpen}
                 />
@@ -432,7 +411,6 @@ export default function Subscriptions() {
                   <ServerChannelRow
                     key={sub.channel_url}
                     sub={sub}
-                    ask={findAsk(sub.channel_url, sub.channel_name)}
                     onOpen={setOpen}
                   />
                 ))}

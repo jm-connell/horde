@@ -125,6 +125,10 @@ class VideoRead(BaseModel):
     metadata_synced_at: datetime | None
     source_title: str | None
     source_description: str | None = None
+    #: The source's changed after somebody wrote their own here, and nobody has
+    #: chosen between the two yet (full reads only).
+    source_title_changed: bool = False
+    source_description_changed: bool = False
     title_is_custom: bool
     description_is_custom: bool = False
     subtitles_pending: bool = False
@@ -2233,6 +2237,8 @@ class SubscriptionRead(BaseModel):
     avatar_url: str | None = None
     #: When Horde last finished reading the channel's uploads.
     checked_at: datetime | None = None
+    #: What Ask is doing with its captions (``AskChannelRead.status``; None: off).
+    ask_status: str | None = None
 
 
 class SubscriptionList(BaseModel):

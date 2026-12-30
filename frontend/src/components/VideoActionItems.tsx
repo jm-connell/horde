@@ -10,8 +10,9 @@ import { useToast } from "../context/ToastContext";
 import { useCopyLink } from "../hooks/useCopyLink";
 import { extractYouTubeId } from "../hooks/useSponsorBlock";
 import type { Video } from "../types";
+import { useAiStatus } from "../queries/status";
 import { MENU_ITEM } from "../uiMenu";
-import { effectiveSourceUrl, isYoutubeUrl, safeHref } from "../utils";
+import { effectiveSourceUrl, safeHref } from "../utils";
 import { CheckIcon, ExternalIcon } from "./icons";
 
 function sourceLinkLabel(video: Video): string {
@@ -55,13 +56,13 @@ export default function VideoActionItems({
   onSaveClip,
 }: Props) {
   const { can, user } = useAuth();
-  const source =
-    user?.hide_youtube_links && isYoutubeUrl(video.source_url)
-      ? undefined
-      : safeHref(video.source_url);
+  const source = user?.hide_youtube_links
+    ? undefined
+    : safeHref(video.source_url);
   const [settings, update] = useSettings();
   const { showToast, showError } = useToast();
   const copyLink = useCopyLink();
+  const aiReady = useAiStatus({ enabled: can("use_ai") }).data?.configured;
   const canNormalize =
     can("download") && Boolean(effectiveSourceUrl(video) && onNormalizeVolume);
 
@@ -119,7 +120,7 @@ export default function VideoActionItems({
         Autoplay related{" "}
         {settings.autoplayRelated && <CheckIcon className="align-[-0.125em]" />}
       </button>
-      {can("use_ai") && (
+      {can("use_ai") && aiReady && (
         <button onClick={refreshTags} role="menuitem" className={MENU_ITEM}>
           Refresh tags (AI)
         </button>

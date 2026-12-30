@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager, nullcontext
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -17,9 +18,11 @@ from app.models import (
     utcnow,
 )
 from app.services import channel_autodownload as ad
+from app.services import follows
 from app.services.channel_catalog import index as idx
 from app.services.channel_catalog import runtime
 from app.services.channel_catalog.pause import CatalogPause
+from app.services.channel_catalog.query import catalog_feed_page
 from app.services.extract_failure import youtube_resume_at
 
 # Bound before the fixtures stub it.
@@ -536,3 +539,51 @@ def test_the_pause_doubles_until_a_request_works():
     pause.succeeded()
     pause.push_back()
     assert round(pause.seconds_paused() / 60) == 30
+
+
+def test_a_new_channel_does_not_wait_for_anothers_older_videos(
+    session, channel, refusing, admin_user
+):
+    refusing["refuse"] = lambda _url: False
+    channel["uploads"] = _entries(15)
+    waiting = [
+        ChannelCatalog(
+            channel_url=f"https://www.youtube.com/@{name}",
+            channel_name=name,
+            status=ChannelCatalogStatus.queued,
+            updated_at=utcnow() - timedelta(minutes=5 - n),
+        )
+        for n, name in enumerate(("nobodys", "first", "second"))
+    ]
+    session.add_all(waiting)
+    session.commit()
+    for name in ("first", "second"):
+        follows.follow(session, admin_user.id, f"https://www.youtube.com/@{name}", name)
+
+    def turns(n: int) -> list[str | None]:
+        done = []
+        for _ in range(n):
+            session.expire_all()
+            catalog = session.get(ChannelCatalog, runtime.next_job(session))
+            assert catalog is not None
+            idx.index_catalog(catalog.id)
+            session.expire_all()
+            done.append(catalog.channel_name)
+        return done
+
+    # Every list and the details of its ten newest come first (the last one has
+    # nobody to make way for), ...
+    assert turns(3) == ["nobodys", "first", "second"]
+    assert len(refusing["asked"]) == 10 + 10 + 15
+    assert {c.indexed_count for c in waiting} == {15}
+    # One that waits shows what is listed, and is left alone while YouTube refuses.
+    page = catalog_feed_page(session, waiting[1].channel_url)
+    assert page is not None and len(page["entries"]) == 15
+    current().catalog_pause.push_back()
+    assert runtime.next_job(session) is None
+    current().catalog_pause.end()
+    # ... then the older ones, those of a channel nobody subscribes to last.
+    assert turns(2) == ["first", "nobodys"]
+    assert len(refusing["asked"]) == 45
+    assert {c.status for c in waiting} == {ChannelCatalogStatus.ready}
+    assert all(c.complete for c in waiting)

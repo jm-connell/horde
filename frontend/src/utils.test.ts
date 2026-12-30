@@ -253,8 +253,9 @@ describe("formatRelative", () => {
     expect(formatRelative(ago(DAY))).toBe("1d ago");
     expect(formatRelative(ago(30 * DAY - SEC))).toBe("29d ago");
     expect(formatRelative(ago(30 * DAY))).toBe("1mo ago");
-    expect(formatRelative(ago(360 * DAY - SEC))).toBe("11mo ago");
-    expect(formatRelative(ago(360 * DAY))).toBe("1y ago");
+    expect(formatRelative(ago(365 * DAY))).toBe("11mo ago");
+    expect(formatRelative(ago(366 * DAY))).toBe("1y ago");
+    expect(formatRelative("2005-04-24T03:31:52Z")).toBe("21y ago");
     expect(formatRelative(ago(800 * DAY))).toBe("2y ago");
   });
 

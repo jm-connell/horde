@@ -1,10 +1,11 @@
 import { backdropClick } from "../utils";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { button } from "./buttons";
 import { DIALOG_BACKDROP_ENTER, DIALOG_PANEL_ENTER } from "./dialogMotion";
 import LiquidGlass from "./LiquidGlass";
+import { useScrollLock } from "../hooks/useScrollLock";
 
 export type ConfirmOptions = {
   title: string;
@@ -50,13 +51,7 @@ export default function ConfirmDialog({
     },
   });
 
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, []);
+  useScrollLock();
 
   const hasBody = body != null;
   const confirmText = busy ? (busyLabel ?? confirmLabel) : confirmLabel;

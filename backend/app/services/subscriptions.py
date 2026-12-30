@@ -8,6 +8,7 @@ from sqlmodel import Session, select
 from ..models import ChannelAutodownload, ChannelCatalog, ChannelRetention
 from ..schemas import ChannelRetentionSummary, SubscriptionRead
 from . import channel_avatar, follows, library
+from .knowledge import channels as kb_channels
 from .parental import AllowList
 
 
@@ -38,11 +39,13 @@ def list_for(
     ]
     catalogs = session.exec(select(ChannelCatalog)).all()
     stats = library.channel_stats(session)
+    ask = kb_channels.statuses(session)
     keys = follows.channel_keys(
         [(f.channel_url, f.channel_name) for f in followed]
         + [(normalize(p.channel_url), p.channel_name) for p in policies]
         + [(normalize(c.channel_url), c.channel_name) for c in catalogs]
         + [(normalize(s.channel_url), s.channel) for s in stats if s.channel_url]
+        + [(url, name) for url, name, _status in ask]
     )
     rows: dict[str, SubscriptionRead] = {}
 
@@ -97,6 +100,11 @@ def list_for(
         listed.checked_at = catalog.finished_at
         if not listed.channel_name:
             listed.channel_name = catalog.channel_name
+
+    for url, _name, status in ask:
+        asked = rows.get(keys[url])
+        if asked is not None:
+            asked.ask_status = status
 
     faces = channel_avatar.cache()
     names_by_key = {keys[normalize(url)]: name for name, url in url_by_name.items()}

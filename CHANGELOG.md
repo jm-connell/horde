@@ -18,11 +18,12 @@ All notable changes to Horde are documented here. The format follows
 - **Import tells you when you already have a file.** A second copy names the video
   it is the same as, whatever the file is called, and you decide what to do with
   it.
-- **Parental controls can hide comments and links to YouTube.** For an account
+- **Parental controls can hide comments and links to other sites.** For an account
   limited to chosen channels you choose whether it sees YouTube comments and live
-  chat, and whether links lead out to YouTube. Both start hidden when you limit
-  somebody; accounts that are limited already keep what they see until you change
-  it.
+  chat, and links that lead out of Horde. Hidden, addresses are cut out of
+  descriptions altogether, so they cannot be copied either. Both start hidden when
+  you limit somebody; accounts that are limited already keep what they see until
+  you change it.
 - **"Skip to content" for the keyboard.** It is the first Tab on every page, on
   Home past the channel list too.
 
@@ -106,7 +107,23 @@ All notable changes to Horde are documented here. The format follows
 - **Subscriptions show their pictures and counts at once.** Horde forgot them with
   every restart and read each channel's page from YouTube again, one by one, while
   you waited. It keeps them now, and a list with many channels asks YouTube for far
-  less.
+  less. The **Ask** tags, seconds late on a large server, come with the list too.
+- **New uploads of a channel you just subscribed to show up in Recommended.** Horde
+  listed a channel only once somebody opened its page, and went through hundreds of
+  its older videos before it looked at the next channel. Now subscribing is enough,
+  and every channel's newest videos come first.
+- **Recommended leaves out channels you unsubscribed from.** They came back as "New
+  channel for you". Horde also stops reading a channel's captions for **Ask** when
+  nobody subscribes to it any more, unless you turned Ask on for it yourself; what
+  it has read still answers.
+- **Horde asks about a video's title only when YouTube's has changed.** After you
+  renamed one, the question came back on every visit, even after **Keep mine**.
+- **Closing a question leaves the page where it was.** On long pages, such as
+  Settings and Account, it jumped to the top.
+- **A small video no longer complains about its quality.** Saving one in the 240p it
+  has said "Requested 480p but file is 240p".
+- **The time and the quality no longer overlap in the player** on a phone with the
+  largest text.
 - **Subscriptions show who is live,** with a link to the broadcast. On a phone
   there was no other place for it.
 - **The YT switch in the search bar is only shown to administrators.** For everybody
@@ -141,8 +158,9 @@ All notable changes to Horde are documented here. The format follows
   chosen channels finds only those channels' saved videos, also without a
   connection and whoever saved them. Taking a channel away hides its copies the
   next time the device reaches the server, and giving it back shows them again.
-- **Parental controls can't be left half set up.** The switch alone limits nothing
-  until you press **Save now**, and leaving with unsaved changes asks first.
+- **Parental controls can't be left half set up.** The account editor has one button,
+  **Save now**, for the account type, the permissions and the parental controls;
+  nothing changes until you press it, and leaving with unsaved changes asks first.
   Turning them off
   and on again keeps the chosen channels, and channels can be chosen that nobody
   has downloaded from, if somebody here is subscribed.
@@ -176,6 +194,9 @@ All notable changes to Horde are documented here. The format follows
   With many videos or subscriptions the whole page was drawn again at each letter,
   which froze the browser for seconds. It now follows a moment after you stop
   typing (#281).
+- **History counts a finished video once,** in its chart as in the total above it. A
+  video from 21 years ago is no longer 22 years old, tags on the Subscriptions page
+  are not cut off, and **Refresh tags (AI)** is only offered when AI is set up.
 - **Live checks no longer flood your DNS server.** Every check of a subscribed
   channel, every five minutes, went through up to three redirects (in the EU,
   by way of YouTube's consent page), each with its own request and DNS lookup.

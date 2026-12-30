@@ -3,6 +3,7 @@ import { streamUrl, thumbnailUrl } from "../api";
 import { usePlaybackSession } from "../context/PlaybackContext";
 import { useCardPreview } from "../hooks/useCardPreview";
 import { useSettings } from "../hooks/useSettings";
+import { useShownText } from "../hooks/useShownText";
 import { visibleMatchReasonTip } from "../pages/libraryCatalogProgress";
 import type { Video } from "../types";
 import {
@@ -99,7 +100,9 @@ export default function VideoCard({
     settings.showCardDates && video.published_at
       ? formatRelative(video.published_at)
       : "";
-  const matchTip = visibleMatchReasonTip(video.match_reason, searchQuery);
+  const shown = useShownText();
+  const foundBy = visibleMatchReasonTip(video.match_reason, searchQuery);
+  const matchTip = foundBy && shown(foundBy);
   const viewLabel =
     video.view_count !== null ? formatViewCount(video.view_count) : "";
   // Always: the publish date (when card dates are on) and the views when the

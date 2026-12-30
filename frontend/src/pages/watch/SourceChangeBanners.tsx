@@ -16,6 +16,7 @@ export default function SourceChangeBanners({
   return (
     <>
       {video.title_is_custom &&
+        video.source_title_changed &&
         video.source_title &&
         video.source_title !== video.title && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ink-800 px-4 py-3 ring-1 ring-ink-600">
@@ -64,6 +65,7 @@ export default function SourceChangeBanners({
         )}
 
       {video.description_is_custom &&
+        video.source_description_changed &&
         video.source_description != null &&
         video.source_description !== (video.description ?? "") && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ink-800 px-4 py-3 ring-1 ring-ink-600">

@@ -30,6 +30,7 @@ from .. import (
     media_sidecars,
     parental,
     scanner,
+    source_changes,
 )
 from ..fsutil import MoveJournal, is_within, safe_unlink
 from ..media_info import apply_stream_info, needs_compat, probe_stream_info
@@ -599,9 +600,9 @@ def _apply_display_title(
 
     # Always keep last-known remote copy for drift banners / sync.
     if remote_title:
-        video.source_title = remote_title
+        source_changes.read_title(video, remote_title)
     if remote_description is not None:
-        video.source_description = remote_description
+        source_changes.read_description(video, remote_description)
 
     if is_replace and video.title_is_custom:
         # Keep curated display title; title_override only applies when not custom.

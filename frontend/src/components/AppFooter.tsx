@@ -1,3 +1,4 @@
+import { useAuth } from "../context/AuthContext";
 import { useHealth } from "../queries/health";
 import { bugReportUrl, REPO_URL } from "./bugReport";
 import { withBase } from "../basePath";
@@ -13,6 +14,8 @@ export default function AppFooter() {
   // Read once per visit, for the bug report link and the version.
   const version = useHealth().data?.horde_version ?? null;
   const known = version && version !== "unknown" ? version : null;
+  // The docs lead out of Horde as well.
+  if (useAuth().user?.hide_youtube_links) return null;
   return (
     // No z-index: above the background (earlier, z-0) but below <main>'s
     // layer, which holds fixed bars such as the library's bulk actions.

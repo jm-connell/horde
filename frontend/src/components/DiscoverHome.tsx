@@ -556,12 +556,6 @@ export default function DiscoverHome({
     dropPreview();
     try {
       await subscribe(ch.url, ch.name);
-      if (can("download") && !ch.indexed) {
-        // Listing the channel's uploads lets them join Recommended.
-        await api
-          .indexChannelCatalog({ url: ch.url, channel: ch.name })
-          .catch(() => undefined);
-      }
       setChannels((prev) => prev.filter((c) => c.url !== ch.url));
       showToast(`Subscribed to ${ch.name}`);
     } catch {

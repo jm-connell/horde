@@ -25,14 +25,18 @@ from .progress import (
 )
 from .spec import JobSpec
 
+#: The lowest video preset (``PRESET_MAX_HEIGHT``).
+LOWEST_PRESET_HEIGHT = 480
+
 
 def check_quality(
     preset: str, height: int | None, video_codec: str = "av1"
 ) -> str | None:
-    """Return a warning string if actual height is below the requested cap tier."""
+    """Return a warning string if actual height is below the requested cap tier.
+    The lowest one stands for everything smaller too (``presets.ts``)."""
     # H.264-native mode caps 1440p/4K presets at 1080p by design — not a warning.
     max_h = effective_max_height(preset, video_codec)
-    if max_h is None or height is None:
+    if max_h is None or height is None or max_h <= LOWEST_PRESET_HEIGHT:
         return None
     # Allow a few pixels of encoder/probe variance (e.g. 1078 vs 1080).
     if height + 8 < max_h:

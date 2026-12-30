@@ -42,7 +42,10 @@ export function useAskChannels(enabled = true, { poll = false } = {}) {
 export function useAskChannelActions() {
   const qc = useQueryClient();
   const onSuccess = () =>
-    qc.invalidateQueries({ queryKey: queryKeys.ask.channels });
+    Promise.all([
+      qc.invalidateQueries({ queryKey: queryKeys.ask.channels }),
+      qc.invalidateQueries({ queryKey: queryKeys.follows.subscriptions }),
+    ]);
   const add = useMutation({
     mutationFn: (v: { url: string; includeStreams: boolean }) =>
       api.addAskChannel(v.url, v.includeStreams),

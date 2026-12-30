@@ -6,6 +6,7 @@ import { backdropClick } from "../../utils";
 import { Field, FormError } from "./AuthForm";
 import { button } from "../buttons";
 import { DIALOG_BACKDROP_ENTER, DIALOG_PANEL_ENTER } from "../dialogMotion";
+import { useScrollLock } from "../../hooks/useScrollLock";
 
 /**
  * "Confirm your password": the step-up before a sensitive administrator action
@@ -44,13 +45,7 @@ export default function ReauthDialog({
     panelRef.current?.querySelector("input")?.focus();
   }, []);
 
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, []);
+  useScrollLock();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

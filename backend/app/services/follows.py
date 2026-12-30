@@ -183,6 +183,20 @@ def declined_urls(session: Session, user_id: int) -> list[str]:
     return [r.channel_url for r in _user_rows(session, user_id) if not r.followed]
 
 
+def left_channels(session: Session, user_id: int) -> tuple[set[str], set[str]]:
+    """(addresses, lowercase names) of the channels the user unsubscribed from or
+    said no to, without any they follow by its other address."""
+    rows = _user_rows(session, user_id)
+    keys = channel_keys((r.channel_url, r.channel_name) for r in rows)
+    followed = {keys[r.channel_url] for r in rows if r.followed}
+    left = [r for r in rows if keys[r.channel_url] not in followed]
+    # Another channel they do follow may have the name of one they left.
+    names = {(r.channel_name or "").strip().lower() for r in left} - {
+        (r.channel_name or "").strip().lower() for r in rows if r.followed
+    }
+    return {r.channel_url for r in left}, names - {""}
+
+
 def live_urls(session: Session, user_id: int) -> set[str]:
     """Followed channels whose live streams the user wants to see."""
     return {
@@ -352,12 +366,51 @@ def follow_from_ask(
 ) -> bool:
     """Turning Ask on for a channel subscribes whoever did it, so the channel
     they are asking is one they can find again (Subscriptions, Recommended)
-    without a download from it. A channel they unsubscribed from stays so.
+    without a download from it. A channel they unsubscribed from stays so, but
+    is marked as one somebody asks about (``still_asked_about``).
     True when it subscribed them."""
-    if not _auto_follow(session, user_id, channel_url, channel_name, SOURCE_ASK):
-        return False
+    url = normalize_channel_url(channel_url)
+    known = _channel_rows(session, user_id, url, channel_name)
+    for row in known:
+        row.source = SOURCE_ASK
+        session.add(row)
+    added = _auto_follow(session, user_id, channel_url, channel_name, SOURCE_ASK)
     session.commit()
-    return True
+    return added
+
+
+def _rows_of(
+    session: Session, channel_url: str, channel_name: str | None
+) -> list[ChannelFollow]:
+    """Everybody's rows for one channel, by either of its URLs."""
+    url = normalize_channel_url(channel_url)
+    rows = session.exec(select(ChannelFollow)).all()
+    keys = channel_keys(
+        [(r.channel_url, r.channel_name) for r in rows] + [(url, channel_name)]
+    )
+    return [r for r in rows if keys[r.channel_url] == keys[url]]
+
+
+def still_asked_about(
+    session: Session, channel_url: str, channel_name: str | None
+) -> bool:
+    """Whether anybody subscribes to the channel, or turned Ask on for it by hand
+    rather than by subscribing."""
+    return any(
+        r.followed or r.source == SOURCE_ASK
+        for r in _rows_of(session, channel_url, channel_name)
+    )
+
+
+def forget_asked_by_hand(
+    session: Session, channel_url: str, channel_name: str | None
+) -> None:
+    """Ask is turned off for the channel: on again, by subscribing, it is not
+    somebody's own choice any more. The caller commits."""
+    for row in _rows_of(session, channel_url, channel_name):
+        if row.source == SOURCE_ASK:
+            row.source = SOURCE_MANUAL
+            session.add(row)
 
 
 def record_requester(session: Session, job_id: int, user_id: int) -> None:

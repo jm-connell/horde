@@ -10374,8 +10374,18 @@ export interface components {
             published_at: string | null;
             /** Source Description */
             source_description?: string | null;
+            /**
+             * Source Description Changed
+             * @default false
+             */
+            source_description_changed: boolean;
             /** Source Title */
             source_title: string | null;
+            /**
+             * Source Title Changed
+             * @default false
+             */
+            source_title_changed: boolean;
             /** Source Url */
             source_url: string | null;
             status: components["schemas"]["VideoStatus"];
@@ -11065,6 +11075,8 @@ export interface components {
          * @description A channel the user keeps up with, and how.
          */
         SubscriptionRead: {
+            /** Ask Status */
+            ask_status?: string | null;
             /**
              * Autodownload
              * @default false
@@ -12061,8 +12073,18 @@ export interface components {
             published_at: string | null;
             /** Source Description */
             source_description?: string | null;
+            /**
+             * Source Description Changed
+             * @default false
+             */
+            source_description_changed: boolean;
             /** Source Title */
             source_title: string | null;
+            /**
+             * Source Title Changed
+             * @default false
+             */
+            source_title_changed: boolean;
             /** Source Url */
             source_url: string | null;
             status: components["schemas"]["VideoStatus"];

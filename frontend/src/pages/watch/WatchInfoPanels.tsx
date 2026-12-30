@@ -6,6 +6,7 @@ import PlaybackQueue from "../../components/PlaybackQueue";
 import { VideoAiPanel } from "../../components/lazy";
 import WatchMeta from "../../components/WatchMeta";
 import { useAuth } from "../../context/AuthContext";
+import { useShownText } from "../../hooks/useShownText";
 import { useToast } from "../../context/ToastContext";
 import {
   resolveLibraryChapters,
@@ -62,7 +63,10 @@ export default function WatchInfoPanels({
     source.kind === "library"
       ? source.video.description
       : source.meta.description;
-  const chapters = video ? resolveLibraryChapters(video) : ai.streamChapters;
+  const shown = useShownText();
+  const chapters = (
+    video ? resolveLibraryChapters(video) : ai.streamChapters
+  ).map((c) => ({ ...c, title: shown(c.title) }));
   const descriptionBody = stripChapterLines(description);
   const showAi = Boolean(ai.target && ai.showAiSection && can("use_ai"));
   const queueBeside = !sidebarShown && queueVisible;

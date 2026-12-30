@@ -11,7 +11,7 @@ from sqlmodel import Session, col, select
 
 from ..context import get_engine, get_paths
 from ..models import Video, require_id
-from . import activity, media_sidecars, parental
+from . import activity, media_sidecars, parental, source_changes
 from .extract_failure import PAUSING_KINDS
 from .thumbnails import save_from_url
 from .workers import BackgroundWorker
@@ -121,10 +121,9 @@ def refresh_video_metadata(
         remote_description = info.get("description")
 
         if "titles_descriptions" in want or "views" in want:
-            if remote_title and remote_title != video.source_title:
-                video.source_title = remote_title
-            if remote_description != video.source_description:
-                video.source_description = remote_description
+            if remote_title:
+                source_changes.read_title(video, remote_title)
+            source_changes.read_description(video, remote_description)
 
         if "views" in want:
             new_view_count = info.get("view_count")
