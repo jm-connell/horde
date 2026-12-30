@@ -4,7 +4,7 @@ Controls under **Settings → System** (`?tab=system`). This tab is mostly **sta
 
 ## Updates
 
-The first section of the tab shows this install's version and, when GitHub reports a newer one, **Update available** with the latest version or commit and a link to its release notes (or the commit). **Check for updates** checks again now. With the [update button](../getting-started/updating.md#update-from-the-app) set up, **Update now** installs it; otherwise the section explains how to set the button up or run `bash update.sh` on the server.
+The first section of the tab shows this install's version and, when GitHub reports a newer one, **Update available** with the latest version or commit and a link to its release notes (or the commit). **Check for updates** checks again now; when GitHub does not answer, the section says **Could not check for updates**. With the [update button](../getting-started/updating.md#update-from-the-app) set up, **Update now** installs it; otherwise the section explains how to set the button up or run `bash update.sh` on the server.
 
 See also [Updating](../getting-started/updating.md).
 
@@ -14,7 +14,7 @@ Where Horde sends messages (ntfy, Discord or a webhook) and which events each ta
 
 ## Security
 
-Administrators only. **Require two-step sign-in** (*Optional*, *Administrators*, *Everyone*) decides who must use a code from an authenticator app; see [Two-step sign-in](../ops/authentication.md#two-step-sign-in). Below it is a short **checklist**, computed by the server from what it can see: whether this page came over HTTPS, a proxy forwarding without `HORDE_TRUST_PROXY`, `HORDE_ALLOWED_HOSTS=*`, the two-step requirement, administrators without it, `HORDE_AUTH_DISABLED`, `HORDE_ALLOW_PRIVATE_URLS` and a waiting update. A tick is fine, a `!` is worth a look, and *How* opens the [internet exposure checklist](../ops/internet-exposure.md). It is guidance for exposing Horde, not a scanner. API: `GET /api/system/security-checklist`.
+Administrators only. **Require two-step sign-in** (*Optional*, *Administrators*, *Everyone*) decides who must use a code from an authenticator app; see [Two-step sign-in](../ops/authentication.md#two-step-sign-in). Below it is a short **checklist**, computed by the server from what it can see: whether this page came over HTTPS, a proxy forwarding without `HORDE_TRUST_PROXY`, `HORDE_ALLOWED_HOSTS=*`, the two-step requirement, administrators without it, `HORDE_AUTH_DISABLED`, `HORDE_ALLOW_PRIVATE_URLS` and a waiting update (or an update check that failed). A tick is fine, a `!` is worth a look, and *How* opens the [internet exposure checklist](../ops/internet-exposure.md). It is guidance for exposing Horde, not a scanner. API: `GET /api/system/security-checklist`.
 
 ## Monitoring
 

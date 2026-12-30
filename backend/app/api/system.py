@@ -382,11 +382,6 @@ def get_security_checklist(
     )
     needed = ["X-Forwarded-For"] + (["X-Forwarded-Proto"] if browser_https else [])
     update_info = updates.check_for_updates(offline=get_ctx(request).e2e)
-    update_available: bool | None = None
-    if update_info.get("update_available"):
-        update_available = True
-    elif update_info.get("latest_sha"):
-        update_available = False
     facts = security_checklist.Facts(
         https=runtime.is_https(request),
         trust_proxy=runtime.config.trust_proxy,
@@ -410,7 +405,9 @@ def get_security_checklist(
         members_without_two_factor=tuple(two_factor.members_without(session)),
         auth_disabled=runtime.config.disabled,
         allow_private_urls=url_safety.allow_private_urls(),
-        update_available=update_available,
+        update_available=None
+        if update_info["error"]
+        else update_info["update_available"],
     )
     return security_checklist.evaluate(facts)
 

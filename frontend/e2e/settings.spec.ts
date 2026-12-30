@@ -715,6 +715,37 @@ test("AI panes and system status render without calling providers", async ({
   await expect(page).toHaveURL(/tab=system/);
 });
 
+test("a failed update check is not called up to date", async ({ page }) => {
+  let failed = true;
+  await page.route(/\/api\/updates(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        error: failed ? "GitHub request failed" : null,
+      },
+    });
+  });
+  await page.goto("/settings?tab=system");
+  const check = page.getByRole("button", { name: "Check for updates" });
+  const version = check.locator("..");
+  const said = version.getByText("Could not check for updates");
+  await expect(said).toBeVisible();
+  await expect(page.getByText(/^(· )?up to date$/i)).toHaveCount(0);
+
+  failed = false;
+  await check.click();
+  await expect(version.getByText("Up to date")).toBeVisible();
+  await expect(said).toHaveCount(0);
+
+  // Not the answer of the time before, when Horde itself does not answer.
+  await page.route(/\/api\/updates(\?|$)/, (route) => route.abort());
+  await check.click();
+  await expect(said).toBeVisible();
+  await expect(version.getByText("Up to date")).toHaveCount(0);
+});
+
 test("one line of custom CSS recolors the accent's text too", async ({
   page,
 }) => {

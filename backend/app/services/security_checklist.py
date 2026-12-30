@@ -209,7 +209,7 @@ def evaluate(facts: Facts) -> Checklist:
         _item(
             "updates",
             facts.update_available is False,
-            "Up to date",
+            "Updates",
             "This is the newest release.",
             "A newer release is available. Keep an internet-facing server updated."
             if facts.update_available

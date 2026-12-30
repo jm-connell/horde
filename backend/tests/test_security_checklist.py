@@ -242,6 +242,16 @@ def test_an_update_check_that_failed_is_a_warning_not_a_crash(client, monkeypatc
     assert _by_id(client)["updates"]["status"] == "warn"
 
 
+def test_a_server_on_the_newest_commit_is_up_to_date(client, monkeypatch):
+    # GitHub compared it with main and had no commit to name.
+    monkeypatch.setattr(
+        updates,
+        "check_for_updates",
+        lambda **kw: {"update_available": False, "latest_sha": None, "error": None},
+    )
+    assert _by_id(client)["updates"]["status"] == "ok"
+
+
 # --- accounts that have not enrolled yet -----------------------------------------------
 
 

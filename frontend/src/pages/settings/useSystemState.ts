@@ -16,7 +16,8 @@ export function useSystemState() {
   const storage = useStorageStats().data ?? null;
   const [health, setHealth] = useState<HealthStats | null>(null);
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);
-  const [updateChecking, setUpdateChecking] = useState(false);
+  // The first check starts with the page (below).
+  const [updateChecking, setUpdateChecking] = useState(true);
   const [catalogIndexing, setCatalogIndexing] = useState(false);
   const updateRun = useUpdateRun();
 

@@ -176,7 +176,9 @@ export default function UpdatesSection({ system }: { system: SystemState }) {
                 ? `Update available${latest ? `: ${latest}` : ""}`
                 : "Up to date"}
             </span>
-          ) : null}
+          ) : updateChecking ? null : (
+            <span className="text-muted">Could not check for updates</span>
+          )}
           {latestHref && (
             <a
               href={latestHref}
