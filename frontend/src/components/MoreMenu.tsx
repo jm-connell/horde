@@ -87,9 +87,7 @@ export default function MoreMenu({
         className="w-52"
         menu={{ label: "Video actions", onClose: close, triggerRef: ref }}
       >
-        <MenuScroll className="max-h-[min(24rem,calc(100dvh-2rem))]">
-          {children(close)}
-        </MenuScroll>
+        <MenuScroll fitRoom>{children(close)}</MenuScroll>
       </FlipMenuPanel>
     </div>
   );

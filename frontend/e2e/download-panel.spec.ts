@@ -404,6 +404,32 @@ test.describe("on a phone", () => {
     }
   });
 
+  test("all of the ••• menu can be reached on a low screen", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 640, height: 340 });
+    await page.goto("/");
+    await videoCard(page, "Kiln fire").first().click();
+    const dots = page.getByTitle("More actions");
+    await dots.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await dots.click();
+    for (const name of ["Delete", "Back"]) {
+      const item = page.getByRole("menuitem", { name });
+      await item.scrollIntoViewIfNeeded();
+      await expect(item).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  test("a panel closed by a wider window stays closed", async ({ page }) => {
+    await openStream(page);
+    const panel = await openDownload(page);
+    await page.setViewportSize({ width: 950, height: 844 });
+    await expect(button(page)).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(button(page)).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
+  });
+
   test("no quality is left alone on a row", async ({ page }) => {
     const all = ["2160p", "1440p", "1080p", "720p", "480p", "audio"];
     for (const [count, rows] of [

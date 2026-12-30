@@ -141,15 +141,21 @@ export function FlipMenuPanel({
       const menu = document.getElementById(menuId);
       const surface = menu?.querySelector<HTMLElement>(".ui-menu");
       if (surface) {
-        side = openMenuSide(rect, side, surface.offsetHeight, viewport.height);
+        // All of a list that scrolls for want of room counts.
+        const list = surface.querySelector<HTMLElement>("[data-menu-room]");
+        const hidden = list ? list.scrollHeight - list.clientHeight : 0;
+        const height = surface.offsetHeight + hidden;
+        side = openMenuSide(rect, side, height, viewport.height);
       }
-      const style = flipMenuFixedStyle(
-        rect,
-        side,
-        align,
-        viewport,
-        menu?.offsetWidth
-      );
+      const room =
+        (side === "down" ? viewport.height - rect.bottom : rect.top) -
+        MENU_GAP_PX -
+        MENU_EDGE_PX;
+      const style = {
+        ...flipMenuFixedStyle(rect, side, align, viewport, menu?.offsetWidth),
+        // How high it can be there: a long one scrolls inside that.
+        "--menu-room": `${Math.max(0, Math.floor(room))}px`,
+      } as CSSProperties;
       const key = JSON.stringify(style);
       if (key !== placed) {
         placed = key;

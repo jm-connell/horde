@@ -105,10 +105,13 @@ export function MenuFlyout({
 /** Native bar hidden; accent overlay thumb on hover/scroll (description/chapters). */
 export function MenuScroll({
   className = "",
+  fitRoom = false,
   children,
   revision,
 }: {
   className?: string;
+  /** As high as the menu has room on its side (`FlipMenuPanel`). */
+  fitRoom?: boolean;
   children: ReactNode;
   revision?: string | number | boolean;
 }) {
@@ -117,7 +120,10 @@ export function MenuScroll({
     <div className="group isolate relative">
       <div
         ref={scrollRef}
-        className={`horde-meta-scrollbar overflow-y-auto overscroll-contain ${className}`}
+        data-menu-room={fitRoom || undefined}
+        className={`horde-meta-scrollbar overflow-y-auto overscroll-contain ${
+          fitRoom ? "max-h-(--menu-room)" : ""
+        } ${className}`}
       >
         {children}
       </div>

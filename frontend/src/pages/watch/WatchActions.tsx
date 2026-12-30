@@ -63,6 +63,8 @@ function Actions({
         : "none";
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [panel, setPanel] = useState<"playlist" | "download" | null>(null);
+  // Not open again when a window made wider gets narrow.
+  if (!phone && panel) setPanel(null);
 
   if (!phone)
     return (
@@ -95,7 +97,8 @@ function Actions({
   const from = (which: "playlist" | "download") => ({
     triggerRef,
     open: panel === which,
-    onClose: () => setPanel(null),
+    // One that closes late (a slow answer) leaves the other alone.
+    onClose: () => setPanel((open) => (open === which ? null : open)),
   });
   return (
     <div data-horde="watch-actions" data-download={status} className="relative">
