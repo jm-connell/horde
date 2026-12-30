@@ -58,6 +58,7 @@ def _hashing(request: Request) -> AbstractContextManager[None]:
 
 
 def _read(user: User) -> UserRead:
+    allowed = None if user.is_admin else parental.parse(user.allowed_channels)
     return UserRead(
         id=require_id(user),
         username=user.username,
@@ -75,12 +76,18 @@ def _read(user: User) -> UserRead:
         avatar_version=user.avatar_version,
         share_downloads=user.share_downloads,
         two_factor_enabled=two_factor.is_enabled(user),
-        allowed_channels=_allowed_read(user),
+        allowed_channels=_channels_read(allowed),
+        last_allowed_channels=_channels_read(
+            parental.last_list(require_id(user))
+            if allowed is None and not user.is_admin
+            else None
+        ),
     )
 
 
-def _allowed_read(user: User) -> list[AllowedChannelRead] | None:
-    allowed = None if user.is_admin else parental.parse(user.allowed_channels)
+def _channels_read(
+    allowed: parental.AllowList | None,
+) -> list[AllowedChannelRead] | None:
     if allowed is None:
         return None
     return [AllowedChannelRead(url=c.url, name=c.name) for c in allowed.channels]
@@ -116,11 +123,14 @@ def set_allowed_channels(
             if (c.url or "").strip() or (c.name or "").strip()
         ]
     )
+    before = user.allowed_channels
     user.allowed_channels = parental.dump(channels)
     parental.verified_streams().forget_user(user_id)
     user.updated_at = utcnow()
     session.add(user)
     session.commit()
+    if before is not None and channels is None:
+        parental.remember_last_list(user_id, before)
     session.refresh(user)
     return _read(user)
 

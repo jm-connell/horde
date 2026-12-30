@@ -73,4 +73,18 @@ test("the controls say they are not on until the list is saved", async ({
   await expect(notYet).toHaveCount(0);
   await controls.getByLabel("Kiln").check();
   await expect(unsaved).toHaveCount(0);
+
+  // Off counts at once; on again, the last choice is there, ready to save.
+  await toggle.click();
+  await expect(
+    page.getByText("member can watch every channel again")
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Edit member" }).click();
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(notYet).toBeVisible();
+  await expect(controls.getByLabel("Kiln")).toBeChecked();
+  await expect(controls.getByText("1 chosen")).toBeVisible();
+  await expect(save).toBeEnabled();
 });

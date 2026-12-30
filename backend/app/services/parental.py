@@ -27,6 +27,7 @@ import logging
 import threading
 import time
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
@@ -35,6 +36,7 @@ from sqlalchemy import and_, or_
 from sqlmodel import Session, col, func, select
 
 from ..models import ChannelCatalog, ChannelCatalogVideo, Video
+from . import app_settings
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +48,10 @@ MAX_CHANNELS = 500
 #: Streams checked against their metadata, remembered per (user, YouTube id).
 VERIFIED_LIMIT = 4096
 VERIFIED_TTL_SEC = 6 * 3600
+#: In ``app_settings.json``: user id -> the list as it was when its limits were
+#: lifted. Not in ``users.allowed_channels``, where any list means limits, to an
+#: older Horde too (which leaves this key alone).
+LAST_LISTS = "parental_last_channels"
 
 
 def normalize_channel_url(url: str) -> str | None:
@@ -149,6 +155,35 @@ def dump(channels: list[AllowedChannel] | None) -> str | None:
     if channels is None:
         return None
     return json.dumps([{"url": c.url, "name": c.name} for c in channels[:MAX_CHANNELS]])
+
+
+def _edit_last_lists(change: Callable[[dict[str, str]], object]) -> None:
+    def updates(current: dict[str, Any]) -> dict[str, Any]:
+        lists = dict(current.get(LAST_LISTS) or {})
+        change(lists)
+        return {LAST_LISTS: lists}
+
+    try:
+        app_settings.edit(updates)
+    except app_settings.SettingsError, OSError:
+        # Only a convenience: the limits themselves are in the database.
+        logger.warning("could not update the last allowed channels", exc_info=True)
+
+
+def remember_last_list(user_id: int, raw: str) -> None:
+    """Keep a list (as stored) that is being lifted, to offer it again."""
+    _edit_last_lists(lambda lists: lists.update({str(user_id): raw}))
+
+
+def forget_last_list(user_id: int) -> None:
+    """The account is gone."""
+    if str(user_id) in (app_settings.load().get(LAST_LISTS) or {}):
+        _edit_last_lists(lambda lists: lists.pop(str(user_id), None))
+
+
+def last_list(user_id: int) -> AllowList | None:
+    """The channels chosen when the member's limits were last lifted."""
+    return parse((app_settings.load().get(LAST_LISTS) or {}).get(str(user_id)))
 
 
 def video_clause(allowed: AllowList) -> Any:

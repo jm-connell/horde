@@ -17475,6 +17475,20 @@
             "title": "Is Admin",
             "type": "boolean"
           },
+          "last_allowed_channels": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AllowedChannelRead"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Allowed Channels"
+          },
           "last_login_at": {
             "anyOf": [
               {

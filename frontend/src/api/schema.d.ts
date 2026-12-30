@@ -11823,6 +11823,8 @@ export interface components {
             id: number;
             /** Is Admin */
             is_admin: boolean;
+            /** Last Allowed Channels */
+            last_allowed_channels?: components["schemas"]["AllowedChannelRead"][] | null;
             /** Last Login At */
             last_login_at?: string | null;
             /** Permissions */

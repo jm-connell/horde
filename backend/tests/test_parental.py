@@ -15,7 +15,7 @@ from app.models import (
     ChannelCatalogVideo,
     UserWatchTime,
 )
-from app.services import parental, stream_preview, ytdlp_extract
+from app.services import app_settings, parental, stream_preview, ytdlp_extract
 
 KIDS_URL = "https://www.youtube.com/@kidscraft"
 
@@ -67,6 +67,45 @@ def test_an_admin_sets_and_lifts_the_list(client, member_client, member_user):
     ).json()
     assert lifted["allowed_channels"] is None
     assert "download" in lifted["permissions"]
+
+
+def test_the_last_list_is_offered_again(client, member_client, member_user):
+    kids = [{"url": KIDS_URL, "name": "Kids Craft"}, {"url": None, "name": "Home"}]
+
+    def last():
+        users = client.get("/api/users").json()
+        return next(u for u in users if u["id"] == member_user.id)[
+            "last_allowed_channels"
+        ]
+
+    assert last() is None
+    _restrict(client, member_user, kids)
+    assert last() is None  # in force: allowed_channels says it
+    lifted = _restrict(client, member_user, None)
+    # Off is off, also for a Horde that does not know of the kept list.
+    assert lifted["allowed_channels"] is None
+    assert lifted["last_allowed_channels"] == kids
+    # Lifting what is lifted keeps it, and the member is not told.
+    _restrict(client, member_user, None)
+    assert last() == kids
+    me = member_client.get("/api/auth/state").json()["user"]
+    assert "last_allowed_channels" not in me
+
+    # Nothing of a removed account stays behind.
+    assert client.delete(f"/api/users/{member_user.id}").status_code == 204
+    assert KIDS_URL not in json.dumps(app_settings.load())
+
+
+def test_limits_can_be_lifted_when_the_settings_cannot_be_written(
+    client, member_user, monkeypatch
+):
+    _restrict(client, member_user, [{"url": KIDS_URL}])
+
+    def broken(change):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(app_settings, "edit", broken)
+    assert _restrict(client, member_user, None)["allowed_channels"] is None
 
 
 def test_an_admin_cannot_be_restricted(client, admin_user):

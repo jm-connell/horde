@@ -26,8 +26,9 @@ export default function ParentalControls({
   const limited = user.allowed_channels != null;
   const [turningOn, setTurningOn] = useState(false);
   const on = limited || turningOn;
+  // Off, it offers the channels chosen last time.
   const [picked, setPicked] = useState<AllowedChannel[]>(
-    user.allowed_channels ?? []
+    user.allowed_channels ?? user.last_allowed_channels ?? []
   );
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);

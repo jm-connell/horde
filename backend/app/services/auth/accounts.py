@@ -512,6 +512,7 @@ def delete_user(
             raise LastAdmin("This is the last administrator and cannot be deleted")
     session.commit()
     playlist_owners.remove_covers(covers)
+    parental.forget_last_list(user_id)
 
 
 # --- Sessions ----------------------------------------------------------------

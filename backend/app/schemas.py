@@ -1336,6 +1336,9 @@ class UserRead(BaseModel):
     two_factor_enabled: bool = False
     #: Parental controls: the only channels this member may watch (null: any).
     allowed_channels: list[AllowedChannelRead] | None = None
+    #: While there are no limits: the channels chosen when they were last lifted,
+    #: to offer again.
+    last_allowed_channels: list[AllowedChannelRead] | None = None
 
 
 class UserCreate(BaseModel):
