@@ -24,6 +24,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ..chapters import (
+    cut_chapters,
+    normalize_ytdlp_chapters,
+    parse_chapters,
+    without_chapter_lines,
+)
 from ..ffmpeg_bin import ffmpeg_bin
 from ..live import hls
 from ..live.sessions import clip_source
@@ -79,7 +85,6 @@ def clip_info(info: dict[str, Any], start: float, end: float) -> dict[str, Any]:
     for key in (
         "webpage_url",
         "original_url",
-        "chapters",
         "subtitles",
         "automatic_captions",
         "is_live",
@@ -91,6 +96,13 @@ def clip_info(info: dict[str, Any], start: float, end: float) -> dict[str, Any]:
     if source:
         line += f" of {source}"
     description = str(info.get("description") or "").strip()
+    # The chapters move to the clip's own clock. The description loses its
+    # times: those are the whole video's, and would be read as the clip's.
+    chapters = parse_chapters(description) or normalize_ytdlp_chapters(
+        info.get("chapters")
+    )
+    out["chapters"] = cut_chapters(chapters, start, end)
+    description = without_chapter_lines(description)
     out["description"] = f"{line}\n\n{description}" if description else line
     return out
 
