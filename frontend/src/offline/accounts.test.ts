@@ -149,6 +149,25 @@ describe("hiddenGroups", () => {
     ]);
   });
 
+  it("offers the owner's unlock without a word of what the limits hide", () => {
+    const verifier = { salt: "s", hash: "h", iterations: 1 };
+    const accounts = registry(
+      account(JON, "jon", false, { verifier }),
+      account(3, "ann", false)
+    );
+    const items = [
+      savedFrom("Northwind", JON),
+      savedFrom("Northwind", 3),
+      savedFrom("Kiln", JON),
+    ];
+    const groups = (allowed: string) =>
+      hiddenGroups(items, KID, accounts, (i) => i.video.channel === allowed);
+    const jon = { owner: JON, name: "jon", unlockable: true };
+    expect(groups("Kiln")).toEqual([{ ...jon, count: 1 }]);
+    // Ann set up no unlock, so there is nothing to offer her.
+    expect(groups("Another")).toEqual([{ ...jon, count: 0 }]);
+  });
+
   it("says when the owner's account was removed from the server", () => {
     const accounts = registry(account(JON, "jon", false, { removed: true }));
     expect(hiddenGroups([saved(1, JON)], KID, accounts)).toEqual([

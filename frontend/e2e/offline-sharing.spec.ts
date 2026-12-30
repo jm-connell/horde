@@ -681,4 +681,36 @@ test.describe("parental limits and the videos saved on a device", () => {
     expect(await answer(page, `/api/videos/${harbor}/stream`)).toBe(0);
     expect(await answer(page, `/api/videos/${kiln}/stream`)).toBe(200);
   });
+
+  test("the owner can unlock while a limited account is signed in", async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    await limitMember(["Kiln"]);
+    await signInAs(page, ADMIN);
+    await setSharing(page, false, ADMIN.password);
+    await page.goto("/");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await saveForOffline(page, await videoId(page));
+    await confirmUnlockSetup(page, ADMIN.password);
+    await page.goto("/account");
+    await signOut(page);
+
+    await signInAs(page, MEMBER);
+    await page.goto("/offline");
+    const notice = page.locator("[data-horde='private-downloads-notice']");
+    await expect(page.getByText(/^No downloads/)).toBeVisible();
+    // Online the owner signs in: the video is not mentioned at all.
+    await expect(notice).toHaveCount(0);
+
+    await goOffline(page);
+    await expect(notice).toContainText("Unlock admin");
+    // Neither what it is nor how many.
+    await expect(notice).not.toContainText(TITLE);
+    await expect(notice).not.toContainText(/\d/);
+    await notice.getByRole("button", { name: "Unlock" }).click();
+    await page.getByLabel("Password for admin").fill(ADMIN.password);
+    await page.getByRole("button", { name: "Unlock", exact: true }).click();
+    await expect(saved(page, TITLE)).toBeVisible();
+  });
 });

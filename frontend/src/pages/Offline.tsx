@@ -496,7 +496,7 @@ export default function OfflinePage({
       {!snap.unsupported && snap.ready && snap.items.length === 0 ? (
         <div className="py-16 text-center">
           <p className="text-lg text-gray-200">
-            {snap.hidden.length > 0
+            {snap.hidden.some((group) => group.count > 0)
               ? "No downloads for this account yet"
               : "No downloads yet"}
           </p>

@@ -152,6 +152,8 @@ export function mayWatch(
 export interface HiddenGroup {
   owner: number;
   name: string;
+  /** 0: the viewer's limits allow none of them, so there is no word of them;
+   *  only their owner can still unlock them. */
   count: number;
   /** The device can check this account's password (unlock with no connection). */
   unlockable: boolean;
@@ -159,30 +161,34 @@ export interface HiddenGroup {
   removed?: boolean;
 }
 
-/** The items `viewer` may not see, counted per owner. */
+/** The items `viewer` may not see, counted per owner within the viewer's limits. */
 export function hiddenGroups(
   items: readonly OfflineItem[],
   viewer: number | null,
-  registry: AccountRegistry
+  registry: AccountRegistry,
+  allows: (item: OfflineItem) => boolean = () => true
 ): HiddenGroup[] {
   const groups = new Map<number, HiddenGroup>();
   for (const item of items) {
     if (item.owner === undefined || isVisible(item, viewer, registry)) continue;
+    const counted = allows(item) ? 1 : 0;
     const group = groups.get(item.owner);
     if (group) {
-      group.count += 1;
+      group.count += counted;
       continue;
     }
     const account = registry.get(item.owner);
     groups.set(item.owner, {
       owner: item.owner,
       name: account?.username ?? item.ownerName ?? "another account",
-      count: 1,
+      count: counted,
       unlockable: account?.verifier !== undefined,
       ...(account?.removed ? { removed: true } : {}),
     });
   }
-  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...groups.values()]
+    .filter((g) => g.count > 0 || g.unlockable)
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function sameAccount(a: DeviceAccount, b: DeviceAccount): boolean {

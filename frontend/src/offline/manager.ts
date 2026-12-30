@@ -804,17 +804,16 @@ class OfflineManager {
     const viewer = deviceAccounts.getViewer()?.id ?? null;
     const accounts = deviceAccounts.getAccounts();
     // Outside the account's limits a video is not even counted.
-    const all = [...this.items.values()].filter((i) =>
-      deviceAccounts.allows(i)
-    );
+    const allows = (i: OfflineItem) => deviceAccounts.allows(i);
+    const all = [...this.items.values()];
     const items = all
-      .filter((i) => isVisible(i, viewer, accounts))
+      .filter((i) => allows(i) && isVisible(i, viewer, accounts))
       .sort((a, b) => b.createdAt - a.createdAt);
     this.snapshot = {
       ...this.snapshot,
       items,
       byId: new Map(items.map((i) => [i.videoId, i])),
-      hidden: hiddenGroups(all, viewer, accounts),
+      hidden: hiddenGroups(all, viewer, accounts, allows),
       liveBytes: new Map(this.live),
       ready: this.initPromise !== null,
     };

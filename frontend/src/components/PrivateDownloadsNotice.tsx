@@ -119,8 +119,14 @@ function Notice({ group }: { group: HiddenGroup }) {
   const { signOut } = useAuth();
   const offline = useConnectivity().status === "offline";
   const [unlocking, setUnlocking] = useState(false);
+  // Parental controls: videos this account may not watch are not mentioned. With
+  // no connection their owner can still unlock them, whoever is signed in.
+  if (group.count === 0 && !offline) return null;
   const videos = `${group.count} video${group.count === 1 ? "" : "s"}`;
-  const subject = `${videos} saved by ${group.name} on this device ${group.count === 1 ? "is" : "are"} private.`;
+  const subject =
+    group.count === 0
+      ? `${group.name} has private downloads on this device.`
+      : `${videos} saved by ${group.name} on this device ${group.count === 1 ? "is" : "are"} private.`;
   const canUnlock = offline && group.unlockable;
   const action = !offline
     ? `Switch to ${group.name} to watch ${group.count === 1 ? "it" : "them"}.`

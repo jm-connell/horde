@@ -135,7 +135,9 @@ that account the next time the device reaches the server: when Horde is opened,
 comes back to the front or gets its connection back, or the Offline page is
 opened. Until then a device without a connection keeps the old list. Nothing is
 deleted: give the channel back and the videos are there again, and the other
-accounts keep seeing them all the while.
+accounts keep seeing them all the while. So they also go on taking space. If
+the limited account keeps its downloads private, nobody can remove those until
+it has the channel back or is itself removed.
 
 This hides the files, it does not encrypt them (see the note below).
 
@@ -149,6 +151,14 @@ and your watch positions stay yours. The account menu shows *<name> (offline)*
 meanwhile. When Horde can reach the server again, whoever the server says is
 signed in takes over again, and the positions you saved offline wait for your
 next sign-in (as they do for any account).
+
+This also works when your kid's account has
+[parental controls](#parental-controls): it is not told how many videos you
+saved or what they are, only that you can unlock yours. Once you have, whoever
+holds the device sees what you see until the connection returns. It takes
+private downloads, though: if you share yours (the default), there is nothing
+to unlock, and your videos of channels the kid may not watch come back only
+when you are online and sign in yourself.
 
 To make this work with no server, a device keeps a check value of your
 password (PBKDF2-SHA256, 600 000 iterations with a random salt) while you keep

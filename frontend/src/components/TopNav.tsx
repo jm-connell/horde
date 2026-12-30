@@ -97,7 +97,8 @@ export default function TopNav() {
   // Private downloads of other accounts still earn the link: the page says
   // how to get at them.
   const hasOfflineItems =
-    offlineSnap.items.length > 0 || offlineSnap.hidden.length > 0;
+    offlineSnap.items.length > 0 ||
+    offlineSnap.hidden.some((group) => group.count > 0);
   const activeOffline = offlineSnap.items.find(
     (i) => i.status === "downloading" || i.status === "queued"
   );
