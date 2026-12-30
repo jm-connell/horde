@@ -236,8 +236,7 @@ const NO_ACCOUNTS: AccountRegistry = new Map();
 export class DeviceAccounts {
   private accounts: AccountRegistry = NO_ACCOUNTS;
   private viewer: Viewer | null = null;
-  /** The viewer as last noted for the service worker, and that write. */
-  private noted: string | undefined;
+  /** The last note of the viewer for the service worker. */
   private noting: Promise<void> = Promise.resolve();
   private loading: Promise<void> | null = null;
   private listeners = new Set<() => void>();
@@ -281,9 +280,7 @@ export class DeviceAccounts {
    * (re)established or cleared. Resolves once the service worker can know.
    */
   setViewer(viewer: Viewer | null): Promise<void> {
-    const note = JSON.stringify(viewer);
-    if (note === this.noted) return this.noting;
-    this.noted = note;
+    const changed = JSON.stringify(viewer) !== JSON.stringify(this.viewer);
     this.viewer = viewer;
     // One after the other, so the last one stands.
     this.noting = this.noting
@@ -291,7 +288,7 @@ export class DeviceAccounts {
       .catch((err) => {
         console.warn("Could not note who uses this device", err);
       });
-    this.notify();
+    if (changed) this.notify();
     return this.noting;
   }
 

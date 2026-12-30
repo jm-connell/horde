@@ -713,4 +713,44 @@ test.describe("parental limits and the videos saved on a device", () => {
     await page.getByRole("button", { name: "Unlock", exact: true }).click();
     await expect(saved(page, TITLE)).toBeVisible();
   });
+
+  test("the tab in front decides who uses the device", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(180_000);
+    await signInAs(page, ADMIN);
+    await setSharing(page, false, ADMIN.password);
+    const { harbor } = await saveBoth(page);
+    await page.goto("/offline");
+    await page.getByRole("button", { name: "Set up offline unlock" }).click();
+    await confirmUnlockSetup(page, ADMIN.password);
+    await page.goto("/account");
+    await signOut(page);
+    await limitMember(["Kiln"]);
+    await signInAs(page, MEMBER);
+    await page.goto("/offline");
+
+    // The owner unlocks in another tab while there is no connection.
+    const other = await context.newPage();
+    await other.goto("/offline");
+    await goOffline(other);
+    await other
+      .locator("[data-horde='private-downloads-notice']")
+      .getByRole("button", { name: "Unlock" })
+      .click();
+    await other.getByLabel("Password for admin").fill(ADMIN.password);
+    await other.getByRole("button", { name: "Unlock", exact: true }).click();
+    await expect(saved(other, TITLE)).toBeVisible();
+    expect(await answer(other, `/api/videos/${harbor}/stream`)).toBe(200);
+    await other.close();
+
+    await goOnline(page);
+    await expect(page.locator('[data-horde="account-menu"]')).toContainText(
+      "member"
+    );
+    await expect
+      .poll(() => answer(page, `/api/videos/${harbor}/stream`))
+      .toBe(404);
+  });
 });

@@ -348,9 +348,14 @@ export async function readViewer(): Promise<Viewer | null | undefined> {
 export async function writeViewer(viewer: Viewer | null): Promise<void> {
   // Without them (plain http) nothing is saved, and there is no worker.
   if (typeof caches === "undefined") return;
+  const note = JSON.stringify(viewer);
   const cache = await caches.open(VIEWER_CACHE);
+  // Another tab may have changed it since this one last did, so look. On a full
+  // device the right note stays, where writing it again would fail.
+  const noted = await cache.match(VIEWER_URL);
+  if (noted && (await noted.text()) === note) return;
   try {
-    await cache.put(VIEWER_URL, new Response(JSON.stringify(viewer)));
+    await cache.put(VIEWER_URL, new Response(note));
   } catch (err) {
     // No room, say. Nobody noted is safer than whoever was here before.
     await cache.delete(VIEWER_URL);

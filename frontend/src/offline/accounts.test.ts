@@ -407,6 +407,18 @@ describe("DeviceAccounts", () => {
     expect(viewers).toEqual([null]);
   });
 
+  it("notes its viewer again after another tab noted someone else", async () => {
+    const { store, viewers } = memoryStore();
+    const kid: Viewer = { id: KID, username: "kid", limits: [] };
+    const jon: Viewer = { id: JON, username: "jon", limits: null };
+    const tab = new DeviceAccounts(store, FAST);
+    await tab.setViewer(kid);
+    await new DeviceAccounts(store, FAST).setViewer(jon);
+    // The server tells this tab again who is signed in.
+    await tab.setViewer(kid);
+    expect(viewers[viewers.length - 1]).toEqual(kid);
+  });
+
   it("adds the limits to an older version's record", async () => {
     const { store, stored } = memoryStore([account(KID, "kid", true)]);
     const devices = new DeviceAccounts(store, FAST);
