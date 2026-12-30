@@ -46,6 +46,9 @@ export function createQueryClient(): QueryClient {
     queryKeys.history.continueStreams,
     queryKeys.history.continueYoutube,
     queryKeys.videos.left,
+    // Search results, "Said in videos" among them.
+    queryKeys.search.left,
+    queryKeys.ask.all,
   ])
     client.setQueryDefaults(queryKey, { gcTime: Infinity });
   return client;

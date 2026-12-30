@@ -46,6 +46,7 @@ Server data is read through **TanStack Query** (`src/queries/`). Types come from
 
 - One query key per resource (`queries/keys.ts`), so screens share a request and a returning screen paints the cached value while it revalidates. Status data (AI status, system stats, activity, catalog and metadata sync) polls only on the screens that show it, and not in background tabs.
 - The library list is a `useInfiniteQuery` over the cursor API: the first page paints, the rest streams in, a failed page keeps the pages already loaded, and a refetch replaces the list only when every page has arrived.
+- Back returns to the place in a list only when the list is the same at once, so what a page showed is kept in the cache for the session: channel pages by channel, Recommended and a search's layout and sections by history entry (`hooks/useKeptForBack.ts`), a search's results by what was searched for, and the library lists of the page that was left last (`keepVideoLists`).
 - Download jobs and per-job progress live in the cache: SSE events go in with `setQueryData`, and polling is only a fallback while the stream is down.
 - Writes are `useMutation` calls that invalidate or update the cache; a failure with no inline handling goes through `showError`.
 - The client uses `networkMode: "always"` because offline mode is tracked by `offline/connectivity`, and each signed-in user gets a new client and a remounted subtree, so nothing of the previous account survives a user change.

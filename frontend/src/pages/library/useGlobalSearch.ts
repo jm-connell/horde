@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useNavigationType } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import {
   appendUnseenFeedEntries,
@@ -8,12 +10,21 @@ import { useDownloads } from "../../context/DownloadContext";
 import { useSearch } from "../../context/SearchContext";
 import { useToast } from "../../context/ToastContext";
 import { extractYouTubeId } from "../../hooks/useSponsorBlock";
+import { queryKeys } from "../../queries/keys";
 import type { ChannelFeedEntry, Video } from "../../types";
 import { YOUTUBE_SEARCH_PAGE_SIZE } from "../libraryCatalogProgress";
 import { useSettings } from "../../hooks/useSettings";
 
 /** One empty list: clearing it at each letter must not draw the results again. */
 const NO_ENTRIES: ChannelFeedEntry[] = [];
+
+/** What YouTube had answered for a search. */
+interface FoundOnYoutube {
+  entries: ChannelFeedEntry[];
+  hasMore: boolean;
+  /** Where the next page starts. */
+  offset: number;
+}
 
 /**
  * Results beyond the library for a home-page search: videos from indexed
@@ -53,18 +64,43 @@ export function useGlobalSearch(input: {
   /** The query `youtubeResults` answer ("" while none has answered). */
   const [youtubeResultsFor, setYoutubeResultsFor] = useState("");
 
-  useEffect(() => {
+  // Back to a search shows what it had found at once, before the browser goes
+  // to where the page was (so layout effects), and asks YouTube nothing.
+  const queryClient = useQueryClient();
+  const wentBackTo = useRef<string | null>(null);
+  wentBackTo.current = useNavigationType() === "POP" ? debouncedSearch : null;
+  const foundBefore = useCallback(
+    <T>(q: string, source: "stream" | "youtube") =>
+      wentBackTo.current === q
+        ? queryClient.getQueryData<T>(queryKeys.search.found(q, source))
+        : undefined,
+    [queryClient]
+  );
+  useLayoutEffect(() => {
+    // (Not a search that failed.)
+    if (youtubeResultsFor && youtubeResults !== NO_ENTRIES)
+      queryClient.setQueryData<FoundOnYoutube>(
+        queryKeys.search.found(youtubeResultsFor, "youtube"),
+        {
+          entries: youtubeResults,
+          hasMore: youtubeHasMore,
+          offset: youtubeFetchOffsetRef.current,
+        }
+      );
+  }, [queryClient, youtubeResultsFor, youtubeResults, youtubeHasMore]);
+
+  useLayoutEffect(() => {
     const trimmed = search.trim();
-    if (committedQuery === trimmed) {
+    if (committedQuery === trimmed || foundBefore(trimmed, "youtube")) {
       setYoutubeQuery(trimmed);
       return;
     }
     const id = setTimeout(() => setYoutubeQuery(trimmed), 800);
     return () => clearTimeout(id);
-  }, [search, committedQuery]);
+  }, [search, committedQuery, foundBefore]);
 
   // Global catalog search (home search only — channel pages use feed search).
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!debouncedSearch || activeChannel) {
       setStreamResults([]);
       setStreamResultsFor("");
@@ -72,11 +108,20 @@ export function useGlobalSearch(input: {
       return;
     }
     let cancelled = false;
-    setStreamLoading(true);
+    const found = foundBefore<ChannelFeedEntry[]>(debouncedSearch, "stream");
+    if (found) {
+      setStreamResults(found);
+      setStreamResultsFor(debouncedSearch);
+    }
+    setStreamLoading(!found);
     api
       .searchChannelCatalog({ q: debouncedSearch, limit: 40 })
       .then((page) => {
         if (cancelled) return;
+        queryClient.setQueryData(
+          queryKeys.search.found(debouncedSearch, "stream"),
+          page.entries
+        );
         setStreamResults(page.entries ?? []);
         setStreamResultsFor(debouncedSearch);
       })
@@ -91,9 +136,9 @@ export function useGlobalSearch(input: {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, activeChannel, refreshKey]);
+  }, [debouncedSearch, activeChannel, refreshKey, foundBefore, queryClient]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     youtubeMoreAcRef.current?.abort();
     youtubeMoreAcRef.current = null;
     const q = youtubeQuery.trim();
@@ -111,13 +156,15 @@ export function useGlobalSearch(input: {
       youtubeFetchOffsetRef.current = 0;
       return;
     }
-    const ac = new AbortController();
-    setYoutubeResults(NO_ENTRIES);
-    setYoutubeResultsFor("");
-    setYoutubeHasMore(false);
-    setYoutubeLoading(true);
+    const found = foundBefore<FoundOnYoutube>(q, "youtube");
+    setYoutubeResults(found?.entries ?? NO_ENTRIES);
+    setYoutubeResultsFor(found ? q : "");
+    setYoutubeHasMore(found?.hasMore ?? false);
+    setYoutubeLoading(!found);
     setYoutubeLoadingMore(false);
-    youtubeFetchOffsetRef.current = 0;
+    youtubeFetchOffsetRef.current = found?.offset ?? 0;
+    if (found) return;
+    const ac = new AbortController();
     api
       .searchYoutubeVideos({
         q,
@@ -156,6 +203,7 @@ export function useGlobalSearch(input: {
     setYoutubeVideoSearch,
     activeChannel,
     refreshKey,
+    foundBefore,
   ]);
 
   const loadMoreYoutube = useCallback(() => {

@@ -101,6 +101,12 @@ export const queryKeys = {
     detail: (id: number) => ["videos", "detail", id] as const,
     related: (id: number) => ["videos", "related", id] as const,
   },
+  /** What a home-page search had found, and how it was shown, for Back. */
+  search: {
+    left: ["search", "left"] as const,
+    found: (q: string, source: "stream" | "youtube") =>
+      ["search", "left", q, source] as const,
+  },
   tags: {
     all: ["tags"] as const,
     stats: (channel: string | undefined) =>
@@ -157,6 +163,7 @@ export const queryKeys = {
     list: ["users", "list"] as const,
   },
   ask: {
+    all: ["ask"] as const,
     channels: ["ask", "channels"] as const,
     threads: ["ask", "threads"] as const,
     search: (q: string, channelIds: number[]) =>

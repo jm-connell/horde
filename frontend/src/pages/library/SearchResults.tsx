@@ -15,7 +15,9 @@ import { videoGridClassName } from "./videoGridClassName";
 import type { useGlobalSearch } from "./useGlobalSearch";
 import { ChevronIcon } from "../../components/icons";
 import { button } from "../../components/buttons";
+import { useKeptForBack } from "../../hooks/useKeptForBack";
 import { useAskChannels, useAskSearch } from "../../queries/ask";
+import { queryKeys } from "../../queries/keys";
 import { groupByVideo } from "../ask/askLinks";
 import SaidInVideos from "./SaidInVideos";
 import { useSettings } from "../../hooks/useSettings";
@@ -52,7 +54,9 @@ function SearchResultSection({
   footer?: ReactNode;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [left, keep] = useKeptForBack<boolean>([...queryKeys.search.left, id]);
+  const [open, setOpen] = useState(left ?? defaultOpen);
+  keep.current = open;
   const bodyId = useId();
   return (
     <section id={id} className="scroll-mt-24 space-y-3" aria-busy={loading}>
@@ -284,7 +288,11 @@ export default function SearchResults({
     global.streamResultsFor === query &&
     !askChannels.isPending &&
     (!saidOn || said.isError || (said.isSuccess && !said.isPlaceholderData));
-  const layoutRef = useRef<MixedLayout | null>(null);
+  const [leftLayout, keepLayout] = useKeptForBack<MixedLayout>([
+    ...queryKeys.search.left,
+    "layout",
+  ]);
+  const layoutRef = useRef<MixedLayout | null>(leftLayout ?? null);
   const layout = useMemo(
     () =>
       mixed
@@ -297,6 +305,7 @@ export default function SearchResults({
         : null,
     [mixed, scored, query, localSettled, youtubeOn, youtubeSettled]
   );
+  keepLayout.current = layout ?? undefined;
   useEffect(() => {
     layoutRef.current = layout;
   }, [layout]);

@@ -411,6 +411,99 @@ test("Back returns to the place in Recommended, the cards as they were", async (
   await expect(cards.first()).not.toHaveAttribute("data-rec-key", before[0]!);
 });
 
+/** A search with 40 results to stream and 45 on YouTube, 20 at a time. */
+async function stubLongSearch(page: import("@playwright/test").Page) {
+  const entries = (kind: string, count: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const id = `${kind}${String(i).padStart(11 - kind.length, "0")}`;
+      return {
+        id,
+        url: `https://www.youtube.com/watch?v=${id}`,
+        title: `Harbor ${kind} ${i + 1}.`,
+        channel: "Coastal Walks",
+        in_library: false,
+      };
+    });
+  const streams = entries("stream", 40);
+  const videos = entries("video", 45);
+  await page.route("**/api/settings", async (route) => {
+    // Not the layout picked in the test: that save can outlast it.
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), youtube_video_search: true },
+    });
+  });
+  await page.route("**/api/channels/catalog/search**", (route) =>
+    route.fulfill({
+      json: { channel: null, entries: streams, has_more: false },
+    })
+  );
+  await page.route("**/api/youtube/search**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const offset = Number(params.get("offset") ?? 0);
+    return route.fulfill({
+      json: {
+        entries: videos.slice(offset, offset + 20),
+        has_more: offset + 20 < videos.length,
+        youtube_video_search_effective: true,
+      },
+    });
+  });
+  await page.route(/\/api\/preview\//, (route) =>
+    route.fulfill({ status: 404, json: { detail: "offline", code: "x" } })
+  );
+}
+
+for (const layout of ["Mixed", "Sections"]) {
+  test(`Back returns to the place in the search results, ${layout}`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await stubLongSearch(page);
+    await page.goto("/");
+    await expect(videoCard(page, "Kiln fire")).toBeVisible();
+    await (await openSearchBox(page)).fill("Harbor");
+    await page
+      .getByRole("group", { name: "Results layout" })
+      .getByRole("button", { name: layout })
+      .click();
+    await expect(feedCard(page, "Harbor video 20.")).toBeAttached();
+    await page.getByRole("button", { name: "Load more" }).click();
+    const card = feedCard(page, "Harbor video 35.");
+    await expect(card).toBeAttached();
+    // One that starts folded, and one that starts open.
+    const section = page.getByRole("button", {
+      name: layout === "Mixed" ? /^Rest of your/ : /^Available to stream/,
+    });
+    await section.click();
+    const open = layout === "Mixed" ? "true" : "false";
+    await expect(section).toHaveAttribute("aria-expanded", open);
+
+    const shown = () => page.locator("main h3").allTextContents();
+    const top = () =>
+      card.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const left = await top();
+    const before = await shown();
+    await card.getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/watch\?/);
+    await expect(section).toHaveCount(0);
+
+    // A long video: longer than the lists are otherwise kept.
+    await page.clock.fastForward("20:00");
+    await page.goBack();
+    await expect(section).toHaveAttribute("aria-expanded", open);
+    for (const wait of [0, 1500]) {
+      // Nor does a late answer move it.
+      await page.waitForTimeout(wait);
+      expect(await shown()).toEqual(before);
+      expect(Math.abs((await top()) - left)).toBeLessThan(80);
+    }
+  });
+}
+
 test("a window made narrow and wide again keeps the channel rail open", async ({
   page,
 }) => {
