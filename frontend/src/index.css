@@ -153,6 +153,13 @@ html {
   overflow-y: auto;
 }
 
+/* Parental controls (HideOutsideLinks in App.tsx): every link out of Horde opens
+   a tab of its own or leads to the wiki. Those with a place in a sentence are
+   left out where they are written. */
+html[data-no-way-out] :is(a[target="_blank"], a[href*="/wiki/"]) {
+  display: none !important;
+}
+
 /* Overlay thumbs: hide native bars so GTK cannot draw stepper triangles
    or a track. OverlayScrollThumb paints the accent pill on hover/scroll. */
 html,

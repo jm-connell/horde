@@ -245,6 +245,7 @@ function AppShell() {
           server has not confirmed as its own: not a sign-in to remember. */}
       {offlineAs === null && <KeepLoginLook />}
       <TopNav />
+      <HideOutsideLinks />
       <AppRoutes />
       <AppFooter />
       <BottomTabBar />
@@ -254,6 +255,16 @@ function AppShell() {
       <PullToRefresh />
     </PageUnderPlayer>
   );
+}
+
+/** Parental controls: tells index.css to leave out what links to other sites, and
+ *  to the wiki, which does. */
+function HideOutsideLinks() {
+  const hidden = useAuth().user?.hide_youtube_links ?? false;
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-no-way-out", hidden);
+  }, [hidden]);
+  return null;
 }
 
 /**

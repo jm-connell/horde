@@ -16,6 +16,7 @@ export default function MemberWelcome() {
   const installed = useInstalledApp();
   const isMobile = useIsMobile();
   if (!user || user.is_admin || settings.memberWelcomeDone) return null;
+  const hideLinks = user.hide_youtube_links;
   return (
     <section
       aria-labelledby="member-welcome"
@@ -47,14 +48,21 @@ export default function MemberWelcome() {
           </li>
         )}
         <li>
-          On a phone, add Horde to your home screen for the installed app (
-          <a
-            href={withBase("/wiki/guides/offline/")}
-            className="text-accent hover:underline"
-          >
-            how
-          </a>
-          ).
+          On a phone, add Horde to your home screen for the installed app
+          {!hideLinks && (
+            <>
+              {" "}
+              (
+              <a
+                href={withBase("/wiki/guides/offline/")}
+                className="text-accent hover:underline"
+              >
+                how
+              </a>
+              )
+            </>
+          )}
+          .
         </li>
         {can("use_ai") && (
           <li>

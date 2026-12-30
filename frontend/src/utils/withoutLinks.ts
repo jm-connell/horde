@@ -1,7 +1,18 @@
+/** The ends of a name that is an address without "https://" too. Not every one
+ *  there is: "Node.js" and "e.g." are words. */
+const ENDS =
+  "com|net|org|tv|gg|io|co|ly|app|dev|link|bio|shop|store|site|online|info|biz|xyz|social|club|blog|fm|cc|edu|gov|uk|eu|jp|ca|au|nz";
+/** Those that are words, after a full stop without its space: only with a path. */
+const WORD_ENDS =
+  "to|be|me|ee|fi|live|space|art|ie|de|at|ch|fr|es|it|pt|nl|pl|se|no|dk|cz|ru|ua|in|kr|cn|br|mx|za|us";
+/** What closes a sentence or a bracket is not the address's. */
+const TAIL = `\\S*[^\\s.,;:!?)\\]>"”’]`;
 /** An address in running text: with https://, or as people type them ("youtu.be/x",
  *  "www.site.org", "shop.example.com"); a mail address goes the same way. */
-const ADDRESS =
-  /(?:https?:\/\/|www\.)\S*[^\s.,;:!?)\]>"”’]|(?:[\w.+-]+@)?(?:[a-z0-9-]+\.)+(?:[a-z]{2,}\/(?:\S*[^\s.,;:!?)\]>"”’])?|(?:com|net|org|tv|gg|io|co|me|ly|to|be|app|link|shop|store|site|live|info|edu|gov|uk|de|fr|ca|au|nz|eu|us|jp)\b)/gi;
+const ADDRESS = new RegExp(
+  `(?:https?://|www\\.)${TAIL}|(?:[\\w.+-]+@)?(?:[a-z0-9-]+\\.)+(?:(?:${ENDS})(?![\\w-])(?:[/?#:]${TAIL}|/)?|(?:${WORD_ENDS})/(?:${TAIL})?)`,
+  "gi"
+);
 /** Longer than any word: only looked at for a dot, as the search above takes the
  *  square of its length. */
 const LONG_WORD = 1000;
@@ -11,6 +22,8 @@ const withoutAddress = (word: string) =>
       ? ""
       : word
     : word.replace(ADDRESS, "");
+/** A line that ends with one of these said what the address was. */
+const LABEL_END = /(?:[:\-–—|>►▶→➡»⇒•👉👇🔗]\uFE0F?)$/u;
 /** What an address leaves behind in the middle of a sentence. */
 const EMPTY_BRACKETS = /\( ?\)|\[ ?\]|< ?>/g;
 
@@ -30,8 +43,7 @@ export function withoutLinks(text: string): string {
       .replace(/\s+/g, " ")
       .replace(/ ([,.;:!?])/g, "$1")
       .trim();
-    const label =
-      !/[\p{L}\p{N}][.!?…"”)]*$/u.test(kept) || kept.split(/\s+/).length < 3;
+    const label = LABEL_END.test(kept) || kept.split(" ").length < 3;
     return label ? null : kept;
   });
   const headsNothing = (at: number) => {

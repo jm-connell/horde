@@ -13,10 +13,9 @@ import {
   panelHeightRange,
   usePanelSize,
 } from "../hooks/usePanelSize";
-import { useAuth } from "../context/AuthContext";
+import { useShownText } from "../hooks/useShownText";
 import { useSettings } from "../hooks/useSettings";
 import type { Chapter } from "../utils";
-import { withoutLinks } from "../utils/withoutLinks";
 import { ChevronIcon, CloseIcon } from "./icons";
 
 const COLLAPSED_REM_SIDE = 12;
@@ -176,9 +175,8 @@ export default function WatchMeta({
   const [tagDraft, setTagDraft] = useState("");
   const isMobile = useIsMobile();
 
-  const hideLinks = useAuth().user?.hide_youtube_links;
-  const shown = hideLinks ? withoutLinks(description ?? "") : description;
-  const descriptionBody = (shown ?? "").trim() ? shown : null;
+  const shown = useShownText()(description ?? "");
+  const descriptionBody = shown.trim() ? shown : null;
   const hasTags = tags.length > 0 || aiTags.length > 0 || userTags.length > 0;
   const showLibraryExtras = !!(notes || hasTags);
   const showDescriptionText = settings.showDescription && !!descriptionBody;

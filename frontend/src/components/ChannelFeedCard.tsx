@@ -5,6 +5,7 @@ import { api, streamUrl } from "../api";
 import { usePlaybackSession } from "../context/PlaybackContext";
 import type { QueueEntry } from "../context/playbackQueue";
 import { useCardPreview } from "../hooks/useCardPreview";
+import { useShownText } from "../hooks/useShownText";
 import { useStreamWarmup } from "../hooks/useStreamWarmup";
 import { maxPresetLabel } from "../presets";
 import type { ChannelFeedEntry } from "../types";
@@ -399,7 +400,9 @@ export default function ChannelFeedCard({
     },
     channelName
   );
-  const matchTip = visibleMatchReasonTip(entry.match_reason, searchQuery);
+  const shown = useShownText();
+  const foundBy = visibleMatchReasonTip(entry.match_reason, searchQuery);
+  const matchTip = foundBy && shown(foundBy);
   const queueEntry: QueueEntry | null =
     href && entry.url
       ? {

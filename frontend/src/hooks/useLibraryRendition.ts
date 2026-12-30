@@ -265,7 +265,6 @@ export function useLibraryRendition(
   const handleOriginalError = useCallback(
     async (error: MediaError | null): Promise<boolean | string> => {
       if (!video || offline) return false;
-      if (choice.rendition !== "original") return false;
       const failure = await originalFailure(error, streamUrl(video.id));
       // Another video opened while checking: nothing to show for this one.
       if (videoIdRef.current !== video.id) return true;
@@ -277,6 +276,7 @@ export function useLibraryRendition(
         return limited
           ? "This channel is not one you can watch"
           : "This video is no longer in the library";
+      if (choice.rendition !== "original") return false;
       // Every device plays H.264: it failing is a real error.
       if (video.vcodec === "h264" && (video.bit_depth ?? 8) <= 8) return false;
       if (failure !== "format") return false;

@@ -82,18 +82,23 @@ export function OneTimeImportNotice({ asOf }: { asOf?: string | null }) {
 }
 
 function Steps() {
+  const hideLinks = useAuth().user?.hide_youtube_links;
   return (
     <ol className="list-decimal space-y-1 pl-5 text-xs text-muted">
       <li>
         Open{" "}
-        <a
-          href="https://takeout.google.com/"
-          target="_blank"
-          rel="noreferrer noopener"
-          className="text-accent hover:underline"
-        >
-          Google Takeout
-        </a>
+        {hideLinks ? (
+          "Google Takeout"
+        ) : (
+          <a
+            href="https://takeout.google.com/"
+            target="_blank"
+            rel="noreferrer noopener"
+            className="text-accent hover:underline"
+          >
+            Google Takeout
+          </a>
+        )}
         , choose <span className="text-gray-300">Deselect all</span>, then tick{" "}
         <span className="text-gray-300">YouTube and YouTube Music</span>.
       </li>

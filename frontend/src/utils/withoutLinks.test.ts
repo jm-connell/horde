@@ -34,8 +34,24 @@ describe("withoutLinks", () => {
     );
   });
 
+  it("keeps what was said beside an address, and knows the less common ones", () => {
+    expect(withoutLinks("I love it! https://site.com ❤️")).toBe(
+      "I love it! ❤️"
+    );
+    for (const address of [
+      "example.xyz",
+      "mastodon.social/@me",
+      "mail@example.dev",
+      "https://t.co/x",
+      "linktr.ee/me",
+      "example.com:8080/a",
+    ])
+      expect(withoutLinks(`Find it at ${address}.`)).toBe("Find it at.");
+  });
+
   it("leaves text without addresses as it is", () => {
-    const text = "0:00  Intro\n1:20 and/or 3.5 mm... Dr. Who v1.2\n\n\n\nEnd";
+    const text =
+      "0:00  Intro\n1:20 and/or 3.5 mm... Dr. Who v1.2\nRunning Node.js/npm in the terminal, e.g. main.py. Done.it works\n\n\n\nEnd";
     expect(withoutLinks(text)).toBe(text.replace("\n\n\n\n", "\n\n"));
   });
 });

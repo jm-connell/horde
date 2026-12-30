@@ -13,8 +13,7 @@ import type { ChatReplayItem } from "../../../types";
 import { type ChatItemsStore, useChatItems } from "./chatItems";
 import type { ChatReplayState } from "./useChatReplay";
 import { useChatScroll } from "./useChatScroll";
-import { useAuth } from "../../../context/AuthContext";
-import { withoutLinks } from "../../../utils/withoutLinks";
+import { useShownText } from "../../../hooks/useShownText";
 
 export type ChatPanelVariant =
   "sidebar" | "inline" | "sideways" | "beside-player";
@@ -148,7 +147,7 @@ function AuthorName({ item }: { item: ChatReplayItem }) {
 }
 
 function Runs({ item }: { item: ChatReplayItem }) {
-  const hideLinks = useAuth().user?.hide_youtube_links;
+  const shown = useShownText();
   return (
     <>
       {(item.runs ?? []).map((run, i) =>
@@ -163,9 +162,7 @@ function Runs({ item }: { item: ChatReplayItem }) {
             className="inline h-[1.25em] w-auto align-text-bottom"
           />
         ) : (
-          <span key={i}>
-            {hideLinks ? withoutLinks(run.text ?? "") : run.text}
-          </span>
+          <span key={i}>{shown(run.text ?? "")}</span>
         )
       )}
     </>

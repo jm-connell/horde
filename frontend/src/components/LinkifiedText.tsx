@@ -1,7 +1,6 @@
 import { Fragment, type ReactNode } from "react";
-import { useAuth } from "../context/AuthContext";
+import { useShownText } from "../hooks/useShownText";
 import { parseInlineTimestamp, safeHref, TIMESTAMP_INLINE_RE } from "../utils";
-import { withoutLinks } from "../utils/withoutLinks";
 
 const URL_RE = /(https?:\/\/[^\s]+)/g;
 
@@ -70,9 +69,8 @@ export default function LinkifiedText({
   /** Called after a timestamp in the text seeks the player. */
   onTimestamp?: () => void;
 }) {
-  // Parental controls: no address, not even as text.
-  const hideLinks = useAuth().user?.hide_youtube_links;
-  const parts = (hideLinks ? withoutLinks(text) : text).split(URL_RE);
+  // For some accounts there is no address in it, not even as text.
+  const parts = useShownText()(text).split(URL_RE);
   return (
     <>
       {parts.map((part, i) => {
