@@ -194,6 +194,14 @@ def _owners(session: Session, jobs: Iterable[DownloadJob]) -> dict[int, int]:
     return owners
 
 
+def of_others(
+    session: Session, user: AuthUser, jobs: Iterable[DownloadJob]
+) -> set[int]:
+    """The ids among ``jobs`` that are other people's (``_owners``)."""
+    owners = _owners(session, jobs)
+    return {job_id for job_id, owner in owners.items() if owner != user.id}
+
+
 def _waiting_of(session: Session, user: AuthUser) -> list[DownloadJob]:
     """The waiting jobs this user may act on all at once.
 
@@ -229,12 +237,7 @@ def clear_finished(
         ).all()
     )
     hidden = device_access.hidden_job_ids(session, user, finished)
-    owners = _owners(session, finished)
-    others = {
-        job_id
-        for job in finished
-        if owners.get(job_id := require_id(job), user.id) != user.id
-    }
+    others = of_others(session, user, finished)
     keep = hidden if everyone and user.is_admin else hidden | others
     cleared = [job for job in finished if job.id not in keep]
     for job in cleared:

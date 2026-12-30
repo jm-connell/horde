@@ -268,7 +268,7 @@ Completed jobs stay in **Recent downloads**. **Clear all** takes your own finish
 |---------|----------------|
 | **Watch →** | Open the library video |
 | **Delete** | Removes the video **and file** from the library. The card stays so you can **Redownload**. |
-| **×** | Hides the card only. The video stays in the library. |
+| **×** | Takes the card off the list, which everybody sees. The video stays in the library. On other people's cards only an administrator has it. |
 | **+ Playlist** | Add the finished video to a local playlist |
 
 You can still attach a note while a download is queued or in progress. After it finishes, edit notes from the watch page.

@@ -334,6 +334,29 @@ def test_clearing_the_list_leaves_what_other_people_asked_for(
     assert admins not in _listed_ids(other_client)
 
 
+def test_a_card_is_taken_off_the_list_by_whose_it_is(
+    init_db, admin_user, member_user, client, member_client
+):
+    """The list is everyone's: a member's x does not take other people's off it."""
+    admins = _library_job(init_db, admin_user)
+    own = _library_job(init_db, member_user)
+    automatic = _library_job(init_db)
+
+    def removable(c: TestClient) -> set[int]:
+        return {j["id"] for j in c.get("/api/downloads").json() if j["may_remove"]}
+
+    assert removable(member_client) == {own, automatic}
+    assert removable(client) == {admins, own, automatic}
+
+    refused = member_client.delete(f"/api/downloads/{admins}")
+    assert (refused.status_code, refused.json()["code"]) == (403, "not_your_download")
+    assert admins in _listed_ids(client)
+    assert member_client.delete(f"/api/downloads/{own}").status_code == 204
+    assert member_client.delete(f"/api/downloads/{automatic}").status_code == 204
+    members = _library_job(init_db, member_user)
+    assert client.delete(f"/api/downloads/{members}").status_code == 204
+
+
 def test_downloads_of_somebodys_playlist_are_theirs(
     init_db, member_user, member_client, other_client
 ):

@@ -554,6 +554,18 @@ test("other people's downloads are named as theirs, and cleared only on request"
   await expect(card(theirs, "Members clip")).toContainText("To your device");
   await expect(card(theirs, "Admins clip")).toContainText("To another device");
 
+  // The list is everyone's: a member takes only their own cards off it.
+  const remove = { name: "Remove from list" };
+  await expect(
+    card(theirs, "Members clip").getByRole("button", remove)
+  ).toBeVisible();
+  await expect(
+    card(theirs, "Admins clip").getByRole("button", remove)
+  ).toHaveCount(0);
+  await expect(
+    card(page, "Members clip").getByRole("button", remove)
+  ).toBeVisible();
+
   // A member clears their own list only.
   await theirs.getByRole("button", { name: "Clear yours" }).click();
   await expect(theirs.getByText("Members clip")).toHaveCount(0);

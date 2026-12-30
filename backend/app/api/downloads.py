@@ -257,6 +257,7 @@ def _enrich_jobs(
             .where(col(DownloadRequester.job_id).in_([j.id for j in jobs]))
         ).all()
     }
+    kept = set() if user.is_admin else download_jobs.of_others(session, user, jobs)
     lookups = current().lookups
     out: list[DownloadJobRead] = []
     for j in jobs:
@@ -284,6 +285,7 @@ def _enrich_jobs(
                     else None,
                     "mine": mine,
                     "requested_by": requester if user.is_admin and not mine else None,
+                    "may_remove": j.id not in kept,
                     "subtitles": [
                         SubtitleTrack(lang=lang) for lang in _device_subtitles(j)
                     ],
@@ -953,6 +955,13 @@ def dismiss_job(
         raise HTTPException(
             status_code=409,
             detail="Only finished jobs can be removed from the list",
+        )
+    # The list is everyone's, so this has the rule of clearing it.
+    if not user.is_admin and download_jobs.of_others(session, user, [job]):
+        raise CodedHTTPException(
+            403,
+            "Only who asked for this download, or an administrator, can remove it",
+            "not_your_download",
         )
     if job.destination == DownloadDestination.device.value:
         download_staging.cleanup_device_job_files(require_id(job), job.device_file_path)

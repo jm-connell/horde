@@ -406,6 +406,8 @@ class DownloadJobRead(BaseModel):
     mine: bool = False
     #: The other account that asked for it. For administrators only.
     requested_by: str | None = None
+    #: Finished, the caller may take it off the list, which everybody sees.
+    may_remove: bool = True
     progress: float
     title: str | None
     title_override: str | None

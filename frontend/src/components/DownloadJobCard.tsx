@@ -130,6 +130,7 @@ function DownloadJobCard({
   const completed = status === "completed";
   const failed = status === "error";
   const cancelled = status === "cancelled";
+  const ended = completed || failed || cancelled;
   const canChangeQuality = canChangeJobQuality(
     status,
     failed,
@@ -347,7 +348,7 @@ function DownloadJobCard({
   };
 
   const onDismiss = async () => {
-    if (completed || failed || cancelled) {
+    if (ended) {
       if (skipDismissConfirm()) {
         await dismissJob(job.id);
         return;
@@ -614,29 +615,28 @@ function DownloadJobCard({
                 {statusLabel}
               </span>
             )}
-            <button
-              type="button"
-              onClick={onDismiss}
-              className={
-                completed || failed || cancelled
-                  ? "flex h-7 w-7 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-400 hover:bg-ink-700 hover:text-gray-200"
-                  : "flex h-7 w-7 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-300 hover:border-danger/60 hover:bg-danger/10 hover:text-danger"
-              }
-              title={
-                completed || failed || cancelled
-                  ? completed
-                    ? "Remove from list (video stays in library)"
-                    : "Remove from list"
-                  : "Cancel download"
-              }
-              aria-label={
-                completed || failed || cancelled
-                  ? "Remove from list"
-                  : "Cancel download"
-              }
-            >
-              <CloseIcon />
-            </button>
+            {/* Finished, it goes off everybody's list: not somebody else's. */}
+            {(!ended || job.may_remove !== false) && (
+              <button
+                type="button"
+                onClick={onDismiss}
+                className={
+                  ended
+                    ? "flex h-7 w-7 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-400 hover:bg-ink-700 hover:text-gray-200"
+                    : "flex h-7 w-7 items-center justify-center rounded-md border border-ink-600 bg-ink-800 text-base leading-none text-gray-300 hover:border-danger/60 hover:bg-danger/10 hover:text-danger"
+                }
+                title={
+                  ended
+                    ? completed
+                      ? "Remove from list (video stays in library)"
+                      : "Remove from list"
+                    : "Cancel download"
+                }
+                aria-label={ended ? "Remove from list" : "Cancel download"}
+              >
+                <CloseIcon />
+              </button>
+            )}
           </div>
         </div>
 

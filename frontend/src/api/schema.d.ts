@@ -7841,6 +7841,11 @@ export interface components {
              */
             looked_up: boolean;
             /**
+             * May Remove
+             * @default true
+             */
+            may_remove: boolean;
+            /**
              * Mine
              * @default false
              */

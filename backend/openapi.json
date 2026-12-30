@@ -6630,6 +6630,11 @@
             "title": "Looked Up",
             "type": "boolean"
           },
+          "may_remove": {
+            "default": true,
+            "title": "May Remove",
+            "type": "boolean"
+          },
           "mine": {
             "default": false,
             "title": "Mine",
