@@ -95,7 +95,7 @@ export default function UsersSection() {
             aria-controls="create-user"
             onClick={() => setAdding((v) => !v)}
           >
-            {adding ? "Cancel" : "Add a user"}
+            {adding ? "Cancel" : "Add user"}
           </button>
         </div>
         {users === null ? (
@@ -413,7 +413,7 @@ function CreateUser({
         id="create-user-heading"
         className="mb-3 text-sm font-medium text-gray-200"
       >
-        Add a user
+        New user
       </h3>
       <form onSubmit={submit} className="max-w-md">
         <Field

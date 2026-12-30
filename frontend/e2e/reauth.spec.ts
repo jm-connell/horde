@@ -13,7 +13,7 @@ async function ageSessions(page: Page) {
 
 async function addUser(page: Page, username: string) {
   await page.goto("/account");
-  await page.getByRole("button", { name: "Add a user" }).click();
+  await page.getByRole("button", { name: "Add user" }).click();
   await page.getByLabel("Username").fill(username);
   await page
     .getByLabel("Password", { exact: true })

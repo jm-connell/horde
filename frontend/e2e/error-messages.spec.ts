@@ -28,7 +28,7 @@ test("adding a user with a taken name shows the reason next to the form", async 
   page,
 }) => {
   await page.goto("/account");
-  await page.getByRole("button", { name: "Add a user" }).click();
+  await page.getByRole("button", { name: "Add user" }).click();
   await page.getByLabel("Username").fill("member");
   await page.getByLabel("Password", { exact: true }).fill("another-password");
   await page.getByRole("button", { name: "Add user" }).click();

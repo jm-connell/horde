@@ -53,7 +53,7 @@ test("the account menu offers account settings and sign out only", async ({
   await expect(page.getByLabel("Current password")).toBeVisible();
   // The add-user form waits behind its button.
   await expect(page.getByLabel("Username")).toHaveCount(0);
-  await page.getByRole("button", { name: "Add a user" }).click();
+  await page.getByRole("button", { name: "Add user" }).click();
   await expect(page.getByLabel("Username")).toBeFocused();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByLabel("Username")).toHaveCount(0);

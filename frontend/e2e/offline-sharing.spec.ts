@@ -439,7 +439,7 @@ test.describe("sharing offline downloads between accounts", () => {
     page,
   }) => {
     await page.goto("/account");
-    await page.getByRole("button", { name: "Add a user" }).click();
+    await page.getByRole("button", { name: "Add user" }).click();
     await page.getByLabel("Username").fill("kid");
     await page.getByLabel("Password", { exact: true }).fill("kid-password-1");
     const box = page.getByLabel(

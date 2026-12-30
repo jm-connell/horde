@@ -123,7 +123,7 @@ test("the admin adds a member, who has their own history", async ({
   ).toBeVisible();
 
   await page.goto("/account");
-  await page.getByRole("button", { name: "Add a user" }).click();
+  await page.getByRole("button", { name: "Add user" }).click();
   await page.getByLabel("Username").fill("newbie");
   await page.getByLabel("Password", { exact: true }).fill("newbie-password");
   await page.getByRole("button", { name: "Add user" }).click();
