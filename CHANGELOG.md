@@ -9,6 +9,42 @@ All notable changes to Horde are documented here. The format follows
 
 ## [1.6.1] - 2026-12-30
 
+**TL;DR**
+
+- **Horde can live at a path of your address**, such as `example.com/horde`.
+- **Far fewer requests to YouTube and to your DNS server.** Horde looks who is live
+  only while somebody wants to know.
+- **On a phone, everything you can do with a video is in one ••• menu**, and Back
+  closes what is open before it leaves the page.
+- **Parental controls go further.** They can hide comments, live chat and links to
+  other sites, and cover the videos saved on a device.
+- **Subscriptions show up complete at once**, and the newest videos of one you just
+  added reach Recommended.
+- **Settings say more with fewer words**, and searching keeps up with your typing.
+
+**Upgrading to v1.6.1 does not require any additional action after upgrade.** The
+database is unchanged. A server that subscribes you to a channel when you download
+from it goes on doing so; you can change that under Settings → Library →
+Subscriptions. Members you already limited with parental controls keep seeing
+comments and links until you hide them in their account.
+
+### Reported issues fixed in this version
+
+- **[#275](https://github.com/jm-connell/horde/issues/275): a constant stream of
+  DNS lookups for YouTube.** A live check of one channel went through up to three
+  redirects, each with its own lookup, for every channel, every five minutes, day
+  and night. It is one request now, made only while Horde is open somewhere or you
+  want to be told when a channel goes live.
+- **[#276](https://github.com/jm-connell/horde/issues/276): no way to run Horde at
+  a path behind a reverse proxy.** Set `HORDE_BASE_PATH=/horde`; the proxy no longer
+  has to rewrite anything.
+- **[#281](https://github.com/jm-connell/horde/issues/281): searching at every
+  letter froze the browser and lost what was typed.** The page now follows a moment
+  after you stop typing.
+
+Thank you for the reports! If any of these issues are not resolved with v1.6.1,
+please say so on the issue or open a new issue.
+
 ### Added
 
 - **Horde can live at a path of a shared address,** such as
@@ -122,8 +158,6 @@ All notable changes to Horde are documented here. The format follows
   renamed one, the question came back on every visit, even after **Keep mine**.
 - **Closing a question leaves the page where it was.** On long pages, such as
   Settings and Account, it jumped to the top.
-- **A small video no longer complains about its quality.** Saving one in the 240p it
-  has said "Requested 480p but file is 240p".
 - **The time and the quality no longer overlap in the player** on a phone with the
   largest text.
 - **Subscriptions show who is live,** with a link to the broadcast. On a phone
@@ -260,9 +294,11 @@ All notable changes to Horde are documented here. The format follows
 - **A custom theme with a light background is readable.** Its text goes dark and
   its panels and boxes get visible edges, as in the built-in light themes.
 - **More of Horde works with the keyboard alone.** The size settings take Enter and
-  Space, Tab brings the player's hidden controls back, Theater and Fit keep the
-  focus, a question opened from a menu gives it back to the menu's button, and the
-  Download page's errors are read out.
+  Space, Tab reaches the player in Fit and brings hidden controls back, the speed
+  menu has its own arrow keys, and Escape in a list brings the old choice back (a
+  theme, for example). Theater, Fit, the ☰ menu and questions opened from a menu
+  keep the focus, the channels found on the Subscriptions page follow the arrow
+  keys, and the Download page's errors are read out.
 - **Large text and zoom hide less.** The menu scrolls when it is taller than the
   window, and a channel's buttons wrap on a phone.
 - **The player's controls can be read in light themes.** They are on the video,
@@ -327,7 +363,8 @@ All notable changes to Horde are documented here. The format follows
 - **"Next part" is only said of videos that are one.** Another song could be
   called that because both titles said "(Official Video)".
 - **A small video is offered in its own size.** The Download menu says 240p for a
-  240p video, not 480p.
+  240p video, not 480p, and saving it no longer ends with "Requested 480p but file
+  is 240p".
 - **Offline, a video that is not saved on your device says so.** It used to say
   "Video not found", also after the connection was back. Now it links to your
   offline videos and loads by itself once you are connected.
@@ -364,10 +401,6 @@ All notable changes to Horde are documented here. The format follows
 - **Easier to monitor and to run behind a proxy.** A new monitoring token comes
   with the addresses to use it at, and the Security card names what your proxy
   leaves out.
-- **More of Horde works with the keyboard alone.** The ☰ menu keeps the focus, the
-  speed menu has its own arrow keys, Tab reaches the player in Fit, Escape in a
-  list brings the old choice back (a theme, for example), and the channels found
-  on the Subscriptions page follow the arrow keys.
 - **Screen readers hear about downloads,** when yours start and are done, and the
   buttons on a card name their video.
 - **Small labels follow your text size,** the sign-in page keeps it, and the
