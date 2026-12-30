@@ -32,7 +32,7 @@ const MODES: ModeInfo[] = [
     title: "AV1 only",
     badge: "Recommended if your devices support it",
     summary:
-      "YouTube’s own files, up to 4K HDR. Won’t play on older iPhones, M1/M2 iPads and Macs, and many TVs.",
+      "YouTube’s own files, up to 4K HDR. Won’t play on older iPhones, many TVs, or in Safari on M1/M2 iPads and Macs.",
     storage: { level: "low", label: "Smallest" },
     compute: { level: "low", label: "None" },
     needsGpu: "none",

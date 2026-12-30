@@ -55,7 +55,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   },
   {
     tab: "appearance",
-    keywords: `interface motion navigation indicator nav liquid jelly underline fade dot focus glow lift spotlight hover motion cards controls translucent panels panel transparency blur frost liquid glass tint legibility ${LOADING_STYLE_SEARCH_KEYWORDS}`,
+    keywords: `interface motion navigation indicator nav liquid jelly underline fade dot focus glow lift spotlight hover motion cards controls translucent panels panel transparency blur frosted menus dialogs toasts liquid glass tint legibility ${LOADING_STYLE_SEARCH_KEYWORDS}`,
   },
   {
     tab: "appearance",
@@ -95,7 +95,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "library",
     access: "admin",
-    keywords: "progress expiry inactivity days reset watch position resume",
+    keywords: "progress expiry inactivity days reset watch position",
   },
   {
     tab: "library",
@@ -174,7 +174,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   },
   {
     tab: "playback",
-    keywords: `hotkeys shortcuts keyboard keys single ${HOTKEYS.map((h) => h.label.toLowerCase()).join(" ")}`,
+    keywords: `hotkeys shortcuts keyboard keys single arrow keys speech input accessibility ${HOTKEYS.map((h) => h.label.toLowerCase()).join(" ")}`,
   },
   // Downloads (legacy tab, redirected to library)
   {
@@ -194,7 +194,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
     tab: "ai",
     pane: "providers",
     keywords:
-      "provider ollama openai lm studio llama.cpp vllm groq gemini mistral connection enable ai base url test gpu vram workload light normal heavy general openrouter api key privacy",
+      "provider localhost deepseek anthropic together ollama openai lm studio llama.cpp vllm groq gemini mistral connection enable ai base url test gpu vram workload light normal heavy general openrouter api key privacy",
   },
   {
     tab: "ai",
@@ -252,7 +252,8 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   },
   {
     tab: "system",
-    keywords: "backup restore export import move migrate passphrase",
+    keywords:
+      "backup restore export import move migrate passphrase automatic backups folder network share",
   },
   {
     tab: "system",
@@ -267,7 +268,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "system",
     keywords:
-      "notifications notify alerts push ntfy discord webhook message failed download disk full update live channel send test",
+      "notifications notify alerts push ntfy discord webhook home assistant n8n node-red message failed download disk full update live channel send test",
   },
   {
     tab: "system",

@@ -82,7 +82,7 @@ Backend-only: `connection_version` (settings shape, for the one-time upgrade) an
 | AI video chapters | `ai_chapters` | `true` | Enable caption-based chapter markers |
 | Generate chapters | `ai_chapters_mode` | `"on_download"` | `on_download` queues after download; `on_watch` is a Watch-page button |
 | AI video chat | `ai_chat` | `true` | Lets [Ask](../guides/ask.md#asking-about-a-video) answer questions about a video (Ask on its watch page); off, they go to Horde |
-| Summary length | `summary_length` | `"short"` | `short` \| `medium` \| `long` |
+| Summary length | `summary_length` | `"short"` | `short` (about 75 to 120 words) \| `medium` (200 to 280) \| `long` (300 to 400) |
 | Category match strictness | `category_min_score` | `0.55` | 0.2–0.9; a video must also fit the category nearly as well as its best one |
 | Enrich tags with LLM | `enrich_tags` | `true` | Suggest tags after download (skipped if you edit tags manually) |
 | Re-check tags after (days) | `tag_rescan_days` | `90` | 7–365 |

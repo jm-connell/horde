@@ -26,7 +26,10 @@ export default function BackupSection() {
           "import",
           "move",
           "migrate",
-          "passphrase"
+          "passphrase",
+          "automatic backups",
+          "folder",
+          "network share"
         )
       }
     >

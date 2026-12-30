@@ -51,6 +51,9 @@ export default function HotkeysSection() {
           "keyboard",
           "keys",
           "single",
+          "arrow keys",
+          "speech input",
+          "accessibility",
           ...HOTKEYS.map((h) => h.label.toLowerCase())
         )
       }

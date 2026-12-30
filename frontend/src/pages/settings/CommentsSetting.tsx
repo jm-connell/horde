@@ -57,7 +57,7 @@ export default function CommentsSetting({
   else if (none) usage = "None saved";
   else
     usage = `${formatSize(used.bytes)} (${plural(used.comments, "comment", "comments")} of ${plural(used.videos, "video", "videos")})${
-      enabled ? " · turn comments off to delete them" : ""
+      enabled ? " · to delete them, turn comments off first" : ""
     }`;
 
   return (

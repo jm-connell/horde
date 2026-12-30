@@ -559,7 +559,7 @@ test("saved comments are kept when comments go off, and can then be deleted", as
   const remove = setting.getByRole("button", { name: "Delete saved comments" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(setting).toContainText(
-    /[\d.]+ (KB|MB) \(12 comments of 1 video\) · turn comments off to delete them/
+    /[\d.]+ (KB|MB) \(12 comments of 1 video\) · to delete them, turn comments off first/
   );
   await expect(remove).toBeDisabled();
 

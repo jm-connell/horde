@@ -39,7 +39,6 @@ const EXPIRY_TERMS = [
   "inactivity",
   "days",
   "reset watch position",
-  "resume",
 ];
 
 const YOUTUBE_HISTORY_TERMS = [
@@ -226,7 +225,9 @@ export default function LibraryTab() {
           <SettingRow
             anchor="progress-continue-watching"
             title="Progress bar on continue watching"
-            hidden={!!q && !match("progress bar", "continue watching")}
+            hidden={
+              !!q && !match("progress bar", "watched", "continue watching")
+            }
             control={
               <Toggle
                 checked={settings.showProgressOnContinueWatching}
@@ -242,7 +243,7 @@ export default function LibraryTab() {
           <SettingRow
             anchor="progress-all-videos"
             title="Progress bar on all library videos"
-            hidden={!!q && !match("progress bar", "library videos")}
+            hidden={!!q && !match("progress bar", "watched", "library videos")}
             control={
               <Toggle
                 checked={settings.showProgressOnAllVideos}
@@ -257,7 +258,7 @@ export default function LibraryTab() {
           <SettingRow
             anchor="card-dates"
             title="Show dates on video cards"
-            hidden={!!q && !match("dates", "video cards")}
+            hidden={!!q && !match("published dates", "video cards")}
             control={
               <Toggle
                 checked={settings.showCardDates}
@@ -588,9 +589,7 @@ export default function LibraryTab() {
           </div>
           <div className="space-y-4 border-t border-ink-700 pt-6">
             <h3 className={SUBHEAD}>Search and Recommended</h3>
-            <p className="text-xs text-muted">
-              YouTube sees what you search for.
-            </p>
+            <p className="text-xs text-muted">Searches are sent to YouTube.</p>
             <SettingRow
               anchor="youtube-channel-search"
               title="YouTube results in channel search"
