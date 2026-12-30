@@ -237,11 +237,7 @@ export default function VideoCard({
         )}
         <MatchReasonBadge
           text={matchTip}
-          className={
-            selectable
-              ? "absolute top-1.5 right-1.5 z-30"
-              : "absolute top-1.5 left-1.5 z-30"
-          }
+          className={selectable ? "absolute top-1.5 right-1.5 z-30" : undefined}
         />
       </div>
       <CardCopy

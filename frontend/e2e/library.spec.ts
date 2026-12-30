@@ -868,6 +868,36 @@ test("a match shown on a search result leaves no holes in the row", async ({
   }).toPass({ timeout: 5000 });
 });
 
+test("a YouTube result's queue button is clear of why it matched", async ({
+  page,
+}) => {
+  await page.route("**/api/channels/catalog/search**", (route) =>
+    route.fulfill({
+      json: {
+        channel: null,
+        entries: [
+          {
+            id: "ferrystream",
+            url: "https://www.youtube.com/watch?v=ferrystream",
+            title: "Ferry ride",
+            channel: "Coastal Walks",
+            in_library: false,
+            match_reason: { source: "description", snippet: "past the harbor" },
+          },
+        ],
+        has_more: false,
+      },
+    })
+  );
+  await page.goto("/?q=harbor");
+  const card = feedCard(page, "Ferry ride");
+  const why = await card
+    .getByRole("button", { name: "Why this video matched" })
+    .boundingBox();
+  const queue = await card.getByRole("button", { name: /Queue/ }).boundingBox();
+  expect(why!.x + why!.width).toBeLessThan(queue!.x);
+});
+
 test("in sections, the YouTube heading says it is searching", async ({
   page,
 }) => {

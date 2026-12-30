@@ -3,7 +3,8 @@ import HelpTip from "./HelpTip";
 /** Always-visible “why this matched” control for search result thumbnails. */
 export default function MatchReasonBadge({
   text,
-  className = "absolute top-1.5 right-1.5 z-30",
+  // Top right is where "+ Queue" comes up.
+  className = "absolute top-1.5 left-1.5 z-30",
 }: {
   text: string | null | undefined;
   className?: string;
