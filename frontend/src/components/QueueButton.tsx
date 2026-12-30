@@ -38,6 +38,8 @@ export default function QueueButton({
         setAdded(true);
       }}
       title="Add to queue"
+      // Several on a page: the name says which video, after the words shown.
+      aria-label={`${added ? "Queued" : "+ Queue"}: ${entry.title}`}
       className={`absolute z-30 rounded-sm px-2 py-1 text-xs font-medium transition-[opacity,background-color,color] duration-150 ease-out focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 ${
         added
           ? "bg-accent text-on-accent opacity-100"

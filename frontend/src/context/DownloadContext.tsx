@@ -309,6 +309,32 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     }
   }, [jobs, listed, me, saveDeviceJob]);
 
+  // For a screen reader: a download of one's own that starts or is done, and
+  // nothing in between. One that fails has its toast, which is read out, and so
+  // has one that this device goes on to save.
+  const [announcement, setAnnouncement] = useState("");
+  const lastStatus = useRef<Map<number, string> | null>(null);
+  useEffect(() => {
+    if (!listed) return;
+    const before = lastStatus.current;
+    const now = new Map(jobs.map((j) => [j.id, jobStatus(j, progress[j.id])]));
+    lastStatus.current = now;
+    // The list as the page finds it is no news.
+    if (!before) return;
+    const news = jobs.flatMap((job) => {
+      const was = before.get(job.id);
+      const is = now.get(job.id);
+      if (!job.mine || was === is) return [];
+      const name = job.title_override ?? job.title ?? "a video";
+      if (is === "downloading" && (was === undefined || was === "queued"))
+        return [`Download started: ${name}`];
+      if (is === "completed" && was && job.destination !== "device")
+        return [`Download finished: ${name}`];
+      return [];
+    });
+    if (news.length > 0) setAnnouncement(news.join(". "));
+  }, [jobs, progress, listed]);
+
   /** Read the job list again unless a read is already in flight. */
   const refreshJobs = useCallback(
     () =>
@@ -921,7 +947,14 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+    </Ctx.Provider>
+  );
 }
 
 export function useDownloads(): DownloadContextValue {

@@ -82,7 +82,7 @@ test("a channel-feed download still starts when you leave during its countdown",
   await openKilnWithTimeStopped(page);
 
   await feedCard(page, BOWL.title)
-    .getByRole("button", { name: "Download", exact: true })
+    .getByRole("button", { name: `Download ${BOWL.title}`, exact: true })
     .click();
   const toast = page.locator("[data-horde='download-toast']");
   await expect(toast).toContainText("Downloading in 5s");
@@ -104,7 +104,7 @@ test("a cancelled channel-feed download is not started later or on leaving", asy
   await openKilnWithTimeStopped(page);
 
   await feedCard(page, BOWL.title)
-    .getByRole("button", { name: "Download", exact: true })
+    .getByRole("button", { name: `Download ${BOWL.title}`, exact: true })
     .click();
   const toast = page.locator("[data-horde='download-toast']");
   await expect(toast).toContainText("Downloading in");

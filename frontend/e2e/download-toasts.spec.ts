@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, test, videoCard } from "./fixtures";
 
 type Job = { id: number; status: string; title: string | null };
 
@@ -81,4 +81,72 @@ test("a download that fails while the page is open is toasted once", async ({
   await expect(page.getByText("Live failure text")).toHaveCount(1, {
     timeout: 10_000,
   });
+});
+
+test("a screen reader is told when a download starts and is done, and no more", async ({
+  page,
+}) => {
+  const jobs = await seededJobs(page);
+  const queued = jobs.find((j) => j.status === "queued")!;
+  const other = { ...queued, id: 90002, title: "Somebody else's", mine: false };
+  await page.route(/\/api\/downloads$/, (route) =>
+    route.fulfill({ json: [{ ...queued, mine: true }, other] })
+  );
+  const step = (status: string, progress: number) =>
+    [queued.id, other.id].map((job_id) => ({ job_id, status, progress }));
+  const steps = [
+    step("queued", 0),
+    step("downloading", 10),
+    step("downloading", 60),
+    step("processing", 100),
+    step("completed", 100),
+  ];
+  // One more step at each connection; the last one is replayed at the end.
+  let sent = 0;
+  await streamEvents(page, () => steps[Math.min(sent++, steps.length - 1)]);
+  // Everything any polite live region says, each time it changes.
+  await page.addInitScript(() => {
+    const said: string[] = [];
+    Object.assign(window, { said });
+    new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        const el = target instanceof Element ? target : target.parentElement;
+        const text = el?.closest("[aria-live='polite']")?.textContent;
+        if (text) said.push(text);
+      }
+    }).observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  await page.goto("/history");
+  await expect.poll(() => sent, { timeout: 20_000 }).toBeGreaterThan(7);
+  const said = await page.evaluate(
+    () => (window as unknown as { said: string[] }).said
+  );
+  expect(said.filter((text) => /download/i.test(text))).toEqual([
+    "Download started: Queued night drive",
+    "Download finished: Queued night drive",
+  ]);
+});
+
+test("the fields of a new download and the buttons on a card say what they are for", async ({
+  page,
+}) => {
+  await page.goto("/download");
+  await expect(
+    page.getByRole("textbox", { name: "Title", exact: true })
+  ).toHaveAttribute("placeholder", "Auto-detected");
+  await expect(
+    page.getByRole("button", { name: "Channel: Auto-detected" })
+  ).toBeVisible();
+
+  await page.goto("/");
+  await expect(
+    videoCard(page, "Kiln fire").getByRole("button", {
+      name: "+ Queue: Kiln fire",
+      exact: true,
+    })
+  ).toBeAttached();
 });

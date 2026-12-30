@@ -829,10 +829,14 @@ export default function Download() {
         <Collapse open={!isPlaylist && !isBulkList}>
           <div className={toDevice ? undefined : "space-y-4"}>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-300">
+              <label
+                htmlFor="new-download-title"
+                className="mb-1 block text-sm font-medium text-gray-300"
+              >
                 {toDevice ? "File name" : "Title"}
               </label>
               <input
+                id="new-download-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Auto-detected"

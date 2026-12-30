@@ -151,7 +151,7 @@ function FeedAction({
         onDownload();
       }}
       disabled={downloading}
-      aria-label={downloading ? "Downloading" : "Download"}
+      aria-label={`${downloading ? "Downloading" : "Download"} ${entry.title || "Untitled"}`}
       title={downloading ? "Downloading" : "Download"}
       // A 16px line holds a 20px button: the margins keep the line's height,
       // and the ::after widens what a finger can hit (44px on touch screens).
