@@ -2,10 +2,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { apiDocs } from "./vite-plugin-api-docs";
 import { hordeServiceWorker } from "./vite-plugin-sw";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), hordeServiceWorker()],
+  plugins: [react(), tailwindcss(), hordeServiceWorker(), apiDocs()],
   test: {
     environment: "node",
     // Playwright specs live next to the app but are not Vitest tests.

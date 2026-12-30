@@ -30,7 +30,7 @@ When the wiki is bundled (`health.wiki_available`):
 | API (Swagger) | `/docs` on this Horde host | Interactive OpenAPI / Swagger UI |
 
 !!! note "Two different `/docs`"
-    In the running app, **`/docs`** is the FastAPI Swagger UI. The product wiki is **`/wiki/`**. This markdown tree is what MkDocs builds into `/wiki/`.
+    In the running app, **`/docs`** is the API reference (Swagger UI). The product wiki is **`/wiki/`**. This markdown tree is what MkDocs builds into `/wiki/`.
 
 ## Status
 

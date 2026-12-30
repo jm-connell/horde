@@ -388,7 +388,7 @@ def app(init_db, monkeypatch):
         lambda: None,
     )
 
-    test_app = FastAPI(title="Horde test")
+    test_app = FastAPI(title="Horde test", docs_url=None, redoc_url=None)
     include_api(test_app)
     # Explicit config so a developer's HORDE_AUTH_DISABLED never leaks into tests.
     install_security(test_app, auth_config=AuthConfig())

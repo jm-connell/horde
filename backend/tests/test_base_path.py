@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -158,7 +159,8 @@ def test_the_wiki_and_the_api_pages_with_and_without_a_slash(client, monkeypatch
     for asked, page in {
         "/wiki": "/wiki/",
         "/docs/": "/docs",
-        "/redoc/": "/redoc",
+        "/redoc": "/docs",
+        "/redoc/": "/docs",
     }.items():
         moved = client.get(base + asked, follow_redirects=False)
         assert moved.headers.get("location") == base + page, asked
@@ -274,7 +276,11 @@ def test_a_notification_links_to_the_base_path(monkeypatch, public):
 
 @pytest.mark.usefixtures("under_horde")
 def test_the_api_docs_find_their_schema(client):
-    assert "'/horde/openapi.json'" in client.get("/horde/docs").text
+    page = client.get("/horde/docs").text
+    assert 'data-schema="/horde/openapi.json"' in page
+    # Its scripts and styles too, and none of another host's.
+    assert re.findall(r'(?:src|href)="(?!/horde/)[^"]*"', page) == []
+    assert 'src="/horde/docs/init.js"' in page
     schema = client.get("/horde/openapi.json").json()
     assert {"url": "/horde"} in schema["servers"]
 

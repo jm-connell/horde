@@ -32,8 +32,6 @@ logger = logging.getLogger(__name__)
 
 #: The page's paths of its own files. Links to other sites have a scheme.
 _OWN_FILE = re.compile(r'\b(href|src)="/(?!/)')
-#: FastAPI's pages, which find the schema through ``root_path``.
-_DOCS = frozenset({"/docs", "/redoc", "/openapi.json"})
 
 
 def _refused() -> str:
@@ -170,8 +168,8 @@ class BasePathMiddleware:
             # after the port.
             scope["path"] = path = "/" + path.lstrip("/")
             scope["raw_path"] = b"/" + (scope.get("raw_path") or b"").lstrip(b"/")
-        if path in _DOCS:
-            scope["root_path"] = base
+        if path == "/openapi.json":
+            scope["root_path"] = base  # FastAPI names it as the API's address
         host = Headers(scope=scope).get("host", "")
 
         async def send_with_base(message: Message) -> None:

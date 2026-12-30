@@ -420,6 +420,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Horde",
     lifespan=lifespan,
+    docs_url=None,  # api_docs() below; FastAPI's own load scripts from a CDN
+    redoc_url=None,
     # Every route can fail with the envelope in app/errors.py; say so in the schema.
     responses={
         "default": {"model": ErrorResponse, "description": "Error"},
@@ -440,6 +442,30 @@ def ping():
     """Liveness probe for the PWA: no DB or disk work, never cached."""
     return JSONResponse(
         {"ok": True, "boot": BOOT_ID}, headers={"Cache-Control": "no-store"}
+    )
+
+
+def api_docs():
+    """The API reference. Swagger UI is one of Horde's own files (``dist/docs``,
+    ``frontend/vite-plugin-api-docs.ts``): the content security policy allows no
+    other host, and a server may have no internet."""
+    base = base_path.public_path
+    return HTMLResponse(
+        f"""<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Horde API</title>
+    <link rel="icon" href="{base("/icon-192.png")}" />
+    <link rel="stylesheet" href="{base("/docs/swagger-ui.css")}" />
+  </head>
+  <body>
+    <div id="swagger-ui" data-schema="{base("/openapi.json")}"></div>
+    <script src="{base("/docs/swagger-ui-bundle.js")}"></script>
+    <script src="{base("/docs/init.js")}"></script>
+  </body>
+</html>"""
     )
 
 
@@ -687,6 +713,11 @@ def include_api(target: FastAPI) -> None:
         users,
     ):
         target.include_router(module.router)
+    target.add_api_route("/docs", api_docs, include_in_schema=False)
+    # FastAPI's other view of the same reference.
+    target.add_api_route(
+        "/redoc", lambda: RedirectResponse("/docs"), include_in_schema=False
+    )
     target.add_api_route(
         "/api/ping", ping, methods=["GET"], response_model=PingResponse
     )
@@ -809,7 +840,7 @@ def _spa_file_response(path: Path) -> Response:
 def mount_frontend(target: FastAPI, frontend_dir: Path, wiki_dir: Path) -> None:
     """Serve the built React app (and wiki) from ``frontend_dir``."""
     # Pages that are not the app's, asked for with a slash too many or too few.
-    respelled = {"docs/": "/docs", "redoc/": "/redoc"}
+    respelled = {"docs/": "/docs", "redoc/": "/docs"}
     # Mount before the SPA catch-all so /wiki/ is not swallowed by index.html.
     if wiki_dir.is_dir():
         target.mount("/wiki", _WikiFiles(directory=wiki_dir, html=True), name="wiki")

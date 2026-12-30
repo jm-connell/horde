@@ -15,7 +15,7 @@ Signed-in clients can mutate the library; server settings need an administrator 
 | Interactive docs | **`/docs`** (Swagger UI)                                          |
 | OpenAPI schema   | **`/openapi.json`**                                               |
 
-Use `/docs` as the live catalog of request/response shapes. This wiki does **not** enumerate every endpoint.
+Use `/docs` as the live catalog of request/response shapes; **Try it out** there sends real requests as the signed-in account. The page is served whole by Horde, so it works without internet: `npm run build` copies Swagger UI into `dist/docs/` (`frontend/vite-plugin-api-docs.ts`), outside the service worker's list of files. This wiki does **not** enumerate every endpoint.
 
 ### OpenAPI export and versioning
 
