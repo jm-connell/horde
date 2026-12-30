@@ -469,8 +469,7 @@ export default function Watch() {
           isWide={isWide}
           ambientLight={isWide && settings.ambientLight}
           channelParam={channelParam}
-          // A phone has them under the comments, in reach of a thumb.
-          buttons={isMobile ? undefined : buttons}
+          buttons={buttons}
           onVideoUpdated={setVideo}
           dockRef={dockRef}
           unavailable={
@@ -530,15 +529,10 @@ export default function Watch() {
             chatInline={pageChat("inline") ?? undefined}
             chatToggle={chatPlace === "sidebar" ? null : showChatButton}
             commentsRow={(comments) =>
-              !comments && !relatedBeside && !isMobile ? null : (
+              !comments && !relatedBeside ? null : (
                 <TheaterRelated
                   columns={relatedBeside}
-                  main={
-                    <>
-                      {comments}
-                      {isMobile && <div className="mt-5">{buttons}</div>}
-                    </>
-                  }
+                  main={comments}
                   cards={relatedBeside ? relatedCards(related) : []}
                   footer={relatedBeside && <RelatedMore feed={related} />}
                 />

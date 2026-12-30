@@ -151,7 +151,7 @@ export function EditDetails({
   return (
     <div
       className="mt-4 scroll-mt-20"
-      // On a phone the button that opens it is further down the page.
+      // It can open below the edge of the screen.
       ref={bringIntoView}
     >
       <VideoEditForm

@@ -668,3 +668,55 @@ test("the player does not wait for seek previews that will never come", async ({
   await page.waitForTimeout(5000);
   expect(asked).toBe(1);
 });
+
+for (const [name, size] of [
+  ["a phone", { width: 390, height: 844 }],
+  ["a phone on its side", { width: 844, height: 390 }],
+  ["a narrow window", { width: 700, height: 900 }],
+  ["a tablet", { width: 900, height: 900 }],
+] as const) {
+  test(`the buttons and Up next come before the comments on ${name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto("/");
+    for (const title of ["Paper Kites", "Harbor Lights"]) {
+      const card = videoCard(page, title).first();
+      await card.hover();
+      await card.getByRole("button", { name: /Queue/ }).click();
+    }
+    await videoCard(page, "Cedar Notes").first().click();
+    const comments = page.getByRole("heading", { name: /^Comments/ });
+    await expect(comments).toBeVisible();
+    const buttons = page.locator("[data-horde='watch-actions']");
+    const queue = page.getByRole("heading", { name: "Up next (2)" });
+    const top = async (l: Locator) => (await l.boundingBox())!.y;
+    await expect(async () => {
+      const title = (await page
+        .getByRole("heading", { name: "Cedar Notes" })
+        .boundingBox())!;
+      // The channel and size, then the buttons, and nothing else between.
+      expect((await top(buttons)) - title.y - title.height).toBeLessThan(60);
+      expect(await top(queue)).toBeGreaterThan(await top(buttons));
+      expect(await top(comments)).toBeGreaterThan(await top(queue));
+    }).toPass({ timeout: 15_000 });
+
+    // The keyboard gets there first too.
+    await buttons.getByRole("link").focus();
+    const reached: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press("Tab");
+      reached.push(
+        await page.evaluate(
+          () =>
+            document.activeElement?.getAttribute("title") ||
+            document.activeElement?.textContent ||
+            ""
+        )
+      );
+    }
+    expect(reached.join(" | ")).toMatch(
+      /Playlist \| Download \| More actions \| Clear \| Paper Kites/
+    );
+  });
+}

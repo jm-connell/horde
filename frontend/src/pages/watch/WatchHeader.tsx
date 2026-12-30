@@ -19,9 +19,9 @@ import { ExternalIcon } from "../../components/icons";
 
 /**
  * The title, on a row of its own, and under it the channel, size/date/resolution
- * line, which the page's buttons share where there is room for them (not on a
- * phone). A stream shows no length or resolution here: the player and the
- * download panel already show both.
+ * line, which the page's buttons share where there is room for them, else they
+ * have the row under it (a phone). A stream shows no length or resolution here:
+ * the player and the download panel already show both.
  */
 export default function WatchHeader({
   source,
@@ -30,7 +30,7 @@ export default function WatchHeader({
 }: {
   source: WatchSource;
   channelParam: string;
-  buttons?: ReactNode;
+  buttons: ReactNode;
 }) {
   const isLibrary = source.kind === "library";
   const isLive = !isLibrary && Boolean(source.meta.is_live);
@@ -155,7 +155,7 @@ export default function WatchHeader({
             </a>
           )}
         </div>
-        {buttons && <div className="ml-auto">{buttons}</div>}
+        <div className="sm:ml-auto">{buttons}</div>
       </div>
     </div>
   );
