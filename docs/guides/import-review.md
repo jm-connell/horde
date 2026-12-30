@@ -21,7 +21,7 @@ On `/import`, drop or choose files. Accepted extensions:
 - `.m4v`
 - `.mov`
 
-Unsupported types are rejected with a toast. An upload goes on while you use other pages of Horde, and Import shows how far it is when you come back; closing or reloading the tab ends it, so the browser asks first. An upload that fails stays in the list with the reason until you dismiss it or upload the file again. If that says the web server in front of Horde refused the file, see [Troubleshooting](../ops/troubleshooting.md#proxy-too-large).
+Other types are not uploaded: a toast says so, and when they come together with videos, the list names the files that were left out. An upload goes on while you use other pages of Horde, and Import shows how far it is when you come back; closing or reloading the tab ends it, so the browser asks first. An upload that fails stays in the list with the reason until you dismiss it or upload the file again. If that says the web server in front of Horde refused the file, see [Troubleshooting](../ops/troubleshooting.md#proxy-too-large).
 
 ### Scanner drops
 

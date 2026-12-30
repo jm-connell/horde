@@ -12,6 +12,7 @@ import { describeError } from "../apiErrors";
 import { useToast } from "./ToastContext";
 
 const VIDEO_EXTS = new Set([".mp4", ".mkv", ".webm", ".m4v", ".mov"]);
+const VIDEO_TYPES = [...VIDEO_EXTS].join(", ");
 
 function isVideoFile(file: File): boolean {
   const name = file.name.toLowerCase();
@@ -70,12 +71,30 @@ export function ImportUploadProvider({
     async (files: File[]) => {
       const videos = files.filter(isVideoFile);
       if (videos.length === 0) {
-        showToast("No supported video files (.mp4, .mkv, .webm, .m4v, .mov)");
+        showToast(`No supported video files (${VIDEO_TYPES})`);
         return;
       }
       if (uploadingRef.current) {
         showToast("Wait for the current upload to finish");
         return;
+      }
+      const skipped = files.filter((f) => !isVideoFile(f)).map((f) => f.name);
+      const leftOut: UploadItem[] = [];
+      if (skipped.length > 0) {
+        const one = skipped.length === 1;
+        const only = `Only ${VIDEO_TYPES} files can be imported.`;
+        leftOut.push({
+          id: `${Date.now()}-left-out`,
+          name: one ? skipped[0] : `${skipped.length} files`,
+          size: 0,
+          pct: 0,
+          status: "error",
+          error: one ? only : `${only} Left out: ${skipped.join(", ")}`,
+        });
+        showError(
+          `Could not upload ${one ? `“${skipped[0]}”` : `${skipped.length} files`}`,
+          { key: "upload" }
+        );
       }
       uploadingRef.current = true;
       setUploading(true);
@@ -91,6 +110,7 @@ export function ImportUploadProvider({
         ...prev.filter(
           (u) => u.status === "error" && !videos.some((f) => f.name === u.name)
         ),
+        ...leftOut,
         ...batch,
       ]);
 

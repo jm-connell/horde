@@ -228,6 +228,30 @@ test("an upload the proxy refuses says why until it is dismissed", async ({
   await expect(row).toHaveCount(0);
 });
 
+test("files that can't be imported are named when others are uploaded", async ({
+  page,
+}) => {
+  await page.route("**/api/review/upload", (route) =>
+    route.fulfill({ status: 500, body: "" })
+  );
+  await page.goto("/import");
+  const file = (name: string) => ({
+    name,
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(name),
+  });
+  await chooser(page).setInputFiles(
+    ["old tape.avi", "photo.jpg", "party.mkv"].map(file)
+  );
+
+  await expect(uploadRow(page, "party.mkv")).toBeVisible();
+  const left = uploadRow(page, "2 files");
+  await expect(left).toContainText("Not uploaded");
+  await expect(left).toContainText("old tape.avi, photo.jpg");
+  await left.getByRole("button", { name: /^Dismiss/ }).click();
+  await expect(left).toHaveCount(0);
+});
+
 test("an upload goes on after leaving Import, and shows on coming back", async ({
   page,
 }) => {
