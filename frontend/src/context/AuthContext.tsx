@@ -20,7 +20,7 @@ import EnrollTwoFactorPage from "../pages/EnrollTwoFactor";
 import LoginPage from "../pages/Login";
 import JoinPage from "../pages/Join";
 import { adoptSettingsOwner, clearLocalSettings } from "../hooks/useSettings";
-import { deviceAccounts } from "../offline/accounts";
+import { deviceAccounts, viewerOf } from "../offline/accounts";
 import { connectivity } from "../offline/connectivity";
 import type { DeviceAccount } from "../offline/db";
 import { limitsOf } from "../offline/limits";
@@ -92,19 +92,7 @@ function bindDeviceStateToUser(state: AuthState, unlocked = false): void {
   if (user && !unlocked) adoptSettingsOwner(user.id, user.is_admin);
   pendingProgress.setOwner(user?.id ?? null);
   deviceResume.setOwner(user?.id ?? null);
-  void deviceAccounts.setViewer(
-    user
-      ? {
-          id: user.id,
-          username: user.username,
-          limits: limitsOf({
-            isAdmin: user.is_admin,
-            permissions: user.permissions,
-            allowedChannels: user.allowed_channels,
-          }),
-        }
-      : null
-  );
+  void deviceAccounts.setViewer(viewerOf(user));
 }
 
 interface AuthContextValue {

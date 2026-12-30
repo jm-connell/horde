@@ -14,6 +14,7 @@ import {
 } from "../utils/playbackRendition";
 import {
   ApiError,
+  AUTH_REQUIRED_EVENT,
   OFFLINE_PROGRESS_EVENT,
   VIDEOS_DELETED_EVENT,
   api,
@@ -31,6 +32,7 @@ import {
   hiddenGroups,
   isVisible,
   mayWatch,
+  viewerOf,
   type HiddenGroup,
 } from "./accounts";
 import { connectivity } from "./connectivity";
@@ -351,8 +353,12 @@ class OfflineManager {
     );
   }
 
-  /** The signed-in account's limits changed: what it may no longer watch stops. */
+  /** The account or its limits changed: what it may not watch stops. */
   private stopForbidden(): void {
+    const running = this.active && this.items.get(this.active.videoId);
+    // The server would refuse the rest: it goes on for the account that asked.
+    if (running && !deviceAccounts.allows(running))
+      this.active?.ctrl.abort(new AbortReason("offline"));
     if (!deviceAccounts.getViewer()) return;
     const ids = this.snapshot.items
       .filter((i) => !deviceAccounts.allows(i))
@@ -521,12 +527,35 @@ class OfflineManager {
         await this.failForQuota(current);
         return;
       }
-      await this.save({
-        ...current,
-        status: "error",
-        error: err instanceof Error ? err.message : String(err),
-      });
+      const changed = await this.accountChanged();
+      const now = this.items.get(videoId);
+      if (now?.status !== "downloading") return; // paused or removed meanwhile
+      await this.save(
+        changed
+          ? { ...now, status: "queued" }
+          : {
+              ...now,
+              status: "error",
+              error: err instanceof Error ? err.message : String(err),
+            }
+      );
     }
+  }
+
+  /**
+   * Whether another tab signed in someone else, or the account got other limits,
+   * which this page did not know: then the server refused the download for that.
+   */
+  private async accountChanged(): Promise<boolean> {
+    const state = await api.getAuthState().catch(() => null);
+    if (!state) return false;
+    const viewer = viewerOf(state.user);
+    if (JSON.stringify(viewer) === JSON.stringify(deviceAccounts.getViewer()))
+      return false;
+    await deviceAccounts.setViewer(viewer);
+    // The rest of the page follows.
+    window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+    return true;
   }
 
   /**

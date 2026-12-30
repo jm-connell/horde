@@ -149,6 +149,20 @@ export function mayWatch(
   );
 }
 
+/** The account the server says is signed in, as this device keeps it. */
+export function viewerOf(user: AuthUser | null | undefined): Viewer | null {
+  if (!user) return null;
+  return {
+    id: user.id,
+    username: user.username,
+    limits: limitsOf({
+      isAdmin: user.is_admin,
+      permissions: user.permissions,
+      allowedChannels: user.allowed_channels,
+    }),
+  };
+}
+
 /** Private downloads of one other account, for the notice that mentions them. */
 export interface HiddenGroup {
   owner: number;

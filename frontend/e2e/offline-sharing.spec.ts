@@ -825,4 +825,43 @@ test.describe("parental limits and the videos saved on a device", () => {
     const answered = await page.goto(`/api/videos/${harbor}/stream`);
     expect(answered?.status()).toBe(401);
   });
+
+  test("a running download waits when another account signs in", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(150_000);
+    await limitMember(["Kiln"]);
+    await signInAs(page, ADMIN);
+    const harbor = await videoId(page);
+    await page.goto("/");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    let release = () => {};
+    const signedInAsMember = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await context.route(`**/api/videos/${harbor}/stream*`, async (route) => {
+      await signedInAsMember;
+      await route.continue().catch(() => {});
+    });
+    await page.goto(`/watch/${harbor}`);
+    await saveToDevice(page);
+    const status = async () => (await savedVideos(page))[0]?.status;
+    await expect.poll(status).toBe("downloading");
+
+    const other = await context.newPage();
+    await other.goto("/account");
+    await signOut(other);
+    await signInAs(other, MEMBER);
+    release();
+    await expect.poll(status).not.toBe("downloading");
+    expect(await status()).toBe("queued");
+
+    // It goes on for the account that asked for it.
+    await other.goto("/account");
+    await signOut(other);
+    await signInAs(other, ADMIN);
+    await other.goto("/offline");
+    await expect.poll(status, { timeout: 45_000 }).toBe("complete");
+  });
 });
