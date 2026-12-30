@@ -7,7 +7,18 @@ import { expect, test } from "./fixtures";
  * click is never silently dropped.
  */
 async function stepSettled(page: Page) {
-  await expect(page.locator("main h1")).toHaveCount(1);
+  const headings = page.locator("main h1");
+  await expect(async () => {
+    await expect(headings).toHaveCount(1);
+    // One heading may also mean that the slide is about to begin.
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done))
+        )
+    );
+    expect(await headings.count()).toBe(1);
+  }).toPass();
 }
 
 test("setup wizard walks each step and lands on Home", async ({ page }) => {
