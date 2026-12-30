@@ -58,7 +58,7 @@ export const STATUS_TIPS = {
     "The Horde release this install runs (a build from source without one shows its commit). Compared to GitHub so you can see if an update is available. Install it from the Updates section above.",
   ytdlp:
     "The downloader Horde uses to fetch metadata and video files from YouTube and other sites. Keep it current — extractors break when sites change.",
-  pot: "YouTube issues Proof-of-Origin (PO) tokens to tell real players from bots. Horde’s bgutil-pot sidecar mints them for yt-dlp. If this is down, downloads and previews often fail with bot-check errors.",
+  pot: "YouTube issues Proof-of-Origin (PO) tokens to tell real players from bots. Horde’s bgutil-pot sidecar mints them for yt-dlp. If this is down or not set up, downloads and previews often fail with bot-check errors. Docker Compose starts it for you; YTDLP_POT_BASE_URL is where Horde looks for it.",
   ai: "The AI provider (any OpenAI-compatible endpoint: OpenRouter, Ollama, LM Studio, …) used for summaries, tags, chat, and embeddings. Configure it under AI → Providers.",
   cookies:
     "Browser or Netscape cookies for yt-dlp. Horde leaves them off public requests and only attaches them after an age-restricted or members-only block on that one video. Bot checks use the PO token sidecar, not cookies. This still identifies your account to YouTube for those gated videos.",

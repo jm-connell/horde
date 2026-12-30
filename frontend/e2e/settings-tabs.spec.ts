@@ -73,6 +73,33 @@ test("the settings search never leaves the panel blank", async ({ page }) => {
   await expect(panel.getByText("No settings match")).toHaveCount(0);
 });
 
+test("a setting is found by its name, whichever tab is open", async ({
+  page,
+}) => {
+  const search = page.getByLabel("Search settings");
+  const panel = page.getByRole("tabpanel");
+  for (const tab of ["appearance", "library", "playback", "system"]) {
+    await page.goto(`/settings?tab=${tab}`);
+    for (const [words, name] of [
+      ["show live chat", "Show live chat"],
+      ["show live streams", "Show live streams"],
+      ["po token", "PO token provider"],
+      ["bot check", "PO token provider"],
+    ]) {
+      await search.fill(words);
+      await expect(
+        panel.getByText(name, { exact: true }),
+        `"${words}" from ${tab}`
+      ).toBeVisible();
+    }
+  }
+  // Still on System, which has the notification about live channels.
+  await search.fill("live");
+  await expect(
+    panel.getByRole("heading", { name: "Notifications" })
+  ).toBeVisible();
+});
+
 test("the settings search leads to what is on the Account page", async ({
   page,
   browser,

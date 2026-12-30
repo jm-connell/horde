@@ -688,7 +688,10 @@ test("AI panes and system status render without calling providers", async ({
   await expect(page.getByText("Pending import")).toBeVisible();
   await expect(page.getByText("Active downloads")).toBeVisible();
   await expect(page.getByText("Cookies", { exact: true })).toBeVisible();
-  await expect(page.getByText("PO token provider")).toHaveCount(0);
+  // The message about YouTube's bot check sends people to this row.
+  await expect(
+    page.getByText("PO token provider", { exact: true }).locator("..")
+  ).toHaveText(/Not set up$/);
   await page.getByRole("button", { name: "Reset Horde…" }).click();
   const dialog = page.getByRole("dialog", { name: "Reset Horde?" });
   await expect(dialog).toBeVisible();

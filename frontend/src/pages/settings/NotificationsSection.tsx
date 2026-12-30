@@ -31,6 +31,7 @@ const TERMS = [
   "message",
   "failed download",
   "disk full",
+  "live channel",
   "send test",
 ];
 

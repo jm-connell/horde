@@ -136,6 +136,7 @@ export default function StatusSection({ system }: { system: SystemState }) {
           "docker",
           "rebuild",
           "po token",
+          "bot check",
           "cookies",
           "openrouter"
         )
@@ -172,22 +173,22 @@ export default function StatusSection({ system }: { system: SystemState }) {
           >
             {health.yt_dlp_version}
           </StatusRow>
-          {health.pot_provider && (
-            <StatusRow label="PO token provider" tip={STATUS_TIPS.pot}>
-              {health.pot_provider.status === "ok" ? (
-                <>
-                  Connected
-                  {health.pot_provider.version
-                    ? ` (v${health.pot_provider.version})`
-                    : ""}
-                </>
-              ) : (
-                <span className="text-danger">
-                  {health.pot_provider.detail ?? "Unavailable"}
-                </span>
-              )}
-            </StatusRow>
-          )}
+          <StatusRow label="PO token provider" tip={STATUS_TIPS.pot}>
+            {!health.pot_provider ? (
+              "Not set up"
+            ) : health.pot_provider.status === "ok" ? (
+              <>
+                Connected
+                {health.pot_provider.version
+                  ? ` (v${health.pot_provider.version})`
+                  : ""}
+              </>
+            ) : (
+              <span className="text-danger">
+                {health.pot_provider.detail ?? "Unavailable"}
+              </span>
+            )}
+          </StatusRow>
           {health.ai && (
             <StatusRow label="AI provider" tip={STATUS_TIPS.ai}>
               {!health.ai.enabled

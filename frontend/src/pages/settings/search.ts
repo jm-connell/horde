@@ -243,7 +243,7 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   {
     tab: "system",
     keywords:
-      "health yt-dlp ollama disk import review downloads gpu system status horde version po token cookies openrouter catalog queue video list queue ai queue",
+      "health yt-dlp ollama disk import review downloads gpu system status horde version po token bot check cookies openrouter catalog queue video list queue ai queue",
   },
   {
     tab: "system",
@@ -365,11 +365,14 @@ export function matchesQuery(
   const hay = parts.filter(Boolean).join(" ").toLowerCase();
   if (hay.includes(query)) return true;
   // Also match when every query token starts a word of the haystack, in any
-  // order ("top bar" is not "desktop" and "sidebar").
+  // order ("top bar" is not "desktop" and "sidebar"). The lists leave out the
+  // "Show" many settings' names start with.
   const words = hay.split(/[^\p{L}\p{N}]+/u);
-  const tokens = query.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const tokens = query
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((t) => t && t !== "show");
   return (
-    tokens.length > 1 &&
+    tokens.length > 0 &&
     tokens.every((t) => words.some((word) => word.startsWith(t)))
   );
 }
