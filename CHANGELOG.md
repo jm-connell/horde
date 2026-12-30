@@ -7,6 +7,8 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-30
+
 ### Added
 
 - **Horde can live at a path of a shared address,** such as
@@ -2637,7 +2639,8 @@ level. Detailed per-area entries are added by the maintainer at release time.
 - The committed `backend/static` build output and the empty root
   `package-lock.json`.
 
-[Unreleased]: https://github.com/jm-connell/horde/compare/v1.6.0...main
+[Unreleased]: https://github.com/jm-connell/horde/compare/v1.6.1...main
+[1.6.1]: https://github.com/jm-connell/horde/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/jm-connell/horde/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/jm-connell/horde/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/jm-connell/horde/compare/v1.5.0...v1.5.1
