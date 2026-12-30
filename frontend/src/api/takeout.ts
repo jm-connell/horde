@@ -6,6 +6,7 @@ import type {
   TakeoutImportResult,
 } from "../types";
 import {
+  apiErrorFromXhr,
   CSRF_HEADER,
   jsonInit,
   type Page,
@@ -47,13 +48,7 @@ export const takeoutApi = {
           resolve(xhr.response as TakeoutImportResult);
           return;
         }
-        let detail = xhr.statusText || "Import failed";
-        const body: unknown = xhr.response;
-        if (body && typeof body === "object" && "detail" in body) {
-          const d = (body as { detail: unknown }).detail;
-          detail = typeof d === "string" ? d : detail;
-        }
-        reject(new Error(detail));
+        void apiErrorFromXhr(xhr).then(reject);
       };
       xhr.onerror = () => reject(new Error("Network error during upload"));
       xhr.onabort = () => reject(new Error("Upload aborted"));

@@ -7,6 +7,7 @@ import type {
   Video,
 } from "../types";
 import {
+  apiErrorFromXhr,
   collectPages,
   CSRF_HEADER,
   type Page,
@@ -93,13 +94,7 @@ export const reviewApi = {
           resolve(xhr.response as Video);
           return;
         }
-        let detail = xhr.statusText || "Upload failed";
-        const body = xhr.response;
-        if (body && typeof body === "object" && "detail" in body) {
-          const d = (body as { detail: unknown }).detail;
-          detail = typeof d === "string" ? d : detail;
-        }
-        reject(new Error(detail));
+        void apiErrorFromXhr(xhr).then(reject);
       };
       xhr.onerror = () => reject(new Error("Network error during upload"));
       xhr.onabort = () => reject(new Error("Upload aborted"));

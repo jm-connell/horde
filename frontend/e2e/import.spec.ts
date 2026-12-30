@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { Page } from "@playwright/test";
 import { expect, feedCard, openNav, test, videoCard } from "./fixtures";
 import { appDownloads as downloads } from "./runtime";
 
@@ -175,4 +176,44 @@ test("approving one file keeps what was typed into another", async ({
   await expect(item("Unreviewed drop")).toHaveCount(0);
 
   await expect(archived.getByRole("combobox")).toHaveValue("Real Channel");
+});
+
+/** The file chooser behind "Choose files". */
+const chooser = (page: Page) => page.locator('main input[type="file"]').first();
+const uploadRow = (page: Page, name: string) =>
+  page.locator('[data-horde="import-upload"]').filter({ hasText: name });
+
+test("an upload the proxy refuses says why until it is dismissed", async ({
+  page,
+}) => {
+  await page.clock.install();
+  // What nginx answers above its client_max_body_size: a page of its own.
+  await page.route("**/api/review/upload", (route) =>
+    route.fulfill({
+      status: 413,
+      contentType: "text/html",
+      body: "<html><h1>413 Request Entity Too Large</h1></html>",
+    })
+  );
+  await page.goto("/import");
+  await chooser(page).setInputFiles({
+    name: "holiday.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.from("more than nginx lets through"),
+  });
+
+  const row = uploadRow(page, "holiday.mp4");
+  const reason = row.getByText(
+    "The web server in front of Horde refused this file as too large."
+  );
+  await expect(reason).toBeVisible();
+  await expect(row.getByRole("link")).toHaveAttribute(
+    "href",
+    "/wiki/ops/troubleshooting/#proxy-too-large"
+  );
+  await page.clock.fastForward("05:00");
+  await expect(reason).toBeVisible();
+
+  await row.getByRole("button", { name: /^Dismiss/ }).click();
+  await expect(row).toHaveCount(0);
 });

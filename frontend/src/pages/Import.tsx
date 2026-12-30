@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { describeError } from "../apiErrors";
 import { Link } from "react-router-dom";
-import { api, ApiError } from "../api";
+import { api, ApiError, PROXY_TOO_LARGE } from "../api";
 import LoadingIndicator from "../components/LoadingIndicator";
 import VideoEditForm from "../components/VideoEditForm";
 import { useConfirm } from "../context/ConfirmContext";
@@ -29,8 +29,9 @@ import {
 import { formatSize } from "../utils";
 
 import { getJson, setJson } from "../storage";
-import { ChevronIcon } from "../components/icons";
+import { ChevronIcon, CloseIcon } from "../components/icons";
 import { button } from "../components/buttons";
+import { withBase } from "../basePath";
 const VIDEO_ACCEPT =
   ".mp4,.mkv,.webm,.m4v,.mov,video/mp4,video/webm,video/x-matroska,video/quicktime";
 const VIDEO_EXTS = new Set([".mp4", ".mkv", ".webm", ".m4v", ".mov"]);
@@ -137,10 +138,12 @@ interface UploadItem {
   pct: number;
   status: "queued" | "uploading" | "done" | "error";
   error?: string;
+  /** The reverse proxy refused it, not Horde. */
+  byProxy?: boolean;
 }
 
 export default function Import() {
-  const { can } = useAuth();
+  const { can, isAdmin } = useAuth();
   const { showToast, showError } = useToast();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -467,7 +470,13 @@ export default function Import() {
         pct: 0,
         status: "queued" as const,
       }));
-      setUploads(batch);
+      // What failed stays until it is dismissed or tried again.
+      setUploads((prev) => [
+        ...prev.filter(
+          (u) => u.status === "error" && !videos.some((f) => f.name === u.name)
+        ),
+        ...batch,
+      ]);
 
       for (let i = 0; i < videos.length; i++) {
         const file = videos[i];
@@ -489,13 +498,15 @@ export default function Import() {
             )
           );
         } catch (err) {
-          const msg = err instanceof Error ? err.message : "Upload failed";
+          const failed = {
+            status: "error" as const,
+            error: describeError(err, "Upload failed"),
+            byProxy: err instanceof ApiError && err.code === PROXY_TOO_LARGE,
+          };
           setUploads((prev) =>
-            prev.map((u) =>
-              u.id === id ? { ...u, status: "error", error: msg } : u
-            )
+            prev.map((u) => (u.id === id ? { ...u, ...failed } : u))
           );
-          showToast(`${file.name}: ${msg}`);
+          showError(`Could not upload “${file.name}”`, { key: "upload" });
         }
       }
 
@@ -504,12 +515,12 @@ export default function Import() {
       window.setTimeout(() => {
         setUploads((prev) =>
           prev.every((u) => u.status === "done" || u.status === "error")
-            ? []
+            ? prev.filter((u) => u.status === "error")
             : prev
         );
       }, 2500);
     },
-    [load, showToast]
+    [load, showError, showToast]
   );
 
   const onDrop = (e: React.DragEvent) => {
@@ -592,6 +603,7 @@ export default function Import() {
           {uploads.map((u) => (
             <div
               key={u.id}
+              data-horde="import-upload"
               className="ui-panel rounded-lg bg-ink-900 px-3 py-2 ring-1 ring-ink-700"
             >
               <div className="mb-1 flex items-center justify-between gap-2 text-xs">
@@ -613,7 +625,7 @@ export default function Import() {
                   }
                 >
                   {u.status === "error"
-                    ? u.error || "Error"
+                    ? "Not uploaded"
                     : u.status === "done"
                       ? "Done"
                       : u.status === "queued"
@@ -635,6 +647,39 @@ export default function Import() {
                   }}
                 />
               </div>
+              {u.status === "error" && (
+                <div className="mt-2 flex items-start justify-between gap-3">
+                  <p className="min-w-0 wrap-break-word text-sm text-gray-300">
+                    {u.error}
+                    {u.byProxy && isAdmin && (
+                      <>
+                        {" "}
+                        <a
+                          href={withBase(
+                            "/wiki/ops/troubleshooting/#proxy-too-large"
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-accent hover:underline"
+                        >
+                          How to raise it
+                        </a>
+                      </>
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setUploads((prev) => prev.filter((x) => x.id !== u.id))
+                    }
+                    aria-label={`Dismiss ${u.name}`}
+                    title="Dismiss"
+                    className="shrink-0 rounded-sm px-1 text-muted hover:text-gray-100"
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

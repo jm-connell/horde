@@ -157,6 +157,13 @@ To avoid the overlay, set Settings → Library → **Playback compatibility** to
 - **"Can't reach Horde" for every app at the name, though Horde runs**: this browser knew Horde there without a path. Do not clear its data, that deletes the videos saved offline: one more rule in the proxy heals it. See [Moving a Horde that people use already](remote-access.md#base-path-move).
 - **"Origin does not match this server" when signing in**: the proxy passes a host without its port on. Use `proxy_set_header Host $http_host;` in nginx, not `$host`, in every `location` that leads to Horde.
 
+## "The web server in front of Horde refused this file as too large" { #proxy-too-large }
+
+A video, backup or picture you upload passes through your reverse proxy first, and that has a limit of its own. A file over one of [Horde's own limits](security.md#upload-limits) gets another message.
+
+- **nginx** takes 1 MB unless told otherwise. Put `client_max_body_size 0;` (no limit, Horde still has its own) in the `server` or `location` block that leads to Horde and reload nginx. In Nginx Proxy Manager it goes in the proxy host's **Advanced** tab. Complete examples: [a name of its own](internet-exposure.md), [under a path](remote-access.md#base-path).
+- **Cloudflare** (proxied names and tunnels) takes 100 MB on its free plan, which cannot be raised there. Upload at Horde's address at home, or copy the file into the media folder, where [Import](../guides/import-review.md#scanner-drops) finds it.
+
 ## Stale UI after update
 
 After pulling a new image or rebuilding the frontend, browsers may keep old hashed assets incorrectly, or service workers/cache may serve a previous shell.

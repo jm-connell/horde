@@ -4,6 +4,7 @@ export {
   CSRF_HEADER,
   PAGE_SIZE,
   PERMISSION_DENIED_EVENT,
+  PROXY_TOO_LARGE,
   REAUTH_REQUIRED_EVENT,
   isOfflineError,
   offlineError,

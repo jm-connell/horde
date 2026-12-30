@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { describeError } from "../../apiErrors";
 import { useAuth } from "../../context/AuthContext";
 import { useSettings } from "../../hooks/useSettings";
 import { useApplyTakeout, useImportTakeout } from "../../queries/takeout";
@@ -158,7 +159,7 @@ export default function TakeoutImport({
       );
       setStage({ kind: "review", result });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Import failed");
+      setError(describeError(err, "Import failed"));
       setStage({ kind: "pick" });
     }
   };

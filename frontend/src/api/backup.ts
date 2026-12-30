@@ -12,7 +12,7 @@ import type {
 } from "../types";
 import {
   ApiError,
-  apiErrorFrom,
+  apiErrorFromXhr,
   collectPages,
   CSRF_HEADER,
   jsonInit,
@@ -109,12 +109,7 @@ export const backupApi = {
           }
           return;
         }
-        const resp = new Response(xhr.responseText, {
-          status: xhr.status,
-          statusText: xhr.statusText,
-          headers: { "Content-Type": "application/json" },
-        });
-        void apiErrorFrom(resp).then(reject, reject);
+        void apiErrorFromXhr(xhr).then(reject);
       };
       xhr.onerror = () =>
         reject(new ApiError("The upload stopped: the connection was lost"));

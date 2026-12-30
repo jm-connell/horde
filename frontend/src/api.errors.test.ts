@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api } from "./api";
+import { ApiError, api, PROXY_TOO_LARGE } from "./api";
 
 function respondWith(status: number, body: unknown) {
   vi.stubGlobal(
@@ -51,5 +51,28 @@ describe("ApiError", () => {
     const err = await failure();
     expect(err.message).toBe("Bad Gateway");
     expect(err.status).toBe(502);
+  });
+
+  it("tells the proxy's 413 from Horde's own", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("<html>413 Request Entity Too Large</html>", {
+          status: 413,
+          statusText: "Request Entity Too Large",
+        })
+      )
+    );
+    const byProxy = await failure();
+    expect(byProxy.message).toContain("The web server in front of Horde");
+    expect(byProxy.code).toBe(PROXY_TOO_LARGE);
+
+    respondWith(413, {
+      detail: "File too large (max 8 MB)",
+      code: "payload_too_large",
+    });
+    const own = await failure();
+    expect(own.message).toBe("File too large (max 8 MB)");
+    expect(own.code).toBe("payload_too_large");
   });
 });
