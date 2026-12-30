@@ -28,14 +28,15 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import Any
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, or_, update
 from sqlmodel import Session, col, func, select
 
-from ..models import ChannelCatalog, ChannelCatalogVideo, Video
+from ..database import rowcount
+from ..models import ChannelCatalog, ChannelCatalogVideo, User, Video
 from . import app_settings
 
 logger = logging.getLogger(__name__)
@@ -74,6 +75,17 @@ class Restricted(Exception):
 class AllowedChannel:
     url: str | None
     name: str | None
+    #: The channel's other YouTube address (``learn_addresses``).
+    also: str | None = None
+
+    @property
+    def addresses(self) -> frozenset[str]:
+        """Its addresses, normalized."""
+        return frozenset(
+            u
+            for url in (self.url, self.also)
+            if url and (u := normalize_channel_url(url))
+        )
 
 
 @dataclass(frozen=True)
@@ -83,9 +95,7 @@ class AllowList:
     # Kept: a list of videos asks for them once a video.
     @cached_property
     def urls(self) -> frozenset[str]:
-        return frozenset(
-            u for c in self.channels if c.url and (u := normalize_channel_url(c.url))
-        )
+        return frozenset(u for c in self.channels for u in c.addresses)
 
     @cached_property
     def names(self) -> frozenset[str]:
@@ -134,19 +144,69 @@ def parse(raw: str | None) -> AllowList | None:
     for item in data:
         if not isinstance(item, dict):
             continue
-        url = item.get("url")
-        name = item.get("name")
-        url = str(url).strip() if url else None
-        name = str(name).strip() if name else None
+        url, name, also = (
+            str(value).strip() if (value := item.get(key)) else None
+            for key in ("url", "name", "also")
+        )
         if url or name:
-            out.append(AllowedChannel(url=url, name=name))
+            out.append(AllowedChannel(url=url, name=name, also=also))
     return AllowList(tuple(out))
 
 
 def dump(channels: list[AllowedChannel] | None) -> str | None:
     if channels is None:
         return None
-    return json.dumps([{"url": c.url, "name": c.name} for c in channels[:MAX_CHANNELS]])
+    return json.dumps(
+        [
+            # An older Horde reads only the first two.
+            {"url": c.url, "name": c.name, **({"also": c.also} if c.also else {})}
+            for c in channels[:MAX_CHANNELS]
+        ]
+    )
+
+
+def learn_addresses(session: Session, *urls: str | None) -> bool:
+    """YouTube named the channel of a video by both its addresses, ``@handle`` and
+    ``/channel/UC…``: keep the other one beside the one an administrator chose.
+
+    A subscription found by search has one, a downloaded video the other, and
+    nothing else says they are the same channel. Returns whether a list changed;
+    the caller commits.
+    """
+    found = {u for url in urls if url and (u := normalize_channel_url(url))}
+    handles = [u for u in found if u.startswith("https://youtube.com/@")]
+    ids = [u for u in found if u.startswith("https://youtube.com/channel/")]
+    if len(handles) != 1 or len(ids) != 1:
+        return False
+    other = {handles[0]: ids[0], ids[0]: handles[0]}
+
+    def now(channel: AllowedChannel) -> AllowedChannel:
+        own = normalize_channel_url(channel.url or "")
+        if own in other:
+            return replace(channel, also=other[own])
+        # A handle can go to another channel.
+        return replace(channel, also=None) if channel.also in handles else channel
+
+    changed = False
+    for user_id, raw in session.exec(
+        select(col(User.id), col(User.allowed_channels)).where(
+            col(User.allowed_channels).is_not(None)
+        )
+    ).all():
+        allowed = parse(raw)
+        if allowed is None:
+            continue
+        channels = [now(c) for c in allowed.channels]
+        if channels == list(allowed.channels):
+            continue
+        # Only over the list just read: an administrator may be changing it.
+        result = session.execute(
+            update(User)
+            .where(col(User.id) == user_id, col(User.allowed_channels) == raw)
+            .values(allowed_channels=dump(channels))
+        )
+        changed = changed or rowcount(result) > 0
+    return changed
 
 
 def _edit_last_lists(change: Callable[[dict[str, str]], object]) -> None:

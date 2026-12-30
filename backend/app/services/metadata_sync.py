@@ -11,7 +11,7 @@ from sqlmodel import Session, col, select
 
 from ..context import get_engine, get_paths
 from ..models import Video, require_id
-from . import activity, media_sidecars
+from . import activity, media_sidecars, parental
 from .extract_failure import PAUSING_KINDS
 from .thumbnails import save_from_url
 from .workers import BackgroundWorker
@@ -189,6 +189,9 @@ def refresh_video_metadata(
 
         video.metadata_synced_at = datetime.now(UTC)
         session.add(video)
+        parental.learn_addresses(
+            session, info.get("uploader_url"), info.get("channel_url")
+        )
         session.commit()
 
     media_sidecars.refresh(video_id)

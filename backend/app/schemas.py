@@ -1137,6 +1137,9 @@ class AllowedChannelRead(BaseModel):
 
     url: str | None = Field(default=None, max_length=2048)
     name: str | None = Field(default=None, max_length=300)
+    #: The channel's other YouTube address, once a video of it has shown that both
+    #: are one channel. Horde adds it; ignored when it is sent.
+    also: str | None = Field(default=None, max_length=2048)
 
 
 class AllowedChannelsWrite(BaseModel):

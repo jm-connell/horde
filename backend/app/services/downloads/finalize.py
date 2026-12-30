@@ -23,7 +23,14 @@ from ...models import (
     VideoStatus,
     require_id,
 )
-from .. import activity, compat_rendition, library, media_sidecars, scanner
+from .. import (
+    activity,
+    compat_rendition,
+    library,
+    media_sidecars,
+    parental,
+    scanner,
+)
 from ..fsutil import MoveJournal, is_within, safe_unlink
 from ..media_info import apply_stream_info, needs_compat, probe_stream_info
 from ..metadata import (
@@ -682,6 +689,10 @@ def commit_library_video(request: CommitRequest) -> CommittedVideo:
         _apply_channel(video, request, job)
         _apply_remote_metadata(session, video, request.info, is_replace)
         _apply_file_facts(video, request)
+        info = request.info
+        parental.learn_addresses(
+            session, info.get("uploader_url"), info.get("channel_url")
+        )
 
         session.commit()
         session.refresh(video)

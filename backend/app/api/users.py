@@ -90,7 +90,7 @@ def _channels_read(
 ) -> list[AllowedChannelRead] | None:
     if allowed is None:
         return None
-    return [AllowedChannelRead(url=c.url, name=c.name) for c in allowed.channels]
+    return [AllowedChannelRead(**asdict(c)) for c in allowed.channels]
 
 
 @router.put("/{user_id}/allowed-channels", response_model=UserRead)
@@ -112,18 +112,24 @@ def set_allowed_channels(
         raise CodedHTTPException(
             400, "An administrator cannot be restricted", "admin_unrestricted"
         )
-    channels = (
-        None
-        if payload.channels is None
-        else [
-            parental.AllowedChannel(
-                url=(c.url or "").strip() or None, name=(c.name or "").strip() or None
-            )
-            for c in payload.channels
-            if (c.url or "").strip() or (c.name or "").strip()
-        ]
-    )
     before = user.allowed_channels
+    # A channel chosen again keeps the other address Horde found for it.
+    also = {
+        c.url: c.also
+        for known in (parental.last_list(user_id), parental.parse(before))
+        if known is not None
+        for c in known.channels
+    }
+    channels = None
+    if payload.channels is not None:
+        channels = [
+            parental.AllowedChannel(url=url, name=name, also=also.get(url))
+            for url, name in (
+                ((c.url or "").strip() or None, (c.name or "").strip() or None)
+                for c in payload.channels
+            )
+            if url or name
+        ]
     user.allowed_channels = parental.dump(channels)
     parental.verified_streams().forget_user(user_id)
     user.updated_at = utcnow()

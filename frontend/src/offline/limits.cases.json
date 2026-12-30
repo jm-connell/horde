@@ -69,6 +69,19 @@
     "expected": false
   },
   {
+    "why": "the other address of a channel, once Horde has found it",
+    "allowed": [
+      {
+        "url": "https://youtube.com/channel/UCkidscraft",
+        "name": "Kids Craft",
+        "also": "https://youtube.com/@kidscraft"
+      }
+    ],
+    "channel_url": "https://www.youtube.com/@KidsCraft",
+    "channel": "Kids Craft",
+    "expected": true
+  },
+  {
     "why": "a channel id keeps its capitals",
     "allowed": [
       { "url": "https://www.youtube.com/channel/UCabc", "name": null }

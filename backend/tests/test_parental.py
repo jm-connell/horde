@@ -14,6 +14,8 @@ from app.models import (
     ChannelAutodownload,
     ChannelCatalog,
     ChannelCatalogVideo,
+    DownloadJob,
+    JobStatus,
     UserWatchTime,
     Video,
 )
@@ -62,12 +64,13 @@ def restricted(client, member_user, library):
 
 def test_an_admin_sets_and_lifts_the_list(client, member_client, member_user):
     body = _restrict(client, member_user, [{"url": KIDS_URL, "name": "Kids Craft"}])
-    assert body["allowed_channels"] == [{"url": KIDS_URL, "name": "Kids Craft"}]
+    listed = [{"url": KIDS_URL, "name": "Kids Craft", "also": None}]
+    assert body["allowed_channels"] == listed
     # The grants are kept (lifting the list restores them), but the member
     # holds only what stays inside the list.
     assert "download" in body["permissions"]
     me = member_client.get("/api/auth/state").json()["user"]
-    assert me["allowed_channels"] == [{"url": KIDS_URL, "name": "Kids Craft"}]
+    assert me["allowed_channels"] == listed
     assert set(me["permissions"]) <= {"offline_download"}
 
     lifted = client.put(
@@ -78,7 +81,10 @@ def test_an_admin_sets_and_lifts_the_list(client, member_client, member_user):
 
 
 def test_the_last_list_is_offered_again(client, member_client, member_user):
-    kids = [{"url": KIDS_URL, "name": "Kids Craft"}, {"url": None, "name": "Home"}]
+    kids = [
+        {"url": KIDS_URL, "name": "Kids Craft", "also": None},
+        {"url": None, "name": "Home", "also": None},
+    ]
 
     def last():
         users = client.get("/api/users").json()
@@ -217,6 +223,7 @@ def test_a_stream_plays_only_from_an_allowed_channel(
     assert resp.status_code != 403
 
 
+NIGHT_URL = "https://www.youtube.com/@nightfrights"
 NASA_ID_URL = "https://youtube.com/channel/UCnasa0000000000000000A"
 NASA_HANDLE_URL = "https://www.youtube.com/@NASA"
 
@@ -292,6 +299,197 @@ def test_a_channel_without_downloads_opens_and_streams(
     assert fake.status_code == 403
     other = member_client.get("/api/channels/feed", params={"url": NIGHT_URL})
     assert other.status_code == 403
+
+
+TRAINS_ID_URL = "https://youtube.com/channel/UCslowtrains0000000000A"
+TRAINS_HANDLE_URL = "https://www.youtube.com/@SlowTrains"
+TRAINS_HANDLE = "https://youtube.com/@slowtrains"
+
+
+def _allowed(member_client):
+    return member_client.get("/api/auth/state").json()["user"]["allowed_channels"]
+
+
+def test_a_stream_shows_the_other_address_of_its_channel(
+    client, member_client, member_user, add_video, monkeypatch
+):
+    """Found by search, a channel is chosen by its id; what is downloaded from it
+    names its handle. Review finding: its first download took the video away."""
+    chosen = {"url": TRAINS_ID_URL, "name": "Slow Trains"}
+    _restrict(client, member_user, [chosen, {"url": KIDS_URL, "name": "Kids Craft"}])
+    monkeypatch.setattr(
+        stream_preview,
+        "_extract_preview_info",
+        lambda url, *_a, **_kw: {
+            "id": url.rsplit("=", 1)[-1],
+            "title": "A long ride",
+            "uploader": "Slow Trains",
+            "uploader_url": TRAINS_HANDLE_URL,
+            "channel_url": TRAINS_ID_URL,
+            "is_live": True,  # nothing is built ahead for a broadcast
+        },
+    )
+    watch = {"url": "https://www.youtube.com/watch?v=slowtrains1"}
+    assert member_client.get("/api/preview/meta", params=watch).status_code == 200
+    kids = {"url": KIDS_URL, "name": "Kids Craft", "also": None}
+    assert _allowed(member_client) == [{**chosen, "also": TRAINS_HANDLE}, kids]
+
+    # What they watched is in their history, which names the handle.
+    member_client.post(
+        "/api/discover/history",
+        json={
+            **watch,
+            "title": "A long ride",
+            "channel": "Slow Trains",
+            "channel_url": TRAINS_HANDLE_URL,
+            "position_sec": 600,
+            "duration_sec": 3600,
+        },
+    )
+    left = member_client.get("/api/history/continue-streams").json()["items"]
+    assert [i["id"] for i in left] == ["slowtrains1"]
+
+    # Downloaded, it is in the library, and the stream leads there.
+    video = add_video(
+        title="A long ride",
+        channel="Slow Trains",
+        channel_url=TRAINS_HANDLE_URL,
+        yt_id="slowtrains1",
+    )
+    meta = member_client.get("/api/preview/meta", params=watch).json()
+    assert meta["library_video_id"] == video.id
+    assert member_client.get(f"/api/videos/{video.id}").status_code == 200
+    titles = [v["title"] for v in member_client.get("/api/videos").json()["items"]]
+    assert titles == ["A long ride"]
+    counts = {
+        c["channel"]: c["count"] for c in member_client.get("/api/channels").json()
+    }
+    assert counts == {"Slow Trains": 1, "Kids Craft": 0}
+
+
+def test_a_stream_never_leads_to_a_video_the_member_may_not_open(
+    client, member_client, member_user, add_video, monkeypatch
+):
+    _restrict(client, member_user, [{"url": TRAINS_ID_URL, "name": "Slow Trains"}])
+    # In the library by an address nothing ties to the channel.
+    add_video(
+        title="A long ride",
+        channel_url="https://www.youtube.com/c/SlowTrains",
+        yt_id="slowtrains1",
+    )
+    monkeypatch.setattr(
+        stream_preview,
+        "extract_stream_preview_meta",
+        lambda url, **_kw: {
+            "id": "slowtrains1",
+            "channel_url": TRAINS_ID_URL,
+            "is_live": True,
+        },
+    )
+    meta = member_client.get(
+        "/api/preview/meta",
+        params={"url": "https://www.youtube.com/watch?v=slowtrains1"},
+    )
+    assert meta.status_code == 200
+    assert meta.json()["library_video_id"] is None
+
+
+def test_a_download_shows_the_other_address_of_its_channel(
+    client, member_client, member_user, session, monkeypatch
+):
+    """Nobody has streamed anything: the first download is there for the member."""
+    from ytdlp_fakes import FakeYtdlp, make_info, run_job_inline, stub_media_probes
+
+    _restrict(client, member_user, [{"url": TRAINS_ID_URL, "name": "Slow Trains"}])
+    fake = FakeYtdlp()
+    fake.install(monkeypatch)
+    stub_media_probes(monkeypatch)
+    url = "https://www.youtube.com/watch?v=slowtrains1"
+    fake.add(
+        url,
+        make_info(
+            "slowtrains1",
+            "A long ride",
+            uploader="Slow Trains",
+            uploader_url=TRAINS_HANDLE_URL,
+            channel_url=TRAINS_ID_URL,
+        ),
+    )
+    job = DownloadJob(url=url, quality_preset="best", status=JobStatus.queued)
+    session.add(job)
+    session.commit()
+    run_job_inline(job.id)
+    titles = [v["title"] for v in member_client.get("/api/videos").json()["items"]]
+    assert titles == ["A long ride"]
+    assert _allowed(member_client)[0]["also"] == TRAINS_HANDLE
+
+
+def test_the_other_address_stays_with_the_channel(client, member_user, session):
+    chosen = [
+        {"url": TRAINS_ID_URL, "name": "Slow Trains"},
+        {"url": None, "name": "Home Videos"},
+    ]
+    _restrict(client, member_user, chosen)
+    assert parental.learn_addresses(session, TRAINS_HANDLE_URL, TRAINS_ID_URL)
+    session.commit()
+
+    def also(user):
+        listed = user["allowed_channels"] or user["last_allowed_channels"]
+        return {c["name"]: c["also"] for c in listed}
+
+    known = {"Slow Trains": TRAINS_HANDLE, "Home Videos": None}
+    # Saved again without it, lifted, and put back.
+    kids = {"url": KIDS_URL, "name": "Kids Craft"}
+    saved = _restrict(client, member_user, [*chosen, kids])
+    assert also(saved) == {**known, "Kids Craft": None}
+    assert also(_restrict(client, member_user, None)) == {**known, "Kids Craft": None}
+    assert also(_restrict(client, member_user, chosen)) == known
+
+    # The handle belongs to another channel by now: it goes.
+    another = "https://www.youtube.com/channel/UCothertrains0000000000A"
+    assert parental.learn_addresses(session, TRAINS_HANDLE_URL, another)
+    session.commit()
+    users = client.get("/api/users").json()
+    member = next(u for u in users if u["id"] == member_user.id)
+    assert also(member) == {"Slow Trains": None, "Home Videos": None}
+
+
+@pytest.mark.parametrize(
+    "urls",
+    [
+        # Of another channel, whatever its name.
+        (NIGHT_URL, "https://www.youtube.com/channel/UCnightfrights000000000A"),
+        # Not a handle and an id: what one site calls uploader and channel.
+        ("https://vimeo.com/slowtrains", TRAINS_ID_URL),
+        (TRAINS_ID_URL, "https://www.youtube.com/channel/UCnightfrights000000000A"),
+        (TRAINS_ID_URL, None),
+    ],
+)
+def test_nothing_else_becomes_an_address_of_the_channel(
+    client, member_user, session, urls
+):
+    before = [{"url": TRAINS_ID_URL, "name": "Slow Trains"}]
+    _restrict(client, member_user, before)
+    assert not parental.learn_addresses(session, *urls)
+
+
+def test_an_address_found_meanwhile_does_not_bring_limits_back(
+    client, member_user, session, monkeypatch
+):
+    _restrict(client, member_user, [{"url": TRAINS_ID_URL, "name": "Slow Trains"}])
+    dump = parental.dump
+
+    def lifted_meanwhile(channels):
+        monkeypatch.setattr(parental, "dump", dump)
+        _restrict(client, member_user, None)
+        return dump(channels)
+
+    monkeypatch.setattr(parental, "dump", lifted_meanwhile)
+    assert not parental.learn_addresses(session, TRAINS_HANDLE_URL, TRAINS_ID_URL)
+    session.commit()
+    users = client.get("/api/users").json()
+    member = next(u for u in users if u["id"] == member_user.id)
+    assert member["allowed_channels"] is None
 
 
 def test_a_chosen_subscription_covers_its_later_downloads(
@@ -491,7 +689,6 @@ def test_the_live_check_takes_only_an_allowed_channel(member_client, restricted)
 
 
 HOME = {"url": None, "name": "Home Videos"}
-NIGHT_URL = "https://www.youtube.com/@nightfrights"
 
 
 def test_a_name_counts_only_without_a_url():

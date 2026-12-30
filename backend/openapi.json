@@ -1887,6 +1887,18 @@
       "AllowedChannelRead": {
         "description": "A channel a restricted member may watch (parental controls).",
         "properties": {
+          "also": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Also"
+          },
           "name": {
             "anyOf": [
               {

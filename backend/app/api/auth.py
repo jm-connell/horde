@@ -90,9 +90,7 @@ def user_read(user: AuthUser) -> AuthUserRead:
         two_factor_enrollment_required=user.must_enroll_two_factor,
         allowed_channels=None
         if user.allowed is None
-        else [
-            AllowedChannelRead(url=c.url, name=c.name) for c in user.allowed.channels
-        ],
+        else [AllowedChannelRead(**asdict(c)) for c in user.allowed.channels],
     )
 
 

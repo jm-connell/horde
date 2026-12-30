@@ -6065,6 +6065,8 @@ export interface components {
          * @description A channel a restricted member may watch (parental controls).
          */
         AllowedChannelRead: {
+            /** Also */
+            also?: string | null;
             /** Name */
             name?: string | null;
             /** Url */

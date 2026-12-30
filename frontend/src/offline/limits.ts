@@ -32,6 +32,12 @@ export function limitsOf(account: {
   return account.permissions.some((p) => !KEPT.includes(p)) ? null : [];
 }
 
+/** A channel's addresses, normalized: the chosen one and the one found since. */
+export const addressesOf = (channel: AllowedChannel): string[] =>
+  [channel.url, channel.also]
+    .map((url) => normalizeChannelUrl(url ?? ""))
+    .filter((url) => url !== null);
+
 const nameKey = (name: string | null | undefined) =>
   (name ?? "").trim().toLowerCase();
 
@@ -49,7 +55,7 @@ export function allowsVideo(
   const url = normalizeChannelUrl(video.channel_url ?? "");
   const name = nameKey(video.channel);
   return limits.some((c) => {
-    if (url && c.url && normalizeChannelUrl(c.url) === url) return true;
+    if (url && addressesOf(c).includes(url)) return true;
     // An address decides when there is one, unless the channel is allowed by
     // its name alone.
     return name !== "" && nameKey(c.name) === name && (!url || !c.url);
