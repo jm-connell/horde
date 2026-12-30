@@ -94,6 +94,17 @@ All notable changes to Horde are documented here. The format follows
 - **"More like this" shows its last line whole at a large text size,** the "?" on a
   YouTube result no longer covers **+ Queue**, and making a playlist no longer
   scrolls it out of sight.
+- **A backup without videos says which ones you would lose.** Files you imported
+  have no link to download them from, so "No videos" now shows how many it leaves
+  out, and the automatic backups say it too.
+- **An invite link that only works on your own computer says so.** If you have
+  Horde open at `localhost` or `127.0.0.1`, a note beside the link tells you to
+  make it at the address the others use.
+- **Import names the files it can't take.** Drop an .avi or a photo together with
+  videos, and the list shows which files were left out and which types work. A
+  link without https gets a readable message there too.
+- **Deleting your own account says that it is yours,** and that you will be signed
+  out. The welcome for a new member only suggests what the account can do.
 - **Parental controls now cover videos saved on a device.** An account limited to
   chosen channels finds only those channels' saved videos, also without a
   connection and whoever saved them. Taking a channel away hides its copies the
