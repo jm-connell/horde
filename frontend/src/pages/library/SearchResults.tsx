@@ -414,6 +414,8 @@ export default function SearchResults({
             )}
         </section>
         <SearchResultSection
+          // Not the first section of the other view, which starts open.
+          key="rest"
           id="search-other"
           title="Rest of your library"
           source="Everything else, not matching"

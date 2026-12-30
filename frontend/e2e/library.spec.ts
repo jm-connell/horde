@@ -894,6 +894,9 @@ test("in sections, the YouTube heading says it is searching", async ({
     .getByRole("group", { name: "Results layout" })
     .getByRole("button", { name: "Sections" })
     .click();
+  await expect(
+    page.getByRole("button", { name: /^In your library/ })
+  ).toHaveAttribute("aria-expanded", "true");
   const heading = page.getByRole("button", { name: /On YouTube/ });
   await expect(heading).toContainText("Searching…");
   const nav = page.getByRole("navigation", { name: "Search results" });
