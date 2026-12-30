@@ -39,6 +39,22 @@ def test_validation_error_lists_fields_and_reads_as_a_sentence(client):
     assert body["detail"] == "url: Field required"
 
 
+def test_hordes_own_validation_sentence_is_shown_as_it_is(client):
+    """No field code name and no "Value error," in front of what a person reads."""
+    resp = client.patch(
+        "/api/videos/1",
+        json={"source_url": "youtube.com/watch", "channel_url": "youtube.com/@a"},
+    )
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["detail"] == "A link must start with http:// or https://"
+    # A client can still tell which fields are meant.
+    assert [f["loc"] for f in body["fields"]] == [
+        ["body", "channel_url"],
+        ["body", "source_url"],
+    ]
+
+
 def test_path_validation_error(client):
     resp = client.get("/api/videos/not-a-number")
     assert resp.status_code == 422

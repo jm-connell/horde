@@ -40,7 +40,7 @@ def _http_url(value: str | None) -> str | None:
     except ValueError as exc:
         raise ValueError("Not a valid URL") from exc
     if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
-        raise ValueError("Must be an http:// or https:// URL")
+        raise ValueError("A link must start with http:// or https://")
     return text
 
 
