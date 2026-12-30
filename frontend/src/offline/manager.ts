@@ -131,6 +131,8 @@ export function videoFromJob(job: DownloadJob): Video {
     metadata_synced_at: null,
     source_title: null,
     source_description: null,
+    source_title_changed: false,
+    source_description_changed: false,
     title_is_custom: false,
     description_is_custom: false,
     subtitles_pending: false,

@@ -102,6 +102,9 @@ def test_a_refresh_keeps_a_title_and_description_the_user_edited(
     assert body["source_description"] == "Rewritten upstream"
     assert body["view_count"] == 99
 
+    # Whether it changed after the edit is not known: nothing was read before.
+    assert body["source_title_changed"] is False
+
     followed = _refresh(client, untouched.id).json()
     assert (followed["title"], followed["description"]) == (
         "Renamed upstream",
@@ -110,6 +113,29 @@ def test_a_refresh_keeps_a_title_and_description_the_user_edited(
     assert client.get(f"/api/videos/{untouched.id}").json()["title"] == (
         "Renamed upstream"
     )
+
+
+def test_a_kept_title_is_asked_about_only_when_the_source_changes_its_own(
+    client, add_video, source
+):
+    video = add_video(title="Upload", source_title="Upload", source_url=_url(1))
+    path = f"/api/videos/{video.id}"
+    client.patch(path, json={"title": "Mine"})
+
+    def refreshed(title: str) -> bool:
+        source[_url(1)] = {"title": title, "description": None, "view_count": 1}
+        assert _refresh(client, video.id).status_code == 200
+        return client.get(path).json()["source_title_changed"]
+
+    assert refreshed("Upload") is False
+    assert refreshed("Renamed upstream") is True
+    # A form that sends the title along unchanged is no answer; "Keep mine" is.
+    client.patch(path, json={"title": "Mine", "notes": "x"})
+    assert client.get(path).json()["source_title_changed"] is True
+    client.patch(path, json={"title": "Mine", "title_is_custom": True})
+    assert refreshed("Renamed upstream") is False
+    assert client.get(path).json()["title"] == "Mine"
+    assert refreshed("Renamed again") is True
 
 
 def test_a_refresh_of_the_view_count_leaves_the_title_alone(client, add_video, source):

@@ -37,6 +37,7 @@ from ..services import (
     library,
     media_sidecars,
     parental,
+    source_changes,
     trash,
     user_state,
 )
@@ -535,6 +536,16 @@ def update_video(
     # Adopting source_* clears the flag; any other edit sets it.
     explicit_title_custom = data.pop("title_is_custom", None)
     explicit_desc_custom = data.pop("description_is_custom", None)
+
+    # A form sends what it left alone too: that answers nothing.
+    if explicit_title_custom is not None or (
+        data.get("title", video.title) != video.title
+    ):
+        source_changes.answered(video_id, "title")
+    if explicit_desc_custom is not None or (
+        data.get("description", video.description) != video.description
+    ):
+        source_changes.answered(video_id, "description")
 
     if "title" in data:
         new_title = data["title"]
