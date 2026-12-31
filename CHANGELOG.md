@@ -46,37 +46,45 @@ say so on the issue.
 - Pick the quality of a channel's new uploads as you subscribe.
 - Subscriptions show who is live and how many subscribe to each channel.
 - An administrator can stop Ask from reading captions, for all channels at once.
-- Up next can be reordered with the keyboard.
-- "Skip to content" is the first Tab on every page.
 
 ### Changed
 
-- On a new server, a download no longer subscribes you to the channel; Horde offers it.
-- Horde checks who is live only while somebody uses it or wants to be told.
 - On a phone, everything you can do with a video is in one ••• menu.
 - On a phone and in a narrow window, Up next comes before the comments.
 - "Copy link" copies the video's address in your Horde, for library videos too.
-- A stream's original address is under "Copy YouTube link".
 - Clearing the downloads list clears your own; administrators are asked about the rest.
+- On a new server, a download no longer subscribes you to the channel; Horde offers it.
+- Horde checks who is live only while somebody uses it or wants to be told.
 - Settings, Subscriptions and Account have less text and clearer labels.
-- The Download panel shows its qualities in even rows.
-- A search result shows its best match on the card; "Sections" lists them all.
-- The arrow under a video goes back to where you opened it.
-- Browser tabs and bookmarks are named after the page.
-- Sorting by Title starts at A.
-- Home uses its whole width when the channel list is folded.
-- Two-step sign-in is now called two-factor authentication.
-- "Save as…" for your mix of recommendations is now "Save as preset".
 
 ### Fixed
 
-**Player**
-
 - Videos keep playing in the mini player when you open another page.
-- The mini player goes on with the queue without taking you off the page.
-- The next video waits while you write a note, edit details or pick a clip.
 - H.264 and HEVC videos in .mkv files play again.
 - Every quality can be picked on a phone held upright.
+- The next video waits while you write a note, edit details or pick a clip.
+- A page left paused no longer overwrites your newer place in the video.
+- Pictures, counts and Ask tags show at once, also after a restart.
+- New uploads of a channel you just subscribed to show up in Recommended.
+- Channels you unsubscribed from no longer come back in Recommended.
+- Home opens quickly with a large library.
+- Titles, views and captions refresh again when some videos are gone from YouTube.
+- Back closes what is open first, such as a menu, a question or Ask.
+- Back returns to your place in Recommended, search results and long channel pages.
+- Horde asks before it discards a note, details or a name you typed.
+- Removing an account no longer shows its private downloads to other members.
+- A shared device no longer shows one account what another watched.
+- Videos saved straight to a device have subtitles; save older ones again to get them.
+- When YouTube refuses your server, Horde says so and offers "Retry".
+- Adding a channel to Ask by hand works again, with its live streams and its limit.
+- A custom theme with a light background is readable.
+- Large text and zoom no longer cut off menus, buttons and "More like this".
+
+### Smaller changes and fixes
+
+**Player**
+
+- The mini player goes on with the queue without taking you off the page.
 - The countdown to the next video fits a phone, and Escape stops it.
 - The time and the quality no longer overlap on a phone with the largest text.
 - The player no longer shrinks just after a video starts.
@@ -89,44 +97,42 @@ say so on the issue.
 - The controls can be read in light themes.
 - The top bar no longer overlaps itself in Theater.
 - Card previews stay silent while a video plays.
-- A page left paused no longer overwrites your newer place in the video.
 - An audio-only download shows its thumbnail instead of a black box.
 - A video whose file is gone says so, and offers to download it again.
 - "Next part" is only said of videos that are one.
 - "Save a clip" opens in view, and a new clip has the chapters of its own part.
+- A stream's original address is under "Copy YouTube link".
 
 **Subscriptions and Recommended**
 
-- Pictures, counts and Ask tags show at once, also after a restart.
-- New uploads of a channel you just subscribed to show up in Recommended.
-- Channels you unsubscribed from no longer come back in Recommended.
 - Turning off a channel's automatic downloads or cleanup works without "Save".
 - A channel opened while the server is offline is no longer shown as empty.
 - Live channels stay on the list when `HORDE_LIVE_POLL_SEC` is over 20 minutes.
+- "Save as…" for your mix of recommendations is now "Save as preset".
 
 **Library and search**
 
-- Home opens quickly with a large library.
+- A search result shows its best match on the card; "Sections" lists them all.
+- Sorting by Title starts at A.
+- Home uses its whole width when the channel list is folded.
 - A search is in the page's address, so it survives a reload.
-- Titles, views and captions refresh again when some videos are gone from YouTube.
 - Horde asks about a video's title only when YouTube's has changed.
 - Resync metadata says how many videos it synced, and why others were not.
 - History counts a finished video once, and a video's age is no longer a year too high.
 - "Refresh tags (AI)" is only offered when AI is set up.
 - The sort menu fits its text and looks like the controls beside it.
 
-**Back and unsaved text**
+**Getting around**
 
-- Back closes what is open first, such as a menu, a question or Ask.
-- Back returns to your place in Recommended, search results and long channel pages.
 - Back ends selecting videos before it leaves, and goes one step back in the setup.
 - One Back after signing in leaves Horde for where you came from.
-- Horde asks before it discards a note, details or a name you typed.
-- Ask keeps a half-typed question.
 - Closing a question leaves the page where it was.
+- The arrow under a video goes back to where you opened it.
+- Browser tabs and bookmarks are named after the page.
 
 **Downloads, Import and playlists**
 
+- The Download panel shows its qualities in even rows.
 - A small video is offered in its own size: 240p no longer says 480p.
 - A clip or a copy on your device no longer marks the video as replaced.
 - A failed or cancelled download is no longer called "Working…".
@@ -143,8 +149,6 @@ say so on the issue.
 
 **Accounts and parental controls**
 
-- Removing an account no longer shows its private downloads to other members.
-- A shared device no longer shows one account what another watched.
 - One "Save now" covers an account's type, permissions and parental controls.
 - Turning parental controls off and on again keeps the chosen channels.
 - An allowed channel stays allowed after its first download, however it is written.
@@ -156,10 +160,10 @@ say so on the issue.
 - The YT switch in the search bar is only shown to administrators, who can use it.
 - Deleting your own account says that it is yours.
 - An invite link that only works on your own computer says so.
+- Two-step sign-in is now called two-factor authentication.
 
 **Saved on a device**
 
-- Videos saved straight to a device have subtitles; save older ones again to get them.
 - Saved videos play without free space, also where a limited account had signed in.
 - A download to a device waits when another account signs in, instead of failing.
 - Offline, a video that is not saved says so, and loads once you are connected.
@@ -167,12 +171,11 @@ say so on the issue.
 
 **YouTube, Ask and AI**
 
-- When YouTube refuses your server, Horde says so and offers "Retry".
 - The daily look for new uploads reads a channel's newest videos, not its whole list.
 - Horde asks YouTube far less while it refuses, and about channels that are gone.
-- Adding a channel to Ask by hand works again, with its live streams and its limit.
 - Ask stops reading a channel's captions when nobody subscribes to it any more.
 - AI jobs no longer pile up while AI is not set up.
+- Ask keeps a half-typed question.
 
 **Settings and running a server**
 
@@ -188,13 +191,13 @@ say so on the issue.
 
 **Themes, text size and keyboard**
 
-- A custom theme with a light background is readable.
 - Changing `--accent` in custom CSS recolors links, the logo and menus too.
-- Large text and zoom no longer cut off menus, buttons and "More like this".
 - Small labels, the sign-in page and the phone's search box follow your text size.
 - More works with the keyboard alone, such as the size settings, menus and lists.
 - Screen readers hear when your downloads start and are done.
 - The channel list stays open after a narrow window.
+- Up next can be reordered with the keyboard.
+- "Skip to content" is the first Tab on every page.
 
 ## [1.6.0] - 2026-12-29
 
