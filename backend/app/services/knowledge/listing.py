@@ -7,7 +7,10 @@ Videos tab, keeps at most its cap and can be switched off.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from collections.abc import Callable, Sequence
+from contextlib import ExitStack
+from dataclasses import dataclass, field, replace
+from itertools import islice
 from typing import Any
 
 from ..feed_meta_cache import parse_upload_date
@@ -16,7 +19,7 @@ from ..ytdlp_common import (
     EXTRACT_PRIORITY_INTERACTIVE,
     call_gated,
 )
-from ..ytdlp_extract import fetch_channel_feed
+from ..ytdlp_extract import fetch_channel_feed, open_channel_listing
 
 logger = logging.getLogger(__name__)
 
@@ -77,36 +80,64 @@ def _upload(entry: dict[str, Any], tab: str, position: int) -> Upload:
     )
 
 
-def list_tab(channel_url: str, tab: str, limit: int, into: Listing) -> None:
-    """Append the tab's newest ``limit`` uploads to ``into``. Raises on YouTube errors."""
+def list_tab(
+    channel_url: str,
+    tab: str,
+    limit: int,
+    into: Listing,
+    known: Sequence[Upload] = (),
+) -> None:
+    """Append the tab's newest ``limit`` uploads to ``into``, read in one pass: YouTube
+    only pages forward, so an offset would read every earlier page again.
+
+    ``known``: the uploads of the last listing, in order. Once a page reaches one of
+    them, the rest is taken from there. Raises on YouTube errors."""
     cap = min(limit, MAX_PER_TAB)
-    offset = 0
-    position = 0
-    while position < cap:
-        page = _page(channel_url, offset, _PAGE, tab)
-        into.channel_name = into.channel_name or page.get("channel")
-        into.channel_url = into.channel_url or page.get("channel_url")
-        for entry in page.get("entries") or []:
-            if not entry.get("id") or not _keep(entry, tab):
-                continue
-            into.uploads.append(_upload(entry, tab, position))
-            position += 1
-            if position >= cap:
+    places = {upload.yt_id: i for i, upload in enumerate(known)}
+    uploads: list[Upload] = []
+
+    def ask[T](fn: Callable[[], T]) -> T:
+        return call_gated(fn, url=channel_url, priority=EXTRACT_PRIORITY_BACKGROUND)
+
+    with ExitStack() as stack:
+        opened = open_channel_listing(channel_url, tab=tab)
+        listed = ask(lambda: stack.enter_context(opened))
+        into.channel_name = into.channel_name or listed.get("channel")
+        into.channel_url = into.channel_url or listed.get("channel_url")
+        while len(uploads) < cap:
+            page = ask(lambda: list(islice(listed["entries"], _PAGE)))
+            uploads += [
+                _upload(entry, tab, 0)
+                for entry in page
+                if entry and entry.get("id") and _keep(entry, tab)
+            ]
+            if uploads and uploads[-1].yt_id in places:
+                seen = {upload.yt_id for upload in uploads}
+                older = known[places[uploads[-1].yt_id] + 1 :]
+                uploads += [upload for upload in older if upload.yt_id not in seen]
                 break
-        if not page.get("has_more"):
-            break
-        offset += _PAGE
+            if len(page) < _PAGE:
+                break
+    into.uploads += [replace(u, position=i) for i, u in enumerate(uploads[:cap])]
 
 
 def list_channel(
-    channel_url: str, *, include_streams: bool, max_videos: int
+    channel_url: str,
+    *,
+    include_streams: bool,
+    max_videos: int,
+    known: Sequence[Upload] = (),
 ) -> Listing:
-    """The channel's uploads. Raises ``ChannelNotFound`` when YouTube has no
-    such channel (rather than listing it as a channel with nothing in it)."""
+    """The channel's uploads. ``known``: those of its last listing, when that was made
+    for the same choices, so only the newest are read. Raises ``ChannelNotFound`` when
+    YouTube has no such channel (rather than listing it as a channel with nothing in
+    it)."""
     listing = Listing()
-    list_tab(channel_url, "videos", max_videos, listing)
+    videos = [upload for upload in known if not upload.is_stream]
+    list_tab(channel_url, "videos", max_videos, listing, videos)
     if include_streams:
-        list_tab(channel_url, "streams", max_videos, listing)
+        streams = [upload for upload in known if upload.is_stream]
+        list_tab(channel_url, "streams", max_videos, listing, streams)
     if not listing.channel_name and not listing.uploads:
         raise ChannelNotFound(channel_url)
     return listing

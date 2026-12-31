@@ -104,6 +104,10 @@ def list_due_channel() -> bool:
         include_streams = channel.include_streams
         max_videos = kb_channels.effective_limit(channel)
         first_listing = channel.last_listed_at is None
+        # The daily look for new uploads. A queued one is new or got other choices.
+        known = (
+            [] if channel.status not in _ACTIVE else indexing.uploads(session, channel)
+        )
         name = channel.channel_name or url
         channel.status = KbChannelStatus.listing
         session.add(channel)
@@ -114,7 +118,10 @@ def list_due_channel() -> bool:
             "ask", "Listing a channel for Ask", engine="yt-dlp", detail=name
         ):
             found = listing.list_channel(
-                url, include_streams=include_streams, max_videos=max_videos
+                url,
+                include_streams=include_streams,
+                max_videos=max_videos,
+                known=known,
             )
     except Exception as exc:
         kind, message = classify_ytdlp_error(exc, url=url)

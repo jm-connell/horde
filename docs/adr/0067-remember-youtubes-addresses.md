@@ -11,6 +11,7 @@ Somebody saw Horde send lookups for YouTube to their DNS server without a pause,
 - `services/dns_cache.py` replaces `socket.getaddrinfo` while the server runs and keeps the answers for `youtube.com` and the names under it, `manifest.googlevideo.com` and `sponsor.ajay.app` (SponsorBlock) for five minutes, about as long as YouTube says its own are good.
 - Only those names: they are few and asked for all the time. Every other name, and a lookup that failed, goes to the system as before.
 - A channel somebody only subscribed to is read up to its ten newest videos (`channel_catalog.runtime.NEWEST`). The details of up to 190 older ones, a request each, wait until somebody opens the channel.
+- Looking for new uploads once a day reads the newest page of a channel, not its whole list: Ask reads its lists in one pass (it began at the first video again for every hundred) and stops at the videos it knows, and a channel nobody has opened is refreshed the same way.
 
 ## Consequences
 

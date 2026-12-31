@@ -356,6 +356,20 @@ def sync_feed_head(
     return data
 
 
+def _caught_up(catalog_id: int, channel_url: str) -> bool:
+    """Read a list's newest page. False when all of it is new, so there may be more."""
+    with Session(get_engine()) as session:
+        known = set(
+            session.exec(
+                select(ChannelCatalogVideo.yt_id).where(
+                    ChannelCatalogVideo.catalog_id == catalog_id
+                )
+            ).all()
+        )
+    page = sync_feed_head(channel_url, limit=_PAGE_SIZE)
+    return any(entry.get("id") in known for entry in page.get("entries") or [])
+
+
 _head_sync_lock = threading.Lock()
 _head_sync_inflight: set[str] = set()
 
@@ -605,6 +619,16 @@ def index_catalog(catalog_id: int) -> None:
         # Listed before, and another channel had its turn since.
         listed = catalog.phase == DETAILS and catalog.indexed_count > 0
         newest = catalog.phase == NEWEST
+        whole = (
+            catalog.channel_total is not None
+            and catalog.indexed_count >= catalog.channel_total
+        )
+        # The daily look at a list as long as it gets: its first page will do.
+        refresh = (
+            newest
+            and catalog.indexed_count > 0
+            and (whole or catalog.indexed_count >= _max_videos())
+        )
         catalog.status = ChannelCatalogStatus.indexing
         catalog.started_at = utcnow()
         catalog.finished_at = None
@@ -622,9 +646,7 @@ def index_catalog(catalog_id: int) -> None:
         max_videos = catalog.max_videos
         channel_total = catalog.channel_total if listed else None
         # As the listing found it; the details may take some videos away since.
-        reached_end = (
-            channel_total is not None and catalog.indexed_count >= channel_total
-        )
+        reached_end = listed and whole
 
     _set_runtime(
         running=True,
@@ -650,6 +672,8 @@ def index_catalog(catalog_id: int) -> None:
         offset = 0
         position = 0
         listing_skips = 0
+        if refresh and _caught_up(catalog_id, channel_url):
+            listed, reached_end = True, whole
         with _flat_pages(channel_url) as fetch_page:
             while not listed and position < max_videos and not should_stop():
                 limit = min(_PAGE_SIZE, max_videos - position)

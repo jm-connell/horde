@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager, nullcontext
+from datetime import timedelta
+
 import pytest
 from sqlmodel import Session, col, select
 
-from app.models import KbChannel, KbChannelStatus, KbChunk, KbVideo
+from app.models import KbChannel, KbChannelStatus, KbChunk, KbVideo, utcnow
 from app.services.knowledge import (
     captions,
     chunking,
@@ -663,6 +666,11 @@ def test_a_channel_youtube_does_not_have_is_not_found(client, monkeypatch):
         "_page",
         lambda *a, **k: {"channel": None, "entries": [], "has_more": False},
     )
+    monkeypatch.setattr(
+        listing,
+        "open_channel_listing",
+        lambda *a, **k: nullcontext({"channel": None, "entries": iter(())}),
+    )
     r = client.get("/api/ask/channels/preview", params={"url": "@nosuchchannel"})
     assert r.status_code == 404 and r.json()["code"] == "not_found"
     with pytest.raises(listing.ChannelNotFound):
@@ -712,11 +720,60 @@ def _uploads(n: int, first: int = 0) -> list[listing.Upload]:
     ]
 
 
+def test_a_channel_is_read_in_one_pass_and_daily_only_its_newest(
+    session, monkeypatch, client
+):
+    """Each hundred videos began again at the first, every day (#275)."""
+    channel = _channel(session, status=KbChannelStatus.queued, max_videos=250)
+    videos = [{"id": f"v{i:010d}", "title": f"Video {i}"} for i in range(400)]
+    read: list[str] = []
+    start = 5
+
+    @contextmanager
+    def opened(_url, *, tab):
+        def entries():
+            for video in videos[start:]:
+                read.append(video["id"])
+                yield video
+                yield None  # a short
+
+        yield {"channel": "x", "entries": entries()}
+
+    monkeypatch.setattr(listing, "open_channel_listing", opened)
+
+    def list_it() -> list[str]:
+        read.clear()
+        assert worker.list_due_channel()
+        session.expire_all()
+        rows = session.exec(select(KbVideo).order_by(col(KbVideo.position))).all()
+        assert [r.position for r in rows] == list(range(len(rows)))
+        return [r.yt_id for r in rows]
+
+    def next_day() -> list[str]:
+        channel.last_listed_at = utcnow() - timedelta(days=2)
+        session.add(channel)
+        session.commit()
+        return list_it()
+
+    ids = [v["id"] for v in videos]
+    assert list_it() == ids[5:255]
+    assert len(read) == len(set(read)) == 250
+
+    start = 0
+    assert next_day() == ids[:250]
+    assert read == ids[:50]
+
+    # Another limit asks for the whole list.
+    r = client.patch(f"/api/ask/channels/{channel.id}", json={"max_videos": 300})
+    assert r.status_code == 200, r.text
+    assert list_it() == ids[:300]
+
+
 def test_listing_asks_for_the_limit_in_force(session, monkeypatch, client):
     own = _channel(session, status=KbChannelStatus.queued, max_videos=80)
     asked: list[int] = []
 
-    def fake(url, *, include_streams, max_videos):
+    def fake(url, *, include_streams, max_videos, known):
         asked.append(max_videos)
         return listing.Listing(channel_name="x", uploads=[])
 
@@ -736,7 +793,7 @@ def test_lowering_the_limit_deletes_the_videos_beyond_it(client, session, monkey
     monkeypatch.setattr(
         listing,
         "list_channel",
-        lambda url, *, include_streams, max_videos: listing.Listing(
+        lambda url, *, include_streams, max_videos, known: listing.Listing(
             channel_name="x", uploads=_uploads(120)[:max_videos]
         ),
     )

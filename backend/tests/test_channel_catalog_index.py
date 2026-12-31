@@ -8,7 +8,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from sqlmodel import select
+from sqlmodel import col, select
 
 from app.context import current
 from app.models import (
@@ -60,9 +60,10 @@ def _catalog(session, **kwargs: Any) -> ChannelCatalog:
 @pytest.fixture
 def channel(monkeypatch):
     """A channel with ``uploads`` videos, served a page at a time."""
-    state: dict[str, Any] = {"uploads": []}
+    state: dict[str, Any] = {"uploads": [], "pages": 0}
 
     def fake_page(_url: str, offset: int = 0, limit: int = 50) -> dict[str, Any]:
+        state["pages"] += 1
         page = state["uploads"][offset : offset + limit]
         return {
             "channel": "Alpha",
@@ -77,6 +78,7 @@ def channel(monkeypatch):
         "_flat_pages",
         lambda url: nullcontext(lambda offset, limit: fake_page(url, offset, limit)),
     )
+    monkeypatch.setattr(idx, "_fetch_flat_page", fake_page)
     monkeypatch.setattr(idx, "_run_description_pass", lambda *_a, **_k: None)
     monkeypatch.setattr(idx, "_enqueue_catalog_embeds", lambda *_a, **_k: None)
     monkeypatch.setattr(
@@ -647,3 +649,69 @@ def test_a_subscription_alone_reads_only_the_newest_details(
     assert work() == 20
     runtime.maybe_enqueue_for_feed(URL)
     assert work() == 0
+
+
+def test_the_daily_refresh_of_a_subscription_reads_one_page(
+    session, channel, monkeypatch
+):
+    def work() -> list[str]:
+        channel["pages"] = 0
+        idx.index_catalog(runtime.next_job(session))
+        session.expire_all()
+        rows = session.exec(
+            select(ChannelCatalogVideo).order_by(col(ChannelCatalogVideo.position))
+        ).all()
+        return [r.yt_id for r in rows]
+
+    def next_day() -> list[str]:
+        catalog = session.exec(select(ChannelCatalog)).one()
+        catalog.updated_at = utcnow() - timedelta(days=2)
+        session.add(catalog)
+        session.commit()
+        runtime.refresh_stale_catalogs()
+        return work()
+
+    ids = [e["id"] for e in _entries(300)]
+    channel["uploads"] = _entries(300)[60:]
+    runtime.list_subscribed(URL, "Alpha")
+    assert work() == ids[60:160]  # all a list holds here
+
+    channel["uploads"] = _entries(300)[58:]
+    assert next_day() == ids[58:158]
+    assert channel["pages"] == 1
+
+    # Nothing but new videos on the page: there may be more behind it.
+    channel["uploads"] = _entries(300)
+    assert next_day()[:90] == ids[:90]
+    assert channel["pages"] == 3
+
+    # A list may hold more now: read in full.
+    monkeypatch.setattr(idx, "_max_videos", lambda: 150)
+    assert next_day() == ids[:150]
+
+
+def test_a_list_that_failed_offline_is_tried_again_the_next_day(
+    session, channel, monkeypatch
+):
+    def offline(*_a: Any, **_k: Any) -> dict[str, Any]:
+        raise RuntimeError("Failed to resolve 'www.youtube.com' (Name or service)")
+
+    channel["uploads"] = _entries(30)
+    runtime.list_subscribed(URL, "Alpha")
+    idx.index_catalog(runtime.next_job(session))
+    page = idx._fetch_flat_page
+    for fetch, expected in (
+        (offline, ChannelCatalogStatus.error),
+        (page, ChannelCatalogStatus.ready),
+    ):
+        monkeypatch.setattr(idx, "_fetch_flat_page", fetch)
+        session.expire_all()
+        catalog = session.exec(select(ChannelCatalog)).one()
+        catalog.updated_at = utcnow() - timedelta(days=2)
+        session.commit()
+        runtime.refresh_stale_catalogs()
+        job = runtime.next_job(session)
+        assert job is not None
+        idx.index_catalog(job)
+        session.refresh(catalog)
+        assert (catalog.status, catalog.indexed_count) == (expected, 30)

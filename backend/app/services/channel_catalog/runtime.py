@@ -693,7 +693,8 @@ def refresh_all_library_channels() -> dict[str, Any]:
 
 
 def refresh_stale_catalogs() -> None:
-    """Called from metadata sync worker: re-queue ready catalogs past interval."""
+    """Called from metadata sync worker: re-queue catalogs past interval, also those
+    whose last try failed (no connection, say)."""
     if not _enabled():
         return
     try:
@@ -704,7 +705,9 @@ def refresh_stale_catalogs() -> None:
     with Session(get_engine()) as session:
         rows = session.exec(
             select(ChannelCatalog).where(
-                ChannelCatalog.status == ChannelCatalogStatus.ready
+                col(ChannelCatalog.status).in_(
+                    [ChannelCatalogStatus.ready, ChannelCatalogStatus.error]
+                )
             )
         ).all()
         stale_urls: list[tuple[str, str | None]] = []
