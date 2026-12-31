@@ -25,12 +25,14 @@ You keep the copyright in your contribution. The reason for the last point is pr
 
 ## Quality gates are mandatory
 
+CI runs every gate on your pull request, and a red gate blocks the merge. Before you push, run the lint, format and type checks of each side you touched and the tests your change affects (`pytest` files, Playwright specs). You do not need to run the whole suite locally as well; when you want to, one script does it:
+
 ```bash
 scripts/check.sh          # ruff, mypy, lock check, pytest, eslint, prettier, tsc, vitest, vite build, mkdocs
 scripts/check.sh --e2e    # ...plus the Playwright browser suite
 ```
 
-While you work, run only the checks that cover what you changed (the affected `pytest` files, the touched files' lint and types, the affected Playwright specs). Run the full `scripts/check.sh` once before you push. CI runs the same checks and a red gate blocks the merge. Setup and per-gate commands are in [docs/getting-started/testing.md](docs/getting-started/testing.md); the local environment is described in [docs/getting-started/local-dev.md](docs/getting-started/local-dev.md).
+Setup and per-gate commands are in [docs/getting-started/testing.md](docs/getting-started/testing.md); the local environment is described in [docs/getting-started/local-dev.md](docs/getting-started/local-dev.md).
 
 Auto-fix helpers: `ruff check --fix . && ruff format .` (in `backend/`) and `npm run lint:fix && npm run format` (in `frontend/`).
 
