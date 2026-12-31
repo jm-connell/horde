@@ -30,7 +30,7 @@ members you already limited keep seeing comments and links until you hide them.
   ([#281](https://github.com/jm-connell/horde/issues/281)).
 - Horde can run under a path, such as `example.com/horde`
   ([#276](https://github.com/jm-connell/horde/issues/276),
-  [how to set it up](docs/ops/remote-access.md#base-path)).
+  [how to set it up](https://jm-connell.github.io/horde/ops/remote-access/#base-path)).
 - Far fewer DNS lookups; some remain while Ask reads the captions of new videos
   ([#275](https://github.com/jm-connell/horde/issues/275)).
 
