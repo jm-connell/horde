@@ -106,7 +106,10 @@ def test_a_failed_refresh_keeps_the_known_avatar(client, pages, monkeypatch):
     assert len(pages.fetched) == 2
 
 
-def test_after_a_restart_the_pictures_come_with_the_subscriptions(client, pages):
+def test_after_a_restart_the_pictures_come_with_the_subscriptions(
+    client, pages, monkeypatch
+):
+    monkeypatch.setattr("app.api.follows.fetch_live_page", lambda *a, **k: "")
     pages.body = _page(AVATAR, "71 thousand subscribers")
     followed = client.put(
         "/api/follows", json={"channel_url": CHANNEL, "channel_name": "Kiln Works"}
