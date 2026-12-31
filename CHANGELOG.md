@@ -7,7 +7,7 @@ All notable changes to Horde are documented here. The format follows
 
 ## [Unreleased]
 
-## [1.6.1] - 2026-12-30
+## [1.6.1] - 2026-12-31
 
 **TL;DR**
 
@@ -171,7 +171,7 @@ say so on the issue.
 
 **YouTube, Ask and AI**
 
-- The daily look for new uploads reads a channel's newest videos, not its whole list.
+- Ask's daily look for new uploads reads the newest videos, not the channel's whole list.
 - Horde asks YouTube far less while it refuses, and about channels that are gone.
 - Ask stops reading a channel's captions when nobody subscribes to it any more.
 - AI jobs no longer pile up while AI is not set up.
