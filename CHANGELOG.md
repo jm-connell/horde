@@ -9,6 +9,16 @@ All notable changes to Horde are documented here. The format follows
 
 ## [1.6.1] - 2026-12-30
 
+**TL;DR**
+
+- **Typing in a search box no longer freezes the page.**
+- **Horde can run under a path**, such as `example.com/horde`.
+- **Far fewer requests to YouTube and to your DNS server.**
+- **One ••• menu on a phone** for everything you can do with a video.
+- **Parental controls can hide comments, live chat and links to other sites.**
+- **Videos keep playing in the mini player** when you open another page.
+- **About 100 fixes**, above all in the player, downloads and accounts.
+
 **Upgrading to v1.6.1 does not require any additional action after upgrade.** The
 database is unchanged. What you set before stays: a server with saved settings goes on
 subscribing you to channels you download from (Settings → Library → Subscriptions), and
@@ -41,7 +51,7 @@ say so on the issue.
 
 ### Changed
 
-- Downloading a video no longer subscribes you to its channel; Horde offers it instead.
+- On a new server, a download no longer subscribes you to the channel; Horde offers it.
 - Horde checks who is live only while somebody uses it or wants to be told.
 - On a phone, everything you can do with a video is in one ••• menu.
 - On a phone and in a narrow window, Up next comes before the comments.
