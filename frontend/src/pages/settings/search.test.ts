@@ -75,6 +75,10 @@ describe("settings search routing", () => {
       ["kodi", "library"],
       ["top bar", "appearance"],
       ["card size", "appearance"],
+      ["read captions", "library"],
+      ["read captions in the background", "library"],
+      ["videos indexed per channel", "library"],
+      ["background", "appearance"],
     ])
       expect([word, firstMatchingTab(word)]).toEqual([word, tab]);
     expect(firstMatchingAiPane("queue")).toBe("jobs");
