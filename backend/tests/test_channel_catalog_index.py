@@ -682,7 +682,7 @@ def test_the_daily_refresh_of_a_subscription_reads_one_page(
 
     # Nothing but new videos on the page: there may be more behind it.
     channel["uploads"] = _entries(300)
-    assert next_day()[:90] == ids[:90]
+    assert next_day() == ids[:100]
     assert channel["pages"] == 3
 
     # A list may hold more now: read in full.

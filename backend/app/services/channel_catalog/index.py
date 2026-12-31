@@ -8,6 +8,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
+from datetime import datetime
 from itertools import islice
 from typing import Any
 
@@ -19,6 +20,7 @@ from ...models import (
     ChannelCatalogEmbedding,
     ChannelCatalogStatus,
     ChannelCatalogVideo,
+    as_utc,
     require_id,
     utcnow,
 )
@@ -200,12 +202,18 @@ def _upsert_flat_entries(
     return pos, inserted
 
 
-def _trim_beyond_cap(session: Session, catalog: ChannelCatalog) -> None:
+def _trim_beyond_cap(
+    session: Session, catalog: ChannelCatalog, *, read_since: datetime | None = None
+) -> None:
+    """``read_since``: when a listing began. What it did not come across goes first,
+    as those rows still have the places that newer uploads have now."""
     rows = session.exec(
         select(ChannelCatalogVideo)
         .where(ChannelCatalogVideo.catalog_id == catalog.id)
         .order_by(col(ChannelCatalogVideo.position).asc())
     ).all()
+    if read_since is not None:
+        rows = sorted(rows, key=lambda row: as_utc(row.indexed_at) < read_since)
     keep_ids = {r.id for r in rows[: catalog.max_videos] if r.id is not None}
     for row in rows:
         if row.id is not None and row.id not in keep_ids:
@@ -630,7 +638,7 @@ def index_catalog(catalog_id: int) -> None:
             and (whole or catalog.indexed_count >= _max_videos())
         )
         catalog.status = ChannelCatalogStatus.indexing
-        catalog.started_at = utcnow()
+        started_at = catalog.started_at = utcnow()
         catalog.finished_at = None
         catalog.last_error = None
         if not newest:
@@ -760,7 +768,9 @@ def index_catalog(catalog_id: int) -> None:
             if catalog is None:
                 act.discard()
                 return
-            _trim_beyond_cap(session, catalog)
+            _trim_beyond_cap(
+                session, catalog, read_since=None if listed else as_utc(started_at)
+            )
             count = session.exec(
                 select(func.count(col(ChannelCatalogVideo.id))).where(
                     ChannelCatalogVideo.catalog_id == catalog_id
