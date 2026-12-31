@@ -213,9 +213,8 @@ def test_dispatch_runs_jobs_fifo_within_concurrency_end_to_end(init_db, monkeypa
     assert all_done.wait(20)
     assert started == ids  # FIFO
     assert running_now["max"] == 1
-    for t in threading.enumerate():
-        if t is not threading.current_thread() and t.name.startswith("Thread-"):
-            t.join(timeout=5)
+    # Only this queue's threads: other tests may have left some in this process.
+    assert q.stop(timeout=30)
     assert all(_get(init_db, i).status == JobStatus.completed for i in ids)
 
 
