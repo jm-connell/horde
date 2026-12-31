@@ -63,7 +63,7 @@ A proxy can tell apps apart by name (`horde.example.com`, `photos.example.com`) 
 
 **Does this name open Horde now, without a path?** Then follow [Moving](#base-path-move) instead: in the wrong order, browsers that know Horde there are locked out of everything at the name.
 
-1. Set `HORDE_BASE_PATH` to the path in `.env` (or in the stack's environment in Portainer), and recreate the container. Only the path, not the whole address, and capitals count. The log then says `Serving Horde at the path /horde`, or why it ignored the setting:
+1. With Horde 1.6.1 or newer, set `HORDE_BASE_PATH` to the path in `.env` and recreate the container (`docker compose up -d`). In Portainer, add it under the stack's **Environment variables**, save, and choose **Pull and redeploy** with **Re-pull image** ticked. Only the path, not the whole address, and capitals count. The log then says `Serving Horde at the path /horde`, or why it ignored the setting:
 
     ```bash
     HORDE_BASE_PATH=/horde
@@ -107,6 +107,8 @@ A proxy can tell apps apart by name (`horde.example.com`, `photos.example.com`) 
           - traefik.http.routers.horde.rule=Host(`example.com`) && PathPrefix(`/horde`)
           - traefik.http.services.horde.loadbalancer.server.port=8080
         ```
+
+    **Is nginx or Caddy in a container itself?** There, `127.0.0.1` is that container, and the browser shows a 502 error. Use `http://horde:8080` when it shares a Docker network with Horde, and otherwise the server's own address, such as `http://192.168.1.10:8686`.
 
 3. Open `https://example.com/horde/`. As behind any proxy, set `HORDE_TRUST_PROXY=1` when the proxy is the only way in, `HORDE_ALLOWED_HOSTS` when the name is not a local one, and `HORDE_PUBLIC_URL` for links in notifications (with or without the path). For a public name follow the [checklist](internet-exposure.md) too, and put `/horde` in front of the paths in its [rate limit](internet-exposure.md#rate-limit) example.
 
