@@ -690,6 +690,49 @@ def test_the_daily_refresh_of_a_subscription_reads_one_page(
     assert next_day() == ids[:150]
 
 
+@pytest.mark.parametrize("cut", ["refused", "shutdown", "autodownload"])
+def test_a_read_that_broke_off_leaves_no_gap_in_a_subscriptions_list(
+    session, channel, monkeypatch, cut
+):
+    def next_day() -> list[str]:
+        catalog = session.exec(select(ChannelCatalog)).one()
+        catalog.updated_at = utcnow() - timedelta(days=2)
+        session.commit()
+        runtime.refresh_stale_catalogs()
+        idx.index_catalog(runtime.next_job(session))
+        session.expire_all()
+        rows = session.exec(
+            select(ChannelCatalogVideo).order_by(col(ChannelCatalogVideo.position))
+        ).all()
+        return [r.yt_id for r in rows]
+
+    ids = [e["id"] for e in _entries(300)]
+    channel["uploads"] = _entries(300)[80:]
+    runtime.list_subscribed(URL, "Alpha")
+    idx.index_catalog(runtime.next_job(session))
+
+    # 80 new videos, more than a page, and only the newest page gets saved.
+    channel["uploads"] = _entries(300)
+    with monkeypatch.context() as broken:
+        if cut == "autodownload":
+            for _ in range(2):  # it looks every hour
+                idx.sync_feed_head(URL, limit=50)
+        else:
+            if cut == "refused":
+
+                def refuse(_offset: int, _limit: int) -> dict[str, Any]:
+                    raise RuntimeError("Sign in to confirm you're not a bot")
+
+                broken.setattr(idx, "_flat_pages", lambda _url: nullcontext(refuse))
+            else:
+                stops = iter([False])
+                broken.setattr(idx, "should_stop", lambda: next(stops, True))
+            next_day()
+    current().catalog_pause = CatalogPause()
+
+    assert next_day() == ids[:100]
+
+
 def test_a_list_that_failed_offline_is_tried_again_the_next_day(
     session, channel, monkeypatch
 ):

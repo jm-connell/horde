@@ -268,6 +268,7 @@ def sync_feed_head(
             .order_by(col(ChannelCatalogVideo.position).asc())
         ).all()
         by_yt: dict[str, ChannelCatalogVideo] = {v.yt_id: v for v in existing}
+        gap = catalog.phase == NEWEST and catalog.indexed_count < len(existing)
         skipped = skipped_yt_ids(session, require_id(catalog))
 
         live_ids: list[str] = []
@@ -320,6 +321,9 @@ def sync_feed_head(
 
         live_set = set(live_ids)
         next_pos = len(live_ids)
+        if catalog.phase == NEWEST and existing and len(inserted) == next_pos > 0:
+            # Nothing but new videos: there may be more before the ones listed.
+            gap = True
         for row in list(existing):
             if row.yt_id in skipped:
                 continue
@@ -339,7 +343,9 @@ def sync_feed_head(
                 ChannelCatalogVideo.catalog_id == catalog.id
             )
         ).one()
-        catalog.indexed_count = int(count or 0)
+        # Fewer than there are says how far the list was read: ``index_catalog``
+        # reads it in full then, instead of its newest page.
+        catalog.indexed_count = len(live_ids) if gap else int(count or 0)
         if isinstance(pc, int) and pc > 0:
             catalog.channel_total = pc
         catalog.updated_at = utcnow()
@@ -763,6 +769,10 @@ def index_catalog(catalog_id: int) -> None:
                 # Brief yield so downloads/previews can use the extract gate.
                 time.sleep(0.35)
 
+        # A subscription's list that broke off counts what was read, so that the next
+        # refresh reads it in full (see ``sync_feed_head``).
+        broke_off = newest and not (listed or reached_end or position >= max_videos)
+
         with Session(get_engine()) as session:
             catalog = session.get(ChannelCatalog, catalog_id)
             if catalog is None:
@@ -776,7 +786,7 @@ def index_catalog(catalog_id: int) -> None:
                     ChannelCatalogVideo.catalog_id == catalog_id
                 )
             ).one()
-            catalog.indexed_count = int(count or 0)
+            catalog.indexed_count = position if broke_off else int(count or 0)
             # yt-dlp reports no count for a paged listing, so the end of this
             # listing is the only size we know. A total kept from an earlier,
             # shorter listing would make a capped index look complete.
@@ -809,7 +819,7 @@ def index_catalog(catalog_id: int) -> None:
                     ChannelCatalogVideo.catalog_id == catalog_id
                 )
             ).one()
-            catalog.indexed_count = int(count or 0)
+            catalog.indexed_count = position if broke_off else int(count or 0)
             catalog.complete = bool(
                 reached_end
                 or (
