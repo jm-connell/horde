@@ -1,8 +1,9 @@
 name: Desktop
 
-# The desktop app on every pull request: the backend suite on Windows and macOS
-# (CI runs it on Linux), the shell's own checks, and a full build with the
-# packaged app started on each system.
+# The desktop app on every pull request: the backend suite on Windows (CI runs
+# it on Linux), the shell's own checks, and a full build with the packaged app
+# started on each system. The Mac's jobs run on main only: GitHub often has no
+# Mac to run them on, and a job it gives up on looks like a failed check.
 
 on:
   push:
@@ -22,16 +23,12 @@ permissions:
 jobs:
   backend:
     name: Backend tests (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.name == 'mac' && 'macos-15' || 'windows-2025' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: windows
-            os: windows-2025
-          - name: mac
-            os: macos-15
+        name: ${{ fromJSON(github.ref == 'refs/heads/main' && '["windows", "mac"]' || '["windows"]') }}
     defaults:
       run:
         shell: bash
@@ -85,3 +82,4 @@ jobs:
     uses: ./.github/workflows/desktop-build.yml
     with:
       version: "0.0.0-dev"
+      mac: ${{ github.ref == 'refs/heads/main' }}

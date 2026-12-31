@@ -74,6 +74,18 @@ describe("playerLayout", () => {
     expect(playerLayout(base).subtitleClass).toBe("sub-medium");
   });
 
+  it("keeps the picture's place while a video loads", () => {
+    expect(playerLayout(base).videoStyle).toEqual({
+      aspectRatio: "auto 16 / 9",
+    });
+    expect(playerLayout({ ...base, videoAspect: 2 }).videoStyle).toEqual({
+      aspectRatio: "auto 2",
+    });
+    expect(
+      playerLayout({ ...base, mode: "windowed" }).videoStyle
+    ).toBeUndefined();
+  });
+
   it("fills the box in fit-window and native fullscreen", () => {
     for (const o of [
       { mode: "windowed" as const },
@@ -97,6 +109,8 @@ describe("playerLayout", () => {
       "cursor-grab"
     );
     expect(playerLayout(base).miniStyle).toBeUndefined();
+    // A vertical video stays on the screen, with its buttons.
+    expect(playerLayout(mini).wrapperClass).toContain("max-h-");
   });
 });
 

@@ -11,9 +11,9 @@ import { useConfirm } from "../context/ConfirmContext";
 import { LARGE_IMPORT, largeImportConfirm } from "../largeImport";
 import ChannelPicker from "../components/ChannelPicker";
 import Collapse from "../components/Collapse";
-import HelpTip from "../components/HelpTip";
 import DownloadJobCard from "../components/DownloadJobCard";
 import LoadingIndicator from "../components/LoadingIndicator";
+import NewUploadsOption from "../components/NewUploadsOption";
 import SendLinksHelp from "../components/SendLinksHelp";
 import RewatchedSuggestions from "../components/takeout/RewatchedSuggestions";
 import ThemedSelect from "../components/ThemedSelect";
@@ -22,11 +22,16 @@ import { useSettings } from "../hooks/useSettings";
 import { useToast } from "../context/ToastContext";
 import { queueRank } from "../queueOrder";
 import { sharedUrlFromParams } from "../shareTarget";
-import { downloadErrorHint, downloadErrorLabel } from "../downloadErrors";
+import {
+  canRetryLookup,
+  downloadErrorHint,
+  downloadErrorLabel,
+} from "../downloadErrors";
 import {
   formatApproxSize,
   defaultPresetFor,
   mergePinnedPreset,
+  NEW_UPLOADS_PRESET,
   PRESET_ORDER,
   presetOptionLabel,
 } from "../presets";
@@ -65,6 +70,11 @@ import { toastBulkSkips } from "./download/skips";
 import UpNext, { UP_NEXT_FOLD, UP_NEXT_TOGGLE_ID } from "./download/UpNext";
 import { ChevronIcon } from "../components/icons";
 import { button } from "../components/buttons";
+import { deviceDetail } from "../components/download/devicePlace";
+import PlaceChoice from "../components/download/PlaceChoice";
+import { useLibraryDetail } from "../components/download/useLibraryDetail";
+import { DevicePlaceIcon, LibraryPlaceIcon } from "../components/downloadIcons";
+import { useOfflineDownloads } from "../offline/hooks";
 import RollingNumber from "../components/RollingNumber";
 
 /** A size takes one lookup per video: only a short list is worth that. */
@@ -74,6 +84,8 @@ const ACTIVE_COLLAPSE_KEY = "horde.downloads.active-collapsed";
 export default function Download() {
   const { showToast } = useToast();
   const confirm = useConfirm();
+  const libraryDetail = useLibraryDetail();
+  const offlineUnsupported = useOfflineDownloads().unsupported;
   // Pausing the queue stops everyone's downloads: an administrator's call.
   const { can, isAdmin } = useAuth();
   const {
@@ -124,9 +136,14 @@ export default function Download() {
   const [previewError, setPreviewError] = useState<{
     message: string;
     kind?: string;
+    canRetry: boolean;
   } | null>(null);
+  /** Read the link again after it could not be read. */
+  const [attempt, setAttempt] = useState(0);
 
   const [title, setTitle] = useState("");
+  /** The title filled in from the link, as opposed to one that was typed. */
+  const readTitleRef = useRef("");
   const [channel, setChannel] = useState("");
   const [channels, setChannels] = useState<ChannelStat[]>([]);
 
@@ -140,16 +157,25 @@ export default function Download() {
     PlaylistPreviewEntry[]
   >([]);
   const [playlistName, setPlaylistName] = useState("");
-  const [selectedUrls, setSelectedUrls] = useState<Set<string>>(new Set());
+  /** The ticked videos of a list: all of them, until some are unticked. */
+  const [tickedUrls, setTickedUrls] = useState<Set<string>>(new Set());
+  const [tickedByHand, setTickedByHand] = useState(false);
   const [playlistSizes, setPlaylistSizes] = useState<
     Record<string, Record<string, number>>
   >({});
   const [loadingPlaylist, setLoadingPlaylist] = useState(false);
-  const [playlistError, setPlaylistError] = useState<string | null>(null);
+  const [playlistError, setPlaylistError] = useState<{
+    message: string;
+    canRetry: boolean;
+  } | null>(null);
   const [pickedMode, setPickedMode] = useState<PlaylistMode>("import");
-  /** Of a pasted channel: subscribe, and have its new uploads downloaded. */
-  const [keepUp, setKeepUp] = useState(false);
-  const { subscribeAndDownload } = useSubscribe();
+  /** Of a pasted channel: subscribe to it. */
+  const [subscribeToo, setSubscribeToo] = useState(false);
+  /** Of a pasted channel: have its new uploads downloaded (for everyone). */
+  const [newUploads, setNewUploads] = useState(false);
+  const [uploadsPreset, setUploadsPreset] = useState(NEW_UPLOADS_PRESET);
+  const keepUp = subscribeToo || newUploads;
+  const { subscribeAndDownload, downloadNewUploads } = useSubscribe();
 
   /** Waiting downloads opened from the Up next list into full cards. */
   const [openedJobs, setOpenedJobs] = useState<Set<number>>(new Set());
@@ -205,7 +231,13 @@ export default function Download() {
 
   useEffect(() => {
     setPickedMode("import");
-    setKeepUp(false);
+    setSubscribeToo(false);
+    setNewUploads(false);
+    setUploadsPreset(NEW_UPLOADS_PRESET);
+    // A title read from the last link does not belong to this one.
+    const lastRead = readTitleRef.current;
+    readTitleRef.current = "";
+    if (lastRead) setTitle((typed) => (typed === lastRead ? "" : typed));
     const urls = parseDownloadUrlList(url);
     if (urls.length > 1) {
       setPreview(null);
@@ -230,22 +262,18 @@ export default function Download() {
           if (stale) return;
           setPreview(p);
           setPreviewError(null);
-          setTitle(p.title ?? "");
+          readTitleRef.current = p.title ?? "";
+          setTitle(readTitleRef.current);
           // Leave channel empty so the picker stays on "Auto-detected".
         })
         .catch((err: unknown) => {
           if (stale) return;
           setPreview(null);
-          if (err instanceof ApiError) {
-            setPreviewError({
-              message: err.message,
-              kind: err.errorKind,
-            });
-          } else if (err instanceof Error) {
-            setPreviewError({ message: err.message });
-          } else {
-            setPreviewError({ message: "Could not read link" });
-          }
+          setPreviewError({
+            message: err instanceof Error ? err.message : "Could not read link",
+            kind: err instanceof ApiError ? err.errorKind : undefined,
+            canRetry: canRetryLookup(err),
+          });
         })
         .finally(() => {
           if (!stale) setPreviewing(false);
@@ -256,7 +284,7 @@ export default function Download() {
       clearTimeout(id);
       setPreviewing(false);
     };
-  }, [url]);
+  }, [url, attempt]);
 
   useEffect(() => {
     const trimmed = url.trim();
@@ -264,7 +292,7 @@ export default function Download() {
     if (!trimmed || !preview?.is_playlist) {
       setPlaylistEntries([]);
       setPlaylistName("");
-      setSelectedUrls(new Set());
+      setTickedUrls(new Set());
       setPlaylistSizes({});
       return;
     }
@@ -276,15 +304,18 @@ export default function Download() {
         if (stale) return;
         setPlaylistEntries(data.entries);
         setPlaylistName(data.title ?? "");
-        setSelectedUrls(new Set(data.entries.map((e) => e.url)));
+        setTickedUrls(new Set(data.entries.map((e) => e.url)));
+        setTickedByHand(false);
       })
       .catch((err: unknown) => {
         if (stale) return;
-        setPlaylistError(
-          err instanceof Error ? err.message : "Could not read this list"
-        );
+        setPlaylistError({
+          message:
+            err instanceof Error ? err.message : "Could not read this list",
+          canRetry: canRetryLookup(err),
+        });
         setPlaylistEntries([]);
-        setSelectedUrls(new Set());
+        setTickedUrls(new Set());
       })
       .finally(() => {
         if (!stale) setLoadingPlaylist(false);
@@ -293,7 +324,7 @@ export default function Download() {
       stale = true;
       setLoadingPlaylist(false);
     };
-  }, [url, preview?.is_playlist]);
+  }, [url, attempt, preview?.is_playlist]);
 
   useEffect(() => {
     if (
@@ -345,11 +376,30 @@ export default function Download() {
 
   const isPlaylist = !isBulkList && (preview?.is_playlist ?? false);
   const isChannel = isPlaylist && isYoutubeChannelLink(urlList[0] ?? "");
+  // Somebody who turns a switch on wants the channel, not a thousand old
+  // videos that nobody ticked: those count once picked by hand.
+  const selectedUrls = useMemo(
+    () =>
+      isChannel && keepUp && !tickedByHand ? new Set<string>() : tickedUrls,
+    [isChannel, keepUp, tickedByHand, tickedUrls]
+  );
   // A channel's videos are in the library under the channel already.
   const playlistMode = isChannel ? "videos" : pickedMode;
+  // The quality under a list is for its ticked videos: none, no quality. While
+  // the list is read they are about to come ticked.
+  const nothingTicked =
+    isPlaylist &&
+    playlistMode !== "subscribe" &&
+    selectedUrls.size === 0 &&
+    (keepUp || !loadingPlaylist);
+  const qualityTitle = !isPlaylist
+    ? "Quality"
+    : playlistMode === "subscribe"
+      ? "Max resolution for all videos"
+      : "Max resolution for selected videos";
   const channelUrl = preview?.channel_url ?? urlList[0] ?? "";
   const channelName = preview?.channel ?? preview?.title ?? "this channel";
-  const { follows } = useFollows(isChannel);
+  const { follows, isFetched: followsRead } = useFollows(isChannel);
   const alreadyFollowed =
     isChannel &&
     !!followOf(follows, normalizeChannelUrl(channelUrl) ?? "", channelName);
@@ -403,7 +453,7 @@ export default function Download() {
   const importButtonLabel = useMemo(() => {
     if (submitting) return "Starting…";
     if (keepUp && selectedUrls.size === 0) {
-      return alreadyFollowed ? "Download new uploads" : "Subscribe";
+      return subscribeToo ? "Subscribe" : "Download new uploads";
     }
     if (playlistMode === "subscribe") {
       const count = playlistEntries.length;
@@ -419,13 +469,13 @@ export default function Download() {
       count === 0
         ? "Download videos"
         : `Download ${count} video${count === 1 ? "" : "s"}${
-            keepUp && !alreadyFollowed ? " and subscribe" : ""
+            subscribeToo ? " and subscribe" : ""
           }`;
     return approx ? `${base} (${approx})` : base;
   }, [
     submitting,
     keepUp,
-    alreadyFollowed,
+    subscribeToo,
     playlistMode,
     playlistEntries.length,
     selectedUrls.size,
@@ -435,22 +485,20 @@ export default function Download() {
   const allPlaylistSelected =
     playlistEntries.length > 0 && selectedUrls.size === playlistEntries.length;
 
-  const togglePlaylistEntry = (entryUrl: string) => {
-    setSelectedUrls((prev) => {
-      const next = new Set(prev);
-      if (next.has(entryUrl)) next.delete(entryUrl);
-      else next.add(entryUrl);
-      return next;
-    });
+  const tick = (urls: Set<string>) => {
+    setTickedUrls(urls);
+    setTickedByHand(true);
   };
 
-  const toggleAllPlaylistEntries = () => {
-    if (allPlaylistSelected) {
-      setSelectedUrls(new Set());
-    } else {
-      setSelectedUrls(new Set(playlistEntries.map((e) => e.url)));
-    }
+  const togglePlaylistEntry = (entryUrl: string) => {
+    const next = new Set(selectedUrls);
+    if (next.has(entryUrl)) next.delete(entryUrl);
+    else next.add(entryUrl);
+    tick(next);
   };
+
+  const toggleAllPlaylistEntries = () =>
+    tick(new Set(allPlaylistSelected ? [] : playlistEntries.map((e) => e.url)));
 
   const applyClipboardText = useCallback((text: string) => {
     const urls = parseDownloadUrlList(text);
@@ -511,6 +559,28 @@ export default function Download() {
     setOpenedJobs((prev) => new Set(prev).add(id));
     setFocusJob(id);
   }, []);
+  const clearFinished = async () => {
+    const result = await dismissFinishedJobs();
+    if (!result) return;
+    if (result.others > 0) {
+      const n = result.others;
+      const ok = await confirm({
+        title: "Clear other people’s downloads too?",
+        body: `${n} finished download${n === 1 ? "" : "s"} of other people ${
+          n === 1 ? "is" : "are"
+        } still in the list. This takes ${
+          n === 1 ? "it" : "them"
+        } off everybody’s list. Videos in the library stay, but a file that somebody’s device has not saved yet is deleted.`,
+        confirmLabel: "Clear for everybody",
+        cancelLabel: "Keep them",
+        danger: true,
+      });
+      if (ok) await dismissFinishedJobs(true);
+    } else if (!isAdmin && result.cleared === 0) {
+      showToast("None of these downloads are yours");
+    }
+  };
+
   const closeJob = (id: number) => {
     document.getElementById(UP_NEXT_TOGGLE_ID)?.focus();
     setOpenedJobs((prev) => new Set([...prev].filter((other) => other !== id)));
@@ -589,11 +659,17 @@ export default function Download() {
     setImportedPlaylist(null);
     try {
       if (keepUp) {
-        await subscribeAndDownload(channelUrl, channelName, {
-          indexAsk: true,
-          preset,
-        });
-        setKeepUp(false); // Done, should the downloads fail and be tried again.
+        if (subscribeToo) {
+          await subscribeAndDownload(channelUrl, channelName, {
+            indexAsk: true,
+            preset: newUploads ? uploadsPreset : null,
+          });
+        } else {
+          await downloadNewUploads(channelUrl, channelName, uploadsPreset);
+        }
+        // Done, should the downloads fail and be tried again.
+        setSubscribeToo(false);
+        setNewUploads(false);
         if (selected.length === 0) {
           setUrl("");
           setPreview(null);
@@ -619,7 +695,7 @@ export default function Download() {
         setPreview(null);
         setPreviewError(null);
         setPlaylistEntries([]);
-        setSelectedUrls(new Set());
+        setTickedUrls(new Set());
         setPlaylistName("");
         setPickedMode("import");
         return;
@@ -639,7 +715,7 @@ export default function Download() {
       setPreview(null);
       setPreviewError(null);
       setPlaylistEntries([]);
-      setSelectedUrls(new Set());
+      setTickedUrls(new Set());
       setPlaylistName("");
       setPickedMode("import");
     } catch (err) {
@@ -651,27 +727,21 @@ export default function Download() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-1 text-2xl font-bold text-gray-100">Download</h1>
-      <p className="mb-6 text-sm text-gray-400">
-        Paste a YouTube or other supported link. Adjust video data before or
-        during download if needed. Downloads continue in the background and
-        appear below.
-      </p>
+      <h1 className="mb-6 text-2xl font-bold text-gray-100">Download</h1>
 
       <form
         onSubmit={submit}
         className="ui-panel space-y-4 rounded-xl bg-ink-900 p-6 ring-1 ring-ink-700"
       >
         <div>
-          <div className="mb-1 flex items-center gap-1.5">
+          <SendLinksHelp>
             <label
               htmlFor="download-url"
               className="text-sm font-medium text-gray-300"
             >
               Video URL
             </label>
-            <HelpTip text="Works with YouTube, Vimeo, Twitch, TikTok, Twitter/X, Dailymotion, SoundCloud and 1000+ other sites supported by yt-dlp." />
-          </div>
+          </SendLinksHelp>
           <div className="flex gap-2">
             <input
               id="download-url"
@@ -681,7 +751,14 @@ export default function Download() {
                 setPasteHint("");
                 setUrl(e.target.value);
               }}
-              placeholder="Video, playlist or channel URL (YouTube, etc.)"
+              onPaste={(e) => {
+                // This one-line box would drop the breaks between links.
+                const text = clipboardEventToText(e.clipboardData);
+                if (parseDownloadUrlList(text).length < 2) return;
+                e.preventDefault();
+                applyClipboardText(text);
+              }}
+              placeholder="YouTube link, playlist, channel, etc. (accepts comma-separated links)"
               className="min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-950 px-4 py-2.5 text-sm text-gray-100 placeholder-muted outline-hidden focus:border-accent"
             />
             {canReadClipboard && (
@@ -721,7 +798,6 @@ export default function Download() {
             )}
           </div>
           <p className="mt-1 text-xs text-muted">
-            Accepts comma-separated links.{" "}
             <a
               href="https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md"
               target="_blank"
@@ -738,7 +814,10 @@ export default function Download() {
             <p className="mt-1 text-xs text-muted">Reading link…</p>
           )}
           {!previewing && previewError && (
-            <div className="mt-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+            <div
+              role="alert"
+              className="mt-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
+            >
               <p className="font-medium">
                 {downloadErrorLabel(previewError.kind)}
               </p>
@@ -750,6 +829,15 @@ export default function Download() {
                   {downloadErrorHint(previewError.kind)}
                 </p>
               )}
+              {previewError.canRetry && (
+                <button
+                  type="button"
+                  onClick={() => setAttempt((n) => n + 1)}
+                  className={`${button("secondary", "xs")} mt-2`}
+                >
+                  Retry
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -757,10 +845,14 @@ export default function Download() {
         <Collapse open={!isPlaylist && !isBulkList}>
           <div className={toDevice ? undefined : "space-y-4"}>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-300">
+              <label
+                htmlFor="new-download-title"
+                className="mb-1 block text-sm font-medium text-gray-300"
+              >
                 {toDevice ? "File name" : "Title"}
               </label>
               <input
+                id="new-download-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Auto-detected"
@@ -793,24 +885,37 @@ export default function Download() {
                 <p className="text-sm font-medium text-gray-300">
                   Videos from {channelName}
                 </p>
-                {autodownload?.enabled ? (
-                  <p className="text-xs text-muted">
-                    New uploads of this channel are downloaded already.
-                  </p>
-                ) : (
-                  autodownload &&
-                  can("manage_subscriptions") && (
-                    <label className="flex items-center gap-2.5 text-sm text-gray-200">
-                      <Toggle
-                        checked={keepUp}
-                        onChange={() => setKeepUp((v) => !v)}
-                      />
-                      {alreadyFollowed
-                        ? "Also download new uploads"
-                        : "Subscribe and download new uploads"}
-                    </label>
-                  )
+                {(alreadyFollowed || autodownload?.enabled) && (
+                  <div className="space-y-1 text-xs text-muted">
+                    {alreadyFollowed && (
+                      <p>You subscribe to this channel already.</p>
+                    )}
+                    {autodownload?.enabled && (
+                      <p>New uploads of this channel are downloaded already.</p>
+                    )}
+                  </div>
                 )}
+                <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-200 empty:hidden">
+                  {followsRead &&
+                    !alreadyFollowed &&
+                    can("manage_subscriptions") && (
+                      <label className="flex items-center gap-2.5">
+                        <Toggle
+                          checked={subscribeToo}
+                          onChange={() => setSubscribeToo((v) => !v)}
+                        />
+                        Subscribe
+                      </label>
+                    )}
+                  {autodownload && !autodownload.enabled && (
+                    <NewUploadsOption
+                      on={newUploads}
+                      onToggle={() => setNewUploads((v) => !v)}
+                      preset={uploadsPreset}
+                      onPreset={setUploadsPreset}
+                    />
+                  )}
+                </div>
               </>
             ) : (
               <PlaylistModePicker
@@ -878,73 +983,75 @@ export default function Download() {
                 />
               </>
             ) : (
-              <p
-                className={`text-xs ${playlistError ? "text-danger" : "text-gray-400"}`}
-              >
-                {playlistError ?? "No videos found."}
-              </p>
+              <div className="space-y-2">
+                <p
+                  className={`text-xs ${playlistError ? "text-danger" : "text-gray-400"}`}
+                >
+                  {playlistError?.message ?? "No videos found."}
+                </p>
+                {playlistError?.canRetry && (
+                  <button
+                    type="button"
+                    onClick={() => setAttempt((n) => n + 1)}
+                    className={button("secondary", "xs")}
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </Collapse>
 
-        <div>
-          <span className="mb-1 block text-sm font-medium text-gray-300">
-            {isPlaylist ? "Max resolution for all videos" : "Quality"}
-          </span>
-          <ThemedSelect
-            aria-label={
-              isPlaylist ? "Max resolution for all videos" : "Quality"
-            }
-            value={preset}
-            options={qualityOptions.map((p) => ({
-              value: p,
-              label: presetOptionLabel(
-                p,
-                metadataLoaded ? presetSizes : undefined
-              ),
-            }))}
-            onChange={setPickedPreset}
-            className="w-full"
-            buttonClassName="w-full px-3 py-2.5"
-          />
-        </div>
+        <Collapse
+          open={!nothingTicked}
+          className={nothingTicked ? "mb-0!" : undefined}
+        >
+          <div>
+            <span className="mb-1 block text-sm font-medium text-gray-300">
+              {qualityTitle}
+            </span>
+            <ThemedSelect
+              aria-label={qualityTitle}
+              value={preset}
+              options={qualityOptions.map((p) => ({
+                value: p,
+                label: presetOptionLabel(
+                  p,
+                  metadataLoaded ? presetSizes : undefined
+                ),
+              }))}
+              onChange={setPickedPreset}
+              className="w-full"
+              buttonClassName="w-full px-3 py-2.5"
+            />
+          </div>
+        </Collapse>
 
         <Collapse open={!isPlaylist}>
           <div>
-            <span
-              id="download-destination-label"
-              className="mb-1 block text-sm font-medium text-gray-300"
-            >
+            <span className="mb-1 block text-sm font-medium text-gray-300">
               Destination
             </span>
-            <div
-              role="group"
-              aria-labelledby="download-destination-label"
-              className="grid grid-cols-2 gap-2"
-            >
-              <button
-                type="button"
-                onClick={() => setDestination("library")}
-                className={`rounded-lg border px-3 py-2.5 text-sm transition-colors ${
-                  destination === "library"
-                    ? "border-accent bg-accent/15 text-accent"
-                    : "border-ink-700 bg-ink-950 text-gray-300 hover:border-ink-600"
-                }`}
-              >
-                Save to library
-              </button>
-              <button
-                type="button"
-                onClick={() => setDestination("device")}
-                className={`rounded-lg border px-3 py-2.5 text-sm transition-colors ${
-                  destination === "device"
-                    ? "border-accent bg-accent/15 text-accent"
-                    : "border-ink-700 bg-ink-950 text-gray-300 hover:border-ink-600"
-                }`}
-              >
-                Save to this device
-              </button>
-            </div>
+            <PlaceChoice
+              label="Destination"
+              value={destination}
+              onChange={setDestination}
+              options={[
+                {
+                  id: "library",
+                  name: "Library",
+                  detail: libraryDetail,
+                  icon: <LibraryPlaceIcon />,
+                },
+                {
+                  id: "device",
+                  name: "This device",
+                  detail: deviceDetail(!offlineUnsupported),
+                  icon: <DevicePlaceIcon />,
+                },
+              ]}
+            />
             {toDevice && (
               <p className="mt-2 text-xs text-muted">
                 The server fetches the file and sends it straight to this
@@ -979,7 +1086,11 @@ export default function Download() {
           </button>
         )}
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
         {importMessage && (
           <p className="text-sm text-accent">
             {importMessage}
@@ -998,7 +1109,6 @@ export default function Download() {
         )}
       </form>
 
-      <SendLinksHelp />
       <RewatchedSuggestions />
 
       {activeSectionVisible && (
@@ -1053,6 +1163,11 @@ export default function Download() {
               )}
             </div>
           </div>
+          {!queuePaused && !queueHeldReason && (
+            <p className="mb-3 px-2 text-xs text-muted">
+              Downloads continue in the background.
+            </p>
+          )}
           {queueHeldReason && (
             <p
               role="status"
@@ -1143,10 +1258,10 @@ export default function Download() {
             ) && (
               <button
                 type="button"
-                onClick={dismissFinishedJobs}
+                onClick={() => void clearFinished()}
                 className="text-xs text-muted hover:text-accent"
               >
-                Clear all
+                {isAdmin ? "Clear all" : "Clear yours"}
               </button>
             )}
           </div>

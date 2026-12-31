@@ -5,6 +5,10 @@ import { formatDuration, formatResolution, formatSize } from "../utils";
 import ChannelPicker from "./ChannelPicker";
 import { ChevronIcon } from "./icons";
 import { button } from "./buttons";
+import { withBase } from "../basePath";
+import { useAskToDiscard } from "../hooks/useAskToDiscard";
+import { useHoldUpNext } from "../hooks/useHoldUpNext";
+import { useBackToClose } from "../hooks/useBackToClose";
 
 interface DraftState {
   title: string;
@@ -80,6 +84,14 @@ export default function VideoEditForm({
   const fieldId = useId();
   const notesRef = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState<DraftState>(toDraft(video));
+  // The draft as it was opened. (The video is read again while it is open.)
+  const [initial, setInitial] = useState(draft);
+  const askToCancel = useAskToDiscard(
+    JSON.stringify(draft) !== JSON.stringify(initial),
+    () => onCancel?.()
+  );
+  useBackToClose(onCancel !== undefined, askToCancel);
+  useHoldUpNext();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [thumbVersion, setThumbVersion] = useState(0);
@@ -88,6 +100,8 @@ export default function VideoEditForm({
   const [candIndex, setCandIndex] = useState(0);
   const [candLoading, setCandLoading] = useState(false);
   const [candVersion, setCandVersion] = useState(0);
+  /** Pictures that did not load: still being made, or made anew elsewhere. */
+  const [broken, setBroken] = useState<string[]>([]);
 
   useEffect(() => {
     if (focusField === "notes") {
@@ -138,6 +152,7 @@ export default function VideoEditForm({
   // Keep draft in sync when the parent swaps to another video.
   useEffect(() => {
     setDraft(toDraft(video));
+    setInitial(toDraft(video));
     setCandidates([]);
     setCandIndex(0);
     setError(null);
@@ -301,11 +316,10 @@ export default function VideoEditForm({
   const labelClass = "mb-1 block text-xs font-medium text-gray-300";
 
   const activeCand = candidates[candIndex];
-  const previewSrc = activeCand
-    ? `${activeCand.url}?v=${candVersion}`
-    : thumb
-      ? `${thumb}?v=${thumbVersion}`
-      : null;
+  const previewSrc = [
+    activeCand && withBase(`${activeCand.url}?v=${candVersion}`),
+    thumb && `${thumb}?v=${thumbVersion}`,
+  ].find((src) => src && !broken.includes(src));
 
   return (
     <div className="ui-panel rounded-xl bg-ink-900 p-5 ring-1 ring-ink-700">
@@ -320,11 +334,12 @@ export default function VideoEditForm({
                 height={180}
                 src={previewSrc}
                 alt={video.title}
+                onError={() => setBroken((b) => [...b, previewSrc])}
                 className="h-full w-full object-cover"
               />
             ) : (
               <div className="flex h-full items-center justify-center text-muted">
-                No thumbnail
+                {candLoading ? "Making a thumbnail…" : "No thumbnail"}
               </div>
             )}
             {candidates.length > 1 && (

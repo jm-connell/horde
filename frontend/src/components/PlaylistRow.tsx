@@ -33,7 +33,7 @@ import {
 } from "../queries/playlists";
 import { deleteErrorMessage, useAfterDelete } from "../queries/trash";
 import { videoCount as videoCountLabel } from "../trash";
-import type { Playlist, PlaylistEntry } from "../types";
+import type { Playlist, PlaylistDetail, PlaylistEntry } from "../types";
 import {
   formatDuration,
   formatRelative,
@@ -41,7 +41,7 @@ import {
   moveItem,
   safeHref,
 } from "../utils";
-import { playlistEntryView } from "./playlistEntries";
+import { playlistEntryView, type PlaylistEntryView } from "./playlistEntries";
 import { useStreamWarmup } from "../hooks/useStreamWarmup";
 import PlaylistAddVideo from "./PlaylistAddVideo";
 import PlaylistVisibilityPicker from "./PlaylistVisibilityPicker";
@@ -58,6 +58,7 @@ export default function PlaylistRow({
   onPlaylistDragStart,
   onPlaylistDragOver,
   onPlaylistDrop,
+  onPlaylistMove,
   onPlaylistDragEnd,
 }: {
   playlist: Playlist;
@@ -69,9 +70,12 @@ export default function PlaylistRow({
   onPlaylistDragStart: (id: number) => void;
   onPlaylistDragOver: (id: number) => void;
   onPlaylistDrop: (id: number) => void;
+  /** Up (-1) or down (1) by one place, with the arrow keys. */
+  onPlaylistMove: (by: -1 | 1, handle: HTMLElement) => void;
   onPlaylistDragEnd: () => void;
 }) {
   const { can, user } = useAuth();
+  const hideSource = user?.hide_youtube_links;
   const navigate = useNavigate();
   const confirm = useConfirm();
   const { showError } = useToast();
@@ -326,7 +330,11 @@ export default function PlaylistRow({
     await coverMutation.mutateAsync(file);
   };
 
+  const orderKey = ["playlist-order", playlist.id];
   const orderMutation = useMutation({
+    // One at a time, in the order they were made: keys come fast.
+    mutationKey: orderKey,
+    scope: { id: orderKey.join(":") },
     mutationFn: (next: PlaylistEntry[]) =>
       api.reorderPlaylist(
         playlist.id,
@@ -340,12 +348,41 @@ export default function PlaylistRow({
         });
       }
     },
-    onSuccess: (next) => setPlaylistDetail(queryClient, next),
+    onSuccess: (next) => {
+      // An older order must not undo the moves made since.
+      if (queryClient.isMutating({ mutationKey: orderKey }) === 1)
+        setPlaylistDetail(queryClient, next);
+    },
     onError: () => void reload(),
   });
   const commitEntryOrder = (next: PlaylistEntry[]) => {
     if (current) orderMutation.mutate(next);
   };
+
+  const [movedMessage, setMovedMessage] = useState("");
+  const movedHandle = useRef<HTMLElement | null>(null);
+  const moveEntry = (
+    { id, title }: PlaylistEntryView,
+    by: -1 | 1,
+    handle: HTMLElement
+  ) => {
+    // The order as it is now: the next key can come before it is drawn.
+    const now =
+      queryClient.getQueryData<PlaylistDetail>(
+        queryKeys.playlists.detail(playlist.id)
+      )?.entries ?? [];
+    const to = now.findIndex((e) => e.id === id) + by;
+    const next = moveItem(now, to - by, to);
+    if (next === now) return;
+    movedHandle.current = handle;
+    commitEntryOrder(next);
+    setMovedMessage(`${title} is now ${to + 1} of ${now.length}`);
+  };
+  // Keep the moved video on the screen, once it is drawn in its new place.
+  useEffect(() => {
+    movedHandle.current?.scrollIntoView({ block: "nearest" });
+    movedHandle.current = null;
+  }, [current?.entries]);
 
   const actionBusy =
     updateMutation.isPending ||
@@ -395,7 +432,8 @@ export default function PlaylistRow({
       >
         {canEdit ? (
           <DragHandle
-            label="Drag to reorder playlists"
+            label="Drag to reorder playlists, or use the arrow keys"
+            onMove={onPlaylistMove}
             onDragStart={(event) => {
               beginReorderDrag(event, String(playlist.id), headerRef.current);
               onPlaylistDragStart(playlist.id);
@@ -518,7 +556,8 @@ export default function PlaylistRow({
           ) : !current ? null : (
             <>
               <div className="flex flex-wrap items-start gap-2">
-                <div className="flex min-w-0 flex-1 flex-nowrap items-start gap-2">
+                {/* At least as wide as its buttons, so the others wrap under it. */}
+                <div className="flex min-w-max flex-1 flex-nowrap items-start gap-2">
                   <button
                     type="button"
                     onClick={playAll}
@@ -605,7 +644,7 @@ export default function PlaylistRow({
                       Delete
                     </button>
                   )}
-                  {safeHref(playlist.source_url) && (
+                  {safeHref(playlist.source_url) && !hideSource && (
                     <a
                       href={safeHref(playlist.source_url)}
                       target="_blank"
@@ -736,6 +775,9 @@ export default function PlaylistRow({
                 </div>
               )}
 
+              <p role="status" className="sr-only">
+                {movedMessage}
+              </p>
               <div className="mt-3 space-y-2">
                 {views.length === 0 ? (
                   <p className="py-8 text-center text-sm text-muted">
@@ -749,7 +791,7 @@ export default function PlaylistRow({
                   views.map((v, i) => {
                     const body = (
                       <>
-                        <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-sm bg-ink-800">
+                        <div className="relative h-14 w-24 max-w-[25vw] shrink-0 overflow-hidden rounded-sm bg-ink-800">
                           {v.thumb && (
                             <img
                               loading="lazy"
@@ -766,7 +808,7 @@ export default function PlaylistRow({
                         </div>
                         <div className="min-w-0">
                           <p
-                            className="truncate text-sm font-medium text-gray-100"
+                            className="line-clamp-2 break-words text-sm font-medium text-gray-100 sm:line-clamp-1"
                             title={v.title}
                           >
                             {v.title}
@@ -818,7 +860,8 @@ export default function PlaylistRow({
                       >
                         {canEdit ? (
                           <DragHandle
-                            label="Drag to reorder videos"
+                            label="Drag to reorder videos, or use the arrow keys"
+                            onMove={(by, handle) => moveEntry(v, by, handle)}
                             onDragStart={(event) => {
                               event.stopPropagation();
                               beginReorderDrag(event, String(v.id));
@@ -835,51 +878,59 @@ export default function PlaylistRow({
                         <span className="w-6 shrink-0 text-center text-sm text-muted">
                           {i + 1}
                         </span>
-                        {v.href ? (
-                          <Link
-                            to={v.href}
-                            {...warmup(v.href)}
-                            className="flex min-w-0 flex-1 items-center gap-3"
-                          >
-                            {body}
-                          </Link>
-                        ) : (
-                          <div className="flex min-w-0 flex-1 items-center gap-3">
-                            {body}
-                          </div>
-                        )}
-                        {/* The one marker of a streamed entry: Download where the
-                            viewer may, otherwise a plain label. */}
-                        {!v.downloaded &&
-                          (entry.url && canEdit && can("download") ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                downloadEntryMutation.mutate(entry.url ?? "")
-                              }
-                              disabled={downloadEntryMutation.isPending}
-                              className="shrink-0 rounded-md border border-accent/50 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent/20 disabled:opacity-50"
-                              title="Not downloaded: download it to the server"
+                        {/* The buttons go under the title where it would have
+                            no room beside them. */}
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-2">
+                          {v.href ? (
+                            <Link
+                              to={v.href}
+                              {...warmup(v.href)}
+                              className="flex min-w-0 flex-1 basis-64 items-center gap-3"
                             >
-                              Download
-                            </button>
+                              {body}
+                            </Link>
                           ) : (
-                            <span className="shrink-0 px-2 text-xs text-muted">
-                              Not downloaded
-                            </span>
-                          ))}
-                        {v.queueEntry && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              v.queueEntry && addToQueue(v.queueEntry)
-                            }
-                            className="shrink-0 rounded-sm px-2 py-1 text-xs text-gray-400 hover:text-accent"
-                            title="Add to queue"
-                          >
-                            + Queue
-                          </button>
-                        )}
+                            <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
+                              {body}
+                            </div>
+                          )}
+                          <div className="flex items-center gap-1">
+                            {/* The one marker of a streamed entry: Download where the
+                                viewer may, otherwise a plain label. */}
+                            {!v.downloaded &&
+                              (entry.url && canEdit && can("download") ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadEntryMutation.mutate(
+                                      entry.url ?? ""
+                                    )
+                                  }
+                                  disabled={downloadEntryMutation.isPending}
+                                  className="shrink-0 rounded-md border border-accent/50 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent/20 disabled:opacity-50"
+                                  title="Not downloaded: download it to the server"
+                                >
+                                  Download
+                                </button>
+                              ) : (
+                                <span className="shrink-0 px-2 text-xs text-muted">
+                                  Not downloaded
+                                </span>
+                              ))}
+                            {v.queueEntry && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  v.queueEntry && addToQueue(v.queueEntry)
+                                }
+                                className="shrink-0 rounded-sm px-2 py-1 text-xs text-gray-400 hover:text-accent"
+                                title="Add to queue"
+                              >
+                                + Queue
+                              </button>
+                            )}
+                          </div>
+                        </div>
                         {canEdit && (
                           <button
                             type="button"

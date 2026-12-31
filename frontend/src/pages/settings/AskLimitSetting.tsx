@@ -76,14 +76,9 @@ export default function AskLimitSetting() {
           className={INPUT_COMPACT}
         />
         <span className="text-xs text-muted">
-          {ASK_LIMIT_MIN}–{ASK_LIMIT_MAX.toLocaleString()}
+          {ASK_LIMIT_MIN}–{ASK_LIMIT_MAX.toLocaleString()}, newest first
         </span>
       </div>
-      <p className="mt-1.5 text-xs text-muted">
-        Ask indexes this many of each channel's newest videos. A channel can
-        have its own limit in its channel settings. Fetching captions takes
-        about a day per 5,000 videos.
-      </p>
     </div>
   );
 }

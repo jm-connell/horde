@@ -25,6 +25,11 @@ class LiveRuntime:
     #: The live-check worker once started (None in tests and the browser suite).
     poller: BackgroundWorker | None = None
 
+    def look(self, user_id: int) -> None:
+        """This user is looking at what is live: check their channels while they do."""
+        if self.directory.look(user_id):
+            self.wake_poller()
+
     def wake_poller(self) -> None:
         """Check newly followed channels now instead of at the next pass."""
         if self.poller is not None:

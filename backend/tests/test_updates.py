@@ -204,6 +204,13 @@ def test_code_change_after_bot_commits_is_an_update_and_points_at_the_human_comm
 def test_current_commit_already_on_main_is_not_an_update(client, github):
     _compare(github, [], [], status="identical")
     assert _check(client)["update_available"] is False
+    assert updates.cached_update_available() is False
+
+
+def test_a_failed_check_is_not_an_answer(client, github):
+    github.offline = True
+    assert _check(client)["error"]
+    assert updates.cached_update_available() is None
 
 
 def test_unknown_deployed_commit_falls_back_to_newest_human_commit(client, github):

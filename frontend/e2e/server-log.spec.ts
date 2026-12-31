@@ -65,9 +65,7 @@ test("the server log is for administrators only", async ({
   await expect(
     member.getByRole("heading", { name: "Not available for your account" })
   ).toBeVisible();
-  await expect(
-    member.getByText("Only an administrator can open this.")
-  ).toBeVisible();
+  await expect(member.getByText("Only for administrators.")).toBeVisible();
   expect((await ctx.request.get("/api/system/logs")).status()).toBe(403);
   expect((await ctx.request.get("/api/system/logs/download")).status()).toBe(
     403

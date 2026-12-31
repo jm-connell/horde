@@ -13,7 +13,14 @@ const STATUS_LABEL: Record<string, string> = {
   error: "Could not list videos",
 };
 
-export default function AskChannelRow({ channel }: { channel: AskChannel }) {
+export default function AskChannelRow({
+  channel,
+  reading,
+}: {
+  channel: AskChannel;
+  /** False while an administrator has turned fetching captions off. */
+  reading: boolean;
+}) {
   const confirm = useConfirm();
   const { pause, resume, remove, setStreams } = useAskChannelActions();
   const done = channel.videos - channel.pending;
@@ -36,6 +43,7 @@ export default function AskChannelRow({ channel }: { channel: AskChannel }) {
         title: "Stop indexing live streams?",
         body: "Captions already indexed from this channel's live streams are deleted.",
         confirmLabel: "Stop",
+        cancelLabel: "Keep indexing",
         danger: true,
       });
       if (!ok) return;
@@ -56,7 +64,9 @@ export default function AskChannelRow({ channel }: { channel: AskChannel }) {
             {name}
           </a>
           <p className="text-sm text-muted">
-            {STATUS_LABEL[channel.status] ?? channel.status}
+            {!reading && isAskChannelBusy(channel)
+              ? "Waiting: reading captions is off"
+              : (STATUS_LABEL[channel.status] ?? channel.status)}
             {channel.include_streams && " · includes live streams"}
           </p>
         </div>
@@ -104,7 +114,11 @@ export default function AskChannelRow({ channel }: { channel: AskChannel }) {
       )}
       <p className="mt-2 text-xs text-muted">{askProgressText(channel)}</p>
       {channel.last_error && (
-        <p className="mt-1 text-xs text-danger">{channel.last_error}</p>
+        <p
+          className={`mt-1 text-xs ${channel.status === "paused" ? "text-muted" : "text-danger"}`}
+        >
+          {channel.last_error}
+        </p>
       )}
       <label className="mt-3 flex items-center gap-2 text-xs text-gray-300">
         <input

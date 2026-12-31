@@ -758,6 +758,8 @@ def preview_meta(
         )
     except parental.Restricted as exc:
         raise CodedHTTPException(403, NOT_ALLOWED, "channel_not_allowed") from exc
+    if parental.learn_addresses(session, *meta.get("channel_urls") or ()):
+        session.commit()
 
     library_video_id = None
     resume_sec = 0.0
@@ -766,7 +768,8 @@ def preview_meta(
         yt_id = _youtube_video_id(urlparse(cleaned))
     if yt_id:
         existing = library.find_video_by_youtube_id(session, str(yt_id))
-        if existing is not None:
+        # Not one the member may not open: the stream plays instead.
+        if existing is not None and parental.video_allowed(user.allowed, existing):
             library_video_id = existing.id
         elif not meta.get("is_live"):
             resume_sec = stream_history.stream_resume_position(
@@ -962,7 +965,9 @@ def preview_next_part(
     found = next_part.find_stream_next_part(session, youtube_id) if youtube_id else None
     if found is None:
         return NextPartRead()
-    return NextPartRead(entry=found.to_entry(), reason=found.reason)
+    return NextPartRead(
+        entry=found.to_entry(), reason=found.reason, numbered=found.numbered
+    )
 
 
 @router.get(

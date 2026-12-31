@@ -25,6 +25,7 @@ from ..search_text import (
 from ..ytdlp_common import cookie_configured, is_members_only_entry
 from ..ytdlp_extract import is_youtube_short_entry
 from .runtime import (
+    DETAILS,
     _normalize_channel_url,
     get_catalog_by_url,
 )
@@ -146,10 +147,14 @@ def catalog_feed_page(
     catalog = get_catalog_by_url(session, channel_url)
     if catalog is None:
         return None
-    if catalog.status not in (
-        ChannelCatalogStatus.ready,
-        ChannelCatalogStatus.indexing,
-        ChannelCatalogStatus.error,
+    if (
+        catalog.status
+        not in (
+            ChannelCatalogStatus.ready,
+            ChannelCatalogStatus.indexing,
+            ChannelCatalogStatus.error,
+        )
+        and catalog.phase != DETAILS  # listed, and waiting for its next turn
     ):
         return None
     skipped = skipped_yt_ids(session, require_id(catalog))

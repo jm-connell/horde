@@ -3,6 +3,7 @@ import { streamUrl, thumbnailUrl } from "../api";
 import { usePlaybackSession } from "../context/PlaybackContext";
 import { useCardPreview } from "../hooks/useCardPreview";
 import { useSettings } from "../hooks/useSettings";
+import { useShownText } from "../hooks/useShownText";
 import { visibleMatchReasonTip } from "../pages/libraryCatalogProgress";
 import type { Video } from "../types";
 import {
@@ -62,6 +63,7 @@ export default function VideoCard({
   onSelect,
   searchQuery = "",
   layout = "card",
+  foot,
 }: {
   video: Video;
   progress?: number;
@@ -73,6 +75,8 @@ export default function VideoCard({
   searchQuery?: string;
   /** `feed` drops the card chrome on small screens (YouTube-style home). */
   layout?: "card" | "feed";
+  /** Lines kept free below the text (see CardCopy). */
+  foot?: number;
 }) {
   const { current } = usePlaybackSession();
   const [settings] = useSettings();
@@ -96,7 +100,9 @@ export default function VideoCard({
     settings.showCardDates && video.published_at
       ? formatRelative(video.published_at)
       : "";
-  const matchTip = visibleMatchReasonTip(video.match_reason, searchQuery);
+  const shown = useShownText();
+  const foundBy = visibleMatchReasonTip(video.match_reason, searchQuery);
+  const matchTip = foundBy && shown(foundBy);
   const viewLabel =
     video.view_count !== null ? formatViewCount(video.view_count) : "";
   // Always: the publish date (when card dates are on) and the views when the
@@ -234,11 +240,7 @@ export default function VideoCard({
         )}
         <MatchReasonBadge
           text={matchTip}
-          className={
-            selectable
-              ? "absolute top-1.5 right-1.5 z-30"
-              : "absolute top-1.5 left-1.5 z-30"
-          }
+          className={selectable ? "absolute top-1.5 right-1.5 z-30" : undefined}
         />
       </div>
       <CardCopy
@@ -252,6 +254,7 @@ export default function VideoCard({
         facts={facts}
         required={required}
         resolution={resolution}
+        foot={foot}
         className={`transition-colors duration-200 ${
           previewActive ? "max-sm:bg-accent/10" : ""
         }`}

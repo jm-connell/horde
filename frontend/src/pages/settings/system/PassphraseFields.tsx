@@ -55,8 +55,7 @@ export default function PassphraseFields({
         </p>
       ) : null}
       <p id={`${id}-warn`} className="text-xs text-warning">
-        Without this passphrase the backup can't be restored. Horde can't
-        recover it.
+        Without this passphrase the backup can't be restored.
       </p>
     </div>
   );

@@ -15,7 +15,9 @@ import { videoGridClassName } from "./videoGridClassName";
 import type { useGlobalSearch } from "./useGlobalSearch";
 import { ChevronIcon } from "../../components/icons";
 import { button } from "../../components/buttons";
+import { useKeptForBack } from "../../hooks/useKeptForBack";
 import { useAskChannels, useAskSearch } from "../../queries/ask";
+import { queryKeys } from "../../queries/keys";
 import { groupByVideo } from "../ask/askLinks";
 import SaidInVideos from "./SaidInVideos";
 import { useSettings } from "../../hooks/useSettings";
@@ -52,7 +54,9 @@ function SearchResultSection({
   footer?: ReactNode;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [left, keep] = useKeptForBack<boolean>([...queryKeys.search.left, id]);
+  const [open, setOpen] = useState(left ?? defaultOpen);
+  keep.current = open;
   const bodyId = useId();
   return (
     <section id={id} className="scroll-mt-24 space-y-3" aria-busy={loading}>
@@ -284,7 +288,11 @@ export default function SearchResults({
     global.streamResultsFor === query &&
     !askChannels.isPending &&
     (!saidOn || said.isError || (said.isSuccess && !said.isPlaceholderData));
-  const layoutRef = useRef<MixedLayout | null>(null);
+  const [leftLayout, keepLayout] = useKeptForBack<MixedLayout>([
+    ...queryKeys.search.left,
+    "layout",
+  ]);
+  const layoutRef = useRef<MixedLayout | null>(leftLayout ?? null);
   const layout = useMemo(
     () =>
       mixed
@@ -297,6 +305,7 @@ export default function SearchResults({
         : null,
     [mixed, scored, query, localSettled, youtubeOn, youtubeSettled]
   );
+  keepLayout.current = layout ?? undefined;
   useEffect(() => {
     layoutRef.current = layout;
   }, [layout]);
@@ -326,14 +335,18 @@ export default function SearchResults({
     [selectableOrder]
   );
 
-  if (mixed) {
-    const mixedLoading = layout === null;
+  // The same list until the results change, so its cards are not drawn again.
+  const { shownIds, rest } = useMemo(() => {
     const shownIds = new Set(
       mixedItems.flatMap((item) =>
         item.kind === "library" ? [item.video.id] : []
       )
     );
-    const rest = otherVideos.filter((v) => !shownIds.has(v.id));
+    return { shownIds, rest: otherVideos.filter((v) => !shownIds.has(v.id)) };
+  }, [mixedItems, otherVideos]);
+
+  if (mixed) {
+    const mixedLoading = layout === null;
     const results = mixedItems.filter((item) => item.kind !== "slot").length;
     return (
       <div className="space-y-8">
@@ -401,6 +414,8 @@ export default function SearchResults({
             )}
         </section>
         <SearchResultSection
+          // Not the first section of the other view, which starts open.
+          key="rest"
           id="search-other"
           title="Rest of your library"
           source="Everything else, not matching"

@@ -1,9 +1,10 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useHelpChat } from "../../context/HelpChatContext";
 import { useSettingsPage } from "./context";
 import { useLibraryState } from "./useLibraryState";
-import { Section, SettingRow, Toggle, Chip } from "./ui";
+import { Chip, Fold, Section, SettingRow, Toggle } from "./ui";
 import {
   CATALOG_INDEX_TIP,
   CATALOG_MAX_TIP,
@@ -15,6 +16,7 @@ import {
   MEDIA_SERVER_TERMS,
   METADATA_INTERVAL_TIP,
   PANEL_BTN,
+  SUBHEAD,
 } from "./constants";
 import {
   LIBRARY_SORT_OPTIONS,
@@ -33,11 +35,18 @@ import TrashSection from "./TrashSection";
 import SubscriptionsSection from "./SubscriptionsSection";
 import YoutubeHistorySection from "./YoutubeHistorySection";
 
-const EXPIRY_TERMS = ["progress expiry", "inactivity", "days"];
+const EXPIRY_TERMS = [
+  "forget video progress",
+  "progress expiry",
+  "inactivity",
+  "days",
+  "reset watch position",
+];
 
 const YOUTUBE_HISTORY_TERMS = [
   "youtube history",
   "google takeout",
+  "playlists",
   "takeout",
   "import",
   "subscriptions",
@@ -48,6 +57,7 @@ const YOUTUBE_HISTORY_TERMS = [
 const ASK_CHANNEL_TERMS = [
   "ask",
   "channels ask can answer from",
+  "newest videos",
   "channel indexing",
   "ask channels",
   "captions",
@@ -78,6 +88,16 @@ const HELP_DATA_TERMS = [
   "consent",
 ];
 
+/** Folded away: a search or a link for one of them opens it. */
+const VIDEO_LIST_TERMS = [
+  "advanced",
+  "channel catalog",
+  "video lists",
+  "listed",
+  "uploads",
+  "max videos",
+];
+
 const DOWNLOAD_PREF_TERMS = [
   "download count",
   "navigation",
@@ -96,6 +116,7 @@ const COMPAT_TERMS = [
   "h265",
   "hevc",
   "codec",
+  "format",
   "transcode",
   "sidecar",
   "gpu",
@@ -111,6 +132,10 @@ export default function LibraryTab() {
   const helpChat = useHelpChat();
   // Download preferences only matter to someone who may download (admins can).
   const canDownload = can("download");
+  const linked = new URLSearchParams(useLocation().search).get("find");
+  const [listsOpen, setListsOpen] = useState(false);
+  if (linked === "video-lists" && !listsOpen) setListsOpen(true);
+  const listsShown = listsOpen || (q !== "" && match(...VIDEO_LIST_TERMS));
   const {
     appSettings,
     catalogMaxInput,
@@ -136,16 +161,22 @@ export default function LibraryTab() {
       <Section
         first
         title="Display"
-        description="Homepage, cards, and sorting."
         hidden={
           !match(
             "homepage",
+            "library videos",
+            "color",
+            "outline",
+            "recommended",
+            "legend",
+            "source",
             "continue watching",
             "live streams",
             "followed channels",
             "follow",
             "progress bar",
-            "dates",
+            "watched",
+            "published dates",
             "video cards",
             ...(isAdmin ? EXPIRY_TERMS : []),
             "default video sort",
@@ -162,7 +193,6 @@ export default function LibraryTab() {
           <SettingRow
             anchor="show-continue-watching"
             title="Show continue watching"
-            description="Display the continue watching row on the library home page."
             hidden={!!q && !match("continue watching", "homepage")}
             control={
               <Toggle
@@ -178,7 +208,7 @@ export default function LibraryTab() {
           <SettingRow
             anchor="show-live-streams"
             title="Show live streams"
-            description="List subscribed channels that are live in the library sidebar."
+            description="In the sidebar."
             hidden={!!q && !match("live streams", "live", "subscri")}
             control={
               <Toggle
@@ -192,7 +222,7 @@ export default function LibraryTab() {
           <SettingRow
             anchor="recommended-sources"
             title="Color-code Recommended"
-            description="Outline Recommended cards by where they are from (downloaded, your channels, new to you) and show the key beside the tabs."
+            description="Downloaded, from your channels, or new to you."
             hidden={
               !!q &&
               !match("color", "outline", "recommended", "legend", "source")
@@ -211,8 +241,9 @@ export default function LibraryTab() {
           <SettingRow
             anchor="progress-continue-watching"
             title="Progress bar on continue watching"
-            description="Show watch progress on cards in the continue watching row."
-            hidden={!!q && !match("progress bar", "continue watching")}
+            hidden={
+              !!q && !match("progress bar", "watched", "continue watching")
+            }
             control={
               <Toggle
                 checked={settings.showProgressOnContinueWatching}
@@ -228,8 +259,7 @@ export default function LibraryTab() {
           <SettingRow
             anchor="progress-all-videos"
             title="Progress bar on all library videos"
-            description="Show watch progress on every card in the main library grid."
-            hidden={!!q && !match("progress bar", "library videos")}
+            hidden={!!q && !match("progress bar", "watched", "library videos")}
             control={
               <Toggle
                 checked={settings.showProgressOnAllVideos}
@@ -244,8 +274,7 @@ export default function LibraryTab() {
           <SettingRow
             anchor="card-dates"
             title="Show dates on video cards"
-            description="Display the published date (e.g. May 14, 2023) on library cards."
-            hidden={!!q && !match("dates", "video cards")}
+            hidden={!!q && !match("published dates", "video cards")}
             control={
               <Toggle
                 checked={settings.showCardDates}
@@ -264,23 +293,19 @@ export default function LibraryTab() {
             className="mt-6 border-t border-ink-700 pt-6"
           >
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-              Progress expiry
+              Forget video progress after
             </h3>
-            <p className="mb-3 text-xs text-muted">
-              Saved watch position resets after this many days of inactivity.
-              The continue watching row hides videos after 7 days (fixed, not
-              configurable).
-            </p>
             <div className="flex items-center gap-3">
               <input
                 type="number"
                 min={1}
                 max={365}
-                aria-label="Progress expiry in days"
+                aria-label="Forget video progress after, in days"
                 value={expiryInput}
                 onChange={(e) => setExpiryInput(e.target.value)}
                 className={INPUT_COMPACT}
               />
+              <span className="text-sm text-gray-400">days</span>
               <button
                 onClick={saveExpiry}
                 disabled={
@@ -354,7 +379,6 @@ export default function LibraryTab() {
       <Section
         anchor="youtube-history"
         title="YouTube history"
-        description="Import your watch history, subscriptions and playlists from Google Takeout. Only your account sees them."
         hidden={!match(...YOUTUBE_HISTORY_TERMS)}
       >
         <YoutubeHistorySection />
@@ -371,7 +395,6 @@ export default function LibraryTab() {
       <Section
         anchor="ask"
         title="Ask"
-        description="Ask answers from Horde's docs, your own data and the channels indexed for it."
         hidden={
           !(helpChat.available && match(...HELP_DATA_TERMS)) &&
           !(can("manage_ask") && match(...ASK_CHANNEL_TERMS))
@@ -381,37 +404,26 @@ export default function LibraryTab() {
           {helpChat.available && match(...HELP_DATA_TERMS) && (
             <div data-setting="help-data">
               <h3 className="text-sm font-medium text-gray-200">Use my data</h3>
-              <p className="mb-3 text-xs text-muted">
-                Let Ask answer about your own downloads, library, watch history
-                and playlists. Only questions about your own things send any,
-                and only what the question needs.
+              <p className="mb-2 text-xs text-muted">
+                Downloads, library, watch history and playlists.
               </p>
               <HelpDataSection />
             </div>
           )}
           {can("manage_ask") && match(...ASK_CHANNEL_TERMS) && (
             <div data-setting="ask-channels">
-              <h3 className="text-sm font-medium text-gray-200">
+              <h3 className="mb-2 text-sm font-medium text-gray-200">
                 Channels Ask can answer from
               </h3>
-              <p className="mb-3 text-xs text-muted">
-                Horde indexes what these channels say in their videos. Everyone
-                can search it from the search bar, and Ask answers from a
-                channel when a question names it or it is picked as the source.
-                Subscribing to a channel, by hand or through a download, turns
-                this on for it.
-              </p>
               <AskChannelsSection />
             </div>
           )}
           {isAdmin && match(...ASK_CHANNEL_TERMS) && <AskLimitSetting />}
           {isAdmin && (
             <p className="text-xs text-muted">
-              Models, video chat and summaries are in{" "}
               <Link to="/settings?tab=ai" className="text-accent underline">
-                Settings → AI
+                AI models, video chat and summaries
               </Link>
-              .
             </p>
           )}
         </div>
@@ -444,7 +456,7 @@ export default function LibraryTab() {
           <SettingRow
             anchor="default-download-quality"
             title="Default quality"
-            description="Used for every download you start. You can still pick another each time. Channel auto-download keeps its own quality."
+            description="Automatic downloads have their own."
             hidden={!!q && !match("default quality", "resolution", "downloads")}
             control={
               <ThemedSelect
@@ -492,18 +504,22 @@ export default function LibraryTab() {
 
       <Section
         anchor="metadata"
-        title="Metadata and video lists"
+        title="Search and Recommended"
         hidden={
           !isAdmin ||
           !match(
             "library metadata",
+            "recommendations",
+            "household",
+            "discovery",
+            "top comments",
+            "replies",
             "resync",
             "thumbnails",
             "captions",
             "view counts",
-            "channel catalog",
-            "video lists",
             "index",
+            "refresh automatically",
             "refresh interval",
             "youtube only",
             "youtube",
@@ -516,103 +532,85 @@ export default function LibraryTab() {
           )
         }
       >
-        <div className="mb-4 space-y-4">
-          <SettingRow
-            title="Keep channel video lists"
-            description="YouTube only — list a channel's uploads in the background when you download from it or open its feed, so feed search works beyond the loaded page. Separate from what Ask indexes."
-            control={
-              <div className="flex items-center gap-2">
-                <HelpTip text={CATALOG_INDEX_TIP} />
+        <div className="space-y-6">
+          <div className="space-y-4">
+            <p className="text-xs text-muted">Searches are sent to YouTube.</p>
+            <SettingRow
+              anchor="youtube-channel-search"
+              title="YouTube results in channel search"
+              control={
+                <div className="flex items-center gap-2">
+                  <HelpTip text={DIRECT_YOUTUBE_SEARCH_TIP} />
+                  <Toggle
+                    checked={appSettings?.direct_youtube_search ?? true}
+                    onChange={() =>
+                      void saveCatalogSettings({
+                        direct_youtube_search: !(
+                          appSettings?.direct_youtube_search ?? true
+                        ),
+                      })
+                    }
+                  />
+                </div>
+              }
+            />
+            <SettingRow
+              anchor="youtube-library-search"
+              title="YouTube results in library search"
+              control={
+                <div className="flex items-center gap-2">
+                  <HelpTip text={YOUTUBE_VIDEO_SEARCH_TIP} />
+                  <Toggle
+                    checked={appSettings?.youtube_video_search ?? true}
+                    onChange={() =>
+                      void saveCatalogSettings({
+                        youtube_video_search: !(
+                          appSettings?.youtube_video_search ?? true
+                        ),
+                      })
+                    }
+                  />
+                </div>
+              }
+            />
+            <SettingRow
+              anchor="discovery"
+              title="Recommended looks on YouTube"
+              description="Needs YouTube results in library search."
+              control={
+                <div className="flex items-center gap-2">
+                  <HelpTip text={DISCOVERY_TIP} />
+                  <Toggle
+                    checked={appSettings?.discovery_enabled ?? true}
+                    onChange={() =>
+                      void saveCatalogSettings({
+                        discovery_enabled: !(
+                          appSettings?.discovery_enabled ?? true
+                        ),
+                      })
+                    }
+                  />
+                </div>
+              }
+            />
+            <SettingRow
+              anchor="discovery-household"
+              title="Recommendations learn from the household"
+              description="Nobody sees who watched what."
+              control={
                 <Toggle
-                  checked={appSettings?.channel_catalog_enabled ?? true}
+                  checked={appSettings?.discovery_household ?? true}
                   onChange={() =>
                     void saveCatalogSettings({
-                      channel_catalog_enabled: !(
-                        appSettings?.channel_catalog_enabled ?? true
+                      discovery_household: !(
+                        appSettings?.discovery_household ?? true
                       ),
                     })
                   }
                 />
-              </div>
-            }
-          />
-          <SettingRow
-            anchor="youtube-channel-search"
-            title="YouTube results in channel search"
-            description="A channel’s search box also finds that channel’s uploads on YouTube that are not in its video list yet."
-            control={
-              <div className="flex items-center gap-2">
-                <HelpTip text={DIRECT_YOUTUBE_SEARCH_TIP} />
-                <Toggle
-                  checked={appSettings?.direct_youtube_search ?? true}
-                  onChange={() =>
-                    void saveCatalogSettings({
-                      direct_youtube_search: !(
-                        appSettings?.direct_youtube_search ?? true
-                      ),
-                    })
-                  }
-                />
-              </div>
-            }
-          />
-          <SettingRow
-            anchor="youtube-library-search"
-            title="YouTube results in library search"
-            description="The main search bar also shows matching videos from all of YouTube."
-            control={
-              <div className="flex items-center gap-2">
-                <HelpTip text={YOUTUBE_VIDEO_SEARCH_TIP} />
-                <Toggle
-                  checked={appSettings?.youtube_video_search ?? true}
-                  onChange={() =>
-                    void saveCatalogSettings({
-                      youtube_video_search: !(
-                        appSettings?.youtube_video_search ?? true
-                      ),
-                    })
-                  }
-                />
-              </div>
-            }
-          />
-          <SettingRow
-            anchor="discovery"
-            title="Recommended looks on YouTube"
-            description="Recommended searches YouTube for videos and channels new to each person, built from what they watch. Needs YouTube results in library search."
-            control={
-              <div className="flex items-center gap-2">
-                <HelpTip text={DISCOVERY_TIP} />
-                <Toggle
-                  checked={appSettings?.discovery_enabled ?? true}
-                  onChange={() =>
-                    void saveCatalogSettings({
-                      discovery_enabled: !(
-                        appSettings?.discovery_enabled ?? true
-                      ),
-                    })
-                  }
-                />
-              </div>
-            }
-          />
-          <SettingRow
-            anchor="discovery-household"
-            title="Recommendations learn from the household"
-            description="Recommended gives a small lift to library videos that people here with similar taste liked. It never says who watched what."
-            control={
-              <Toggle
-                checked={appSettings?.discovery_household ?? true}
-                onChange={() =>
-                  void saveCatalogSettings({
-                    discovery_household: !(
-                      appSettings?.discovery_household ?? true
-                    ),
-                  })
-                }
-              />
-            }
-          />
+              }
+            />
+          </div>
           <CommentsSetting
             enabled={appSettings?.comments_enabled ?? true}
             onToggle={(on) =>
@@ -621,7 +619,147 @@ export default function LibraryTab() {
             showError={showError}
             showToast={showToast}
           />
-          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+          <div className="space-y-4 border-t border-ink-700 pt-6">
+            <h3 className={SUBHEAD}>Metadata</h3>
+            <div>
+              <label
+                htmlFor="settings-metadata-interval"
+                className="mb-1 flex items-center gap-1.5 text-xs text-muted"
+              >
+                Refresh automatically every
+                <HelpTip text={METADATA_INTERVAL_TIP} />
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="settings-metadata-interval"
+                  type="number"
+                  min={1}
+                  max={168}
+                  value={syncIntervalInput}
+                  onChange={(e) => setSyncIntervalInput(e.target.value)}
+                  onBlur={() => {
+                    const n = parseInt(syncIntervalInput, 10);
+                    if (isNaN(n)) {
+                      setSyncIntervalInput(
+                        String(appSettings?.metadata_sync_interval_hours ?? 24)
+                      );
+                      return;
+                    }
+                    const clamped = Math.max(1, Math.min(168, n));
+                    setSyncIntervalInput(String(clamped));
+                    if (
+                      clamped !==
+                      (appSettings?.metadata_sync_interval_hours ?? 24)
+                    ) {
+                      void saveCatalogSettings({
+                        metadata_sync_interval_hours: clamped,
+                      });
+                    }
+                  }}
+                  className={INPUT_COMPACT}
+                />
+                <span className="text-sm text-gray-400">hours</span>
+              </div>
+            </div>
+            <div>
+              <p
+                id="settings-resync-what"
+                className="mb-1.5 text-xs text-muted"
+              >
+                What to resync
+              </p>
+              <div
+                role="group"
+                aria-labelledby="settings-resync-what"
+                className="mb-3 flex flex-wrap gap-2"
+              >
+                {(
+                  [
+                    ["all", "Everything"],
+                    ["views", "Views"],
+                    ["thumbnails", "Thumbnails"],
+                    ["captions", "Captions"],
+                    ["titles_descriptions", "Titles & descriptions"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <Chip
+                    key={value}
+                    active={
+                      value === "all"
+                        ? metadataSyncFields.includes("all")
+                        : metadataSyncFields.includes(value) &&
+                          !metadataSyncFields.includes("all")
+                    }
+                    onClick={() => toggleSyncField(value)}
+                    className="py-1.5!"
+                  >
+                    {label}
+                  </Chip>
+                ))}
+              </div>
+              <button
+                onClick={resyncAllMetadata}
+                disabled={metadataSyncing}
+                className={PANEL_BTN}
+              >
+                {metadataSyncing ? "Syncing…" : "Resync metadata"}
+              </button>
+              {metadataSyncing && metadataSyncStatus && (
+                <div className="mt-3 rounded-lg border border-ink-700 bg-ink-950/60 px-3 py-2 text-xs text-gray-400">
+                  <p>
+                    {metadataSyncStatus.done + metadataSyncStatus.failed}/
+                    {metadataSyncStatus.total}
+                    {metadataSyncStatus.current_title
+                      ? ` — ${metadataSyncStatus.current_title}`
+                      : ""}
+                  </p>
+                  {metadataSyncStatus.last_error && (
+                    <p className="mt-1 text-danger">
+                      {metadataSyncStatus.last_error}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          <div hidden={!!q && !match(...MEDIA_SERVER_TERMS)}>
+            <MediaServerFiles
+              enabled={appSettings?.media_server_sidecars ?? false}
+              onToggle={(on) => void saveMediaSidecars(on)}
+              onRemove={() => void removeMediaSidecars()}
+            />
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        anchor="video-lists"
+        hidden={!isAdmin || !match(...VIDEO_LIST_TERMS)}
+      >
+        <Fold
+          label="Advanced"
+          open={listsShown}
+          onToggle={() => setListsOpen(!listsShown)}
+        >
+          <div className="space-y-4">
+            <SettingRow
+              title="Keep a list of each channel’s uploads"
+              control={
+                <div className="flex items-center gap-2">
+                  <HelpTip text={CATALOG_INDEX_TIP} />
+                  <Toggle
+                    checked={appSettings?.channel_catalog_enabled ?? true}
+                    onChange={() =>
+                      void saveCatalogSettings({
+                        channel_catalog_enabled: !(
+                          appSettings?.channel_catalog_enabled ?? true
+                        ),
+                      })
+                    }
+                  />
+                </div>
+              }
+            />
             <div>
               <label
                 htmlFor="settings-catalog-max"
@@ -664,107 +802,12 @@ export default function LibraryTab() {
               </div>
               {parseInt(catalogMaxInput, 10) > 1000 && (
                 <p className="mt-1.5 text-xs text-warning">
-                  Long lists can take a long time and may slow other YouTube
-                  work while running.
+                  Long lists can slow other YouTube work.
                 </p>
               )}
             </div>
-            <div>
-              <label
-                htmlFor="settings-metadata-interval"
-                className="mb-1 flex items-center gap-1.5 text-xs text-muted"
-              >
-                Refresh interval (hours)
-                <HelpTip text={METADATA_INTERVAL_TIP} />
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  id="settings-metadata-interval"
-                  type="number"
-                  min={1}
-                  max={168}
-                  value={syncIntervalInput}
-                  onChange={(e) => setSyncIntervalInput(e.target.value)}
-                  onBlur={() => {
-                    const n = parseInt(syncIntervalInput, 10);
-                    if (isNaN(n)) {
-                      setSyncIntervalInput(
-                        String(appSettings?.metadata_sync_interval_hours ?? 24)
-                      );
-                      return;
-                    }
-                    const clamped = Math.max(1, Math.min(168, n));
-                    setSyncIntervalInput(String(clamped));
-                    if (
-                      clamped !==
-                      (appSettings?.metadata_sync_interval_hours ?? 24)
-                    ) {
-                      void saveCatalogSettings({
-                        metadata_sync_interval_hours: clamped,
-                      });
-                    }
-                  }}
-                  className={INPUT_COMPACT}
-                />
-              </div>
-            </div>
           </div>
-        </div>
-        <div className="mb-3 flex flex-wrap gap-2">
-          {(
-            [
-              ["all", "Everything"],
-              ["views", "Views"],
-              ["thumbnails", "Thumbnails"],
-              ["captions", "Captions"],
-              ["titles_descriptions", "Titles & descriptions"],
-            ] as const
-          ).map(([value, label]) => (
-            <Chip
-              key={value}
-              active={
-                value === "all"
-                  ? metadataSyncFields.includes("all")
-                  : metadataSyncFields.includes(value) &&
-                    !metadataSyncFields.includes("all")
-              }
-              onClick={() => toggleSyncField(value)}
-              className="py-1.5!"
-            >
-              {label}
-            </Chip>
-          ))}
-        </div>
-        <button
-          onClick={resyncAllMetadata}
-          disabled={metadataSyncing}
-          className={PANEL_BTN}
-        >
-          {metadataSyncing ? "Syncing…" : "Resync metadata"}
-        </button>
-        {metadataSyncing && metadataSyncStatus && (
-          <div className="mt-3 rounded-lg border border-ink-700 bg-ink-950/60 px-3 py-2 text-xs text-gray-400">
-            <p>
-              {metadataSyncStatus.done + metadataSyncStatus.failed}/
-              {metadataSyncStatus.total}
-              {metadataSyncStatus.current_title
-                ? ` — ${metadataSyncStatus.current_title}`
-                : ""}
-            </p>
-            {metadataSyncStatus.last_error && (
-              <p className="mt-1 text-danger">
-                {metadataSyncStatus.last_error}
-              </p>
-            )}
-          </div>
-        )}
-        <div hidden={!!q && !match(...MEDIA_SERVER_TERMS)}>
-          <MediaServerFiles
-            enabled={appSettings?.media_server_sidecars ?? false}
-            onToggle={(on) => void saveMediaSidecars(on)}
-            onRemove={() => void removeMediaSidecars()}
-          />
-        </div>
+        </Fold>
       </Section>
 
       <TrashSection />

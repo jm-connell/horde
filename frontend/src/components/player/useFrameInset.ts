@@ -1,6 +1,9 @@
 import { useEffect, type RefObject } from "react";
 import type { ViewMode } from "../videoPlayerTypes";
 
+/** The top bar needs about this much to show its links and search in a row. */
+const MIN_BAR_WIDTH = 1000;
+
 /**
  * Report the pillarbox inset (px) when the picture doesn't fill its box.
  */
@@ -41,7 +44,8 @@ export function useFrameInset(
         boxAspect > videoAspect
           ? Math.max(0, (rect.width - rect.height * videoAspect) / 2)
           : 0;
-      onFrameInsetChange(inset);
+      // A vertical picture is narrower than the bar's own links.
+      onFrameInsetChange(rect.width - 2 * inset < MIN_BAR_WIDTH ? 0 : inset);
     };
     compute();
     const ro = new ResizeObserver(compute);

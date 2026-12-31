@@ -16,6 +16,7 @@ from ..auth import (
     require_admin,
     require_recent_auth,
 )
+from ..base_path import first_cookie
 from ..context import get_session
 from ..errors import CodedHTTPException
 from ..models import User, UserInvite, as_utc, require_id, utcnow
@@ -32,7 +33,7 @@ from ..schemas import (
     UserRead,
     UserUpdate,
 )
-from ..services import parental
+from ..services import app_settings, parental
 from ..services.auth import (
     accounts,
     avatars,
@@ -57,6 +58,8 @@ def _hashing(request: Request) -> AbstractContextManager[None]:
 
 
 def _read(user: User) -> UserRead:
+    allowed = None if user.is_admin else parental.parse(user.allowed_channels)
+    hidden = parental.Options() if user.is_admin else parental.options(require_id(user))
     return UserRead(
         id=require_id(user),
         username=user.username,
@@ -74,15 +77,45 @@ def _read(user: User) -> UserRead:
         avatar_version=user.avatar_version,
         share_downloads=user.share_downloads,
         two_factor_enabled=two_factor.is_enabled(user),
-        allowed_channels=_allowed_read(user),
+        allowed_channels=_channels_read(allowed),
+        last_allowed_channels=_channels_read(
+            parental.last_list(require_id(user))
+            if allowed is None and not user.is_admin
+            else None
+        ),
+        hide_comments=hidden.hide_comments,
+        hide_youtube_links=hidden.hide_youtube_links,
     )
 
 
-def _allowed_read(user: User) -> list[AllowedChannelRead] | None:
-    allowed = None if user.is_admin else parental.parse(user.allowed_channels)
+def _channels_read(
+    allowed: parental.AllowList | None,
+) -> list[AllowedChannelRead] | None:
     if allowed is None:
         return None
-    return [AllowedChannelRead(url=c.url, name=c.name) for c in allowed.channels]
+    return [AllowedChannelRead(**asdict(c)) for c in allowed.channels]
+
+
+def _channels_given(
+    payload: AllowedChannelsWrite, user_id: int, before: str | None
+) -> list[parental.AllowedChannel] | None:
+    if payload.channels is None:
+        return None
+    # A channel chosen again keeps the other address Horde found for it.
+    also = {
+        c.url: c.also
+        for known in (parental.last_list(user_id), parental.parse(before))
+        if known is not None
+        for c in known.channels
+    }
+    return [
+        parental.AllowedChannel(url=url, name=name, also=also.get(url))
+        for url, name in (
+            ((c.url or "").strip() or None, (c.name or "").strip() or None)
+            for c in payload.channels
+        )
+        if url or name
+    ]
 
 
 @router.put("/{user_id}/allowed-channels", response_model=UserRead)
@@ -95,7 +128,8 @@ def set_allowed_channels(
 
     A restricted member sees and plays only these channels' videos, cannot
     search YouTube, and keeps only the permissions that stay inside the list.
-    An administrator cannot be restricted.
+    An administrator cannot be restricted. ``hide_comments`` and
+    ``hide_youtube_links`` apply while the member is limited.
     """
     user = session.get(User, user_id)
     if user is None:
@@ -104,22 +138,30 @@ def set_allowed_channels(
         raise CodedHTTPException(
             400, "An administrator cannot be restricted", "admin_unrestricted"
         )
-    channels = (
-        None
-        if payload.channels is None
-        else [
-            parental.AllowedChannel(
-                url=(c.url or "").strip() or None, name=(c.name or "").strip() or None
-            )
-            for c in payload.channels
-            if (c.url or "").strip() or (c.name or "").strip()
-        ]
-    )
-    user.allowed_channels = parental.dump(channels)
+    # The options first: the limits must not be on without what was to be hidden.
+    try:
+        with parental.saving_options(
+            user_id,
+            hide_comments=payload.hide_comments,
+            hide_youtube_links=payload.hide_youtube_links,
+        ):
+            session.refresh(user)
+            before = user.allowed_channels
+            channels = _channels_given(payload, user_id, before)
+            user.allowed_channels = parental.dump(channels)
+            user.updated_at = utcnow()
+            session.add(user)
+            session.commit()
+    except (app_settings.SettingsError, OSError) as exc:
+        logger.exception("could not save what is hidden from user %d", user_id)
+        raise CodedHTTPException(
+            503,
+            "Nothing was saved: Horde could not write its settings file",
+            "settings_not_saved",
+        ) from exc
     parental.verified_streams().forget_user(user_id)
-    user.updated_at = utcnow()
-    session.add(user)
-    session.commit()
+    if before is not None and channels is None:
+        parental.remember_last_list(user_id, before)
     session.refresh(user)
     return _read(user)
 
@@ -279,20 +321,22 @@ def reset_user_two_factor(
     session: Session = Depends(get_session),
     admin: AuthUser = Depends(require_admin),
 ):
-    """Take two-step sign-in off an account (a lost phone and recovery codes).
+    """Take two-factor authentication off an account (a lost phone and recovery codes).
 
     Signs the account out everywhere; their next sign-in is password only (or the
-    enrollment screen, if two-step sign-in is required). Not for your own account:
+    enrollment screen, if two-factor authentication is required). Not for your own account:
     turn that off in Account settings, which asks for your password and a code.
     """
     if user_id == admin.id:
         raise accounts.SelfLockout(
-            "Turn off your own two-step sign-in in Account settings."
+            "Turn off your own two-factor authentication in Account settings."
         )
     _require_user(session, user_id)
     two_factor.reset(session, user_id)
     logger.warning(
-        "administrator %r reset two-step sign-in of user %d", admin.username, user_id
+        "administrator %r reset two-factor authentication of user %d",
+        admin.username,
+        user_id,
     )
     return Response(status_code=204)
 
@@ -310,7 +354,7 @@ def list_user_sessions(
 ):
     """A member's signed-in devices (for an administrator ending one)."""
     _require_user(session, user_id)
-    token = request.cookies.get(accounts.SESSION_COOKIE)
+    token = first_cookie(request, accounts.SESSION_COOKIE)
     rows = sessions.list_sessions(session, user_id, current_token=token)
     return SessionList(items=[SessionRead(**asdict(row)) for row in rows])
 

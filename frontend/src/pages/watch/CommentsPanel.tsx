@@ -93,6 +93,7 @@ function Comment({
   const [expanded, setExpanded] = useState(false);
   const [showReplies, setShowReplies] = useState(false);
   const repliesId = useId();
+  const linked = !useAuth().user?.hide_youtube_links;
   const long =
     comment.text.length > LONG_CHARS ||
     comment.text.split("\n").length > LONG_LINES;
@@ -112,7 +113,12 @@ function Comment({
           {comment.author || "Unknown"}
         </span>
         {comment.is_pinned && <span className="text-muted">Pinned</span>}
-        {comment.published_at && (
+        {comment.published_at && !linked && (
+          <span className="text-muted">
+            {formatRelative(comment.published_at)}
+          </span>
+        )}
+        {comment.published_at && linked && (
           <a
             href={safeHref(youtubeUrl(youtubeId, comment.id))}
             target="_blank"
@@ -379,7 +385,8 @@ export default function CommentsPanel({
 
           {items.length > 0 && youtubeId && (
             // The same overlay thumb as the description and chapters.
-            <div className="group relative">
+            // It reaches into the box's padding, so the thumb is at its edge.
+            <div className="group relative -mr-4">
               <div
                 ref={threadsRef}
                 // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
@@ -388,7 +395,7 @@ export default function CommentsPanel({
                 data-horde="comment-threads-scroll"
                 // Theater sets the variable to end the comments level with
                 // the cards beside them (`TheaterRelated`).
-                className="horde-meta-scrollbar max-h-[var(--horde-comments-fit,min(36rem,70vh))] overflow-y-auto rounded-md pr-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="horde-meta-scrollbar max-h-[var(--horde-comments-fit,min(36rem,70vh))] overflow-y-auto rounded-md pr-7 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <ol data-horde="comment-threads" className="space-y-4">
                   {items.slice(0, shown).map((c) => (

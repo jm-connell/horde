@@ -22,8 +22,6 @@ export interface UpNext {
   channel: string | null;
   poster: string | null;
   seconds: number;
-  /** A short line under the channel, e.g. "Next part · not downloaded". */
-  note?: string | null;
 }
 
 /**
@@ -64,6 +62,10 @@ export interface VideoPlayerProps {
   storyboard?: Storyboard | null;
   mimeType?: string;
   poster?: string | null;
+  /** Sound and no picture: show the poster in its place and say so. */
+  audioOnly?: boolean;
+  /** Width / height of the picture, when known before the file is read. */
+  aspect?: number | null;
   mode: ViewMode;
   onModeChange: (mode: ViewMode) => void;
   tracks?: SubtitleSource[];
@@ -133,6 +135,7 @@ export interface VideoPlayerProps {
   mediaSuspended?: boolean;
   /** Covers the video (e.g. "this device can't decode AV1"); src may be "". */
   blockingOverlay?: ReactNode;
-  /** Library file failed to play; resolves true when the caller recovers. */
-  onSourceError?: (error: MediaError | null) => Promise<boolean>;
+  /** Library file failed to play; resolves true when the caller recovers, or
+   *  to what to say instead of "check your connection". */
+  onSourceError?: (error: MediaError | null) => Promise<boolean | string>;
 }

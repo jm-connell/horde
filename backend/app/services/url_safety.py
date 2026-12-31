@@ -37,6 +37,7 @@ import ipaddress
 import logging
 import os
 import socket
+import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
@@ -240,7 +241,9 @@ def check_url(url: str) -> CheckedUrl:
     except ValueError as exc:
         raise UnsafeUrlError("Not a valid URL") from exc
     if parts.scheme.lower() not in ALLOWED_SCHEMES:
-        raise UnsafeUrlError("Only http and https URLs are allowed")
+        raise UnsafeUrlError(
+            "That is not a web link. It should start with http:// or https://."
+        )
     if not host:
         raise UnsafeUrlError("URL has no host")
     if parts.username is not None or parts.password is not None:
@@ -287,6 +290,7 @@ def fetch_bytes(
     timeout: float = 30.0,
     headers: dict[str, str] | None = None,
     max_redirects: int = MAX_REDIRECTS,
+    total_timeout: float | None = None,
 ) -> FetchResult:
     """GET ``url`` safely. Raises :class:`UnsafeUrlError` / :class:`UrlFetchError`.
 
@@ -297,6 +301,8 @@ def fetch_bytes(
     IPv4-only machine.
     """
     current = url
+    # ``timeout`` is per read: a host that sends a byte now and then never ends.
+    deadline = None if total_timeout is None else time.monotonic() + total_timeout
     base_headers = dict(headers or {})
     first_origin: tuple[str, str, int] | None = None
     with httpx.Client(timeout=timeout, follow_redirects=False) as client:
@@ -331,10 +337,10 @@ def fetch_bytes(
                                 f"Server answered {resp.status_code}",
                                 status=resp.status_code,
                             )
-                        return _read_capped(resp, checked.url, max_bytes)
+                        return _read_capped(resp, checked.url, max_bytes, deadline)
                 except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
                     last_error = exc  # try the next validated address
-                except httpx.HTTPError as exc:
+                except (httpx.HTTPError, httpx.InvalidURL) as exc:
                     raise UrlFetchError(f"Could not fetch URL: {exc}") from exc
             else:
                 raise UrlFetchError(f"Could not connect: {last_error}")
@@ -342,7 +348,9 @@ def fetch_bytes(
     raise UrlFetchError(f"Too many redirects (more than {max_redirects})")
 
 
-def _read_capped(resp: httpx.Response, final_url: str, max_bytes: int) -> FetchResult:
+def _read_capped(
+    resp: httpx.Response, final_url: str, max_bytes: int, deadline: float | None
+) -> FetchResult:
     declared = resp.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > max_bytes:
         raise UrlFetchError("Response is too large")
@@ -352,6 +360,8 @@ def _read_capped(resp: httpx.Response, final_url: str, max_bytes: int) -> FetchR
         total += len(chunk)
         if total > max_bytes:
             raise UrlFetchError("Response is too large")
+        if deadline is not None and time.monotonic() > deadline:
+            raise UrlFetchError("The answer took too long")
         chunks.append(chunk)
     return FetchResult(
         body=b"".join(chunks),

@@ -255,10 +255,12 @@ test("suggested channels can be subscribed to or dismissed", async ({
     const columns =
       getComputedStyle(grid).gridTemplateColumns.split(" ").length;
     const before = [...grid.children].indexOf(shelf);
-    return { columns, before };
+    const cards = grid.querySelectorAll("[data-rec-key]").length;
+    return { columns, before, rows: Math.floor(cards / columns) };
   });
   expect(above).not.toBeNull();
-  expect(above!.before % above!.columns).toBe(0);
+  // Four rows, or as many as there are.
+  expect(above!.before).toBe(above!.columns * Math.min(4, above!.rows));
 
   await shelf
     .getByRole("button", { name: "Don't suggest Tidepool Notes" })

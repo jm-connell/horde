@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import sys
 import threading
+import time
 import types
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -15,7 +16,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.services import follows, ytdlp_extract
-from app.services.live.directory import STALE_LIVE_SEC
+from app.services.live.directory import STALE_LIVE_SEC, LiveCheck
 from app.services.live.page import LiveBroadcast
 
 #: The real channel feed read; the ``live_tab`` fixture replaces it in each test.
@@ -124,6 +125,31 @@ def test_live_list_only_has_followed_channels(client, session, admin_user, direc
         "thumbnail_url": "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault_live.jpg",
         "watch_url": "https://www.youtube.com/watch?v=aaaaaaaaaaa",
     }
+
+
+def test_opening_the_live_list_or_recommended_starts_the_checks(
+    client, session, admin_user, directory, monkeypatch
+):
+    woken: list[bool] = []
+    monkeypatch.setattr(
+        type(client.app.state.ctx.live), "wake_poller", lambda self: woken.append(True)
+    )
+    follows.follow(session, admin_user.id, ADMIN_CHAN)
+    directory.record(ADMIN_CHAN, "Admin Chan", None)
+    assert directory.looking() == []
+    # Checked just now: nothing to wait for.
+    assert client.get("/api/live").json()["checking"] is False
+    assert directory.looking() == [admin_user.id] and woken == [True]
+    client.get("/api/live")
+    assert woken == [True]
+
+    # Back after an hour away: the list is about to change, so ask again soon.
+    later = time.time() + 3600
+    monkeypatch.setattr(time, "time", lambda: later)
+    assert directory.looking() == []
+    assert client.get("/api/discover/feed?prefetch=true").status_code == 200
+    assert directory.looking() == [admin_user.id] and len(woken) == 2
+    assert client.get("/api/live").json()["checking"] is True
 
 
 def test_live_list_skips_channels_that_are_not_live(
@@ -271,7 +297,7 @@ def test_channel_live_checks_an_unknown_channel_once(client, directory, monkeypa
 
     def check(url):
         calls.append(url)
-        return _broadcast("ccccccccccc")
+        return LiveCheck(_broadcast("ccccccccccc"))
 
     monkeypatch.setattr("app.api.live.check_channel", check)
     for _ in range(2):
@@ -288,7 +314,7 @@ def test_channel_live_lists_every_concurrent_broadcast(client, monkeypatch, live
     answer.update(LIVE_TAB)
     monkeypatch.setattr(
         "app.api.live.check_channel",
-        lambda url: _broadcast("ccccccccccc", title="Stage A", viewers=5100),
+        lambda url: LiveCheck(_broadcast("ccccccccccc", title="Stage A", viewers=5100)),
     )
     body = client.get("/api/live/channel", params={"url": OTHER_CHAN}).json()
     assert body["live"]["video_id"] == "ccccccccccc"
@@ -304,7 +330,7 @@ def test_channel_live_lists_every_concurrent_broadcast(client, monkeypatch, live
 
 def test_channel_live_reads_no_live_tab_when_not_live(client, monkeypatch, live_tab):
     reads, _answer = live_tab
-    monkeypatch.setattr("app.api.live.check_channel", lambda url: None)
+    monkeypatch.setattr("app.api.live.check_channel", lambda url: LiveCheck(None))
     body = client.get("/api/live/channel", params={"url": OTHER_CHAN}).json()
     assert body == NOT_LIVE
     assert reads == []
@@ -315,7 +341,9 @@ def test_a_failed_live_tab_read_keeps_the_broadcast(
 ):
     _reads, answer = live_tab
     answer["raise"] = RuntimeError("ERROR: [youtube:tab] unable to parse the page")
-    monkeypatch.setattr("app.api.live.check_channel", lambda url: _broadcast())
+    monkeypatch.setattr(
+        "app.api.live.check_channel", lambda url: LiveCheck(_broadcast())
+    )
     body = client.get("/api/live/channel", params={"url": OTHER_CHAN}).json()
     assert body["live"]["video_id"] == VID
     assert [b["video_id"] for b in body["broadcasts"]] == [VID]
@@ -336,7 +364,9 @@ def test_youtube_pushing_back_on_the_live_tab_pauses_live_checks(
     logged, and every page view asked again."""
     reads, answer = live_tab
     answer["raise"] = RuntimeError(error)
-    monkeypatch.setattr("app.api.live.check_channel", lambda url: _broadcast())
+    monkeypatch.setattr(
+        "app.api.live.check_channel", lambda url: LiveCheck(_broadcast())
+    )
     body = client.get("/api/live/channel", params={"url": OTHER_CHAN}).json()
     assert body["live"]["video_id"] == VID
     assert directory.paused_until > 0
@@ -386,7 +416,9 @@ def test_youtube_refusing_the_real_live_tab_read_pauses_live_checks(
     monkeypatch.setattr(ytdlp_extract, "fetch_channel_feed", REAL_FETCH_CHANNEL_FEED)
     monkeypatch.setattr(ytdlp_extract, "_feed_cache", {})
     monkeypatch.setitem(sys.modules, "yt_dlp", _ytdlp_logging(error))
-    monkeypatch.setattr("app.api.live.check_channel", lambda url: _broadcast())
+    monkeypatch.setattr(
+        "app.api.live.check_channel", lambda url: LiveCheck(_broadcast())
+    )
     body = client.get("/api/live/channel", params={"url": OTHER_CHAN}).json()
     assert [b["video_id"] for b in body["broadcasts"]] == [VID]
     assert (directory.paused_until > 0) is paused
@@ -414,7 +446,7 @@ def test_channel_live_is_null_when_not_live_or_the_check_fails(
 ):
     from app.services.url_safety import UrlFetchError
 
-    monkeypatch.setattr("app.api.live.check_channel", lambda url: None)
+    monkeypatch.setattr("app.api.live.check_channel", lambda url: LiveCheck(None))
     body = client.get("/api/live/channel", params={"url": OTHER_CHAN}).json()
     assert body == NOT_LIVE
 

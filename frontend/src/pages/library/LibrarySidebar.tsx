@@ -1,9 +1,38 @@
+import type { ReactNode, Ref } from "react";
 import ChannelSidebar from "../../components/ChannelSidebar";
 import type { ChannelStat } from "../../types";
+import { useBackToClose } from "../../hooks/useBackToClose";
 import type { Settings } from "../../hooks/useSettings";
 import { ChevronIcon } from "../../components/icons";
 
 type SidebarProps = React.ComponentProps<typeof ChannelSidebar>;
+
+/** The arrow that opens the folded channel list: first in the page's header. */
+export function SidebarExpandButton({
+  buttonRef,
+  hidden,
+  onClick,
+}: {
+  buttonRef: Ref<HTMLButtonElement>;
+  /** The overlay is open, and has the arrow. */
+  hidden: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      onClick={onClick}
+      title="Expand channels"
+      aria-label="Expand channels"
+      className={`ui-panel ui-interactive flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-base text-muted ring-1 ring-ink-700 hover:bg-ink-800 hover:text-accent max-md:hidden ${
+        hidden ? "invisible" : ""
+      }`}
+    >
+      <ChevronIcon className="-rotate-90" />
+    </button>
+  );
+}
 
 /** The channel rail beside the library, and its overlay on narrow screens. */
 export default function LibrarySidebar({
@@ -18,7 +47,7 @@ export default function LibrarySidebar({
   onToggleShowAll,
   onSelectChannel,
   onSelectRemoteChannel,
-  onOpen,
+  collapseRef,
   onClose,
 }: {
   channels: ChannelStat[];
@@ -32,9 +61,10 @@ export default function LibrarySidebar({
   onToggleShowAll: () => void;
   onSelectChannel: SidebarProps["onSelectChannel"];
   onSelectRemoteChannel: SidebarProps["onSelectRemoteChannel"];
-  onOpen: () => void;
+  collapseRef: Ref<HTMLButtonElement>;
   onClose: () => void;
 }) {
+  useBackToClose(narrowViewport && overlayOpen, onClose);
   const sidebar = (
     <ChannelSidebar
       channels={channels}
@@ -46,9 +76,29 @@ export default function LibrarySidebar({
       onToggleShowAll={onToggleShowAll}
     />
   );
+  // The arrow sits where the header's was (within a few pixels), so the list
+  // can be opened and closed without moving the mouse.
+  const heading: ReactNode = (
+    <div className="mb-2 flex shrink-0 items-center gap-1">
+      <button
+        ref={collapseRef}
+        type="button"
+        onClick={onClose}
+        title="Collapse sidebar"
+        aria-label="Collapse sidebar"
+        className="ui-interactive flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-base text-muted hover:bg-ink-800 hover:text-accent"
+      >
+        <ChevronIcon className="rotate-90" />
+      </button>
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
+        Channels
+      </h2>
+    </div>
+  );
+  const railOpen = !narrowViewport && !sidebarCollapsed;
   return (
     <>
-      {/* Narrow: fixed overlay channel panel — toggle stays on the sticky rail */}
+      {/* Narrow: the list over the page, from the page's left edge. */}
       {narrowViewport && overlayVisible && (
         <div className="fixed inset-0 z-50 hidden md:block">
           <button
@@ -60,74 +110,33 @@ export default function LibrarySidebar({
             onClick={onClose}
           />
           <div
-            className={`absolute top-0 flex h-full max-w-[85vw] flex-col p-3 pt-20 left-3 pl-12 md:left-6 md:pl-13 transition-transform duration-300 ease-fluid ${
-              // Clear left-3 / md:left-6 so the panel fully exits the viewport.
-              overlayOpen
-                ? "translate-x-0"
-                : "-translate-x-[calc(100%+0.75rem)] md:-translate-x-[calc(100%+1.5rem)]"
+            className={`absolute left-6 top-0 flex h-full max-w-[85vw] flex-col pb-3 pt-20 transition-transform duration-300 ease-fluid ${
+              // Clear left-6 so the panel fully exits the viewport.
+              overlayOpen ? "translate-x-0" : "-translate-x-[calc(100%+1.5rem)]"
             }`}
           >
             <div className="ui-panel ui-panel-legible flex max-h-full w-56 flex-col overflow-hidden rounded-xl bg-ink-900 p-2 ring-1 ring-ink-700">
-              <div className="mb-2 flex shrink-0 items-center px-2 pt-1">
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  Channels
-                </h2>
-              </div>
+              {heading}
               <div className="min-h-0 overflow-y-auto">{sidebar}</div>
             </div>
           </div>
         </div>
       )}
 
+      {/* Folded it takes no room, and gives back the row's gap (gap-6). */}
       <aside
         data-horde="sidebar"
-        className={`relative hidden shrink-0 transition-[width] duration-300 ease-fluid md:block ${
-          narrowViewport || sidebarCollapsed ? "w-10" : "w-56"
-        }${narrowViewport && overlayOpen ? " z-60" : ""}`}
+        className={`relative hidden shrink-0 transition-[width,margin] duration-300 ease-fluid motion-reduce:transition-none md:block ${
+          railOpen ? "w-56" : "-mr-6 w-0"
+        }`}
       >
-        <div className="sticky top-20">
-          {!narrowViewport && !sidebarCollapsed ? (
-            <div className="ui-panel h-fit w-56 rounded-xl bg-ink-900 p-2 ring-1 ring-ink-700">
-              {/* The toggle sits 8px in from the rail's corner, open or
-                  closed, so it can be clicked twice without moving. */}
-              <div className="mb-2 flex items-center gap-1">
-                <button
-                  onClick={onClose}
-                  title="Collapse sidebar"
-                  aria-label="Collapse sidebar"
-                  className="ui-interactive flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-base text-muted hover:bg-ink-800 hover:text-accent"
-                >
-                  <ChevronIcon className="rotate-90" />
-                </button>
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  Channels
-                </h2>
-              </div>
-              {sidebar}
-            </div>
-          ) : (
-            <button
-              onClick={narrowViewport && overlayOpen ? onClose : onOpen}
-              title={
-                narrowViewport && overlayOpen
-                  ? "Collapse sidebar"
-                  : "Expand channels"
-              }
-              aria-label={
-                narrowViewport && overlayOpen
-                  ? "Collapse sidebar"
-                  : "Expand channels"
-              }
-              className="ui-panel ui-interactive ml-2 mt-2 flex h-8 w-8 items-center justify-center rounded-md text-base text-muted ring-1 ring-ink-700 hover:bg-ink-800 hover:text-accent"
-            >
-              <ChevronIcon
-                className={
-                  narrowViewport && overlayOpen ? "rotate-90" : "-rotate-90"
-                }
-              />
-            </button>
-          )}
-        </div>
+        {railOpen && (
+          // Fades in late (ease-in), once the page has slid out from over it.
+          <div className="ui-panel sticky top-20 h-fit w-56 rounded-xl bg-ink-900 p-2 ring-1 ring-ink-700 transition-opacity duration-200 ease-in starting:opacity-0">
+            {heading}
+            {sidebar}
+          </div>
+        )}
       </aside>
     </>
   );

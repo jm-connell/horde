@@ -11,11 +11,19 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from fastapi.staticfiles import StaticFiles
 
-from . import config
+from . import base_path, config
 from .api import (
     ai,
     app_settings,
@@ -217,7 +225,7 @@ def _start_workers(app_: FastAPI, ctx: AppContext) -> None:
     registry.start(ffmpeg_progress.children_worker())
     health = _health_cache(app_)
     if health.pot_base_url:
-        registry.start(health.create_pot_worker())
+        registry.start(health.create_pot_worker(ctx))
     registry.start(download_queue)
     registry.start(ctx.ffmpeg_queue)
     registry.start(download_queue.create_reaper())
@@ -359,6 +367,7 @@ async def lifespan(app: FastAPI):
                 if app.state.auth.config.trusted_user_header
                 else "",
             )
+        base_path.report()
         host_warning = host_policy_warning(app.state.host_policy, app.state.auth.config)
         if host_warning:
             logger.warning(host_warning)
@@ -411,6 +420,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Horde",
     lifespan=lifespan,
+    docs_url=None,  # api_docs() below; FastAPI's own load scripts from a CDN
+    redoc_url=None,
     # Every route can fail with the envelope in app/errors.py; say so in the schema.
     responses={
         "default": {"model": ErrorResponse, "description": "Error"},
@@ -431,6 +442,30 @@ def ping():
     """Liveness probe for the PWA: no DB or disk work, never cached."""
     return JSONResponse(
         {"ok": True, "boot": BOOT_ID}, headers={"Cache-Control": "no-store"}
+    )
+
+
+def api_docs():
+    """The API reference. Swagger UI is one of Horde's own files (``dist/docs``,
+    ``frontend/vite-plugin-api-docs.ts``): the content security policy allows no
+    other host, and a server may have no internet."""
+    base = base_path.public_path
+    return HTMLResponse(
+        f"""<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Horde API</title>
+    <link rel="icon" href="{base("/icon-192.png")}" />
+    <link rel="stylesheet" href="{base("/docs/swagger-ui.css")}" />
+  </head>
+  <body>
+    <div id="swagger-ui" data-schema="{base("/openapi.json")}"></div>
+    <script src="{base("/docs/swagger-ui-bundle.js")}"></script>
+    <script src="{base("/docs/init.js")}"></script>
+  </body>
+</html>"""
     )
 
 
@@ -678,6 +713,11 @@ def include_api(target: FastAPI) -> None:
         users,
     ):
         target.include_router(module.router)
+    target.add_api_route("/docs", api_docs, include_in_schema=False)
+    # FastAPI's other view of the same reference.
+    target.add_api_route(
+        "/redoc", lambda: RedirectResponse("/docs"), include_in_schema=False
+    )
     target.add_api_route(
         "/api/ping", ping, methods=["GET"], response_model=PingResponse
     )
@@ -749,14 +789,47 @@ class _ImmutableStaticFiles(StaticFiles):
         return response
 
 
+#: Where the public copy of the wiki is (``site_url`` in mkdocs.yml). MkDocs links
+#: from its not-found page, which shows at any depth, with this in front.
+WIKI_SITE_PATH = "/horde/"
+
+
+class _WikiFiles(StaticFiles):
+    """The wiki, with a not-found page whose links and styles are this Horde's."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code != 404 or not isinstance(response, FileResponse):
+            return response
+        page = await run_in_threadpool(Path(response.path).read_text, "utf-8")
+        here = base_path.public_path("/wiki/")
+        return HTMLResponse(
+            page.replace(f'"{WIKI_SITE_PATH}', f'"{here}'), status_code=404
+        )
+
+
 # Files the browser / service worker must revalidate on every load so app
 # updates are picked up promptly. Everything else at the root (icons) may be
 # cached briefly.
 _REVALIDATE_FILES = {"index.html", "sw.js", "manifest.json"}
 
 
-def _spa_file_response(path: Path) -> FileResponse:
-    response = FileResponse(path)
+def _spa_file_response(path: Path) -> Response:
+    response: Response
+    if config.BASE_PATH and path.name == "index.html":
+        response = HTMLResponse(base_path.page(path.read_text(encoding="utf-8")))
+    elif config.BASE_PATH and path.name == "manifest.json":
+        response = Response(
+            base_path.web_manifest(path.read_text(encoding="utf-8")),
+            media_type="application/json",
+        )
+    elif config.BASE_PATH and path.name == "sw.js":
+        response = Response(
+            base_path.worker(path.read_text(encoding="utf-8")),
+            media_type="text/javascript",
+        )
+    else:
+        response = FileResponse(path)
     if path.name in _REVALIDATE_FILES:
         response.headers["Cache-Control"] = "no-cache"
     else:
@@ -766,13 +839,12 @@ def _spa_file_response(path: Path) -> FileResponse:
 
 def mount_frontend(target: FastAPI, frontend_dir: Path, wiki_dir: Path) -> None:
     """Serve the built React app (and wiki) from ``frontend_dir``."""
+    # Pages that are not the app's, asked for with a slash too many or too few.
+    respelled = {"docs/": "/docs", "redoc/": "/docs"}
     # Mount before the SPA catch-all so /wiki/ is not swallowed by index.html.
     if wiki_dir.is_dir():
-        target.mount(
-            "/wiki",
-            StaticFiles(directory=wiki_dir, html=True),
-            name="wiki",
-        )
+        target.mount("/wiki", _WikiFiles(directory=wiki_dir, html=True), name="wiki")
+        respelled["wiki"] = "/wiki/"
 
     # In dev only the wiki is built here; the Vite server serves the SPA.
     if not (frontend_dir / "index.html").is_file():
@@ -792,17 +864,29 @@ def mount_frontend(target: FastAPI, frontend_dir: Path, wiki_dir: Path) -> None:
 
     @target.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str):
+        if full_path in respelled:
+            return RedirectResponse(respelled[full_path])
         # Serve real files when present, otherwise fall back to the SPA entry.
         candidate = (frontend_dir / full_path).resolve()
         if full_path and candidate.is_file() and candidate.is_relative_to(root):
             return _spa_file_response(candidate)
+        if full_path.endswith("/sw.js") and (frontend_dir / "sw.js").is_file():
+            # A worker from before the base path was removed or changed looks
+            # for its update: this one finds itself left behind, and ends.
+            return _spa_file_response(frontend_dir / "sw.js")
         # Routing is exact, so "//api/x" or "/API/x" reach this catch-all too.
         api_path = full_path.lstrip("/").lower()
         if api_path == "api" or api_path.startswith("api/") or full_path == "sw.js":
             # Unknown API routes / missing worker must not look like a page:
             # the service worker would cache index.html as JSON or a script.
             return error_response(404, "Not Found", "not_found")
-        return _spa_file_response(frontend_dir / "index.html")
+        page = frontend_dir / "index.html"
+        if not config.BASE_PATH:
+            html = page.read_text(encoding="utf-8")
+            strange = base_path.strange_page(html, full_path)
+            if strange != html:
+                return HTMLResponse(strange, headers={"Cache-Control": "no-cache"})
+        return _spa_file_response(page)
 
 
 if FRONTEND_DIR.exists():

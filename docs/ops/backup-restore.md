@@ -24,7 +24,7 @@ There are three choices for the videos. **Create backup…** shows how big each 
 
 | Videos | What it is for |
 |--------|----------------|
-| **No videos** (default) | A small backup, usually megabytes. A restore lists the videos and offers to download them again. |
+| **No videos** (default) | A small backup, usually megabytes. A restore lists the videos and offers to download them again. Imports and uploads have no link to download them from, so this choice leaves them out for good: the page says how many that are. |
 | **Only videos that can't be downloaded again** | Adds the files of videos with no link to download them from: imports and uploads. Everything else is downloaded again after a restore. |
 | **All videos** | Adds every video file. The backup becomes about as large as the library. |
 
@@ -115,7 +115,7 @@ To restore snapshots:
 3. Start Horde and confirm `/api/health`, then open the library.
 4. If you wiped embeddings or changed models, run **Re-embed everything** ([Maintenance](maintenance.md)).
 
-These can be left out of a snapshot and rebuilt: `data/thumbnails/` (for YouTube videos), `data/sprites/`, `feed_meta_cache.json`, and the embeddings inside `horde.db` (**Re-embed everything**).
+These can be left out of a snapshot and rebuilt: `data/thumbnails/` (for YouTube videos), `data/sprites/`, `feed_meta_cache.json`, `live_channels.json`, `channel_faces.json`, and the embeddings inside `horde.db` (**Re-embed everything**).
 
 ## Related
 

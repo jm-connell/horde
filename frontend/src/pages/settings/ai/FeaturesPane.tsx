@@ -5,6 +5,7 @@ import { Section, SettingRow, Toggle } from "../ui";
 import {
   CHAPTER_MODE_OPTIONS,
   INPUT_COMPACT,
+  SUBHEAD,
   SUMMARY_LENGTH_OPTIONS,
   SUMMARY_LENGTH_TIP,
 } from "../constants";
@@ -17,11 +18,15 @@ export default function FeaturesPane() {
     <Section
       anchor="ai-features"
       first
-      title="Features"
+      // The pane is called Features; a search shows its rows without the groups.
+      title={q ? "Features" : undefined}
       hidden={
         !match(
-          "features",
-          "use subtitles in embeddings",
+          "lyrics",
+          "3 minutes",
+          "summary",
+          "use subtitles for search and categories",
+          "embeddings",
           "embeddings",
           "ai video summaries",
           "summarize",
@@ -42,28 +47,19 @@ export default function FeaturesPane() {
           "category match strictness",
           "categories",
           "score",
-          "enrich tags with llm",
+          "add tags with ai",
+          "enrich tags llm",
           "re-check tags after",
           "rescan",
           "tag days",
-          "ai duplicate confirmation",
+          "check for duplicates with ai",
           "captions",
           "watch"
         )
       }
     >
       <div className="space-y-3">
-        <SettingRow
-          title="Use subtitles in embeddings"
-          description="Caption text feeds search, related videos and categories."
-          hidden={!!q && !match("Use subtitles in embeddings", "search")}
-          control={
-            <Toggle
-              checked={aiDraft.use_subtitles}
-              onChange={() => saveAi({ use_subtitles: !aiDraft.use_subtitles })}
-            />
-          }
-        />
+        <Group title="Watch page" />
         <SettingRow
           title="AI video summaries"
           description="Needs captions."
@@ -84,6 +80,50 @@ export default function FeaturesPane() {
             />
           }
         />
+        {aiDraft.ai_summaries && (
+          <SettingRow
+            title="Summary length"
+            hidden={
+              !!q &&
+              !match(
+                "Summary length",
+                "summarize",
+                "short",
+                "medium",
+                "long",
+                "3 minutes",
+                "lyrics"
+              )
+            }
+            control={
+              <div className="flex items-center gap-2">
+                <HelpTip text={SUMMARY_LENGTH_TIP} />
+                <div className="ui-panel flex rounded-lg border border-ink-700 bg-ink-900 p-0.5">
+                  {SUMMARY_LENGTH_OPTIONS.map((opt) => {
+                    const selected = aiDraft.summary_length === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          void saveAi({ summary_length: opt.value })
+                        }
+                        className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                          selected
+                            ? "bg-accent/15 text-accent"
+                            : "text-gray-400 hover:text-gray-200"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            }
+          />
+        )}
         <SettingRow
           title="AI video chapters"
           description="Only for videos without timestamps in the description."
@@ -157,42 +197,20 @@ export default function FeaturesPane() {
             />
           }
         />
-        {aiDraft.ai_summaries && (
-          <SettingRow
-            title="Summary length"
-            hidden={
-              !!q &&
-              !match("Summary length", "summarize", "short", "medium", "long")
-            }
-            control={
-              <div className="flex items-center gap-2">
-                <HelpTip text={SUMMARY_LENGTH_TIP} />
-                <div className="ui-panel flex rounded-lg border border-ink-700 bg-ink-900 p-0.5">
-                  {SUMMARY_LENGTH_OPTIONS.map((opt) => {
-                    const selected = aiDraft.summary_length === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() =>
-                          void saveAi({ summary_length: opt.value })
-                        }
-                        className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                          selected
-                            ? "bg-accent/15 text-accent"
-                            : "text-gray-400 hover:text-gray-200"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            }
-          />
-        )}
+        <Group title="Search and categories" />
+        <SettingRow
+          title="Use subtitles for search and categories"
+          hidden={
+            !!q &&
+            !match("Use subtitles for search and categories", "embeddings")
+          }
+          control={
+            <Toggle
+              checked={aiDraft.use_subtitles}
+              onChange={() => saveAi({ use_subtitles: !aiDraft.use_subtitles })}
+            />
+          }
+        />
         <SettingRow
           title="Category match strictness"
           description="Higher means fewer, closer matches."
@@ -228,10 +246,11 @@ export default function FeaturesPane() {
             />
           }
         />
+        <Group title="Tags" />
         <SettingRow
-          title="Enrich tags with LLM"
+          title="Add tags with AI"
           description="Skips videos whose tags you edited."
-          hidden={!!q && !match("Enrich tags with LLM")}
+          hidden={!!q && !match("Add tags with AI", "enrich tags llm")}
           control={
             <Toggle
               checked={aiDraft.enrich_tags}
@@ -276,10 +295,10 @@ export default function FeaturesPane() {
             }
           />
         )}
+        <Group title="Import" />
         <SettingRow
-          title="AI duplicate confirmation"
-          description="Checks likely duplicates on the Import page."
-          hidden={!!q && !match("AI duplicate confirmation")}
+          title="Check for duplicates with AI"
+          hidden={!!q && !match("Check for duplicates with AI")}
           control={
             <Toggle
               checked={aiDraft.ai_duplicates}
@@ -289,5 +308,18 @@ export default function FeaturesPane() {
         />
       </div>
     </Section>
+  );
+}
+
+/** The heading of the rows under it; a search shows single rows, so none then. */
+function Group({ title }: { title: string }) {
+  const { q } = useSettingsPage();
+  if (q) return null;
+  return (
+    <h3
+      className={`${SUBHEAD} mt-5 border-t border-ink-700 pt-5 first:mt-0 first:border-t-0 first:pt-0`}
+    >
+      {title}
+    </h3>
   );
 }

@@ -1,3 +1,5 @@
+import type { LiveChannel } from "../types";
+
 const TAB_SUFFIXES = new Set([
   "videos",
   "streams",
@@ -17,29 +19,31 @@ const TAB_SUFFIXES = new Set([
  * or tab suffix in any case, lowercase `@handle`. Null when not a URL.
  */
 export function normalizeChannelUrl(raw: string): string | null {
-  const text = raw.trim();
+  let text = raw.trim();
   if (!text) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) text = `https://${text}`;
   let url: URL;
   try {
-    url = new URL(
-      /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`
-    );
+    url = new URL(text);
   } catch {
     return null;
   }
   const host = url.hostname.toLowerCase().replace(/^(www|m)\./, "");
   if (!host) return null;
-  const parts = url.pathname.split("/").filter(Boolean);
+  // The path as written, like the server: `url.pathname` is percent-encoded,
+  // where the capital of a handle like @Ünal is not one any more.
+  const path = text.replace(/^[^:]+:\/\/[^/?#]*/, "").split(/[?#]/)[0];
+  const parts = path.split("/").filter(Boolean);
   while (
     parts.length > 1 &&
     TAB_SUFFIXES.has(parts[parts.length - 1].toLowerCase())
   ) {
     parts.pop();
   }
-  const path = parts
+  const channel = parts
     .map((p) => (p.startsWith("@") ? p.toLowerCase() : p))
     .join("/");
-  return `https://${host}${path ? `/${path}` : ""}`;
+  return `https://${host}${channel ? `/${channel}` : ""}`;
 }
 
 /** Which of a channel's two YouTube addresses a normalized URL is. */
@@ -47,6 +51,18 @@ function addressKind(url: string): "handle" | "id" | null {
   const path = new URL(url).pathname;
   if (path.startsWith("/@")) return "handle";
   return path.startsWith("/channel/") ? "id" : null;
+}
+
+/**
+ * Whether two addresses can be of one channel: they are the same, or one is a
+ * `/@handle` and the other a `/channel/UC…`.
+ */
+export function maybeSameChannel(a: string, b: string): boolean {
+  const [one, other] = [normalizeChannelUrl(a), normalizeChannelUrl(b)];
+  if (!one || !other) return false;
+  if (one === other) return true;
+  const kinds = [addressKind(one), addressKind(other)];
+  return kinds.includes("handle") && kinds.includes("id");
 }
 
 /**
@@ -66,10 +82,7 @@ export function followOf<
     (f) => f.channel_name?.trim().toLowerCase() === wanted
   );
   if (named.length !== 1) return undefined;
-  const kinds = [addressKind(url), addressKind(named[0].channel_url)];
-  return kinds.includes("handle") && kinds.includes("id")
-    ? named[0]
-    : undefined;
+  return maybeSameChannel(url, named[0].channel_url) ? named[0] : undefined;
 }
 
 export function isYoutubeChannelUrl(raw: string | null | undefined): boolean {
@@ -78,6 +91,11 @@ export function isYoutubeChannelUrl(raw: string | null | undefined): boolean {
   if (!norm) return false;
   const host = new URL(norm).hostname;
   return host === "youtube.com" || host.endsWith(".youtube.com");
+}
+
+/** The watch page of a channel's broadcast. */
+export function liveHref(item: LiveChannel): string {
+  return `/watch?url=${encodeURIComponent(item.watch_url)}&channel=${encodeURIComponent(item.channel_name ?? "")}`;
 }
 
 /** A viewer count in short: "950", "1.2K", "2.5M". */

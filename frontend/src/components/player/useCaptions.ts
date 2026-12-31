@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react";
 import type { ShakaPlayer } from "shaka-player/dist/shaka-player.dash.js";
+import { useNativeCues } from "./useNativeCues";
 import type { StreamType, SubtitleSource, ViewMode } from "../videoPlayerTypes";
 
 interface Options {
@@ -271,6 +272,7 @@ export function useCaptions({
             t.lang.toLowerCase().split("-")[0] ===
               captionLang.toLowerCase().split("-")[0]
         )?.src ?? null);
+  useNativeCues(videoRef, nativeTextActive ? activeSubtitleSrc : null);
 
   return {
     nativeTextActive,

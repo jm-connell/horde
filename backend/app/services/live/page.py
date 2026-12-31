@@ -23,6 +23,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from ..url_safety import fetch_bytes
 
@@ -41,6 +42,22 @@ PAGE_HEADERS = {
 }
 _CANONICAL_RE = re.compile(
     r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})"'
+)
+#: The Live tab's label of a past stream: "Streamed 3 weeks ago".
+_STREAMED_RE = re.compile(r"Streamed (\d+) (\w+?)s? ago")
+_DAY_SEC = 86_400.0
+_UNIT_SEC = {
+    "second": 1.0,
+    "minute": 60.0,
+    "hour": 3600.0,
+    "day": _DAY_SEC,
+    "week": 7 * _DAY_SEC,
+    "month": 30 * _DAY_SEC,
+    "year": 365 * _DAY_SEC,
+}
+#: A channel's page, whichever of its tabs it shows.
+_CHANNEL_PAGE_RE = re.compile(
+    r'<link rel="canonical" href="https://www\.youtube\.com/channel/UC'
 )
 _OG_TITLE_RE = re.compile(r'<meta property="og:title" content="([^"]*)"')
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -68,8 +85,22 @@ class LiveBroadcast:
         return f"https://i.ytimg.com/vi/{self.video_id}/hqdefault_live.jpg"
 
 
+def www_url(channel_url: str) -> str:
+    """``channel_url`` on ``www.youtube.com``, the host that serves the page.
+
+    Follows are stored without ``www.``, and YouTube answers that with a redirect.
+    A redirect to another host drops the cookie in ``PAGE_HEADERS``, so in the EU
+    the consent page came next: four requests, each with its DNS lookup, for every
+    page read.
+    """
+    parts = urlsplit(channel_url)
+    if parts.hostname in ("youtube.com", "m.youtube.com"):
+        return parts._replace(netloc="www.youtube.com").geturl()
+    return channel_url
+
+
 def live_page_url(channel_url: str) -> str:
-    return channel_url.rstrip("/") + "/live"
+    return www_url(channel_url).rstrip("/") + "/live"
 
 
 def _json_after(html: str, marker: str) -> dict[str, Any] | None:
@@ -209,6 +240,28 @@ def parse_live_page(html: str) -> LiveBroadcast | None:
         viewers=_viewers(initial),
         started_at=_started_at(player),
     )
+
+
+def last_live_at(html: str, now: float) -> float | None:
+    """When the channel was last live, from its ``/live`` page: 0 when it never was,
+    None when the page does not say.
+
+    A channel that is not live answers with its Live tab, newest stream first (or
+    its home page, when it has no such tab).
+    """
+    if _CANONICAL_RE.search(html):
+        return now  # a broadcast: live, about to start, or just over
+    ages = [
+        int(count) * _UNIT_SEC[unit]
+        for count, unit in _STREAMED_RE.findall(html)
+        if unit in _UNIT_SEC
+    ]
+    if ages:
+        return now - min(ages)
+    # Only a channel's own page without a Live tab says "never": not a consent
+    # page, a "traffic from your network" page or half an answer.
+    never = _CHANNEL_PAGE_RE.search(html) and '/streams"' not in html
+    return 0.0 if never else None
 
 
 def parse_channel_name(html: str) -> str | None:

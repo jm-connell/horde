@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
@@ -6,26 +6,20 @@ import { queryKeys } from "../../queries/keys";
 import { videoDetailQuery } from "../../queries/videos";
 import { isActiveJob, useDownloads } from "../../context/DownloadContext";
 import { usePlaybackActions } from "../../context/PlaybackContext";
+import { useAuth } from "../../context/AuthContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
 import { useSettings } from "../../hooks/useSettings";
-import {
-  PRESET_ORDER,
-  defaultPresetFor,
-  resolveQualityPreset,
-} from "../../presets";
+import { defaultPresetFor, orderedPresets } from "../../presets";
 import { downloadProgressPercent } from "../../utils";
+import { sameVideo } from "../../utils/sameVideo";
 import { isLongStream, longStreamConfirm } from "../../utils/longStream";
 import { setWatchResume } from "../../utils/watchHandoff";
+import type { DownloadDestination } from "../../types";
 import type { WatchSource } from "./useWatchVideo";
 
 const STAY_DOWNLOAD_TOAST =
   "Downloading - Video will switch to full quality when ready";
-
-function orderPresets(presets: string[]): string[] {
-  const set = new Set(presets);
-  return PRESET_ORDER.filter((p) => p !== "best" && set.has(p));
-}
 
 /**
  * Downloading the stream being previewed: quality choices, the queued job and
@@ -49,6 +43,7 @@ export function useStreamDownload({
 }) {
   const navigate = useNavigate();
   const [settings] = useSettings();
+  const { can } = useAuth();
   const defaultPreset = settings.defaultDownloadPreset;
   // Read by the reset below, which runs per stream: a default changed in
   // another tab must not throw away a quality picked here.
@@ -57,18 +52,20 @@ export function useStreamDownload({
   const queryClient = useQueryClient();
   const { showToast, showError } = useToast();
   const confirm = useConfirm();
-  const { onJobCompleted, submitDownload, changeJobQuality, progress, jobs } =
-    useDownloads();
+  const { onJobCompleted, submitDownload, progress, jobs } = useDownloads();
   const { playVideo, getStreamPosition } = usePlaybackActions();
 
   // Stream download controls
-  const [queuing, setQueuing] = useState(false);
-  const [activeJobId, setActiveJobId] = useState<number | null>(null);
+  const streamUrl = source?.kind === "stream" ? source.url : null;
+  // With its stream: the page goes from one to another without a new start,
+  // and a download of the last one is not this one's.
+  const [activeOf, setActiveOf] = useState<{ url: string; id: number } | null>(
+    null
+  );
+  const activeJobId = activeOf?.url === streamUrl ? activeOf.id : null;
   const [selectedPreset, setSelectedPreset] = useState(defaultPreset);
   const [availablePresets, setAvailablePresets] = useState<string[]>([]);
   const [presetSizes, setPresetSizes] = useState<Record<string, number>>({});
-  const [presetMenuOpen, setPresetMenuOpen] = useState(false);
-  const downloadMenuRef = useRef<HTMLDivElement>(null);
   const swapPendingRef = useRef(false);
   const userPickedPresetRef = useRef(false);
   const activeJobIdRef = useRef<number | null>(null);
@@ -79,7 +76,6 @@ export function useStreamDownload({
     setSelectedPreset(defaultPresetRef.current);
     setAvailablePresets([]);
     setPresetSizes({});
-    setPresetMenuOpen(false);
     userPickedPresetRef.current = false;
   }, [streamUrlParam, libraryValid]);
 
@@ -90,14 +86,14 @@ export function useStreamDownload({
     queryFn: ({ signal }) =>
       api.previewDownload(streamSource?.url ?? "", { signal }),
     // The qualities come with the stream's details; this adds their sizes.
-    enabled: !!streamSource && streamStarted,
+    enabled: !!streamSource && streamStarted && can("download"),
   });
   const streamMetaPresets = streamSource?.meta.available_presets;
   const streamPreviewData = streamPreview.data;
   useEffect(() => {
     const applyPresets = (presetsList: string[]) => {
       if (presetsList.length === 0) return;
-      const ordered = orderPresets(presetsList);
+      const ordered = orderedPresets(presetsList);
       if (ordered.length === 0) return;
       setAvailablePresets(ordered);
       // A queued job keeps its own quality: leave the selection matching it.
@@ -114,34 +110,16 @@ export function useStreamDownload({
     }
   }, [streamMetaPresets, streamPreviewData, defaultPreset]);
 
-  useEffect(() => {
-    if (!presetMenuOpen) return;
-    const onPointer = (e: MouseEvent) => {
-      if (
-        downloadMenuRef.current &&
-        !downloadMenuRef.current.contains(e.target as Node)
-      ) {
-        setPresetMenuOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPresetMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [presetMenuOpen]);
-
   // Resume in-flight download for this stream URL
   useEffect(() => {
     if (source?.kind !== "stream" || activeJobId != null) return;
     const existing = jobs.find(
-      (j) => j.url === source.url && isActiveJob(j, progress[j.id])
+      (j) =>
+        sameVideo(j.url, source.url) &&
+        j.destination !== "device" &&
+        isActiveJob(j, progress[j.id])
     );
-    if (existing) setActiveJobId(existing.id);
+    if (existing) setActiveOf({ url: source.url, id: existing.id });
   }, [source, jobs, progress, activeJobId]);
 
   // Download complete → handoff to library watch
@@ -159,7 +137,7 @@ export function useStreamDownload({
             return;
           }
           swapPendingRef.current = true;
-          setActiveJobId(null);
+          setActiveOf(null);
 
           const sec = getStreamPosition();
           if (sec >= 5) {
@@ -205,10 +183,10 @@ export function useStreamDownload({
     if (!live) return;
     if (live.status === "error") {
       showError(live.error || "Download failed");
-      setActiveJobId(null);
+      setActiveOf(null);
       swapPendingRef.current = false;
     } else if (live.status === "cancelled") {
-      setActiveJobId(null);
+      setActiveOf(null);
       swapPendingRef.current = false;
     }
   }, [activeJobId, progress, showToast, showError]);
@@ -225,83 +203,56 @@ export function useStreamDownload({
   );
   const downloadActive = activeJob != null && isActiveJob(activeJob, live);
 
-  async function handleStreamDownload() {
-    if (source?.kind !== "stream" || queuing) return;
-    setPresetMenuOpen(false);
+  /** A very long stream is asked about first; false when the answer is no. */
+  async function confirmLength(): Promise<boolean> {
+    if (source?.kind !== "stream") return false;
     const { was_live: wasLive, duration } = source.meta;
-    if (
-      isLongStream(Boolean(wasLive), duration) &&
-      !(await confirm(
+    return (
+      !isLongStream(Boolean(wasLive), duration) ||
+      (await confirm(
         longStreamConfirm(duration ?? 0, presetSizes[selectedPreset])
       ))
-    ) {
-      return;
-    }
-    setQueuing(true);
+    );
+  }
+
+  /** Queue the download; settles once the server has it (or refused). */
+  async function start(destination: DownloadDestination) {
+    if (source?.kind !== "stream") return;
     try {
       const job = await submitDownload(source.url, selectedPreset, {
         title: source.meta.title ?? undefined,
         channel: source.meta.channel ?? (channelParam || undefined),
+        destination,
       });
-      setActiveJobId(job.id);
+      if (destination === "device") return;
+      setActiveOf({ url: source.url, id: job.id });
       swapPendingRef.current = false;
       showToast(STAY_DOWNLOAD_TOAST);
     } catch (err: unknown) {
       showToast(
         err instanceof Error ? err.message : "Could not start download"
       );
-    } finally {
-      setQueuing(false);
     }
   }
 
-  async function handleChangeDownloadQuality(preset: string) {
-    if (activeJobId == null || preset === selectedPreset) return;
+  const pickPreset = (preset: string) => {
     userPickedPresetRef.current = true;
     setSelectedPreset(preset);
-    try {
-      await changeJobQuality(activeJobId, preset);
-    } catch (err: unknown) {
-      if (activeJob?.quality_preset) {
-        setSelectedPreset(
-          resolveQualityPreset(
-            activeJob.quality_preset,
-            activeJob.available_presets ?? availablePresets
-          )
-        );
-      }
-      showToast(
-        err instanceof Error ? err.message : "Could not change resolution"
-      );
-    }
-  }
-
-  const presetOptions = useMemo(() => {
-    if (availablePresets.length > 0) return availablePresets;
-    const job =
-      activeJobId != null ? jobs.find((j) => j.id === activeJobId) : undefined;
-    const fromJob = job?.available_presets ?? [];
-    if (fromJob.length > 0) return orderPresets(fromJob);
-    return [defaultPreset];
-  }, [availablePresets, activeJobId, jobs, defaultPreset]);
+  };
 
   return {
-    queuing,
     selectedPreset,
-    setSelectedPreset,
-    availablePresets,
+    pickPreset,
+    /** Best first; the default alone until the stream's own are known. */
+    presets: availablePresets.length > 0 ? availablePresets : [defaultPreset],
     presetSizes,
-    presetMenuOpen,
-    setPresetMenuOpen,
-    downloadMenuRef,
-    userPickedPresetRef,
-    presetOptions,
+    /** Of the stream's best picture, when known. */
+    sourceHeight: streamSource?.meta.preview_height ?? null,
     live,
-    activeJob,
+    activeJob: downloadActive ? activeJob : null,
     downloadPercent,
-    downloadActive,
-    handleStreamDownload,
-    handleChangeDownloadQuality,
+    confirmLength,
+    start,
   };
 }
 

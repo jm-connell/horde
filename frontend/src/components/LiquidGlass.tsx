@@ -20,6 +20,8 @@ const REDRAW_MS = 150;
 type GlassProps = {
   /** Text to read on it (menus, dialogs, toasts): more tint and frost. */
   legible?: boolean;
+  /** Its text is all on filled cards: frosted, but clearer than `legible`. */
+  cards?: boolean;
   /** Sides that bend; a bar flush with the screen bends only toward the page. */
   edges?: readonly GlassEdge[];
 };
@@ -36,7 +38,7 @@ export default function LiquidGlass(props: GlassProps) {
   return settings.liquidGlass ? <GlassLayer {...props} /> : null;
 }
 
-function GlassLayer({ legible = false, edges }: GlassProps) {
+function GlassLayer({ legible = false, cards = false, edges }: GlassProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const baseId = `liquid-glass-${useId().replace(/[^\w-]/g, "")}`;
   const [refract] = useState(canRefract);
@@ -132,7 +134,7 @@ function GlassLayer({ legible = false, edges }: GlassProps) {
       aria-hidden
       data-refract={map ? "" : undefined}
       className={`liquid-glass pointer-events-none absolute inset-0 -z-10 rounded-[inherit] ${
-        legible ? "liquid-glass-legible" : ""
+        cards ? "liquid-glass-clear" : legible ? "liquid-glass-legible" : ""
       }`}
       style={
         map

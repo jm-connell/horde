@@ -71,6 +71,7 @@ function SelectPicker({
       <div className="flex gap-2">
         <input
           ref={focusOnMount}
+          aria-label="Channel"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
@@ -105,7 +106,7 @@ function SelectPicker({
 
   return (
     <ThemedSelect
-      aria-label={placeholder ?? "Channel"}
+      aria-label="Channel"
       value={value}
       options={options}
       onChange={(next) => {
@@ -195,6 +196,7 @@ function Combobox({
     <div ref={ref} className="relative">
       <input
         ref={inputRef}
+        aria-label="Channel"
         value={value}
         onChange={(e) => {
           onChange(e.target.value);

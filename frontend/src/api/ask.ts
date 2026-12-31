@@ -10,6 +10,7 @@ import type {
 } from "../types";
 import {
   type ChatStreamOptions,
+  jsonInit,
   type Page,
   postEventStream,
   type ReadOptions,
@@ -38,20 +39,20 @@ export const askApi = {
   },
 
   addAskChannel(url: string, includeStreams: boolean): Promise<AskChannel> {
-    return request<AskChannel>("/api/ask/channels", {
-      method: "POST",
-      body: JSON.stringify({ url, include_streams: includeStreams }),
-    });
+    return request<AskChannel>(
+      "/api/ask/channels",
+      jsonInit("POST", { url, include_streams: includeStreams })
+    );
   },
 
   setAskChannelStreams(
     id: number,
     includeStreams: boolean
   ): Promise<AskChannel> {
-    return request<AskChannel>(`/api/ask/channels/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ include_streams: includeStreams }),
-    });
+    return request<AskChannel>(
+      `/api/ask/channels/${id}`,
+      jsonInit("PATCH", { include_streams: includeStreams })
+    );
   },
 
   /** The channel's own limit on indexed videos; null follows the app-wide one. */
@@ -59,10 +60,10 @@ export const askApi = {
     id: number,
     maxVideos: number | null
   ): Promise<AskChannel> {
-    return request<AskChannel>(`/api/ask/channels/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ max_videos: maxVideos }),
-    });
+    return request<AskChannel>(
+      `/api/ask/channels/${id}`,
+      jsonInit("PATCH", { max_videos: maxVideos })
+    );
   },
 
   pauseAskChannel(id: number): Promise<AskChannel> {

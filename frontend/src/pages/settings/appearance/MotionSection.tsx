@@ -28,6 +28,9 @@ export default function MotionSection({
         !!q &&
         !match(
           "interface motion",
+          "cards",
+          "controls",
+          "spotlight",
           "ui",
           "navigation indicator",
           "nav",
@@ -80,13 +83,6 @@ export default function MotionSection({
                 </Chip>
               ))}
             </div>
-            <p className="mt-2 text-xs text-muted">
-              {
-                NAV_INDICATOR_OPTIONS.find(
-                  (o) => o.value === settings.navIndicator
-                )?.description
-              }
-            </p>
             <LiquidNav
               className="ui-panel mt-3 inline-flex w-fit gap-1 rounded-xl bg-ink-950 p-1 ring-1 ring-ink-700"
               pillClassName="bg-ink-800"
@@ -151,13 +147,6 @@ export default function MotionSection({
                 </Chip>
               ))}
             </div>
-            <p className="mt-2 text-xs text-muted">
-              {
-                HOVER_MOTION_OPTIONS.find(
-                  (o) => o.value === settings.hoverMotion
-                )?.description
-              }
-            </p>
           </div>
         </div>
 
@@ -184,7 +173,7 @@ export default function MotionSection({
                 key={opt.value}
                 active={settings.loadingStyle === opt.value}
                 onClick={() => update({ loadingStyle: opt.value })}
-                title={`${opt.label} — ${opt.description}`}
+                title={opt.label}
                 aria-label={opt.label}
                 className="flex h-20 w-20 shrink-0 items-center justify-center overflow-visible px-1.5! py-1.5!"
               >
@@ -192,11 +181,7 @@ export default function MotionSection({
               </Chip>
             ))}
           </div>
-          <p className="mt-2 text-xs text-muted">
-            {selectedLoading
-              ? `${selectedLoading.label} — ${selectedLoading.description}`
-              : null}
-          </p>
+          <p className="mt-2 text-xs text-muted">{selectedLoading?.label}</p>
         </div>
       </div>
     </Section>

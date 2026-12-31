@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, downloadFileUrl, trashEntryIdsOfError } from "../../api";
 import { describeError } from "../../apiErrors";
 import { useToast } from "../../context/ToastContext";
+import { useMetadataResync } from "../../hooks/useMetadataResync";
 import { offlineManager } from "../../offline/manager";
 import { usePlaylists } from "../../queries/playlists";
 import { deleteErrorMessage, useAfterDelete } from "../../queries/trash";
@@ -28,7 +29,7 @@ export function useBulkActions(input: {
   // Only playlists this user may add to.
   const playlists = playlistsQuery.editable;
   const playlistsFailed = playlistsQuery.isError;
-  const [metadataSyncing, setMetadataSyncing] = useState(false);
+  const resync = useMetadataResync(refreshLibrary);
   const afterDelete = useAfterDelete();
 
   useEffect(() => {
@@ -100,12 +101,6 @@ export function useBulkActions(input: {
   };
 
   const bulkDownload = () => {
-    // Plain-http access has no offline storage: save the files instead.
-    if (offlineManager.getSnapshot().unsupported) {
-      showToast("Saving files instead — offline downloads need HTTPS");
-      bulkSaveFiles();
-      return;
-    }
     const selected = videos.filter((v) => selectedIds.has(v.id));
     selected.forEach((v) => void offlineManager.download(v));
     showToast(
@@ -115,23 +110,8 @@ export function useBulkActions(input: {
   };
 
   const bulkRefreshMetadata = async () => {
-    if (!selectedIds.size || metadataSyncing) return;
-    setMetadataSyncing(true);
-    let result: Awaited<ReturnType<typeof api.refreshMetadataBulk>>;
-    try {
-      result = await api.refreshMetadataBulk([...selectedIds]);
-    } catch (err) {
-      showError(`Metadata sync failed: ${describeError(err)}`);
-      return;
-    } finally {
-      setMetadataSyncing(false);
-    }
-    showToast(
-      `Synced ${result.refreshed} video${result.refreshed === 1 ? "" : "s"}` +
-        (result.failed ? ` (${result.failed} failed)` : "")
-    );
-    refreshLibrary();
-    exitSelectMode();
+    if (!selectedIds.size) return;
+    if (await resync.start([...selectedIds])) exitSelectMode();
   };
 
   return {
@@ -140,7 +120,7 @@ export function useBulkActions(input: {
     playlistOpen,
     bulkNote,
     bulkNoteOpen,
-    metadataSyncing,
+    metadataSyncing: resync.syncing,
     onTogglePlaylist: () => setPlaylistOpen(false),
     onOpenPlaylistPicker: () => setPlaylistOpen(true),
     onAddToPlaylist: bulkAddToPlaylist,

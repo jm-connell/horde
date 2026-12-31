@@ -22,7 +22,7 @@ from ..models import ChannelCatalog, ChannelCatalogVideo, Video, require_id
 from ..schemas import ChannelFeedEntry
 from .channel_catalog.query import is_hidden_catalog_video
 from .channel_catalog.skips import skipped_yt_ids
-from .series_titles import next_part_reason, numbered_next
+from .series_titles import next_part_reason, numbered_next, numbered_part
 
 #: Uploads read to tell a series tag from the channel's usual format.
 _CONTEXT_TITLES = 50
@@ -43,6 +43,8 @@ class NextPart:
     published_at: str | None
     video_id: int | None
     reason: str
+    #: The titles count ("Part 3", "Part 4"), not only share a series tag.
+    numbered: bool
 
     def to_entry(self) -> ChannelFeedEntry:
         return ChannelFeedEntry(
@@ -96,6 +98,10 @@ def _pick[T](
         if reason:
             return item, reason
     return None
+
+
+def _numbered(prev_title: str, title: str | None, channel: str | None) -> bool:
+    return numbered_part(prev_title, title or "", channel_name=channel) is not None
 
 
 def _library_id(session: Session, yt_id: str | None) -> int | None:
@@ -170,6 +176,7 @@ def _from_catalog(
             published_at=candidate.published_at,
             video_id=_library_id(session, candidate.yt_id),
             reason=reason,
+            numbered=_numbered(prev_title, candidate.title, channel_name),
         )
     return None
 
@@ -215,6 +222,7 @@ def _from_library(session: Session, video: Video) -> NextPart | None:
         ),
         video_id=require_id(candidate),
         reason=reason,
+        numbered=_numbered(video.title, candidate.title, video.channel),
     )
 
 

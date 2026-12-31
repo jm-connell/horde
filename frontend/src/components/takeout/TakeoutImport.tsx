@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { describeError } from "../../apiErrors";
 import { useAuth } from "../../context/AuthContext";
 import { useSettings } from "../../hooks/useSettings";
 import { useApplyTakeout, useImportTakeout } from "../../queries/takeout";
@@ -52,8 +53,7 @@ export function TakeoutStatsToggle() {
           Include YouTube in History stats
         </span>
         <span className="block text-xs text-muted">
-          Views count toward videos watched, active days, top channels and when
-          you watch. Takeout doesn’t record watch time, so it adds none.
+          Views only, not watch time.
         </span>
       </span>
       <Toggle
@@ -74,29 +74,31 @@ export function OneTimeImportNotice({ asOf }: { asOf?: string | null }) {
   return (
     <p className="rounded-lg border border-accent/30 bg-accent/5 px-3 py-2 text-xs text-gray-300">
       <span className="font-medium text-gray-100">
-        A one-time copy, not a live connection.
+        A one-time copy{asOf ? `, up to ${asOf}` : ""}.
       </span>{" "}
-      Horde never signs in to YouTube, so it won’t see what you watch there
-      {asOf ? ` after ${asOf}` : " after the export"}. To bring it up to date,
-      export from Google Takeout again and import the new file; only views Horde
-      doesn’t have yet are added.
+      Import a newer export to bring it up to date.
     </p>
   );
 }
 
 function Steps() {
+  const hideLinks = useAuth().user?.hide_youtube_links;
   return (
     <ol className="list-decimal space-y-1 pl-5 text-xs text-muted">
       <li>
         Open{" "}
-        <a
-          href="https://takeout.google.com/"
-          target="_blank"
-          rel="noreferrer noopener"
-          className="text-accent hover:underline"
-        >
-          Google Takeout
-        </a>
+        {hideLinks ? (
+          "Google Takeout"
+        ) : (
+          <a
+            href="https://takeout.google.com/"
+            target="_blank"
+            rel="noreferrer noopener"
+            className="text-accent hover:underline"
+          >
+            Google Takeout
+          </a>
+        )}
         , choose <span className="text-gray-300">Deselect all</span>, then tick{" "}
         <span className="text-gray-300">YouTube and YouTube Music</span>.
       </li>
@@ -158,7 +160,7 @@ export default function TakeoutImport({
       );
       setStage({ kind: "review", result });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Import failed");
+      setError(describeError(err, "Import failed"));
       setStage({ kind: "pick" });
     }
   };
@@ -417,8 +419,9 @@ function HistorySummary({ result }: { result: TakeoutImportResult }) {
       </p>
       <p className="mt-0.5 text-xs text-muted">
         {plural(history.distinct_videos, "video")} watched on YouTube
-        {since ? ` since ${since}` : ""}. They’re marked as watched on channel
-        pages and shape your recommendations; they don’t appear in History.
+        {since ? ` since ${since}` : ""}. They’re listed in History as “On
+        YouTube”, marked as watched on channel pages, and shape your
+        recommendations.
       </p>
       {result.views_skipped > 0 && (
         <p className="mt-1 text-xs text-warning">

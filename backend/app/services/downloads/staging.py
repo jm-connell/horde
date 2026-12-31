@@ -42,6 +42,10 @@ def device_job_dir(job_id: int) -> Path:
     return get_paths().downloads / DEVICE_STAGING_DIR / str(job_id)
 
 
+def device_thumbnail_path(job_id: int) -> Path:
+    return device_job_dir(job_id) / "thumbnail.jpg"
+
+
 def device_outtmpl(job_id: int) -> str:
     return flat_outtmpl(device_job_dir(job_id))
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { clipboardEventToText, clipboardTextToUrl } from "../clipboard";
+import { useAuth } from "../context/AuthContext";
 import { useListboxKeys } from "../hooks/useListboxKeys";
 import type { PlaylistDetail, Video } from "../types";
 import { formatPublishedAt, joinDotList } from "../utils";
@@ -33,6 +34,9 @@ export default function PlaylistAddVideo({
   active: boolean;
   onAdded: (next: PlaylistDetail) => void;
 }) {
+  const { can } = useAuth();
+  // Reading a link needs it, adding one does not.
+  const mayDownload = can("download");
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -84,7 +88,12 @@ export default function PlaylistAddVideo({
   }, [library, query]);
 
   useEffect(() => {
-    if (!open || !looksLikeDownloadUrl(query) || libraryUrlHit) {
+    if (
+      !open ||
+      !looksLikeDownloadUrl(query) ||
+      libraryUrlHit ||
+      !mayDownload
+    ) {
       setLinkPreview(null);
       setLinkPreviewing(false);
       return;
@@ -115,7 +124,7 @@ export default function PlaylistAddVideo({
     return () => {
       cancelled = true;
     };
-  }, [open, query, libraryUrlHit]);
+  }, [open, query, libraryUrlHit, mayDownload]);
 
   const suggestions = useMemo((): PlaylistAddSuggestion[] => {
     const raw = query.trim();
@@ -301,7 +310,8 @@ export default function PlaylistAddVideo({
               <input
                 ref={inputRef}
                 value={query}
-                disabled={busy}
+                // Not disabled: that would take the focus from the next one.
+                readOnly={busy}
                 autoComplete="off"
                 autoCorrect="off"
                 spellCheck={false}
@@ -374,6 +384,8 @@ export default function PlaylistAddVideo({
             <ul
               id={listId}
               role="listbox"
+              // A click on a video leaves the focus in the box, for the next.
+              onMouseDown={(e) => e.preventDefault()}
               className="mt-1 max-h-64 w-full overflow-y-auto rounded-lg bg-ink-950 ring-1 ring-ink-800 horde-scrollbar"
             >
               {loadingLibrary ? (

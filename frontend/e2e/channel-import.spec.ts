@@ -3,7 +3,8 @@ import { expect, streamQueueEvents, test } from "./fixtures";
 
 const CHANNEL = "https://www.youtube.com/@Northwind";
 const PLAYLIST = "https://www.youtube.com/playlist?list=PLnorthwind";
-const FIELD = "Video, playlist or channel URL (YouTube, etc.)";
+const FIELD =
+  "YouTube link, playlist, channel, etc. (accepts comma-separated links)";
 
 /** A channel link that lists `count` videos (the e2e server never reads YouTube). */
 async function stubChannel(page: Page, count: number, ready = async () => {}) {
@@ -103,22 +104,29 @@ test("a playlist offers actions, a channel its videos", async ({ page }) => {
 });
 
 /** Record what subscribing to the channel asks of the server. */
-async function recordSubscribe(page: Page, autodownload = false) {
+async function recordSubscribe(
+  page: Page,
+  { autodownload = false, subscribed = false } = {}
+) {
   const sent: { follow: unknown[]; downloads: Record<string, unknown>[] } = {
     follow: [],
     downloads: [],
   };
+  const row = {
+    channel_url: "https://youtube.com/@northwind",
+    channel_name: "Northwind",
+    source: "manual",
+    created_at: "2026-01-01T00:00:00Z",
+    hide_live: false,
+  };
   await page.route(/\/api\/follows$/, (route) => {
-    if (route.request().method() !== "PUT") return route.fallback();
+    if (route.request().method() !== "PUT") {
+      return route.fulfill({
+        json: { items: subscribed ? [row] : [], next_cursor: null },
+      });
+    }
     sent.follow.push(route.request().postDataJSON());
-    return route.fulfill({
-      json: {
-        channel_url: "https://youtube.com/@northwind",
-        channel_name: "Northwind",
-        source: "manual",
-        created_at: "2026-01-01T00:00:00Z",
-      },
-    });
+    return route.fulfill({ json: row });
   });
   await page.route(/\/api\/channels\/autodownload/, (route) => {
     if (route.request().method() === "PUT") {
@@ -131,8 +139,12 @@ async function recordSubscribe(page: Page, autodownload = false) {
   return sent;
 }
 
-const KEEP_UP = "Subscribe and download new uploads";
-const BATCH_QUALITY = "Max resolution for all videos";
+const BATCH_QUALITY = "Max resolution for selected videos";
+const UPLOADS_QUALITY = "Quality of new uploads";
+const subscribeSwitch = (page: Page) =>
+  page.getByRole("switch", { name: "Subscribe", exact: true });
+const newUploadsSwitch = (page: Page) =>
+  page.getByRole("switch", { name: "Download new uploads", exact: true });
 
 test("a channel can be subscribed to without its old videos", async ({
   page,
@@ -144,8 +156,16 @@ test("a channel can be subscribed to without its old videos", async ({
   const sent = await recordSubscribe(page);
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  await page.getByRole("switch", { name: KEEP_UP }).click();
-  await page.getByRole("button", { name: BATCH_QUALITY }).click();
+  await subscribeSwitch(page).click();
+  await expect(page.getByRole("button", { name: UPLOADS_QUALITY })).toHaveCount(
+    0
+  );
+  await newUploadsSwitch(page).click();
+  // Nothing is ticked: the only quality is that of the new uploads.
+  await expect(
+    page.getByRole("button", { name: BATCH_QUALITY })
+  ).not.toBeInViewport();
+  await page.getByRole("button", { name: `${UPLOADS_QUALITY}: 1080p` }).click();
   await page.getByRole("option", { name: /720p/ }).click();
   await page.getByRole("button", { name: "Subscribe", exact: true }).click();
 
@@ -165,6 +185,54 @@ test("a channel can be subscribed to without its old videos", async ({
   expect([...imports, ...bulk]).toEqual([]);
 });
 
+test("subscribing to a channel downloads nothing", async ({ page }) => {
+  await stubChannel(page, 3);
+  const { imports, bulk } = await recordImports(page);
+  const sent = await recordSubscribe(page);
+  await page.goto("/download");
+  await page.getByPlaceholder(FIELD).fill(CHANNEL);
+  await expect(subscribeSwitch(page)).not.toBeChecked();
+  await expect(newUploadsSwitch(page)).not.toBeChecked();
+  await subscribeSwitch(page).click();
+  await expect(newUploadsSwitch(page)).not.toBeChecked();
+  // The videos that came ticked are not part of it.
+  await expect(page.getByText("0 of 3 selected")).toBeVisible();
+  await page.getByRole("button", { name: "Subscribe", exact: true }).click();
+
+  await expect(
+    page.getByText("Subscribed to Northwind", { exact: true })
+  ).toBeVisible();
+  expect(sent.follow).toHaveLength(1);
+  expect([...sent.downloads, ...imports, ...bulk]).toEqual([]);
+});
+
+test("a channel's new uploads can be downloaded without subscribing", async ({
+  page,
+}) => {
+  await stubChannel(page, 3);
+  const { imports, bulk } = await recordImports(page);
+  const sent = await recordSubscribe(page);
+  await page.goto("/download");
+  await page.getByPlaceholder(FIELD).fill(CHANNEL);
+  await newUploadsSwitch(page).click();
+  await expect(subscribeSwitch(page)).not.toBeChecked();
+  // The videos that came ticked are not part of it.
+  await expect(page.getByText("0 of 3 selected")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Download new uploads", exact: true })
+    .click();
+
+  await expect(
+    page.getByText("New uploads of Northwind will download by themselves")
+  ).toBeVisible();
+  expect(sent.downloads).toHaveLength(1);
+  expect(sent.downloads[0]).toMatchObject({
+    enabled: true,
+    previous_mode: "none",
+  });
+  expect([...sent.follow, ...imports, ...bulk]).toEqual([]);
+});
+
 test("a channel's videos and its new uploads go in one step", async ({
   page,
 }) => {
@@ -173,12 +241,15 @@ test("a channel's videos and its new uploads go in one step", async ({
   const sent = await recordSubscribe(page);
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
-  await page.getByRole("switch", { name: KEEP_UP }).click();
+  await subscribeSwitch(page).click();
+  await newUploadsSwitch(page).click();
+  await page.getByRole("button", { name: "Select all" }).click();
   await page
     .getByRole("button", { name: "Download 3 videos and subscribe" })
     .click();
   await expect(page.getByText("No new downloads — 1 skipped.")).toBeVisible();
   expect(sent.follow).toHaveLength(1);
+  expect(sent.downloads).toHaveLength(1);
   expect(bulk.map((urls) => urls.length)).toEqual([3]);
 });
 
@@ -186,13 +257,63 @@ test("a channel whose new uploads are downloaded already says so", async ({
   page,
 }) => {
   await stubChannel(page, 3);
-  await recordSubscribe(page, true);
+  const { bulk } = await recordImports(page);
+  const sent = await recordSubscribe(page, { autodownload: true });
   await page.goto("/download");
   await page.getByPlaceholder(FIELD).fill(CHANNEL);
   await expect(
     page.getByText("New uploads of this channel are downloaded already.")
   ).toBeVisible();
-  await expect(page.getByRole("switch", { name: KEEP_UP })).toHaveCount(0);
+  await expect(newUploadsSwitch(page)).toHaveCount(0);
+
+  // Subscribing is still on offer, and leaves the downloads as they are.
+  await subscribeSwitch(page).click();
+  // The videos that came ticked are not part of it.
+  await expect(page.getByText("0 of 3 selected")).toBeVisible();
+  await page.getByRole("button", { name: "Subscribe", exact: true }).click();
+  await expect(
+    page.getByText("Subscribed to Northwind", { exact: true })
+  ).toBeVisible();
+  expect(sent.follow).toHaveLength(1);
+  expect([...sent.downloads, ...bulk]).toEqual([]);
+});
+
+test("a channel you subscribe to only offers its new uploads", async ({
+  page,
+}) => {
+  await stubChannel(page, 3);
+  await recordImports(page);
+  const sent = await recordSubscribe(page, { subscribed: true });
+  await page.goto("/download");
+  await page.getByPlaceholder(FIELD).fill(CHANNEL);
+  await expect(
+    page.getByText("You subscribe to this channel already.")
+  ).toBeVisible();
+  await expect(subscribeSwitch(page)).toHaveCount(0);
+  await newUploadsSwitch(page).click();
+  await page.getByRole("button", { name: "Select all" }).click();
+  await page.getByRole("button", { name: "Download 3 videos" }).click();
+  await expect(page.getByText("No new downloads — 1 skipped.")).toBeVisible();
+  expect(sent.downloads).toHaveLength(1);
+  expect(sent.follow).toEqual([]);
+});
+
+test("without the subscriptions permission only downloads are offered", async ({
+  page,
+}) => {
+  await page.route(/\/api\/auth\/state$/, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.user.is_admin = false;
+    json.user.permissions = ["download"];
+    return route.fulfill({ response, json });
+  });
+  await stubChannel(page, 3);
+  await recordSubscribe(page);
+  await page.goto("/download");
+  await page.getByPlaceholder(FIELD).fill(CHANNEL);
+  await expect(newUploadsSwitch(page)).toBeVisible();
+  await expect(subscribeSwitch(page)).toHaveCount(0);
 });
 
 test("the box on Playlists takes a name or a link", async ({ page }) => {
@@ -830,9 +951,13 @@ test("the keys only move through a resolution menu of waiting downloads; Enter p
     );
   await all.focus();
   await page.keyboard.press("7");
-  await expect(all).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("End");
   await page.waitForTimeout(200);
   expect(sent).toEqual([]);
+  await expect(all).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("ArrowDown");
+  await expect(all).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("7");
   await expect.poll(() => highlighted(all)).toBe("720p");
   await page.keyboard.press("End");
   await page.keyboard.press("Home");
@@ -847,6 +972,8 @@ test("the keys only move through a resolution menu of waiting downloads; Enter p
   await expect(all).toHaveAttribute("aria-expanded", "false");
   await page.waitForTimeout(200);
   expect(sent).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(all).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("7");
   await page.keyboard.press("Enter");
   await expect.poll(() => sent).toEqual(["all 720p"]);

@@ -1,19 +1,20 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { bookmarkletHref } from "../shareTarget";
 import Collapse from "./Collapse";
 import { ChevronIcon } from "./icons";
 import { button } from "./buttons";
+import { BASE_PATH } from "../basePath";
 
 /**
- * Unobtrusive help below the download form: how to send a link to Horde from
- * another browser tab or app. The share sheet works once Horde is installed
+ * The link field's heading row (`children` is its label) with help at the right:
+ * how to send a link to Horde from another browser tab or app. The share sheet works once Horde is installed
  * (Android); everything else uses the bookmarklet, which opens
  * `/download?url=<current page>` in a new tab.
  */
-export default function SendLinksHelp() {
+export default function SendLinksHelp({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
-  const href = bookmarkletHref(window.location.origin);
+  const href = bookmarkletHref(window.location.origin + BASE_PATH);
 
   const copy = async () => {
     try {
@@ -27,23 +28,26 @@ export default function SendLinksHelp() {
   };
 
   return (
-    <section className="mt-4 text-sm" aria-label="Send links from your browser">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-controls="send-links-help"
-        className="ui-interactive flex min-h-11 items-center gap-2 rounded-lg px-2 text-left text-gray-400 hover:text-gray-200"
-      >
-        <ChevronIcon
-          className={`transition-transform duration-200 ease-fluid ${open ? "" : "-rotate-90"}`}
-        />
-        Send links from your browser
-      </button>
+    <>
+      <div className="mb-1 flex items-center justify-between gap-3">
+        {children}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="send-links-help"
+          className="ui-interactive flex items-center gap-1.5 rounded-sm text-xs text-gray-400 hover:text-gray-200 pointer-coarse:py-2"
+        >
+          <ChevronIcon
+            className={`transition-transform duration-200 ease-fluid ${open ? "" : "-rotate-90"}`}
+          />
+          Send links via bookmark
+        </button>
+      </div>
       <Collapse open={open}>
         <div
           id="send-links-help"
-          className="ui-panel space-y-3 rounded-xl bg-ink-900 p-4 text-xs leading-relaxed text-gray-400 ring-1 ring-ink-700"
+          className="ui-panel mb-3 space-y-3 rounded-xl bg-ink-950 p-4 text-xs leading-relaxed text-gray-400 ring-1 ring-ink-700"
         >
           <p>
             On a computer, drag this link to your bookmarks bar. Click it on any
@@ -93,6 +97,6 @@ export default function SendLinksHelp() {
           </p>
         </div>
       </Collapse>
-    </section>
+    </>
   );
 }

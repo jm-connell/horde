@@ -6,6 +6,7 @@ import PlaybackQueue from "../../components/PlaybackQueue";
 import { VideoAiPanel } from "../../components/lazy";
 import WatchMeta from "../../components/WatchMeta";
 import { useAuth } from "../../context/AuthContext";
+import { useShownText } from "../../hooks/useShownText";
 import { useToast } from "../../context/ToastContext";
 import {
   resolveLibraryChapters,
@@ -20,8 +21,8 @@ import type { WatchSource } from "./useWatchVideo";
 
 /**
  * Under the title: the AI summary, description, chapters, tags
- * and notes, then the comments, with the playback queue beside them when the
- * sidebar is not shown.
+ * and notes, then the comments, with the playback queue beside them (above
+ * them in a narrow window) when the sidebar is not shown.
  */
 export default function WatchInfoPanels({
   source,
@@ -62,7 +63,10 @@ export default function WatchInfoPanels({
     source.kind === "library"
       ? source.video.description
       : source.meta.description;
-  const chapters = video ? resolveLibraryChapters(video) : ai.streamChapters;
+  const shown = useShownText();
+  const chapters = (
+    video ? resolveLibraryChapters(video) : ai.streamChapters
+  ).map((c) => ({ ...c, title: shown(c.title) }));
   const descriptionBody = stripChapterLines(description);
   const showAi = Boolean(ai.target && ai.showAiSection && can("use_ai"));
   const queueBeside = !sidebarShown && queueVisible;
@@ -70,24 +74,26 @@ export default function WatchInfoPanels({
   // the description side by side there instead of one narrow column hugging
   // the left edge. Narrower screens keep one column at a readable width.
   const sideBySide = !columnBounded && !queueBeside && showAi;
-  const comments = !commentsOn ? null : video ? (
-    <CommentsPanel
-      key={`video-${video.id}`}
-      videoId={video.id}
-      streamYoutubeId={null}
-    />
-  ) : (
-    // A broadcast's talk is in YouTube's live chat, not its comments.
-    source.kind === "stream" &&
-    !source.meta.is_live && (
+  // A video saved only to this device (a negative id) has none on the server.
+  const comments =
+    !commentsOn || (video && video.id < 0) ? null : video ? (
       <CommentsPanel
-        key={`stream-${source.url}`}
-        videoId={null}
-        streamYoutubeId={youtubeVideoIdFromUrl(source.url)}
-        readNow={streamStarted}
+        key={`video-${video.id}`}
+        videoId={video.id}
+        streamYoutubeId={null}
       />
-    )
-  );
+    ) : (
+      // A broadcast's talk is in YouTube's live chat, not its comments.
+      source.kind === "stream" &&
+      !source.meta.is_live && (
+        <CommentsPanel
+          key={`stream-${source.url}`}
+          videoId={null}
+          streamYoutubeId={youtubeVideoIdFromUrl(source.url)}
+          readNow={streamStarted}
+        />
+      )
+    );
 
   return (
     <div
@@ -99,6 +105,12 @@ export default function WatchInfoPanels({
             : `mt-4 space-y-4 ${columnBounded ? "" : "max-w-5xl"}`
       }
     >
+      {/* First, so that Tab reaches it before the comments, which load more as
+          it goes through them; beside them where there is room, else on top
+          and no higher than a few videos. */}
+      {queueBeside && (
+        <PlaybackQueue className="max-lg:max-h-80 max-lg:overflow-y-auto lg:sticky lg:top-20 lg:order-last lg:self-start" />
+      )}
       <div className={sideBySide ? "contents" : "min-w-0 space-y-4"}>
         {chatInline}
         {showAi && ai.target && (
@@ -161,10 +173,6 @@ export default function WatchInfoPanels({
 
         {commentsRow ? commentsRow(comments) : comments}
       </div>
-
-      {queueBeside && (
-        <PlaybackQueue className="lg:sticky lg:top-20 lg:self-start" />
-      )}
     </div>
   );
 }

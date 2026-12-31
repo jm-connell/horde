@@ -3,9 +3,17 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+)
 from sqlmodel import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -80,16 +88,68 @@ def _checked_url(raw: str | None) -> str | None:
     return url
 
 
+def _without_videos(
+    rows: list[ChannelStat], channels: Iterable[tuple[str, str | None]]
+) -> list[ChannelStat]:
+    """The ``channels`` (url, name) that ``rows`` lack, one row each, with a count
+    of 0."""
+    normalize = follows.normalize_channel_url
+    listed = [(normalize(r.channel_url), r.channel) for r in rows if r.channel_url]
+    more = [(normalize(url), name) for url, name in channels]
+    keys = follows.channel_keys([*listed, *more])
+    seen = {keys[url] for url, _name in listed}
+    out = []
+    # Of a channel's two addresses the handle: streams and downloads go by it.
+    for url, name in sorted(more, key=lambda c: "/channel/" in c[0]):
+        if keys[url] not in seen:
+            seen.add(keys[url])
+            label = name or url.rsplit("/", 1)[-1]
+            out.append(ChannelStat(channel=label, count=0, channel_url=url))
+    return sorted(out, key=lambda row: row.channel.casefold())
+
+
+def _allowed_without_videos(
+    rows: list[ChannelStat], allowed: parental.AllowList
+) -> list[ChannelStat]:
+    """The allowed channels that ``rows`` lack, with a count of 0. The app opens a
+    channel by its name, so a second one of a name gets its address to tell them
+    apart."""
+    listed = {follows.normalize_channel_url(r.channel_url or "") for r in rows}
+    # A row without an address is any allowed channel of its name.
+    bare = {parental.name_key(r.channel) for r in rows if not r.channel_url}
+    names = {parental.name_key(r.channel) for r in rows}
+    out = []
+    for c in allowed.channels:
+        url = follows.normalize_channel_url(c.url or "")
+        if not url or c.addresses & listed or parental.name_key(c.name) in bare:
+            continue
+        listed |= c.addresses
+        address = url.rsplit("/", 1)[-1]
+        label = c.name or address
+        if parental.name_key(label) in names:
+            label = f"{label} ({address})"
+        names.add(parental.name_key(label))
+        out.append(ChannelStat(channel=label, count=0, channel_url=url))
+    return sorted(out, key=lambda row: row.channel.casefold())
+
+
 @router.get("/channels", response_model=list[ChannelStat])
 def list_channels(
     sort: str = Query("recent_download"),
     order: str = Query("desc"),
+    subscribed: bool = Query(
+        False,
+        description="For an administrator: also the channels anybody here is "
+        "subscribed to and nothing was downloaded from, with a count of 0.",
+    ),
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
+    """The library's channels. A member limited to chosen channels gets those
+    without a video too, with a count of 0: nothing else names them."""
     rules = {r.channel: r for r in channel_retention.enabled_rows(session)}
     allowed = user.allowed
-    return [
+    rows = [
         ChannelStat(
             channel=row.channel,
             count=row.count,
@@ -101,30 +161,46 @@ def list_channels(
         for row in library.channel_stats(session, sort=sort, order=order)
         if allowed is None or allowed.allows_library(row.channel_url, row.channel)
     ]
+    if allowed is not None:
+        rows += _allowed_without_videos(rows, allowed)
+    elif subscribed and user.is_admin:
+        rows += _without_videos(rows, follows.all_followed_urls(session).items())
+    return rows
 
 
 @router.get("/channels/avatar", response_model=ChannelAvatarRead)
 async def get_channel_avatar(
     request: Request,
+    background: BackgroundTasks,
     url: str = Query(..., max_length=2048, description="The channel's URL"),
 ):
-    """The channel's profile picture, read from its YouTube page and remembered."""
+    """The channel's profile picture and subscriber count, read from its YouTube page
+    and remembered. Older than a week they are answered as they are, and read again
+    after that."""
     channel_url = follows.normalize_channel_url(url)
     if not channel_url or not ytdlp_extract.is_youtube_url(channel_url):
         raise CodedHTTPException(400, "Not a YouTube channel URL", "invalid_url")
     avatars = channel_avatar.cache()
-    known, avatar = avatars.get(channel_url)
-    if not known and not e2e_mode.enabled():
+    known, face = avatars.get(channel_url)
+
+    async def read() -> channel_avatar.ChannelFace:
+        found = face
         try:
             async with request.app.state.ytdlp_slots.slot():
-                found = await run_in_threadpool(channel_avatar.read_avatar, channel_url)
+                found = await run_in_threadpool(channel_avatar.read_face, channel_url)
         except channel_avatar.AvatarUnreadable:
             # Keep what was known (or remember "none") and try again later.
             logger.debug("could not read the channel page of %s", url, exc_info=True)
-            found = avatar
-        avatar = found
-        avatars.put(channel_url, avatar)
-    return ChannelAvatarRead(url=avatar)
+        await run_in_threadpool(avatars.put, channel_url, found)
+        return found
+
+    shown = face
+    if not known and not e2e_mode.enabled():
+        if face.avatar:
+            background.add_task(read)
+        else:
+            shown = await read()
+    return ChannelAvatarRead(url=shown.avatar, subscriber_count=shown.subscribers)
 
 
 def _retention_summary(row: ChannelRetention | None) -> ChannelRetentionSummary | None:

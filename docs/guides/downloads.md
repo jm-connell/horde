@@ -15,13 +15,13 @@ Every download you start uses your **Default quality** (Settings → Library →
 | **1440p** | Cap ≤ 1440 |
 | **1080p** | Cap ≤ 1080 |
 | **720p** | Cap ≤ 720 |
-| **480p** | Cap ≤ 480 |
+| **480p** | Cap ≤ 480. On the watch page a smaller video is offered in its own size instead, such as **240p** |
 | **audio** | Best audio-only stream |
 | **audio-160** / **128** / **64** | Audio-only capped at that bitrate (kbps) |
 
-After metadata loads, the UI may limit the preset list to formats actually available for that URL and show approximate sizes when known. Audio bitrate caps that are at or above the source’s best stream are omitted (use **Audio (best)** instead). Downloads pick the **original-language** audio track when YouTube also offers autodubs (same scoring as stream preview). Existing library files are not rewritten.
+After metadata loads, the UI may limit the preset list to formats actually available for that URL and show approximate sizes when known. A smaller audio choice is offered only when the site has a smaller audio track, and it saves that track: nothing is re-encoded. Sites that only offer sound and picture together (Dailymotion, for example) have no audio choice. Downloads pick the **original-language** audio track when YouTube also offers autodubs (same scoring as stream preview). Existing library files are not rewritten.
 
-An audio download saved **to this device** keeps its audio file (usually `.m4a`). One saved **to the library** is stored as an audio-only `.mp4`, which plays in the normal player with the thumbnail as its picture and has no seek-preview sprites.
+An audio download saved **to this device** keeps its audio file (usually `.m4a`). One saved **to the library** is stored as an audio-only `.mp4`, which plays in the normal player with the thumbnail as its picture and an **Audio only** badge, and has no seek previews.
 
 When you queue with **Best available** (the default for downloads from a channel's feed), Horde still fetches the highest source tier, but the download queue stores and shows that **actual resolution** (for example **4K**) instead of the “best” label. Finished cards use the probed file height, never **Best available**.
 
@@ -120,15 +120,26 @@ Setup: [GPU](../ops/environment.md#gpu) (passthrough and when you need one). Enc
 
 Safari (including other browsers on iOS) also needs **AAC** in MP4 and `faststart`. That remux always runs for every original; it is separate from the modes above. Desktop Chrome's device emulation is not a substitute for a real phone.
 
+## From a watch page { #watch-page }
+
+Every watch page has the same **Download** button, for a streamed video and one in your library. It opens a panel (a sheet from the bottom on a phone, a window under the button on a computer):
+
+- **Library**: on your server, for everyone. A streamed video is downloaded there; one that is there already can be [replaced with another quality](#change-resolution-library).
+- **This device**: over HTTPS (*Offline · In-app*) the video is kept inside Horde, to [watch without a connection](offline.md). Over plain HTTP a browser cannot do that, so it is saved as a video file (*Saves a video file*).
+
+Pick a quality (each with its size, when known) and press **Download**. While it runs the button is its progress ring; press it to see how far it is, or to cancel. Horde takes one download of a video at a time.
+
+To get a plain video file over HTTPS too, use **••• → Save as a video file** on a library video, or the file icon beside a saved video on the **Offline** page. Where the file goes is up to the browser: a web page cannot choose or open a folder.
+
 ## Change resolution (in-progress)
 
-On an **active** queue card (or the stream-watch download indicator), pick a different resolution from the quality menu. Horde **discards partial files** and restarts that job at the new preset — no extra confirmation. Queued jobs just switch preset and keep their place.
+On an **active** queue card on the Download page, pick a different resolution from the quality menu. Horde **discards partial files** and restarts that job at the new preset — no extra confirmation. Queued jobs just switch preset and keep their place.
 
 ## Change resolution (library)
 
 Use this to upgrade a video you already have, for example a 1080p download that YouTube now offers in 4K (2160p): there is no need to delete it and download it again.
 
-On a library watch page, **••• → Change resolution** re-queues the source URL and **replaces the file in place** at the chosen preset (optional loudnorm via **Normalize volume**). Custom title/description/notes and locked tags are kept. The modal shows the current file height and notes that the source may not offer the selected tier.
+On a library watch page, press **Download**, choose **Library** and another quality, then **Replace with …** (it shows the size, and asks once more). Horde queues the source URL again and **replaces the file in place** at the chosen preset (optional loudnorm via **Normalize volume**). Custom title/description/notes and locked tags are kept. The panel lists the qualities the source offers, with the one you have picked out.
 
 ## Queue behavior
 
@@ -185,9 +196,9 @@ If the disk runs out **while** a download writes (`No space left on device`), th
 2. One URL: wait for preview metadata if you want title/channel edits. Several URLs skip preview and use the quality selector for every link.
 3. Choose a preset (and optional volume normalize).
 4. Choose a **destination**:
-   - **Save to library** (default) — archives on the server under Channel/Year and appears in Library.
-   - **Save to this device** — Horde still fetches/merges on the server into a temporary folder, then sends the file to this device, which saves it into [offline storage](offline.md) and plays it from the **Offline** page. It is **not** kept in the library; dismissing the job card deletes the server's temp file (the offline copy stays). Without HTTPS the browser saves the file instead.
-5. Press **Download** (it shows the approximate size, or reads **Download to this device**) — cards appear immediately (`Working…` until metadata fills). Already queued, downloading, or library videos toast instead of adding a second job.
+   - **Library** (default) — archives on the server under Channel/Year and appears in Library.
+   - **This device** — Horde still fetches/merges on the server into a temporary folder, then sends the file to this device, which saves it into [offline storage](offline.md), with its English subtitles when it has them, and plays it from the **Offline** page. It is **not** kept in the library; dismissing the job card deletes the server's temp file (the offline copy stays). Without HTTPS the browser saves a video file instead, and the choice says so.
+5. Press **Download** (it shows the approximate size, or reads **Download to this device**) — cards appear immediately (`Working…` until metadata fills; a download that fails or is cancelled before that shows its link). Already queued, downloading, or library videos toast instead of adding a second job.
 
 Completed library downloads land in the [Library](library.md), organized by channel/year on disk ([storage layout](../ops/storage-layout.md)). Device jobs show **Watch** once saved offline, and a **Save file** action to also save the raw file to the device.
 
@@ -199,16 +210,21 @@ Playlist and channel URLs are library-only (device destination is hidden). For a
 | **Subscribe** | Sync with the YouTube playlist and download new videos as they appear |
 | **Download videos** | Download like regular videos, without organizing into a playlist |
 
-A **channel** is a list of its videos to pick from; they download like any other video. **Subscribe and download new uploads** also [subscribes](channels.md#subscriptions) you to it and downloads what it uploads from now on, at the chosen resolution (it needs the **Manage subscriptions** permission). To have only the new ones, deselect all, or press **Subscribe** while the list is still being read.
+A **channel** is a list of its videos to pick from; they download like any other video. Two switches, both off, do more with the channel, each on its own:
 
-**Max resolution for all videos** applies to the whole playlist or channel. In the queue, **Up next** changes it for everything that waits (a member: for their own downloads), and each row for one video.
+- **Subscribe** [subscribes](channels.md#subscriptions) you to it, and downloads nothing by itself (it needs the **Manage subscriptions** permission).
+- **Download new uploads** downloads what the channel uploads from now on, in the quality picked beside the switch (1080p unless you change it), whether you subscribe or not. Like in the channel's settings, this is one setting for everyone on the server.
+
+To use only the switches, deselect all videos, or press the button while the list is still being read. What is on already is said in place of its switch.
+
+**Max resolution for selected videos** (**for all videos** when you subscribe to a playlist) applies to the videos you download now, not to a channel's new uploads, and is hidden while none is selected. In the queue, **Up next** changes it for everything that waits (a member: for their own downloads), and each row for one video.
 
 ## Sending links to Horde { #sending-links }
 
 Instead of copying a link and pasting it on the Download page, send it from where you found it. Each route opens `/download?url=<link>`, which fills the URL field and reads the link (title, channel, qualities) exactly as if you had pasted it. **Nothing is queued until you press Download**, and the link is then removed from the address bar so a reload does not repeat the lookup. A member without the download permission sees the usual "Not available for your account" page. When you are signed out, you sign in first and come back to the same link.
 
 - **Android share sheet.** Install Horde as an app (see [Offline & installed app](offline.md#install-the-app)); **Horde** then appears in the share sheet of the YouTube app and of Chrome. Sharing a video opens the Download page with the link filled in. This needs the installed app (Chrome only offers it for installed web apps, over HTTPS), and an installed app from before this release must be reinstalled once to pick up the share option.
-- **Bookmarklet (any desktop browser, and phones without the share sheet).** Open the Download page, expand **Send links from your browser** and drag **Send to Horde** to your bookmarks bar. Click it on any video page and that page opens in a new tab on Horde. On a phone, use **Copy bookmarklet**, create any bookmark, and paste the copied text into its address. A few sites (GitHub, for example) forbid bookmarklets with their security policy; use the share sheet or copy the link instead there.
+- **Bookmarklet (any desktop browser, and phones without the share sheet).** Open the Download page, open **Send links via bookmark** beside **Video URL** and drag **Send to Horde** to your bookmarks bar. Click it on any video page and that page opens in a new tab on Horde. On a phone, use **Copy bookmarklet**, create any bookmark, and paste the copied text into its address. A few sites (GitHub, for example) forbid bookmarklets with their security policy; use the share sheet or copy the link instead there.
 - **iPhone and iPad.** Safari does not support share targets, so make a Shortcut. In the Shortcuts app, create one named **Send to Horde**, open its settings and turn on **Show in Share Sheet** (accept **URLs** and **Safari web pages**), then add these actions in order: **URL Encode** the **Shortcut Input**; **Text** containing `https://<your-horde>/download?url=` followed by the **URL Encoded Text** variable; **Open URLs** with that text. Replace `<your-horde>` with the address you use for Horde. Sharing a link and picking **Send to Horde** opens the Download page with it filled in. The bookmarklet also works in Safari.
 
 ## Watched often on YouTube
@@ -246,13 +262,13 @@ The queue panel shows status, percentage, and errors. After the file is on disk,
 
 Failed jobs can be retried from the card. Retry **requeues the same job** (it does not create a second queue entry), so extra clicks while it is already queued or downloading are ignored. Active download paths are marked so the [import scanner](import-review.md) does not race the same files.
 
-Completed jobs stay in **Recent downloads**.
+Completed jobs stay in **Recent downloads**. **Clear all** takes your own finished, failed and cancelled ones and the automatic ones off the list. An administrator is then asked whether to clear other people's too; a member's button says **Clear yours**, and other people's stay. A download to a device says whose: **To this device**, **To your device** (another of yours), or another account's (administrators see its name).
 
 | Control | What it does |
 |---------|----------------|
 | **Watch →** | Open the library video |
 | **Delete** | Removes the video **and file** from the library. The card stays so you can **Redownload**. |
-| **×** | Hides the card only. The video stays in the library. |
+| **×** | Takes the card off the list, which everybody sees. The video stays in the library. On other people's cards only an administrator has it. |
 | **+ Playlist** | Add the finished video to a local playlist |
 
 You can still attach a note while a download is queued or in progress. After it finishes, edit notes from the watch page.

@@ -28,7 +28,7 @@ Use the sort control in the toolbar. Options:
 | View count | `view_count` |
 | Random | seeded shuffle |
 
-Toggle ascending/descending with the arrow button. For **Random**, that button reshuffles (new seed).
+**Title** starts at A, the others with the newest, longest, largest or most viewed. Toggle ascending/descending with the arrow button. For **Random**, that button reshuffles (new seed).
 
 ### Session persistence
 
@@ -57,11 +57,11 @@ Click **Select** in the toolbar to enter multi-select:
 |--------|--------|
 | **Add to playlist** | Append selected videos to a playlist |
 | **Notes** | Apply the same note text to all selected |
-| **Resync** | Refresh metadata (titles, thumbnails, captions, etc.) |
+| **Resync metadata** | Refresh titles, thumbnails, captions and so on from the source, in the background; a message then says how many were synced and why others were not (administrators only) |
 | **Download** | Queue undownloaded / catalog items for download |
 | **Delete** | Remove selected videos from the library and move their files to the [trash](#trash) |
 
-Exit with **Cancel** or by leaving select mode.
+Exit with **Cancel** or Back.
 
 ## Trash { #trash }
 
@@ -98,8 +98,10 @@ For API clients: the `204` of `DELETE /api/videos/{id}?delete_file=true` and of 
 After a [restore](../ops/backup-restore.md#restore), videos whose file isn't on this server stay in the library as **Not on disk** entries: a muted thumbnail with a **Not on disk** badge. They keep their title, notes, tags, watch history, playlist places and AI data, and they show up in search and playlists like any other video.
 
 - **See only them**: **Settings → System → Backup → Last restore → Show in library** opens the library filtered to them (`/?missing=1`). The **Not on disk** chip beside the title clears the filter.
-- **Opening one** shows why there is nothing to play instead of the player. **Download again** gets the file back for anyone who may download videos, when the video has a link to download it from. An imported video whose file wasn't in the backup can't be downloaded again; remove it, or put its file back yourself.
+- **Opening one** shows why there is nothing to play instead of the player. **Download again** gets the file back for anyone who may download videos, when the video has a link to download it from. A video without a link, such as an import, can't be downloaded again; remove it, or put its file back yourself.
 - **When the file lands**, downloaded again or copied into its old place under the downloads folder, the entry turns into a normal video.
+
+The [watch page](watching.md) says the same of any video whose file was moved, renamed or deleted outside Horde, with the place the file belongs. Such a video keeps its normal card, because a drive that is only not mounted looks the same: once the file is back in its place, the video plays the next time you open it.
 
 To download them all at once, or remove the ones that can't come back, use **Last restore** in Settings → System → Backup.
 
@@ -131,9 +133,9 @@ Pick a category when you want to browse one subject:
 
 A category is named for its broad topic, the sport, game or field, not one person or event in it, and never for a kind of video ("Shorts", "Live streams"): a category of fights, a few of them one fighter's, is UFC. The names are written by the chat model ("Home servers"), and two groups it gives one name are one category. An interest it has not named, or in which it finds no topic, is not shown: the words of titles and tags name nothing, since they cannot tell how broad a subject is. A name changes only when the category has moved on from it: the chat model, shown the name with the category's videos, gives another. While the chat model cannot be reached the categories stay as they are.
 
-Channels you subscribe to that are live right now lead Recommended when you watched them in the last two weeks, and appear a few cards in otherwise (up to three of each).
+Channels you subscribe to that are live right now lead Recommended when you watched them in the last two weeks, and appear a few cards in otherwise (up to three of each). A channel you unsubscribed from is not suggested as a new one.
 
-Hover a Recommended card to see why it is there; its **⋯** menu offers **Why this video?** (the kind of pick, where it was found and every part of its score), **Add to queue** for a video you have downloaded (the way to queue it on a phone, where **+ Queue** only shows on hover), **Not interested** and **Don't recommend** the channel (with Undo). Account settings → **Hidden from recommendations** lists them and can take them back. Each card is outlined in your theme's accent by where it comes from: a solid outline for a video you have downloaded, a faded one for a video from a channel you follow or have indexed, and none for a channel new to you, with a legend beside the home tabs (on a phone, at the top of the **Algorithm** panel). Live cards keep their red ring instead. **Refresh** reshuffles the less certain picks and asks for new videos (at most every 20 minutes); while the new picks load, its ↻ turns and a **Loading new picks…** note (the loading animation, with the words under it) sits over the dimmed cards. On a phone, **Algorithm** and **Refresh** are the sliders and ↻ icons beside the tabs.
+Hover a Recommended card to see why it is there; its **⋯** menu offers **Why this video?** (the kind of pick, where it was found and every part of its score), **Add to queue** for a video you have downloaded (the way to queue it on a phone, where **+ Queue** only shows on hover), **Not interested** and **Don't recommend** the channel (with Undo). Account settings → **Hidden from recommendations** lists them and can take them back. Each card is outlined in your theme's accent by where it comes from: a solid outline for a video you have downloaded, a faded one for a video from a channel you follow or have indexed, and none for a channel new to you, with a legend beside the home tabs (on a phone, at the top of the **Algorithm** panel). Live cards keep their red ring instead. **Refresh** reshuffles the less certain picks and asks for new videos (at most every 20 minutes); while the new picks load, its ↻ turns and a **Loading new picks…** note (the loading animation, with the words under it) sits over the dimmed cards. On a phone, **Algorithm** and **Refresh** are the sliders and ↻ icons beside the tabs. Back from a video shows the same cards in the same order, at the place you left; picking the tab ranks them anew.
 
 ### Tuning Recommended
 
@@ -151,7 +153,7 @@ Hover a Recommended card to see why it is there; its **⋯** menu offers **Why t
 
 Each slider has a small tick under it at the Balanced value, and lists mark it **(default)**; **(?)** beside a setting explains it.
 
-**Save as…** names your settings ("Weeknight", "Learning") so you can switch between them from the picker; tick **Share with other accounts** to offer one to everyone here (they see your name beside it). Someone using your shared algorithm gets your later changes; if they move a setting, it becomes their own copy, so nobody changes yours. After moving a setting on one of your own, **Save to “name”** writes the change back. When you delete an algorithm or stop sharing it (or delete your account), everyone else using it gets a private copy, saved as “name (from you)”, so their feed does not change; your own Custom settings are never overwritten. Your interests and blocked topics are never part of a saved algorithm.
+Once you have moved a setting, **Save as preset** names your settings ("Weeknight", "Learning") so you can switch between them from the picker; tick **Share with other accounts** to offer one to everyone here (they see your name beside it). Someone using your shared algorithm gets your later changes; if they move a setting, it becomes their own copy, so nobody changes yours. After moving a setting on one of your own, **Save to “name”** writes the change back. When you delete an algorithm or stop sharing it (or delete your account), everyone else using it gets a private copy, saved as “name (from you)”, so their feed does not change; your own Custom settings are never overwritten. Your interests and blocked topics are never part of a saved algorithm.
 
 Only your own feed changes. How it works: [ADR 0024](../adr/0024-tunable-recommended-plus.md).
 

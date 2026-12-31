@@ -44,21 +44,26 @@ THUMB_GRAB_MAX_CONCURRENT = 2
 THUMB_GRAB_QUEUE_WAIT_SEC = 30.0
 
 
+def _busy() -> HTTPException:
+    """No slot came free in time. Feeds, comments and the player wait for the same
+    slots as a pasted link, so the message names none of them."""
+    return HTTPException(
+        status_code=429,
+        detail="The server is busy. Try again in a moment.",
+        headers={"Retry-After": "5"},
+    )
+
+
 class ConcurrencyLimit:
     """At most ``max_concurrent`` callers inside ``slot()``; the rest wait, then 429."""
 
-    def __init__(self, label: str, max_concurrent: int, wait_sec: float) -> None:
-        self.label = label
+    def __init__(self, max_concurrent: int, wait_sec: float) -> None:
         self.wait_sec = wait_sec
         self._slots = threading.BoundedSemaphore(max_concurrent)
 
     def _acquire(self) -> None:
         if not self._slots.acquire(timeout=self.wait_sec):
-            raise HTTPException(
-                status_code=429,
-                detail=f"Too many {self.label} in progress. Try again shortly.",
-                headers={"Retry-After": "5"},
-            )
+            raise _busy()
 
     def _release(self) -> None:
         self._slots.release()
@@ -81,7 +86,7 @@ class ExtractionGate(ConcurrencyLimit):
     """
 
     def __init__(self, max_concurrent: int, wait_sec: float, timeout_sec: float):
-        super().__init__("link checks", max_concurrent, wait_sec)
+        super().__init__(max_concurrent, wait_sec)
         self.timeout_sec = timeout_sec
         self._pool = concurrent.futures.ThreadPoolExecutor(
             max_workers=max_concurrent, thread_name_prefix="extract-gate"
@@ -122,11 +127,7 @@ class YtdlpSlots:
             with anyio.fail_after(self.wait_sec):
                 await self.limiter.acquire_on_behalf_of(borrower)
         except TimeoutError as exc:
-            raise HTTPException(
-                status_code=429,
-                detail="Too many link checks in progress. Try again shortly.",
-                headers={"Retry-After": "5"},
-            ) from exc
+            raise _busy() from exc
         try:
             yield
         finally:
@@ -144,9 +145,7 @@ def new_extraction_gate() -> ExtractionGate:
 
 
 def new_thumbnail_grab_limit() -> ConcurrencyLimit:
-    return ConcurrencyLimit(
-        "thumbnail grabs", THUMB_GRAB_MAX_CONCURRENT, THUMB_GRAB_QUEUE_WAIT_SEC
-    )
+    return ConcurrencyLimit(THUMB_GRAB_MAX_CONCURRENT, THUMB_GRAB_QUEUE_WAIT_SEC)
 
 
 def extraction_gate(request: Request) -> ExtractionGate:

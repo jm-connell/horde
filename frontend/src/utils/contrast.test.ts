@@ -7,6 +7,19 @@ import {
 } from "./contrast";
 
 describe("contrast", () => {
+  it("keeps a bright accent bright on a dark theme", () => {
+    // The Custom theme's own defaults, where cyan just misses AA on one tint.
+    const surfaces: Rgb[] = [
+      [8, 9, 12],
+      [62, 63, 65],
+      [56, 87, 92],
+    ];
+    const text = mutedTextFor(surfaces, [34, 211, 238]);
+    for (const s of surfaces) {
+      expect(contrastRatio(text, s)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("matches the WCAG reference ratios", () => {
     expect(contrastRatio([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);
     expect(contrastRatio([119, 119, 119], [255, 255, 255])).toBeCloseTo(

@@ -33,7 +33,7 @@ from ..schemas import (
     VideoRead,
 )
 from ..services import chapters as chapters_svc
-from ..services import library, user_state
+from ..services import library, source_changes, user_state
 from ..services.auth.accounts import AuthUser
 from ..services.metadata import sprites_exist
 from ..services.ytdlp_extract import is_library_short
@@ -333,6 +333,10 @@ def _to_read(
         metadata_synced_at=as_utc(video.metadata_synced_at),
         source_title=video.source_title,
         source_description=video.source_description,
+        source_title_changed=video.title_is_custom
+        and source_changes.is_open(require_id(video), "title"),
+        source_description_changed=video.description_is_custom
+        and source_changes.is_open(require_id(video), "description"),
         title_is_custom=video.title_is_custom,
         description_is_custom=video.description_is_custom,
         subtitles_pending=video.subtitles_pending,
@@ -353,14 +357,16 @@ def _to_read(
 
 
 def resolve_media(video: Video) -> Path:
+    file_missing = CodedHTTPException(
+        404, "This video's file isn't on this server", "video_file_missing"
+    )
     if video.status == VideoStatus.missing:
-        raise CodedHTTPException(
-            404, "This video's file isn't on this server", "video_file_missing"
-        )
+        raise file_missing
     path = (get_paths().downloads / video.file_path).resolve()
     # Guard against path traversal escaping the downloads root.
     if get_paths().downloads not in path.parents and path != get_paths().downloads:
         raise HTTPException(status_code=400, detail="Invalid file path")
+    # Moved, renamed or deleted outside Horde, or on a drive that is not mounted.
     if not path.exists():
-        raise HTTPException(status_code=404, detail="File missing on disk")
+        raise file_missing
     return path

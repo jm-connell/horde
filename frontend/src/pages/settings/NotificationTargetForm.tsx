@@ -227,7 +227,7 @@ export default function NotificationTargetForm({
                   <span className="block text-sm text-gray-200">
                     {event.label}
                   </span>
-                  <span className="block text-xs text-muted">
+                  <span className="block text-xs text-muted empty:hidden">
                     {event.description}
                   </span>
                 </span>
@@ -253,7 +253,7 @@ export default function NotificationTargetForm({
                       <span className="block text-sm text-gray-300">
                         {option.label}
                       </span>
-                      <span className="block text-xs text-muted">
+                      <span className="block text-xs text-muted empty:hidden">
                         {option.description}
                       </span>
                     </span>

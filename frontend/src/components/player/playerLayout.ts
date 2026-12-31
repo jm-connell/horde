@@ -24,7 +24,7 @@ export function playerLayout({
   subtitleSize,
 }: LayoutInput) {
   const wrapperClass = isMini
-    ? `player-mini relative w-full overflow-hidden bg-black leading-none${canMoveMini ? " cursor-grab active:cursor-grabbing" : ""}`
+    ? `player-mini relative max-h-[60vh] w-full overflow-hidden bg-black leading-none${canMoveMini ? " cursor-grab active:cursor-grabbing" : ""}`
     : isNativeFullscreen
       ? "relative flex h-full w-full items-center justify-center overflow-hidden bg-black leading-none"
       : mode === "windowed"
@@ -32,7 +32,7 @@ export function playerLayout({
         : "relative w-full overflow-hidden bg-black leading-none";
 
   const innerClass = `${
-    !isMini && (mode === "windowed" || isNativeFullscreen)
+    isMini || mode === "windowed" || isNativeFullscreen
       ? "relative h-full w-full leading-none"
       : "relative w-full leading-none"
   }${isMobile && !isMini ? " player-touch" : ""}`;
@@ -51,6 +51,20 @@ export function playerLayout({
       : isMobile
         ? "mx-auto block max-h-[70vh] w-full bg-black object-contain"
         : "mx-auto block max-h-[85vh] w-full bg-black object-contain";
+  // Before a stream's first picture (and while it loads again) the element has
+  // no shape of its own and would shrink to a strip; `auto` lets the video's
+  // own shape win as soon as it is known.
+  const videoStyle =
+    isMini || isNativeFullscreen || mode === "windowed"
+      ? undefined
+      : { aspectRatio: `auto ${videoAspect ?? "16 / 9"}` };
   const subtitleClass = `sub-${subtitleSize}`;
-  return { wrapperClass, innerClass, miniStyle, videoClass, subtitleClass };
+  return {
+    wrapperClass,
+    innerClass,
+    miniStyle,
+    videoClass,
+    videoStyle,
+    subtitleClass,
+  };
 }

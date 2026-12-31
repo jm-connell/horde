@@ -53,6 +53,7 @@ def main() -> None:
     os.environ.pop("YTDLP_POT_BASE_URL", None)
     os.environ.pop("OLLAMA_BASE_URL", None)
     os.environ.pop("OPENROUTER_API_KEY", None)
+    # HORDE_BASE_PATH does pass: frontend/e2e/base-path.spec.ts sets it.
 
     import uvicorn
 

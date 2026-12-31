@@ -192,6 +192,40 @@ def test_a_finished_stream_clip_becomes_its_own_video(init_db, fake, add_video):
     assert "download_ranges" in download["opts"]
 
 
+@pytest.mark.parametrize("listed_in", ["description", "chapters"])
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        # From inside "Setup" into "Build": both, on the clip's own clock.
+        (90, 200, [(0, "Setup"), (30, "Build")]),
+        # A clip that starts with a chapter does not carry the one before it.
+        (60, 200, [(0, "Setup"), (60, "Build")]),
+        # Inside one chapter there is nothing to list.
+        (5, 10, []),
+    ],
+)
+def test_a_clip_has_the_chapters_of_its_own_part(
+    client, init_db, fake, listed_in, start, end, expected
+):
+    whole = [(1, "Intro"), (60, "Setup"), (120, "Build"), (300, "Outro")]
+    info = make_info(YT, "Workshop", description="How it is made.")
+    if listed_in == "chapters":
+        info["chapters"] = [{"start_time": t, "title": c} for t, c in whole]
+    else:
+        lines = [f"{t // 60}:{t % 60:02d} {c}" for t, c in whole]
+        info["description"] = "\n".join(["How it is made.", "", *lines, "", "Thanks!"])
+    fake.add(URL, info)
+    run_job_inline(_add_clip_job(init_db, start, end))
+
+    (clip,) = _videos(init_db)
+    body = client.get(f"/api/videos/{clip.id}").json()
+    assert [(c["start_sec"], c["title"]) for c in body["chapters"]] == expected
+    # The page reads the description for chapters too, so it must not list the
+    # whole video's times.
+    assert "Intro" not in body["description"]
+    assert "How it is made." in body["description"]
+
+
 def test_a_clip_retried_with_the_js_client_keeps_its_range(
     init_db, fake, monkeypatch, add_video
 ):

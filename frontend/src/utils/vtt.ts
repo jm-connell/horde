@@ -289,3 +289,44 @@ export function revealedWordCount(line: CaptionLine, t: number): number {
   if (n === 0 && line.words.length > 0 && t >= line.startSec) return 1;
   return n;
 }
+
+export interface NativeCue {
+  startSec: number;
+  endSec: number;
+  /** Cue text: the words still to come are in a class of their own. */
+  text: string;
+}
+
+const escapeCue = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * The lines as cues for the browser's own captions (picture in picture, the
+ * iPhone's fullscreen). Its player shows two of YouTube's rolling lines at once
+ * and never moves the highlight, so each word gets a cue of its own: the line
+ * being spoken, with the words to come there but unseen (`.later`), which keeps
+ * the line from moving as they appear.
+ */
+export function nativeCues(lines: CaptionLine[]): NativeCue[] {
+  return lines.flatMap((line, at) => {
+    const { words } = line;
+    const timed = words[words.length - 1].startSec > words[0].startSec;
+    if (!timed) {
+      const { startSec, endSec } = line;
+      return [{ startSec, endSec, text: escapeCue(line.text) }];
+    }
+    const next = lines[at + 1]?.startSec ?? Infinity;
+    const lineEnd = Math.min(line.endSec, next);
+    return words.flatMap((word, i) => {
+      const startSec = i === 0 ? line.startSec : word.startSec;
+      const endSec = Math.min(words[i + 1]?.startSec ?? lineEnd, lineEnd);
+      if (endSec <= startSec) return [];
+      const join = (part: CaptionWord[]) =>
+        escapeCue(part.map((w) => w.text).join(" "));
+      const later = join(words.slice(i + 1));
+      const said = join(words.slice(0, i + 1));
+      const text = later ? `${said}<c.later> ${later}</c>` : said;
+      return [{ startSec, endSec, text }];
+    });
+  });
+}

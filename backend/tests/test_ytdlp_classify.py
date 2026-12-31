@@ -2,6 +2,9 @@
 
 import re
 
+import pytest
+
+from app.context import current
 from app.services.ytdlp_common import (
     ERROR_KIND_BOT,
     ERROR_KIND_COOKIES,
@@ -110,6 +113,17 @@ def test_desktop_bot_check_messages_do_not_mention_docker(monkeypatch):
     assert "Compose bgutil-pot" in msg
 
 
+def test_a_refusal_by_another_site_is_not_blamed_on_youtube():
+    raw = "ERROR: [Rumble] v1: Unable to download webpage: HTTP Error 403: Forbidden"
+    kind, msg = classify_ytdlp_error(raw, url="https://rumble.com/v1-a-dog.html")
+    assert kind == ERROR_KIND_UNKNOWN
+    assert msg.startswith("The site refused the request (HTTP 403).")
+    assert not re.search(r"youtube|yt-dlp|POT", msg, re.I)
+    kind, msg = classify_ytdlp_error(raw, url="https://youtu.be/dQw4w9WgXcQ")
+    assert kind == ERROR_KIND_POT
+    assert msg.startswith("YouTube rejected")
+
+
 def test_classify_rate_unavailable_postprocess():
     kind, _ = classify_ytdlp_error("HTTP Error 429: Too Many Requests")
     assert kind == ERROR_KIND_RATE_LIMIT
@@ -133,7 +147,7 @@ def test_classify_empty_unknown():
     assert "obscure" in msg
 
 
-def test_classify_ansi_stripped_bot(monkeypatch):
+def test_classify_ansi_stripped_bot(tmp_dirs, monkeypatch):
     monkeypatch.setattr(
         "app.services.ytdlp_common.pot_provider_configured", lambda: True
     )
@@ -145,7 +159,59 @@ def test_classify_ansi_stripped_bot(monkeypatch):
     assert "does not send cookies" in msg.lower()
 
 
-def test_http_detail_for_error_shape(monkeypatch):
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Sign in to confirm you’re not a bot", ERROR_KIND_BOT),
+        ("PO Token required for this player", ERROR_KIND_POT),
+        ("HTTP Error 403: Forbidden", ERROR_KIND_POT),
+    ],
+)
+def test_a_refusal_with_the_provider_up_is_not_blamed_on_it(
+    tmp_dirs, monkeypatch, raw, expected
+):
+    """People were sent to check a helper that Settings showed as connected."""
+    monkeypatch.setattr(
+        "app.services.ytdlp_common.pot_provider_configured", lambda: True
+    )
+    current().pot_provider_up = True
+    kind, msg = classify_ytdlp_error(raw)
+    assert kind == expected
+    assert msg.startswith("YouTube is refusing this server for now")
+    assert "try again" in msg
+    assert not re.search(r"provider|sidecar|bgutil|POT\b|cookies", msg)
+
+    # Not asked yet: nothing is claimed about it either way.
+    current().pot_provider_up = None
+    _, msg = classify_ytdlp_error(raw)
+    assert "for now" not in msg
+
+    current().pot_provider_up = False
+    _, msg = classify_ytdlp_error(raw)
+    assert "PO token provider is not answering" in msg
+
+
+def test_a_provider_yt_dlp_could_not_reach_is_named(tmp_dirs, monkeypatch):
+    monkeypatch.setattr(
+        "app.services.ytdlp_common.pot_provider_configured", lambda: True
+    )
+    current().pot_provider_up = True  # at the last ping, up to 30 seconds ago
+    _, msg = classify_ytdlp_error(
+        "ERROR: [youtube] x: [pot:bgutil:http] Error reaching GET "
+        "http://bgutil-pot:4416/ping: Connection refused"
+    )
+    assert "PO token provider is not answering" in msg
+
+
+def test_a_rate_limit_says_to_wait():
+    _, msg = classify_ytdlp_error("HTTP Error 429: Too Many Requests")
+    assert msg == (
+        "The site is refusing this server for now (too many requests). "
+        "Wait a while, then try again."
+    )
+
+
+def test_http_detail_for_error_shape(tmp_dirs, monkeypatch):
     monkeypatch.setattr(
         "app.services.ytdlp_common.pot_provider_configured", lambda: True
     )

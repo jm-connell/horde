@@ -20,11 +20,48 @@ export const PRESET_LABELS: Record<string, string> = {
   "1080p": "1080p",
   "720p": "720p",
   "480p": "480p",
-  audio: "Audio (best)",
+  audio: "Audio only (best)",
   "audio-160": "Audio · 160 kbps",
   "audio-128": "Audio · 128 kbps",
   "audio-64": "Audio · 64 kbps",
 };
+
+/**
+ * A quality in as few letters as fit a small button. The lowest preset also
+ * stands for everything smaller: with the `height` it gives, it says that
+ * ("240p") instead of promising 480p.
+ */
+export function qualityLabel(preset: string, height?: number | null): string {
+  if (height && preset === "480p" && height < 420)
+    return formatResolution(height);
+  if (preset === "best") return "Best";
+  if (preset === "audio") return "Audio only";
+  if (isAudioPreset(preset)) return `Audio ${preset.slice("audio-".length)}k`;
+  return PRESET_LABELS[preset] ?? preset;
+}
+
+/** What a video offers, best first, without "Best available": that is the top one. */
+export function orderedPresets(presets: string[]): string[] {
+  const offered = new Set(presets);
+  return PRESET_ORDER.filter((p) => p !== "best" && offered.has(p));
+}
+
+/**
+ * The quality a video of this height is, by the nearest tier, as the server
+ * sorts them (`height_to_tier`): a wide 1920×960 picture is YouTube's 1080p.
+ */
+export function presetForHeight(height: number): string {
+  const tiers = [2160, 1440, 1080, 720, 480];
+  const off = (tier: number) => Math.abs(height - tier);
+  return `${tiers.reduce((best, tier) => (off(tier) < off(best) ? tier : best))}p`;
+}
+
+/**
+ * What a channel's new uploads are saved in until another quality is picked:
+ * the server's own default (`channel_autodownload.DEFAULT_PRESET`). Not the
+ * account's default quality, which is for downloads started by hand.
+ */
+export const NEW_UPLOADS_PRESET = "1080p";
 
 /** Choices for the default download quality (Settings → Library, setup). */
 export const DEFAULT_PRESET_OPTIONS = PRESET_ORDER.map((value) => ({

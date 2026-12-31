@@ -15,8 +15,9 @@ export function sharedUrlFromParams(params: URLSearchParams): string | null {
   return null;
 }
 
-/** The `javascript:` link a browser bookmark runs on the page being viewed. */
-export function bookmarkletHref(origin: string): string {
-  const target = JSON.stringify(`${origin}/download?url=`);
+/** The `javascript:` link a browser bookmark runs on the page being viewed.
+ *  `horde` is Horde's own address, without a trailing slash. */
+export function bookmarkletHref(horde: string): string {
+  const target = JSON.stringify(`${horde}/download?url=`);
   return `javascript:void(window.open(${target}+encodeURIComponent(location.href),"_blank"))`;
 }

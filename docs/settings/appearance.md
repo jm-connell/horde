@@ -6,7 +6,7 @@ You can change a great deal about how Horde looks without knowing how to code: e
 
 ## Themes
 
-Built-in `data-theme` values (plus **Custom**). The palette dropdown lists the dark palettes first, then the light ones, then Custom.
+Built-in `data-theme` values (plus **Custom**). The palette dropdown lists the dark palettes first, then the light ones, then Custom, and opens at the current one. With the keyboard, the up and down arrows put each palette on the page as they reach it: **Enter** keeps it, **Escape** (or Back on a phone) brings back the one from before the list was opened.
 
 | Value | Label | Group |
 |-------|--------|-------|
@@ -36,7 +36,7 @@ When theme is `custom`, `customColors` supplies:
 | Field | Default | Notes |
 |-------|---------|--------|
 | `accent` | `#22d3ee` | Accent / interactive chrome |
-| `background` | `#08090c` | Page background |
+| `background` | `#08090c` | Page background. On a light one the text goes dark and the borders darker than the page, as in the built-in light themes |
 
 ### Saved custom theme presets
 
@@ -81,7 +81,7 @@ Three settings on the same four steps, each changed on its own:
 | `large` | 1.125× | 260 px | one fewer |
 | `xl` | 1.25× | 290 px | two fewer, but never under three |
 
-Interface size is applied as the `documentElement` font-size (16 px at `medium`), which every `rem` follows; the key is still called `fontSize`. Legacy `uiScale` percentages migrate into its four steps. Text size multiplies the type scale (`--ui-text-scale`): text set in fixed pixels (a few 10 px labels) and lines of a fixed height (the text under a video card) keep their size. Card widths are at the default interface size and grow with it; a grid too narrow for three cards of that width shows fewer. The Continue watching row's cards scale by the same steps. Phones show one card to a row at every card size.
+Interface size is applied as the `documentElement` font-size (16 px at `medium`), which every `rem` follows; the key is still called `fontSize`. Legacy `uiScale` percentages migrate into its four steps. Text size multiplies the type scale (`--ui-text-scale`), small labels and badges included; lines of a fixed height (the text under a video card) keep theirs. Card widths are at the default interface size and grow with it; a grid too narrow for three cards of that width shows fewer. The Continue watching row's cards scale by the same steps. Phones show one card to a row at every card size.
 
 ## Background effects
 
@@ -275,7 +275,7 @@ A generated “HTML element wiki” is intentionally **not** shipped — compone
 
 ## Sign-in page
 
-The sign-in page (with its two-step code and **Forgot password?** screens) wears the look of the last account that signed in on this browser: its theme or custom colors, its background (the animation with its sliders, or its custom image with blur and tint) and its panel transparency, blur and tint. It follows that account's changes as they are made, so it is the same after signing out and when a session runs out. Until someone has signed in on the browser, or after a factory reset, the page has the default look. Creating the first administrator, accepting an invite and setting up a required two-step sign-in keep the default look: they belong to an account that is not the last one here, or to none yet.
+The sign-in page (with its two-factor code and **Forgot password?** screens) wears the look of the last account that signed in on this browser: its theme or custom colors, its interface and text size, its background (the animation with its sliders, or its custom image with blur and tint) and its panel transparency, blur and tint. It follows that account's changes as they are made, so it is the same after signing out and when a session runs out. Until someone has signed in on the browser, or after a factory reset, the page has the default look. Creating the first administrator, accepting an invite and setting up a required two-factor authentication keep the default look: they belong to an account that is not the last one here, or to none yet.
 
 Only the look is kept, under its own `localStorage` key `horde.login-look`, apart from the [preferences cache](index.md#three-layer-persistence) that is wiped at every sign-in and sign-out: no username, custom CSS, font, history or other preference. A custom image is copied into this browser's IndexedDB (`horde-login-look`) while you are signed in, because the server only hands background images to a signed-in browser; an image over 10 MB is not copied, and the page then shows the look without it. Choosing another background replaces or drops the copy.
 

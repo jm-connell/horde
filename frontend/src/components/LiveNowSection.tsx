@@ -4,7 +4,7 @@ import { useSettings } from "../hooks/useSettings";
 import { useStreamWarmup } from "../hooks/useStreamWarmup";
 import ChannelAvatar from "./ChannelAvatar";
 import { useLiveNow } from "../queries/follows";
-import { formatViewerCount } from "../utils/followUrl";
+import { formatViewerCount, liveHref } from "../utils/followUrl";
 import { joinDotList } from "../utils";
 import RollingNumber from "./RollingNumber";
 
@@ -38,7 +38,7 @@ export default function LiveNowSection() {
       <ul className="space-y-0.5">
         {rows.map((item) => {
           const sub = joinDotList([item.title, item.game]);
-          const href = `/watch?url=${encodeURIComponent(item.watch_url)}&channel=${encodeURIComponent(item.channel_name ?? "")}`;
+          const href = liveHref(item);
           return (
             <li key={item.video_id}>
               <button

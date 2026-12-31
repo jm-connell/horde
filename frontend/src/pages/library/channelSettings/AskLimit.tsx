@@ -145,15 +145,12 @@ export default function AskLimit({ channel }: { channel: AskChannel }) {
         </button>
       </div>
       <p id="ask-limit-hint" className="mt-1.5 text-xs text-muted">
-        {own
-          ? "This channel has its own limit."
-          : "This channel follows the limit for every channel."}{" "}
-        {ASK_LIMIT_MIN}–{ASK_LIMIT_MAX.toLocaleString()}.
+        {ASK_LIMIT_MIN}–{ASK_LIMIT_MAX.toLocaleString()}
         {channel.channel_total != null &&
-          ` The channel has ${channel.channel_total.toLocaleString()} videos.`}
+          ` · ${channel.channel_total.toLocaleString()} on the channel`}
         {own && (
           <>
-            {" "}
+            {" · "}
             <button
               type="button"
               onClick={() => void followDefault()}

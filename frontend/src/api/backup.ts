@@ -12,7 +12,7 @@ import type {
 } from "../types";
 import {
   ApiError,
-  apiErrorFrom,
+  apiErrorFromXhr,
   collectPages,
   CSRF_HEADER,
   jsonInit,
@@ -20,6 +20,7 @@ import {
   type ReadOptions,
   request,
 } from "./client";
+import { withBase } from "../basePath";
 
 /**
  * Restore routes: the admin ones, or the first-run ones that work only while
@@ -93,7 +94,7 @@ export const backupApi = {
   ): Promise<PreparedRestore> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", `${restoreBase(opts.firstRun)}/upload`);
+      xhr.open("POST", withBase(`${restoreBase(opts.firstRun)}/upload`));
       xhr.setRequestHeader(CSRF_HEADER, "1");
       xhr.upload.onprogress = (e) => {
         if (!opts.onProgress || !e.lengthComputable) return;
@@ -108,12 +109,7 @@ export const backupApi = {
           }
           return;
         }
-        const resp = new Response(xhr.responseText, {
-          status: xhr.status,
-          statusText: xhr.statusText,
-          headers: { "Content-Type": "application/json" },
-        });
-        void apiErrorFrom(resp).then(reject, reject);
+        void apiErrorFromXhr(xhr).then(reject);
       };
       xhr.onerror = () =>
         reject(new ApiError("The upload stopped: the connection was lost"));

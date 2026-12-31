@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { isYoutubeChannelUrl } from "../../components/channelFeedYoutubeSearch";
 import { useAuth } from "../../context/AuthContext";
@@ -22,12 +22,15 @@ import {
  * chips that sum up its active policies.
  */
 export default function ChannelHeader({
+  leading,
   channel,
   channelUrl,
   stat,
   autodownload,
   onOpenSettings,
 }: {
+  /** Before the picture: the folded channel list's arrow. */
+  leading?: ReactNode;
   channel: string;
   channelUrl: string | null;
   /** The channel's row in the library list (absent for a channel not in it). */
@@ -64,7 +67,7 @@ export default function ChannelHeader({
     youtube && askChannels.data
       ? {
           section: "ask",
-          label: askIndexedLabel(asked),
+          label: askIndexedLabel(asked, askChannels.data.reading),
           tone: asked?.status === "error" ? "error" : "muted",
         }
       : null;
@@ -73,6 +76,7 @@ export default function ChannelHeader({
     <div className="mb-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
+          {leading}
           <ChannelAvatar
             channel={channel}
             channelUrl={youtube ? channelUrl : null}
@@ -84,7 +88,7 @@ export default function ChannelHeader({
             <p className="truncate text-xs text-muted">{meta}</p>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
           {indexChip && (
             <ChipButton
               chip={indexChip}

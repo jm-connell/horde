@@ -9,7 +9,10 @@ import { loadChannelUrlMap, saveChannelUrl } from "../libraryStorage";
 /** Opening a channel from the rail, a remote hit or a feed card, and renaming one. */
 export function useChannelNavigation(input: {
   activeChannel: string | null;
-  setActiveChannel: (channel: string | null) => void;
+  setActiveChannel: (
+    channel: string | null,
+    options?: { replace?: boolean }
+  ) => void;
   setActiveTag: (tag: string | null) => void;
   update: (patch: Partial<Settings>) => void;
   /** Called after a channel opens, e.g. to close the narrow-screen rail. */
@@ -70,7 +73,7 @@ export function useChannelNavigation(input: {
         showToast(
           "Retention rules were turned off because the channels were merged"
         );
-      if (activeChannel === oldName) setActiveChannel(next);
+      if (activeChannel === oldName) setActiveChannel(next, { replace: true });
     } catch (err) {
       showError(`Could not rename channel: ${describeError(err)}`);
     }

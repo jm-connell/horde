@@ -5,7 +5,13 @@ from datetime import UTC, datetime
 import pytest
 from sqlmodel import Session
 
-from app.models import ChannelAutodownload, ChannelCatalog, ChannelRetention
+from app.models import (
+    ChannelAutodownload,
+    ChannelCatalog,
+    ChannelRetention,
+    KbChannel,
+    KbChannelStatus,
+)
 from app.services import follows
 
 
@@ -156,3 +162,25 @@ def test_automatic_downloads_can_be_turned_off_from_their_card(
 
     [card] = cards()
     assert (card["following"], card["autodownload"]) == (True, False)
+
+
+def test_what_ask_does_with_a_channel_comes_with_it(client, init_db, admin_user):
+    with Session(init_db["engine"]) as s:
+        for handle, name in (("@asked", "Asked"), ("@quiet", "Quiet")):
+            follows.follow(s, admin_user.id, f"https://youtube.com/{handle}", name)
+        # Known to Ask by its other address.
+        s.add(
+            KbChannel(
+                channel_url="https://youtube.com/channel/UC" + "a" * 22,
+                channel_name="Asked",
+                status=KbChannelStatus.indexing,
+            )
+        )
+        s.commit()
+
+    items = client.get("/api/channels/subscriptions").json()["items"]
+
+    assert [(i["channel_name"], i["ask_status"]) for i in items] == [
+        ("Asked", "indexing"),
+        ("Quiet", None),
+    ]

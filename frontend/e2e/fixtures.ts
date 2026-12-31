@@ -64,6 +64,14 @@ export const test = base.extend({
 
 export { expect };
 
+/** The browser's history stands for `open` open dialogs, sheets and panels
+ *  (backStack.ts). What was closed takes its entry along a moment later: wait
+ *  for that before a reload or `goto`, which it would call off. */
+export const settled = (page: Page, open = 0) =>
+  expect
+    .poll(() => page.evaluate(() => window.history.state?.layers ?? 0))
+    .toBe(open);
+
 /** Narrow screens keep the nav links behind a menu button; open it if needed. */
 export async function ensureNavVisible(page: Page) {
   const toggle = page.getByRole("button", { name: "Toggle navigation menu" });
@@ -99,10 +107,17 @@ export function hasDesktopPlayerChrome(page: Page): boolean {
   return (page.viewportSize()?.width ?? 0) >= 768;
 }
 
+/** A channel in the list beside the library (a card's buttons can have its
+ *  name too: they name their video). */
+export const channelRow = (page: Page, name: string) =>
+  page
+    .locator("[data-horde='channel-list']")
+    .getByRole("button", { name: new RegExp(name) });
+
 /** Open a channel page from Home: rail button on desktop, `?channel=` on phones. */
 export async function openChannel(page: Page, name: string) {
   if (hasChannelRail(page)) {
-    await page.getByRole("button", { name: new RegExp(name) }).click();
+    await channelRow(page, name).click();
   } else {
     await page.goto(`/?channel=${encodeURIComponent(name)}`);
   }
@@ -149,6 +164,32 @@ export async function queuedJobId(page: Page): Promise<number> {
   const job = jobs.find((j) => j.status === "queued");
   expect(job).toBeTruthy();
   return job!.id;
+}
+
+/** The small layout (`useIsMobile`): the actions of a video are in its ••• menu. */
+export function onPhone(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () =>
+      matchMedia(
+        "(max-width: 768px), (orientation: landscape) and (max-height: 500px)"
+      ).matches
+  );
+}
+
+/** Open the Download panel of the watch page, wherever its button is. */
+export async function openDownload(page: Page) {
+  if (await onPhone(page)) await page.getByTitle("More actions").click();
+  await page.locator("[data-horde='download-button']").click();
+  const panel = page.getByRole("dialog", { name: "Download" });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Save the video of the watch page to this device, from the Download panel. */
+export async function saveToDevice(page: Page) {
+  const panel = await openDownload(page);
+  await panel.locator("[data-place='device']").click();
+  await panel.getByRole("button", { name: /^Download/ }).click();
 }
 
 export function videoCard(page: Page, title: string) {

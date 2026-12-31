@@ -5,7 +5,7 @@ export const fieldLabel = "mb-1 block text-xs font-medium text-gray-400";
 export const numberInput =
   "w-20 rounded-md border border-ink-700 bg-ink-950 px-2 py-1 text-sm text-gray-100 outline-hidden focus:border-accent disabled:opacity-50";
 
-/** One titled block of the channel settings sheet, with a one-line explanation. */
+/** One titled block of the channel settings sheet, with at most a short line under its title. */
 export default function SettingsSection({
   id,
   title,
@@ -15,7 +15,8 @@ export default function SettingsSection({
 }: {
   id: ChannelSettingsSection;
   title: string;
-  description: string;
+  /** Only what somebody would get wrong without it. */
+  description?: string;
   /** Shown when the account may look but not change this section. */
   readOnlyNote?: string | null;
   children: ReactNode;
@@ -34,11 +35,13 @@ export default function SettingsSection({
       >
         {title}
       </h3>
-      <p className="mt-0.5 text-xs text-muted">{description}</p>
+      {description && (
+        <p className="mt-0.5 text-xs text-muted">{description}</p>
+      )}
       {readOnlyNote && (
         <p className="mt-2 text-xs text-warning">{readOnlyNote}</p>
       )}
-      <div className="mt-4">{children}</div>
+      <div className="mt-3">{children}</div>
     </section>
   );
 }

@@ -30,7 +30,7 @@ weekday × hour chart are the viewer's, whatever zone the server runs in.
 from __future__ import annotations
 
 import threading
-from collections import Counter, OrderedDict
+from collections import Counter, OrderedDict, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
@@ -377,21 +377,17 @@ def _streak(active: set[date], today: date) -> int:
     return count
 
 
-def _watched_union(user_id: int, since: datetime | None, *, finished: bool) -> Any:
-    """Ids of the videos watched (or finished) since ``since``, from both tables.
+def _watched_union(user_id: int, since: datetime | None) -> Any:
+    """Ids of the videos watched since ``since``, from both tables.
 
     ``user_video_state`` carries the history from before watch time was recorded.
     """
     timed = select(col(UserWatchTime.video_id)).where(
         col(UserWatchTime.user_id) == user_id,
         col(UserWatchTime.video_id).is_not(None),
-        (col(UserWatchTime.finished) > 0)
-        if finished
-        else col(UserWatchTime.seconds) > 0,
+        col(UserWatchTime.seconds) > 0,
     )
-    stamp = col(
-        UserVideoState.finished_at if finished else UserVideoState.last_watched_at
-    )
+    stamp = col(UserVideoState.last_watched_at)
     states = select(col(UserVideoState.video_id)).where(
         col(UserVideoState.user_id) == user_id, stamp.is_not(None)
     )
@@ -401,14 +397,14 @@ def _watched_union(user_id: int, since: datetime | None, *, finished: bool) -> A
     return union(timed, states).subquery()
 
 
-def _watched_keys(user_id: int, since: datetime | None, *, finished: bool) -> Any:
-    """Keys of the videos watched (or finished) since ``since``, library or streamed.
+def _watched_keys(user_id: int, since: datetime | None) -> Any:
+    """Keys of the videos watched since ``since``, library or streamed.
 
     A video's YouTube id when it has one, else ``video:<id>``, so a video both
     streamed and later watched in the library counts once. ``user_stream_state``
     carries the streams from before they were timed.
     """
-    library = _watched_union(user_id, since, finished=finished)
+    library = _watched_union(user_id, since)
     video_id = library.c[0]
     library_keys = (
         select(
@@ -420,13 +416,9 @@ def _watched_keys(user_id: int, since: datetime | None, *, finished: bool) -> An
     timed = select(col(UserWatchTime.yt_id)).where(
         col(UserWatchTime.user_id) == user_id,
         col(UserWatchTime.yt_id).is_not(None),
-        (col(UserWatchTime.finished) > 0)
-        if finished
-        else col(UserWatchTime.seconds) > 0,
+        col(UserWatchTime.seconds) > 0,
     )
-    stamp = col(
-        UserStreamState.finished_at if finished else UserStreamState.last_watched_at
-    )
+    stamp = col(UserStreamState.last_watched_at)
     streamed = select(col(UserStreamState.yt_id)).where(
         col(UserStreamState.user_id) == user_id, stamp.is_not(None)
     )
@@ -436,19 +428,64 @@ def _watched_keys(user_id: int, since: datetime | None, *, finished: bool) -> An
     return union(library_keys, timed, streamed).subquery()
 
 
-def _distinct_videos(
-    session: Session, user_id: int, since: datetime | None, *, finished: bool
-) -> int:
-    """Videos watched (or finished) since ``since``, in the library or streamed."""
-    keys = _watched_keys(user_id, since, finished=finished)
+def _distinct_videos(session: Session, user_id: int, since: datetime | None) -> int:
+    """Videos watched since ``since``, in the library or streamed."""
+    keys = _watched_keys(user_id, since)
     return int(session.scalar(select(func.count()).select_from(keys)) or 0)
+
+
+def _finished_on(
+    session: Session, user_id: int, since: datetime | None, zone: tzinfo
+) -> dict[date, set[str]]:
+    """The videos finished on each day since ``since``, keys as in
+    ``_watched_keys``: one played to its end twice was finished once."""
+    hour, finished = col(UserWatchTime.hour_start), col(UserWatchTime.finished) > 0
+    key = func.coalesce(
+        col(Video.youtube_id), "video:" + func.cast(col(Video.id), String)
+    )
+    library, streamed = (
+        col(UserVideoState.finished_at),
+        col(UserStreamState.finished_at),
+    )
+    timed = [
+        select(key, hour)
+        .join(UserWatchTime, col(UserWatchTime.video_id) == col(Video.id))
+        .where(col(UserWatchTime.user_id) == user_id, finished),
+        select(col(UserWatchTime.yt_id), hour).where(
+            col(UserWatchTime.user_id) == user_id,
+            col(UserWatchTime.yt_id).is_not(None),
+            finished,
+        ),
+    ]
+    # From before watch time was kept, and only those: this date moves on when a
+    # finished video is opened again.
+    untimed = [
+        select(key, library)
+        .join(UserVideoState, col(UserVideoState.video_id) == col(Video.id))
+        .where(col(UserVideoState.user_id) == user_id, library.is_not(None)),
+        select(col(UserStreamState.yt_id), streamed).where(
+            col(UserStreamState.user_id) == user_id, streamed.is_not(None)
+        ),
+    ]
+    found: dict[date, set[str]] = defaultdict(set)
+    known: set[str] = set()
+    for queries in (timed, untimed):
+        rows = [row for query in queries for row in session.exec(query).all()]
+        fresh = [(video, as_utc(at)) for video, at in rows if video not in known]
+        for video, when in fresh:
+            if not video or not when:
+                continue
+            known.add(video)
+            if since is None or when >= as_utc(since):
+                found[when.astimezone(zone).date()].add(video)
+    return found
 
 
 def _watched_youtube_ids(
     session: Session, user_id: int, since: datetime | None
 ) -> set[str]:
     """YouTube ids of the videos watched in Horde since ``since`` (to not count twice)."""
-    keys = _watched_keys(user_id, since, finished=False)
+    keys = _watched_keys(user_id, since)
     return {
         str(key)
         for key in session.exec(select(keys.c[0])).all()
@@ -511,19 +548,17 @@ def compute(
         select(
             col(UserWatchTime.hour_start),
             func.sum(col(UserWatchTime.seconds)),
-            func.sum(col(UserWatchTime.finished)),
         )
         .where(col(UserWatchTime.user_id) == user_id)
         .group_by(col(UserWatchTime.hour_start))
     ).all()
-    per_day: dict[date, tuple[float, int]] = {}
+    per_day: dict[date, float] = {}
     local_hours: list[tuple[datetime, float]] = []
-    for hour_start, hour_seconds, hour_finished in hourly:
+    for hour_start, hour_seconds in hourly:
         local = as_utc(hour_start).astimezone(zone)
         secs = float(hour_seconds or 0)
         local_hours.append((local, secs))
-        day_secs, day_fins = per_day.get(local.date(), (0.0, 0))
-        per_day[local.date()] = (day_secs + secs, day_fins + int(hour_finished or 0))
+        per_day[local.date()] = per_day.get(local.date(), 0.0) + secs
 
     youtube = _youtube_hours(session, user_id, zone) if include_youtube else []
     youtube_days: Counter[date] = Counter()
@@ -536,16 +571,16 @@ def compute(
     else:
         start = today - timedelta(days=span - 1)
     since = None if span is None else _local_midnight_utc(start, zone)
+    finished_on = _finished_on(session, user_id, since, zone)
 
     days: list[HistoryStatsDay] = []
     day = start
     while day <= today:
-        day_secs, day_fins = per_day.get(day, (0.0, 0))
         days.append(
             HistoryStatsDay(
                 day=day.isoformat(),
-                seconds=day_secs,
-                finished=day_fins,
+                seconds=per_day.get(day, 0.0),
+                finished=len(finished_on.get(day, ())),
                 youtube_views=youtube_days.get(day, 0),
             )
         )
@@ -554,7 +589,7 @@ def compute(
     previous = None
     if span is not None:
         before = start - timedelta(days=span)
-        previous = sum(v[0] for d, v in per_day.items() if before <= d < start)
+        previous = sum(v for d, v in per_day.items() if before <= d < start)
     watched_days = [d for d in days if d.seconds > 0]
     active_days = [d for d in days if d.seconds > 0 or d.youtube_views > 0]
     best = max(watched_days, key=lambda d: d.seconds, default=None)
@@ -568,7 +603,7 @@ def compute(
     in_range = [(local, n) for local, n in youtube if start <= local.date() <= today]
     youtube_views = sum(n for _local, n in in_range)
     youtube_hours: list[list[int]] | None = None
-    videos_started = _distinct_videos(session, user_id, since, finished=False)
+    videos_started = _distinct_videos(session, user_id, since)
     channels = _top_channels(session, user_id, since)
     # Only a range with YouTube views changes anything (ranking included).
     if youtube_views:
@@ -592,7 +627,7 @@ def compute(
             user_id,
             since,
         )
-    active = {d for d, v in per_day.items() if v[0] > 0} | set(youtube_days)
+    active = {d for d, v in per_day.items() if v > 0} | set(youtube_days)
 
     return HistoryStats(
         range=range_key,
@@ -603,7 +638,7 @@ def compute(
             watch_seconds=watch_seconds,
             previous_watch_seconds=previous,
             videos_started=videos_started,
-            videos_finished=_distinct_videos(session, user_id, since, finished=True),
+            videos_finished=len(set().union(*finished_on.values())),
             active_days=len(active_days),
             current_streak_days=_streak(active, today),
             youtube_views=youtube_views,

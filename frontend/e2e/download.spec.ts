@@ -1,17 +1,27 @@
-import { expect, queuedJobId, streamQueueEvents, test } from "./fixtures";
+import type { APIRequestContext, Page } from "@playwright/test";
+import {
+  contextAs,
+  CSRF_HEADERS,
+  expect,
+  queuedJobId,
+  streamQueueEvents,
+  test,
+} from "./fixtures";
 
 test("download form previews a link and switches destination", async ({
   page,
 }) => {
   await page.goto("/download");
   await expect(
-    page.getByText("Paste a YouTube or other supported link.")
+    page.getByRole("heading", { name: "Download", level: 1 })
   ).toBeVisible();
   const download = page.getByRole("button", { name: /^Download( \(|$)/ });
   await expect(download).toBeDisabled();
 
   await page
-    .getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    .getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
     .fill("https://example.invalid/watch?v=e2eclip");
   await expect(page.getByPlaceholder("Auto-detected").first()).toHaveValue(
     "E2E preview clip",
@@ -28,11 +38,11 @@ test("download form previews a link and switches destination", async ({
     "1080p"
   );
 
-  await page.getByRole("button", { name: "Save to this device" }).click();
+  await page.getByRole("button", { name: /^This device/ }).click();
   await expect(
     page.getByRole("button", { name: /^Download to this device/ })
   ).toBeVisible();
-  await page.getByRole("button", { name: "Save to library" }).click();
+  await page.getByRole("button", { name: /^Library On/ }).click();
   await expect(download).toBeVisible();
   await expect(page.getByRole("button", { name: "Paste" })).toBeVisible();
 });
@@ -51,7 +61,9 @@ test("a list of links with a YouTube Short in it sends them all", async ({
   });
   await page.goto("/download");
   await page
-    .getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    .getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
     .fill(links.join(", "));
   await page.locator("form button[type=submit]").click();
   await expect.poll(() => sent).toEqual(links);
@@ -70,7 +82,7 @@ test("no Paste button where the Clipboard API is unavailable", async ({
   });
   await page.goto("/download");
   await expect(
-    page.getByText("Paste a YouTube or other supported link.")
+    page.getByRole("heading", { name: "Download", level: 1 })
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Paste" })).toHaveCount(0);
 });
@@ -138,6 +150,11 @@ test("the Download link rings the progress of running downloads", async ({
   // Only queued: the count, but nothing is running yet.
   await expect(link).toContainText("1");
   await expect(ring).toHaveCount(0);
+  const barHeight = () =>
+    page
+      .locator("header[data-horde='nav']")
+      .evaluate((bar) => bar.getBoundingClientRect().height);
+  const height = await barHeight();
 
   frames = [
     {
@@ -149,6 +166,8 @@ test("the Download link rings the progress of running downloads", async ({
     },
   ];
   await expect(ring).toHaveAttribute("data-current-value", "40");
+  // The ring is taller than the count: the bar, and the page under it, stay.
+  expect(await barHeight()).toBe(height);
 
   // The ring goes with the count when the count is turned off.
   await page.goto("/settings?tab=library");
@@ -205,7 +224,9 @@ test("a shared link fills the form and previews, but never queues itself", async
   await page.goto(`/download?${shared}`);
 
   await expect(
-    page.getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    page.getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
   ).toHaveValue("https://example.invalid/watch?v=e2eclip");
   await expect(page.getByPlaceholder("Auto-detected").first()).toHaveValue(
     "E2E preview clip",
@@ -221,7 +242,9 @@ test("a shared link fills the form and previews, but never queues itself", async
 
   await page.reload();
   await expect(
-    page.getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    page.getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
   ).toHaveValue("");
 });
 
@@ -230,16 +253,16 @@ test("a plain ?url= link prefills the form", async ({ page }) => {
     `/download?url=${encodeURIComponent("https://example.invalid/watch?v=e2eclip")}`
   );
   await expect(
-    page.getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    page.getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
   ).toHaveValue("https://example.invalid/watch?v=e2eclip");
   await expect.poll(() => new URL(page.url()).search).toBe("");
 });
 
 test("the bookmarklet help builds a link for this server", async ({ page }) => {
   await page.goto("/download");
-  await page
-    .getByRole("button", { name: "Send links from your browser" })
-    .click();
+  await page.getByRole("button", { name: "Send links via bookmark" }).click();
   const link = page.getByRole("link", { name: "Send to Horde" });
   const href = await link.getAttribute("href");
   expect(href).toMatch(/^javascript:/);
@@ -303,7 +326,9 @@ test("a queued download can be renamed, cancelled and cleared; a failed one retr
 
   await page.goto("/download");
   await page
-    .getByPlaceholder("Video, playlist or channel URL (YouTube, etc.)")
+    .getByPlaceholder(
+      "YouTube link, playlist, channel, etc. (accepts comma-separated links)"
+    )
     .fill("https://example.invalid/watch?v=e2eclip");
   await expect(page.getByPlaceholder("Auto-detected").first()).toHaveValue(
     "E2E preview clip"
@@ -334,6 +359,10 @@ test("a queued download can be renamed, cancelled and cleared; a failed one retr
 
   // Cancelling asks first, then stops the job.
   await renamed.getByRole("button", { name: "Cancel download" }).click();
+  // The other answer is not a second "Cancel".
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Keep downloading" })
+  ).toBeVisible();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Cancel download" })
@@ -343,6 +372,12 @@ test("a queued download can be renamed, cancelled and cleared; a failed one retr
       async () => (await jobs()).find((j) => j.url.includes("e2eclip"))?.status
     )
     .toBe("cancelled");
+  // It can be asked for again, and taking its card away loses no video.
+  await expect(renamed.getByRole("button", { name: "Retry" })).toBeVisible();
+  await renamed.getByRole("button", { name: "Remove from list" }).click();
+  const remove = page.getByRole("dialog", { name: "Remove this card?" });
+  await expect(remove).toContainText("Nothing was saved");
+  await remove.getByRole("button", { name: "Cancel" }).click();
 
   // The seeded bot-check failure is put back in the queue and moves up to
   // the active downloads.
@@ -383,7 +418,7 @@ test("saving a library video to the device downloads its file", async ({
 
   await page.getByRole("button", { name: "More actions" }).click();
   const saving = page.waitForEvent("download");
-  await page.getByRole("menuitem", { name: "Save file to device" }).click();
+  await page.getByRole("menuitem", { name: "Save as a video file" }).click();
   const download = await saving;
   expect(new URL(download.url()).pathname).toBe(`/api/videos/${kiln.id}/file`);
   expect(download.suggestedFilename()).toMatch(/\.mp4$/);
@@ -392,4 +427,167 @@ test("saving a library video to the device downloads its file", async ({
   expect(file.status()).toBe(200);
   expect(file.headers()["content-disposition"]).toMatch(/^attachment/);
   expect((await file.body()).length).toBeGreaterThan(100);
+});
+
+test("a link that cannot be read does not keep the last video's title", async ({
+  page,
+}) => {
+  await page.route(/\/api\/downloads\/preview\?.*unreadable/, (route) =>
+    route.fulfill({
+      status: 400,
+      json: { detail: "Could not read link", code: "extract_failed" },
+    })
+  );
+  await page.goto("/download");
+  const url = page.getByLabel("Video URL");
+  const title = page.getByPlaceholder("Auto-detected").first();
+  await url.fill("https://example.invalid/watch?v=e2eclip");
+  await expect(title).toHaveValue("E2E preview clip", { timeout: 15_000 });
+  await url.fill("https://example.invalid/unreadable");
+  await expect(page.getByText("Could not read link")).toBeVisible();
+  await expect(title).toHaveValue("");
+});
+
+test("two links pasted on two lines are both kept", async ({ page }) => {
+  await page.goto("/download");
+  const url = page.getByLabel("Video URL");
+  await url.focus();
+  await url.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData(
+      "text/plain",
+      "https://youtu.be/aaaaaaaaaaa\nhttps://youtu.be/bbbbbbbbbbb"
+    );
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  });
+  await expect(url).toHaveValue(
+    "https://youtu.be/aaaaaaaaaaa, https://youtu.be/bbbbbbbbbbb"
+  );
+});
+
+test("a download that ended before its title was known shows its link", async ({
+  page,
+}) => {
+  await page.route(/\/api\/downloads$/, async (route) => {
+    const response = await route.fetch();
+    const [seed] = (await response.json()) as Record<string, unknown>[];
+    const untitled = { ...seed, title: null, title_override: null };
+    await route.fulfill({
+      response,
+      json: [
+        {
+          ...untitled,
+          id: 9101,
+          status: "error",
+          url: "https://www.youtube.com/watch?v=e2efailed01",
+        },
+        {
+          ...untitled,
+          id: 9102,
+          status: "cancelled",
+          url: "https://vimeo.com/76979871",
+        },
+        { ...untitled, id: 9103, status: "cancelled", url: "" },
+        {
+          ...untitled,
+          id: 9104,
+          status: "queued",
+          url: "https://example.invalid/waiting",
+        },
+      ],
+    });
+  });
+  await page.goto("/download");
+  await expect(
+    page.getByText("youtube.com/watch?v=e2efailed01", { exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText("vimeo.com/76979871", { exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("Untitled video", { exact: true })).toBeVisible();
+  // Only what still waits or runs is being worked on.
+  await expect(page.getByText("Working…")).toHaveCount(1);
+});
+
+test("other people's downloads are named as theirs, and cleared only on request", async ({
+  page,
+  request,
+  browser,
+  baseURL,
+}) => {
+  const member = await contextAs(browser, baseURL, "member");
+  /** A download to a device that was cancelled, so it is in the recent ones. */
+  const deviceJob = async (api: APIRequestContext, name: string) => {
+    const added = await api.post("/api/downloads", {
+      headers: CSRF_HEADERS,
+      data: {
+        url: `https://example.invalid/watch?v=${name}`,
+        quality_preset: "720p",
+        destination: "device",
+        title_override: name,
+      },
+    });
+    expect(added.ok(), await added.text()).toBeTruthy();
+    const { id } = (await added.json()) as Job;
+    const ended = await api.post(`/api/downloads/${id}/cancel`, {
+      headers: CSRF_HEADERS,
+    });
+    expect(ended.ok()).toBeTruthy();
+  };
+  await deviceJob(member.request, "Members clip");
+  await deviceJob(request, "Admins clip");
+
+  // The administrator is told whose device; nobody else is.
+  const card = (on: Page, title: string) =>
+    on.locator(".ui-panel").filter({ hasText: title }).last();
+  await page.goto("/download");
+  await expect(card(page, "Members clip")).toContainText("To member’s device");
+  await expect(card(page, "Admins clip")).toContainText("To your device");
+  const theirs = await member.newPage();
+  await theirs.goto("/download");
+  await expect(card(theirs, "Members clip")).toContainText("To your device");
+  await expect(card(theirs, "Admins clip")).toContainText("To another device");
+
+  // The list is everyone's: a member takes only their own cards off it.
+  const remove = { name: "Remove from list" };
+  await expect(
+    card(theirs, "Members clip").getByRole("button", remove)
+  ).toBeVisible();
+  await expect(
+    card(theirs, "Admins clip").getByRole("button", remove)
+  ).toHaveCount(0);
+  await expect(
+    card(page, "Members clip").getByRole("button", remove)
+  ).toBeVisible();
+
+  // A member clears their own list only.
+  await theirs.getByRole("button", { name: "Clear yours" }).click();
+  await expect(theirs.getByText("Members clip")).toHaveCount(0);
+  await expect(theirs.getByText("Admins clip")).toBeVisible();
+  await theirs.getByRole("button", { name: "Clear yours" }).click();
+  await expect(
+    theirs.getByText("None of these downloads are yours")
+  ).toBeVisible();
+
+  // An administrator too, unless they say it is for everybody.
+  await deviceJob(member.request, "Members second clip");
+  await page.reload();
+  await page.getByRole("button", { name: "Clear all" }).click();
+  const ask = page.getByRole("dialog", {
+    name: "Clear other people’s downloads too?",
+  });
+  await expect(ask).toContainText("1 finished download of other people");
+  await ask.getByRole("button", { name: "Keep them" }).click();
+  await expect(page.getByText("Admins clip")).toHaveCount(0);
+  await expect(page.getByText("Members second clip")).toBeVisible();
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await ask.getByRole("button", { name: "Clear for everybody" }).click();
+  await expect(page.getByText("Members second clip")).toHaveCount(0);
+  await member.close();
 });

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expectNoSeriousViolations } from "./axe";
-import { CSRF_HEADERS, expect, test } from "./fixtures";
+import { CSRF_HEADERS, expect, settled, test } from "./fixtures";
 import { H264_MEDIA } from "./stream-media";
 
 /** Record a watch of a video played without downloading (cleaned up by the test). */
@@ -52,6 +52,8 @@ test("streamed videos are in History and can be removed from it", async ({
   await expect(dialog).toContainText("cannot be undone");
   await dialog.getByRole("button", { name: "Remove" }).click();
   await expect(entry).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await settled(page);
   await page.reload();
   await expect(card(page, "histstream1")).toHaveCount(0);
 });

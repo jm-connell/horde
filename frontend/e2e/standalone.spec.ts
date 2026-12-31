@@ -3,6 +3,7 @@ import {
   CSRF_HEADERS,
   expect,
   morphDone,
+  openDownload,
   queuedJobId,
   streamQueueEvents,
   test,
@@ -69,6 +70,22 @@ async function launch(page: Page, path: string) {
   await page.goto(path);
   await page.addStyleTag({
     content: "html, body { overscroll-behavior: none; }",
+  });
+}
+
+/** The tab bar leaves while the page scrolls down: bring it back. */
+async function scrollUpABit(page: Page) {
+  // The scroll before this one is reported with the next frame, and the browser
+  // would make one move of both.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done))
+      )
+  );
+  await page.evaluate(() => window.scrollBy(0, -20));
+  await expect(page.locator("[data-horde='tab-bar']")).toBeInViewport({
+    ratio: 1,
   });
 }
 
@@ -166,6 +183,53 @@ test("the first page of the app has nothing to swipe back to", async ({
   await expect(page).toHaveURL(/\/history$/);
 });
 
+test("a swipe closes the dialog or sheet on top before it goes back", async ({
+  page,
+}) => {
+  await openFirstVideo(page);
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = () => drag(cdp, [[4, 760], ...rightwards(4, 200, 760)]);
+  await page.getByTitle("More actions").click();
+  await page.getByRole("menuitem", { name: /^Delete/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await swipe();
+  await expect(dialog).toHaveCount(0);
+
+  const sheet = page.getByRole("dialog", { name: "Download" });
+  // On the sheet, and on the dimmed page above it.
+  for (const y of [760, 300]) {
+    await openDownload(page);
+    await drag(cdp, [[4, y], ...rightwards(4, 200, y)]);
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/watch\//);
+  }
+
+  await swipe();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("the Home tab goes to the top, also from under Ask", async ({ page }) => {
+  await launch(page, "/");
+  await expect(videoCard(page, "Kiln fire")).toBeVisible();
+  const bar = page.locator("[data-horde='tab-bar']");
+  const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await scrollUpABit(page);
+  await bar.getByRole("button", { name: "Ask" }).click();
+  await expect(page.locator("[data-horde='help-chat']")).toBeVisible();
+  // The tab bar is away while the question box has the focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  expect(await scrolled()).toBeGreaterThan(500);
+  await bar.getByRole("link", { name: "Home" }).click();
+  await expect(page.locator("[data-horde='help-chat']")).toHaveCount(0);
+  await expect.poll(scrolled).toBe(0);
+  // It is not taken back down as Ask's history entry goes.
+  await page.waitForTimeout(300);
+  expect(await scrolled()).toBe(0);
+});
+
 test("a browser tab has no edge swipe", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, "standalone", {
@@ -218,12 +282,14 @@ test("the installed app on a phone has a floating tab bar", async ({
       })
     )
     .toBe(400);
+  await scrollUpABit(page);
   await tabs.getByRole("link", { name: "Download" }).click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
   // The page ends above the bar: its last line is not hidden behind it.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const footer = await page.getByRole("link", { name: "Docs" }).boundingBox();
+  await scrollUpABit(page);
   const island = await tabs.locator(".ui-panel").boundingBox();
   expect(footer!.y + footer!.height).toBeLessThanOrEqual(island!.y);
   // A floating island: clear of the screen's sides and bottom.
@@ -452,6 +518,7 @@ test("Liquid glass turns the floating bars into glass that bends", async ({
   ).toHaveAttribute("data-refract", "");
   const filterId = await glass.locator("filter").getAttribute("id");
   // A wider bar (another tab's label open) gets a map of its own size.
+  await scrollUpABit(page);
   await tabs.getByRole("link", { name: "Download" }).click();
   await expect(glass.locator("filter")).not.toHaveId(filterId!);
   await expect(tabs.locator("a, button")).toHaveText([
@@ -556,6 +623,7 @@ test("the nav follows the keyboard when Search opens it from far down", async ({
     .toBeGreaterThan(600);
   await expect(header).toHaveAttribute("data-nav-hidden", "true");
 
+  await scrollUpABit(page);
   await fakeKeyboard(page, 300, 420);
   await page
     .getByRole("navigation", { name: "Tabs" })
@@ -610,4 +678,133 @@ test("pulling Recommended down reshuffles it instead of reloading", async ({
   await drag(cdp, [[195, 300], ...downwards(195, 300, 520)]);
   await refreshed;
   expect(await kept(page)).toBe(true);
+});
+
+const navBars = (page: Page) => ({
+  top: page.locator("[data-horde='nav']"),
+  tabs: page.locator("[data-horde='tab-bar']"),
+});
+
+test("the tab bar and the header leave on scrolling down and return on scrolling up", async ({
+  page,
+}) => {
+  await launch(page, "/download");
+  const { top, tabs } = navBars(page);
+  await expect(tabs).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        window.scrollTo(0, 150); // again until the page has loaded its length
+        return window.scrollY;
+      })
+    )
+    .toBe(150);
+  await expect(tabs).not.toBeInViewport();
+  await expect(top).not.toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 100));
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+  await expect(top).toBeInViewport({ ratio: 1 });
+});
+
+test("turning the phone back brings the bars back on a page too short to scroll", async ({
+  page,
+}) => {
+  // A page moved by the turn itself is not always reported (iPhone), so the
+  // bars cannot count on a scroll event to come back.
+  await page.addInitScript(() =>
+    window.addEventListener(
+      "scroll",
+      (e) => {
+        if ((window as Window & { mute?: boolean }).mute)
+          e.stopImmediatePropagation();
+      },
+      true
+    )
+  );
+  await launch(page, "/playlists");
+  const { top, tabs } = navBars(page);
+  const cdp = await page.context().newCDPSession(page);
+  const turn = (width: number, height: number) =>
+    cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+  await turn(844, 390);
+  await page.waitForTimeout(600);
+  await page.evaluate(() => window.scrollTo(0, 60));
+  await expect(top).toHaveAttribute("data-nav-hidden", "true");
+  await page.evaluate(() => {
+    (window as Window & { mute?: boolean }).mute = true;
+  });
+  await turn(390, 844);
+  await expect(top).not.toHaveAttribute("data-nav-hidden");
+  await expect(top).toBeInViewport({ ratio: 1 });
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+  await tabs.getByRole("link", { name: "Home" }).tap();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("Ask is not offered while offline", async ({ page }) => {
+  await launch(page, "/");
+  const { tabs } = navBars(page);
+  await expect(tabs.getByRole("button", { name: "Ask" })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("horde:offlineMode", "1"));
+  await page.reload();
+  await expect(page.locator("[data-horde='offline-page']")).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Home" })).toBeVisible();
+  await expect(tabs.getByRole("button", { name: "Ask" })).toHaveCount(0);
+  await expect(page.locator("[data-horde='nav-ask']")).toHaveCount(0);
+});
+
+test.describe("captions in the iPhone's own fullscreen player", () => {
+  // The caption file is answered here, not by the worker.
+  test.use({ serviceWorkers: "block" });
+
+  test("are centred, where YouTube's file asks for the left edge", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      // An iPhone has no element fullscreen, only the video's own player.
+      for (const name of ["requestFullscreen", "webkitRequestFullscreen"])
+        Object.defineProperty(Element.prototype, name, { value: undefined });
+      Object.assign(HTMLVideoElement.prototype, {
+        webkitEnterFullscreen(this: HTMLVideoElement) {
+          this.dispatchEvent(new Event("webkitbeginfullscreen"));
+        },
+      });
+    });
+    await page.route(/\/api\/videos\/\d+\/subtitles\/en/, (route) =>
+      route.fulfill({
+        contentType: "text/vtt",
+        body: "WEBVTT\n\n00:00:00.000 --> 00:00:59.000 align:start position:0%\nHello there\n",
+      })
+    );
+    await page.route(/\/api\/videos\/\d+$/, async (route) => {
+      const video = await (await route.fetch()).json();
+      await route.fulfill({
+        json: { ...video, subtitles: [{ lang: "en", path: "x.en.vtt" }] },
+      });
+    });
+    await openFirstVideo(page);
+    const video = page.locator("video").first();
+    await video.evaluate((v: HTMLVideoElement) => v.pause());
+    const cc = page.getByRole("button", { name: "CC (subtitles)" });
+    await cc.tap();
+    await expect(cc).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".subtitle-overlay")).toContainText(
+      "Hello there"
+    );
+    await page.getByRole("button", { name: "Fullscreen", exact: true }).tap();
+    await expect
+      .poll(() =>
+        video.evaluate((v: HTMLVideoElement) => {
+          const [track] = v.textTracks;
+          const cue = track?.cues?.[0] as VTTCue | undefined;
+          return [track?.mode, cue?.align, cue?.position];
+        })
+      )
+      .toEqual(["showing", "center", "auto"]);
+  });
 });

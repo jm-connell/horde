@@ -1,6 +1,6 @@
-"""The ticket between the password step and the code step of a two-step sign-in.
+"""The ticket between the password step and the code step of a two-factor sign-in.
 
-A correct password for an account with two-step sign-in does not start a session.
+A correct password for an account with two-factor authentication does not start a session.
 It returns a *ticket* instead, and ``POST /api/auth/login/totp`` trades the ticket
 plus a code for the session. A ticket is:
 
@@ -9,7 +9,7 @@ plus a code for the session. A ticket is:
 * **short lived**: five minutes;
 * **bound to the account's credentials**: the HMAC covers ``ticket_epoch``, which
   changes when the password does (and when the second factor is switched), so a
-  ticket outlives neither a password reset nor turning two-step sign-in off or on;
+  ticket outlives neither a password reset nor turning two-factor authentication off or on;
 * **single use** and **tried at most five times**: the registry below (in memory,
   on the ``AuthRuntime``; a restart forgets it, so tickets die with the process)
   lets a nonce succeed once, and five wrong codes burn it. Someone who knows the

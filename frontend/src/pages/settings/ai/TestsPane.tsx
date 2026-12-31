@@ -25,7 +25,7 @@ import type {
 } from "../../../types";
 import { formatUsdCost } from "../../../utils";
 import { INPUT_COMPACT, PANEL_BTN } from "../constants";
-import { useSettingsPage } from "../context";
+import { useSettingsPage, useShownSection } from "../context";
 import { Section, Toggle } from "../ui";
 import BasicCompare from "./BasicCompare";
 import ModelField from "./ModelField";
@@ -77,6 +77,7 @@ export default function TestsPane() {
     if (runId !== null || view) window.scrollTo({ top: 0 });
   }, [runId, view]);
   const { showToast, showError } = useSettingsPage();
+  useShownSection(true); // The search does not hide this pane.
   const { aiDraft, aiStatus } = useAiPage();
   const tests = useModelTests();
   const overview = tests.overview;
@@ -87,7 +88,11 @@ export default function TestsPane() {
     ? embedList.embedding_models
     : (embedList?.models ?? []);
   const aiOff = !aiDraft.enabled || aiStatus?.configured === false;
-  const offReason = aiOff ? "Turn on AI in Providers first." : null;
+  const offReason = !aiOff
+    ? null
+    : aiDraft.enabled
+      ? "Set up a provider first."
+      : "Turn on AI in Providers first.";
 
   const back = () =>
     setParams((p) => {
@@ -236,7 +241,7 @@ function TestSetSection({
       anchor="ai-model-tests"
       first
       title="Test set"
-      description="What each feature should find in a sample of your videos, written once by a strong model."
+      description="What each feature should find in your videos."
     >
       <div className="max-w-3xl space-y-4">
         {summary ? (
@@ -286,7 +291,7 @@ function TestSetSection({
           <div className="space-y-3">
             <ModelField
               label="Test writer"
-              tip="Writes the test set once. Tests never use it."
+              tip="Only writes the test set. Pick a strong one."
               value={writer}
               models={models}
               placeholder="e.g. openai/gpt-6.1-terra"
@@ -434,7 +439,6 @@ function RunSection({
                 <div key={index} className="relative max-w-xl">
                   <ModelField
                     label={`${title} model ${index + 1}`}
-                    tip="Up to four per setting."
                     badges={
                       value && (
                         <ModelBadges

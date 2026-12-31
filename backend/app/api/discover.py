@@ -233,6 +233,8 @@ def discover_feed(
     use_seed = page.seed if page.seed is not None else seed
     if use_seed is None:
         use_seed = today_seed()
+    if not cursor:
+        ctx.live.look(user.id)
     if not cursor and not prefetch:
         gather.note_viewed(session, ctx.discovery, user.id)
     feed = ranked_feed(session, ctx.discovery, user.id, use_seed, fresh=not cursor)

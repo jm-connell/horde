@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChannelFeedEntry, ContinueStream, Video } from "../types";
 import ChannelFeedCard from "./ChannelFeedCard";
 import VideoCard from "./VideoCard";
+import { useConfirm } from "../context/ConfirmContext";
 import { ChevronIcon, CloseIcon } from "./icons";
 
 interface Props {
@@ -45,6 +46,7 @@ export default function ContinueWatchingRow({
   onDismissYoutube,
   onDownloadYoutube,
 }: Props) {
+  const confirm = useConfirm();
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollingRef = useRef(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -115,6 +117,18 @@ export default function ContinueWatchingRow({
     })),
   ].sort((a, b) => b.at - a.at);
 
+  const clearAll = async () => {
+    const ok = await confirm({
+      title: "Clear Continue watching?",
+      body: "The videos leave this row in this browser. Your history stays, with where you stopped, and a video comes back here when you watch more of it.",
+      confirmLabel: "Clear all",
+      cancelLabel: "Keep them",
+    });
+    if (!ok) return;
+    onDismissAll(videos.map((v) => v.id));
+    onDismissYoutube?.([...streams, ...youtube].map((e) => e.id ?? e.url));
+  };
+
   return (
     <section className="mb-4 sm:mb-6">
       <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
@@ -122,12 +136,7 @@ export default function ContinueWatchingRow({
           Continue watching
         </h2>
         <button
-          onClick={() => {
-            onDismissAll(videos.map((v) => v.id));
-            onDismissYoutube?.(
-              [...streams, ...youtube].map((e) => e.id ?? e.url)
-            );
-          }}
+          onClick={() => void clearAll()}
           className="text-xs text-muted hover:text-accent"
         >
           Clear all

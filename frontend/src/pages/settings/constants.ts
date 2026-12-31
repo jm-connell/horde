@@ -23,6 +23,9 @@ export const CHIP =
 export const CHIP_ACTIVE =
   "ui-panel ui-interactive rounded-lg border border-accent/50 bg-accent/15 px-3 py-2 text-sm font-medium text-accent transition-colors";
 export const PANEL_BTN = button("secondary", "sm");
+/** The heading of a group of settings inside a section. */
+export const SUBHEAD =
+  "mb-2 text-xs font-semibold uppercase tracking-wider text-muted";
 export const INPUT =
   "ui-panel w-full max-w-md rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-gray-100 outline-hidden focus:border-accent";
 /** Short values: numbers, filters, times. */
@@ -36,45 +39,31 @@ export const INPUT_KEY =
   "ui-panel w-48 max-w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-gray-100 outline-hidden focus:border-accent";
 
 export const CATALOG_INDEX_TIP =
-  "YouTube channels only. When you download from a channel or open its feed, Horde lists that channel’s uploads in the background (titles, then descriptions for the newest 200) so feed search works across the library without loading every page from YouTube. Non-YouTube sources are skipped. Settings → System → Refresh video lists catches new channels and new uploads on ready lists; Full relist re-walks every channel. What Ask indexes (what channels say in their videos) is separate: Settings → Library → Ask.";
+  "Lists a YouTube channel’s uploads in the background, so searching the channel finds all of them. Not the same as what Ask indexes.";
 export const STORAGE_LIMIT_TIP =
-  "Downloads wait, and start again by themselves, while the library is at this size. A download that has already started is allowed to finish, so the library can pass the limit by about one video per download slot. Imports are not held. Downloads also wait when the disk is nearly full (less than HORDE_MIN_FREE_GB free, 2 GB by default).";
+  "Downloads wait while the library is at this size. One that has started finishes, and imports are not held.";
 export const CATALOG_MAX_TIP =
-  "How many of each YouTube channel’s uploads Horde lists, newest first, for channel feed search and auto-download. It does not limit how many videos you can download or how many Ask indexes. Values above 1000 can take a long time and may slow other YouTube work while listing.";
+  "Newest first, for channel search and automatic downloads. It does not limit what you can download.";
 export const DIRECT_YOUTUBE_SEARCH_TIP =
-  "When on, a channel page’s search box also asks YouTube for that channel’s uploads that are not already in the results. Search text is sent to YouTube. YouTube-linked channels only; the YT control in a channel’s search box can override this per channel.";
+  "The YT button in a channel’s search box changes this for that channel.";
 export const DIRECT_YOUTUBE_SEARCH_CHANNEL_TIP =
   "Search this channel on YouTube. Search text is sent to YouTube.";
 export const YOUTUBE_VIDEO_SEARCH_TIP =
-  "When on, the main search bar also shows videos from all of YouTube that are not already in your library or channel video lists. Search text is sent to YouTube. Results load after you pause typing, or immediately if you press Enter. The YT control in the search bar toggles the same setting.";
+  "The YT button in the search bar is the same setting.";
 export const YOUTUBE_VIDEO_SEARCH_HEADER_TIP = "Toggle YouTube search results";
 export const DISCOVERY_TIP =
-  "Every few hours, for people who opened Recommended lately, Horde makes a few YouTube searches built from their interests and reads the up next list of videos they liked (at most 7 calls a person, 20 seconds apart and 30 an hour in all, behind anything you are doing). The search words are sent to YouTube. If YouTube pushes back, Horde waits before asking again.";
+  "A few searches for each person every few hours, built from what they watch.";
 export const METADATA_INTERVAL_TIP =
-  "How often Horde refreshes library video metadata and relists stale channel video lists in full.";
+  "For video metadata and channel video lists.";
 
+/** Status rows whose name does not say enough. */
 export const STATUS_TIPS = {
-  horde:
-    "The Horde release this install runs (a build from source without one shows its commit). Compared to GitHub so you can see if an update is available. Install it from the Updates section above.",
-  ytdlp:
-    "The downloader Horde uses to fetch metadata and video files from YouTube and other sites. Keep it current — extractors break when sites change.",
-  pot: "YouTube issues Proof-of-Origin (PO) tokens to tell real players from bots. Horde’s bgutil-pot sidecar mints them for yt-dlp. If this is down, downloads and previews often fail with bot-check errors.",
-  ai: "The AI provider (any OpenAI-compatible endpoint: OpenRouter, Ollama, LM Studio, …) used for summaries, tags, chat, and embeddings. Configure it under AI → Providers.",
+  ytdlp: "Fetches the videos. An old version breaks when sites change.",
+  pot: "Shows YouTube that Horde is not a bot. Without it, downloads often fail.",
   cookies:
-    "Browser or Netscape cookies for yt-dlp. Horde leaves them off public requests and only attaches them after an age-restricted or members-only block on that one video. Bot checks use the PO token sidecar, not cookies. This still identifies your account to YouTube for those gated videos.",
-  library:
-    "How many videos Horde has in its database and how much space they use — downloads and imports, including any still waiting in the import queue.",
-  pendingImport:
-    "Files in the Import queue that still need a title and channel before they join the library (dropped or scanned media).",
-  downloads:
-    "Download jobs that are queued or in progress. “Paused” means the download queue is stopped.",
-  aiQueue:
-    "Background AI work (embeddings, tags, summaries). Depth is waiting jobs; running/failed show worker progress. A blocked reason means the provider isn’t usable.",
-  catalogQueue:
-    "Channel video lists — walking YouTube upload lists so feed search works beyond the visible page.",
-  extractFailure:
-    "The most recent yt-dlp metadata error (bot check, age-restricted/private, PO token, and similar), including the video or channel it happened on. A video's own state (not out yet, removed, members-only) is not shown here.",
-  disk: "Free space on the downloads volume versus total size. Downloads and imports will fail if this runs out.",
+    "Sent only for age-restricted and members-only videos. They tell YouTube who you are.",
+  pendingImport: "Files on the Import page that need a title and channel.",
+  extractFailure: "The last video or channel that could not be read.",
 } as const;
 
 /** The steps of the interface, text and card size settings. */
@@ -162,12 +151,12 @@ export const AI_PROCESS_JOBS: {
 ];
 
 export const EMBED_MODEL_TIP =
-  "Embedding model — turns each video into embeddings used for semantic search, related videos, and filling category shelves. On Ollama, nomic-embed-text is a solid default (~0.5–1GB VRAM); on OpenRouter or OpenAI, openai/text-embedding-3-small. Leave empty to turn embeddings off. Changing it requires re-embedding the library.";
+  "For semantic search, related videos and categories. Changing it means embedding the whole library again.";
 export const BACKGROUND_MODEL_TIP =
-  "Background model — the jobs that run for every video: summaries, chapters, tags, category chips and duplicate checks. A cheap, fast model is right here. Ask answers with the Assistant model above. On Ollama, 3B-class models need about 3–6GB of VRAM.";
+  "Summaries, chapters, tags and duplicate checks. It runs for every video, so pick a cheap, fast one.";
 
 export const HELP_MODEL_TIP =
-  "Assistant model — the model Ask answers with: questions about channels, about a video and about Horde. Ask reads dozens of passages and cites each one, so a stronger model answers noticeably better; pick any model here without paying more for summaries and tags, which stay on the background model. It also invents the library's AI categories, one request per refresh. Left empty it is the background model, except on OpenRouter with a preset background model, where it is z-ai/glm-5.3-flash.";
+  "Answers in Ask and makes the categories. A stronger model answers noticeably better.";
 
 export const SUBTITLE_SIZES: { value: SubtitleSize; label: string }[] = [
   { value: "small", label: "Small" },
@@ -264,47 +253,21 @@ export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set([
 export const AI_SCHEDULE_OPTIONS: {
   value: AiSchedule;
   label: string;
-  description: string;
 }[] = [
-  {
-    value: "on_download",
-    label: "On download",
-    description:
-      "Embed and enrich tags when a video finishes downloading, and queue missing embeddings when the GPU job queue is idle",
-  },
-  {
-    value: "timer",
-    label: "Timer",
-    description: "Periodically embed videos that have no embeddings",
-  },
-  {
-    value: "set_time",
-    label: "Set time",
-    description: "Run once per day at a chosen local clock time",
-  },
-  {
-    value: "on_request",
-    label: "When requested",
-    description: "No automatic work — use Run now below",
-  },
+  { value: "on_download", label: "On download" },
+  { value: "timer", label: "Timer" },
+  { value: "set_time", label: "Set time" },
+  { value: "on_request", label: "When requested" },
 ];
 
 export const WORKLOAD_TIP =
-  "Applies with any provider. Light keeps invent samples and embedding queues " +
-  "small for quieter runs. Normal is the balanced default. Heavy uses larger invent " +
-  "samples, deeper subtitle context, and bigger embedding batches — more processing time, " +
-  "better coverage on large libraries. When the provider is Ollama, applying a workload " +
-  "also picks and downloads models that fit its GPU.";
+  "Heavy covers a large library better and takes longer. With Ollama, this also " +
+  "picks and downloads models that fit its GPU.";
 
 export const VRAM_OVERRIDE_TIP =
-  "When Ollama runs on another PC, Horde cannot always read that GPU. Enter its VRAM in " +
-  "GB (e.g. 12 for an RTX 4070 or RX 7800 XT) so workload and model picks match Ollama. " +
-  "Leave blank to autodetect: same-host probes NVIDIA, AMD (ROCm/sysfs), or Intel DRM; " +
-  "remote tries Ollama’s /api/info when available.";
+  "For an Ollama on another PC, whose GPU Horde cannot always read. Empty: detected.";
 
-export const SUMMARY_LENGTH_TIP =
-  "How long on-demand Watch summaries should be. Short ≈75–120 words, " +
-  "medium ≈200–280, long ≈300–400 (around 350). Medium and long also pull more caption context.";
+export const SUMMARY_LENGTH_TIP = "About 100, 240 or 350 words.";
 
 export const WORKLOAD_OPTIONS: { value: AiWorkloadProfile; label: string }[] = [
   { value: "light", label: "Light" },
@@ -415,63 +378,24 @@ export const OPENROUTER_RECOMMENDED_MODELS = [
 export const HOVER_MOTION_OPTIONS: {
   value: HoverMotion;
   label: string;
-  description: string;
 }[] = [
-  { value: "off", label: "Off", description: "No hover motion" },
-  {
-    value: "subtle",
-    label: "Subtle",
-    description: "Light lift and brightness on hover",
-  },
-  {
-    value: "lift",
-    label: "Lift",
-    description: "Cards rise with a soft shadow",
-  },
-  {
-    value: "glow",
-    label: "Glow",
-    description: "Accent glow around hovered surfaces",
-  },
-  {
-    value: "spotlight",
-    label: "Spotlight",
-    description: "A soft accent light follows the mouse round a card’s edge",
-  },
+  { value: "off", label: "Off" },
+  { value: "subtle", label: "Subtle" },
+  { value: "lift", label: "Lift" },
+  { value: "glow", label: "Glow" },
+  { value: "spotlight", label: "Spotlight" },
 ];
 
 export const NAV_INDICATOR_OPTIONS: {
   value: NavIndicator;
   label: string;
-  description: string;
 }[] = [
-  { value: "none", label: "None", description: "Static active state only" },
-  {
-    value: "liquid",
-    label: "Liquid",
-    description: "Jelly pill that morphs between items",
-  },
-  {
-    value: "underline",
-    label: "Underline",
-    description: "Sliding accent bar under the active item",
-  },
-  {
-    value: "fade",
-    label: "Fade",
-    description: "Soft pill that eases between items",
-  },
-  {
-    value: "dot",
-    label: "Dot",
-    description:
-      "A dot that stretches as it travels and settles under the item",
-  },
-  {
-    value: "focus",
-    label: "Focus",
-    description: "Viewfinder corners that glide over and lock onto the item",
-  },
+  { value: "none", label: "None" },
+  { value: "liquid", label: "Liquid" },
+  { value: "underline", label: "Underline" },
+  { value: "fade", label: "Fade" },
+  { value: "dot", label: "Dot" },
+  { value: "focus", label: "Focus" },
 ];
 
 export const TAB_STORAGE_KEY = "horde.settings.tab";

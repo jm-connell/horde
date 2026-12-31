@@ -171,7 +171,7 @@ export default function BackgroundActivity({
 
   let summary: ReactNode;
   if (running.length === 0 && queuedEntries.length === 0) {
-    summary = "Idle — nothing running";
+    summary = "Idle";
   } else {
     const parts: ReactNode[] = [];
     if (running.length) {
@@ -214,17 +214,12 @@ export default function BackgroundActivity({
         </div>
       )}
 
-      {running.length > 0 ? (
+      {running.length > 0 && (
         <ul className="space-y-2">
           {running.map((task) => (
             <RunningRow key={task.id} task={task} now={now} />
           ))}
         </ul>
-      ) : (
-        <p className="text-xs text-muted">
-          When Horde runs ffmpeg, downloads, AI jobs, or folder scans, they show
-          up here with why they started.
-        </p>
       )}
 
       {recent.length > 0 && (

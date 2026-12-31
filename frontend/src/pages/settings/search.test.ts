@@ -13,6 +13,9 @@ describe("matchesQuery", () => {
     expect(matchesQuery("theme", "color theme palette")).toBe(true);
     expect(matchesQuery("theme color", "color theme palette")).toBe(true);
     expect(matchesQuery("missing", "color theme")).toBe(false);
+    expect(matchesQuery("top bar", "desktop sidebar")).toBe(false);
+    expect(matchesQuery("show live chat", "live chat stream")).toBe(true);
+    expect(matchesQuery("show", "live chat stream")).toBe(false);
     expect(matchesQuery("", "anything")).toBe(true);
   });
 });
@@ -53,6 +56,28 @@ describe("settings search routing", () => {
     expect(firstMatchingTab("none detected")).toBe("system");
     expect(firstMatchingTab("factory reset")).toBe("system");
     expect(firstMatchingTab("erase")).toBe("system");
+  });
+  it("finds the sections the search used to miss", () => {
+    for (const [word, tab] of [
+      ["backup", "system"],
+      ["passphrase", "system"],
+      ["two-step", "system"],
+      ["2fa", "system"],
+      ["https", "system"],
+      ["prometheus", "system"],
+      ["upgrade", "system"],
+      ["hotkeys", "playback"],
+      ["shortcut", "playback"],
+      ["keyboard", "playback"],
+      ["play / pause", "playback"],
+      ["stream quality", "playback"],
+      ["quality", "library"],
+      ["kodi", "library"],
+      ["top bar", "appearance"],
+      ["card size", "appearance"],
+    ])
+      expect([word, firstMatchingTab(word)]).toEqual([word, tab]);
+    expect(firstMatchingAiPane("queue")).toBe("jobs");
   });
   it("finds a background by name, without taking other tabs' words", () => {
     expect(firstMatchingTab("northern lights")).toBe("appearance");

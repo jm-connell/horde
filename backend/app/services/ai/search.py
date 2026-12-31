@@ -33,6 +33,7 @@ def explain_library_video(
     query: str,
     *,
     chunk_index: int | None = None,
+    comments: bool = True,
 ) -> dict[str, Any] | None:
     tags = library.parse_tags(video.tags)
     keyword = explain_match(
@@ -58,7 +59,7 @@ def explain_library_video(
     )
     if reason:
         return reason
-    if video.id is not None and comments_enabled():
+    if comments and video.id is not None and comments_enabled():
         snippet = comment_search.best_snippet(session, video.id, query)
         if snippet:
             return {"source": "comments", "snippet": snippet}
@@ -77,6 +78,7 @@ def hybrid_search(
     seed: int | None = None,
     user_id: int | None = None,
     semantic: bool = True,
+    comments: bool = True,
     embed_query: Callable[[str], list[float] | None] | None = None,
 ) -> tuple[list[Video], dict[int, int]]:
     """Merge whole-word keyword hits with embedding nearest neighbors, then add
@@ -86,7 +88,8 @@ def hybrid_search(
     When Ollama/embeddings are unavailable, or the query is too short to
     embed usefully, falls back to keyword-only search. ``semantic=False`` skips the
     embedding half (the caller may not spend AI quota); ``embed_query`` lets the
-    caller reuse a cached query vector.
+    caller reuse a cached query vector. ``comments=False`` leaves saved comments out
+    (hidden from this viewer).
     """
     results, chunks = _metadata_search(
         session,
@@ -101,7 +104,7 @@ def hybrid_search(
         semantic=semantic,
         embed_query=embed_query,
     )
-    if not comments_enabled():
+    if not comments or not comments_enabled():
         return results, chunks
     found = {v.id for v in results}
     extra = [i for i in comment_search.matching_video_ids(session, q) if i not in found]

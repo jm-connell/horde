@@ -53,7 +53,7 @@ def _read(
     is_admin: bool,
 ) -> AskChannelRead:
     error = channel.last_error
-    if error and not is_admin:
+    if error and not is_admin and error != kb_channels.NOBODY_SUBSCRIBES:
         error = member_view.CATALOG_ERROR
     limit = kb_channels.effective_limit(channel)
     total = totals.get(channel.channel_url)
@@ -120,7 +120,11 @@ def list_channels(
         for c in kb_channels.list_channels(session)
         if user.allowed is None or user.allowed.allows(c.channel_url, c.channel_name)
     ]
-    return AskChannelList(items=items, available=kb_search.fts_available(session))
+    return AskChannelList(
+        items=items,
+        available=kb_search.fts_available(session),
+        reading=kb_channels.reading(),
+    )
 
 
 @router.get(

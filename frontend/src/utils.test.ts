@@ -218,10 +218,10 @@ describe("misc helpers", () => {
     expect(formatViewCount(1_000_000)).toBe("1M views");
     expect(formatViewCount(1_500_000)).toBe("1.5M views");
     expect(formatCompactCount(23_000)).toBe("23K");
-    expect(formatLikeRatio(92, 8)).toBe("92%");
-    expect(joinDotList(["Sep 5, 2026", "83K views", "99%", "", null])).toBe(
-      "Sep 5, 2026 · 83K views · 99%"
-    );
+    expect(formatLikeRatio(92, 8)).toBe("92% liked");
+    expect(
+      joinDotList(["Sep 5, 2026", "83K views", "99% liked", "", null])
+    ).toBe("Sep 5, 2026 · 83K views · 99% liked");
   });
   it("effectiveSourceUrl falls back to path id", () => {
     expect(
@@ -253,8 +253,9 @@ describe("formatRelative", () => {
     expect(formatRelative(ago(DAY))).toBe("1d ago");
     expect(formatRelative(ago(30 * DAY - SEC))).toBe("29d ago");
     expect(formatRelative(ago(30 * DAY))).toBe("1mo ago");
-    expect(formatRelative(ago(360 * DAY - SEC))).toBe("11mo ago");
-    expect(formatRelative(ago(360 * DAY))).toBe("1y ago");
+    expect(formatRelative(ago(365 * DAY))).toBe("11mo ago");
+    expect(formatRelative(ago(366 * DAY))).toBe("1y ago");
+    expect(formatRelative("2005-04-24T03:31:52Z")).toBe("21y ago");
     expect(formatRelative(ago(800 * DAY))).toBe("2y ago");
   });
 

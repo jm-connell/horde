@@ -16,7 +16,8 @@ export interface SponsorBlockCategoryInfo {
   id: SponsorBlockCategory;
   label: string;
   group: "common" | "extra";
-  description: string;
+  /** Only where the label does not say it. */
+  description?: string;
   keywords: string;
 }
 
@@ -25,59 +26,53 @@ export const SPONSOR_BLOCK_CATEGORIES: readonly SponsorBlockCategoryInfo[] = [
     id: "sponsor",
     label: "Sponsor",
     group: "common",
-    description: "Paid promotions and ads",
     keywords: "sponsor ad ads advertising commercial paid promotion",
   },
   {
     id: "selfpromo",
     label: "Self-promo",
     group: "common",
-    description: "Unpaid plugs for the creator’s own work, merch, or channels",
+    description: "The creator’s own merch and channels",
     keywords: "selfpromo self promo self-promotion merch plug",
   },
   {
     id: "interaction",
     label: "Interaction",
     group: "common",
-    description: "Like / subscribe / follow reminders",
+    description: "Reminders to like and subscribe",
     keywords: "interaction like subscribe follow reminder socials",
   },
   {
     id: "intro",
     label: "Intro",
     group: "common",
-    description: "Opening animation or recap before the video starts",
     keywords: "intro introduction opening animation",
   },
   {
     id: "outro",
     label: "Outro",
     group: "common",
-    description: "End screens, credits, “watch next”",
     keywords: "outro end screen credits watch next ending",
   },
   {
     id: "preview",
     label: "Preview / recap",
     group: "extra",
-    description:
-      "Clips of this video or upcoming content used as a teaser or recap.",
+    description: "Clips used as a teaser or recap",
     keywords: "preview recap teaser coming up highlight clip",
   },
   {
     id: "filler",
     label: "Filler / tangents",
     group: "extra",
-    description:
-      "Jokes, pauses, and off-topic asides. Community-submitted and often aggressive; off by default.",
+    description: "Jokes and off-topic asides; often skips too much",
     keywords: "filler tangent joke pause aside off-topic",
   },
   {
     id: "music_offtopic",
     label: "Non-music",
     group: "extra",
-    description:
-      "Spoken sections in music videos (talky intro/outro). Off by default.",
+    description: "Talking in music videos",
     keywords: "music offtopic non-music music video talking spoken",
   },
 ];

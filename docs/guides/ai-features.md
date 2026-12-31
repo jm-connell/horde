@@ -19,14 +19,14 @@ Configure under [Settings → AI](../settings/ai.md) and follow [AI setup](../op
 | Feature | What it does | Needs |
 |---------|----------------|--------|
 | **Hybrid search** | Keyword + embedding ranking; no UI semantic toggle | Embeddings |
-| **Use subtitles in embeddings** | Include VTT/caption text in corpora (`use_subtitles`) | Embed rebuild after change |
+| **Use subtitles for search and categories** | Include VTT/caption text in corpora (`use_subtitles`) | Embed rebuild after change |
 | **[Related videos](watching.md#related-videos)** | The same topic on other channels, on the watch page | Embeddings |
 | **Summaries** | Generate a synopsis for a video | Chat LLM |
 | **Chapters** | Generate Watch markers from captions when the description has none | Chat LLM |
 | **[Ask](ask.md#asking-about-a-video), about a video** | Answers questions about one video from its details, captions and comments; open Ask on its watch page | Chat LLM (or the Assistant model); needs **AI video chat** |
 | **[Ask](ask.md), from Horde** | Answers how-to questions from the docs and source, links to and changes settings, answers about your own library, queues downloads, builds playlists and writes custom CSS | Chat LLM (or the Assistant model) |
 | **[Ask](ask.md), from channels** | Answers questions about what indexed YouTube channels said, citing each point to the moment, when you name a channel (or ask from its page) | Chat LLM (or the Assistant model); embeddings help |
-| **Enrich tags** | Suggest / apply topical tags | Chat LLM |
+| **Add tags with AI** | Suggest / apply topical tags | Chat LLM |
 | **Recommended tab** | Better ranking (by content); your own category chips, named by the chat model | Embed ready; the chips also need a chat LLM |
 | **Duplicate confirmation** | Score heuristic duplicate groups on Import | Chat (+ optional embed similarity) |
 | **[Compare models](../settings/ai.md#compare-models-panetests)** | Compares up to four models per setting on a sample of your own videos and says which to use, with cost, time and every answer side by side in the full report (admin) | Chat LLM; the embedding connection for search |
@@ -49,7 +49,7 @@ Questions about a video go to [Ask](ask.md#asking-about-a-video): open it on the
 
 ## Ask
 
-The top bar has an **Ask** button (a chat bubble) left of the search box, or beside the search icon on a phone. It opens a chat panel in the corner of the screen: ask how to set up AI, why a download failed, where files live or how a feature works under the hood. The panel is not in the way of the app: it stays open, with the same conversation, as you move between pages, and you can drag it by its header and resize it from its top-left corner (on a phone it fills the bottom of the screen, and following a link in an answer closes it). In the installed app on a phone, the **Ask** tab of the tab bar opens and closes it, and it sits just above the bar. On a wider screen, the expand button (⤢) in its header docks it as a full-height column on the right (drag its left edge to make it wider or narrower): the page makes room for it (a video plays in theater layout while it is docked, so the picture stays large), and it stays there as you move around the app until you float it again (the same button, now ⤡). The minimize button (⌄) folds it to a small bar at the bottom of the window without losing the conversation or a half-typed question; click the bar, or **Ask** in the top bar, to bring it back as it was. **Escape** or the close button hides it; **New chat** starts over, and **History** lists your earlier conversations (saved on the server for your account). Each question goes where it fits, and each answer says where it came from; **Ask Horde instead** and its kin under an answer re-ask it from elsewhere. This section is about answers from Horde; answers from channels are on the [Ask](ask.md) page.
+The top bar has an **Ask** button (a chat bubble) left of the search box, or beside the search icon on a phone. It opens a chat panel in the corner of the screen: ask how to set up AI, why a download failed, where files live or how a feature works under the hood. The panel is not in the way of the app: it stays open, with the same conversation, as you move between pages, and you can drag it by its header and resize it from its top-left corner (on a phone it fills the bottom of the screen, and following a link in an answer closes it). In the installed app on a phone, the **Ask** tab of the tab bar opens and closes it, and it sits just above the bar. On a wider screen, the expand button (⤢) in its header docks it as a full-height column on the right (drag its left edge to make it wider or narrower): the page makes room for it (a video plays in theater layout while it is docked, so the picture stays large), and it stays there as you move around the app until you float it again (the same button, now ⤡). The minimize button (⌄) folds it to a small bar at the bottom of the window without losing the conversation or a half-typed question; click the bar, or **Ask** in the top bar, to bring it back as it was. **Escape**, the close button or, on a phone, Back hides it (a half-typed question is still there when you open it again); **New chat** starts over, and **History** lists your earlier conversations (saved on the server for your account). Each question goes where it fits, and each answer says where it came from; **Ask Horde instead** and its kin under an answer re-ask it from elsewhere. This section is about answers from Horde; answers from channels are on the [Ask](ask.md) page.
 
 Without AI (no provider set up, or an account without the `use_ai` permission) the panel still works: it says so above the question box, and each question is answered with the closest pages of this documentation (linked, with the first lines of each) and up to three matching settings, found by the same search the AI uses. Nothing is sent anywhere. An administrator also gets a link to the AI provider settings.
 
@@ -70,7 +70,7 @@ When an answer mentions a setting or a page it links it. Following a setting lin
 
 ### Changing settings for you
 
-Ask for a change ("make the text bigger", "turn on SponsorBlock") and the answer comes with a card: **Change Text size to Large** and an **Apply** button, then **Undo**. Nothing changes until you press it. It also knows what each of those settings is set to now, so "is SponsorBlock on?" gets a straight answer (a preference you never changed is reported as its default). The assistant may change your own appearance, library and playback preferences, and (for the administrator) a few server switches such as YouTube search, Recommended looking on YouTube and the video chat; those cards say they change it for everyone. For anything riskier, such as AI providers and keys, models, budgets, the AI features that run on every download (summaries, chapters, tags), two-step sign-in, the storage limit, the download format or a reset, it only links to the setting. The full list, and which are which, is `backend/app/services/ai/help_catalog.json`.
+Ask for a change ("make the text bigger", "turn on SponsorBlock") and the answer comes with a card: **Change Text size to Large** and an **Apply** button, then **Undo**. Nothing changes until you press it. It also knows what each of those settings is set to now, so "is SponsorBlock on?" gets a straight answer (a preference you never changed is reported as its default). The assistant may change your own appearance, library and playback preferences, and (for the administrator) a few server switches such as YouTube search, Recommended looking on YouTube and the video chat; those cards say they change it for everyone. For anything riskier, such as AI providers and keys, models, budgets, the AI features that run on every download (summaries, chapters, tags), two-factor authentication, the storage limit, the download format or a reset, it only links to the setting. The full list, and which are which, is `backend/app/services/ai/help_catalog.json`.
 
 ### Your own data
 
@@ -100,7 +100,7 @@ Results are saved per video. Opening the stream again shows them without spendin
 
 ## Enrich tags
 
-**Enrich tags** proposes tags from **title, channel, and description** (subtitle excerpt is optional when captions exist). Existing tags are respected (avoid near-duplicates), and the model is shown the library's most used tags so it reuses their exact spelling instead of inventing synonyms. Tags then appear as library chips when counts exceed the display threshold ([Library](library.md)).
+**Add tags with AI** proposes tags from **title, channel, and description** (subtitle excerpt is optional when captions exist). Existing tags are respected (avoid near-duplicates), and the model is shown the library's most used tags so it reuses their exact spelling instead of inventing synonyms. Tags then appear as library chips when counts exceed the display threshold ([Library](library.md)).
 
 Summaries still require downloaded captions; tag enrichment does not.
 
@@ -114,7 +114,7 @@ The home page's **Recommended** tab works with AI off: it then ranks by what you
 
 ## Duplicate confirmation
 
-On [Import & review](import-review.md), possible duplicate groups can be scored with AI when **AI duplicate confirmation** is enabled. Scoring is **on-demand** from the Import API (not a background AI job). Groups show verdict, confidence, optional similarity score, and reason text; if AI is enabled but no chat provider is up, the UI shows **AI unavailable** (`ai_error`) instead of a silent blank. Use **Keep this**, **Delete**, or **Not a duplicate** to resolve groups.
+On [Import & review](import-review.md), possible duplicate groups can be scored with AI when **Check for duplicates with AI** is enabled. Scoring is **on-demand** from the Import API (not a background AI job). Groups show verdict, confidence, optional similarity score, and reason text; if AI is enabled but no chat provider is up, the UI shows **AI unavailable** (`ai_error`) instead of a silent blank. Use **Keep this**, **Delete**, or **Not a duplicate** to resolve groups.
 
 ## Embeddings & catalog embeds
 

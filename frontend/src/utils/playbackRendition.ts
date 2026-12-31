@@ -23,10 +23,16 @@ export type RenditionChoice =
   /** Nothing playable is stored for this device yet. */
   | { rendition: null };
 
-function containerMime(filePath: string): string {
+/**
+ * The container to ask about. The question is whether the device decodes the
+ * codec, so Matroska, which holds any codec and which browsers do not answer
+ * for alike, is asked about as the container its codec normally comes in:
+ * WebM may not hold H.264 or HEVC, and "no" to that says nothing about them.
+ */
+function containerMime(filePath: string, codec: string): string {
   const ext = filePath.toLowerCase().split(".").pop() ?? "";
-  // Chrome/Firefox treat Matroska like WebM for capability purposes.
-  if (ext === "webm" || ext === "mkv") return "video/webm";
+  if (ext === "webm") return "video/webm";
+  if (ext === "mkv" && !/^(avc1|hvc1)/.test(codec)) return "video/webm";
   return "video/mp4";
 }
 
@@ -81,7 +87,7 @@ export async function checkOriginalSupport(
   const hit = cache.get(key);
   if (hit) return hit;
 
-  const contentType = `${containerMime(video.file_path)}; codecs="${video.codec_string}"`;
+  const contentType = `${containerMime(video.file_path, video.codec_string)}; codecs="${video.codec_string}"`;
   let result: OriginalSupport = "unknown";
   const mc =
     typeof navigator !== "undefined" ? navigator.mediaCapabilities : undefined;

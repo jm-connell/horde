@@ -19,7 +19,7 @@ export default function AccountMenu({
   variant: "dropdown" | "list";
   onNavigate?: () => void;
 }) {
-  const { user, signOut, offlineAs } = useAuth();
+  const { user, signOut, offlineAs, lockOffline } = useAuth();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -62,9 +62,13 @@ export default function AccountMenu({
         type="button"
         role={variant === "dropdown" ? "menuitem" : undefined}
         className={ITEM}
-        onClick={() => void signOut()}
+        onClick={() => {
+          if (!offlineAs) return void signOut();
+          close();
+          void lockOffline();
+        }}
       >
-        Sign out
+        {offlineAs ? "Lock again" : "Sign out"}
       </button>
     </>
   );

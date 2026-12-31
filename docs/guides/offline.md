@@ -28,7 +28,9 @@ The installed app behaves more like a native app than a browser tab:
   the top. Choose the tabs and their order in **Settings → Appearance → Tab
   bar**; everything else is still in the menu at the top right.
 - On iPhone and iPad, swipe right from the left edge of the screen to go
-  back, since apps added to the Home Screen have no back button.
+  back, since apps added to the Home Screen have no back button. Like Back
+  anywhere else (a phone's back gesture, a browser's Back button), it first
+  closes the dialog, sheet or menu that is open over the page.
 - On a phone or tablet, pull a page down from its top to refresh it: a
   refresh mark drops in under the top bar and lights up once letting go will
   reload. On **Recommended** the pull reshuffles the feed, like **Refresh**.
@@ -54,26 +56,30 @@ the old service worker has no update prompt.
 
 | Where | How |
 |-------|-----|
-| Watch page (phone) | The **Download** button next to *Add to playlist* |
-| Watch page (desktop) | **•••** → **Download for offline** |
-| Library select mode | Select videos → **Download** |
-| Download page | Destination **Save to this device** — Horde fetches the URL with yt-dlp, then the app saves it offline (not added to the library) |
+| Watch page | **Download** → **This device**, for a library video or a streamed one |
+| Library select mode | Select videos → **Save to this device** |
+| Download page | Destination **This device** — Horde fetches the URL with yt-dlp, then the app saves it offline (not added to the library) |
 
 Horde saves the file this device can actually play: the original when the device decodes it smoothly, otherwise the ≤1080p H.264 copy. If neither exists yet (an AV1 video on a device without AV1 decode), Horde starts creating the copy and asks you to save it again once it finishes. See [Playback compatibility](downloads.md#compatibility-codecs).
 
-Downloads run one at a time in the background while Horde is open. Video data
-is fetched in 4 MB pieces, so a dropped connection resumes where it stopped
+Downloads run one at a time, and only while Horde is open: a phone that locks or
+switches to another app pauses them, and they go on when you come back. A download
+from the **Download** page is saved on the device you started it on. Video data is
+fetched in 4 MB pieces, so a dropped connection resumes where it stopped
 instead of starting over. Thumbnails, subtitles, chapters and SponsorBlock
 segments are saved with the video. Scrub-preview sprites are not.
 
 Manage everything on the **Offline** page (`/offline`, shown in the nav once
 you have downloads; on phones also the download icon in the header): progress,
-pause / resume, retry, remove, and how much storage is used, in all and by
-each saved video.
+pause / resume, retry, remove, and how much of the device's storage is used, in
+all and by each saved video. A long list shows the running download and keeps the
+rest in a box that scrolls.
 
-The old behaviour — saving the raw file to the device's Downloads folder — is
-still available as **•••** → **Save file to device**, **Save files** in
-library select mode, and **Save file** on device download job cards.
+To save the raw file to the device's Downloads folder instead, use **•••** →
+**Save as a video file** on a library video, the file icon beside a saved video
+on the **Offline** page, or **Save file** on device download job cards. Over
+plain HTTP, where a browser has no storage for the app, **This device** and
+**Save to this device** save the files too.
 
 !!! note "Storage full"
     If the device runs out of space during a download, Horde removes the
@@ -98,18 +104,43 @@ uses the same device could see them. Each account decides whether they do:
   Offline page tells them how many there are (*"3 videos saved by jon on this
   device are private. Switch to jon to watch them."*) with a **Switch account**
   button that signs out and opens the sign-in page with the name filled in.
-  Only you can remove a private download.
+  Only you can remove a private download, as long as your account exists. Once
+  an administrator has removed it, the Offline page says so and offers whoever
+  uses the device to **Delete** what is left, without showing what it was (the
+  device has to have been online since).
 
 Set it under **Account settings → Downloads on shared devices** (turning
-sharing off asks for your password). Administrators choose it when they add a
-user or edit one. The first administrator starts with sharing on and can change
-it there afterwards.
+sharing off asks for your password, and your downloads stay shared until you
+confirm it). Administrators choose it when they add a user or edit one. The
+first administrator starts with sharing on and can change it there afterwards.
 
 The setting travels with the account, but each device has to know it while
 there is no connection, so a device remembers which accounts have signed in on
 it and whether each shares. A change takes effect on a device the next time
 that account is seen by the server there (when it signs in or the app refreshes
 its session).
+
+### Accounts with parental controls {#parental-controls}
+
+An account limited to chosen channels
+([Parental controls](../ops/authentication.md#parental-controls)) only finds
+those channels' videos on a device too, online and in airplane mode, whoever
+saved them. Videos of other channels are not listed, not counted and do not
+play, not even from a typed address, and neither do videos whose channel Horde
+does not know. Links to other sites stay hidden there too, if they are for that
+account.
+
+The device goes by the limits it last got from the server, for each account that
+signed in on it. When you take a channel away, its saved videos disappear for
+that account the next time the device reaches the server: when Horde is opened,
+comes back to the front or gets its connection back, or the Offline page is
+opened. Until then a device without a connection keeps the old list. Nothing is
+deleted: give the channel back and the videos are there again, and the other
+accounts keep seeing them all the while. So they also go on taking space. If
+the limited account keeps its downloads private, nobody can remove those until
+it has the channel back or is itself removed.
+
+This hides the files, it does not encrypt them (see the note below).
 
 ### Nobody is locked out: unlocking offline
 
@@ -118,9 +149,18 @@ then you go camping with no signal. Open the Offline page: it says your videos
 are private and offers **Unlock**. Enter your password and the app acts as you
 on this device until the connection returns, so you can watch your downloads
 and your watch positions stay yours. The account menu shows *<name> (offline)*
-meanwhile. When Horde can reach the server again, whoever the server says is
+meanwhile. Before you hand the device back, press **Lock again**, there or on the
+Offline page. When Horde can reach the server again, whoever the server says is
 signed in takes over again, and the positions you saved offline wait for your
 next sign-in (as they do for any account).
+
+This also works when your kid's account has
+[parental controls](#parental-controls): it is not told how many videos you
+saved or what they are, only that you can unlock yours. Until you lock again or
+the connection returns, whoever holds the device sees what you see. It takes
+private downloads, though: if you share yours (the default), there is nothing
+to unlock, and your videos of channels the kid may not watch come back only
+when you are online and sign in yourself.
 
 To make this work with no server, a device keeps a check value of your
 password (PBKDF2-SHA256, 600 000 iterations with a random salt) while you keep
@@ -148,12 +188,17 @@ your account**:
   one. Unlock appears only for accounts the device has such a value for, so on
   a device where you have not set it up, switch to your account while online.
 
+Signing out takes a connection: only the server can end a session. Without one
+Horde says so and you stay signed in, since the sign-in page could not let
+anybody back in to what is saved here.
+
 !!! note "Privacy between household accounts, not encryption"
     Private downloads are hidden in the app; the files are not encrypted.
     Someone with full access to the browser profile (the device's own user, or
     developer tools) can still read them, and the saved check value could be
     attacked offline with a weak password. It keeps kids and housemates out of
-    each other's list, not a determined attacker out of a shared profile. Use
+    each other's list, not a determined attacker out of a shared profile. The
+    same goes for videos hidden by parental controls. Use
     a separate browser profile for real separation.
 
 If the same video is already saved on the device by an account that keeps its
@@ -165,7 +210,9 @@ device)* follow the same rule on the server: while you keep your downloads
 private, other accounts cannot fetch your job, see it or its progress, edit,
 retry, cancel, change its quality or dismiss it (`404` on every route), and
 adding the same link yourself makes a separate job instead of reporting that
-it is already queued. Administrators still can see them all.
+it is already queued. Administrators still can see them all. When an account is
+removed, what it left on the server is for administrators only, shared before or
+not, until one of them clears it from the list.
 
 ## Connection status
 
@@ -181,6 +228,8 @@ while everything is fine.
 In **offline mode**:
 
 - Home shows only downloaded videos, and they play from local storage.
+- A video that is not saved on this device says so when you open it, and loads
+  by itself once the connection is back.
 - Playlists, History, Download and Import are greyed out.
 - Videos other accounts keep private are not listed; the Offline page says how
   many there are and offers **Unlock** (see [above](#sharing)).
@@ -297,5 +346,6 @@ internet, follow the [internet exposure checklist](../ops/internet-exposure.md).
 ### Check that it worked
 
 Open Horde at the https address. The amber "offline videos & the
-installable app are off" notice on Home should be gone, and a video's
-**Download** button should start a download instead of explaining HTTPS.
+installable app are off" notice on Home should be gone, and under a video's
+**Download** button this device should read *Offline · In-app*, not *Saves a
+video file*.

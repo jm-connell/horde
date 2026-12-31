@@ -26,12 +26,12 @@ async function signOut(page: Page, username: string) {
   await expect(page).toHaveURL(/\/login/);
 }
 
-/** Set up two-step sign-in in Account settings; returns the key and recovery codes. */
+/** Set up two-factor authentication in Account settings; returns the key and recovery codes. */
 async function enroll(page: Page) {
   await page.goto("/account");
   const section = page.locator('[data-horde="two-factor"]');
   await section
-    .getByRole("button", { name: "Set up two-step sign-in" })
+    .getByRole("button", { name: "Set up two-factor authentication" })
     .click();
   await section.getByLabel("Current password").fill(PASSWORD);
   await section.getByRole("button", { name: "Continue" }).click();
@@ -39,13 +39,20 @@ async function enroll(page: Page) {
   const secret = (
     await section.locator('[data-horde="totp-secret"]').innerText()
   ).replace(/\s+/g, "");
+  // Said before it happens, and after.
+  await expect(
+    section.getByText("Turning it on signs out your other browsers.")
+  ).toBeVisible();
   await section.getByLabel("6-digit code").fill(totpCode(secret));
   await section
-    .getByRole("button", { name: "Turn on two-step sign-in" })
+    .getByRole("button", { name: "Turn on two-factor authentication" })
     .click();
   await expect(section.getByRole("status").first()).toHaveText(
-    "Two-step sign-in is on."
+    "Two-factor authentication is on."
   );
+  await expect(
+    section.getByText("Your other browsers were signed out.")
+  ).toBeVisible();
   const codes = await section
     .getByRole("list", { name: "Recovery codes" })
     .getByRole("listitem")
@@ -58,7 +65,7 @@ async function enroll(page: Page) {
   return { secret, codes };
 }
 
-test("two-step sign-in: set up, sign in with a code, then with a recovery code", async ({
+test("two-factor authentication: set up, sign in with a code, then with a recovery code", async ({
   page,
   browser,
   baseURL,
@@ -75,11 +82,12 @@ test("two-step sign-in: set up, sign in with a code, then with a recovery code",
   await signOut(p, "twostep");
 
   // Password right: the code step, with the name and the redirect kept.
+  await p.goto("/api/health");
   await p.goto("/login?username=twostep&next=%2Fplaylists");
   await p.getByLabel("Password").fill(PASSWORD);
   await p.getByRole("button", { name: "Sign in" }).click();
   await expect(
-    p.getByRole("heading", { name: "Two-step sign-in" })
+    p.getByRole("heading", { name: "Two-factor authentication" })
   ).toBeVisible();
   const field = p.getByLabel("6-digit code");
   await expect(field).toHaveAttribute("autocomplete", "one-time-code");
@@ -95,6 +103,11 @@ test("two-step sign-in: set up, sign in with a code, then with a recovery code",
   // The step used to turn it on is spent: the next one signs in.
   await field.fill(totpCode(secret, 1));
   await p.getByRole("button", { name: "Verify" }).click();
+  await expect(p).toHaveURL(/\/playlists$/);
+  // The sign-in page is not behind it: Back leaves for the page before.
+  await p.goBack();
+  await expect(p).toHaveURL(/\/api\/health$/);
+  await p.goForward();
   await expect(p).toHaveURL(/\/playlists$/);
   await signOut(p, "twostep");
 
@@ -120,7 +133,7 @@ test("two-step sign-in: set up, sign in with a code, then with a recovery code",
   await ctx.close();
 });
 
-test("turning two-step sign-in off needs the password and a code", async ({
+test("turning two-factor authentication off needs the password and a code", async ({
   page,
   browser,
   baseURL,
@@ -139,10 +152,10 @@ test("turning two-step sign-in off needs the password and a code", async ({
   await section.getByLabel("Current password").fill(PASSWORD);
   await section.getByLabel(/Code from your app/).fill(totpCode(secret, 1));
   await section
-    .getByRole("button", { name: "Turn off two-step sign-in" })
+    .getByRole("button", { name: "Turn off two-factor authentication" })
     .click();
   await expect(
-    section.getByRole("button", { name: "Set up two-step sign-in" })
+    section.getByRole("button", { name: "Set up two-factor authentication" })
   ).toBeVisible();
   await ctx.close();
 });
@@ -165,7 +178,7 @@ test("when it is required, an account without it can only set it up", async ({
   await p.getByLabel("Password").fill(PASSWORD);
   await p.getByRole("button", { name: "Sign in" }).click();
   await expect(
-    p.getByRole("heading", { name: "Set up two-step sign-in" })
+    p.getByRole("heading", { name: "Set up two-factor authentication" })
   ).toBeVisible();
   // The server holds the rest back, not just the screen.
   const blocked = await ctx.request.get("/api/videos");
@@ -173,7 +186,7 @@ test("when it is required, an account without it can only set it up", async ({
   expect((await blocked.json()).code).toBe("two_factor_enrollment_required");
   await p.goto("/playlists");
   await expect(
-    p.getByRole("heading", { name: "Set up two-step sign-in" })
+    p.getByRole("heading", { name: "Set up two-factor authentication" })
   ).toBeVisible();
 
   await p.getByLabel("Current password").fill(PASSWORD);
@@ -182,18 +195,20 @@ test("when it is required, an account without it can only set it up", async ({
     await p.locator('[data-horde="totp-secret"]').innerText()
   ).replace(/\s+/g, "");
   await p.getByLabel("6-digit code").fill(totpCode(secret));
-  await p.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+  await p
+    .getByRole("button", { name: "Turn on two-factor authentication" })
+    .click();
   await p.getByRole("button", { name: "I have saved these codes" }).click();
   // Now the app is available.
   await expect(
-    p.getByRole("heading", { name: "Set up two-step sign-in" })
+    p.getByRole("heading", { name: "Set up two-factor authentication" })
   ).toHaveCount(0);
   await expect(p).toHaveURL(/\/playlists$/);
   expect((await ctx.request.get("/api/videos")).status()).toBe(200);
   await ctx.close();
 });
 
-test("an administrator can reset a member's two-step sign-in", async ({
+test("an administrator can reset a member's two-factor authentication", async ({
   page,
   browser,
   baseURL,
@@ -219,17 +234,19 @@ test("an administrator can reset a member's two-step sign-in", async ({
 
   await page.goto("/account");
   const row = page.locator('[data-horde="user-row"]', { hasText: "lostphone" });
-  await expect(row.getByText("Two-step", { exact: true })).toBeVisible();
+  await expect(row.getByText("2FA", { exact: true })).toBeVisible();
   await row.getByRole("button", { name: "Edit lostphone" }).click();
-  await row.getByRole("button", { name: "Reset two-step sign-in" }).click();
+  await row
+    .getByRole("button", { name: "Reset two-factor authentication" })
+    .click();
   await page
-    .getByRole("button", { name: "Reset two-step sign-in" })
+    .getByRole("button", { name: "Reset two-factor authentication" })
     .last()
     .click();
   await expect(
-    page.getByText("Two-step sign-in is off for lostphone")
+    page.getByText("Two-factor authentication is off for lostphone")
   ).toBeVisible();
-  await expect(row.getByText("Two-step", { exact: true })).toHaveCount(0);
+  await expect(row.getByText("2FA", { exact: true })).toHaveCount(0);
 
   // The password alone signs them in again.
   const again = await ctx.request.post("/api/auth/login", {
@@ -253,6 +270,6 @@ test("the security checklist is on the System tab", async ({ page }) => {
   ).toHaveAttribute("data-status", "ok");
   await page.getByRole("button", { name: "Everyone", exact: true }).click();
   await expect(
-    page.getByText("Everyone must use two-step sign-in")
+    page.getByText("Everyone must use two-factor authentication")
   ).toBeVisible();
 });

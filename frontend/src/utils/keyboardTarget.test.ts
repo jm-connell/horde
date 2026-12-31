@@ -46,8 +46,13 @@ describe("isInteractiveControl", () => {
     expect(isInteractiveControl(el("DIV", {}, { closest: () => ({}) }))).toBe(
       true
     );
+    expect(isInteractiveControl(el("INPUT", { type: "checkbox" }))).toBe(true);
     expect(isInteractiveControl(el("DIV"))).toBe(false);
     expect(isInteractiveControl(el("VIDEO"))).toBe(false);
+  });
+
+  it("leaves out sliders, which have no use for Space", () => {
+    expect(isInteractiveControl(el("INPUT", { type: "range" }))).toBe(false);
   });
 });
 

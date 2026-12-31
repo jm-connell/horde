@@ -126,15 +126,18 @@ describe("glass contrast", () => {
       /rgb\(255 255 255 \/ ([\d.]+)\),\s*rgb\(255 255 255 \/ 0\)/.exec(rule)![1]
     );
   };
-  /** Every built-in theme's `--ink-900`, by name. */
+  /** Every built-in theme's `--ink-900` and `--ink-800`, by name. */
   const themes = [
     ...css.matchAll(/(?:\[data-theme="(\w+)"\]|:root) \{([^}]*)\}/g),
   ]
     .map(([, name, body]) => {
-      const m = /--ink-900:\s*(\d+) (\d+) (\d+);/.exec(body);
-      return m
-        ? ([name ?? "default", m.slice(1).map(Number) as Rgb] as const)
-        : null;
+      const ink = (step: number) =>
+        new RegExp(`--ink-${step}:\\s*(\\d+) (\\d+) (\\d+);`)
+          .exec(body)
+          ?.slice(1)
+          .map(Number) as Rgb | undefined;
+      const [glass, card] = [ink(900), ink(800)];
+      return glass && card ? ([name ?? "default", glass, card] as const) : null;
     })
     .filter((t) => t !== null);
   const over = (top: Rgb, alpha: number, under: Rgb) =>
@@ -169,6 +172,18 @@ describe("glass contrast", () => {
         name
       ).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it("keeps text on the cards of the clearer glass at 4.5:1", () => {
+    const alpha = tint(".liquid-glass-clear");
+    for (const [name, ink, card] of checked)
+      for (const page of [white, black]) {
+        const glass = over(white, sheen(), over(ink, alpha, page));
+        expect(
+          contrastRatio(textOn(ink), over(card, 0.5, glass)),
+          name
+        ).toBeGreaterThanOrEqual(4.5);
+      }
   });
 
   it("keeps the tab bar's icons on the clear glass at 3:1", () => {

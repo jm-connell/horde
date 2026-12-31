@@ -16,7 +16,10 @@ export default function PanelsSection() {
           "panel transparency",
           "panels",
           "blur",
-          "frost",
+          "frosted",
+          "menus",
+          "dialogs",
+          "toasts",
           "glass",
           "tint",
           "legibility",
@@ -28,7 +31,7 @@ export default function PanelsSection() {
         <SettingRow
           anchor="liquid-glass"
           title="Liquid glass"
-          description="Floating bars, menus, toasts and dialogs become glass that bends what is behind it, more strongly on a phone. The bending needs Chrome, Edge or another Chromium browser (Android); Safari, iPhone browsers and Firefox show frosted glass. Glass ignores the transparency, blur and tint below."
+          description="Bars, menus and dialogs. Ignores the transparency, blur and tint below."
           control={
             <Toggle
               checked={settings.liquidGlass}
@@ -82,7 +85,6 @@ export default function PanelsSection() {
         </label>
         <SettingRow
           title="Tint"
-          description="Mix a color into cards and chrome. Turn off to use the theme fill only."
           control={
             <Toggle
               checked={settings.translucentPanelTintEnabled}
@@ -135,7 +137,7 @@ export default function PanelsSection() {
         </Collapse>
         <SettingRow
           title="Improve legibility"
-          description="Raise opacity on panels that need readable text."
+          description="Less transparent behind text."
           control={
             <Toggle
               checked={settings.translucentPanelLegibility}

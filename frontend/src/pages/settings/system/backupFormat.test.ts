@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   describeEstimate,
   describeRestoredCounts,
+  noVideosHint,
   queueAllPrompt,
   reportItemLabel,
   restartedSince,
@@ -23,6 +24,29 @@ describe("describeEstimate", () => {
   it("says one video, not one videos", () => {
     expect(describeEstimate({ bytes: 1.5e9, videos: 1 })).toBe(
       "About 1.5 GB (1 video)"
+    );
+  });
+});
+
+describe("noVideosHint", () => {
+  const library = (unrecoverable: number, all: number) =>
+    noVideosHint({
+      none: { bytes: 1, videos: 0 },
+      unrecoverable: { bytes: 1, videos: unrecoverable },
+      all: { bytes: 1, videos: all },
+    });
+  it("says how many videos of this library would not come back", () => {
+    expect(library(5, 7)).toBe(
+      "Leaves out 5 videos that can't be downloaded again. A restore downloads the rest."
+    );
+    expect(library(1, 1)).toBe(
+      "Leaves out 1 video that can't be downloaded again."
+    );
+  });
+  it("promises everything back only when every video has a link", () => {
+    expect(library(0, 7)).toBe("A restore downloads them again.");
+    expect(noVideosHint(undefined)).toBe(
+      "A restore downloads them again, except imported files with no link."
     );
   });
 });

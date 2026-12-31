@@ -69,6 +69,11 @@ export function useRelatedFeed(
     videos,
     /** The videos after them; all there are, for a stream. */
     entries,
+    /** Nothing is known to list yet: the first answer is still to come. */
+    loading: video
+      ? downloads.loading ||
+        (complete && videos.length === 0 && !!url && found.loading)
+      : found.loading,
     loadingMore,
     failed,
     loadMore,

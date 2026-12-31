@@ -1,3 +1,4 @@
+import { memo } from "react";
 import VideoCard from "../../components/VideoCard";
 import { videoGridClassName } from "./videoGridClassName";
 import type { Video } from "../../types";
@@ -16,9 +17,10 @@ export interface LibraryGridOptions {
 /**
  * The cards of a list of library videos. Every card is in the DOM: the library
  * is a normal page-scrolling list so keyboard Tab order, find-in-page and
- * screen-reader navigation reach all of it.
+ * screen-reader navigation reach all of it. Drawing them again is slow in a
+ * large library: keep the props the same while nothing in the grid changes.
  */
-export default function LibraryGrid({
+export default memo(function LibraryGrid({
   videos,
   indexOffset = 0,
   searchQuery,
@@ -49,4 +51,4 @@ export default function LibraryGrid({
       ))}
     </div>
   );
-}
+});

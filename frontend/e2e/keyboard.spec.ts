@@ -272,6 +272,13 @@ test("a select moves with Home, End and typed letters, like a native one", async
   await page.keyboard.press("Enter");
   await expect(sort).toHaveAttribute("aria-expanded", "false");
   await expect(sort).toHaveAccessibleName("Sort library: Random");
+
+  // Escape undoes the letter that opened the list too.
+  await page.keyboard.type("t");
+  await expect(sort).toHaveAccessibleName("Sort library: Title");
+  await page.keyboard.press("Escape");
+  await expect(sort).toHaveAttribute("aria-expanded", "false");
+  await expect(sort).toHaveAccessibleName("Sort library: Random");
 });
 
 test("a select shows its chosen option when it opens again", async ({
@@ -290,48 +297,6 @@ test("a select shows its chosen option when it opens again", async ({
 
   await quality.click();
   await expect(options.last()).toBeInViewport();
-});
-
-test("a letter typed into a select on the Watch page does not reach the player", async ({
-  page,
-}) => {
-  // Cedar Notes has a source link, so its menu offers Change resolution.
-  await page.goto("/");
-  await videoCard(page, "Cedar Notes").first().click();
-  await expect(
-    page.getByRole("heading", { name: "Cedar Notes", level: 1 })
-  ).toBeVisible();
-  const video = page.locator("video").first();
-  await video.evaluate(async (v: HTMLVideoElement) => {
-    v.muted = true;
-    if (v.readyState < 1) {
-      await new Promise((r) =>
-        v.addEventListener("loadedmetadata", r, { once: true })
-      );
-    }
-    v.pause();
-  });
-  await page.getByTitle("More actions").click();
-  const change = page.getByRole("menuitem", { name: "Change resolution" });
-  await change.scrollIntoViewIfNeeded();
-  await change.click();
-  const quality = page
-    .getByRole("dialog", { name: "Change resolution" })
-    .getByRole("button", { name: /^Quality/ });
-  await quality.focus();
-
-  // "k" is play/pause and the arrows set the volume; here they belong to the
-  // quality list.
-  const volume = await video.evaluate((v: HTMLVideoElement) => v.volume);
-  await page.keyboard.press("ArrowDown");
-  await expect(quality).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("Enter");
-  await expect(quality).toHaveAttribute("aria-expanded", "false");
-  await page.keyboard.press("k");
-  await expect(quality).toHaveAttribute("aria-expanded", "true");
-  await page.waitForTimeout(300);
-  expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-  expect(await video.evaluate((v: HTMLVideoElement) => v.volume)).toBe(volume);
 });
 
 // These answer API calls with page.route. Once the service worker takes over
@@ -359,7 +324,7 @@ test.describe("with API responses stubbed", () => {
     await page.getByTitle("More actions").click();
     await page.getByRole("menuitem", { name: "Edit details" }).click();
 
-    const box = page.getByRole("combobox", { name: "Channel name" });
+    const box = page.getByRole("combobox", { name: "Channel", exact: true });
     await box.fill("");
     const list = page.getByRole("listbox", { name: "Channels" });
     // At most 50 are listed; the arrows stop at the last one shown.

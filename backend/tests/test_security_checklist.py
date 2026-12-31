@@ -173,6 +173,62 @@ def test_a_proxy_without_trust_and_disabled_auth_are_flagged(app, admin_user, in
     assert items["auth_enabled"]["status"] == "warn"
 
 
+@pytest.mark.parametrize("trusted", [True, False])
+def test_a_proxy_that_forgets_its_headers_is_named(app, admin_user, init_db, trusted):
+    """The browser's own address says HTTPS, so something ended it on the way."""
+    from tests.conftest import _client, _session_cookie
+
+    app.state.auth.config = AuthConfig(trust_proxy=trusted)
+    page = {"Referer": "https://horde.example.com/settings?tab=system"}
+
+    def details(headers: dict[str, str]) -> tuple[dict, dict]:
+        with _client(app, cookies=_session_cookie(init_db, admin_user)) as c:
+            res = c.get("/api/system/security-checklist", headers=headers)
+        items = {i["id"]: i for i in res.json()["items"]}
+        return items["https"], items["proxy"]
+
+    https, proxy = details(page)
+    assert (https["status"], proxy["status"]) == ("warn", "warn")
+    assert "Your browser used HTTPS" in https["detail"]
+    assert "X-Forwarded-For" in proxy["detail"]
+    assert "X-Forwarded-Proto" in proxy["detail"]
+    assert ("HORDE_TRUST_PROXY is off" in proxy["detail"]) is not trusted
+
+    https, proxy = details({**page, "X-Forwarded-Proto": "https"})
+    assert proxy["status"] == "warn"
+    assert "X-Forwarded-For" in proxy["detail"]
+    assert "X-Forwarded-Proto" not in proxy["detail"]
+    assert https["status"] == ("ok" if trusted else "warn")
+
+    # Over plain HTTP a forgotten X-Forwarded-Proto changes nothing.
+    plain = {"Referer": "http://nas:8686/", "X-Forwarded-For": "198.51.100.4"}
+    https, proxy = details(plain)
+    assert "came over plain HTTP" in https["detail"]
+    assert "X-Forwarded-Proto" not in proxy["detail"]
+    assert proxy["status"] == ("ok" if trusted else "warn")
+
+
+def test_a_proxy_missing_from_the_trusted_ones_is_named(app, admin_user, init_db):
+    from app.services.auth.runtime import parse_trusted_proxies
+    from tests.conftest import _client, _session_cookie
+
+    app.state.auth.config = AuthConfig(
+        trust_proxy=True, trusted_proxies=parse_trusted_proxies("172.18.0.0/16")
+    )
+    with _client(app, cookies=_session_cookie(init_db, admin_user)) as c:
+        res = c.get(
+            "/api/system/security-checklist",
+            headers={
+                "Referer": "https://horde.example.com/",
+                "X-Forwarded-For": "198.51.100.4",
+                "X-Forwarded-Proto": "https",
+            },
+        )
+    items = {i["id"]: i for i in res.json()["items"]}
+    assert (items["https"]["status"], items["proxy"]["status"]) == ("warn", "warn")
+    assert "HORDE_TRUSTED_PROXIES does not list" in items["proxy"]["detail"]
+
+
 def test_an_update_check_that_failed_is_a_warning_not_a_crash(client, monkeypatch):
     monkeypatch.setattr(
         updates,
@@ -184,6 +240,16 @@ def test_an_update_check_that_failed_is_a_warning_not_a_crash(client, monkeypatc
         },
     )
     assert _by_id(client)["updates"]["status"] == "warn"
+
+
+def test_a_server_on_the_newest_commit_is_up_to_date(client, monkeypatch):
+    # GitHub compared it with main and had no commit to name.
+    monkeypatch.setattr(
+        updates,
+        "check_for_updates",
+        lambda **kw: {"update_available": False, "latest_sha": None, "error": None},
+    )
+    assert _by_id(client)["updates"]["status"] == "ok"
 
 
 # --- accounts that have not enrolled yet -----------------------------------------------

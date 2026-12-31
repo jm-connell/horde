@@ -1,5 +1,6 @@
 /** User-authored CSS overlay (Jellyfin-style) plus stable theming hooks. */
 
+import { BASE_PATH, withBase } from "./basePath";
 import { getItem, removeItem, setItem } from "./storage";
 
 export const CUSTOM_CSS_STYLE_ID = "horde-custom-css";
@@ -8,6 +9,9 @@ export const CUSTOM_CSS_MAX_CHARS = 64_000;
 
 export const CUSTOM_CSS_PLACEHOLDER = `:root {
   --accent: 255 120 40;
+  --accent-text: 255 120 40;
+  --accent-soft: 255 170 110;
+  --accent-deep: 200 80 20;
 }
 
 .ui-card {
@@ -32,6 +36,10 @@ export const CSS_VARIABLES: CssHookRow[] = [
   { selector: "--ink-700", meaning: "Borders and rings" },
   { selector: "--ink-600", meaning: "Muted chrome / track fills" },
   { selector: "--accent", meaning: "Accent / interactive color" },
+  {
+    selector: "--accent-text",
+    meaning: "Accent as text (links, the open page in the menu)",
+  },
   { selector: "--accent-soft", meaning: "Lighter accent (hover, chips)" },
   { selector: "--accent-deep", meaning: "Darker accent" },
   {
@@ -537,6 +545,16 @@ export function stripRemoteCss(input: string): string {
 export function sanitizeCustomCss(css: string): string {
   return stripRemoteCss(css).replace(/<\/style/gi, (match) =>
     match.replace("/", "\\/")
+  );
+}
+
+/**
+ * Whether the CSS names one of Horde's own files without the base path. The
+ * browser would ask another app at the address for it.
+ */
+export function cssMissesBase(css: string, base = BASE_PATH): boolean {
+  return [...css.matchAll(/url\(\s*["']?(\/[^"')\s]*)/gi)].some(
+    ([, path]) => withBase(path, base) !== path
   );
 }
 

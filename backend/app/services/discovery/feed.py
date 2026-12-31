@@ -299,6 +299,22 @@ def build_feed(
         if f.channel_name:
             followed_names.add(name_key(f.channel_name))
 
+    # Channel strengths (and the reasons that name them) come from the user's
+    # own watching, even when the household stands in for a short history.
+    own_watches = [w for w in log if shapes_taste(w)]
+    recent_ch, all_ch, old_ch = channel_maps(own_watches, now, window)
+    left_urls, left_names = follows.left_channels(session, user_id)
+    left_names = {name_key(n) for n in left_names}
+
+    def left_behind(c: Candidate) -> bool:
+        """From a channel they unsubscribed from and do not watch: nothing new."""
+        name = name_key(c.channel)
+        return (
+            c.pool != "library"
+            and (c.channel_url in left_urls or name in left_names)
+            and name not in all_ch
+        )
+
     hits = _hits(session, user_id)
     pool = library_candidates(session)
     taken = {c.yt_id for c in pool if c.yt_id}
@@ -307,7 +323,7 @@ def build_feed(
     cands: list[Candidate] = []
     rest: list[Candidate] = []
     for c in pool:
-        if excluded.blocks(c.key, c.channel_url, c.channel):
+        if excluded.blocks(c.key, c.channel_url, c.channel) or left_behind(c):
             continue
         if c.key in own_keys or not _allowed(c, t, now):
             if (
@@ -349,10 +365,6 @@ def build_feed(
         if c.discovery_id is not None and c.discovery_id in hits
     }
 
-    # Channel strengths (and the reasons that name them) come from the user's
-    # own watching, even when the household stands in for a short history.
-    own_watches = [w for w in log if shapes_taste(w)]
-    recent_ch, all_ch, old_ch = channel_maps(own_watches, now, window)
     vectors_of = Vectors(session, runtime, cands)
     sim = similarity(session, runtime, cands, vectors_of, history, now, window)
     base_floors: dict[str, float]
@@ -588,6 +600,7 @@ def build_feed(
         return (
             c.key not in own_keys
             and not excluded.blocks(c.key, c.channel_url, c.channel)
+            and not left_behind(c)
             and _allowed(c, t, now)
             and topics.word_block(topic_store.haystack(c.title, c.channel, c.tags))
             is None
@@ -631,10 +644,11 @@ def _vary_reasons(items: list[FeedItem], known: dict[str, float]) -> None:
 
 
 def history_fingerprint(session: Session, user_id: int) -> tuple[object, ...]:
-    """Changes when the user watches something (their feed is then ranked again)."""
+    """Changes when the user watches something, subscribes or unsubscribes (their
+    feed is then ranked again)."""
     from sqlalchemy import func
 
-    from ...models import RecFeedback, UserStreamState
+    from ...models import ChannelFollow, RecFeedback, UserStreamState
 
     lib = session.exec(
         select(func.max(col(UserVideoState.last_watched_at))).where(
@@ -659,7 +673,12 @@ def history_fingerprint(session: Session, user_id: int) -> tuple[object, ...]:
     videos = session.exec(
         select(func.count(col(Video.id)), func.max(col(Video.id)))
     ).one()
-    return (lib, streamed, *hits, *feedback, *videos)
+    followed = session.exec(
+        select(func.max(col(ChannelFollow.updated_at))).where(
+            ChannelFollow.user_id == user_id
+        )
+    ).one()
+    return (lib, streamed, *hits, *feedback, *videos, followed)
 
 
 def today_seed() -> int:

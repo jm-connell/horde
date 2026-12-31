@@ -567,7 +567,7 @@ export interface paths {
         put?: never;
         /**
          * Two Factor Disable
-         * @description Turn two-step sign-in off. Needs your password and a current (or recovery) code.
+         * @description Turn two-factor authentication off. Needs your password and a current (or recovery) code.
          */
         post: operations["two_factor_disable_api_auth_2fa_disable_post"];
         delete?: never;
@@ -607,7 +607,7 @@ export interface paths {
         put?: never;
         /**
          * Two Factor Setup
-         * @description Start setting up two-step sign-in: a new secret, as text and as a QR code.
+         * @description Start setting up two-factor authentication: a new secret, as text and as a QR code.
          *
          *     Needs your current password (someone holding only a stolen session must not be
          *     able to attach their own authenticator). Nothing changes at sign-in until
@@ -858,13 +858,37 @@ export interface paths {
         put?: never;
         /**
          * Reauthenticate
-         * @description Prove your password (and a code, with two-step sign-in) to this browser again.
+         * @description Prove your password (and a code, with two-factor authentication) to this browser again.
          *
          *     The sensitive administrator actions (a new account, another account's
          *     password, ...) need this within the last 10 minutes of a sign-in; they answer
          *     403 ``reauth_required`` otherwise. Same throttle as the other password checks.
          */
         post: operations["reauthenticate_api_auth_reauth_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/removed-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Removed Accounts
+         * @description Which of these accounts no longer exist.
+         *
+         *     A browser that several people use asks about those that saved private downloads
+         *     in it: only the owner may remove those, so once the account is gone the others
+         *     may. It tells nothing else about an account.
+         */
+        get: operations["removed_accounts_api_auth_removed_accounts_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1406,7 +1430,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Channels */
+        /**
+         * List Channels
+         * @description The library's channels. A member limited to chosen channels gets those
+         *     without a video too, with a count of 0: nothing else names them.
+         */
         get: operations["list_channels_api_channels_get"];
         put?: never;
         post?: never;
@@ -1444,7 +1472,9 @@ export interface paths {
         };
         /**
          * Get Channel Avatar
-         * @description The channel's profile picture, read from its YouTube page and remembered.
+         * @description The channel's profile picture and subscriber count, read from its YouTube page
+         *     and remembered. Older than a week they are answered as they are, and read again
+         *     after that.
          */
         get: operations["get_channel_avatar_api_channels_avatar_get"];
         put?: never;
@@ -2141,7 +2171,7 @@ export interface paths {
          * Dismiss Finished Jobs
          * @description Remove completed, failed, and cancelled jobs from the list.
          *
-         *     Another account's private device downloads stay.
+         *     Those other people asked for stay, unless an administrator says ``everyone``.
          */
         post: operations["dismiss_finished_jobs_api_downloads_dismiss_finished_post"];
         delete?: never;
@@ -2350,7 +2380,8 @@ export interface paths {
          * Download Device File
          * @description Serve an ephemeral device-destination download as a browser attachment.
          *
-         *     Another account's download is a 404 unless that account shares its downloads.
+         *     Another account's download is a 404 unless that account shares its downloads,
+         *     and so is one of an account that was removed. Administrators get every one.
          */
         get: operations["download_device_file_api_downloads__job_id__file_get"];
         put?: never;
@@ -2415,6 +2446,48 @@ export interface paths {
          * @description Requeue a failed/cancelled job. Extra clicks return the same active job.
          */
         post: operations["retry_job_api_downloads__job_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/{job_id}/subtitles/{lang}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Device Subtitles
+         * @description Subtitles of a finished device-destination download, kept with its file.
+         */
+        get: operations["device_subtitles_api_downloads__job_id__subtitles__lang__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/{job_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Device Thumbnail
+         * @description The picture of a finished device-destination download, kept with its file.
+         *
+         *     The app cannot read it from the site itself: its CSP allows no such request.
+         */
+        get: operations["device_thumbnail_api_downloads__job_id__thumbnail_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2689,7 +2762,8 @@ export interface paths {
         };
         /**
          * Live Now
-         * @description Followed channels that are live right now (from the background checks).
+         * @description Followed channels that are live right now (from the background checks, which
+         *     run while somebody asks for this).
          */
         get: operations["live_now_api_live_get"];
         put?: never;
@@ -3806,6 +3880,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/{video_id}/same-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Same File As
+         * @description The video Horde already has with the same content as this one, in the
+         *     library or waiting for review since earlier; ``null`` when there is none.
+         */
+        get: operations["same_file_as_api_review__video_id__same_file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review/{video_id}/skip": {
         parameters: {
             query?: never;
@@ -4111,7 +4206,7 @@ export interface paths {
          * @description Pass/warn lines about how this server is exposed (for the Settings → System card).
          *
          *     Computed from what the process knows: this request, the proxy and host settings,
-         *     the two-step requirement, which administrators have it, the environment switches
+         *     the two-factor requirement, which administrators have it, the environment switches
          *     and the cached update check.
          */
         get: operations["get_security_checklist_api_system_security_checklist_get"];
@@ -4576,7 +4671,8 @@ export interface paths {
          *
          *     A restricted member sees and plays only these channels' videos, cannot
          *     search YouTube, and keeps only the permissions that stay inside the list.
-         *     An administrator cannot be restricted.
+         *     An administrator cannot be restricted. ``hide_comments`` and
+         *     ``hide_youtube_links`` apply while the member is limited.
          */
         put: operations["set_allowed_channels_api_users__user_id__allowed_channels_put"];
         post?: never;
@@ -4642,10 +4738,10 @@ export interface paths {
         post?: never;
         /**
          * Reset User Two Factor
-         * @description Take two-step sign-in off an account (a lost phone and recovery codes).
+         * @description Take two-factor authentication off an account (a lost phone and recovery codes).
          *
          *     Signs the account out everywhere; their next sign-in is password only (or the
-         *     enrollment screen, if two-step sign-in is required). Not for your own account:
+         *     enrollment screen, if two-factor authentication is required). Not for your own account:
          *     turn that off in Account settings, which asks for your password and a code.
          */
         delete: operations["reset_user_two_factor_api_users__user_id__two_factor_delete"];
@@ -4706,7 +4802,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Bulk Update Notes */
+        /**
+         * Bulk Update Notes
+         * @description Add a note to each video, below the one it has. An empty note clears them.
+         */
         patch: operations["bulk_update_notes_api_videos_bulk_notes_patch"];
         trace?: never;
     };
@@ -5969,6 +6068,8 @@ export interface components {
          * @description A channel a restricted member may watch (parental controls).
          */
         AllowedChannelRead: {
+            /** Also */
+            also?: string | null;
             /** Name */
             name?: string | null;
             /** Url */
@@ -5981,6 +6082,10 @@ export interface components {
         AllowedChannelsWrite: {
             /** Channels */
             channels?: components["schemas"]["AllowedChannelRead"][] | null;
+            /** Hide Comments */
+            hide_comments?: boolean | null;
+            /** Hide Youtube Links */
+            hide_youtube_links?: boolean | null;
         };
         /** AppSettingsRead */
         AppSettingsRead: {
@@ -5990,6 +6095,11 @@ export interface components {
              * @default 500
              */
             ask_max_videos: number;
+            /**
+             * Ask Read Captions
+             * @default true
+             */
+            ask_read_captions: boolean;
             /**
              * Channel Catalog Enabled
              * @default true
@@ -6076,6 +6186,8 @@ export interface components {
             ai?: components["schemas"]["AiSettingsUpdate"] | null;
             /** Ask Max Videos */
             ask_max_videos?: number | null;
+            /** Ask Read Captions */
+            ask_read_captions?: boolean | null;
             /** Channel Catalog Enabled */
             channel_catalog_enabled?: boolean | null;
             /** Channel Catalog Max Videos */
@@ -6145,6 +6257,11 @@ export interface components {
             items: components["schemas"]["AskChannelRead"][];
             /** Next Cursor */
             next_cursor?: string | null;
+            /**
+             * Reading
+             * @default true
+             */
+            reading: boolean;
         };
         /** AskChannelPreview */
         AskChannelPreview: {
@@ -6387,6 +6504,16 @@ export interface components {
             allowed_channels?: components["schemas"]["AllowedChannelRead"][] | null;
             /** Avatar Version */
             avatar_version?: number | null;
+            /**
+             * Hide Comments
+             * @default false
+             */
+            hide_comments: boolean;
+            /**
+             * Hide Youtube Links
+             * @default false
+             */
+            hide_youtube_links: boolean;
             /** Id */
             id: number;
             /** Is Admin */
@@ -6740,9 +6867,12 @@ export interface components {
         };
         /**
          * ChannelAvatarRead
-         * @description A channel's profile picture on YouTube's image host (null when unknown).
+         * @description A channel's profile picture on YouTube's image host, and its subscribers as
+         *     YouTube rounds them (null when unknown).
          */
         ChannelAvatarRead: {
+            /** Subscriber Count */
+            subscriber_count?: number | null;
             /** Url */
             url?: string | null;
         };
@@ -7732,6 +7862,16 @@ export interface components {
              * @default false
              */
             looked_up: boolean;
+            /**
+             * May Remove
+             * @default true
+             */
+            may_remove: boolean;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
             /** Notes Pending */
             notes_pending: string | null;
             /** Paused */
@@ -7748,8 +7888,15 @@ export interface components {
             queue_rank?: number | null;
             /** Replace Video Id */
             replace_video_id?: number | null;
+            /** Requested By */
+            requested_by?: string | null;
             status: components["schemas"]["JobStatus"];
             subscribe_prompt?: components["schemas"]["SubscribePrompt"] | null;
+            /**
+             * Subtitles
+             * @default []
+             */
+            subtitles: components["schemas"]["SubtitleTrack"][];
             /**
              * Superseded
              * @default false
@@ -7867,6 +8014,16 @@ export interface components {
         DownloadsChanged: {
             /** Changed */
             changed: number;
+        };
+        /** DownloadsCleared */
+        DownloadsCleared: {
+            /** Cleared */
+            cleared: number;
+            /**
+             * Others
+             * @default 0
+             */
+            others: number;
         };
         /** DuplicateGroupPage */
         DuplicateGroupPage: {
@@ -8012,6 +8169,11 @@ export interface components {
          * @description Every channel the signed-in user follows (one page; ``next_cursor`` is null).
          */
         FollowListResponse: {
+            /**
+             * Declined
+             * @default []
+             */
+            declined: string[];
             /**
              * Items
              * @default []
@@ -8758,6 +8920,11 @@ export interface components {
          */
         LiveListResponse: {
             /**
+             * Checking
+             * @default false
+             */
+            checking: boolean;
+            /**
              * Enabled
              * @default true
              */
@@ -8918,6 +9085,8 @@ export interface components {
             finished_at?: string | null;
             /** Last Error */
             last_error?: string | null;
+            /** Last Error Kind */
+            last_error_kind?: string | null;
             /**
              * Running
              * @default false
@@ -9096,10 +9265,17 @@ export interface components {
          * @description The upload that clearly continues a video (same series), if there is one.
          *
          *     ``entry`` is None when the channel's next upload is not clearly the next
-         *     part, or the channel is unknown; ``reason`` says why it matched.
+         *     part, or the channel is unknown; ``reason`` says why it matched. ``numbered``:
+         *     the titles count ("Part 3", "Part 4"), so it may be called the next part;
+         *     one that only shares a series tag is a suggestion like any other.
          */
         NextPartRead: {
             entry?: components["schemas"]["ChannelFeedEntry"] | null;
+            /**
+             * Numbered
+             * @default false
+             */
+            numbered: boolean;
             /** Reason */
             reason?: string | null;
         };
@@ -9704,7 +9880,7 @@ export interface components {
         };
         /**
          * ReauthRequest
-         * @description Prove the password again (and a code, if the account has two-step sign-in).
+         * @description Prove the password again (and a code, if the account has two-factor authentication).
          */
         ReauthRequest: {
             /**
@@ -9912,6 +10088,11 @@ export interface components {
             /** Active */
             active: string;
             custom?: components["schemas"]["Tuning-Input"] | null;
+        };
+        /** RemovedAccounts */
+        RemovedAccounts: {
+            /** Removed */
+            removed: number[];
         };
         /**
          * ReportQuestion
@@ -10193,8 +10374,18 @@ export interface components {
             published_at: string | null;
             /** Source Description */
             source_description?: string | null;
+            /**
+             * Source Description Changed
+             * @default false
+             */
+            source_description_changed: boolean;
             /** Source Title */
             source_title: string | null;
+            /**
+             * Source Title Changed
+             * @default false
+             */
+            source_title_changed: boolean;
             /** Source Url */
             source_url: string | null;
             status: components["schemas"]["VideoStatus"];
@@ -10452,7 +10643,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "ready" | "generating";
+            status: "ready" | "generating" | "none";
         };
         /** SpriteMetaRead */
         SpriteMetaRead: {
@@ -10884,11 +11075,15 @@ export interface components {
          * @description A channel the user keeps up with, and how.
          */
         SubscriptionRead: {
+            /** Ask Status */
+            ask_status?: string | null;
             /**
              * Autodownload
              * @default false
              */
             autodownload: boolean;
+            /** Avatar Url */
+            avatar_url?: string | null;
             /** Channel Name */
             channel_name?: string | null;
             /** Channel Url */
@@ -11217,7 +11412,7 @@ export interface components {
         };
         /**
          * TotpLoginRequest
-         * @description The second step of a two-step sign-in.
+         * @description The second step of a two-factor sign-in.
          */
         TotpLoginRequest: {
             /** Code */
@@ -11522,7 +11717,7 @@ export interface components {
         };
         /**
          * TwoFactorProof
-         * @description Turning two-step sign-in off, or replacing its recovery codes.
+         * @description Turning two-factor authentication off, or replacing its recovery codes.
          */
         TwoFactorProof: {
             /** Code */
@@ -11670,10 +11865,16 @@ export interface components {
             created_at: string;
             /** Disabled */
             disabled: boolean;
+            /** Hide Comments */
+            hide_comments?: boolean | null;
+            /** Hide Youtube Links */
+            hide_youtube_links?: boolean | null;
             /** Id */
             id: number;
             /** Is Admin */
             is_admin: boolean;
+            /** Last Allowed Channels */
+            last_allowed_channels?: components["schemas"]["AllowedChannelRead"][] | null;
             /** Last Login At */
             last_login_at?: string | null;
             /** Permissions */
@@ -11872,8 +12073,18 @@ export interface components {
             published_at: string | null;
             /** Source Description */
             source_description?: string | null;
+            /**
+             * Source Description Changed
+             * @default false
+             */
+            source_description_changed: boolean;
             /** Source Title */
             source_title: string | null;
+            /**
+             * Source Title Changed
+             * @default false
+             */
+            source_title_changed: boolean;
             /** Source Url */
             source_url: string | null;
             status: components["schemas"]["VideoStatus"];
@@ -13916,6 +14127,46 @@ export interface operations {
             };
         };
     };
+    removed_accounts_api_auth_removed_accounts_get: {
+        parameters: {
+            query?: {
+                id?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovedAccounts"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     reset_password_api_auth_reset_post: {
         parameters: {
             query?: never;
@@ -15126,6 +15377,8 @@ export interface operations {
             query?: {
                 sort?: string;
                 order?: string;
+                /** @description For an administrator: also the channels anybody here is subscribed to and nothing was downloaded from, with a count of 0. */
+                subscribed?: boolean;
             };
             header?: never;
             path?: never;
@@ -16976,7 +17229,9 @@ export interface operations {
     };
     dismiss_finished_jobs_api_downloads_dismiss_finished_post: {
         parameters: {
-            query?: never;
+            query?: {
+                everyone?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -16984,11 +17239,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DownloadsCleared"];
+                };
             };
             /** @description Validation error */
             422: {
@@ -17637,6 +17894,94 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DownloadJobRead"];
                 };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    device_subtitles_api_downloads__job_id__subtitles__lang__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+                lang: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description WebVTT subtitles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/vtt": string;
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    device_thumbnail_api_downloads__job_id__thumbnail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description No thumbnail */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation error */
             422: {
@@ -20895,6 +21240,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApproveSuggestedResult"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    same_file_as_api_review__video_id__same_file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoRead"] | null;
                 };
             };
             /** @description Validation error */

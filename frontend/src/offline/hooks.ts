@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { deviceAccounts, type AccountRegistry } from "./accounts";
 import { connectivity, type ConnectivityState } from "./connectivity";
 import { bytesDone, type OfflineItem } from "./db";
+import { askedHere, subscribeAskedHere } from "./deviceJobs";
 import { offlineManager, type OfflineSnapshot } from "./manager";
 import { deviceResume } from "./resume";
 
@@ -49,6 +50,14 @@ export function useOfflineItem(
   const snap = useOfflineDownloads();
   const item = videoId == null ? undefined : snap.byId.get(videoId);
   return itemProgress(item, snap.liveBytes);
+}
+
+/** Whether this account still waits for a download to this device. */
+export function useAskedHere(jobId: number, user: number | undefined): boolean {
+  return useSyncExternalStore(
+    subscribeAskedHere,
+    () => user !== undefined && askedHere(user).includes(jobId)
+  );
 }
 
 /** The signed-in account's place (seconds) in each video saved on this device. */

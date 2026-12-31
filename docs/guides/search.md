@@ -4,7 +4,7 @@ Horde uses a **single search box** in the top navigation bar, on every page, plu
 
 ## Where to search
 
-Type in the search field in the navigation bar, just left of your account button (on narrow screens, tap the search icon). Typing on any other page, or on a channel page, takes you to the [Library](library.md) home page with the results. Library and catalog results update as you type (debounced). A compact **YT** control inside the search box (and the same setting under [Settings → Library](../settings/library.md)) turns live YouTube results on or off. With it highlighted, YouTube itself is queried after you pause typing (or immediately if you press Enter). Search text is sent to YouTube.
+Type in the search field in the navigation bar, just left of your account button (on narrow screens, tap the search icon). Typing on any other page, or on a channel page, takes you to the [Library](library.md) home page with the results. Library and catalog results update as you type (debounced). The search is kept in the address (`/?q=…`), so reloading the page keeps it, Back from a video returns to the same results at the place you left, and it can be bookmarked. A compact **YT** control inside the search box (and the same setting under [Settings → Library](../settings/library.md)) turns live YouTube results on or off. With it highlighted, YouTube itself is queried after you pause typing (or immediately if you press Enter). Search text is sent to YouTube.
 
 ### Recent searches
 
@@ -16,7 +16,7 @@ On a **channel page**, the box in the header searches that channel’s **video l
 
 By default the results are **one list**, best first: library matches (including videos found through their saved comments), catalog videos you can stream, moments from the captions of channels indexed for [Ask](ask.md) and live YouTube hits, mixed. Every result is scored the same way, by how much of your query its title (most), channel, tags and description or caption text contain, with a bonus for the whole phrase. That score is weighted by source: your library counts most (and gets a fixed lead on top), then what indexed channels said, then catalog videos, then YouTube. A strong stream or YouTube match can still beat a weak library match. Being near the top of its own source adds a little, and a video whose captions also match gets a bonus.
 
-A video appears once: when its captions match too, the moment (timestamp and the line, linking there) shows under its card. A downloaded video found only by what it says shows as the library copy. Caption hits on videos you do not have become cards you can stream or download.
+A video appears once: when its captions match too, the best moment (timestamp and the line, linking there) shows at the foot of its card; **Sections** lists every one. A downloaded video found only by what it says shows as the library copy. Caption hits on videos you do not have become cards you can stream or download.
 
 YouTube answers a second or two after the rest, so its best four results have fixed places in the list (5th, 10th, 15th and 20th, or straight after the last result when there are fewer). Until they arrive those places hold a card that says **Searching YouTube…** with the app's loading mark. When they land, the cards around them stay where they are: further YouTube hits join at the end, and if YouTube has fewer than four new results, each empty place takes the last card of the list instead (empty places at the very end just go). The layout also holds while results reload (after a download finishes, a streamed video's card turns into its library card in the same place), and new results, such as **More of what was said** or YouTube's next page, are added at the end. A new search lays everything out afresh once your library, the catalogs and the captions have answered; until then the grid shows loading cards. **Rest of your library** (videos that did not match) follows, collapsed.
 
@@ -72,7 +72,7 @@ Control that in [Settings → AI](../settings/ai.md):
 
 | Setting | Effect |
 |---------|--------|
-| **Use subtitles in embeddings** (`use_subtitles`) | Include caption text when building embeddings and related corpora |
+| **Use subtitles for search and categories** (`use_subtitles`) | Include caption text when building embeddings and related corpora |
 
 !!! note "Rebuild after changes"
     Changing the embedding model or subtitle inclusion means re-embedding so semantic search, related videos, and category shelves stay consistent. Horde prompts when the embed model changes.

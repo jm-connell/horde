@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEVICE_ACCOUNTS_STORE,
   ITEMS_STORE,
   PENDING_PROGRESS_STORE,
   RESUME_POSITIONS_STORE,
+  readViewer,
   upgradeDb,
+  writeViewer,
 } from "./db";
 
 /** The few IDBDatabase calls `upgradeDb` makes, recorded. */
@@ -54,5 +56,47 @@ describe("upgradeDb", () => {
       [RESUME_POSITIONS_STORE]: ["owner", "videoId"],
       [DEVICE_ACCOUNTS_STORE]: "userId",
     });
+  });
+});
+
+describe("the note of who uses the device", () => {
+  const jon = { id: 1, username: "jon", limits: null };
+  const kid = { id: 2, username: "kid", limits: [{ url: null, name: "Kiln" }] };
+
+  /** Cache Storage with room for more, or none. */
+  function fakeCaches() {
+    const device = { full: false };
+    const kept = new Map<string, string>();
+    const cache = {
+      match: async (url: string) =>
+        kept.has(url) ? new Response(kept.get(url)) : undefined,
+      put: async (url: string, response: Response) => {
+        if (device.full) throw new DOMException("full", "QuotaExceededError");
+        kept.set(url, await response.text());
+      },
+      delete: async (url: string) => kept.delete(url),
+    };
+    vi.stubGlobal("caches", { open: async () => cache });
+    return device;
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("stays on a full device, for the account it names", async () => {
+    const device = fakeCaches();
+    await writeViewer(jon);
+    device.full = true;
+    await writeViewer(jon);
+    expect(await readViewer()).toEqual(jon);
+  });
+
+  it("names nobody rather than the account before on a full device", async () => {
+    const device = fakeCaches();
+    await writeViewer(jon);
+    device.full = true;
+    await expect(writeViewer(kid)).rejects.toThrow("full");
+    expect(await readViewer()).toBeUndefined();
+    device.full = false;
+    await writeViewer(kid);
+    expect(await readViewer()).toEqual(kid);
   });
 });

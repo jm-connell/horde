@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
@@ -8,20 +8,22 @@ import { button } from "../components/buttons";
 import { MoreIcon } from "../components/icons";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { useAskChannels } from "../queries/ask";
+import { useSettings } from "../hooks/useSettings";
 import {
   useChannelAvatar,
+  useChannelFace,
+  useLiveNow,
   useSubscribe,
   useSubscriptions,
 } from "../queries/follows";
 import { queryKeys } from "../queries/keys";
-import type { AskChannel, Subscription } from "../types";
-import { formatCompactCount, formatRelative } from "../utils";
-import { findAskChannel } from "./ask/askLinks";
+import { useChannels } from "../queries/videos";
+import type { LiveChannel, Subscription } from "../types";
+import { formatCompactCount } from "../utils";
 import { saveChannelUrl } from "./libraryStorage";
 import AddChannel from "./subscriptions/AddChannel";
 import { subscriptionMatches } from "./subscriptions/match";
-import { normalizeChannelUrl } from "../utils/followUrl";
+import { liveHref, normalizeChannelUrl } from "../utils/followUrl";
 import ChannelSettingsSheet from "./library/channelSettings/ChannelSettingsSheet";
 import {
   autodownloadChipLabel,
@@ -37,6 +39,9 @@ function channelHref(sub: Subscription): string {
 function channelName(sub: Subscription): string {
   return sub.channel_name ?? sub.channel_url;
 }
+
+const CARDS =
+  "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
 const chip =
   "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-ink-800 px-1.5 py-px text-[11px] leading-4 text-gray-300 ring-1 ring-ink-700";
@@ -60,20 +65,14 @@ function Avatar({ sub, size }: { sub: Subscription; size: "md" | "sm" }) {
   );
 }
 
-const ASK_STATE: Partial<Record<AskChannel["status"], string>> = {
+const ASK_STATE: Record<string, string> = {
   ready: "Ask",
   paused: "Ask · paused",
   error: "Ask · error",
 };
 
 /** What is on for the channel, as small chips (nothing for plain subscriptions). */
-function StatusChips({
-  sub,
-  ask,
-}: {
-  sub: Subscription;
-  ask: AskChannel | null;
-}) {
+function StatusChips({ sub }: { sub: Subscription }) {
   const autoTitle = autodownloadChipLabel(
     sub.autodownload
       ? { enabled: true, quality_preset: sub.quality_preset ?? "1080p" }
@@ -83,12 +82,10 @@ function StatusChips({
     ? `Auto ${sub.quality_preset ?? "1080p"}`
     : null;
   const keep = retentionChipLabel(sub.retention);
+  const ask = sub.ask_status;
   if (!auto && !keep && !ask) return null;
   return (
-    <ul
-      className="flex min-w-0 shrink gap-1 overflow-hidden"
-      aria-label="Turned on"
-    >
+    <ul className="flex min-w-0 flex-wrap gap-1" aria-label="Turned on">
       {auto && (
         <li className={chip} title={autoTitle ?? undefined}>
           {auto}
@@ -96,7 +93,7 @@ function StatusChips({
       )}
       {ask && (
         <li className={chip} title="Ask and the search bar use its captions">
-          {ASK_STATE[ask.status] ?? "Ask · indexing"}
+          {ASK_STATE[ask] ?? "Ask · indexing"}
         </li>
       )}
       {keep && <li className={chip}>{keep}</li>}
@@ -124,71 +121,109 @@ function SettingsButton({
   );
 }
 
-function videoCount(sub: Subscription): string {
-  if (sub.video_count === 0) return "No videos";
-  return sub.video_count === 1 ? "1 video" : `${sub.video_count} videos`;
-}
-
-function SubscriptionCard({
+const SubscriptionCard = memo(function SubscriptionCard({
   sub,
-  ask,
+  live,
   onOpen,
 }: {
   sub: Subscription;
-  ask: AskChannel | null;
-  onOpen: (sub: Subscription) => void;
+  /** The broadcast that is on now. */
+  live: LiveChannel | undefined;
+  /** Its settings, if there are any for this account. */
+  onOpen: ((sub: Subscription) => void) | undefined;
 }) {
   const name = channelName(sub);
+  const face = useChannelFace(sub.channel_url);
+  const subscribers = face.data?.subscriber_count ?? sub.subscriber_count;
   return (
     <li className="ui-panel flex items-center gap-2.5 rounded-xl bg-ink-900 py-2 pl-2.5 pr-1.5 ring-1 ring-ink-700">
       <Avatar sub={sub} size="md" />
       <div className="min-w-0 flex-1">
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-baseline gap-1.5">
-            <Link
-              to={channelHref(sub)}
-              onClick={() => saveChannelUrl(name, sub.channel_url)}
-              className="min-w-0 truncate text-sm font-medium text-gray-100 hover:text-accent"
-            >
-              {name}
-            </Link>
-            {sub.subscriber_count != null && (
-              <span
-                className="shrink-0 text-xs text-muted"
-                title={`${sub.subscriber_count.toLocaleString()} subscribers on YouTube`}
-              >
-                {formatCompactCount(sub.subscriber_count)} subs
-              </span>
-            )}
-          </div>
-          <div className="flex min-w-0 items-center gap-1.5">
-            <p
-              className="min-w-0 shrink-[2] truncate text-xs text-muted"
-              title={
-                sub.checked_at
-                  ? `Checked ${formatRelative(sub.checked_at)}`
-                  : undefined
-              }
-            >
-              {videoCount(sub)}
-            </p>
-            <StatusChips sub={sub} ask={ask} />
-          </div>
+        <Link
+          to={channelHref(sub)}
+          onClick={() => saveChannelUrl(name, sub.channel_url)}
+          className="block truncate text-sm font-medium text-gray-100 hover:text-accent"
+        >
+          {name}
+        </Link>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+          <p className="shrink-0 text-xs text-muted empty:hidden">
+            {subscribers != null
+              ? `${formatCompactCount(subscribers)} ${subscribers === 1 ? "subscriber" : "subscribers"}`
+              : // Its line is kept while it is read, so the name stays put.
+                face.isLoading && "\u00a0"}
+          </p>
+          <StatusChips sub={sub} />
         </div>
       </div>
-      <SettingsButton sub={sub} onOpen={onOpen} />
+      {live && (
+        <Link
+          to={liveHref(live)}
+          title={live.title ?? undefined}
+          aria-label={`Watch ${name} live`}
+          className={`${chip} hover:text-accent`}
+        >
+          <span
+            aria-hidden
+            className="h-1.5 w-1.5 rounded-full bg-red-500/80"
+          />
+          Live
+        </Link>
+      )}
+      {onOpen && <SettingsButton sub={sub} onOpen={onOpen} />}
     </li>
+  );
+});
+
+/**
+ * Parental controls: every channel this account may watch, subscribed or not. A
+ * phone has no other list, and one nobody has saved a video from is on no other
+ * page.
+ */
+function AllowedChannels({
+  subscriptions,
+  liveOf,
+  onOpen,
+}: {
+  subscriptions: Subscription[];
+  liveOf: ReadonlyMap<string | null, LiveChannel>;
+  onOpen: (sub: Subscription) => void;
+}) {
+  const channels = useChannels("alphabetical", "asc").data ?? [];
+  return (
+    <ul className={CARDS} aria-label="Subscriptions">
+      {channels.map((c) => {
+        const url = normalizeChannelUrl(c.channel_url ?? "");
+        const sub = subscriptions.find(
+          (s) => url !== null && normalizeChannelUrl(s.channel_url) === url
+        );
+        return (
+          <SubscriptionCard
+            key={c.channel}
+            sub={{
+              following: false,
+              autodownload: false,
+              ...sub,
+              channel_url: c.channel_url ?? "",
+              channel_name: c.channel,
+              video_count: c.count,
+              subscriber_count: c.subscriber_count,
+            }}
+            live={liveOf.get(url)}
+            onOpen={sub && onOpen}
+          />
+        );
+      })}
+    </ul>
   );
 }
 
 /** A channel that downloads or cleans up for everyone but you do not subscribe to. */
 function ServerChannelRow({
   sub,
-  ask,
   onOpen,
 }: {
   sub: Subscription;
-  ask: AskChannel | null;
   onOpen: (sub: Subscription) => void;
 }) {
   const { can } = useAuth();
@@ -206,7 +241,7 @@ function ServerChannelRow({
         {name}
       </Link>
       <div className="hidden sm:block">
-        <StatusChips sub={sub} ask={ask} />
+        <StatusChips sub={sub} />
       </div>
       <div className="flex shrink-0 gap-1">
         {can("manage_subscriptions") && (
@@ -272,10 +307,22 @@ function SubscriptionSettings({
 }
 
 export default function Subscriptions() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const limited = user?.allowed_channels != null;
   const { items, isLoading, isError, error } = useSubscriptions();
-  const askChannels = useAskChannels(true).data?.items ?? [];
+  const [{ showLiveStreams }] = useSettings();
+  const { live } = useLiveNow({ enabled: showLiveStreams });
+  // The first of a channel's broadcasts, as listed on Home.
+  const liveOf = useMemo(() => {
+    const found = new Map<string | null, LiveChannel>();
+    for (const item of showLiveStreams ? live : []) {
+      const url = normalizeChannelUrl(item.channel_url);
+      if (!found.has(url)) found.set(url, item);
+    }
+    return found;
+  }, [live, showLiveStreams]);
   const [open, setOpen] = useState<Subscription | null>(null);
+  /** What the add box holds, once typing pauses. */
   const [typed, setTyped] = useState("");
   const allMine = items.filter((s) => s.following);
   const allServer = items.filter((s) => !s.following);
@@ -284,31 +331,29 @@ export default function Subscriptions() {
   const matched =
     typed.length >= 2 ? items.filter((s) => subscriptionMatches(s, typed)) : [];
   const filtering = matched.length > 0;
-  const mine = filtering ? allMine.filter((s) => matched.includes(s)) : allMine;
-  const server = filtering
-    ? allServer.filter((s) => matched.includes(s))
-    : allServer;
-  const askFor = (sub: Subscription) =>
-    findAskChannel(askChannels, sub.channel_url, sub.channel_name);
+  const mine = filtering ? matched.filter((s) => s.following) : allMine;
+  const server = filtering ? matched.filter((s) => !s.following) : allServer;
 
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-4 flex flex-wrap items-baseline gap-x-3">
         <h1 className="text-2xl font-bold text-gray-100">Subscriptions</h1>
-        {allMine.length > 0 && (
+        {allMine.length > 0 && !limited && (
           <span className="text-sm text-muted">{allMine.length}</span>
         )}
       </div>
-      <p className="mb-5 max-w-2xl text-sm text-gray-400">
-        Your channels: they show when they go live, and their new uploads land
-        in Recommended. Settings on each one add automatic downloads, cleanup
-        and Ask indexing, which apply for everyone on this server.
-      </p>
       {can("manage_subscriptions") && (
         <AddChannel
           subscribed={
             new Set(
               allMine.map((s) => normalizeChannelUrl(s.channel_url) ?? "")
+            )
+          }
+          downloading={
+            new Set(
+              items
+                .filter((s) => s.autodownload)
+                .map((s) => normalizeChannelUrl(s.channel_url) ?? "")
             )
           }
           onTextChange={setTyped}
@@ -329,24 +374,25 @@ export default function Subscriptions() {
         </p>
       ) : (
         <>
-          {mine.length === 0 ? (
-            <div className="py-10 text-center text-muted">
-              <p className="text-lg">No subscriptions yet.</p>
-              <p className="mt-1 text-sm">
-                Search for a channel above, or open one from the library and
-                press Subscribe.
-              </p>
-            </div>
+          {limited ? (
+            <AllowedChannels
+              subscriptions={mine}
+              liveOf={liveOf}
+              onOpen={setOpen}
+            />
+          ) : mine.length === 0 ? (
+            <p className="py-10 text-center text-lg text-muted">
+              {can("manage_subscriptions")
+                ? "No subscriptions yet"
+                : "Your account can’t subscribe to channels"}
+            </p>
           ) : (
-            <ul
-              className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-              aria-label="Subscriptions"
-            >
+            <ul className={CARDS} aria-label="Subscriptions">
               {mine.map((sub) => (
                 <SubscriptionCard
                   key={sub.channel_url}
                   sub={sub}
-                  ask={askFor(sub)}
+                  live={liveOf.get(normalizeChannelUrl(sub.channel_url))}
                   onOpen={setOpen}
                 />
               ))}
@@ -360,16 +406,11 @@ export default function Subscriptions() {
               >
                 Downloading for everyone
               </h2>
-              <p className="mb-2 text-xs text-muted">
-                Channels with automatic downloads or cleanup that you do not
-                subscribe to.
-              </p>
               <ul className="space-y-0.5" aria-label="Downloading for everyone">
                 {server.map((sub) => (
                   <ServerChannelRow
                     key={sub.channel_url}
                     sub={sub}
-                    ask={askFor(sub)}
                     onOpen={setOpen}
                   />
                 ))}

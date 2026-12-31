@@ -23,7 +23,15 @@ from ...models import (
     VideoStatus,
     require_id,
 )
-from .. import activity, compat_rendition, library, media_sidecars, scanner
+from .. import (
+    activity,
+    compat_rendition,
+    library,
+    media_sidecars,
+    parental,
+    scanner,
+    source_changes,
+)
 from ..fsutil import MoveJournal, is_within, safe_unlink
 from ..media_info import apply_stream_info, needs_compat, probe_stream_info
 from ..metadata import (
@@ -40,7 +48,7 @@ from ..paths import (
     to_rel_path,
     truncate_bytes,
 )
-from ..thumbnails import save_from_url
+from ..thumbnails import fetch_to, save_from_url
 from ..video_delete import delete_video_cascade, remove_files
 from ..ytdlp_extract import entry_live_status, list_thumbnail_url
 from ..ytdlp_formats import accepts_audio_only, compat_copy_cap, is_audio_preset
@@ -53,7 +61,7 @@ from .progress import (
     progress_store,
 )
 from .spec import JobSpec
-from .staging import promote_from_staging, rollback_or_log
+from .staging import device_thumbnail_path, promote_from_staging, rollback_or_log
 
 logger = logging.getLogger(__name__)
 
@@ -232,6 +240,11 @@ def complete_download(task: PostprocessTask) -> int | None:
     )
     warnings = (quality_warning, media.volume_warning)
     if spec.is_device:
+        # Before the job is done: the device asks for it as soon as it hears so.
+        fetch_to(info.get("thumbnail"), device_thumbnail_path(spec.job_id))
+        subtitles.write_known_subtitles(media.final_path, info)
+        if task.cancel_event.is_set():
+            raise DownloadCancelled()
         _complete_device(spec, info, media.final_path, facts, warnings)
         return None
     return _complete_library(task, info, media.final_path, facts, warnings)
@@ -276,6 +289,7 @@ def _complete_device(
         status=JobStatus.completed,
         progress=100.0,
         title=title,
+        channel=channel,
         device_file_path=to_rel_path(final_path),
         file_size=facts.file_size,
         height_px=facts.height,
@@ -464,6 +478,7 @@ def _complete_library(
         status=JobStatus.completed,
         progress=100.0,
         title=info.get("title"),
+        channel=committed.channel_name,
         video_id=video_id,
         file_size=facts.file_size,
         height_px=facts.height,
@@ -585,9 +600,9 @@ def _apply_display_title(
 
     # Always keep last-known remote copy for drift banners / sync.
     if remote_title:
-        video.source_title = remote_title
+        source_changes.read_title(video, remote_title)
     if remote_description is not None:
-        video.source_description = remote_description
+        source_changes.read_description(video, remote_description)
 
     if is_replace and video.title_is_custom:
         # Keep curated display title; title_override only applies when not custom.
@@ -675,6 +690,10 @@ def commit_library_video(request: CommitRequest) -> CommittedVideo:
         _apply_channel(video, request, job)
         _apply_remote_metadata(session, video, request.info, is_replace)
         _apply_file_facts(video, request)
+        info = request.info
+        parental.learn_addresses(
+            session, info.get("uploader_url"), info.get("channel_url")
+        )
 
         session.commit()
         session.refresh(video)

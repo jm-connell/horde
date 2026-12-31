@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import ChannelFeed from "../components/ChannelFeed";
 import GettingStarted from "../components/GettingStarted";
 import MemberWelcome from "../components/MemberWelcome";
@@ -9,6 +9,7 @@ import { HttpsNotice } from "../components/HttpsHelp";
 import LibraryBulkBar from "../components/LibraryBulkBar";
 import LoadingIndicator from "../components/LoadingIndicator";
 import DiscoverHome from "../components/DiscoverHome";
+import { useAuth } from "../context/AuthContext";
 import { useAskPageChannel } from "../context/HelpChatContext";
 import { useHomeReset } from "../context/HomeResetContext";
 import { useSearch } from "../context/SearchContext";
@@ -18,8 +19,10 @@ import {
   useContinueWatchingDismiss,
   useContinueYoutubeDismiss,
 } from "../hooks/useContinueWatchingDismiss";
+import { useBackToClose } from "../hooks/useBackToClose";
 import { useSettings } from "../hooks/useSettings";
 import { useOfflineMode } from "../offline/hooks";
+import { allowsVideo } from "../offline/limits";
 import { useChannelLive, useFollows } from "../queries/follows";
 import { useContinueStreams, useContinueYoutube } from "../queries/history";
 import { usePrefetchDiscover } from "../queries/discover";
@@ -36,7 +39,7 @@ import HomeControls from "./library/HomeControls";
 import LibraryGrid, { type LibraryGridOptions } from "./library/LibraryGrid";
 import LibraryHeader from "./library/LibraryHeader";
 import LibraryLoadError from "./library/LibraryLoadError";
-import LibrarySidebar from "./library/LibrarySidebar";
+import LibrarySidebar, { SidebarExpandButton } from "./library/LibrarySidebar";
 import { QueueBottomDock, QueueSidePanel } from "./library/QueueDock";
 import SearchResults from "./library/SearchResults";
 import TagDrawer from "./library/TagDrawer";
@@ -56,7 +59,7 @@ import { useTagDrawer } from "./library/useTagDrawer";
 
 function OnlineLibrary() {
   const [settings, update] = useSettings();
-  const { search, clearSearch } = useSearch();
+  const { search } = useSearch();
   const [showAllChannels, setShowAllChannels] = useState(false);
 
   const {
@@ -69,29 +72,17 @@ function OnlineLibrary() {
     sort,
     order,
     debouncedSearch,
+    leaveSearch,
     mainFilters,
     handleSortChange,
     toggleOrder,
   } = useLibraryQuery(settings, update);
-  const { homeTab, setHomeTab } = useHomeTab(search);
-
-  // The nav search searches the whole library from any page. A channel opened
-  // from the sidebar is page state, not a URL the nav can leave, so typing
-  // there closes it here (channel pages search their feed in their own box).
-  // Opening a channel while a search is still in the box (a channel link on a
-  // watch page reached from search results) clears the search instead.
-  const lastSearchRef = useRef(search);
-  useEffect(() => {
-    const typed = search !== lastSearchRef.current;
-    lastSearchRef.current = search;
-    if (!search.trim() || !activeChannel) return;
-    if (typed) setActiveChannel(null);
-    else clearSearch();
-  }, [search, activeChannel, setActiveChannel, clearSearch]);
+  const searching = Boolean(search.trim() || debouncedSearch);
+  const { homeTab, setHomeTab } = useHomeTab(searching);
 
   const isHome = !activeChannel && !activeTag && !missingOnly;
   // On the Library tab, load Recommended ahead so it opens at once.
-  usePrefetchDiscover(isHome && homeTab === "library" && !search.trim());
+  usePrefetchDiscover(isHome && homeTab === "library" && !searching);
   const onChannelPage = Boolean(activeChannel);
   // Recommended works without AI (ranked from the watch history).
   const showHomeTabs = isHome;
@@ -110,6 +101,7 @@ function OnlineLibrary() {
     otherVideos,
     continueWatching,
     channels,
+    channelsLoading,
     tags,
   } = useLibraryLists({
     mainFilters,
@@ -134,14 +126,21 @@ function OnlineLibrary() {
     [debouncedSearch, searchOrder, videos, otherVideos]
   );
   const selection = useBulkSelection(selectableIds);
+  // Back ends select mode before it leaves the page. (A channel page and
+  // Recommended show no more of it than the bar of what is selected.)
+  useBackToClose(
+    selection.selectMode &&
+      (selection.selectedIds.size > 0 || !(onChannelPage || onRecommendedTab)),
+    selection.exit
+  );
   const bulkBar = useBulkActions({
     selectedIds: selection.selectedIds,
     videos,
     exitSelectMode: selection.exit,
     refreshLibrary,
   });
-  // The logo and Home ask for the base home page: drop the channel (from the
-  // rail it never reaches the URL), the tag, the tag drawer and select mode.
+  // The logo and Home ask for the base home page. Their link drops the channel;
+  // the tag, the tag drawer and select mode are dropped here.
   // The home tab is a saved choice, so Recommended stays put.
   const { resetKey: homeResetKey } = useHomeReset();
   const seenHomeReset = useRef(homeResetKey);
@@ -149,18 +148,11 @@ function OnlineLibrary() {
   useEffect(() => {
     if (seenHomeReset.current === homeResetKey) return;
     seenHomeReset.current = homeResetKey;
-    setActiveChannel(null);
     setActiveTag(null);
     setShowTags(false);
     setShowAllChannels(false);
     exitSelection();
-  }, [
-    homeResetKey,
-    setActiveChannel,
-    setActiveTag,
-    setShowTags,
-    exitSelection,
-  ]);
+  }, [homeResetKey, setActiveTag, setShowTags, exitSelection]);
 
   const globalSearch = useGlobalSearch({
     debouncedSearch,
@@ -183,8 +175,19 @@ function OnlineLibrary() {
   });
   // Subscribed channels are listed too, before their first download.
   const { follows } = useFollows();
+  // Parental controls: the list has the channels a limited account may watch,
+  // and one opened from a video goes by its address, as on the server. Of any
+  // other nothing is asked for; the page only says so.
+  const limits = useAuth().user?.allowed_channels ?? null;
+  const forbidden =
+    activeChannel !== null &&
+    !channels.some((c) => c.channel === activeChannel) &&
+    !allowsVideo(limits, {
+      channel: activeChannel,
+      channel_url: channelNav.channelUrlOverrides[activeChannel] ?? null,
+    });
   const activeChannelUrl = useMemo(() => {
-    if (!activeChannel) return null;
+    if (!activeChannel || forbidden) return null;
     const followedByName = follows.filter(
       (f) =>
         f.channel_name &&
@@ -199,7 +202,13 @@ function OnlineLibrary() {
       (followedByName.length === 1 ? followedByName[0]?.channel_url : null) ??
       null
     );
-  }, [activeChannel, channels, channelNav.channelUrlOverrides, follows]);
+  }, [
+    activeChannel,
+    forbidden,
+    channels,
+    channelNav.channelUrlOverrides,
+    follows,
+  ]);
   const sidebarChannels = useMemo(
     () => withSubscribedChannels(channels, follows),
     [channels, follows]
@@ -281,20 +290,28 @@ function OnlineLibrary() {
 
   const queueDock = useQueueDock({
     selectMode: selection.selectMode,
-    sidebarCollapsed: settings.sidebarCollapsed,
+    sidebarCollapsed: sidebar.sidebarCollapsed,
     videoCount: videos.length,
     showContinueRow,
     loading,
   });
 
-  const grid: LibraryGridOptions = {
-    sidebarCollapsed: settings.sidebarCollapsed,
-    showViewCount: sort === "view_count",
-    showProgress: settings.showProgressOnAllVideos,
-    selectMode: selection.selectMode,
-    selectedIds: selection.selectedIds,
-    onToggle: selection.toggle,
-  };
+  // The same object while nothing in it changes: this page renders at each
+  // letter typed in the search bar, and the cards must not.
+  const { sidebarCollapsed } = sidebar;
+  const { selectMode, selectedIds, toggle } = selection;
+  const showProgress = settings.showProgressOnAllVideos;
+  const grid = useMemo<LibraryGridOptions>(
+    () => ({
+      sidebarCollapsed,
+      showViewCount: sort === "view_count",
+      showProgress,
+      selectMode,
+      selectedIds,
+      onToggle: toggle,
+    }),
+    [sidebarCollapsed, sort, showProgress, selectMode, selectedIds, toggle]
+  );
 
   const headline = activeChannel
     ? activeChannel
@@ -303,6 +320,15 @@ function OnlineLibrary() {
       : missingOnly
         ? "Library"
         : "Home";
+
+  // First in whichever header the page has.
+  const expandChannels = sidebarCollapsed && (
+    <SidebarExpandButton
+      buttonRef={sidebar.expandRef}
+      hidden={sidebar.sidebarOverlayOpen}
+      onClick={sidebar.openSidebar}
+    />
+  );
 
   return (
     <div className={`flex gap-6${queueDock.dockedBottom ? " pb-4" : ""}`}>
@@ -313,7 +339,7 @@ function OnlineLibrary() {
         channels={sidebarChannels}
         activeChannel={activeChannel}
         channelSort={settings.channelSort}
-        sidebarCollapsed={settings.sidebarCollapsed}
+        sidebarCollapsed={sidebar.sidebarCollapsed}
         narrowViewport={sidebar.narrowViewport}
         overlayOpen={sidebar.sidebarOverlayOpen}
         overlayVisible={sidebar.sidebarOverlayVisible}
@@ -321,14 +347,27 @@ function OnlineLibrary() {
         onToggleShowAll={() => setShowAllChannels((v) => !v)}
         onSelectChannel={channelNav.selectChannel}
         onSelectRemoteChannel={channelNav.selectRemoteChannel}
-        onOpen={sidebar.openSidebar}
+        collapseRef={sidebar.collapseRef}
         onClose={sidebar.closeSidebar}
       />
 
-      <div ref={queueDock.mainContentRef} className="min-w-0 flex-1">
-        {onChannelPage && activeChannel ? (
+      <div
+        ref={queueDock.mainContentRef}
+        data-skip-target
+        tabIndex={-1}
+        className="min-w-0 flex-1 outline-hidden"
+      >
+        {forbidden ? (
+          <div className="mb-4 flex items-center gap-3">
+            {expandChannels}
+            <h1 className="truncate text-2xl font-bold text-gray-100">
+              {activeChannel}
+            </h1>
+          </div>
+        ) : onChannelPage && activeChannel ? (
           <>
             <ChannelHeader
+              leading={expandChannels}
               channel={activeChannel}
               channelUrl={activeChannelUrl}
               stat={activeChannelStat}
@@ -366,6 +405,7 @@ function OnlineLibrary() {
           </>
         ) : (
           <LibraryHeader
+            leading={expandChannels}
             headline={headline}
             isHome={isHome}
             showHomeTabs={showHomeTabs}
@@ -375,7 +415,7 @@ function OnlineLibrary() {
             onHomeTab={(tab) => {
               // During a search the library's results show; picking a tab
               // means leaving the search for that tab.
-              if (search.trim()) clearSearch();
+              if (searching) leaveSearch();
               setHomeTab(tab);
             }}
             settings={settings}
@@ -456,7 +496,18 @@ function OnlineLibrary() {
             "aria-labelledby": `home-tab-${homeTab}`,
           })}
         >
-          {onChannelPage ? (
+          {forbidden ? (
+            channelsLoading ? (
+              <LoadingIndicator />
+            ) : (
+              <div className="py-20 text-center text-muted">
+                <p className="text-lg">This channel is not one you can watch</p>
+                <p className="mt-1 text-sm">
+                  The channels chosen for your account are on Home.
+                </p>
+              </div>
+            )
+          ) : onChannelPage ? (
             <ChannelFeed
               channel={activeChannel!}
               channelUrl={activeChannelUrl}
@@ -471,13 +522,14 @@ function OnlineLibrary() {
               liveViewers={channelLive.viewers}
               catalogIndexing={Boolean(catalog.catalogProgress?.indexing)}
               queueDockedBottom={queueDock.dockedBottom}
+              sidebarCollapsed={sidebar.sidebarCollapsed}
               directYoutubeSearch={
                 catalog.catalogProgress?.youtubeSearchEffective ?? true
               }
             />
           ) : onRecommendedTab && !debouncedSearch ? (
             <DiscoverHome
-              sidebarCollapsed={settings.sidebarCollapsed}
+              sidebarCollapsed={sidebar.sidebarCollapsed}
               onChannelClick={channelNav.openFeedChannel}
             />
           ) : loading ? (
@@ -492,7 +544,19 @@ function OnlineLibrary() {
               <p className="text-lg">Every video's file is on disk.</p>
             </div>
           ) : !debouncedSearch && videos.length === 0 && !activeTag ? (
-            <GettingStarted />
+            limits ? (
+              <div className="py-20 text-center text-muted">
+                <p className="text-lg">No saved videos yet</p>
+                <Link
+                  to="/subscriptions"
+                  className="mt-1 inline-block text-sm text-accent hover:underline"
+                >
+                  Your channels
+                </Link>
+              </div>
+            ) : (
+              <GettingStarted />
+            )
           ) : !debouncedSearch && videos.length === 0 ? (
             <div className="py-20 text-center text-muted">
               <p className="text-lg">No videos with this tag.</p>

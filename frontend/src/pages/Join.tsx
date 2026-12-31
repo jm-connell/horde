@@ -10,6 +10,7 @@ import {
 import { clearLocalSettings } from "../hooks/useSettings";
 import { deviceAccounts } from "../offline/accounts";
 import type { InviteInfo } from "../types";
+import { withBase } from "../basePath";
 
 /**
  * `/join?token=...`: someone opened an invite link. They pick their own
@@ -72,7 +73,7 @@ export default function JoinPage({
       await deviceAccounts.record(user, password);
       clearLocalSettings();
       // Leave /join for the library once the new session is in place.
-      window.history.replaceState(null, "", "/");
+      window.history.replaceState(null, "", withBase("/"));
       await onJoined();
     } catch (err) {
       setBusy(false);
@@ -89,7 +90,7 @@ export default function JoinPage({
         <p className="mt-3 text-sm text-gray-400">
           Invite links work once and expire. Ask whoever sent it for a new one,
           or{" "}
-          <a href="/login" className="text-accent hover:underline">
+          <a href={withBase("/login")} className="text-accent hover:underline">
             sign in
           </a>{" "}
           if you already have an account.

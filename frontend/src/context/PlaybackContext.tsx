@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -29,7 +30,7 @@ import VideoPlayer, { type ViewMode } from "../components/VideoPlayer";
 import type { ClipMarkers } from "../components/videoPlayerTypes";
 import type { AsideOpener } from "../components/player/playerAside";
 import { loadSettings, useSettings } from "../hooks/useSettings";
-import { useIsMobile } from "../hooks/useIsMobile";
+import { useIsMobile, useTouchPhone } from "../hooks/useIsMobile";
 import { useSponsorBlock } from "../hooks/useSponsorBlock";
 import { enabledSponsorBlockCategories } from "../sponsorBlock";
 import {
@@ -69,6 +70,7 @@ import {
   miniRectFromHost,
 } from "./playback/miniHost";
 import {
+  isAudioOnly,
   mimeFromPath,
   streamExpandPath,
   withPlayingPosition,
@@ -80,6 +82,8 @@ import {
 } from "../hooks/useStreamWatchReporter";
 import { useAccountPosition } from "../hooks/useAccountPosition";
 import { getItem, getJson, removeItem, setItem, setJson } from "../storage";
+import { useAuth } from "./AuthContext";
+import { useToast } from "./ToastContext";
 export interface StreamSession {
   url: string;
   title: string;
@@ -143,6 +147,11 @@ export interface PlaybackSession {
   mode: ViewMode;
   /** True when the floating mini-player is showing (browsing away from Watch). */
   miniPlayerActive: boolean;
+  /**
+   * The library video that could not play because its file is not on the
+   * server's disk (null once anything plays): the watch page says so.
+   */
+  fileMissingId: number | null;
 }
 
 export interface PlaybackLayout {
@@ -169,7 +178,11 @@ export interface PlaybackActions {
    * floats the chat.
    */
   setChatDocked: (floatChat: (() => void) | null) => void;
-  playVideo: (video: Video, opts?: { queue?: QueueEntry[] }) => void;
+  /** `savedSec`: the account's saved place, when the video starts elsewhere. */
+  playVideo: (
+    video: Video,
+    opts?: { queue?: QueueEntry[]; savedSec?: number }
+  ) => void;
   playStream: (session: StreamSession) => void;
   /** Latest stream playback position (seconds). */
   getStreamPosition: () => number;
@@ -187,6 +200,11 @@ export interface PlaybackActions {
   getStreamBehindLive: () => number | null;
   /** Show the clip being picked on the stream's seek bar (null hides it). */
   setClipMarkers: (markers: ClipMarkers | null) => void;
+  /**
+   * Nothing plays by itself after this video, until the function returned is
+   * called: something is being filled in beside it (`useHoldUpNext`).
+   */
+  holdUpNext: () => () => void;
   /**
    * What goes beside the picture (`playerAside`) is closed: the player shows
    * an arrow that opens it (null: nothing to open).
@@ -222,8 +240,11 @@ const ActionsCtx = createContext<PlaybackActions | null>(null);
 
 const QUEUE_KEY = "horde.queue";
 const MINI_WIDTH_KEY = "horde.mini-width";
-const DEFAULT_MINI_WIDTH_MOBILE = 224;
-const DEFAULT_MINI_WIDTH_DESKTOP = 704;
+
+/** Until it is resized by hand: on a tablet it leaves the page usable too. */
+function defaultMiniWidth(isMobile: boolean): number {
+  return isMobile ? 224 : Math.min(704, Math.round(window.innerWidth * 0.55));
+}
 
 function loadMiniWidth(): number | null {
   const raw = getItem(MINI_WIDTH_KEY);
@@ -232,13 +253,24 @@ function loadMiniWidth(): number | null {
   return Number.isFinite(n) && n >= 160 && n <= 960 ? n : null;
 }
 
-function loadQueue(): QueueEntry[] {
-  return getJson<QueueEntry[]>(
+/** The queue as this tab kept it, with the account it belongs to. */
+interface KeptQueue {
+  owner: number | undefined;
+  queue: QueueEntry[];
+}
+
+function loadQueue(owner: number | undefined): QueueEntry[] {
+  const kept = getJson<KeptQueue | null>(
     QUEUE_KEY,
-    (v): v is QueueEntry[] => Array.isArray(v),
-    [],
+    (v): v is KeptQueue =>
+      typeof v === "object" &&
+      v !== null &&
+      "queue" in v &&
+      Array.isArray(v.queue),
+    null,
     "session"
   );
+  return kept?.owner === owner ? (kept?.queue ?? []) : [];
 }
 
 export function PlaybackProvider({ children }: { children: React.ReactNode }) {
@@ -249,10 +281,12 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     [settings.hotkeys]
   );
   const isMobile = useIsMobile();
+  const touchPhone = useTouchPhone();
   const [current, setCurrent] = useState<Video | null>(null);
   const [stream, setStream] = useState<StreamSession | null>(null);
   const [streamReady, setStreamReady] = useState<string | null>(null);
-  const [queue, setQueue] = useState<QueueEntry[]>(loadQueue);
+  const owner = useAuth().user?.id;
+  const [queue, setQueue] = useState<QueueEntry[]>(() => loadQueue(owner));
   const [dock, setDock] = useState<HTMLElement | null>(null);
   const [mode, setModeState] = useState<ViewMode>(
     () => loadSettings().playbackMode
@@ -278,6 +312,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const [videoFrameInset, setVideoFrameInset] = useState(0);
   const [playerAside, setPlayerAside] = useState<HTMLElement | null>(null);
   const [mediaSuspended, setMediaSuspended] = useState(false);
+  const [fileMissingId, setFileMissingId] = useState<number | null>(null);
 
   const setMiniWidth = useCallback((w: number | null) => {
     setMiniWidthState(w);
@@ -313,8 +348,9 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const shownMode: ViewMode =
     chatDocked && mode === "standard" ? "theater" : mode;
-  // Mobile always uses the inline standard layout (no theater/fullscreen).
-  const effectiveMode: ViewMode = isMobile ? "standard" : shownMode;
+  // A phone always has the inline standard layout. A small window on a
+  // computer has it too, but can fill itself with the player (fit window).
+  const effectiveMode: ViewMode = touchPhone ? "standard" : shownMode;
 
   const hostRef = useRef<HTMLDivElement | null>(null);
   if (hostRef.current === null) {
@@ -326,7 +362,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   // Persist the watch position for this account (throttled; see the hook).
   const streamPlayingRef = useRef(false);
   streamPlayingRef.current = stream !== null;
-  const { noteSaved, startPosition } = useAccountPosition({
+  const { noteSaved, startPosition, maySave } = useAccountPosition({
     currentRef,
     streamPlayingRef,
     hostRef,
@@ -356,19 +392,22 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    setJson(QUEUE_KEY, queue, "session");
-  }, [queue]);
+    setJson(QUEUE_KEY, { owner, queue } satisfies KeptQueue, "session");
+  }, [owner, queue]);
 
   // Move the persistent player node into the watch dock, body (windowed), or a
   // floating mini-player while browsing. Using appendChild (not portal
   // re-targeting) keeps the <video> element alive so playback never restarts.
+  // A layout effect, as is the dock's registration (Watch.tsx): leaving the
+  // watch page takes the dock out of the document with the player in it, and
+  // the browser pauses a video that is still out when the task ends.
   const prevHostStateRef = useRef<
     "windowed" | "dock" | "mini" | "hidden" | null
   >(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const host = hostRef.current!;
     const nextState: "windowed" | "dock" | "mini" | "hidden" =
-      !isMobile && mode === "windowed" && activeSession
+      !touchPhone && mode === "windowed" && activeSession
         ? "windowed"
         : dock && activeSession
           ? "dock"
@@ -383,9 +422,21 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       (prevState === "dock" && nextState === "windowed") ||
       (prevState === "windowed" && nextState === "dock");
     const beforeRect = shouldFlip ? host.getBoundingClientRect() : null;
+    // A node that is moved loses the focus inside it, also when it is put
+    // where it already was: only move it when it has to, and give focus back.
+    const moveTo = (parent: HTMLElement) => {
+      if (host.parentElement === parent && prevState === nextState) return;
+      const focused = document.activeElement;
+      const shown =
+        focused instanceof HTMLElement &&
+        host.contains(focused) &&
+        focused.matches(":focus-visible");
+      parent.appendChild(host);
+      if (shown) focused.focus({ preventScroll: true });
+    };
 
     if (nextState === "windowed") {
-      document.body.appendChild(host);
+      moveTo(document.body);
       host.className = "fixed inset-0 z-50";
       host.style.width = "";
       host.style.maxWidth = "";
@@ -394,7 +445,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       host.style.right = "";
       host.style.bottom = "";
     } else if (nextState === "dock") {
-      dock!.appendChild(host);
+      moveTo(dock!);
       host.className = "h-full w-full";
       host.style.width = "";
       host.style.maxWidth = "";
@@ -404,11 +455,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       host.style.bottom = "";
       host.style.height = "";
     } else if (nextState === "mini") {
-      document.body.appendChild(host);
-      const defaultWidth = isMobile
-        ? DEFAULT_MINI_WIDTH_MOBILE
-        : DEFAULT_MINI_WIDTH_DESKTOP;
-      const width = miniWidth ?? defaultWidth;
+      moveTo(document.body);
+      const width = miniWidth ?? defaultMiniWidth(isMobile);
       const pos = miniPosLiveRef.current ?? miniPos;
       const heightGuess = width * (9 / 16);
       host.style.width = `${width}px`;
@@ -447,14 +495,17 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     stream,
     activeSession,
     isMobile,
+    touchPhone,
     mode,
     miniWidth,
     miniPos,
   ]);
 
   const miniPlayerActive = Boolean(
-    activeSession && !dock && !(!isMobile && mode === "windowed")
+    activeSession && !dock && !(!touchPhone && mode === "windowed")
   );
+  const isMiniRef = useRef(miniPlayerActive);
+  isMiniRef.current = miniPlayerActive;
 
   // Publish mini-player bounds so floating UI (download panel / queue) can avoid it.
   useEffect(() => {
@@ -470,10 +521,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     };
 
     const onWindowResize = () => {
-      const defaultWidth = isMobile
-        ? DEFAULT_MINI_WIDTH_MOBILE
-        : DEFAULT_MINI_WIDTH_DESKTOP;
-      const width = miniWidth ?? defaultWidth;
+      const width = miniWidth ?? defaultMiniWidth(isMobile);
+      host.style.width = `${width}px`;
       const height = host.getBoundingClientRect().height || width * (9 / 16);
       const pos = miniPosLiveRef.current;
       if (pos) {
@@ -518,13 +567,13 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
 
   // Hide page scroll while windowed fullscreen is active.
   useEffect(() => {
-    if (!isMobile && mode === "windowed" && activeSession) {
+    if (!touchPhone && mode === "windowed" && activeSession) {
       document.body.style.overflow = "hidden";
       return () => {
         document.body.style.overflow = "";
       };
     }
-  }, [isMobile, mode, activeSession]);
+  }, [touchPhone, mode, activeSession]);
 
   useEffect(() => {
     const host = hostRef.current!;
@@ -534,13 +583,14 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const playVideo = useCallback(
-    (opened: Video, opts?: { queue?: QueueEntry[] }) => {
-      const from = startPosition(opened);
+    (opened: Video, opts?: { queue?: QueueEntry[]; savedSec?: number }) => {
+      const from = startPosition(opened, opts?.savedSec);
       const video =
         from === opened.last_position_sec
           ? opened
           : { ...opened, last_position_sec: from };
       setMediaSuspended(false);
+      setFileMissingId(null);
       setCurrent((prev) => {
         if (prev?.id != null && prev.id !== video.id) {
           recentWatchedRef.current = [
@@ -638,6 +688,20 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     setMiniCornerAnchor(true);
   }, [setMiniPos]);
 
+  // The watch page takes it from here; anywhere else the player just goes, so
+  // say why.
+  const { showError } = useToast();
+  const handleFileMissing = useCallback(
+    (video: Video) => {
+      close();
+      setFileMissingId(video.id);
+      if (!dock) {
+        showError(`“${video.title}” stopped: its file isn't on this server.`);
+      }
+    },
+    [close, dock, showError]
+  );
+
   // A deleted video stops at once, wherever it is playing.
   useEffect(() => {
     const onDeleted = (e: Event) => {
@@ -680,8 +744,6 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   // A related library video, or the channel's next part (maybe not downloaded).
   const [upNext, setUpNext] = useState<QueueEntry | null>(null);
   const [upNextSeconds, setUpNextSeconds] = useState<number | null>(null);
-  /** Under the up-next title ("Next part", "Not downloaded"), if anything. */
-  const [upNextNote, setUpNextNote] = useState<string | null>(null);
   const upNextTimer = useRef<number | null>(null);
   /** Streams finished lately, so related autoplay does not loop between two. */
   const recentStreamsRef = useRef<string[]>([]);
@@ -693,7 +755,6 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     }
     setUpNext(null);
     setUpNextSeconds(null);
-    setUpNextNote(null);
   }, []);
 
   useEffect(() => {
@@ -723,11 +784,30 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     [clearUpNext, navigate]
   );
 
+  /** The video is at its end, so another may start by itself. */
+  const atEnd = useRef(false);
+  const cancelUpNext = useCallback(() => {
+    atEnd.current = false;
+    clearUpNext();
+  }, [clearUpNext]);
+
+  /** How many ask that nothing starts by itself. */
+  const holds = useRef(0);
+  const holdUpNext = useCallback(() => {
+    holds.current += 1;
+    clearUpNext();
+    return () => {
+      holds.current -= 1;
+    };
+  }, [clearUpNext]);
+
   const startUpNextCountdown = useCallback(
-    (video: QueueEntry, note: string | null = null) => {
+    (video: QueueEntry) => {
       clearUpNext();
+      if (!atEnd.current || holds.current > 0) return;
+      // Beside another page the card is not shown, and nobody asked to leave.
+      if (isMiniRef.current) return;
       setUpNext(video);
-      setUpNextNote(note);
       setUpNextSeconds(8);
       upNextTimer.current = window.setInterval(() => {
         setUpNextSeconds((s) => {
@@ -749,6 +829,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const advance = useCallback(() => {
     const [next, ...rest] = queueRef.current;
     if (!next) return;
+    // Beside another page the queue goes on in the mini player. A stream only
+    // plays on its own page: it waits in the queue.
+    const mini = isMiniRef.current;
+    if (mini && isQueuedStream(next)) return;
     setQueue(rest);
     if (isQueuedStream(next)) {
       // The watch page loads it and starts playback, as when its card is opened.
@@ -758,12 +842,13 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     setStream(null);
     setMediaSuspended(false);
     setCurrent(next);
-    navigate(`/watch/${next.id}`);
+    if (!mini) navigate(`/watch/${next.id}`);
   }, [navigate]);
 
   // Reset saved progress when a video finishes so it leaves Continue watching.
   // Queue advances immediately; otherwise optionally show related up-next.
   const handleEnded = useCallback(() => {
+    atEnd.current = true;
     const endedKey = playingKeyRef.current;
     /** A not-downloaded (or downloaded) catalog entry as an up-next pick. */
     const streamEntry = (entry: ChannelFeedEntry): QueueEntry | null => {
@@ -798,10 +883,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
             otherwise();
             return;
           }
-          startUpNextCountdown(
-            next,
-            entry.video_id == null ? "Next part · not downloaded" : "Next part"
-          );
+          startUpNextCountdown(next);
         })
         .catch(otherwise);
 
@@ -814,6 +896,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         endedUrl,
         ...recentStreamsRef.current.filter((u) => u !== endedUrl),
       ].slice(0, 12);
+      if (holds.current > 0) return;
       if (queueRef.current.length > 0) {
         advance();
         return;
@@ -833,10 +916,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
               if (entry.live_status === "is_upcoming") continue;
               const next = streamEntry(entry);
               if (!next) continue;
-              startUpNextCountdown(
-                next,
-                entry.video_id == null ? "Not downloaded" : null
-              );
+              startUpNextCountdown(next);
               return;
             }
           })
@@ -856,6 +936,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         ...recentWatchedRef.current.filter((id) => id !== current.id),
       ].slice(0, 12);
     }
+    if (holds.current > 0) return;
     if (queueRef.current.length > 0) {
       advance();
       return;
@@ -946,10 +1027,19 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       stream,
       streamReady,
       queue,
-      mode: shownMode,
+      mode: effectiveMode,
       miniPlayerActive,
+      fileMissingId,
     }),
-    [current, stream, streamReady, queue, shownMode, miniPlayerActive]
+    [
+      current,
+      stream,
+      streamReady,
+      queue,
+      effectiveMode,
+      miniPlayerActive,
+      fileMissingId,
+    ]
   );
   const layout = useMemo<PlaybackLayout>(
     () => ({
@@ -971,6 +1061,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       forgetStreamBeganLive,
       getStreamBehindLive,
       setClipMarkers,
+      holdUpNext,
       setAsideOpener,
       getCurrentPosition,
       addToQueue,
@@ -994,6 +1085,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       forgetStreamBeganLive,
       getStreamBehindLive,
       setClipMarkers,
+      holdUpNext,
       setAsideOpener,
       getCurrentPosition,
       addToQueue,
@@ -1053,7 +1145,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     (left: number, top: number) => {
       const host = hostRef.current;
       if (!host) return;
-      const width = host.offsetWidth || miniWidth || DEFAULT_MINI_WIDTH_DESKTOP;
+      const width = host.offsetWidth || miniWidth || defaultMiniWidth(isMobile);
       const height = host.offsetHeight || width * (9 / 16);
       const clamped = clampMiniPos(left, top, width, height);
       applyMiniHostInsets(
@@ -1083,7 +1175,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const libraryRendition = useLibraryRendition(
     current,
     settings.downloadVideoCodec,
-    updateCurrentVideo
+    updateCurrentVideo,
+    handleFileMissing
   );
 
   // Query params bust the browser cache when the stored file is replaced.
@@ -1107,11 +1200,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           poster: isQueuedStream(upNext)
             ? upNext.thumbnail
             : thumbnailUrl(upNext),
-          note: upNextNote,
           seconds: upNextSeconds ?? 0,
         }
       : null,
-    onCancelUpNext: clearUpNext,
+    onCancelUpNext: cancelUpNext,
     onPlayUpNext: upNext ? () => playSuggested(upNext) : undefined,
     autoplayRelated: settings.autoplayRelated,
     onAutoplayRelatedChange: (enabled: boolean) =>
@@ -1150,6 +1242,12 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         }
         onSourceError={libraryRendition.handleOriginalError}
         poster={thumbnailUrl(current)}
+        audioOnly={isAudioOnly(current)}
+        aspect={
+          current.width_px && current.height_px
+            ? current.width_px / current.height_px
+            : null
+        }
         mode={effectiveMode}
         onModeChange={setMode}
         variant={dock ? "full" : "mini"}
@@ -1173,7 +1271,9 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         initialPosition={current.last_position_sec}
         onProgress={(sec) => {
           libraryPosRef.current = sec;
-          progressSaver.report(current.id, sec, current.duration_sec);
+          if (maySave(current, sec)) {
+            progressSaver.report(current.id, sec, current.duration_sec);
+          }
         }}
         chapters={libraryChapters}
         sponsorSegments={sponsorSegments}

@@ -48,6 +48,7 @@ export function useStreamRelated(url: string | undefined, wait = false) {
   }, [isFetching, fetchNextPage]);
   return {
     items,
+    loading: query.isPending,
     hasMore: query.data ? hasNextPage : !!url,
     loadingMore: isFetching,
     failed: query.isError,

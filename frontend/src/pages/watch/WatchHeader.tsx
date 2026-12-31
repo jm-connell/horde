@@ -1,3 +1,4 @@
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   formatDate,
@@ -11,26 +12,31 @@ import {
 import { extractYouTubeId } from "../../hooks/useSponsorBlock";
 import { useLiveViewers } from "../../queries/follows";
 import RollingNumber from "../../components/RollingNumber";
-import AddToPlaylist from "../../components/AddToPlaylist";
-import StreamDownloadControl from "./StreamDownloadControl";
-import type { StreamDownload } from "./useStreamDownload";
+import { useAuth } from "../../context/AuthContext";
+import { useIsMobile } from "../../hooks/useIsMobile";
+import { isYoutubeChannelUrl } from "../../utils/followUrl";
+import { saveChannelUrl } from "../libraryStorage";
 import type { WatchSource } from "./useWatchVideo";
-import { ArrowIcon, ExternalIcon } from "../../components/icons";
+import { ExternalIcon } from "../../components/icons";
 
 /**
- * Title, channel, size/date/resolution line and (for a stream) the download
- * control. A stream shows no length or resolution here: the player and the
- * download control already show both.
+ * The title, on a row of its own, and under it the channel, size/date/resolution
+ * line, which the page's buttons share where there is room for them, else they
+ * have the row under it. On a phone that is one ••• at the line's end, always on
+ * it. A stream shows no length or resolution here:
+ * the player and the download panel already show both.
  */
 export default function WatchHeader({
   source,
   channelParam,
-  streamDownload,
+  buttons,
 }: {
   source: WatchSource;
   channelParam: string;
-  streamDownload: StreamDownload;
+  buttons: ReactNode;
 }) {
+  const phone = useIsMobile();
+  const hideLinks = useAuth().user?.hide_youtube_links;
   const isLibrary = source.kind === "library";
   const isLive = !isLibrary && Boolean(source.meta.is_live);
   // While a YouTube broadcast is live, how many watch it now stands in for
@@ -46,6 +52,17 @@ export default function WatchHeader({
   const channelName = isLibrary
     ? source.video.channel
     : source.meta.channel || channelParam;
+  // The library cannot say where a streamed video's channel lives, so its page
+  // finds the address here (#280).
+  const streamChannelUrl = isLibrary ? null : source.meta.channel_url;
+  useEffect(() => {
+    if (
+      channelName &&
+      streamChannelUrl &&
+      isYoutubeChannelUrl(streamChannelUrl)
+    )
+      saveChannelUrl(channelName, streamChannelUrl);
+  }, [channelName, streamChannelUrl]);
   // When it was posted, as relative time with the date as its tooltip. A live
   // broadcast has none to show: it is live now.
   const publishedAt = isLibrary
@@ -66,13 +83,11 @@ export default function WatchHeader({
     : safeHref(source.meta.source_url ?? source.url);
   const originalLabel =
     originalHref && extractYouTubeId(originalHref, "") ? "YouTube" : "Source";
-  // A stream that can be saved has its playlist and download controls here.
-  const hasControls = !isLibrary && !isLive;
   const channelLink = channelName ? (
     <Link
       to={channelHref}
-      className={`font-medium text-accent hover:underline max-sm:min-w-0 max-sm:truncate ${
-        hasControls ? "max-sm:text-sm" : ""
+      className={`font-medium text-accent hover:underline ${
+        phone ? "min-w-[5em] truncate" : ""
       }`}
     >
       {channelName}
@@ -83,55 +98,24 @@ export default function WatchHeader({
       {formatRelative(publishedAt)}
     </span>
   ) : null;
-  const backHref = channelParam
-    ? `/?channel=${encodeURIComponent(channelParam)}`
-    : "/";
-
   return (
     <div className="mt-5">
-      <div className="flex items-start justify-between gap-3">
-        <h1 className="min-w-0 flex-1 text-xl font-bold text-gray-100">
-          {title}
-        </h1>
-        {!isLibrary && (
-          <Link
-            to={backHref}
-            className="inline-flex shrink-0 items-center gap-1 text-sm text-gray-400 hover:text-accent"
-          >
-            <ArrowIcon />
-            Back
-          </Link>
-        )}
-      </div>
-      {/* Phones keep the details on one line (the channel name truncates).
-          Beside a stream's playlist and download controls that line is too
-          short, so there the channel name and posted date get a line to
-          themselves over the rest. Wider screens let the items wrap with the
-          controls inline after them. */}
-      <div className="mt-2 flex items-center gap-x-3 gap-y-1.5 text-sm text-gray-400 max-sm:gap-x-2 sm:flex-wrap">
+      <h1 className="text-xl font-bold text-gray-100">{title}</h1>
+      <div
+        className={`mt-2 flex items-center justify-between ${
+          phone ? "gap-x-3" : "flex-wrap gap-x-6 gap-y-3"
+        }`}
+      >
+        {/* Phones keep the details on one line (the channel name truncates). */}
         <div
-          className={`flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs sm:contents sm:whitespace-normal sm:text-sm ${
-            hasControls ? "max-sm:flex-wrap max-sm:gap-y-0.5" : ""
+          className={`flex min-w-0 items-center text-gray-400 max-sm:text-xs sm:text-sm ${
+            phone
+              ? "gap-x-2 overflow-hidden whitespace-nowrap sm:gap-x-3"
+              : "flex-wrap gap-x-3 gap-y-1.5"
           }`}
         >
-          {hasControls && channelLink ? (
-            // The channel's line on a phone: the posted date joins it
-            // ("Channel · 3d ago"), so the details stay two lines.
-            <span className="flex min-w-0 items-center gap-x-1.5 max-sm:w-full sm:contents">
-              {channelLink}
-              {posted && (
-                <span aria-hidden className="sm:hidden">
-                  ·
-                </span>
-              )}
-              {posted}
-            </span>
-          ) : (
-            <>
-              {channelLink}
-              {posted}
-            </>
-          )}
+          {channelLink}
+          {posted}
           {isLibrary && <span>{formatSize(source.video.file_size)}</span>}
           {isLive && (
             <span className="inline-flex items-center gap-1.5 text-xs text-gray-400">
@@ -150,7 +134,9 @@ export default function WatchHeader({
           {!isLibrary &&
             liveViewers == null &&
             source.meta.view_count != null && (
-              <span>{formatViewCount(source.meta.view_count)}</span>
+              <span className={phone ? "min-w-0 truncate" : ""}>
+                {formatViewCount(source.meta.view_count)}
+              </span>
             )}
           {resolution && (
             <span className="text-xs text-muted">{resolution}</span>
@@ -174,7 +160,8 @@ export default function WatchHeader({
                 {Math.round(source.video.frame_rate)}fps
               </span>
             )}
-          {originalHref && (
+          {/* On a phone it is in the ••• menu, right beside this line. */}
+          {originalHref && !phone && !hideLinks && (
             <a
               href={originalHref}
               target="_blank"
@@ -183,28 +170,12 @@ export default function WatchHeader({
               aria-label={originalLabel}
               className="inline-flex items-center gap-0.5 text-xs text-gray-400 hover:text-accent"
             >
-              {/* Short on a phone, where the controls leave it little room. */}
-              {hasControls && originalLabel === "YouTube" ? (
-                <>
-                  <span className="sm:hidden">YT</span>
-                  <span className="max-sm:hidden">YouTube</span>
-                </>
-              ) : (
-                originalLabel
-              )}
+              {originalLabel}
               <ExternalIcon />
             </a>
           )}
         </div>
-        {hasControls && (
-          <div className="flex shrink-0 items-center gap-2">
-            <AddToPlaylist
-              streamUrl={source.url}
-              buttonClassName="rounded-lg border border-ink-600 px-3 py-1 text-xs font-medium text-gray-300 hover:border-accent hover:text-accent"
-            />
-            <StreamDownloadControl download={streamDownload} />
-          </div>
-        )}
+        <div className={phone ? "shrink-0" : "ml-auto"}>{buttons}</div>
       </div>
     </div>
   );

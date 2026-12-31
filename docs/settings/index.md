@@ -73,6 +73,8 @@ The search box at the top of Settings filters rows **across tabs** using a keywo
 
 - Matching sections stay visible; non-matches hide.
 - If the current tab has no hits, Horde jumps to the first tab (and AI pane) that matches.
+- What is on the **Account** page (password, two-factor authentication, signed-in devices, and for administrators users, parental controls and invite links) is offered as links that lead there.
+- When nothing matches, the panel says so.
 - Clearing search restores the previous tab/pane context.
 
 ## Related pages

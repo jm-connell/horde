@@ -22,6 +22,7 @@ import { providerKindLabel } from "../aiProviderUsage";
 import { providerLabel } from "../aiProviders";
 import EndpointFields from "./EndpointFields";
 import ModelField from "./ModelField";
+import { withBase } from "../../../basePath";
 
 /** One OpenAI-compatible connection for chat (and embeddings unless split). */
 export default function ConnectionPane() {
@@ -61,11 +62,21 @@ export default function ConnectionPane() {
       <Section
         anchor="ai-provider"
         title="Provider"
-        description="Any service that speaks the OpenAI API: a cloud provider (OpenRouter, OpenAI, Gemini, Groq, …) or a server you run (Ollama, LM Studio, llama.cpp, vLLM)."
         hidden={
           !!q &&
           !match(
             "provider",
+            "lm studio",
+            "llama.cpp",
+            "vllm",
+            "groq",
+            "gemini",
+            "mistral",
+            "privacy",
+            "localhost",
+            "deepseek",
+            "anthropic",
+            "together",
             "connection",
             "base url",
             "api key",
@@ -128,33 +139,26 @@ export default function ConnectionPane() {
           <p className="text-xs text-muted">
             {desktop ? (
               <>
-                A local Ollama is at <code>http://localhost:11434</code>. For
-                another PC use its LAN
+                A local Ollama is at <code>http://localhost:11434</code>.
               </>
             ) : (
               <>
-                Horde runs in Docker, so <code>localhost</code> there is the
-                Horde container itself. For a server on the Docker host use{" "}
-                <code>host.docker.internal</code>; for another PC use its LAN
+                For a server on the Docker host, use{" "}
+                <code>host.docker.internal</code>, not <code>localhost</code>.
               </>
             )}{" "}
-            address (e.g. <code>http://192.168.1.50:11434</code>). A bare{" "}
-            <code>host:port</code> gets <code>http://</code> and{" "}
-            <code>/v1</code> added (no port: Ollama’s 11434). See{" "}
             <a
               className="underline underline-offset-2 hover:text-gray-300"
-              href="/wiki/ops/ai-setup/"
+              href={withBase("/wiki/ops/ai-setup/")}
               target="_blank"
               rel="noreferrer"
             >
               AI setup
             </a>
-            .
           </p>
           <p className="text-xs text-warning">
-            Titles, descriptions, captions, notes, and chat messages are sent to
-            this provider. Use a server you run (such as Ollama) to keep them on
-            your network.
+            Titles, descriptions, captions, notes and chat messages are sent to
+            this provider.
           </p>
         </div>
       </Section>
@@ -277,9 +281,8 @@ export default function ConnectionPane() {
           />
           {!aiDraft.embed_model && (
             <p className="max-w-xl text-xs text-muted">
-              No embedding model: semantic search, related videos and category
-              shelves are off. Some providers (Groq, DeepSeek, Anthropic) have
-              no embeddings; use a second server for them below.
+              No embedding model: semantic search, related videos and categories
+              are off.
             </p>
           )}
           <div className="max-w-xl space-y-2">
@@ -319,7 +322,7 @@ export default function ConnectionPane() {
           {aiStatus?.reports_cost && (
             <SettingRow
               title="Show costs in Watch"
-              description="Summary and chat replies show a small cost tag. Settings totals always track usage."
+              description="On summaries and chat replies."
               control={
                 <Toggle
                   checked={aiDraft.show_costs}
@@ -333,7 +336,6 @@ export default function ConnectionPane() {
 
       <Section
         title="Ollama"
-        description="Ollama can download models for you and size them to its GPU."
         hidden={
           !usesOllama ||
           (!!q && !match("ollama", "vram", "gpu", "auto-pull", "download"))
@@ -349,7 +351,6 @@ export default function ConnectionPane() {
           </button>
           <SettingRow
             title="Download missing models"
-            description="Ask Ollama to download the chosen models when they are missing."
             control={
               <Toggle
                 checked={aiDraft.auto_pull_models}

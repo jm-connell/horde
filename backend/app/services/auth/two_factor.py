@@ -1,4 +1,4 @@
-"""Two-step sign-in: enrolling, checking a code, recovery codes, turning it off.
+"""Two-factor authentication: enrolling, checking a code, recovery codes, turning it off.
 
 Per account and optional unless an administrator requires it (the
 ``require_two_factor`` setting; see ``required_for``). The second factor is a TOTP
@@ -94,7 +94,7 @@ def normalize_requirement(value: object) -> str:
 
 
 def required_for(requirement: str, *, is_admin: bool) -> bool:
-    """Whether the setting obliges an account of this kind to use two-step sign-in."""
+    """Whether the setting obliges an account of this kind to use two-factor authentication."""
     if requirement == REQUIRE_EVERYONE:
         return True
     return requirement == REQUIRE_ADMINS and is_admin
@@ -110,7 +110,7 @@ def is_enabled(user: User) -> bool:
 def begin_enrollment(session: Session, user: User) -> str:
     """Start (or restart) enrollment: a fresh secret that is not yet used to sign in."""
     if is_enabled(user):
-        raise TwoFactorAlreadyEnabled("Two-step sign-in is already on")
+        raise TwoFactorAlreadyEnabled("Two-factor authentication is already on")
     secret = totp.new_secret()
     user.totp_secret = secret
     user.totp_last_step = None
@@ -129,11 +129,11 @@ def confirm_enrollment(
     key: bytes,
     now: float | None = None,
 ) -> list[str]:
-    """Turn two-step sign-in on if ``code`` is right; returns the recovery codes (once)."""
+    """Turn two-factor authentication on if ``code`` is right; returns the recovery codes (once)."""
     if is_enabled(user):
-        raise TwoFactorAlreadyEnabled("Two-step sign-in is already on")
+        raise TwoFactorAlreadyEnabled("Two-factor authentication is already on")
     if not user.totp_secret:
-        raise NoEnrollment("Start setting up two-step sign-in first")
+        raise NoEnrollment("Start setting up two-factor authentication first")
     step = totp.match_step(user.totp_secret, code, time.time() if now is None else now)
     if step is None:
         raise InvalidCode(
@@ -151,11 +151,11 @@ def confirm_enrollment(
     )
     if rowcount(claimed) != 1:
         session.rollback()
-        raise TwoFactorAlreadyEnabled("Two-step sign-in is already on")
+        raise TwoFactorAlreadyEnabled("Two-factor authentication is already on")
     codes = _replace_recovery_codes(session, user_id, key)
     session.commit()
     session.refresh(user)
-    logger.info("two-step sign-in turned on for %r", user.username)
+    logger.info("two-factor authentication turned on for %r", user.username)
     return codes
 
 
@@ -227,7 +227,7 @@ def check_code(
 def regenerate_recovery_codes(session: Session, user: User, *, key: bytes) -> list[str]:
     """A new set of codes; the old ones stop working."""
     if not is_enabled(user):
-        raise TwoFactorNotEnabled("Two-step sign-in is not on")
+        raise TwoFactorNotEnabled("Two-factor authentication is not on")
     codes = _replace_recovery_codes(session, _uid(user), key)
     session.commit()
     return codes
@@ -310,7 +310,7 @@ def disable(session: Session, user: User) -> None:
     session.add(user)
     session.commit()
     session.refresh(user)
-    logger.info("two-step sign-in turned off for %r", user.username)
+    logger.info("two-factor authentication turned off for %r", user.username)
 
 
 def reset(session: Session, user_id: int) -> User:

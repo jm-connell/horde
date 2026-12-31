@@ -22,7 +22,8 @@ def test_format_chain_best_and_audio():
     assert any("bestaudio/best" in c for c in audio)
     assert "mp4a" in audio[0] or "aac" in audio[0]
     capped = ytdlp_formats.format_chain("audio-128")
-    assert "abr<=128" in capped[0]
+    # YouTube's "128 kbps" track is really about 129.5.
+    assert "abr<=140" in capped[0]
     assert "mp4a" in capped[0] or "aac" in capped[0]
     assert any("bestaudio/best" in c for c in capped)
 
@@ -123,31 +124,109 @@ def test_quality_formats_prefer_av1_and_aac():
     assert QUALITY_FORMATS["best"].startswith("bv*[vcodec~='^(av01|av1)']+ba")
 
 
-def test_available_presets_audio_bitrate_tiers():
-    info = {
-        "formats": [
-            {"vcodec": "avc1", "acodec": "none", "height": 1080},
-            {"vcodec": "none", "acodec": "mp4a", "abr": 160},
-            {"vcodec": "none", "acodec": "opus", "abr": 64},
-        ]
+def _audio(format_id: str, acodec: str, abr: float | None, **extra):
+    fmt = {
+        "format_id": format_id,
+        "url": f"https://cdn.example/{format_id}",
+        "protocol": "https",
+        "ext": "m4a" if acodec.startswith("mp4a") else "webm",
+        "vcodec": "none",
+        "acodec": acodec,
+        "filesize": int((abr or 100) * 1000 / 8 * 60),
+        **extra,
     }
-    presets = ytdlp_formats._available_presets(info)
-    assert "1080p" in presets
-    assert "audio" in presets
-    # Best is 160 → skip audio-160; keep lower caps.
-    assert "audio-160" not in presets
-    assert "audio-128" in presets
-    assert "audio-64" in presets
+    return fmt if abr is None else {**fmt, "abr": abr, "tbr": abr}
 
 
-def test_available_presets_audio_without_abr_metadata():
+def _youtube_audio(lang: str = "en", suffix: str = "", **extra):
+    return [
+        _audio(f"139{suffix}", "mp4a.40.5", 48.8, language=lang, **extra),
+        _audio(f"250{suffix}", "opus", 66.0, language=lang, **extra),
+        _audio(f"140{suffix}", "mp4a.40.2", 129.5, language=lang, **extra),
+        _audio(f"251{suffix}", "opus", 135.0, language=lang, **extra),
+    ]
+
+
+_VIDEO = {"format_id": "137", "vcodec": "avc1", "acodec": "none", "height": 1080}
+
+
+def test_each_audio_choice_is_a_smaller_file_than_the_one_before():
+    # "audio" takes the 129.5 kbps AAC, so 160 and 128 would be the same file.
+    assert ytdlp_formats._available_presets(
+        {"formats": [_VIDEO, *_youtube_audio()]}
+    ) == ["1080p", "audio", "audio-64"]
+    # The only smaller track is 64: called what it is, and offered once.
+    assert ytdlp_formats._available_presets(
+        {
+            "formats": [
+                _audio("a", "mp4a.40.2", 160),
+                _audio("b", "opus", 64),
+            ]
+        }
+    ) == ["audio", "audio-64"]
+
+
+def test_audio_of_unknown_bitrate_has_no_smaller_choices():
+    info = {"formats": [_audio("a", "mp4a.40.2", None)]}
+    assert ytdlp_formats._available_presets(info) == ["audio"]
+
+
+def test_a_site_without_separate_sound_offers_no_audio_choice():
+    """Dailymotion: "audio" would save the whole video."""
+    muxed = {"vcodec": "avc1.64001f", "acodec": "mp4a.40.2", "height": 1080}
+    assert ytdlp_formats._available_presets({"formats": [muxed]}) == ["1080p"]
+    # Nothing says there is a picture: a podcast's file.
+    podcast = {"vcodec": None, "acodec": "mp3"}
+    assert ytdlp_formats._available_presets({"formats": [podcast]}) == ["audio"]
+
+
+def _taken(preset: str, info: dict, listed: list[dict] | None = None) -> str:
+    """The format id yt-dlp downloads for a preset, pinned as a download pins it.
+
+    ``listed``: what YouTube lists by then, when not the formats of ``info``."""
+    import yt_dlp
+
+    spec = ytdlp_formats.pin_original_audio(
+        ytdlp_formats.format_chain(preset)[0], preset, info
+    )
+    with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
+        select = ydl.build_format_selector(spec)
+        context = {
+            "formats": listed or info["formats"],
+            "has_merged_format": False,
+            "incomplete_formats": False,
+        }
+        return next(iter(select(context)))["format_id"]
+
+
+def test_a_smaller_audio_choice_downloads_the_smaller_original_track():
+    dub = {"format_note": "dubbed"}
     info = {
-        "formats": [
-            {"vcodec": "none", "acodec": "mp4a"},
-        ]
+        "language": "en",
+        "formats": [*_youtube_audio(), *_youtube_audio("pt", "-1", **dub)],
     }
-    presets = ytdlp_formats._available_presets(info)
-    assert presets == ["audio", "audio-160", "audio-128", "audio-64"]
+    assert _taken("audio", info) == "140"
+    assert _taken("audio-128", info) == "140"
+    assert _taken("audio-64", info) == "139"
+    # Only a dub is small enough: the original wins over the size.
+    info["formats"] = [
+        _audio("140", "mp4a.40.2", 129.5, language="en"),
+        _audio("139-1", "mp4a.40.5", 48.8, language="pt", **dub),
+    ]
+    assert _taken("audio-64", info) == "140"
+
+
+def test_a_small_track_missing_at_download_time_is_replaced_by_a_small_one():
+    """YouTube's other client, used after a refusal, does not list format 139."""
+    info = {"language": "en", "formats": _youtube_audio()}
+    left = [f for f in info["formats"] if f["format_id"] != "139"]
+    assert _taken("audio-64", info, left) == "250"
+    # Never a dub, though it is as small: the original's normal track then.
+    dubs = [
+        _audio("140", "mp4a.40.2", 129.5, language="en"),
+        _audio("250-de", "opus", 61.0, language="de"),
+    ]
+    assert _taken("audio-64", info, dubs) == "140"
 
 
 def test_is_intermediate_media():

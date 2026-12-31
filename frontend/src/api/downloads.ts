@@ -9,6 +9,7 @@ import type {
   Video,
 } from "../types";
 import { type ReadOptions, request, send } from "./client";
+import type { ApiResponse } from "./typed";
 import { liveMasterUrl, previewManifestUrl } from "./urls";
 
 export const downloadsApi = {
@@ -165,8 +166,14 @@ export const downloadsApi = {
     return request<void>(`/api/downloads/${jobId}`, { method: "DELETE" });
   },
 
-  dismissFinished(): Promise<void> {
-    return request<void>("/api/downloads/dismiss-finished", { method: "POST" });
+  /** `everyone`: other people's too, for an administrator. */
+  dismissFinished(
+    everyone = false
+  ): Promise<ApiResponse<"/api/downloads/dismiss-finished", "post">> {
+    return request(
+      `/api/downloads/dismiss-finished${everyone ? "?everyone=true" : ""}`,
+      { method: "POST" }
+    );
   },
 
   getQueueStatus(opts?: ReadOptions): Promise<DownloadQueueStatus> {

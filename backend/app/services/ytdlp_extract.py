@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 from .url_clean import is_playlist_only_url
 from .ytdlp_common import (
     ERROR_KIND_BOT,
+    ERROR_KIND_NETWORK,
     ERROR_KIND_POT,
     ERROR_KIND_RATE_LIMIT,
     EXTRACT_PRIORITY_BACKGROUND,
@@ -43,6 +44,7 @@ from .ytdlp_formats import (
     format_chain,
     format_sort_for,
     is_audio_preset,
+    pin_original_audio,
 )
 
 logger = logging.getLogger(__name__)
@@ -213,7 +215,9 @@ def _estimate_preset_sizes(info: dict[str, Any], presets: list[str]) -> dict[str
             size: int | None = None
             for format_spec in format_chain(preset, codec):
                 try:
-                    size = _estimate_preset_bytes(ydl, work, format_spec)
+                    # The track a download pins: a dub may be smaller or larger.
+                    pinned = pin_original_audio(format_spec, preset, info)
+                    size = _estimate_preset_bytes(ydl, work, pinned)
                 except Exception:
                     logger.debug(
                         "size estimate failed for format %s", format_spec, exc_info=True
@@ -788,11 +792,16 @@ def fetch_channel_feed(
 
     raw_entries = list(info.get("entries") or [])
     if not raw_entries and ytdlp_logger.last_error:
-        # ``ignoreerrors`` logs a refused read instead of raising it. A rate limit
-        # or bot check reaches the caller rather than being cached as an empty
+        # ``ignoreerrors`` logs a refused read instead of raising it. A rate limit,
+        # bot check or lost connection reaches the caller rather than being cached as an empty
         # tab; anything else (a channel without a Live tab) stays an empty page.
         kind, message = classify_ytdlp_error(ytdlp_logger.last_error, url=channel_url)
-        if kind in (ERROR_KIND_RATE_LIMIT, ERROR_KIND_BOT, ERROR_KIND_POT):
+        if kind in (
+            ERROR_KIND_RATE_LIMIT,
+            ERROR_KIND_BOT,
+            ERROR_KIND_POT,
+            ERROR_KIND_NETWORK,
+        ):
             record_extract_failure(kind, message, url=channel_url)
             raise RuntimeError(ytdlp_logger.last_error)
     entries: list[dict[str, Any]] = []

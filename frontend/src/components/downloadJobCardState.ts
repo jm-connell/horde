@@ -1,3 +1,29 @@
+/**
+ * What a card calls a download whose title is not known: work in progress
+ * while it waits or runs, then its link (without the parts every link has).
+ */
+export function untitledDownloadName(ended: boolean, url: string): string {
+  if (!ended) return "Working…";
+  return url.replace(/^https?:\/\/(www\.)?/i, "") || "Untitled video";
+}
+
+/**
+ * Where a download to a device goes, as far as it is known. Every page lists
+ * other people's and other devices' ones too; whose it is, only an
+ * administrator is told (`requestedBy`).
+ */
+export function deviceJobLabel(job: {
+  /** Asked for in this browser, or saved in it. */
+  here: boolean;
+  mine: boolean;
+  requestedBy?: string | null;
+}): string {
+  if (job.here) return "To this device";
+  if (job.mine) return "To your device";
+  if (job.requestedBy) return `To ${job.requestedBy}’s device`;
+  return "To another device";
+}
+
 /** Recent-download card: the library video was deleted or replaced. */
 export function isLibraryVideoGone(
   isDeviceJob: boolean,

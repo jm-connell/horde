@@ -32,9 +32,9 @@ Pick a remote result to open that channel’s page and start catalog work / down
 
 Subscribing is the one way to keep up with a channel. A subscription is yours alone: the channel shows in the sidebar's **Live** list while it streams, and its new uploads land in Recommended. Everything else about a channel is an option on it, set in its **Settings**: automatic downloads, cleanup and Ask indexing (those apply for everyone on the server).
 
-**Subscriptions** in the top bar shows your subscriptions as a grid of cards: the channel's picture and name with its YouTube subscriber count (when a downloaded video of it carries one), how many of its videos are downloaded and when Horde last read its uploads, and chips for what is turned on (**Auto 1080p**, **Ask**, a cleanup rule such as **Keeps latest 20**). The **⋯** button on a card opens the channel's settings sheet over the page. Under the grid, **Downloading for everyone** lists channels with automatic downloads or a cleanup rule that you do not subscribe to, each with **Subscribe** and **⋯**.
+**Subscriptions** in the top bar shows your subscriptions as a grid of cards: the channel's picture and name with its YouTube subscriber count (read from the channel's page along with the picture, at most once a week, and rounded as YouTube shows it), and chips for what is turned on (**Auto 1080p**, **Ask**, a cleanup rule such as **Keeps latest 20**). The **⋯** button on a card opens the channel's settings sheet over the page. Under the grid, **Downloading for everyone** lists channels with automatic downloads or a cleanup rule that you do not subscribe to, each with **Subscribe** and **⋯**.
 
-The box at the top finds the channel: type its name to search YouTube's channels (the results list each one with its subscriber count; pick one), or paste its link or `@handle` to look it up. The channel needs no videos in the library. While it looks, a spinner shows and **Subscribe** waits; once a channel is found the box opens to show it, with two switches. **Download new uploads (1080p)** (with the `download` permission) turns on automatic downloads for new uploads only; change the quality or add older videos in the channel's settings. **Index for Ask and search** (on by default, shown when you may use it) turns [Ask](ask.md) on for the channel, which fetches the captions of its newest uploads, up to [its limit](ask.md#how-much-of-a-channel-is-indexed), so the search bar and Ask can find what was said. Subscribing from a channel's header, a suggested channel or a download card does the same.
+The box at the top finds the channel: type its name to search YouTube's channels (the results list each one with its subscriber count; pick one), or paste its link or `@handle` to look it up. The channel needs no videos in the library. While it looks, a spinner shows and **Subscribe** waits; once a channel is found the box opens to show it, with two switches. **Download new uploads** (with the `download` permission) turns on automatic downloads for new uploads only, in the quality picked beside it (1080p unless you change it); older videos and livestreams are in the channel's settings. **Index for Ask and search** (on by default, shown when you may use it) turns [Ask](ask.md) on for the channel, which fetches the captions of its newest uploads, up to [its limit](ask.md#how-much-of-a-channel-is-indexed), so the search bar and Ask can find what was said. Subscribing from a channel's header, a suggested channel or a download card does the same.
 
 While you type, the grid narrows to the channels you already have that match (by name, `@handle` or, for a pasted link, the same channel), with a line saying how many; a name you do not have yet leaves the whole grid in view.
 
@@ -42,13 +42,13 @@ Changing your subscriptions needs the **Manage subscriptions** permission (on by
 
 ### New channels from downloads
 
-What a finished download does when you do not subscribe to its channel is the administrator's choice (**Settings → Library → Subscriptions → New channels from downloads**):
+What a finished download does when you do not subscribe to its channel is the administrator's choice (**Settings → Library → Subscriptions → Subscribe to new channels from downloads**):
 
-- **Subscribe** (the default): you are subscribed to it, and Ask indexing is turned on for it as if you had subscribed by hand (when your account may turn Ask on; Ask indexes the channel's newest videos up to [its limit](ask.md#how-much-of-a-channel-is-indexed)).
-- **Ask on the download**: the download's card in **Recent downloads** shows a **New channel** tag with **Subscribe** and **No thanks**. No thanks is remembered, so that channel is not offered again.
+- **Ask on the download** (the default): nothing happens unless you want it to. The channel's newest download card in **Recent downloads** shows a **New channel** tag with **Subscribe** and **No thanks**, and the **Download** menu under one of its videos has a small **Subscribe** link. No thanks is remembered, so that channel is not offered again. Only YouTube channels can be subscribed to, so videos from other sites never show either.
+- **Always**: you are subscribed to it, and Ask indexing is turned on for it as if you had subscribed by hand (when your account may turn Ask on; Ask indexes the channel's newest videos up to [its limit](ask.md#how-much-of-a-channel-is-indexed)).
 - **Never**: nothing happens.
 
-A channel you unsubscribed from is never subscribed again by a download. When the server has member accounts, **Include new channels from members** says whether their downloads count too; while it is on, a member's subscriptions may also turn Ask on for channels, even without **Manage channel indexing**.
+A channel you unsubscribed from is never subscribed again by a download. Videos do not need a subscription to their channel: nothing in the library depends on it. When the server has member accounts, **Include other users’ downloads** says whether their downloads count too; while it is on, a member's subscriptions may also turn Ask on for channels, even without **Manage channel indexing**.
 
 ## Channel pages
 
@@ -67,7 +67,7 @@ The header shows who the channel is (its YouTube profile picture, its `@handle`,
 
 Small chips under the name sum up what is active, for example **Auto-download on · 1080p** or **Keeps latest 20**. Click a chip to open the settings at that section. Sections you lack the permission for are shown read-only: automatic downloads need `download`, cleanup needs `delete_videos`, renaming and the YouTube search choice need `edit_metadata`.
 
-Above the feed, one toolbar holds the quick view controls: the channel search box, **Videos** / **Live**, **Recent** / **Popular** with the ↑/↓ direction, the **Undownloaded** switch, grid or list layout and **Tags**.
+Above the feed, one toolbar holds the quick view controls: the channel search box, **Videos** / **Live**, **Recent** / **Popular** with the ↑/↓ direction, the **Include undownloaded** switch, grid or list layout and **Tags**.
 
 ### Feed search
 
@@ -84,7 +84,9 @@ See [Search](search.md).
 
 Videos you watched on YouTube (from an [imported history](youtube-history.md)) carry a **Watched** badge on their thumbnail, for your account only.
 
-Toggle **Undownloaded** in the channel page toolbar (also available under [Playback / Library settings](../settings/playback.md) as `showUndownloadedOnChannel`). When on, catalog-only uploads appear so you can download or preview them without leaving the feed. Cards show views when Horde has them. When yt-dlp has a real upload date, the publish time reads as relative time (`3h ago`, `2d ago`, `2y ago`) with the date in its tooltip; otherwise the card keeps YouTube’s wording (`3 years ago`) or a year (`2013`) — Horde does not invent a month and day from that. A broadcast that is live now says `live` in place of its date.
+More of a long feed loads as you scroll down. Back from a video returns to the place you left, with the same tab, sort and search.
+
+Toggle **Include undownloaded** in the channel page toolbar (also available under [Playback / Library settings](../settings/playback.md) as `showUndownloadedOnChannel`). When on, catalog-only uploads appear so you can download or preview them without leaving the feed. Cards show views when Horde has them. When yt-dlp has a real upload date, the publish time reads as relative time (`3h ago`, `2d ago`, `2y ago`) with the date in its tooltip; otherwise the card keeps YouTube’s wording (`3 years ago`) or a year (`2013`) — Horde does not invent a month and day from that. A broadcast that is live now says `live` in place of its date.
 
 ### Feed layout
 
@@ -96,7 +98,7 @@ Click the download arrow on a video in a channel's feed and a small toast appear
 
 ### Autodownload
 
-On a YouTube channel, **Channel settings → Automatic downloads** turns automatic library downloads on or off for that channel: switch on **Download new uploads automatically**, choose the options and **Save automatic downloads**.
+On a YouTube channel, **Channel settings → Automatic downloads** turns automatic library downloads on or off for that channel: switch on **Download new uploads automatically**, choose the options and **Save automatic downloads**. Switching it off takes effect right away.
 
 | Setting | Behavior |
 |---------|----------|
@@ -108,7 +110,7 @@ On a YouTube channel, **Channel settings → Automatic downloads** turns automat
 
 The section always warns that this can use a lot of storage. **All listed videos** is limited by the [catalog max videos](#max-videos-per-channel) cap (default 1000) and says so.
 
-While autodownload is on, the header shows an **Auto-download on · 1080p** chip that opens this section. Switching it off and saving does **not** cancel jobs already in the download queue.
+While autodownload is on, the header shows an **Auto-download on · 1080p** chip that opens this section. Switching it off does **not** cancel jobs already in the download queue.
 
 Horde finds new uploads from the channel catalog (opening the feed, periodic catalog refresh, and a dedicated autodownload poll every 15 minutes). YouTube Shorts are not autodownloaded.
 
@@ -120,7 +122,7 @@ News and daily channels pile up. A channel can have a **retention rule** that mo
 |-------|-----------------|
 | **Keep the newest N** | Everything but the newest N videos of the channel (by publish date; a video without one, such as a local import, counts as published when it was added) |
 | **Older than D days** | Videos added to Horde more than D days ago |
-| **Finished more than D days ago** | Videos someone watched to the end more than D days ago, on any account, provided nobody has watched it since |
+| **Finished more than D days ago** | Videos someone watched to the end more than D days ago, on any account, provided nobody has watched it since (videos finished before cleanup rules existed do not count) |
 
 A video that matches any limit goes. Whatever the limits say, these **stay**:
 
@@ -143,13 +145,15 @@ Anyone may see a channel's rule; saving one needs the `delete_videos` permission
 
 ## Subscriptions and live streams
 
-Subscribe to a channel to see when it is live (the API and older versions call this following). A download you queued can subscribe you, as the administrator chose (see [New channels from downloads](#new-channels-from-downloads)), and an administrator starts out subscribed to every channel in the library (unless New channels from downloads is **Never**). To subscribe by hand, even to a channel with no videos on the server, use **Subscribe** in the channel's header (or **Channel settings → Subscription**), or add its URL or `@handle` on the [Subscriptions](#subscriptions) page. Unsubscribing sticks: a later download from that channel does not subscribe you again.
+Subscribe to a channel to see when it is live (the API and older versions call this following). A download you queued can subscribe you, as the administrator chose (see [New channels from downloads](#new-channels-from-downloads)), and with Subscribe to new channels from downloads on **Always** an administrator starts out subscribed to every channel in the library. To subscribe by hand, even to a channel with no videos on the server, use **Subscribe** in the channel's header (or **Channel settings → Subscription**), or add its URL or `@handle` on the [Subscriptions](#subscriptions) page. Unsubscribing sticks: a later download from that channel does not subscribe you again.
 
 A YouTube channel's page has two tabs. **Videos** lists its uploads. **Live** lists its live streams, newest first: past broadcasts are ordinary videos you can watch or download, and the **Filter streams** box filters the loaded list by title. When the channel is live right now, its broadcast is the first card on either tab, with a red **LIVE** badge, the viewer count beside the channel name and no download button. A channel live with several broadcasts at once (a tournament on two stages) leads with all of them.
 
 Downloading a past livestream longer than two hours asks first, because a recording that long can take a while and use a lot of storage (the watch page shows the estimated size at the chosen quality). **Download anyway** queues it as usual.
 
 When subscribed channels are live, a small **Live** list appears at the top of the sidebar, with each channel, the stream title, the game and the viewer count. It is not there when nobody is live. Click a stream to watch it. The seek bar covers the whole stream so far (up to the last 24 hours by default), so you can scrub back to its start. The **LIVE** readout shows how far behind you are; click it to jump back to live. Turn the list off with **Settings → Library → Show live streams**. Live broadcasts of subscribed channels also lead **Recommended**: first when you watched the channel in the last two weeks, a few cards in otherwise (up to three of each).
+
+A channel that is live also has a **Live** link on its card on the **Subscriptions** page, on a phone too. An account with [parental controls](../ops/authentication.md) sees every channel it may watch there.
 
 To stop seeing one channel's live streams without unsubscribing, open the **⋯** menu on its live card and choose **Hide live streams from …** (with Undo), or turn off **Show its live streams** under **Channel settings → Subscription**. Its broadcasts leave the Live list and Recommended; the channel's own page still shows when it is live.
 
@@ -172,6 +176,8 @@ Listing runs in phases:
 | **embed** | Queue catalog video embeddings when AI embed is available |
 
 Progress appears in status UI / AI queue breakdown as catalog listing jobs.
+
+When YouTube refuses a request (a bot check or a rate limit), the **descriptions** phase stops at once and waits: 30 minutes, doubling up to 12 hours while the refusals go on. Channels you add meanwhile are still listed, and the missing descriptions follow when the wait is over.
 
 !!! warning "YouTube rate limits"
     Large catalogs and high concurrency can trigger bot checks. Prefer modest [max videos](#max-videos-per-channel) and low [`MAX_DOWNLOAD_CONCURRENCY`](../ops/environment.md) if you see access issues. See [YouTube access](../ops/youtube-access.md).

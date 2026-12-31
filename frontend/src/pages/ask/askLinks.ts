@@ -1,5 +1,6 @@
 import type { AskChannel, AskSearchHit } from "../../types";
 import { normalizeChannelUrl } from "../../utils/followUrl";
+import { withoutBase } from "../../basePath";
 
 /**
  * Where an Ask reference opens: the library copy when it is downloaded,
@@ -26,7 +27,8 @@ const MARK_END = String.fromCharCode(3);
  * player would not move: seek it directly instead.
  */
 export function seekIfOpen(path: string): void {
-  const here = window.location.pathname + window.location.search;
+  const { pathname, search } = window.location;
+  const here = withoutBase(pathname) + search;
   if (here !== path) return;
   const t = Number(new URL(path, window.location.origin).searchParams.get("t"));
   if (Number.isFinite(t)) {
@@ -58,11 +60,14 @@ export function snippetParts(
  * How much of the channel Ask has, against everything the channel uploaded:
  * "312 of 2,310 indexed". "500+" when the total is not known and the listing
  * stopped at the limit; "Not indexed" for a channel Ask does not have.
+ * `reading`: false while an administrator has turned fetching captions off.
  */
-export function askIndexedLabel(c: AskChannel | null): string {
+export function askIndexedLabel(c: AskChannel | null, reading = true): string {
   if (!c) return "Not indexed";
-  if (c.videos === 0)
-    return c.status === "error" ? "Indexing failed" : "Indexing…";
+  if (c.videos === 0) {
+    if (c.status === "error") return "Indexing failed";
+    return reading ? "Indexing…" : "Not indexed";
+  }
   const checked = c.videos - c.pending;
   const more = c.channel_total == null && c.videos >= c.limit ? "+" : "";
   const total = (c.channel_total ?? c.videos).toLocaleString();
@@ -83,21 +88,36 @@ export function askProgressText(c: AskChannel): string {
   return parts.join(" · ");
 }
 
-/** The Ask channel for a library channel, by URL or, failing that, by name. */
-export function findAskChannel(
-  channels: AskChannel[],
+type FindAskChannel = (
   channelUrl: string | null | undefined,
   channelName: string | null | undefined
+) => AskChannel | null;
+
+/**
+ * Finds the Ask channel for a library channel, by URL or, failing that, by
+ * name. For many channels, make one and keep it: it reads the list only once.
+ */
+export function askChannelFinder(channels: AskChannel[]): FindAskChannel {
+  const byUrl = new Map<string, AskChannel>();
+  const byName = new Map<string, AskChannel>();
+  for (const c of channels) {
+    const url = normalizeChannelUrl(c.channel_url);
+    if (url && !byUrl.has(url)) byUrl.set(url, c);
+    const name = (c.channel_name ?? "").trim().toLowerCase();
+    if (name && !byName.has(name)) byName.set(name, c);
+  }
+  return (channelUrl, channelName) =>
+    byUrl.get(normalizeChannelUrl(channelUrl ?? "") ?? "") ??
+    byName.get((channelName ?? "").trim().toLowerCase()) ??
+    null;
+}
+
+/** `askChannelFinder` for a single channel. */
+export function findAskChannel(
+  channels: AskChannel[],
+  ...channel: Parameters<FindAskChannel>
 ): AskChannel | null {
-  const url = normalizeChannelUrl(channelUrl ?? "");
-  const name = (channelName ?? "").trim().toLowerCase();
-  return (
-    channels.find((c) => url && normalizeChannelUrl(c.channel_url) === url) ??
-    channels.find(
-      (c) => name && (c.channel_name ?? "").trim().toLowerCase() === name
-    ) ??
-    null
-  );
+  return askChannelFinder(channels)(...channel);
 }
 
 export interface VideoGroup {

@@ -241,15 +241,17 @@ export function parseApiDate(iso: string): Date {
   return new Date(trimmed);
 }
 
+// Kept, because making one takes longer than drawing a whole video card.
+const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+});
+
 export function formatDate(iso: string | null): string {
   if (!iso) return "";
   const d = parseApiDate(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return Number.isNaN(d.getTime()) ? "" : DATE_FORMAT.format(d);
 }
 
 const RELATIVE_AGO_RE =
@@ -323,7 +325,7 @@ export function joinDotList(
     .join(" · ");
 }
 
-/** Compact like ratio label (e.g. "92%") when both counts are known. */
+/** Compact like ratio label (e.g. "92% liked") when both counts are known. */
 export function formatLikeRatio(
   likes: number | null | undefined,
   dislikes: number | null | undefined
@@ -332,7 +334,7 @@ export function formatLikeRatio(
   if (likes < 0 || dislikes < 0) return "";
   const total = likes + dislikes;
   if (total <= 0) return "";
-  return `${Math.round((likes / total) * 100)}%`;
+  return `${Math.round((likes / total) * 100)}% liked`;
 }
 
 const YOUTUBE_VIDEO_ID_RE = /^[\w-]{11}$/;
@@ -408,9 +410,10 @@ export function formatRelative(iso: string | null): string {
   if (diffHr < 24) return `${diffHr}h ago`;
   const diffDay = Math.floor(diffHr / 24);
   if (diffDay < 30) return `${diffDay}d ago`;
-  const diffMo = Math.floor(diffDay / 30);
-  if (diffMo < 12) return `${diffMo}mo ago`;
-  return `${Math.floor(diffMo / 12)}y ago`;
+  // Twelve times 30 days is no year: it made a video from 21 years ago 22.
+  const years = Math.floor(diffDay / 365.25);
+  if (years > 0) return `${years}y ago`;
+  return `${Math.min(11, Math.floor(diffDay / 30))}mo ago`;
 }
 
 export { clipboardTextToUrl, readClipboardText } from "./clipboard";

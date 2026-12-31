@@ -1546,7 +1546,7 @@ def test_the_channels_a_member_may_watch_are_worked_out_once():
     allowed = parental.AllowList(
         (parental.AllowedChannel("https://www.youtube.com/@flo", "Flo"),)
     )
-    for name in ("urls", "raw_urls", "names", "names_without_url"):
+    for name in ("urls", "names", "names_without_url"):
         assert getattr(allowed, name) is getattr(allowed, name)
 
 

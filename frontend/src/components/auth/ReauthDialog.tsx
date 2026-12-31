@@ -6,11 +6,12 @@ import { backdropClick } from "../../utils";
 import { Field, FormError } from "./AuthForm";
 import { button } from "../buttons";
 import { DIALOG_BACKDROP_ENTER, DIALOG_PANEL_ENTER } from "../dialogMotion";
+import { useScrollLock } from "../../hooks/useScrollLock";
 
 /**
  * "Confirm your password": the step-up before a sensitive administrator action
  * (a new account, another account's password, ...). Asks for a code as well
- * when the account signs in with two-step sign-in.
+ * when the account signs in with two-factor authentication.
  */
 export default function ReauthDialog({
   needsCode,
@@ -34,7 +35,8 @@ export default function ReauthDialog({
 
   useFocusTrap(panelRef, {
     onEscape: () => {
-      if (!busyRef.current) onDoneRef.current(false);
+      if (busyRef.current) return false;
+      onDoneRef.current(false);
     },
   });
 
@@ -43,13 +45,7 @@ export default function ReauthDialog({
     panelRef.current?.querySelector("input")?.focus();
   }, []);
 
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, []);
+  useScrollLock();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

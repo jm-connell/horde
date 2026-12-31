@@ -6,11 +6,15 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 import pytest
 
+from app.services import channel_avatar, url_safety
 from app.services.live.page import (
     LiveBroadcast,
     LivePageUnreadable,
+    fetch_live_page,
+    last_live_at,
     parse_channel_name,
     parse_live_page,
 )
@@ -231,3 +235,90 @@ def test_parse_channel_name_unescapes_entities():
 def test_parse_channel_name_missing_or_blank():
     assert parse_channel_name("<html></html>") is None
     assert parse_channel_name('<meta property="og:title" content="  ">') is None
+
+
+DAY = 86_400.0
+
+
+@pytest.mark.parametrize(
+    ("html", "days_ago"),
+    [
+        # The Live tab lists the newest stream first, each in a short form too.
+        (
+            '"/@a/streams" "Streamed 3d ago" "Streamed 3 days ago" "Streamed 2 weeks ago"',
+            3,
+        ),
+        ('"/@a/streams" "Streamed 1 month ago"', 30),
+        ('"/@a/streams" "Streamed 9 years ago"', 9 * 365),
+        ('"/@a/streams" "Streamed 1 hour ago"', 1 / 24),
+        # A broadcast that is scheduled, or just over.
+        (
+            '<link rel="canonical" href="https://www.youtube.com/watch?v=abcdefghijk">',
+            0,
+        ),
+    ],
+)
+def test_the_page_says_when_a_channel_was_last_live(html, days_ago):
+    now = 2_000_000_000.0
+    assert last_live_at(html, now) == pytest.approx(now - days_ago * DAY)
+
+
+def test_a_channel_without_a_live_tab_never_streamed():
+    page = (
+        '<link rel="canonical" href="https://www.youtube.com/channel/UCabc">'
+        '"/@a/videos" "3 weeks ago"'
+    )
+    assert last_live_at(page, 2_000_000_000.0) == 0.0
+
+
+@pytest.mark.parametrize("html", ["", "Before you continue to YouTube", "<html>"])
+def test_a_page_that_is_no_channel_says_nothing(html):
+    assert last_live_at(html, 2_000_000_000.0) is None
+
+
+def test_a_live_tab_that_says_nothing_we_know_is_unknown():
+    assert (
+        last_live_at('"/@a/streams" "Gestreamt vor 3 Tagen"', 2_000_000_000.0) is None
+    )
+
+
+@pytest.fixture
+def eu_youtube(monkeypatch):
+    """YouTube as seen from the EU; the hosts asked, in order.
+
+    The bare and mobile hosts redirect to ``www``, which sends a visitor without
+    the consent cookie through ``consent.youtube.com`` and back.
+    """
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        host = request.headers["host"]
+        asked.append(host)
+        path = request.url.path
+        www = f"https://www.youtube.com{path}"
+        if host == "consent.youtube.com":
+            return httpx.Response(302, headers={"Location": f"{www}?ucbcb=1"})
+        if host != "www.youtube.com":
+            return httpx.Response(301, headers={"Location": www})
+        if "SOCS=" not in request.headers.get("cookie", "") and not request.url.query:
+            consent = f"https://consent.youtube.com{path}"
+            return httpx.Response(302, headers={"Location": consent})
+        return httpx.Response(200, text=f"page {path}")
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        url_safety.httpx,
+        "Client",
+        lambda **kw: real_client(transport=httpx.MockTransport(answer), **kw),
+    )
+    return asked
+
+
+@pytest.mark.parametrize("host", ["youtube.com", "m.youtube.com", "www.youtube.com"])
+def test_a_channel_is_read_in_one_request(eu_youtube, host):
+    """Follows are stored without ``www.``. Each redirect was one more request and
+    DNS lookup for every channel on every live check (#275)."""
+    assert fetch_live_page(f"https://{host}/@some") == "page /@some/live"
+    assert channel_avatar.read_channel_page(f"https://{host}/@some") == "page /@some"
+
+    assert eu_youtube == ["www.youtube.com", "www.youtube.com"]

@@ -200,7 +200,7 @@ class AuthRuntime:
     #: The last ``require_two_factor`` value read, kept if the settings file goes
     #: unreadable (see ``auth.two_factor_requirement``).
     two_factor_requirement: str = "off"
-    #: Tickets between the password step and the code step of a two-step sign-in.
+    #: Tickets between the password step and the code step of a two-factor sign-in.
     pending_logins: PendingLogins = field(default_factory=PendingLogins)
     #: How often an open event stream re-checks that its caller may still be
     #: there (also its keepalive cadence). Tests shorten it.

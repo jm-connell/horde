@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { CSRF_HEADERS, expect, test } from "./fixtures";
+import { CSRF_HEADERS, expect, settled, test } from "./fixtures";
 
 /**
  * Subscribed channels and the sidebar's live list. The e2e server seeds one
@@ -55,6 +55,15 @@ test("subscribing to a live channel lists it quietly in the sidebar", async ({
   await expect(page.getByRole("region", { name: "Live now" })).toHaveCount(0);
 });
 
+test("a subscribed channel that is live says so beside its name", async ({
+  page,
+}) => {
+  const card = await subscribeTo(page, "@hordelive");
+  await expect(
+    card.getByRole("link", { name: /^Watch .* live$/ })
+  ).toHaveAttribute("href", /\/watch\?url=/);
+});
+
 test("unsubscribing removes the live entry", async ({ page }) => {
   const card = await subscribeTo(page, "@hordelive");
   await card.getByRole("button", { name: /^Settings for / }).click();
@@ -63,7 +72,9 @@ test("unsubscribing removes the live entry", async ({ page }) => {
     .getByRole("switch", { name: "Subscribe to this channel" })
     .click();
   await sheet.getByRole("button", { name: "Close channel settings" }).click();
+  await expect(sheet).toHaveCount(0);
   await expect(card).toHaveCount(0);
+  await settled(page);
   await page.goto("/");
   await expect(page.locator("[data-horde='video-card']").first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Live now" })).toHaveCount(0);
@@ -101,6 +112,48 @@ test("viewers move to the thumbnail when the channel's name is too long", async 
   } finally {
     await page.request.delete(
       "/api/follows?channel_url=https%3A%2F%2Fyoutube.com%2F%40hordelive",
+      { headers: CSRF_HEADERS }
+    );
+  }
+});
+
+test("on a phone, Recommended picks up a stream found after it opened", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const url = "https://youtube.com/@hordelive";
+  await page.request.put("/api/follows", {
+    headers: CSRF_HEADERS,
+    data: { channel_url: url, channel_name: null },
+  });
+  // The server looks for live streams only while somebody asks who is live, so
+  // the feed knows of none until then.
+  let asked = 0;
+  await page.route(/\/api\/live$/, (route) => {
+    asked += 1;
+    return route.fallback();
+  });
+  await page.route(/\/api\/discover\/feed/, async (route) => {
+    const response = await route.fetch();
+    const feed = (await response.json()) as {
+      items: { reason: { kind: string } }[];
+    };
+    if (asked === 0)
+      feed.items = feed.items.filter((i) => i.reason.kind !== "live");
+    return route.fulfill({ response, json: feed });
+  });
+  try {
+    await page.addInitScript(() =>
+      localStorage.setItem("horde.home.tab", "recommended")
+    );
+    await page.goto("/");
+    await expect(
+      page.locator(".group\\/rec").filter({ hasText: "Late night speedruns" })
+    ).toBeVisible();
+    expect(asked).toBeGreaterThan(0);
+  } finally {
+    await page.request.delete(
+      `/api/follows?channel_url=${encodeURIComponent(url)}`,
       { headers: CSRF_HEADERS }
     );
   }

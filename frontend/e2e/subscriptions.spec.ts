@@ -19,14 +19,32 @@ test("adding a channel by handle subscribes and can turn on auto-download", asyn
   await page
     .getByLabel("Find a YouTube channel: name, link or @handle")
     .fill("@e2enewchannel");
-  await page.getByLabel("Download new uploads (1080p)").check();
+  await page.getByRole("switch", { name: "Download new uploads" }).click();
+  await page
+    .getByRole("button", { name: "Quality of new uploads: 1080p" })
+    .click();
+  await page.getByRole("option", { name: "720p" }).click();
   await page.getByRole("button", { name: "Subscribe", exact: true }).click();
   await expect(
     page.getByText(/new uploads will download by themselves/)
   ).toBeVisible();
 
   const row = card(page, "e2enewchannel");
-  await expect(row.getByText("Auto 1080p", { exact: true })).toBeVisible();
+  await expect(row.getByText("Auto 720p", { exact: true })).toBeVisible();
+});
+
+test("on a phone the add box is level with the page and its hint fits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/subscriptions");
+  const title = page.getByRole("heading", { name: "Subscriptions", level: 1 });
+  const box = page.getByLabel("Find a YouTube channel: name, link or @handle");
+  expect((await box.boundingBox())!.x).toBe((await title.boundingBox())!.x);
+  await box.evaluate((el: HTMLInputElement) => (el.value = el.placeholder));
+  expect(
+    await box.evaluate((el) => el.scrollWidth - el.clientWidth)
+  ).toBeLessThanOrEqual(0);
 });
 
 test("Settings opens the channel's settings over the page", async ({
@@ -58,6 +76,50 @@ test("Settings opens the channel's settings over the page", async ({
   await expect(card(page, "e2esheetchannel")).toHaveCount(0);
 });
 
+test("the arrow keys go through the channels found, as in the search bar", async ({
+  page,
+}) => {
+  await page.route(/\/api\/channels\/search\?/, (route) =>
+    route.fulfill({
+      json: {
+        results: ["Pottery One", "Pottery Two", "Pottery Three"].map(
+          (name, i) => ({
+            name,
+            url: `https://www.youtube.com/@e2epottery${i}`,
+            thumbnail_url: null,
+            subscriber_count: 1000 * (i + 1),
+          })
+        ),
+      },
+    })
+  );
+  await page.goto("/subscriptions");
+  const box = page.getByLabel("Find a YouTube channel: name, link or @handle");
+  const hit = (name: string) =>
+    page.getByRole("list", { name: "Channels found" }).getByRole("button", {
+      name: new RegExp(name),
+    });
+  await box.fill("pottery");
+  await expect(hit("Pottery Three")).toBeVisible();
+  await box.press("ArrowDown");
+  await expect(hit("Pottery One")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(box).toBeFocused();
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowDown");
+  await expect(hit("Pottery Three")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(box).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  // Chosen: the box has it, and the focus, so Enter subscribes.
+  await expect(box).toHaveValue("Pottery Two");
+  await expect(box).toBeFocused();
+  await expect(
+    page.getByRole("group", { name: "Found: Pottery Two" })
+  ).toBeVisible();
+});
+
 test("a channel that downloads for everyone is listed apart", async ({
   page,
 }) => {
@@ -78,6 +140,16 @@ test("a channel that downloads for everyone is listed apart", async ({
   const others = page.getByRole("list", { name: "Downloading for everyone" });
   const row = others.getByRole("listitem").filter({ hasText: "e2eeveryone" });
   await expect(row.getByText("Auto 720p", { exact: true })).toBeVisible();
+  // Found in the box it is not offered again: that would change nothing.
+  const box = page.getByLabel("Find a YouTube channel: name, link or @handle");
+  await box.fill("@e2eeveryone");
+  await expect(
+    page.getByText("New uploads of this channel are downloaded already.")
+  ).toBeVisible();
+  await expect(
+    page.getByRole("switch", { name: "Download new uploads" })
+  ).toHaveCount(0);
+  await box.fill("");
   await row.getByRole("button", { name: "Subscribe" }).click();
   await expect(card(page, "e2eeveryone")).toBeVisible();
   await expect(others).toHaveCount(0);
@@ -127,32 +199,60 @@ test("unticking Ask indexing subscribes without indexing", async ({ page }) => {
   expect(asked).toBe(0);
 });
 
-test("a card shows the channel's subscriber count beside its name", async ({
+test("every card says how many subscribe to its channel", async ({ page }) => {
+  // Read from the channel's page, along with its picture.
+  await page.route(/\/api\/channels\/avatar\?/, (route) =>
+    route.fulfill({
+      json: {
+        url: null,
+        subscriber_count: route.request().url().includes("e2esubcount")
+          ? 19_500_000
+          : 225_000,
+      },
+    })
+  );
+  await page.goto("/subscriptions");
+  for (const handle of ["e2esubcount", "e2esmallone"]) {
+    await page
+      .getByLabel("Find a YouTube channel: name, link or @handle")
+      .fill(`@${handle}`);
+    await page.getByLabel(/Index for Ask and search/).uncheck();
+    await page.getByRole("button", { name: "Subscribe", exact: true }).click();
+    await expect(card(page, handle)).toBeVisible();
+  }
+  await expect(card(page, "e2esubcount")).toContainText("19.5M subscribers");
+  await expect(card(page, "e2esmallone")).toContainText("225K subscribers");
+});
+
+test("pictures the server knows come with the list, not one by one", async ({
   page,
 }) => {
-  await page.route(/\/api\/channels\/subscriptions$/, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as {
-      items: { channel_url: string; subscriber_count: number | null }[];
-    };
-    body.items = body.items.map((item) =>
-      item.channel_url.endsWith("@e2esubcount")
-        ? { ...item, subscriber_count: 19_500_000 }
-        : item
-    );
-    return route.fulfill({ response, json: body });
+  const asked: string[] = [];
+  await page.route(/\/api\/channels\/avatar\?/, (route) => {
+    asked.push(decodeURIComponent(route.request().url()));
+    return route.fulfill({ json: { url: null, subscriber_count: 900 } });
   });
-  await page.goto("/subscriptions");
-  await page
-    .getByLabel("Find a YouTube channel: name, link or @handle")
-    .fill("@e2esubcount");
-  await page.getByLabel(/Index for Ask and search/).uncheck();
-  await page.getByRole("button", { name: "Subscribe", exact: true }).click();
-  const row = card(page, "e2esubcount");
-  await expect(row.getByText("19.5M subs")).toHaveAttribute(
-    "title",
-    "19,500,000 subscribers on YouTube"
+  await page.route(/\/api\/channels\/subscriptions$/, (route) =>
+    route.fulfill({
+      json: {
+        items: ["known", "unread"].map((name) => ({
+          channel_url: `https://youtube.com/@${name}`,
+          channel_name: name,
+          following: true,
+          autodownload: false,
+          video_count: 0,
+          subscriber_count: name === "known" ? 71_000 : null,
+          avatar_url: name === "known" ? "/icon-192.png" : null,
+        })),
+        next_cursor: null,
+      },
+    })
   );
+  await page.goto("/subscriptions");
+  await expect(card(page, "known")).toContainText("71K subscribers");
+  await expect(card(page, "known").locator("img")).toBeVisible();
+  await expect(card(page, "unread")).toContainText("900 subscribers");
+  expect(asked.filter((url) => url.includes("@known"))).toEqual([]);
 });
 
 test("typing a name searches YouTube and shows the pick before subscribing", async ({

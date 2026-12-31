@@ -14,6 +14,7 @@ import { usePlaybackActions } from "../context/PlaybackContext";
 import { useLiveNow, useSubscribe } from "../queries/follows";
 import { useDownloads } from "../context/DownloadContext";
 import { useGridColumns } from "../hooks/useGridColumns";
+import { useKeptForBack } from "../hooks/useKeptForBack";
 import { normalizeChannelUrl } from "../utils/followUrl";
 import { useAlgorithmPanelHere, useHelpChat } from "../context/HelpChatContext";
 import { useToast } from "../context/ToastContext";
@@ -51,13 +52,12 @@ import { normalizeLoadingStyle } from "../loadingStyles";
 import { videoGridClassName } from "../pages/library/videoGridClassName";
 
 /**
- * How many cards come before the channel suggestions: two full rows (four on
- * a narrow grid), or as many full rows as there are, so no row above them is
- * left part-empty.
+ * How many cards come before the channel suggestions: four full rows, or as many
+ * full rows as there are, so no row above them is cut short.
  */
 function suggestionsAfter(columns: number, cards: number): number {
   const full = Math.floor(cards / columns) * columns;
-  return Math.min(columns * (columns >= 3 ? 2 : 4), full || cards);
+  return Math.min(columns * 4, full || cards);
 }
 const STATUS_POLL_MS = 8000;
 /** The "Looking on YouTube is off" notice, once closed on this device. */
@@ -73,6 +73,22 @@ const MORE_POLL_MS = 3000;
 const MORE_POLL_MAX = 40;
 
 type ChannelHit = { name: string; url: string | null };
+
+/** The feed as it was left, for Back. */
+interface LeftFeed {
+  tuning: string | null;
+  seed: number | undefined;
+  category: number | null;
+  items: DiscoverItem[];
+  cursor: string | null;
+  status: DiscoverStatus | null;
+  suggested: { category: number | null; items: SuggestedChannel[] };
+  looseKeys: Set<string>;
+  more: DiscoverFeed["more"];
+  categories: DiscoverCategory[];
+  freshReady: boolean;
+  lastRun: string | null;
+}
 
 function channelOf(item: DiscoverItem): ChannelHit {
   if (item.video) {
@@ -128,6 +144,9 @@ export default function DiscoverHome({
   const { algorithmOpen, setAlgorithmOpen } = useHelpChat();
   useAlgorithmPanelHere();
   const [whyItem, setWhyItem] = useState<DiscoverItem | null>(null);
+  // Back shows every card again, in the order it had: nothing is asked for.
+  const [left, keep] = useKeptForBack<LeftFeed>(queryKeys.discover.left);
+  const asLeft = useRef(Boolean(left));
   // Re-rank when the algorithm changes (the panel saves it; not on first load).
   const tuning = useRecTuning().data?.values;
   const topicsQuery = useRecTopics();
@@ -136,7 +155,7 @@ export default function DiscoverHome({
   const tuningKey = JSON.stringify(
     tuning && topicsSettled ? [tuning, topicsQuery.data?.items ?? []] : null
   );
-  const lastTuning = useRef<string | null>(null);
+  const lastTuning = useRef<string | null>(left?.tuning ?? null);
   useEffect(() => {
     if (tuningKey === "null") return;
     if (lastTuning.current !== null && lastTuning.current !== tuningKey)
@@ -144,53 +163,59 @@ export default function DiscoverHome({
     lastTuning.current = tuningKey;
   }, [tuningKey]);
   // Undefined: the server's seed of the day, so a plain reload keeps the order.
-  const [seed, setSeed] = useState<number | undefined>(undefined);
+  const [seed, setSeed] = useState<number | undefined>(left?.seed);
   const [reloadKey, setReloadKey] = useState(0);
   /** The open category's id (null: the whole feed, "For you"). */
-  const [category, setCategory] = useState<number | null>(null);
+  const [category, setCategory] = useState<number | null>(
+    left?.category ?? null
+  );
   // Loaded ahead by the home page, or shown last time: shown at once, then
   // asked for again (quietly) so the visit counts and the order is current.
-  const [preview] = useState(() => lastFirstPage(queryClient));
+  const [preview] = useState(() =>
+    left ? undefined : lastFirstPage(queryClient)
+  );
   const quietLoad = useRef(Boolean(preview));
   /** Cards the user took off ("Not interested", a blocked channel). */
   const removedKeys = useRef(new Set<string>());
   const [items, setItems] = useState<DiscoverItem[]>(
-    () => preview?.items ?? []
+    () => left?.items ?? preview?.items ?? []
   );
   const [cursor, setCursor] = useState<string | null>(
-    () => preview?.next_cursor ?? null
+    () => left?.cursor ?? preview?.next_cursor ?? null
   );
   const [status, setStatus] = useState<DiscoverStatus | null>(
-    () => preview?.status ?? null
+    () => left?.status ?? preview?.status ?? null
   );
   /** Channel suggestions, and the category they are for (null: "For you"). */
-  const [suggested, setSuggested] = useState<{
-    category: number | null;
-    items: SuggestedChannel[];
-  }>(() => ({
-    category: null,
-    items:
-      queryClient.getQueryData<SuggestedChannelsPage>(
-        queryKeys.discover.channels
-      )?.items ?? [],
-  }));
+  const [suggested, setSuggested] = useState<LeftFeed["suggested"]>(
+    () =>
+      left?.suggested ?? {
+        category: null,
+        items:
+          queryClient.getQueryData<SuggestedChannelsPage>(
+            queryKeys.discover.channels
+          )?.items ?? [],
+      }
+  );
   const channels = suggested.category === category ? suggested.items : [];
   const setChannels = (
     update: (prev: SuggestedChannel[]) => SuggestedChannel[]
   ) => setSuggested((s) => ({ ...s, items: update(s.items) }));
   /** In a category: the looser matches (they follow "Further afield"). */
-  const [looseKeys, setLooseKeys] = useState<Set<string>>(() => new Set());
+  const [looseKeys, setLooseKeys] = useState<Set<string>>(
+    () => left?.looseKeys ?? new Set()
+  );
   /** In a category, at the end of what Horde knows: is more on its way? */
-  const [more, setMore] = useState<DiscoverFeed["more"]>("none");
+  const [more, setMore] = useState<DiscoverFeed["more"]>(left?.more ?? "none");
   /**
    * At the end of a category with more on its way and none arrived yet: the
    * next request waits `MORE_POLL_MS` instead of following the scroll.
    */
   const [waitingMore, setWaitingMore] = useState(false);
   const morePolls = useRef(0);
-  const [loading, setLoading] = useState(!preview);
+  const [loading, setLoading] = useState(!left && !preview);
   const [categories, setCategories] = useState<DiscoverCategory[]>(
-    () => preview?.categories ?? []
+    () => left?.categories ?? preview?.categories ?? []
   );
   /** Re-ranking with cards on screen: keep them, dimmed, instead of a spinner. */
   const [updating, setUpdating] = useState(false);
@@ -198,7 +223,7 @@ export default function DiscoverHome({
   hasItems.current = items.length > 0;
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [freshReady, setFreshReady] = useState(false);
+  const [freshReady, setFreshReady] = useState(left?.freshReady ?? false);
   const [offNoticeClosed, setOffNoticeClosed] = useState(() =>
     getJson(OFF_NOTICE_KEY, isTrue, false)
   );
@@ -206,13 +231,34 @@ export default function DiscoverHome({
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [columns, gridRef] = useGridColumns(4);
   const splitAt = suggestionsAfter(columns, items.length);
-  const runAtLoad = useRef<string | null>(null);
+  const runAtLoad = useRef<string | null>(left?.lastRun ?? null);
   // Bumped on every reload, so a "load more" answer for an older list is dropped.
   const generation = useRef(0);
+  keep.current =
+    loading || updating || items.length === 0
+      ? undefined
+      : {
+          tuning: tuningKey === "null" ? null : tuningKey,
+          seed,
+          category,
+          items,
+          cursor,
+          status,
+          suggested,
+          looseKeys,
+          more,
+          categories,
+          freshReady,
+          lastRun: runAtLoad.current,
+        };
 
   const gridClass = videoGridClassName(sidebarCollapsed);
 
   useEffect(() => {
+    if (asLeft.current) {
+      asLeft.current = false;
+      return;
+    }
     let active = true;
     generation.current += 1;
     if (quietLoad.current) quietLoad.current = false;
@@ -471,10 +517,22 @@ export default function DiscoverHome({
   };
 
   // The live list is re-read every minute: its counts keep the live cards'
-  // viewers current while the feed stays as it was loaded.
-  const { live: liveNow } = useLiveNow({
-    enabled: items.some((i) => i.reason.kind === "live"),
-  });
+  // viewers current while the feed stays as it was loaded. Asking for it also
+  // keeps the server checking who is live: on a phone nothing else does.
+  const { live: liveNow } = useLiveNow({ enabled: category === null });
+  // Horde checks only while somebody looks, so a broadcast may turn up just
+  // after the feed was loaded without it: load it again, once, unless the user
+  // is further down the list already.
+  const missesLive =
+    liveNow.length > 0 && !items.some((i) => i.reason.kind === "live");
+  const reloadedForLive = useRef(Boolean(left));
+  useEffect(() => {
+    if (!missesLive || loading || reloadedForLive.current) return;
+    reloadedForLive.current = true;
+    if (window.scrollY > 200) return;
+    quietLoad.current = true;
+    setReloadKey((k) => k + 1);
+  }, [missesLive, loading]);
   const liveViewers = useMemo(
     () => new Map(liveNow.map((b) => [b.video_id, b.viewers ?? null])),
     [liveNow]
@@ -498,12 +556,6 @@ export default function DiscoverHome({
     dropPreview();
     try {
       await subscribe(ch.url, ch.name);
-      if (can("download") && !ch.indexed) {
-        // Listing the channel's uploads lets them join Recommended.
-        await api
-          .indexChannelCatalog({ url: ch.url, channel: ch.name })
-          .catch(() => undefined);
-      }
       setChannels((prev) => prev.filter((c) => c.url !== ch.url));
       showToast(`Subscribed to ${ch.name}`);
     } catch {

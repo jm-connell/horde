@@ -13,6 +13,7 @@ import {
   usePlaybackActions,
   usePlaybackLayout,
 } from "../context/PlaybackContext";
+import { useBackToClose } from "../hooks/useBackToClose";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { EASE_FLUID } from "../motion";
 import { useVisualViewport } from "../hooks/useVisualViewport";
@@ -270,6 +271,9 @@ export default function SidePanelFrame({
   // Escape closes the showing body while focus is inside (it is not modal).
   const closeRef = useRef(() => onCloseTab(active.id));
   closeRef.current = () => onCloseTab(active.id);
+  // So does Back on a phone, where it covers the page. Beside the page it is a
+  // part of the window, which stays from one page to the next.
+  useBackToClose(isMobile && !minimized, closeRef.current, active.id);
   useEffect(() => {
     const el = panelRef.current;
     if (!el) return;

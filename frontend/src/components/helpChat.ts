@@ -71,6 +71,9 @@ export const HELP_CHAT_STORAGE_KEY = "horde.helpChat";
 /** The saved conversation this tab shows and where Ask answers it from. */
 export const ASK_CHAT_STORAGE_KEY = "horde.askChat";
 
+/** The question being typed, for when the panel opens again. */
+export const HELP_DRAFT_STORAGE_KEY = "horde.helpChatDraft";
+
 /** What the chat is focused on: channels, a video, or (neither) whatever each question is about. */
 export interface AskSourceState {
   /** The channels the chat is about. */
@@ -111,6 +114,7 @@ export function clearHelpChatStorage() {
   removeItem(HELP_PANEL_STORAGE_KEY, "session");
   removeItem(HELP_CHAT_STORAGE_KEY, "session");
   removeItem(ASK_CHAT_STORAGE_KEY, "session");
+  removeItem(HELP_DRAFT_STORAGE_KEY, "session");
 }
 
 /** The panel's element id, for the footer button's `aria-controls`. */

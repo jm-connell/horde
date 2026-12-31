@@ -91,6 +91,22 @@ describe("checkOriginalSupport", () => {
     expect(await checkOriginalSupport(video())).toBe("rough");
     expect(decodingInfo).toHaveBeenCalledTimes(1);
   });
+  it("asks about an mkv's codec in the container that codec comes in", async () => {
+    for (const [codec, container] of [
+      ["avc1.640028", "video/mp4"],
+      ["hvc1.1.6.L120.B0", "video/mp4"],
+      ["av01.0.08M.08", "video/webm"],
+      ["vp09.00.40.08", "video/webm"],
+    ]) {
+      const decodingInfo = mockDecoding({ supported: true, smooth: true });
+      await checkOriginalSupport(
+        video({ file_path: "a.mkv", codec_string: codec })
+      );
+      expect(decodingInfo.mock.calls[0][0].video.contentType).toBe(
+        `${container}; codecs="${codec}"`
+      );
+    }
+  });
   it("uses video/webm for webm/mkv and unknown without a codec string", async () => {
     const decodingInfo = mockDecoding({ supported: true, smooth: true });
     await checkOriginalSupport(

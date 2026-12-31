@@ -31,6 +31,16 @@ describe("parseDownloadUrlList", () => {
     ).toEqual(["https://youtu.be/dQw4w9WgXcQ"]);
   });
 
+  it("keeps links pasted on lines of their own", () => {
+    const both = [
+      "https://youtu.be/aaaaaaaaaaa",
+      "https://youtu.be/bbbbbbbbbbb",
+    ];
+    expect(parseDownloadUrlList(both.join("\n"))).toEqual(both);
+    // A one-line box turns the line break into a space.
+    expect(parseDownloadUrlList(both.join(" "))).toEqual(both);
+  });
+
   it("lists a repeated link once and drops the punctuation after a link", () => {
     expect(
       parseDownloadUrlList(

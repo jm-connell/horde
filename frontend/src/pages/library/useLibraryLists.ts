@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../../context/ToastContext";
 import {
+  keepVideoLists,
   useChannels,
   useTagStats,
   useVideoList,
@@ -12,6 +14,7 @@ import type { Settings } from "../../hooks/useSettings";
 const NO_VIDEOS: Video[] = [];
 const NO_CHANNELS: ChannelStat[] = [];
 const NO_TAGS: TagStat[] = [];
+const CONTINUE_WATCHING: VideoFilters = { continue_watching: true };
 
 /**
  * The lists on the library page. Each is a query (see queries/videos): a cached
@@ -30,18 +33,23 @@ export function useLibraryLists(input: {
   const matchList = useVideoList(mainFilters, !skipLibrary);
   const videos = matchList.videos;
   // With a search, the rest of the library follows the matches.
-  const restList = useVideoList(
-    { ...mainFilters, q: undefined },
-    !skipLibrary && !!debouncedSearch
-  );
+  const restFilters = { ...mainFilters, q: undefined };
+  const restList = useVideoList(restFilters, !skipLibrary && !!debouncedSearch);
   const otherVideos = useMemo(() => {
     if (!debouncedSearch) return NO_VIDEOS;
     const matchIds = new Set(videos.map((v) => v.id));
     return restList.videos.filter((v) => !matchIds.has(v.id));
   }, [debouncedSearch, videos, restList.videos]);
   // Shown on Recommended too, beside the streams left part-way.
-  const continueList = useVideoList({ continue_watching: true });
+  const continueList = useVideoList(CONTINUE_WATCHING);
   const continueWatching = continueList.videos;
+  const queryClient = useQueryClient();
+  const shown = useRef<VideoFilters[]>([]);
+  shown.current = [mainFilters, restFilters, CONTINUE_WATCHING];
+  useEffect(
+    () => () => keepVideoLists(queryClient, shown.current),
+    [queryClient]
+  );
   // The page shows a failed main list itself; a side list that failed while
   // the main one loaded gets a toast instead.
   const { showError } = useToast();
@@ -60,8 +68,7 @@ export function useLibraryLists(input: {
     if (restFailed) retryRest();
     if (continueFailed) retryContinue();
   }, [retryMatch, restFailed, retryRest, continueFailed, retryContinue]);
-  const channels =
-    useChannels(input.channelSort, input.channelOrder).data ?? NO_CHANNELS;
+  const channelList = useChannels(input.channelSort, input.channelOrder);
   const tags =
     useTagStats(input.activeChannel || undefined, !skipLibrary).data ?? NO_TAGS;
 
@@ -76,7 +83,8 @@ export function useLibraryLists(input: {
     searchSettled: matchList.settled && restList.settled,
     otherVideos,
     continueWatching,
-    channels,
+    channels: channelList.data ?? NO_CHANNELS,
+    channelsLoading: channelList.isPending,
     tags,
   };
 }

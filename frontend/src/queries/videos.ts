@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo } from "react";
 import {
+  hashKey,
   infiniteQueryOptions,
   keepPreviousData,
   useInfiniteQuery,
   useQuery,
+  useQueryClient,
   type InfiniteData,
   type QueryClient,
 } from "@tanstack/react-query";
@@ -41,6 +43,22 @@ export const videoListOptions = (filters: VideoFilters) =>
     gcTime: 10 * 60_000,
   });
 
+type VideoPages = InfiniteData<Page<Video>, string | null>;
+
+/**
+ * Hold on to the lists of a page that is being left, for Back from a video that
+ * outlasts them in the cache. Only the last page's: each may be a whole library.
+ */
+export function keepVideoLists(queryClient: QueryClient, on: VideoFilters[]) {
+  queryClient.setQueryData(
+    queryKeys.videos.left,
+    on.map((filters) => {
+      const { queryKey } = videoListOptions(filters);
+      return [hashKey(queryKey), queryClient.getQueryData(queryKey)] as const;
+    })
+  );
+}
+
 export interface VideoList {
   videos: Video[];
   /** Nothing to show yet and a request is in flight. */
@@ -65,9 +83,17 @@ export interface VideoList {
  * streams in behind it. The previous list stays up while a new filter loads.
  */
 export function useVideoList(filters: VideoFilters, enabled = true): VideoList {
+  const queryClient = useQueryClient();
+  const options = videoListOptions(filters);
   const query = useInfiniteQuery({
-    ...videoListOptions(filters),
+    ...options,
     enabled,
+    // Gone from the cache since (see keepVideoLists): shown while it loads.
+    initialData: () =>
+      queryClient
+        .getQueryData<[string, VideoPages | undefined][]>(queryKeys.videos.left)
+        ?.find(([hash]) => hash === hashKey(options.queryKey))?.[1],
+    initialDataUpdatedAt: 0,
     placeholderData: keepPreviousData,
   });
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } =
@@ -209,7 +235,8 @@ export function useRelatedVideos(videoId: number | undefined, most: number) {
       const total = all.reduce((n, page) => n + page.length, 0);
       return last.length >= RELATED_PAGE && total < most ? total : undefined;
     },
-    enabled: videoId != null,
+    // A video saved only to this device (a negative id) is not on the server.
+    enabled: videoId != null && videoId > 0,
   });
   const videos = useMemo(() => {
     const seen = new Set<number>();
@@ -224,16 +251,21 @@ export function useRelatedVideos(videoId: number | undefined, most: number) {
     }
     return out;
   }, [query.data]);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const { hasNextPage, isLoadingError, isFetchingNextPage, fetchNextPage } =
+    query;
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+    // Also the first page again, when that is what failed.
+    if ((hasNextPage || isLoadingError) && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  }, [hasNextPage, isLoadingError, isFetchingNextPage, fetchNextPage]);
   return {
     videos,
+    loading: query.isPending,
     /** Every download there is to list is in `videos`. */
     complete: !!query.data && !hasNextPage,
     loadingMore: isFetchingNextPage,
-    failed: query.isFetchNextPageError,
+    failed: query.isFetchNextPageError || isLoadingError,
     loadMore,
   };
 }

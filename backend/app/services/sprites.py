@@ -15,6 +15,7 @@ from ..config import SPRITE_CONCURRENCY
 from ..context import get_engine, get_paths
 from ..models import Video
 from . import activity
+from .media_info import is_audio_only
 from .metadata import delete_sprite_files, generate_sprite_sheet, sprites_exist
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,8 @@ def _build_sprites(video_id: int, reason: str, cancel: threading.Event) -> None:
     """Generate the sprite sheet for one video (runs on a pool thread)."""
     with Session(get_engine()) as session:
         video = session.get(Video, video_id)
-        if video is None:
+        # Sound only: there are no frames to show, so no work to report either.
+        if video is None or is_audio_only(video):
             return
         title = video.title
         path = (get_paths().downloads / video.file_path).resolve()

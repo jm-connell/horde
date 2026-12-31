@@ -11,7 +11,8 @@ import {
   type QueueEntry,
 } from "../context/playbackQueue";
 import Collapse from "./Collapse";
-import { ChevronIcon, CloseIcon, GripIcon } from "./icons";
+import { ChevronIcon, CloseIcon } from "./icons";
+import { beginReorderDrag, DragHandle } from "./playlistChrome";
 
 const EXIT_MS = 150;
 
@@ -54,6 +55,23 @@ export default function PlaybackQueue({
     prevLen.current = queue.length;
   }, [queue.length]);
 
+  const [movedMessage, setMovedMessage] = useState("");
+  const movedHandle = useRef<HTMLElement | null>(null);
+  const moveBy = (index: number, by: -1 | 1, handle: HTMLElement) => {
+    const to = index + by;
+    if (to < 0 || to >= queue.length) return;
+    movedHandle.current = handle;
+    reorderQueue(index, to);
+    setMovedMessage(
+      `${queue[index].title} is now ${to + 1} of ${queue.length}`
+    );
+  };
+  // Keep the moved video on the screen, once it is drawn in its new place.
+  useEffect(() => {
+    movedHandle.current?.scrollIntoView({ block: "nearest" });
+    movedHandle.current = null;
+  }, [queue]);
+
   if (queue.length === 0) return null;
 
   const play = (entry: QueueEntry) => {
@@ -70,8 +88,21 @@ export default function PlaybackQueue({
 
   const scrollable = Boolean(collapsible && listMaxHeightClass);
 
-  const remove = (key: string) => {
+  const remove = (index: number, fromKeyboard: boolean) => {
+    const key = queueKey(queue[index]);
     setLeaving((s) => new Set(s).add(key));
+    if (fromKeyboard) {
+      // The focus goes on to the next video that stays, else the one before.
+      const others = [
+        ...queue.slice(index + 1),
+        ...queue.slice(0, index).reverse(),
+      ];
+      const next = others.find((v) => !leaving.has(queueKey(v)));
+      if (next)
+        listRef.current?.children[queue.indexOf(next)]
+          .querySelector<HTMLElement>("[data-remove]")
+          ?.focus();
+    }
     window.setTimeout(() => {
       removeFromQueue(key);
       setLeaving((s) => {
@@ -122,12 +153,13 @@ export default function PlaybackQueue({
                 : "starting:-translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0"
             }`}
           >
-            <span
-              className="shrink-0 cursor-grab px-1 text-muted active:cursor-grabbing"
-              title="Drag to reorder"
-            >
-              <GripIcon />
-            </span>
+            <DragHandle
+              label="Drag to reorder, or use the arrow keys"
+              onDragStart={(e) =>
+                beginReorderDrag(e, key, e.currentTarget.closest("li"))
+              }
+              onMove={(by, handle) => moveBy(index, by, handle)}
+            />
             <button
               onClick={() => play(v)}
               className="flex min-w-0 flex-1 items-center gap-3 text-left"
@@ -161,7 +193,10 @@ export default function PlaybackQueue({
               </span>
             </button>
             <button
-              onClick={() => remove(key)}
+              data-remove
+              // A key press counts no clicks. After the mouse the focus stays
+              // out, or Space would remove the next one too.
+              onClick={(e) => remove(index, e.detail === 0)}
               className="shrink-0 px-2 text-muted hover:text-accent"
               title="Remove"
             >
@@ -215,6 +250,9 @@ export default function PlaybackQueue({
         </div>
       )}
 
+      <p role="status" className="sr-only">
+        {movedMessage}
+      </p>
       {collapsible ? (
         <Collapse open={expanded} durationClass="duration-200">
           {list}

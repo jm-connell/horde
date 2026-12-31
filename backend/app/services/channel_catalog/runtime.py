@@ -4,19 +4,21 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
 from sqlmodel import Session, col, func, select
 
-from ...context import get_engine
+from ...context import current, get_engine
 from ...logging_config import job_context
 from ...models import (
     ChannelCatalog,
     ChannelCatalogSkip,
     ChannelCatalogStatus,
     ChannelCatalogVideo,
+    require_id,
     utcnow,
 )
 from .. import app_settings
@@ -27,6 +29,9 @@ logger = logging.getLogger(__name__)
 _PAGE_SIZE = 50
 _DESC_LIMIT = app_settings.CHANNEL_CATALOG_DESC_LIMIT
 _MAX_DESC_CHARS = 4000
+#: ``ChannelCatalog.phase`` while a channel is listed and the details of its
+#: videos are read, one request each. A queued one goes on with those.
+DETAILS = "descriptions"
 
 _stop = threading.Event()
 _wake = threading.Event()
@@ -503,6 +508,30 @@ def enqueue_channel(
     return catalog_id
 
 
+def list_subscribed(channel_url: str, channel_name: str | None) -> None:
+    """Queue the uploads of a channel somebody just subscribed to, unless it has a
+    list, or one that goes by its name under the channel's other kind of address
+    (``enqueue_channel`` would make that one this channel's, and a name proves
+    nothing). Merges no lists, so it is quick with hundreds of them."""
+    url = _normalize_channel_url(channel_url)
+    if not _enabled() or not url or not is_youtube_channel_url(url):
+        return
+    with Session(get_engine()) as session:
+        if get_catalog_by_url(session, url, channel_name=channel_name) is not None:
+            return
+        session.add(
+            ChannelCatalog(
+                channel_url=url,
+                channel_name=channel_name,
+                status=ChannelCatalogStatus.queued,
+                max_videos=_max_videos(),
+                updated_at=utcnow(),
+            )
+        )
+        session.commit()
+    _wake.set()
+
+
 def maybe_enqueue_for_feed(
     channel_url: str, *, channel_name: str | None = None
 ) -> None:
@@ -666,18 +695,104 @@ def refresh_stale_catalogs() -> None:
         enqueue_channel(channel_url, channel_name=channel_name, force=True)
 
 
-def _next_queued(session: Session) -> ChannelCatalog | None:
-    """Channels never indexed first, so one just asked for does not wait behind
-    the periodic refresh of every catalog; then oldest request first."""
-    return session.exec(
+def _turns(
+    session: Session, catalogs: Iterable[ChannelCatalog]
+) -> dict[int, tuple[int, bool]]:
+    """Whose turn comes first, by catalog id, smallest first: channels not listed
+    yet (one just subscribed to does not wait behind the older videos of
+    another), then those with details left to read, then the periodic refreshes.
+    Of the last two, channels nobody subscribes to come after the others."""
+    from ..follows import all_followed_urls
+
+    followed = all_followed_urls(session)
+    urls = {_normalize_channel_url(url).lower() for url in followed}
+    names = {name.strip().lower() for name in followed.values() if name}
+
+    def turn(c: ChannelCatalog) -> tuple[int, bool]:
+        if c.phase != DETAILS and c.finished_at is None:
+            return 0, False
+        nobodys = (
+            _normalize_channel_url(c.channel_url).lower() not in urls
+            and (c.channel_name or "").strip().lower() not in names
+        )
+        return (1 if c.phase == DETAILS else 2), nobodys
+
+    return {require_id(c): turn(c) for c in catalogs}
+
+
+def _queued(session: Session) -> list[ChannelCatalog]:
+    """Oldest request first."""
+    return list(
+        session.exec(
+            select(ChannelCatalog)
+            .where(ChannelCatalog.status == ChannelCatalogStatus.queued)
+            .order_by(col(ChannelCatalog.updated_at).asc())
+        ).all()
+    )
+
+
+def _next_queued(session: Session, *, details: bool = True) -> ChannelCatalog | None:
+    """``details``: whether one that only has details left may be it."""
+    queued = [c for c in _queued(session) if details or c.phase != DETAILS]
+    turns = _turns(session, queued)
+    return min(queued, key=lambda c: turns[require_id(c)], default=None)
+
+
+def others_first(session: Session, catalog: ChannelCatalog) -> bool:
+    """Whether a queued channel comes before the rest of this one's details."""
+    queued = _queued(session)
+    turns = _turns(session, [catalog, *queued])
+    own = turns[require_id(catalog)]
+    return any(turns[require_id(c)] < own for c in queued)
+
+
+def _put_refreshes_aside(session: Session) -> None:
+    """During a pause: channels listed before keep their list as it is, ready to
+    be shown, and are queued again when it is over."""
+    pause = current().catalog_pause
+    rows = session.exec(
         select(ChannelCatalog)
         .where(ChannelCatalog.status == ChannelCatalogStatus.queued)
-        .order_by(
-            col(ChannelCatalog.finished_at).is_not(None),
-            col(ChannelCatalog.updated_at).asc(),
+        .where(col(ChannelCatalog.finished_at).is_not(None))
+        .where(col(ChannelCatalog.indexed_count) > 0)
+    ).all()
+    for row in rows:
+        pause.wait_for_end(require_id(row))
+        row.status = ChannelCatalogStatus.ready
+        session.add(row)
+    if rows:
+        session.commit()
+
+
+def _queue_waiting(session: Session) -> None:
+    """The pause is over: go on with what waited for it."""
+    waiting = current().catalog_pause.take_waiting()
+    if not waiting:
+        return
+    for row in session.exec(
+        select(ChannelCatalog)
+        .where(col(ChannelCatalog.id).in_(waiting))
+        .where(
+            col(ChannelCatalog.status).in_(
+                [ChannelCatalogStatus.ready, ChannelCatalogStatus.error]
+            )
         )
-        .limit(1)
-    ).first()
+    ).all():
+        row.status = ChannelCatalogStatus.queued
+        session.add(row)
+    session.commit()
+
+
+def next_job(session: Session) -> int | None:
+    """The id of the catalog to work on now. While YouTube's refusal is waited
+    out, that is only a channel never listed before."""
+    paused = current().catalog_pause.seconds_paused() > 0
+    if paused:
+        _put_refreshes_aside(session)
+    else:
+        _queue_waiting(session)
+    job = _next_queued(session, details=not paused)
+    return job.id if job is not None else None
 
 
 def _worker_loop(worker: BackgroundWorker) -> None:
@@ -688,11 +803,8 @@ def _worker_loop(worker: BackgroundWorker) -> None:
             if worker.wait_for_wake(30):
                 return
             continue
-        catalog_id: int | None = None
         with Session(get_engine()) as session:
-            job = _next_queued(session)
-            if job is not None and job.id is not None:
-                catalog_id = job.id
+            catalog_id = next_job(session)
         if catalog_id is not None:
             with job_context(f"catalog-{catalog_id}"):
                 index_catalog(catalog_id)

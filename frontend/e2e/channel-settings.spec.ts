@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { contextAs, CSRF_HEADERS, expect, test } from "./fixtures";
+import { contextAs, CSRF_HEADERS, expect, settled, test } from "./fixtures";
 
 /**
  * The channel settings sheet: every per-channel option in one place. The
@@ -86,7 +86,11 @@ test("saving an auto-download change shows its chip", async ({ page }) => {
     .click();
   await sheet.getByRole("button", { name: "Auto-download resolution" }).click();
   await page.getByRole("option", { name: "720p" }).click();
+  // Off saves itself, on does not: it says so until it is saved.
+  const notYet = sheet.getByText("Save to keep changes");
+  await expect(notYet).toBeVisible();
   await sheet.getByRole("button", { name: "Save automatic downloads" }).click();
+  await expect(notYet).toHaveCount(0);
   await expect(page.getByText("Automatic downloads saved")).toBeVisible();
   expect(saved).toMatchObject({
     enabled: true,
@@ -102,6 +106,110 @@ test("saving an auto-download change shows its chip", async ({ page }) => {
   await expect(
     sheet.getByRole("heading", { name: "Automatic downloads" })
   ).toBeFocused();
+});
+
+test("turning automatic downloads off needs no Save", async ({ page }) => {
+  await giveKilnAYoutubeUrl(page);
+  let policy: Record<string, unknown> = {
+    configured: true,
+    enabled: true,
+    previous_mode: "count",
+    previous_count: 25,
+    quality_preset: "720p",
+    include_completed_streams: true,
+    channel_url: CHANNEL_URL,
+    channel_name: "Kiln",
+    pending_estimate: 0,
+    catalog_max_videos: 1000,
+  };
+  const puts: Record<string, unknown>[] = [];
+  let broken = true;
+  await page.route(/\/api\/channels\/autodownload(\?.*)?$/, async (route) => {
+    if (route.request().method() === "PUT") {
+      const sent = route.request().postDataJSON() as Record<string, unknown>;
+      puts.push(sent);
+      if (broken) {
+        return route.fulfill({
+          status: 503,
+          json: { detail: "The database is busy", code: "service_unavailable" },
+        });
+      }
+      policy = { ...policy, ...sent };
+    }
+    return route.fulfill({ json: policy });
+  });
+  await page.goto("/?channel=Kiln");
+  await page.getByRole("button", { name: "Auto-download on · 720p" }).click();
+  const sheet = page.getByRole("dialog", { name: "Channel settings" });
+  const auto = sheet.getByRole("switch", {
+    name: "Download new uploads automatically",
+  });
+  const save = sheet.getByRole("button", { name: "Save automatic downloads" });
+  // An option that was changed but not saved is not saved along with it.
+  await sheet.getByRole("radio", { name: "All listed videos" }).check();
+
+  // It stays on when the server does not take it.
+  await auto.click();
+  await expect(page.getByText("The database is busy")).toBeVisible();
+  await expect(auto).toBeChecked();
+
+  broken = false;
+  await auto.click();
+  await expect(page.getByText("Automatic downloads turned off")).toBeVisible();
+  await expect(auto).not.toBeChecked();
+  await expect(save).not.toBeInViewport(); // folded away
+  expect(puts).toHaveLength(2);
+  expect(puts[1]).toMatchObject({
+    enabled: false,
+    previous_mode: "count",
+    previous_count: 25,
+    quality_preset: "720p",
+    include_completed_streams: true,
+  });
+
+  // Turning it on has options to choose first, so that waits for Save.
+  await auto.click();
+  await expect(save).toBeInViewport();
+  await expect(save).toBeEnabled();
+  expect(puts).toHaveLength(2);
+
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^Auto-download on/ })
+  ).toHaveCount(0);
+});
+
+test("turning the cleanup off needs no Save", async ({ page }) => {
+  const url = "/api/channels/retention?channel=Kiln";
+  const rule = async () =>
+    (await (await page.request.get(url)).json()) as Record<string, unknown>;
+  const set = await page.request.put("/api/channels/retention", {
+    headers: CSRF_HEADERS,
+    data: {
+      channel: "Kiln",
+      enabled: true,
+      keep_latest: 40,
+      max_age_days: null,
+      remove_watched_after_days: null,
+    },
+  });
+  expect(set.ok()).toBe(true);
+
+  await page.goto("/?channel=Kiln");
+  await page.getByRole("button", { name: "Channel settings" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "Channel settings" });
+  const cleanup = sheet.getByRole("switch", {
+    name: "Clean up this channel automatically",
+  });
+  await expect(cleanup).toBeChecked();
+  await cleanup.click();
+  await expect(page.getByText("Cleanup turned off")).toBeVisible();
+  await expect(cleanup).not.toBeChecked();
+  // Closed without Save: off all the same, with its limit kept.
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  expect(await rule()).toMatchObject({ enabled: false, keep_latest: 40 });
 });
 
 test("a subscription saved by its handle is seen on the channel-id page", async ({
@@ -161,7 +269,7 @@ test("a retention rule previews, saves and shows in the header", async ({
   const sheet = page.getByRole("dialog", { name: "Channel settings" });
   const section = sheet.getByRole("region", { name: "Clean up old videos" });
   await expect(section).toContainText("Always kept");
-  await expect(section).toContainText("It is in a playlist");
+  await expect(section).toContainText("In a playlist");
 
   await section.getByRole("checkbox", { name: "Keep only the newest" }).check();
   await section
@@ -175,14 +283,19 @@ test("a retention rule previews, saves and shows in the header", async ({
   await section
     .getByRole("switch", { name: "Clean up this channel automatically" })
     .click();
+  const notYet = section.getByText("Save to keep changes");
+  await expect(notYet).toBeVisible();
   await section.getByRole("button", { name: "Save cleanup rule" }).click();
+  await expect(notYet).toHaveCount(0);
   await expect(page.getByText("Cleanup rule saved")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Keeps latest 1" })
   ).toBeVisible();
 
   // It stuck.
+  await settled(page);
   await page.reload();
   await page.getByRole("button", { name: "Keeps latest 1" }).click();
   await expect(
@@ -332,7 +445,7 @@ test("the header shows how much of the channel Ask has indexed", async ({
   await count.click();
   const sheet = page.getByRole("dialog", { name: "Channel settings" });
   await expect(sheet.getByLabel("Newest videos to index")).toHaveValue("500");
-  await expect(sheet.getByText(/The channel has 2,310 videos/)).toBeVisible();
+  await expect(sheet.getByText(/2,310 on the channel/)).toBeVisible();
 });
 
 test("the limit is set for one channel or for every channel", async ({
@@ -372,9 +485,11 @@ test("the limit is set for one channel or for every channel", async ({
 
   await limit.fill("1200");
   await save.click();
-  await expect(
-    sheet.getByText("This channel has its own limit.")
-  ).toBeVisible();
+  // It has a limit of its own now, which can be dropped again.
+  const useShared = sheet.getByRole("button", {
+    name: "Use the limit for every channel",
+  });
+  await expect(useShared).toBeVisible();
   expect(channelPatches).toEqual([{ max_videos: 1200 }]);
 
   // Lowering it for every channel deletes what lies beyond, so it asks first.
@@ -382,9 +497,7 @@ test("the limit is set for one channel or for every channel", async ({
   await sheet.getByLabel("Every channel").check();
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Lower the limit" }).click();
-  await expect(
-    sheet.getByText("This channel follows the limit for every channel.")
-  ).toBeVisible();
+  await expect(useShared).toHaveCount(0);
   expect(settingsPatches).toEqual([{ ask_max_videos: 200 }]);
   expect(channelPatches).toEqual([{ max_videos: 1200 }, { max_videos: null }]);
   await expect(sheet.getByLabel("Newest videos to index")).toHaveValue("200");

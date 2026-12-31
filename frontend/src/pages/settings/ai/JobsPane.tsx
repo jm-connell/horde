@@ -1,12 +1,11 @@
 import { api } from "../../../api";
 import { describeError } from "../../../apiErrors";
 import ThemedSelect from "../../../components/ThemedSelect";
-import Collapse from "../../../components/Collapse";
 import type { AiSchedule } from "../../../types";
 import AiQueueStatus from "../AiQueueStatus";
 import { useSettingsPage } from "../context";
 import { useAiPage } from "./aiPageContext";
-import { ProcessActionRow, Section } from "../ui";
+import { Fold, ProcessActionRow, Section } from "../ui";
 import { AI_SCHEDULE_OPTIONS, INPUT_COMPACT, PANEL_BTN } from "../constants";
 
 export default function JobsPane() {
@@ -36,10 +35,10 @@ export default function JobsPane() {
         anchor="ai-queue"
         first
         title="Queue"
-        description="Live AI job status and pause/resume."
         hidden={
           !match(
             "queue",
+            "idle",
             "embedded",
             "pause",
             "resume",
@@ -82,7 +81,7 @@ export default function JobsPane() {
         )}
         {aiStatus?.paused && (
           <p className="mt-2 text-xs text-warning">
-            Queue is paused — jobs won’t run until you resume.
+            Paused: nothing runs until you resume.
           </p>
         )}
         {!aiStatus?.paused &&
@@ -207,10 +206,10 @@ export default function JobsPane() {
 
       <Section
         anchor="ai-automatic"
-        title="Automatic"
-        description="When Horde queues AI work on its own. Important for large libraries."
+        title="When to process new videos"
         hidden={
           !match(
+            "when to process new videos",
             "when to run",
             "schedule",
             "timer",
@@ -223,22 +222,13 @@ export default function JobsPane() {
       >
         <div className="max-w-md space-y-3">
           <ThemedSelect
-            aria-label="AI schedule"
+            aria-label="When to process new videos"
             value={aiDraft.schedule}
-            options={AI_SCHEDULE_OPTIONS.map((o) => ({
-              value: o.value,
-              label: o.label,
-            }))}
+            options={AI_SCHEDULE_OPTIONS}
             onChange={(value) => saveAi({ schedule: value as AiSchedule })}
             className="w-full max-w-sm"
             buttonClassName="w-full"
           />
-          <p className="text-xs text-muted">
-            {
-              AI_SCHEDULE_OPTIONS.find((o) => o.value === aiDraft.schedule)
-                ?.description
-            }
-          </p>
           {aiDraft.schedule === "timer" && (
             <label className="block">
               <span className="mb-1 block text-xs text-muted">
@@ -294,11 +284,13 @@ export default function JobsPane() {
       <Section
         anchor="ai-run-now"
         title="Run now"
-        description="Queue embedding, tagging, and category jobs on demand."
         hidden={
           !match(
             "process",
             "run all",
+            "individual steps",
+            "whole library",
+            "reindex",
             "recent",
             "full",
             "embeds",
@@ -314,9 +306,9 @@ export default function JobsPane() {
       >
         <div className="space-y-3">
           <div>
-            <p className="mb-2 text-sm font-medium text-gray-200">Catch up</p>
-            <p className="mb-3 text-xs text-muted">
-              Queue missing embeddings and AI tags, then refresh categories.
+            <p className="text-sm font-medium text-gray-200">Catch up</p>
+            <p className="mb-2 text-xs text-muted">
+              Missing embeddings and tags, then categories.
             </p>
             <div className="ui-panel mb-3 flex max-w-md rounded-lg border border-ink-700 bg-ink-900 p-0.5">
               <button
@@ -360,29 +352,13 @@ export default function JobsPane() {
           </div>
 
           <div className="border-t border-ink-800 pt-3">
-            <button
-              type="button"
-              onClick={() => setIndividualStepsOpen((o) => !o)}
-              aria-expanded={stepsOpen}
-              className="mb-2 inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wider text-muted hover:text-gray-300"
+            <Fold
+              label={
+                stepsOpen ? "Hide individual steps" : "Show individual steps"
+              }
+              open={stepsOpen}
+              onToggle={() => setIndividualStepsOpen((o) => !o)}
             >
-              <svg
-                viewBox="0 0 24 24"
-                className={`h-3 w-3 shrink-0 transition-transform duration-200 ease-fluid ${
-                  stepsOpen ? "" : "-rotate-90"
-                }`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-              {stepsOpen ? "Hide individual steps" : "Show individual steps"}
-            </button>
-            <Collapse open={stepsOpen}>
               <div className="space-y-4">
                 <div>
                   <p className="mb-1 text-xs font-medium uppercase tracking-wider text-muted">
@@ -391,14 +367,13 @@ export default function JobsPane() {
                   <div className="divide-y divide-ink-800">
                     <ProcessActionRow
                       label="Embed missing videos"
-                      description="Compute embeddings for videos that have none, are stale, or were embedded with a different embedding model."
                       busy={aiProcessingAction === "embeds"}
                       disabled={!!aiProcessingAction || !!aiStatus?.paused}
                       onClick={() => runAiProcess("embeds")}
                     />
                     <ProcessActionRow
                       label="Re-embed everything"
-                      description="Queue every video for embedding again (even if already queued) and refresh categories when done. Use this after changing the embedding model."
+                      description="After changing the embedding model."
                       heavy
                       busy={aiProcessingAction === "reindex_embeds"}
                       disabled={!!aiProcessingAction || !!aiStatus?.paused}
@@ -413,14 +388,13 @@ export default function JobsPane() {
                   <div className="divide-y divide-ink-800">
                     <ProcessActionRow
                       label="Tag untagged videos"
-                      description="Ask the background model to suggest tags only for videos that do not have AI tags yet."
                       busy={aiProcessingAction === "missing_tags"}
                       disabled={!!aiProcessingAction || !!aiStatus?.paused}
                       onClick={() => runAiProcess("missing_tags")}
                     />
                     <ProcessActionRow
                       label="Re-tag everything"
-                      description="Re-run AI tag enrichment for every unlocked video. Heavier than tagging untagged videos only."
+                      description="Except tags you edited."
                       heavy
                       busy={aiProcessingAction === "full_tags"}
                       disabled={!!aiProcessingAction || !!aiStatus?.paused}
@@ -435,7 +409,7 @@ export default function JobsPane() {
                   <div className="divide-y divide-ink-800">
                     <ProcessActionRow
                       label="Refresh categories"
-                      description="Invent browse categories from a diverse sample, then rematch shelves using embeddings. Run after re-embedding if you changed the embedding model."
+                      description="After re-embedding."
                       busy={aiProcessingAction === "categories"}
                       disabled={!!aiProcessingAction || !!aiStatus?.paused}
                       onClick={() => runAiProcess("categories")}
@@ -443,7 +417,7 @@ export default function JobsPane() {
                   </div>
                 </div>
               </div>
-            </Collapse>
+            </Fold>
           </div>
         </div>
       </Section>

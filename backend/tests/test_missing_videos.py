@@ -61,6 +61,31 @@ def test_streaming_a_missing_video_is_404_video_file_missing(client, add_video):
     assert res.json()["code"] == "video_file_missing"
 
 
+def test_streaming_a_file_gone_from_disk_says_so_and_changes_nothing(
+    client, add_video, session, init_db
+):
+    """Moved, renamed or deleted outside Horde: the player tells it by the code.
+    A drive that is only not mounted looks the same, so the row stays as it is."""
+    video = add_video(file_path="A/2024/T.mp4")
+    path = init_db["downloads"] / video.file_path
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"\x00" * 64)
+    url = f"/api/videos/{video.id}/stream"
+    assert client.get(url, headers={"Range": "bytes=0-0"}).status_code == 206
+
+    path.rename(path.with_name("Renamed.mp4"))
+    res = client.get(url, headers={"Range": "bytes=0-0"})
+
+    assert res.status_code == 404
+    assert res.json()["code"] == "video_file_missing"
+    session.expire_all()
+    row = session.get(Video, video.id)
+    assert row is not None and row.status == VideoStatus.ready
+
+    path.with_name("Renamed.mp4").rename(path)
+    assert client.get(url, headers={"Range": "bytes=0-0"}).status_code == 206
+
+
 def test_redownload_of_a_missing_video_queues_a_replace_job(client, add_video, session):
     gone = add_video(
         file_path="A/2024/T [abcdefghijk].mp4",

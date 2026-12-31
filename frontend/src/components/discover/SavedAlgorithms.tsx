@@ -22,7 +22,7 @@ function errorText(err: unknown, fallback: string): string {
 
 /**
  * Saved algorithms in the picker (yours, then those others share), Save as
- * (with sharing), Save back to the one your own values came from, and sharing
+ * preset (your own settings, with sharing), Save back to the one your own values came from, and sharing
  * or deleting the one in use when it is yours.
  */
 export default function SavedAlgorithms({
@@ -149,13 +149,13 @@ export default function SavedAlgorithms({
             Save to “{state.based_on.name}”
           </button>
         )}
-        {!naming && (
+        {active === "custom" && !naming && (
           <button
             type="button"
             onClick={() => setNaming(true)}
-            className={button("quiet", "xs")}
+            className={button("secondary", "xs")}
           >
-            Save as…
+            Save as preset
           </button>
         )}
         {own && active === `algo:${own.id}` && (
@@ -206,7 +206,7 @@ export default function SavedAlgorithms({
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Weeknight"
             // The form opens on request: put the user in the field.
-            // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by the user's own click on Save as
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by the user's own click on Save as preset
             autoFocus
             className="ui-panel w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-1.5 text-sm text-gray-100 outline-hidden placeholder:text-muted focus:border-accent"
           />

@@ -14,6 +14,7 @@ from ...context import current
 from ...errors import CodedHTTPException
 from ...models import (
     ChannelCatalog,
+    ChannelFollow,
     KbChannel,
     KbChannelStatus,
     KbChunk,
@@ -22,7 +23,12 @@ from ...models import (
     utcnow,
 )
 from .. import app_settings
-from ..follows import normalize_channel_url
+from ..follows import (
+    channel_keys,
+    forget_asked_by_hand,
+    normalize_channel_url,
+    still_asked_about,
+)
 from ..ytdlp_common import classify_ytdlp_error
 from . import captions, indexing, listing
 
@@ -124,11 +130,13 @@ def index_on_subscribe(
     url = parse_channel_input(channel_url)
     on = _find(session, url)
     if on is not None:
+        _go_on(session, on)
         return SubscribeIndex(url, on.channel_name, None, indexed=True, already=True)
     found = preview(url)
     canonical = normalize_channel_url(found.channel_url) or url
     on = _find(session, canonical)
     if on is not None:
+        _go_on(session, on)
         return SubscribeIndex(
             canonical, on.channel_name, found.video_count, indexed=True, already=True
         )
@@ -145,6 +153,40 @@ def index_on_subscribe(
     return SubscribeIndex(
         channel.channel_url, channel.channel_name, found.video_count, indexed=True
     )
+
+
+#: ``last_error`` of a channel paused because its last subscriber left.
+NOBODY_SUBSCRIBES = "Nobody subscribes to this channel any more"
+
+
+def unsubscribed(session: Session, channel_url: str) -> None:
+    """Somebody unsubscribed from the channel. When nobody is left who does, its
+    captions are read no further, unless Ask was turned on for it by hand. What
+    is indexed still answers."""
+    url = normalize_channel_url(channel_url)
+    channels = session.exec(select(KbChannel)).all()
+    names = {
+        normalize_channel_url(c.channel_url): c.channel_name
+        for c in session.exec(select(ChannelFollow)).all()
+    }
+    keys = channel_keys(
+        [(c.channel_url, c.channel_name) for c in channels] + [(url, names.get(url))]
+    )
+    for channel in channels:
+        if (
+            keys[channel.channel_url] == keys[url]
+            and channel.status != KbChannelStatus.paused
+            and not still_asked_about(session, url, channel.channel_name)
+        ):
+            channel.last_error = NOBODY_SUBSCRIBES
+            pause(session, channel)
+
+
+def _go_on(session: Session, channel: KbChannel) -> None:
+    """Somebody subscribes again to a channel ``unsubscribed`` paused; one that an
+    administrator paused stays so."""
+    if channel.last_error == NOBODY_SUBSCRIBES:
+        resume(session, channel)
 
 
 def _already(
@@ -170,6 +212,11 @@ def get_or_404(session: Session, channel_id: int) -> KbChannel:
 def default_limit() -> int:
     """The app-wide number of newest uploads Ask indexes per channel."""
     return app_settings.clamp_ask_max_videos(app_settings.load().get("ask_max_videos"))
+
+
+def reading() -> bool:
+    """Whether captions are fetched at all, for Ask and the search bar."""
+    return bool(app_settings.load().get("ask_read_captions", True))
 
 
 def effective_limit(channel: KbChannel) -> int:
@@ -247,6 +294,8 @@ def pause(session: Session, channel: KbChannel) -> None:
 def resume(session: Session, channel: KbChannel) -> None:
     if channel.status != KbChannelStatus.paused:
         return
+    if channel.last_error == NOBODY_SUBSCRIBES:
+        channel.last_error = None
     # Re-list: uploads may have arrived while it was paused.
     channel.status = KbChannelStatus.queued
     channel.updated_at = utcnow()
@@ -257,6 +306,7 @@ def resume(session: Session, channel: KbChannel) -> None:
 
 def remove(session: Session, channel: KbChannel) -> None:
     channel_id = require_id(channel)
+    forget_asked_by_hand(session, channel.channel_url, channel.channel_name)
     # Stop the worker from picking it up while its rows go.
     channel.status = KbChannelStatus.paused
     session.add(channel)
@@ -305,13 +355,26 @@ def counts(session: Session) -> dict[int, ChannelCounts]:
             c.no_captions += n
         else:
             c.unavailable += n
+    # Every row, by the index alone: telling the passages from the row each read
+    # video has for its title and description (``indexing._replace_chunks``) would
+    # read them all from disk, seconds on a server with a hundred thousand.
     for channel_id, n in session.exec(
-        select(KbChunk.kb_channel_id, func.count())
-        .where(col(KbChunk.chunk_index) >= 0)
-        .group_by(col(KbChunk.kb_channel_id))
+        select(KbChunk.kb_channel_id, func.count()).group_by(col(KbChunk.kb_channel_id))
     ).all():
-        out.setdefault(channel_id, ChannelCounts()).passages = n
+        c = out.setdefault(channel_id, ChannelCounts())
+        # (A video without either has no such row, but at least one passage.)
+        c.passages = max(c.fetched, n - c.fetched - c.no_captions)
     return out
+
+
+def statuses(session: Session) -> list[tuple[str, str | None, str]]:
+    """(address, name, status) of every Ask channel, without its counts."""
+    return [
+        (url, name, KbChannelStatus(status).value)
+        for url, name, status in session.exec(
+            select(KbChannel.channel_url, KbChannel.channel_name, KbChannel.status)
+        ).all()
+    ]
 
 
 def channel_totals(session: Session) -> dict[str, int]:

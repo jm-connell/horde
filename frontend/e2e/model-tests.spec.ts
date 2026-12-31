@@ -206,6 +206,8 @@ test("Basic starts with the models picked, writing a test set first when there i
   expect(
     started[0].runs.find((r) => r.setting === "background")?.models
   ).toEqual([FIRST, SECOND]);
+  // The page may be asking again: let the answers above finish first.
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("Cancel stops the newest job first, the running one last", async ({

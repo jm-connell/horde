@@ -2,11 +2,48 @@ import { describe, expect, it } from "vitest";
 import {
   CAPTION_LINGER_SEC,
   findCaptionLineIndex,
+  nativeCues,
   parseVttLines,
   parseVttTimestamp,
   revealedWordCount,
   shouldHoldCaption,
 } from "./vtt";
+
+describe("nativeCues", () => {
+  it("shows only the line being spoken, a word at a time", () => {
+    // YouTube's automatic captions: the line before scrolls up above the new one.
+    const lines = parseVttLines(`WEBVTT
+
+00:00:00.000 --> 00:00:02.000
+ 
+They're<00:00:01.000><c> all</c><00:00:01.500><c> &amp;</c>
+
+00:00:02.000 --> 00:00:02.010
+They're all &amp;
+ 
+
+00:00:02.010 --> 00:00:04.000
+They're all &amp;
+now<00:00:03.000><c> gone</c>
+`);
+    expect(nativeCues(lines)).toEqual([
+      { startSec: 0, endSec: 1, text: "They're<c.later> all &amp;</c>" },
+      { startSec: 1, endSec: 1.5, text: "They're all<c.later> &amp;</c>" },
+      { startSec: 1.5, endSec: 2.01, text: "They're all &amp;" },
+      { startSec: 2.01, endSec: 3, text: "now<c.later> gone</c>" },
+      { startSec: 3, endSec: 4, text: "now gone" },
+    ]);
+  });
+
+  it("keeps a written caption whole", () => {
+    const lines = parseVttLines(
+      "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello there"
+    );
+    expect(nativeCues(lines)).toEqual([
+      { startSec: 1, endSec: 3, text: "Hello there" },
+    ]);
+  });
+});
 
 describe("vtt", () => {
   it("parses timestamps", () => {

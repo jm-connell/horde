@@ -231,7 +231,7 @@ function TagsAndLibrary({ stats }: { stats: HistoryStats }) {
           </div>
         </dl>
         <p className="mt-3 text-sm text-gray-300">
-          You’ve watched{" "}
+          You’ve started{" "}
           <span className="font-semibold text-gray-100">
             {formatShare(lib.watched_share)}
           </span>{" "}

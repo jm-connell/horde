@@ -291,6 +291,24 @@ def test_connection_is_pinned_to_the_validated_address(monkeypatch):
     assert seen == [("93.184.216.34", "public.example:8080")]
 
 
+def test_an_answer_that_trickles_in_is_given_up(monkeypatch):
+    """Every read is quick, so only a limit on the whole ends it."""
+    clock = iter(range(0, 1000, 4))
+    monkeypatch.setattr(url_safety.time, "monotonic", lambda: float(next(clock)))
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=(b"x" for _ in range(50)))
+
+    _mock_transport(monkeypatch, handler)
+    with pytest.raises(UrlFetchError, match="too long"):
+        fetch_bytes("http://public.example/x", max_bytes=1000, total_timeout=10)
+
+
+def test_an_address_httpx_refuses_is_a_failed_fetch():
+    with pytest.raises(UrlFetchError):
+        fetch_bytes("http://93.184.216.34/a\x01b", max_bytes=1000)
+
+
 # --- API level -----------------------------------------------------------------
 
 

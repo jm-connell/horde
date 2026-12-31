@@ -229,13 +229,16 @@ DEFAULTS: dict[str, Any] = {
     # Ask indexes this many of a channel's newest uploads unless the channel
     # has a limit of its own (services/knowledge/channels.effective_limit).
     "ask_max_videos": 500,
+    # Whether Ask's worker fetches anything (services/knowledge/worker.py). Not
+    # on a settings page while it is on: Ask changes it (help_catalog.json).
+    "ask_read_captions": True,
     # Set once the subscriptions that predate automatic Ask indexing were
     # added to Ask (services/knowledge/channels.add_subscribed_once).
     "ask_subscriptions_indexed": False,
     # A finished download from a channel its requester does not subscribe to:
     # always subscribe them, ask on the download card, or never
     # (services/follows.new_channel_mode); and whether members' downloads count.
-    "new_channel_subscribe": "always",
+    "new_channel_subscribe": "ask",
     "new_channel_subscribe_members": True,
     "direct_youtube_search": True,
     "youtube_video_search": True,
@@ -255,7 +258,7 @@ DEFAULTS: dict[str, Any] = {
     "media_server_sidecars": False,
     # Save the top comments of YouTube videos in the library (services/comments).
     "comments_enabled": True,
-    # Two-step sign-in required of: "off" | "admins" | "everyone"
+    # Two-factor authentication required of: "off" | "admins" | "everyone"
     # (services/auth/two_factor.py).
     "require_two_factor": "off",
     "setup_completed": False,
@@ -663,6 +666,14 @@ def edit(change: Callable[[dict[str, Any]], dict[str, Any]]) -> dict[str, Any]:
         return save(change(load()))
 
 
+def copy_to_backup(key: str) -> None:
+    """Give the ``.bak`` the current value of ``key`` too: a corrupt file is
+    restored from it, and this one must not go back to what it was before."""
+    with _lock:
+        value = load()[key]
+        _store.clean_backup(_path(), lambda data: {**data, key: value})
+
+
 def _sanitize_settings_css(data: dict[str, Any]) -> dict[str, Any]:
     ui = data.get("ui")
     if not isinstance(ui, dict):
@@ -704,15 +715,16 @@ def sanitize_stored_ui() -> bool:
     return True
 
 
-def reset_to_defaults() -> dict[str, Any]:
-    """Replace the settings file with factory defaults (no ui/ai merge).
+def reset_to_defaults(keep: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Replace the settings file with factory defaults (no ui/ai merge), and
+    ``keep``: what belongs to the accounts, which a reset leaves alone.
 
     This is the one deliberate way out of a corrupt, unrecoverable file. No
     backup is kept and the ``.bak`` / ``.corrupt-*`` copies are deleted, since
     they would still contain secrets such as the AI API keys.
     """
     with _lock:
-        out = _factory_defaults(setup_completed=False)
+        out = {**_factory_defaults(setup_completed=False), **(keep or {})}
         _store.write(_path(), out, keep_backup=False)
         _store.purge_copies(_path())
         return out

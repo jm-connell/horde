@@ -168,6 +168,28 @@ def normalize_ytdlp_chapters(raw: Any) -> list[Chapter]:
     return deduped
 
 
+def cut_chapters(whole: list[Chapter], start: float, end: float) -> list[Chapter]:
+    """The chapters of the part ``start``..``end``, counted from its start."""
+    ends = [c["start_sec"] for c in whole[1:]] + [math.inf]
+    return [
+        {**chapter, "start_sec": max(0.0, chapter["start_sec"] - start)}
+        for chapter, chapter_end in zip(whole, ends, strict=False)
+        if chapter["start_sec"] < end and chapter_end > start
+    ]
+
+
+def without_chapter_lines(description: str) -> str:
+    """``description`` without the lines ``parse_chapters`` reads, if it has any."""
+    if not parse_chapters(description):
+        return description
+    kept = [
+        line
+        for line in description.split("\n")
+        if not _CHAPTER_LINE_RE.match(line.strip())
+    ]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
+
+
 def apply_source_chapters(
     video: Video, info: dict[str, Any], *, replace_empty: bool = True
 ) -> None:

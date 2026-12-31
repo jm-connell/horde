@@ -11,7 +11,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import {
   api,
   AUTH_REQUIRED_EVENT,
-  isOfflineError,
+  isNetworkFailure,
   PERMISSION_DENIED_EVENT,
 } from "../api";
 import LoadingIndicator from "../components/LoadingIndicator";
@@ -20,9 +20,10 @@ import EnrollTwoFactorPage from "../pages/EnrollTwoFactor";
 import LoginPage from "../pages/Login";
 import JoinPage from "../pages/Join";
 import { adoptSettingsOwner, clearLocalSettings } from "../hooks/useSettings";
-import { deviceAccounts } from "../offline/accounts";
+import { deviceAccounts, viewerOf } from "../offline/accounts";
 import { connectivity } from "../offline/connectivity";
 import type { DeviceAccount } from "../offline/db";
+import { limitsOf } from "../offline/limits";
 import { offlineManager } from "../offline/manager";
 import { pendingProgress } from "../offline/pendingProgress";
 import { deviceResume } from "../offline/resume";
@@ -37,6 +38,7 @@ import { getJson, removeItem, setJson } from "../storage";
 import { clearHelpChatStorage } from "../components/helpChat";
 import { useToast } from "./ToastContext";
 import { button } from "../components/buttons";
+import { giveWay, withBase } from "../basePath";
 
 /** Last state that came from the server, so the installed app still opens offline. */
 const CACHE_KEY = "horde-auth-state";
@@ -70,6 +72,9 @@ function stateOfAccount(account: DeviceAccount): AuthState {
       username: account.username,
       is_admin: account.isAdmin,
       permissions: account.permissions,
+      allowed_channels: limitsOf(account)?.slice() ?? null,
+      hide_comments: account.hideComments ?? false,
+      hide_youtube_links: account.hideYoutubeLinks ?? false,
       avatar_version: null,
       share_downloads: account.shareDownloads,
       two_factor_enabled: false,
@@ -83,15 +88,17 @@ function stateOfAccount(account: DeviceAccount): AuthState {
  * and keep progress saved on this device (queued while offline, or the place
  * in a video saved for offline) under their account. An account unlocked
  * offline leaves the saved preferences alone: the server has not confirmed it.
+ * Resolves once the service worker knows too.
  */
-function bindDeviceStateToUser(state: AuthState, unlocked = false): void {
+function bindDeviceStateToUser(
+  state: AuthState,
+  unlocked = false
+): Promise<void> {
   const user = state.authenticated ? state.user : null;
   if (user && !unlocked) adoptSettingsOwner(user.id, user.is_admin);
   pendingProgress.setOwner(user?.id ?? null);
   deviceResume.setOwner(user?.id ?? null);
-  deviceAccounts.setViewer(
-    user ? { id: user.id, username: user.username } : null
-  );
+  return deviceAccounts.setViewer(viewerOf(user));
 }
 
 interface AuthContextValue {
@@ -103,11 +110,14 @@ interface AuthContextValue {
   refresh: () => Promise<void>;
   /**
    * Ends the session and reloads, so no state of this user survives. Goes to
-   * the sign-in page, or to `to` (e.g. with a username filled in).
+   * the sign-in page, or to `to` (e.g. with a username filled in). Only the
+   * server can end it: without a connection it says so, and nothing changes.
    */
   signOut: (to?: string) => Promise<void>;
   /** Username of the account unlocked on this device with no connection. */
   offlineAs: string | null;
+  /** Ends that: back to whoever is signed in, as far as the device knows. */
+  lockOffline: () => Promise<void>;
   /**
    * With no connection: act as an account that keeps its downloads private,
    * after checking its password against this device. False if it is wrong.
@@ -137,7 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearUnlockedAccount();
       setOfflineAs(null);
       writeCachedState(next);
-      bindDeviceStateToUser(next);
+      void bindDeviceStateToUser(next);
       if (next.authenticated && next.user) {
         void deviceAccounts.record(next.user);
       }
@@ -148,22 +158,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (next.authenticated) void offlineManager.flushPendingProgress();
     } catch (err) {
       const cached = readCachedState();
-      const unreachable = isOfflineError(err) || err instanceof TypeError;
+      const unreachable = isNetworkFailure(err);
       const id = unreachable ? unlockedAccountId() : null;
       if (id !== null) await deviceAccounts.load();
       const unlocked =
         id === null ? undefined : deviceAccounts.getAccounts().get(id);
       if (unlocked) {
         const unlockedState = stateOfAccount(unlocked);
-        bindDeviceStateToUser(unlockedState, true);
+        void bindDeviceStateToUser(unlockedState, true);
         setOfflineAs(unlocked.username);
         setState(unlockedState);
         setFailed(false);
       } else if (cached && unreachable) {
-        bindDeviceStateToUser(cached);
+        void bindDeviceStateToUser(cached);
         setState(cached);
         setFailed(false);
       } else {
+        // Something answered, but not as Horde does.
+        if (!unreachable && (await giveWay())) return;
         setFailed(true);
       }
     }
@@ -211,37 +223,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refresh, showError]);
 
-  // Back online while acting as an unlocked account: ask the server who is
-  // really signed in.
-  useEffect(
-    () =>
-      connectivity.subscribe(() => {
-        const { status } = connectivity.getState();
-        if (
-          (status === "online" || status === "slow") &&
-          unlockedAccountId() !== null
-        ) {
-          void refresh();
+  // Back online: ask the server who is really signed in (perhaps not the
+  // account unlocked here), and what it may watch now.
+  useEffect(() => {
+    let wasOffline = connectivity.offlineMode;
+    return connectivity.subscribe(() => {
+      const { status } = connectivity.getState();
+      if (status === "offline") wasOffline = true;
+      if (status !== "online" && status !== "slow") return;
+      if (!wasOffline && unlockedAccountId() === null) return;
+      wasOffline = false;
+      void refresh();
+    });
+  }, [refresh]);
+
+  const signOut = useCallback(
+    async (to = "/login") => {
+      try {
+        await api.logout();
+      } catch (err) {
+        // The session would still be there once the connection returns, and the
+        // sign-in page would shut everybody out of what is saved here till then.
+        if (isNetworkFailure(err)) {
+          showError(
+            "Signing out needs a connection to Horde. You are still signed in."
+          );
+          return;
         }
-      }),
-    [refresh]
+        // Already signed out (401): leave.
+      }
+      writeCachedState(null);
+      clearUnlockedAccount();
+      clearLocalSettings();
+      clearHelpChatStorage();
+      pendingProgress.setOwner(null);
+      deviceResume.setOwner(null);
+      // Before the page goes: the service worker outlives it.
+      await deviceAccounts.setViewer(null);
+      // A browser can keep this page whole and show it again on Back, to whoever
+      // has signed in since: leave it blank, to be loaded anew.
+      document.body.style.display = "none";
+      window.addEventListener("pageshow", () => window.location.reload());
+      window.location.assign(withBase(to));
+    },
+    [showError]
   );
 
-  const signOut = useCallback(async (to = "/login") => {
-    try {
-      await api.logout();
-    } catch {
-      // Already signed out (401) or unreachable: leave anyway.
-    }
-    writeCachedState(null);
+  const lockOffline = useCallback(async () => {
     clearUnlockedAccount();
-    clearLocalSettings();
-    clearHelpChatStorage();
-    pendingProgress.setOwner(null);
-    deviceResume.setOwner(null);
-    deviceAccounts.setViewer(null);
-    window.location.assign(to);
-  }, []);
+    setOfflineAs(null);
+    await refresh();
+  }, [refresh]);
 
   const unlockOffline = useCallback(
     async (userId: number, password: string) => {
@@ -249,7 +281,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!account) return false;
       const unlockedState = stateOfAccount(account);
       setUnlockedAccount(account.userId);
-      bindDeviceStateToUser(unlockedState, true);
+      // Before their videos show: with no connection a picture asked for too
+      // early is not asked for again.
+      await bindDeviceStateToUser(unlockedState, true);
       setOfflineAs(account.username);
       setState(unlockedState);
       return true;
@@ -268,9 +302,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       refresh,
       signOut,
       offlineAs,
+      lockOffline,
       unlockOffline,
     };
-  }, [state, refresh, signOut, offlineAs, unlockOffline]);
+  }, [state, refresh, signOut, offlineAs, lockOffline, unlockOffline]);
 
   if (!value) {
     if (failed) {
@@ -280,7 +315,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             Can’t reach Horde
           </h1>
           <p className="mb-4 text-sm text-gray-400">
-            The server didn’t answer. Check that it is running and try again.
+            It didn’t answer at this address. Check that it is running and try
+            again. If it has moved, open its new address.
           </p>
           <button
             type="button"

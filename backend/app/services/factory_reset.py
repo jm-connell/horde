@@ -41,7 +41,7 @@ from ..models import (
     VideoCommentState,
     VideoEmbedding,
 )
-from . import app_settings, scanner
+from . import app_settings, parental, scanner
 from .downloads.queue import download_queue
 from .video_delete import collect_video_files, remove_files
 
@@ -90,7 +90,8 @@ def reset_app(*, erase_media: bool) -> dict[str, Any]:
         _wipe_chrome_assets()
         if erase_media:
             _wipe_library_caches()
-        app_settings.reset_to_defaults()
+        with parental.saving_lock(), Session(get_engine()) as session:
+            app_settings.reset_to_defaults(parental.options_to_keep(session))
     finally:
         _resume_workers()
         scanner.resume_scanner()
@@ -195,8 +196,12 @@ def _wipe_library_caches() -> None:
     _wipe_dir_contents(get_paths().sprites)
     # Trashed videos' thumbnails; their media went with the downloads folder.
     _wipe_dir_contents(get_paths().data / "trash")
-    cache = get_paths().data / "feed_meta_cache.json"
-    cache.unlink(missing_ok=True)
+    for cache in (
+        "feed_meta_cache.json",
+        "live_channels.json",
+        "channel_faces.json",
+    ):
+        (get_paths().data / cache).unlink(missing_ok=True)
     get_paths().ensure()
 
 

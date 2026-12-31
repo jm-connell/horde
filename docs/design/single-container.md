@@ -7,7 +7,7 @@ Horde is packaged as **one Docker image** that serves the API, the React SPA, an
 | Path | Content |
 |------|---------|
 | `/api/…` | FastAPI JSON API |
-| `/docs`, `/redoc` | OpenAPI / Swagger (interactive API docs) |
+| `/docs` | OpenAPI / Swagger (interactive API docs); `/redoc` leads there |
 | `/wiki/…` | Built MkDocs Material site (this documentation) |
 | `/assets/…` | Vite-built frontend assets |
 | `/*` | SPA `index.html` fallback for client routes |

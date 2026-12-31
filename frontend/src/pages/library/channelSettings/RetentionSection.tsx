@@ -49,7 +49,7 @@ const LIMIT_ROWS: {
     after: "days",
     max: MAX_DAYS,
     fallback: 7,
-    hint: "Finished by anyone. Counts only videos finished since this version of Horde.",
+    hint: "Finished by anyone.",
   },
 ];
 
@@ -62,7 +62,7 @@ export default function RetentionSection({ channel }: { channel: string }) {
     <SettingsSection
       id="retention"
       title="Clean up old videos"
-      description="Move this channel’s older videos to the trash on a schedule, so it does not pile up. You can restore them from the trash."
+      description="Moves them to the trash."
       readOnlyNote={
         editable ? null : "Changing this needs the Delete videos permission."
       }
@@ -151,12 +151,38 @@ function RetentionForm({
     );
   };
 
+  const toggle = () => {
+    if (!rule.enabled) {
+      setEnabled((v) => !v);
+      return;
+    }
+    // Off takes effect at once (the rule removes videos), and leaves the saved
+    // limits as they are. Turning it on waits for Save.
+    setError(null);
+    save.mutate(
+      {
+        channel,
+        enabled: false,
+        keep_latest: rule.keep_latest ?? null,
+        max_age_days: rule.max_age_days ?? null,
+        remove_watched_after_days: rule.remove_watched_after_days ?? null,
+      },
+      {
+        onSuccess: () => {
+          setEnabled(false);
+          showToast("Cleanup turned off");
+        },
+        onError: (err) => setError(describeError(err, "Could not save")),
+      }
+    );
+  };
+
   return (
     <div className="space-y-4">
       {!rule.trash_enabled && (
         <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-          The trash is turned off on this server (HORDE_TRASH_DAYS=0), so this
-          rule removes nothing. Horde never deletes videos for good on its own.
+          The trash is off on this server (HORDE_TRASH_DAYS=0), so nothing is
+          removed.
         </p>
       )}
 
@@ -166,10 +192,13 @@ function RetentionForm({
         </span>
         <Toggle
           checked={enabled}
-          disabled={!editable}
-          onChange={() => setEnabled((v) => !v)}
+          disabled={!editable || save.isPending}
+          onChange={toggle}
         />
       </label>
+      {enabled && !rule.enabled && (
+        <p className="text-xs text-warning">Save to keep changes</p>
+      )}
 
       <fieldset className="space-y-3" disabled={!editable}>
         <legend className="sr-only">Limits</legend>
@@ -243,7 +272,7 @@ function RetentionForm({
       )}
 
       <div className="text-xs text-muted">
-        <p>Always kept, whatever the limits say:</p>
+        <p>Always kept:</p>
         <ul className="mt-1 list-disc space-y-0.5 pl-5">
           {rule.always_kept.map((item) => (
             <li key={item.code}>{item.label}</li>

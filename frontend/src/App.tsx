@@ -27,6 +27,7 @@ import {
 } from "./pages/lazy";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ConnectionTag from "./components/ConnectionTag";
+import SkipLink from "./components/SkipLink";
 import TopNav from "./components/TopNav";
 import AppFooter from "./components/AppFooter";
 import BackgroundEffect from "./components/BackgroundEffect";
@@ -35,17 +36,22 @@ import EdgeSwipeBack from "./components/EdgeSwipeBack";
 import PullToRefresh from "./components/PullToRefresh";
 import LoadingIndicator from "./components/LoadingIndicator";
 import OverlayScrollThumb from "./components/OverlayScrollThumb";
-import { PlaybackProvider } from "./context/PlaybackContext";
+import {
+  PlaybackProvider,
+  usePlaybackSession,
+} from "./context/PlaybackContext";
 import { DownloadProvider } from "./context/DownloadContext";
 import OfflineUnlockSetup from "./components/OfflineUnlockSetup";
+import { ImportUploadProvider } from "./context/ImportUploadContext";
 import { ConfirmProvider } from "./context/ConfirmContext";
 import { ReauthProvider } from "./context/ReauthContext";
 import { ToastProvider } from "./context/ToastContext";
 import { SearchProvider } from "./context/SearchContext";
 import { HomeResetProvider } from "./context/HomeResetContext";
 import { HelpChatHost, HelpChatProvider } from "./context/HelpChatContext";
-import { useSetupGate } from "./hooks/useSettings";
+import { useApplySettings, useSetupGate } from "./hooks/useSettings";
 import { useOfflineQuotaToast } from "./hooks/useOfflineQuotaToast";
+import { usePageTitle } from "./hooks/usePageTitle";
 import { useServiceWorkerUpdate } from "./hooks/useServiceWorkerUpdate";
 import RequirePermission from "./components/auth/RequirePermission";
 import { KeepLoginLook } from "./components/auth/LoginLook";
@@ -87,6 +93,7 @@ function SettingsRoute() {
 function AppRoutes() {
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
+  usePageTitle();
 
   useEffect(() => {
     applyPageId(location.pathname);
@@ -104,8 +111,10 @@ function AppRoutes() {
   return (
     <main
       ref={mainRef}
+      id="content"
+      tabIndex={-1}
       data-horde="main"
-      className="page-shell relative z-10 mx-auto w-full max-w-[1920px] px-3 py-6 md:px-6"
+      className="page-shell relative outline-hidden z-10 mx-auto w-full max-w-[1920px] px-3 py-6 md:px-6"
     >
       {/* A render error stays inside <main> so the nav still works, and
           resets on navigation. Lazy routes suspend here until their chunk
@@ -159,7 +168,23 @@ function AppRoutes() {
   );
 }
 
+/** The menu, the page and what floats over it: out of reach for Tab and screen
+ *  readers while the player covers all of it (fit window). */
+function PageUnderPlayer({ children }: { children: React.ReactNode }) {
+  const { mode, current, stream } = usePlaybackSession();
+  return (
+    // A column so the footer sits at the bottom of short pages.
+    <div
+      inert={mode === "windowed" && Boolean(current || stream)}
+      className="relative flex min-h-full flex-col overflow-x-hidden"
+    >
+      {children}
+    </div>
+  );
+}
+
 function AppShell() {
+  useApplySettings();
   useServiceWorkerUpdate();
   useOfflineQuotaToast();
   const { ready, completed } = useSetupGate();
@@ -212,14 +237,15 @@ function AppShell() {
     );
   }
 
-  // A column so the footer sits at the bottom of short pages.
   return (
-    <div className="relative flex min-h-full flex-col overflow-x-hidden">
+    <PageUnderPlayer>
+      <SkipLink />
       <BackgroundEffect />
       {/* An account unlocked with no connection shows preferences the
           server has not confirmed as its own: not a sign-in to remember. */}
       {offlineAs === null && <KeepLoginLook />}
       <TopNav />
+      <HideOutsideLinks />
       <AppRoutes />
       <AppFooter />
       <BottomTabBar />
@@ -227,8 +253,18 @@ function AppShell() {
       {isAdmin && <RestoreFinishedDialog />}
       <EdgeSwipeBack />
       <PullToRefresh />
-    </div>
+    </PageUnderPlayer>
   );
+}
+
+/** Parental controls: tells index.css to leave out what links to other sites, and
+ *  to the wiki, which does. */
+function HideOutsideLinks() {
+  const hidden = useAuth().user?.hide_youtube_links ?? false;
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-no-way-out", hidden);
+  }, [hidden]);
+  return null;
 }
 
 /**
@@ -236,20 +272,28 @@ function AppShell() {
  * (watch history, downloads, permissions) and the providers that hold state
  * derived from it. A different user gets a new client and a remounted subtree
  * in the same commit, so nothing rendered or observed can read the previous
- * user's data; the old client is cleared when it is dropped.
+ * user's data; the old client is cleared when it is dropped. So does one whom
+ * parental controls now hide comments from: they are in lists and search results
+ * too, and a refresh that fails would leave them there.
  */
 function UserScope({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const userId = user?.id ?? null;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new user must get a new client even though the factory does not read the id
-  const queryClient = useMemo(() => createQueryClient(), [userId]);
+  const scope = user
+    ? `${user.id}${user.hide_comments ? " without comments" : ""}`
+    : "anon";
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new scope must get a new client even though the factory does not read it
+  const queryClient = useMemo(() => createQueryClient(), [scope]);
   useEffect(() => () => queryClient.clear(), [queryClient]);
-  // Promoted or demoted in place: what the server answers depends on the role
-  // (members get trimmed settings and status), so nothing cached under the
-  // old one may be shown. A layout effect, so it runs before the screens'
-  // own effects read the cache in the same commit.
+  // Promoted or demoted in place, or given other channels to watch: what the
+  // server answers depends on it (members get trimmed settings and status), so
+  // nothing cached under the old role may be shown. A layout effect, so it runs
+  // before the screens' own effects read the cache in the same commit.
   const role = user
-    ? `${user.is_admin}:${[...user.permissions].sort().join(",")}`
+    ? JSON.stringify([
+        user.is_admin,
+        [...user.permissions].sort(),
+        user.allowed_channels ?? null,
+      ])
     : "";
   const lastRole = useRef(role);
   useLayoutEffect(() => {
@@ -258,7 +302,7 @@ function UserScope({ children }: { children: React.ReactNode }) {
     void queryClient.invalidateQueries();
   }, [role, queryClient]);
   return (
-    <QueryClientProvider key={userId ?? "anon"} client={queryClient}>
+    <QueryClientProvider key={scope} client={queryClient}>
       {children}
     </QueryClientProvider>
   );
@@ -274,17 +318,19 @@ export default function App() {
               <AuthGate>
                 <UserScope>
                   <DownloadProvider>
-                    <SearchProvider>
-                      <HomeResetProvider>
-                        <PlaybackProvider>
-                          <HelpChatProvider>
-                            <AppShell />
-                            <OfflineUnlockSetup />
-                            <OverlayScrollThumb viewport />
-                          </HelpChatProvider>
-                        </PlaybackProvider>
-                      </HomeResetProvider>
-                    </SearchProvider>
+                    <ImportUploadProvider>
+                      <SearchProvider>
+                        <HomeResetProvider>
+                          <PlaybackProvider>
+                            <HelpChatProvider>
+                              <AppShell />
+                              <OfflineUnlockSetup />
+                              <OverlayScrollThumb viewport />
+                            </HelpChatProvider>
+                          </PlaybackProvider>
+                        </HomeResetProvider>
+                      </SearchProvider>
+                    </ImportUploadProvider>
                   </DownloadProvider>
                 </UserScope>
               </AuthGate>

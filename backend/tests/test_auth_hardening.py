@@ -39,7 +39,7 @@ def now(monkeypatch):
 
 
 def _enroll(client, clock) -> str:
-    """Turn two-step sign-in on for the signed-in client's account; return its secret."""
+    """Turn two-factor authentication on for the signed-in client's account; return its secret."""
     secret = client.post(
         "/api/auth/2fa/setup", json={"current_password": ADMIN_PASSWORD}
     ).json()["secret"]
@@ -325,7 +325,7 @@ def test_a_flood_of_made_up_names_does_not_lock_the_owner_out(
     assert flood_codes["busy"] > 0
 
 
-# --- 1c. a phished password of a two-step account is not free to hash --------------
+# --- 1c. a phished password of a two-factor account is not free to hash --------------
 
 
 def test_right_passwords_with_a_code_still_due_do_not_lock_the_address_for_other_names():

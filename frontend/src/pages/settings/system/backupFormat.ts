@@ -4,6 +4,7 @@ import { downloadErrorLabel } from "../../../downloadErrors";
 import { parseApiDate } from "../../../utils";
 import type {
   BackupCounts,
+  BackupEstimate,
   BackupMode,
   ModeEstimate,
   RestoreReason,
@@ -43,6 +44,20 @@ export function describeEstimate(est: ModeEstimate): string {
 
 function count(n: number, one: string, many: string): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+}
+
+/**
+ * What "No videos" means for the videos of this library; before the estimate
+ * is there, for those of any library.
+ */
+export function noVideosHint(estimate: BackupEstimate | undefined): string {
+  if (!estimate)
+    return "A restore downloads them again, except imported files with no link.";
+  const lost = estimate.unrecoverable.videos;
+  if (lost === 0) return "A restore downloads them again.";
+  const rest =
+    lost < estimate.all.videos ? " A restore downloads the rest." : "";
+  return `Leaves out ${count(lost, "video", "videos")} that can't be downloaded again.${rest}`;
 }
 
 /** What a backup brought back: "1,204 videos, 3 accounts and 12 playlists". */

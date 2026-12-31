@@ -51,6 +51,9 @@ export default function HotkeysSection() {
           "keyboard",
           "keys",
           "single",
+          "arrow keys",
+          "speech input",
+          "accessibility",
           ...HOTKEYS.map((h) => h.label.toLowerCase())
         )
       }
@@ -58,7 +61,7 @@ export default function HotkeysSection() {
       <div className="space-y-4">
         <SettingRow
           title="Single-character hotkeys"
-          description="Letter, symbol and Space keys. Turn off if they clash with speech input or assistive software; arrow keys keep working."
+          description="Letters, symbols and Space."
           control={
             <Toggle
               checked={settings.playerShortcuts}

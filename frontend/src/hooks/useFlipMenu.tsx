@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { MenuFlyout, useMenuPresence } from "../components/MenuFlyout";
+import { useMenuBackToClose } from "./useMenuBackToClose";
 import type { MenuBehavior } from "./useMenuKeyboard";
 
 type Flip = "down" | "up";
@@ -20,13 +21,16 @@ const MENU_EDGE_PX = 8;
 /**
  * Prefer opening up unless there is clearly enough space below.
  * Attach `anchorRef` to the relative menu wrapper so measurement works.
+ * On a phone or tablet, Back closes the menu instead of leaving the page.
  */
 export function useFlipMenu(
   open: boolean,
+  onClose: () => void,
   estimatedHeight = 280
 ): { flip: Flip; anchorRef: RefObject<HTMLDivElement | null> } {
   const [flip, setFlip] = useState<Flip>("up");
   const anchorRef = useRef<HTMLDivElement>(null!);
+  useMenuBackToClose(open, onClose);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -137,15 +141,21 @@ export function FlipMenuPanel({
       const menu = document.getElementById(menuId);
       const surface = menu?.querySelector<HTMLElement>(".ui-menu");
       if (surface) {
-        side = openMenuSide(rect, side, surface.offsetHeight, viewport.height);
+        // All of a list that scrolls for want of room counts.
+        const list = surface.querySelector<HTMLElement>("[data-menu-room]");
+        const hidden = list ? list.scrollHeight - list.clientHeight : 0;
+        const height = surface.offsetHeight + hidden;
+        side = openMenuSide(rect, side, height, viewport.height);
       }
-      const style = flipMenuFixedStyle(
-        rect,
-        side,
-        align,
-        viewport,
-        menu?.offsetWidth
-      );
+      const room =
+        (side === "down" ? viewport.height - rect.bottom : rect.top) -
+        MENU_GAP_PX -
+        MENU_EDGE_PX;
+      const style = {
+        ...flipMenuFixedStyle(rect, side, align, viewport, menu?.offsetWidth),
+        // How high it can be there: a long one scrolls inside that.
+        "--menu-room": `${Math.max(0, Math.floor(room))}px`,
+      } as CSSProperties;
       const key = JSON.stringify(style);
       if (key !== placed) {
         placed = key;

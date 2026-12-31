@@ -14,25 +14,25 @@ export interface UpdateView {
 
 export const UPDATE_CONFIRM_AVAILABLE = {
   title: "Update Horde now?",
-  body: "Horde will download the newest release, back up its database, and restart. It will be unavailable for a few minutes and downloads in progress will start again afterwards. If the new version doesn’t start properly, Horde automatically goes back to the current version. Your library and settings are not affected.",
+  body: "Horde will back up its database, install the release and restart. That takes a few minutes, and downloads in progress start again. If the new version doesn’t start properly, Horde automatically goes back to the current version.",
   confirmLabel: "Update now",
 };
 
 export const UPDATE_CONFIRM_RUN = {
   title: "Run the update now?",
-  body: "Horde will check for a newer release. If it is already up to date, nothing changes. Otherwise it downloads the release, backs up its database, and restarts, which takes a few minutes and restarts downloads in progress. If the new version doesn’t start properly, Horde automatically goes back to the current version. Your library and settings are not affected.",
+  body: "If there is a newer release, Horde will back up its database, install it and restart. That takes a few minutes, and downloads in progress start again. If the new version doesn’t start properly, Horde automatically goes back to the current version.",
   confirmLabel: "Run update",
 };
 
 /** The desktop app has no host job to go back to the old version: it restarts to install. */
 export const UPDATE_CONFIRM_AVAILABLE_DESKTOP = {
   ...UPDATE_CONFIRM_AVAILABLE,
-  body: "Horde will restart to install the update. It will be unavailable for a minute or two and downloads in progress will start again afterwards. If the new version doesn’t start, Horde shows how to get the previous one. Your library and settings are not affected.",
+  body: "Horde will restart to install the update. That takes a minute or two, and downloads in progress start again. If the new version doesn’t start, Horde shows how to get the previous one.",
 };
 
 export const UPDATE_CONFIRM_RUN_DESKTOP = {
   ...UPDATE_CONFIRM_RUN,
-  body: "Horde will check for a newer release. If it is already up to date, nothing changes. Otherwise it restarts to install the release, which restarts downloads in progress. If the new version doesn’t start, Horde shows how to get the previous one. Your library and settings are not affected.",
+  body: "If there is a newer release, Horde will restart to install the update. That takes a minute or two, and downloads in progress start again. If the new version doesn’t start, Horde shows how to get the previous one.",
 };
 
 /** Maps the server state (plus "server not answering") to what the UI shows. */

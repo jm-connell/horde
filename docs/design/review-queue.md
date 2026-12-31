@@ -35,6 +35,8 @@ Completed yt-dlp jobs normally insert library rows with metadata already filled 
 
 ## Duplicates
 
+A waiting file that is the same as one Horde has already, byte for byte as far as size and samples of the content tell, says so above its form (`services/same_file.py`). Files that only look alike are compared once they are in the library.
+
 The Import page can surface heuristic duplicate groups among **approved library** videos (same YouTube id in path/URL, or same channel + similar title + close duration). Optional AI can score borderline cases. Actions: open Watch, **Keep this** (delete the other files), **Delete**, or **Not a duplicate** (hide the group in this browser). See [Import & review](../guides/import-review.md).
 
 ## Operator guide

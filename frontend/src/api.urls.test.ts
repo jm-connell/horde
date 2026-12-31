@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isLoopbackHost,
   previewManifestUrl,
   previewStreamUrl,
   previewSubtitleUrl,
@@ -50,4 +51,15 @@ describe("media URL helpers", () => {
       } as Playlist)
     ).toBe("/api/thumbnails/9?size=sm");
   });
+});
+
+describe("isLoopbackHost", () => {
+  it.each(["localhost", "horde.localhost", "127.0.0.1", "127.0.1.1", "[::1]"])(
+    "%s is this computer only",
+    (host) => expect(isLoopbackHost(host)).toBe(true)
+  );
+  it.each(["192.168.1.20", "nas", "nas.local", "127.example.org", "[fd00::1]"])(
+    "%s can be opened from elsewhere",
+    (host) => expect(isLoopbackHost(host)).toBe(false)
+  );
 });

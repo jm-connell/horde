@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { useShownText } from "../hooks/useShownText";
 import { parseInlineTimestamp, safeHref, TIMESTAMP_INLINE_RE } from "../utils";
 
 const URL_RE = /(https?:\/\/[^\s]+)/g;
@@ -68,7 +69,8 @@ export default function LinkifiedText({
   /** Called after a timestamp in the text seeks the player. */
   onTimestamp?: () => void;
 }) {
-  const parts = text.split(URL_RE);
+  // For some accounts there is no address in it, not even as text.
+  const parts = useShownText()(text).split(URL_RE);
   return (
     <>
       {parts.map((part, i) => {

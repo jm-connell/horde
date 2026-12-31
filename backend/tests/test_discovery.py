@@ -2816,3 +2816,26 @@ def test_a_refresh_does_not_ask_the_chat_model_again(
     assert shown == [1]
     # ... and the second run's searches are the category's, the model's.
     assert planned[-1] == ["deep sky astrophotography"]
+
+
+def test_a_channel_you_left_is_not_new_to_you(client, session, admin_user):
+    from app.services import follows
+
+    left = _catalog(session, "Left", [("leftupload1", "From the one left", 2, None)])
+    _catalog(session, "Other", [("othrupload1", "From another", 3, None)])
+    follows.follow(session, admin_user.id, left, "Left")
+    assert "leftupload1" in {i["key"] for i in _items(client)}
+
+    client.delete("/api/follows", params={"channel_url": left})
+
+    assert {i["key"] for i in _items(client)} == {"othrupload1"}
+
+
+def test_leaving_one_of_two_channels_with_one_name(client, session, admin_user):
+    from app.services import follows
+
+    urls = [f"https://youtube.com/@twin{n}" for n in (1, 2)]
+    for url in urls:
+        follows.follow(session, admin_user.id, url, "Twin")
+    follows.unfollow(session, admin_user.id, urls[0])
+    assert follows.left_channels(session, admin_user.id) == ({urls[0]}, set())

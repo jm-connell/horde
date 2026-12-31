@@ -12,8 +12,9 @@ The top bar has **Home** (the library), **Playlists**, **Subscriptions**, **Hist
 - **Have Horde do it for you**: **Ask** (top bar) links and changes settings, answers about your own downloads and library with **Use my data** on, offers downloads and playlists, and writes custom CSS you preview first.
 - **Find what a channel said**: turn on [Ask](guides/ask.md) for it (Settings → Library → Channels Ask can answer from), then search from the search bar: **Said in videos** lists every moment that mentions your words.
 - **Download a video**: open **Download** in the top bar, paste the link, pick a quality and press **Download**.
-- **Upgrade a video you have to a higher resolution** (say 1080p to 4K): open it, then **••• → Change resolution** under the player. The file is replaced; no need to delete and download again.
-- **Edit a video's title, notes or tags, normalize its volume, save it to this device or delete it**: the same **•••** menu on its watch page.
+- **Upgrade a video you have to a higher resolution** (say 1080p to 4K): open it, press **Download**, choose **Library** and the quality, then **Replace with …**. The file is replaced; no need to delete and download again.
+- **Watch a video without a connection**: open it, press **Download** and choose **This device**.
+- **Edit a video's title, notes or tags, normalize its volume, save it as a video file or delete it**: the **•••** menu on its watch page.
 - **Add files you already have**: **Import**, or drop them in the media folder.
 - **Change how Horde looks, downloads and plays**: **Settings → Appearance / Library / Playback**. **AI** and **System** are there for the administrator.
 
@@ -24,7 +25,8 @@ Paste a [yt-dlp](https://github.com/yt-dlp/yt-dlp)-supported URL (YouTube is the
 ![Download page with URL field, quality, and destination](assets/screenshots/downloads.webp)
 
 - **Quality presets** from **best** (highest AV1 when YouTube offers it) through height caps (2160p down to 480p) and audio-only, with a default you choose once. YouTube Shorts download only when you ask for one.
-- **Change resolution** later (say 1080p to 4K) from a video's **•••** menu; the file is replaced.
+- **One Download button on every watch page** (on a phone in its **•••** menu), for a streamed video and one in your library alike: choose the library or this device, and the quality.
+- **Change the resolution** later (say 1080p to 4K) with the same button; the file is replaced.
 - **Send links from anywhere**: a bookmarklet, and the installed app in Android's share sheet.
 - **Clips**: save a part of a live stream, a past stream or a downloaded YouTube video as its own video.
 - **Disk limit**: an optional **Max disk usage**; downloads wait at the limit and start again when there is room.
@@ -140,8 +142,8 @@ One administrator plus as many members as you like. Each account has its own wat
 
 - **Permissions**: the administrator decides what each member may do, such as download, delete, manage subscriptions or use AI
 - **Invite links**: send a one-time link instead of choosing someone's password
-- **Parental controls**: limit a member to chosen channels; the server enforces it everywhere, links included
-- **Two-step sign-in** with an authenticator app, a list of signed-in devices, and password reset through the server log
+- **Parental controls**: limit a member to chosen channels (the server enforces it everywhere, links included), and hide comments, live chat and links to other sites from them
+- **Two-factor authentication** with an authenticator app, a list of signed-in devices, and password reset through the server log
 
 Details: [Accounts and sign-in](ops/authentication.md).
 

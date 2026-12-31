@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
+import { isNetworkFailure } from "../../api/client";
+import { canRetryLookup } from "../../downloadErrors";
 import { preloadDashPlayer } from "../../hooks/useShakaDash";
 import { queryKeys } from "../../queries/keys";
 import { WARM_REPEAT_MS } from "../../queries/streamWarmup";
@@ -14,6 +16,9 @@ import { clearWatchResume, peekWatchResume } from "../../utils/watchHandoff";
 export type WatchSource =
   | { kind: "library"; video: Video }
   | { kind: "stream"; url: string; meta: StreamPreviewMeta };
+
+const NOT_SAVED_HERE =
+  "You’re offline, and this video isn’t saved on this device.";
 
 /**
  * Loads what the watch page shows: a library video (kept current while the
@@ -48,6 +53,8 @@ export function useWatchVideo({
   } = usePlaybackActions();
   const [source, setSource] = useState<WatchSource | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The failure may pass: offer to read the stream again. */
+  const [canRetry, setCanRetry] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // --- Load library video ---
@@ -56,14 +63,15 @@ export function useWatchVideo({
     // Negative ids are offline-only device downloads (see offline/manager).
     enabled: libraryValid,
     // Keep this page's copy current while the server is still working on it
-    // (subtitles, summary, sprites, chapters).
+    // (subtitles, summary, sprites, chapters). One that could not be loaded
+    // without a connection loads by itself once there is one.
     refetchInterval: (query) => {
       const v = query.state.data;
-      return v &&
-        (v.subtitles_pending ||
-          v.processing_summary ||
-          v.processing_sprites ||
-          v.processing_chapters)
+      if (!v) return isNetworkFailure(query.state.error) ? 3000 : false;
+      return v.subtitles_pending ||
+        v.processing_summary ||
+        v.processing_sprites ||
+        v.processing_chapters
         ? 3000
         : false;
     },
@@ -87,7 +95,11 @@ export function useWatchVideo({
     if (!libraryValid) return;
     // A failed refresh of a video that is already playing must not replace it.
     if (libraryQuery.isLoadingError) {
-      setError("Video not found");
+      setError(
+        isNetworkFailure(libraryQuery.error)
+          ? NOT_SAVED_HERE
+          : "Video not found"
+      );
       setLoading(false);
       return;
     }
@@ -118,7 +130,8 @@ export function useWatchVideo({
     // Restored without its file: nothing to play (the page says so), and what
     // played before stops, as it would for any other video opened here.
     if (v.status === "missing") close();
-    else playVideo(merged);
+    else playVideo(merged, { savedSec: v.last_position_sec });
+    setError(null);
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional handoff once per video; the resume position comes from the navigation state at that moment
   }, [libraryQuery.data, libraryQuery.isLoadingError, libraryId, libraryValid]);
@@ -161,7 +174,7 @@ export function useWatchVideo({
   useEffect(() => {
     if (libraryValid) return;
     if (!streamUrlParam) {
-      setError("Missing video URL");
+      setError("There is no video at this address.");
       setLoading(false);
       return;
     }
@@ -170,6 +183,13 @@ export function useWatchVideo({
     setError(null);
     setSource(null);
   }, [streamUrlParam, libraryValid, suspendPlaybackMedia]);
+
+  const { refetch: readMeta } = metaQuery;
+  const retry = () => {
+    setLoading(true);
+    setError(null);
+    void readMeta();
+  };
 
   // A stream opened from a link and found finished is a watch of its
   // recording, also while the player still holds the live broadcast it was
@@ -205,6 +225,7 @@ export function useWatchVideo({
     if (metaQuery.isLoadingError) {
       const err = metaQuery.error;
       setError(err instanceof Error ? err.message : "Could not load stream");
+      setCanRetry(canRetryLookup(err));
       setLoading(false);
       return;
     }
@@ -278,5 +299,14 @@ export function useWatchVideo({
     [updateCurrentVideo, queryClient]
   );
 
-  return { source, setSource, loading, error, setVideo };
+  return {
+    source,
+    setSource,
+    loading,
+    error,
+    /** `error` is that there is no connection: what is saved here still plays. */
+    offline: error === NOT_SAVED_HERE,
+    retry: streamMode && canRetry ? retry : null,
+    setVideo,
+  };
 }

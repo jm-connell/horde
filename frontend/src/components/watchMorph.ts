@@ -13,10 +13,10 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePlaybackSession } from "../context/PlaybackContext";
-import { useIsMobile } from "../hooks/useIsMobile";
 import { queryKeys } from "../queries/keys";
 import { videoDetailQuery } from "../queries/videos";
 import { streamUrlFromHref, watchKey } from "../utils/watchHref";
+import { withoutBase } from "../basePath";
 
 /**
  * Opening a video from a card (DESIGN.md "Motion"): a view transition grows
@@ -84,7 +84,7 @@ function detailsLoaded(client: QueryClient, href: string): boolean {
 function shownPlayer(href: string, key: string): HTMLElement | null {
   const { pathname, search } = window.location;
   const el = document.querySelector<HTMLElement>(
-    pathname + search === href
+    withoutBase(pathname) + search === href
       ? `[data-watch-player="${CSS.escape(key)}"]`
       : "[data-watch-player]"
   );
@@ -138,6 +138,10 @@ function morphInto(
   transition.finished.then(done, done);
 }
 
+/** Where a router link goes, as the app writes it: the link has the base path. */
+const hrefOf = (link: HTMLAnchorElement) =>
+  withoutBase(link.getAttribute("href") ?? "");
+
 /**
  * A card link's handlers: a press on a library card loads the video's
  * details for the click (held until the card goes, or HOLD_MS), and the
@@ -148,9 +152,8 @@ export function useWatchMorph() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const { mode } = usePlaybackSession();
-  const isMobile = useIsMobile();
   // Fit window keeps the player over the whole window, outside the page.
-  const windowed = mode === "windowed" && !isMobile;
+  const windowed = mode === "windowed";
   const held = useRef<(() => void) | null>(null);
   const release = useCallback(() => {
     held.current?.();
@@ -161,7 +164,7 @@ export function useWatchMorph() {
   const onPointerDown = useCallback(
     (e: PointerEvent<HTMLAnchorElement>) => {
       release();
-      const id = libraryId(e.currentTarget.getAttribute("href"));
+      const id = libraryId(hrefOf(e.currentTarget));
       if (id == null || e.button !== 0 || windowed || !morphable()) return;
       // The watch page reads the same query (gcTime 0: nothing from an
       // earlier visit), so this observer only keeps it until it mounts.
@@ -178,7 +181,7 @@ export function useWatchMorph() {
 
   const onClick = useCallback(
     (e: MouseEvent<HTMLAnchorElement>) => {
-      const href = e.currentTarget.getAttribute("href");
+      const href = hrefOf(e.currentTarget);
       const key = href ? watchKey(href) : null;
       const thumb = e.currentTarget.querySelector<HTMLElement>(
         "[data-preview-frame]"
@@ -196,7 +199,7 @@ export function useWatchMorph() {
       e.preventDefault();
       // As a Link does: opening the page already shown replaces it.
       const { pathname, search, hash } = window.location;
-      const replace = pathname + search + hash === href;
+      const replace = withoutBase(pathname) + search + hash === href;
       morphInto(thumb, href, key, () => navigate(href, { replace }));
     },
     [client, navigate, windowed]

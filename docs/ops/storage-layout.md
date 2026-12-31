@@ -72,7 +72,7 @@ A video the user deletes with its file is moved here (a rename on the same files
 downloads/_device/{job_id}/
 ```
 
-Temporary output for **Download to this device** jobs. Not indexed into the library; removed when the job card is dismissed (or by startup GC for orphaned dirs).
+Temporary output for downloads to **This phone / tablet / computer**. Not indexed into the library; removed when the job card is dismissed (or by startup GC for orphaned dirs).
 
 ### Sidecars and temps
 
@@ -124,6 +124,8 @@ data/
   horde.db                 # SQLite library + jobs + AI tables
   app_settings.json        # Settings UI persistence
   feed_meta_cache.json     # Channel feed metadata cache
+  live_channels.json       # When subscribed channels were last checked and last live
+  channel_faces.json       # Channels' profile pictures (addresses) and subscriber counts
   thumbnails/              # Cached poster images (`{id}.jpg`, `{id}_sm.jpg`, `playlist_{id}.jpg`)
   sprites/                 # Seek-preview sprite sheets (+ JSON sidecars)
   backgrounds/             # Custom UI backgrounds
@@ -141,6 +143,8 @@ data/
 | `horde.db` | **No** — source of truth for library rows, progress, playlists, AI meta |
 | `app_settings.json` | Prefer keep; otherwise reconfigure in Settings |
 | `feed_meta_cache.json` | Yes — rebuilt as feeds are browsed |
+| `live_channels.json` | Yes — rebuilt by the next live checks |
+| `channel_faces.json` | Yes — read again from YouTube as the channels are shown |
 | `thumbnails/` | Yes — regenerate from media / source |
 | `sprites/` | Yes — regenerate on demand |
 | `backgrounds/`, `fonts/` | User uploads — keep if you customized appearance |

@@ -229,7 +229,7 @@ def current_version(git_sha: str) -> str:
 def cached_update_available() -> bool | None:
     """The last check's answer, without checking (``None``: no check has succeeded)."""
     with _lock:
-        if _cache is None or not _cache.get("latest_sha"):
+        if _cache is None or _cache["error"]:
             return None
         return bool(_cache.get("update_available"))
 

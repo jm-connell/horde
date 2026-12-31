@@ -13,7 +13,7 @@ import logging
 import os
 import threading
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 from fastapi import FastAPI
@@ -24,6 +24,9 @@ from ..config import YTDLP_POT_BASE_URL, resolve_git_sha, resolve_release
 from ..migrations.runner import head_revision, stored_revision
 from ..schemas import ReadyResponse
 from .workers import BackgroundWorker
+
+if TYPE_CHECKING:
+    from ..context import AppContext
 
 logger = logging.getLogger(__name__)
 
@@ -115,10 +118,13 @@ class HealthCache:
         with self._pot_lock:
             self._pot = status
 
-    def create_pot_worker(self) -> BackgroundWorker:
+    def create_pot_worker(self, ctx: AppContext) -> BackgroundWorker:
         def loop(worker: BackgroundWorker) -> None:
             while True:
                 self.refresh_pot()
+                status = self.pot_status()
+                # For the wording of YouTube errors (ytdlp_common).
+                ctx.pot_provider_up = status is not None and status["status"] == "ok"
                 if worker.sleep(POT_TTL_SEC):
                     return
 

@@ -25,6 +25,7 @@ from ..services import (
     library,
     media_sidecars,
     metadata_sync,
+    same_file,
     uploads,
 )
 from ..services import duplicate_groups as duplicate_groups_svc
@@ -394,6 +395,21 @@ def upload_import(
             file.file.close()
         except Exception:
             logger.debug("failed closing upload stream", exc_info=True)
+
+
+@router.get("/{video_id}/same-file", response_model=VideoRead | None)
+def same_file_as(
+    video_id: int,
+    session: Session = Depends(get_session),
+    user: AuthUser = Depends(current_user),
+):
+    """The video Horde already has with the same content as this one, in the
+    library or waiting for review since earlier; ``null`` when there is none."""
+    video = session.get(Video, video_id)
+    if video is None:
+        raise CodedHTTPException(404, "Video not found", "not_found")
+    found = same_file.find_same_file(session, video)
+    return _to_read(found, session, viewer=user) if found else None
 
 
 @router.post(

@@ -24,6 +24,13 @@ async function tabNames(
   return seen;
 }
 
+async function videoIdOf(page: import("@playwright/test").Page, title: string) {
+  const { items } = (await (await page.request.get("/api/videos")).json()) as {
+    items: { id: number; title: string }[];
+  };
+  return items.find((v) => v.title === title)!.id;
+}
+
 test("the main navigation is reachable and operable with the keyboard alone", async ({
   page,
 }) => {
@@ -78,4 +85,31 @@ test("a video opens from its card and the actions menu works without a mouse", a
   await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(
     0
   );
+});
+
+test("the first Tab offers a way past the menu, on every page", async ({
+  page,
+}) => {
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  const id = await videoIdOf(page, "Kiln fire");
+  for (const [path, first] of [
+    // Past the channel list too, which can be long.
+    ["/", page.getByRole("tab", { name: "Library" })],
+    ["/history", page.locator("main :is(button, input, a)").first()],
+    ["/settings", page.getByRole("tab", { name: "Appearance" })],
+    [`/watch/${id}`, page.getByRole("slider", { name: "Seek" })],
+  ] as const) {
+    await page.goto(path);
+    await expect(first).toBeVisible();
+    await expect(skip).not.toBeInViewport();
+    await page.keyboard.press("Tab");
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Enter");
+    await expect(skip).not.toBeInViewport();
+    await page.keyboard.press("Tab");
+    await expect(first, path).toBeFocused();
+    // The address and Back are left alone.
+    await expect(page).toHaveURL(path);
+  }
 });

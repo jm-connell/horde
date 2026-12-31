@@ -1239,9 +1239,12 @@ test("theater on a tablet-sized window puts chat above the comments", async ({
   const chat = chatRegion(page);
   await expect(chat).toBeVisible();
   const comments = page.getByRole("region", { name: /Comments/ });
-  const chatBox = (await chat.boundingBox())!;
-  const commentsBox = (await comments.boundingBox())!;
-  expect(commentsBox.y).toBeGreaterThan(chatBox.y + chatBox.height - 1);
+  // The page still settles while it loads: measure until it has.
+  await expect(async () => {
+    const chatBox = (await chat.boundingBox())!;
+    const commentsBox = (await comments.boundingBox())!;
+    expect(commentsBox.y).toBeGreaterThan(chatBox.y + chatBox.height - 1);
+  }).toPass({ timeout: 5000 });
 });
 
 test("a busy chat is not read aloud over the video", async ({ page }) => {

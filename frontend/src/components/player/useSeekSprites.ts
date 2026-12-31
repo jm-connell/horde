@@ -38,6 +38,8 @@ export function useSeekSprites(videoId: number | undefined): SpriteMeta | null {
           applyMeta(meta);
           return;
         }
+        // Sound only: there will never be any.
+        if (status === "none") return;
       } catch {
         return;
       }

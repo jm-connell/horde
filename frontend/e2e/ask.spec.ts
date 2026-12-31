@@ -32,7 +32,7 @@ test("the search bar finds the moment an Ask channel said something", async ({
     .getByRole("searchbox", { name: "Search library" })
     .fill("timing belt");
   // Mixed results: the downloaded video whose captions say it, with the
-  // moment under its card. It opens the library copy at the line that says
+  // moment on its card. It opens the library copy at the line that says
   // it (0:42, 2 s early), not at the start of its passage.
   const mixed = page.getByRole("region", { name: /^Results/ });
   await expect(videoCard(mixed, "Cedar Notes")).toBeVisible();
@@ -86,6 +86,16 @@ test("the channels Ask answers from are managed in Settings, not their own page"
   await expect(
     page.getByRole("link", { name: "Ask", exact: true })
   ).toHaveCount(0);
+
+  // "Cancel" beside "Stop" could mean either: the answers say what happens.
+  const streams = page.getByLabel("Index past live streams").first();
+  await streams.click();
+  await expect(streams).toBeChecked();
+  await streams.click();
+  const ask = page.getByRole("dialog", { name: "Stop indexing live streams?" });
+  await ask.getByRole("button", { name: "Keep indexing" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(streams).toBeChecked();
 });
 
 test("a channel answer links every point to its moment", async ({ page }) => {

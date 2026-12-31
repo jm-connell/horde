@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useSubscriptions } from "../queries/follows";
 import { useAiStatus } from "../queries/status";
 import type { Permission } from "../types";
+import { withBase } from "../basePath";
 
 interface Step {
   key: string;
@@ -121,7 +122,7 @@ export default function GettingStarted() {
             </div>
             {step.external ? (
               <a
-                href={step.to}
+                href={withBase(step.to)}
                 className="shrink-0 text-sm text-accent hover:underline"
               >
                 {step.action}

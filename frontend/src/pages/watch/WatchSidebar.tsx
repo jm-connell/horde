@@ -17,12 +17,13 @@ const channelHref = (name: string) => `/?channel=${encodeURIComponent(name)}`;
  * playback queue and "More like this".
  */
 export function WatchSidebar({
-  items,
+  related,
   feed,
   hasQueue,
   chat,
 }: {
-  items: RelatedItem[];
+  /** "More like this", perhaps still empty; null leaves it out. */
+  related: RelatedItem[] | null;
   feed: RelatedFeed;
   hasQueue: boolean;
   /** Live chat (or the bar that brings it back), first in the column. */
@@ -33,7 +34,7 @@ export function WatchSidebar({
     <aside className="hidden space-y-6 xl:block">
       {chat}
       {hasQueue && <PlaybackQueue className="sticky top-20" />}
-      {items.length > 0 && (
+      {related && (
         <div className={hasQueue || chat ? "" : "sticky top-20"}>
           <div className="space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
@@ -42,10 +43,11 @@ export function WatchSidebar({
             <div className="space-y-2">
               {/* The title link stretches over the whole row; the channel name
                 and queue button sit above it as their own targets. Every row
-                is as tall as its 16:9 thumbnail: the text (two lines of title,
-                the channel, then posted, views and marks on one line) fits
-                beside it, so rows match and thumbnails are never stretched. */}
-              {items.map((v) => (
+                is as tall as its 16:9 thumbnail, or as the text at a large
+                Text size: two lines of title, the channel, then posted, views
+                and marks on one line. So rows match and thumbnails are never
+                stretched. */}
+              {related.map((v) => (
                 <div
                   key={v.key}
                   {...warmup(v.href)}
@@ -61,7 +63,7 @@ export function WatchSidebar({
                       />
                     )}
                   </div>
-                  <div className="max-h-[5.625rem] min-w-0 flex-1 overflow-hidden py-0.5">
+                  <div className="h-[max(5.625rem,0.5rem+4.5rem*var(--ui-text-scale,1))] min-w-0 flex-1 overflow-hidden py-0.5">
                     <Link
                       to={v.href}
                       className="line-clamp-2 text-sm font-medium text-gray-200 after:absolute after:inset-0 after:rounded-lg group-hover:text-accent"
@@ -96,7 +98,15 @@ export function WatchSidebar({
                 </div>
               ))}
             </div>
-            <RelatedMore feed={feed} />
+            {related.length > 0 || feed.failed ? (
+              <RelatedMore feed={feed} />
+            ) : feed.loading ? (
+              <LoadingIndicator label="Loading more like this" className="" />
+            ) : (
+              <p className="text-xs text-muted">
+                Nothing yet. Other videos in the library will show up here.
+              </p>
+            )}
           </div>
         </div>
       )}

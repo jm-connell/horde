@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useUpdateAppSettings } from "../queries/app";
 import { dataOrNull, useSystemStats } from "../queries/status";
@@ -33,6 +33,7 @@ import {
 import { button } from "../components/buttons";
 import { probeDecodeSupport } from "../utils/decodeCapability";
 import { STEPS, wizardSteps, type Step } from "./setupSteps";
+import { withBase } from "../basePath";
 
 type AiChoice = "skip" | "connect" | "bundled";
 
@@ -42,7 +43,7 @@ const BUNDLED_OLLAMA_URL = "http://ollama:11434/v1";
 const STEP_TITLE: Record<Step, string> = {
   welcome: "Welcome",
   downloads: "Downloads",
-  playback: "Playback compatibility",
+  playback: "Your devices",
   look: "Look",
   ai: "AI (optional)",
   youtube: "YouTube history (optional)",
@@ -51,11 +52,18 @@ const STEP_TITLE: Record<Step, string> = {
 
 const STEP_MS = 300;
 
-// The step survives a reload (the wizard is long, and a reload restarted it).
+// The step survives leaving and opening Horde again in the same tab.
 const STEP_KEY = "horde.setupStep";
 function savedStep(): Step {
   const saved = getItem(STEP_KEY, "session");
   return STEPS.find((s) => s === saved) ?? "welcome";
+}
+
+/** Each step is a history entry, so that Back goes one step back. */
+interface StepEntry {
+  step: Step;
+  /** How many of the wizard's entries are before this one. */
+  before: number;
 }
 
 type Device = "computers" | "apple" | "tv";
@@ -80,7 +88,12 @@ export default function Setup() {
   const navigate = useNavigate();
   const saveAppSettings = useUpdateAppSettings();
   const [settings, update] = useSettings();
-  const [step, setStep] = useState<Step>(savedStep);
+  // The way in has no entry yet: it becomes the one of the step it opens on.
+  const entry = useLocation().state as StepEntry | null;
+  const step = entry?.step ?? savedStep();
+  const before = entry?.before ?? 0;
+  const replaceStep = (to: Step) =>
+    navigate("/setup", { replace: true, state: { step: to, before } });
   const [devices, setDevices] = useState<Set<Device>>(new Set());
   const [health, setHealth] = useState<HealthStats | null>(null);
   const systemStats = dataOrNull(useSystemStats());
@@ -104,7 +117,7 @@ export default function Setup() {
   const heightRef = useRef<number | null>(null);
 
   useEffect(() => {
-    fetch("/api/health")
+    fetch(withBase("/api/health"))
       .then((r) => r.json())
       .then(setHealth)
       .catch(() => undefined);
@@ -124,10 +137,11 @@ export default function Setup() {
     setItem(STEP_KEY, step, "session");
   }, [step]);
 
-  // A reload can restore a step this install leaves out.
   useEffect(() => {
-    if (!steps.includes(step)) setStep("look");
-  }, [steps, step]);
+    // A reload can restore a step this install leaves out.
+    if (!steps.includes(step)) replaceStep("look");
+    else if (!entry) replaceStep(step);
+  });
 
   useEffect(() => {
     if (step === prevStepRef.current) return;
@@ -171,7 +185,10 @@ export default function Setup() {
       await saveAppSettings({ setup_completed: true });
       removeItem(STEP_KEY, "session");
       markSetupCompleted();
-      navigate("/", { replace: true });
+      // From here on /setup leads home, and so does the wizard's first entry:
+      // Back from there does not go through the steps.
+      if (before > 0) navigate(-before);
+      else navigate("/", { replace: true });
     } catch {
       setFinishing(false);
     }
@@ -181,11 +198,17 @@ export default function Setup() {
   const animating = leaving != null;
   const goNext = () => {
     if (animating) return;
-    setStep(steps[Math.min(stepIndex + 1, steps.length - 1)]);
+    navigate("/setup", {
+      state: {
+        step: steps[Math.min(stepIndex + 1, steps.length - 1)],
+        before: before + 1,
+      } satisfies StepEntry,
+    });
   };
   const goBack = () => {
     if (animating) return;
-    setStep(steps[Math.max(stepIndex - 1, 0)]);
+    if (before > 0) navigate(-1);
+    else replaceStep(steps[Math.max(stepIndex - 1, 0)]);
   };
 
   /**
@@ -309,6 +332,8 @@ export default function Setup() {
         Horde setup
       </p>
       <div className="mt-3 flex gap-1">
+        {/* The administrator account was step 1: CreateAdmin. */}
+        <span className="h-1 flex-1 rounded-full bg-accent" />
         {steps.map((id, i) => (
           <span
             key={id}
@@ -447,7 +472,7 @@ function WizardPanel({
               <p className="text-xs text-muted">
                 Docs stay available at{" "}
                 <a
-                  href="/wiki/"
+                  href={withBase("/wiki/")}
                   target="_blank"
                   rel="noreferrer"
                   className="text-accent hover:underline"
@@ -510,8 +535,9 @@ function WizardPanel({
         {step === "playback" && (
           <>
             <p className="text-sm text-gray-400">
-              Decide which devices can play your library. You can change this
-              later in Settings → Library, and switching never deletes videos.
+              Tick what people will watch on, and Horde picks a video format
+              that plays there. You can change this later in Settings → Library,
+              and switching never deletes videos.
             </p>
             <fieldset className="space-y-2">
               <legend className="mb-2 text-sm font-medium text-gray-200">
@@ -542,11 +568,15 @@ function WizardPanel({
               {devices.size > 0 && (
                 <p className="text-xs text-muted" role="status">
                   {modeForDevices(devices) === "sidecar"
-                    ? "Picked AV1 + H.264 copy below: some of these devices cannot play AV1, so each video also gets a copy they can."
-                    : "Picked AV1 only below: these devices play it, and it keeps files smallest."}
+                    ? "Picked AV1 + H.264 copy below: some of these devices cannot play AV1, YouTube’s newest video format, so each video also gets a copy in H.264, which plays everywhere. That takes more disk space."
+                    : "Picked AV1 only below: these devices play AV1, YouTube’s newest video format, and it keeps files smallest."}
                 </p>
               )}
             </fieldset>
+            <p className="text-sm text-gray-400">
+              You can leave everything below as it is, unless you know video
+              formats and want another one.
+            </p>
             <PlaybackCompatPicker
               mode={settings.downloadVideoCodec}
               onChange={(id) => update({ downloadVideoCodec: id })}
@@ -700,7 +730,7 @@ function WizardPanel({
                       {" "}
                       (
                       <a
-                        href="/wiki/ops/ai-setup/#gpu-templates"
+                        href={withBase("/wiki/ops/ai-setup/#gpu-templates")}
                         target="_blank"
                         rel="noreferrer"
                         className="text-accent hover:underline"
@@ -766,19 +796,14 @@ function WizardPanel({
               Use defaults
             </button>
           )}
-          {step === "ai" && aiChoice === "skip" && (
-            <button type="button" onClick={goNext} className={PRIMARY_BTN}>
-              Skip
-            </button>
-          )}
-          {step !== "done" && step !== "ai" && (
+          {step !== "done" && (step !== "ai" || aiChoice === "skip") && (
             <button type="button" onClick={goNext} className={PRIMARY_BTN}>
               Continue
             </button>
           )}
           {step === "ai" && aiChoice !== "skip" && (
             <button type="button" onClick={goNext} className={GHOST_BTN}>
-              Skip
+              Skip for now
             </button>
           )}
           {step === "done" && (

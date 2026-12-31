@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, openNav, test } from "./fixtures";
+import { expect, openNav, settled, test } from "./fixtures";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -86,9 +86,7 @@ test("imports a Takeout export and lets the user pick what to keep", async ({
 }) => {
   const dialog = await openImport(page);
   // Before and after: it is a snapshot, refreshed only by importing again.
-  await expect(
-    dialog.getByText("A one-time copy, not a live connection.")
-  ).toBeVisible();
+  await expect(dialog.getByText("A one-time copy")).toBeVisible();
   await dialog.getByLabel("Choose export").setInputFiles(exportFiles());
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
 
@@ -124,11 +122,10 @@ test("imports a Takeout export and lets the user pick what to keep", async ({
   );
   expect(follows.map((f) => f.channel_name)).not.toContain("Wheel Days");
   await expect(page.getByText(/4 views of 2 videos/)).toBeVisible();
-  await expect(
-    page.getByText("A one-time copy, not a live connection.")
-  ).toBeVisible();
+  await expect(page.getByText("A one-time copy")).toBeVisible();
 
   // Re-importing the same export adds nothing twice.
+  await settled(page);
   const again = await openImport(page);
   await again.getByLabel("Choose export").setInputFiles(exportFiles());
   await again.getByRole("button", { name: "Import", exact: true }).click();
@@ -153,6 +150,9 @@ test("suggests downloads watched often and adds YouTube views to stats on reques
   await dialog.getByLabel("Choose export").setInputFiles(exportFiles());
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await expect(dialog.getByText("4 new views")).toBeVisible();
+  await expect(
+    dialog.getByText("They’re listed in History as “On YouTube”")
+  ).toBeVisible();
   await dialog.getByRole("switch").click();
   await dialog.getByRole("button", { name: "Close" }).first().click();
 
@@ -167,6 +167,10 @@ test("suggests downloads watched often and adds YouTube views to stats on reques
   await expect(row.getByRole("button", { name: "Download" })).toBeVisible();
 
   await openNav(page, "History");
+  await expect(
+    page.getByRole("heading", { name: "Raku firing at night" })
+  ).toBeVisible();
+  await expect(page.getByText("· On YouTube")).toHaveCount(2);
   await page.getByRole("button", { name: /More stats/ }).click();
   // The count's rolling digits keep their other digits in the page as inert
   // text; what is shown and read out is the paragraph's accessible text.

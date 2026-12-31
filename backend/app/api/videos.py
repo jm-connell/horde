@@ -37,6 +37,7 @@ from ..services import (
     library,
     media_sidecars,
     parental,
+    source_changes,
     trash,
     user_state,
 )
@@ -191,8 +192,10 @@ def list_videos(
         cache = request.app.state.search_cache
         # Embedding the query can cost money: only members allowed AI get it.
         semantic = user.can("use_ai")
-        # The ranking is the same for every user, so they share an entry.
-        key = (q.strip(), channel, tag, sort, order, seed, semantic)
+        # Parental controls: not found through, nor quoting, hidden comments.
+        comments = not user.hide_comments
+        # The ranking is otherwise the same for every user, so they share an entry.
+        key = (q.strip(), channel, tag, sort, order, seed, semantic, comments)
 
         def rank() -> tuple[list[int], dict[int, int]]:
             found, found_chunks = hybrid_search(
@@ -206,6 +209,7 @@ def list_videos(
                 seed=seed,
                 user_id=user.id,
                 semantic=semantic,
+                comments=comments,
                 embed_query=lambda text: cache.query_vector(
                     (text.strip(), resolve_embed_model()),
                     lambda: embeddings.embed_query(text),
@@ -256,6 +260,7 @@ def list_videos(
                         v,
                         q,
                         chunk_index=chunks.get(v.id) if v.id is not None else None,
+                        comments=comments,
                     ),
                 )
                 for v in rows
@@ -420,13 +425,18 @@ def bulk_update_notes(
     session: Session = Depends(get_session),
     user: AuthUser = Depends(current_user),
 ):
-    note = payload.notes.strip() or None
+    """Add a note to each video, below the one it has. An empty note clears them."""
+    note = payload.notes.strip()
     for vid_id in payload.video_ids:
         video = session.get(Video, vid_id)
         if video is None:
             continue
         before = channel_retention.Exposure.of(video)
-        video.notes = note
+        old = (video.notes or "").rstrip()
+        if not note:
+            video.notes = None
+        elif f"\n{note}\n" not in f"\n{old}\n":
+            video.notes = f"{old}\n{note}" if old else note
         channel_retention.keep_if_exposed(
             session, video, before, may_delete=user.can("delete_videos")
         )
@@ -488,7 +498,9 @@ def next_part(
     found = next_part_svc.find_next_part(session, video)
     if found is None:
         return NextPartRead()
-    return NextPartRead(entry=found.to_entry(), reason=found.reason)
+    return NextPartRead(
+        entry=found.to_entry(), reason=found.reason, numbered=found.numbered
+    )
 
 
 @router.patch(
@@ -524,6 +536,16 @@ def update_video(
     # Adopting source_* clears the flag; any other edit sets it.
     explicit_title_custom = data.pop("title_is_custom", None)
     explicit_desc_custom = data.pop("description_is_custom", None)
+
+    # A form sends what it left alone too: that answers nothing.
+    if explicit_title_custom is not None or (
+        data.get("title", video.title) != video.title
+    ):
+        source_changes.answered(video_id, "title")
+    if explicit_desc_custom is not None or (
+        data.get("description", video.description) != video.description
+    ):
+        source_changes.answered(video_id, "description")
 
     if "title" in data:
         new_title = data["title"]

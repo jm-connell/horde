@@ -11,6 +11,7 @@ Horde's Docker image and desktop app include or install the software below. Each
 | Deno | 2.9.8 | MIT | JavaScript runtime that yt-dlp uses for some YouTube formats; run as a separate program | [denoland/deno](https://github.com/denoland/deno) |
 | Shaka Player | 5.3.x | Apache-2.0 | In-browser DASH playback | [shaka-project/shaka-player](https://github.com/shaka-project/shaka-player) |
 | Oxanium font (`@fontsource/oxanium`) | 5.3.0 | SIL Open Font License 1.1 | The interface font | [fontsource/font-files](https://github.com/fontsource/font-files/tree/main/fonts/google/oxanium) |
+| Swagger UI (`swagger-ui-dist`) | 5.36.0 | Apache-2.0 | The API reference at `/docs` | [swagger-api/swagger-ui](https://github.com/swagger-api/swagger-ui) |
 | React | 19.x | MIT | The web interface | [facebook/react](https://github.com/facebook/react) |
 | FastAPI | 0.165.0 | MIT | The API server | [fastapi/fastapi](https://github.com/fastapi/fastapi) |
 | SQLModel | 0.0.50 | MIT | Database models | [fastapi/sqlmodel](https://github.com/fastapi/sqlmodel) |

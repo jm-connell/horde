@@ -40,9 +40,10 @@ class EventOption:
 class EventSpec:
     name: str
     label: str
-    description: str
     #: Subscribed to by a newly added target.
     default: bool
+    #: Only what the label does not say.
+    description: str = ""
     #: A burst becomes one summary per target per minute instead of one message each.
     coalesce: bool = False
     options: tuple[EventOption, ...] = ()
@@ -52,22 +53,19 @@ EVENTS: tuple[EventSpec, ...] = (
     EventSpec(
         DOWNLOAD_FAILED,
         "Download failed",
-        "A download gave up, with the video and the reason.",
         default=True,
         coalesce=True,
     ),
     EventSpec(
         DOWNLOAD_COMPLETED,
         "Download finished",
-        "A video finished downloading into the library.",
         default=False,
         coalesce=True,
         options=(
             EventOption(
                 ONLY_AUTOMATIC,
                 "Only automatic downloads",
-                "Skip downloads you queued yourself; report channel auto-downloads "
-                "and subscribed playlists.",
+                "Not the ones you queued yourself.",
                 default=True,
             ),
         ),
@@ -75,46 +73,39 @@ EVENTS: tuple[EventSpec, ...] = (
     EventSpec(
         QUEUE_HELD,
         "Downloads paused for disk space",
-        "The queue is waiting because the library is full or the disk is nearly full.",
         default=True,
     ),
     EventSpec(
         UPDATE_AVAILABLE,
         "Update available",
-        "A new Horde release is out.",
         default=False,
     ),
     EventSpec(
         UPDATE_FAILED,
         "Update failed",
-        "The Update now button failed or was rolled back.",
         default=True,
     ),
     EventSpec(
         BACKUP_FAILED,
         "Backup failed",
-        "A scheduled backup, or Back up now, could not be written.",
         default=True,
     ),
     EventSpec(
         CHANNEL_LIVE,
         "Subscribed channel went live",
-        "A channel somebody subscribes to started a live broadcast.",
         default=False,
         coalesce=True,
     ),
     EventSpec(
         LOGIN_FAILURES,
         "Failed sign-ins",
-        "Many failed sign-ins for one account within an hour: someone is guessing. "
-        "At most one message per account per hour.",
+        description="Many for one account within an hour.",
         default=True,
     ),
     EventSpec(
         NEW_DEVICE_SIGN_IN,
         "Sign-in from a new device",
-        "Somebody signed in from a browser or device their account was not already "
-        "signed in on. Every account counts, so it can be chatty on a shared server.",
+        description="For every account on the server.",
         default=False,
     ),
 )

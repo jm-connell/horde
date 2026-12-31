@@ -19,13 +19,11 @@ export default function PlayerOverlays({
   qualityNotice: string | null;
   compatMode: boolean;
   isMini: boolean;
-  /** DASH/stream preview — YouTube ingest is slow; show an explanation. */
+  /** A stream: what it waits for is YouTube, and the label says so. */
   isPreview?: boolean;
   onRetry: () => void;
 }) {
-  const bufferingLabel = isPreview
-    ? "This takes a minute (YouTube’s fault)"
-    : "Buffering";
+  const bufferingLabel = isPreview ? "Waiting for YouTube" : "Buffering";
   return (
     <>
       {buffering && !mediaError && !casting && (

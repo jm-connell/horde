@@ -41,6 +41,9 @@ logger = logging.getLogger(__name__)
 _WAITING_NOTE_PREFIX = "waiting: "
 _WAITING_STAMP_AGE_SEC = 120
 
+_NO_CHAT_MODEL = "No chat model configured (Settings → AI)"
+_NO_EMBED_MODEL = "No embedding model configured (Settings → AI)"
+
 
 def _active_job_exists(
     session: Session,
@@ -73,6 +76,11 @@ def enqueue_job(
     kb_channel_id: int | None = None,
     force: bool = False,
 ) -> int | None:
+    """Queue a job; None when it is queued already, or when nothing is set up that
+    could run it. It would wait for good: the sweeps in ``_timer_loop`` find the
+    work once a provider is configured (one that is only away is waited for)."""
+    if not _configured_for(kind):
+        return None
     with Session(get_engine()) as session:
         if not force and _active_job_exists(
             session,
@@ -179,10 +187,7 @@ def enqueue_missing_embeds(
     """Queue embeds for videos needing index; loops until drained or cap iterations."""
     breakdown = {"embed": 0, "tags": 0, "categories": 0}
     if not embeddings_configured():
-        return _result(
-            breakdown,
-            empty="No embedding model configured (Settings → AI)",
-        )
+        return _result(breakdown, empty=_NO_EMBED_MODEL)
     batch_limit, _ = _runtime_limits()
     if limit is not None:
         batch_limit = limit
@@ -233,10 +238,7 @@ def enqueue_reindex_embeds(*, limit: int | None = None) -> dict:
     """Queue embeds for missing, stale, or wrong-model indexes (e.g. after model change)."""
     breakdown = {"embed": 0, "tags": 0, "categories": 0}
     if not embeddings_configured():
-        return _result(
-            breakdown,
-            empty="No embedding model configured (Settings → AI)",
-        )
+        return _result(breakdown, empty=_NO_EMBED_MODEL)
     batch_limit, _ = _runtime_limits()
     if limit is not None:
         batch_limit = limit
@@ -274,6 +276,8 @@ def enqueue_missing_tags(*, limit: int | None = None) -> dict:
     ai = app_settings.ai_settings()
     if not ai.get("enrich_tags", True):
         return _result(breakdown, empty="Tag enrichment is disabled")
+    if not llm_configured():
+        return _result(breakdown, empty=_NO_CHAT_MODEL)
     _, tag_limit = _runtime_limits()
     if limit is not None:
         tag_limit = limit
@@ -311,6 +315,8 @@ def enqueue_full_tag_refresh(*, limit: int | None = None) -> dict:
     ai = app_settings.ai_settings()
     if not ai.get("enrich_tags", True):
         return _result(breakdown, empty="Tag enrichment is disabled")
+    if not llm_configured():
+        return _result(breakdown, empty=_NO_CHAT_MODEL)
     _, tag_limit = _runtime_limits()
     if limit is not None:
         tag_limit = limit
@@ -342,6 +348,10 @@ def enqueue_full_tag_refresh(*, limit: int | None = None) -> dict:
 
 def enqueue_refresh_categories(*, force: bool = True) -> dict:
     breakdown = {"embed": 0, "tags": 0, "categories": 0}
+    if not embeddings_configured():
+        return _result(breakdown, empty=_NO_EMBED_MODEL)
+    if not llm_configured():
+        return _result(breakdown, empty=_NO_CHAT_MODEL)
     if enqueue_job(AiJobKind.refresh_categories, None, force=force) is not None:
         breakdown["categories"] += 1
     return _result(breakdown, empty="Category refresh already queued")
@@ -358,7 +368,11 @@ def enqueue_library_backlog(*, force: bool = True) -> dict:
         "tags": b["breakdown"]["tags"],
         "categories": c["breakdown"]["categories"],
     }
-    return _result(breakdown, empty="Nothing new to process (library already embedded)")
+    return _result(
+        breakdown,
+        empty=_nothing_configured()
+        or "Nothing new to process (library already embedded)",
+    )
 
 
 def enqueue_all_recent(*, days: int = 30, limit: int = 2000) -> dict:
@@ -428,7 +442,8 @@ def enqueue_all_recent(*, days: int = 30, limit: int = 2000) -> dict:
     breakdown["categories"] = cats["breakdown"]["categories"]
     return _result(
         breakdown,
-        empty="Nothing recent to process (last 30 days already embedded)",
+        empty=_nothing_configured()
+        or "Nothing recent to process (last 30 days already embedded)",
     )
 
 
@@ -446,6 +461,12 @@ def enqueue_video_tag_refresh(video_id: int) -> bool:
         session.add(meta)
         session.commit()
     return enqueue_job(AiJobKind.enrich_tags, video_id, force=True) is not None
+
+
+def _nothing_configured() -> str | None:
+    if llm_configured() or embeddings_configured():
+        return None
+    return "No AI provider configured (Settings → AI)"
 
 
 def _result(breakdown: dict[str, int], *, empty: str) -> dict:
@@ -681,6 +702,8 @@ def retry_job(job_id: int) -> bool:
             return False
         if job.status not in (AiJobStatus.error, AiJobStatus.cancelled):
             return False
+        if not _configured_for(job.kind):
+            return False
         job.status = AiJobStatus.queued
         job.attempts = 0
         job.run_after = utcnow()
@@ -699,6 +722,8 @@ def retry_failed_jobs() -> int:
             select(AiJob).where(AiJob.status == AiJobStatus.error)
         ).all()
         for job in rows:
+            if not _configured_for(job.kind):
+                continue
             job.status = AiJobStatus.queued
             job.attempts = 0
             job.run_after = utcnow()
@@ -845,23 +870,35 @@ def current_job_label() -> str | None:
     return str(info["kind"])
 
 
+_EMBED_KINDS = frozenset(
+    {
+        AiJobKind.embed_video,
+        AiJobKind.embed_catalog_video,
+        AiJobKind.embed_kb_channel,
+    }
+)
+
+
 def _job_runnable(
     kind: AiJobKind,
     *,
     llm_ok: bool,
     embed_ok: bool,
 ) -> bool:
-    if kind in (
-        AiJobKind.embed_video,
-        AiJobKind.embed_catalog_video,
-        AiJobKind.embed_kb_channel,
-    ):
+    if kind in _EMBED_KINDS:
         return embed_ok
     if kind in (AiJobKind.enrich_tags, AiJobKind.summarize, AiJobKind.chapters):
         return llm_ok
     if kind == AiJobKind.refresh_categories:
         return embed_ok and llm_ok
     return False
+
+
+def _configured_for(kind: AiJobKind) -> bool:
+    """Whether what a job needs is set up, reachable right now or not."""
+    return _job_runnable(
+        kind, llm_ok=llm_configured(), embed_ok=embeddings_configured()
+    )
 
 
 def _waiting_reason(*, llm_ok: bool, embed_ok: bool) -> str | None:
@@ -1139,6 +1176,8 @@ def _maybe_pending_category_refresh() -> None:
     ai = app_settings.ai_settings()
     if not ai.get("pending_category_refresh"):
         return
+    if not (llm_configured() and embeddings_configured()):
+        return  # it would not be queued: keep it for when it can be
     if queue_depth() > 0:
         return
     breakdown = queue_breakdown()
@@ -1193,9 +1232,45 @@ def _maybe_run_daily() -> None:
         app_settings.save({"ai": {"last_daily_run": today}})
 
 
+def _drop_unrunnable_embeds() -> None:
+    """Without an embedding model, take waiting embed jobs off the queue.
+
+    Older versions queued them for every followed channel, and a model can be taken
+    away again. Other kinds stay: nothing looks for a missing summary, for one.
+    """
+    if embeddings_configured():
+        return
+    with Session(get_engine()) as session:
+        dropped = rowcount(
+            session.execute(
+                delete(AiJob).where(
+                    col(AiJob.status) == AiJobStatus.queued,
+                    col(AiJob.kind).in_(_EMBED_KINDS),
+                )
+            )
+        )
+        session.commit()
+    if dropped:
+        logger.info("Dropped %d embed jobs: no embedding model is set", dropped)
+
+
+def _catch_up_channel_lists(done: bool) -> bool:
+    """Queue what channel video lists still need embedded: once after an embedding
+    model is set up (and at startup), since a list is otherwise only gone through
+    when it is read again. Returns whether that is done."""
+    if not embeddings_configured() or app_settings.ai_settings().get("paused"):
+        return False
+    if not done:
+        from .. import channel_catalog
+
+        channel_catalog.enqueue_missing_embeds()
+    return True
+
+
 def _timer_loop(worker: BackgroundWorker) -> None:
     failures = FailureLog(logger, "AI timer loop error")
     last_prune: float | None = None
+    lists_done = False
     while not worker.stopping:
         pause = 60.0
         try:
@@ -1206,6 +1281,8 @@ def _timer_loop(worker: BackgroundWorker) -> None:
                     logger.info("Deleted %d completed AI jobs", pruned)
             # A migrated install still looking for its Ollama; a no-op otherwise.
             finish_legacy_ollama_detect()
+            _drop_unrunnable_embeds()
+            lists_done = _catch_up_channel_lists(lists_done)
             ai = app_settings.ai_settings()
             schedule = str(ai.get("schedule") or "")
             configured = llm_configured() or embeddings_configured()

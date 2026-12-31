@@ -6,6 +6,7 @@ import { api, ApiError } from "../api";
 import LoadingIndicator from "../components/LoadingIndicator";
 import VideoEditForm from "../components/VideoEditForm";
 import { useConfirm } from "../context/ConfirmContext";
+import { useImportUploads } from "../context/ImportUploadContext";
 import { useToast } from "../context/ToastContext";
 import type {
   DuplicateGroup,
@@ -15,6 +16,7 @@ import type {
 } from "../types";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../queries/keys";
+import { useSameFile } from "../queries/status";
 import {
   deleteErrorMessage,
   useAfterDelete,
@@ -29,11 +31,11 @@ import {
 import { formatSize } from "../utils";
 
 import { getJson, setJson } from "../storage";
-import { ChevronIcon } from "../components/icons";
+import { ChevronIcon, CloseIcon } from "../components/icons";
 import { button } from "../components/buttons";
+import { withBase } from "../basePath";
 const VIDEO_ACCEPT =
   ".mp4,.mkv,.webm,.m4v,.mov,video/mp4,video/webm,video/x-matroska,video/quicktime";
-const VIDEO_EXTS = new Set([".mp4", ".mkv", ".webm", ".m4v", ".mov"]);
 const DISMISSED_DUPES_KEY = "horde.dismissedDuplicateGroups";
 // Each form grabs frames from its video; a migrated archive can queue thousands.
 const FORMS_PER_PAGE = 20;
@@ -123,24 +125,27 @@ function saveDismissedDupes(keys: Set<string>) {
   setJson(DISMISSED_DUPES_KEY, [...keys]);
 }
 
-function isVideoFile(file: File): boolean {
-  const name = file.name.toLowerCase();
-  const dot = name.lastIndexOf(".");
-  if (dot < 0) return false;
-  return VIDEO_EXTS.has(name.slice(dot));
-}
-
-interface UploadItem {
-  id: string;
-  name: string;
-  size: number;
-  pct: number;
-  status: "queued" | "uploading" | "done" | "error";
-  error?: string;
+/** Says that a waiting file is one Horde has already. What to do about it is up
+ *  to the person: the buttons are the same. */
+function AlreadyHave({ id }: { id: number }) {
+  const { data: same } = useSameFile(id);
+  if (!same) return null;
+  return (
+    <p className="wrap-break-word text-sm text-warning">
+      You already have this:{" "}
+      {same.needs_review ? (
+        `“${same.title}” is waiting here already (${same.file_path}).`
+      ) : (
+        <Link to={`/watch/${same.id}`} className="underline">
+          {same.title}
+        </Link>
+      )}
+    </p>
+  );
 }
 
 export default function Import() {
-  const { can } = useAuth();
+  const { can, isAdmin } = useAuth();
   const { showToast, showError } = useToast();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -176,10 +181,9 @@ export default function Import() {
   const [loading, setLoading] = useState(true);
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  const [uploads, setUploads] = useState<UploadItem[]>([]);
+  const { uploads, uploading, uploadFiles, dismissUpload } = useImportUploads();
   const [scanning, setScanning] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const uploadingRef = useRef(false);
   const scanningRef = useRef(false);
 
   const visibleGroups = useMemo(
@@ -294,6 +298,9 @@ export default function Import() {
         .then(([review, dupes]) => {
           setItems(review);
           setGroups(dupes);
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.review.sameFiles,
+          });
           // The nav badge reads the same count; no need for it to ask again.
           queryClient.setQueryData(queryKeys.review.count, review.length);
         })
@@ -448,75 +455,18 @@ export default function Import() {
     load();
   }, [load]);
 
-  const processFiles = useCallback(
-    async (files: File[]) => {
-      const videos = files.filter(isVideoFile);
-      if (videos.length === 0) {
-        showToast("No supported video files (.mp4, .mkv, .webm, .m4v, .mov)");
-        return;
-      }
-      if (uploadingRef.current) {
-        showToast("Wait for the current upload to finish");
-        return;
-      }
-      uploadingRef.current = true;
-      const batch: UploadItem[] = videos.map((f, i) => ({
-        id: `${Date.now()}-${i}-${f.name}`,
-        name: f.name,
-        size: f.size,
-        pct: 0,
-        status: "queued" as const,
-      }));
-      setUploads(batch);
-
-      for (let i = 0; i < videos.length; i++) {
-        const file = videos[i];
-        const id = batch[i].id;
-        setUploads((prev) =>
-          prev.map((u) =>
-            u.id === id ? { ...u, status: "uploading", pct: 0 } : u
-          )
-        );
-        try {
-          await api.uploadImportVideo(file, (pct) => {
-            setUploads((prev) =>
-              prev.map((u) => (u.id === id ? { ...u, pct } : u))
-            );
-          });
-          setUploads((prev) =>
-            prev.map((u) =>
-              u.id === id ? { ...u, status: "done", pct: 100 } : u
-            )
-          );
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : "Upload failed";
-          setUploads((prev) =>
-            prev.map((u) =>
-              u.id === id ? { ...u, status: "error", error: msg } : u
-            )
-          );
-          showToast(`${file.name}: ${msg}`);
-        }
-      }
-
-      uploadingRef.current = false;
-      load({ silent: true });
-      window.setTimeout(() => {
-        setUploads((prev) =>
-          prev.every((u) => u.status === "done" || u.status === "error")
-            ? []
-            : prev
-        );
-      }, 2500);
-    },
-    [load, showToast]
-  );
+  // What was uploaded is in the queue now.
+  const wasUploading = useRef(uploading);
+  useEffect(() => {
+    if (wasUploading.current && !uploading) load({ silent: true });
+    wasUploading.current = uploading;
+  }, [uploading, load]);
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
     const list = Array.from(e.dataTransfer.files);
-    void processFiles(list);
+    void uploadFiles(list);
   };
 
   return (
@@ -528,6 +478,11 @@ export default function Import() {
             Drop videos here or into your media folder. Add a title and channel
             to move them into the library.
           </p>
+          {!isAdmin && (
+            <p className="text-sm text-gray-400">
+              Everybody who may import sees the same files.
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -582,7 +537,7 @@ export default function Import() {
           onChange={(e) => {
             const list = Array.from(e.target.files ?? []);
             e.target.value = "";
-            void processFiles(list);
+            void uploadFiles(list);
           }}
         />
       </div>
@@ -592,6 +547,7 @@ export default function Import() {
           {uploads.map((u) => (
             <div
               key={u.id}
+              data-horde="import-upload"
               className="ui-panel rounded-lg bg-ink-900 px-3 py-2 ring-1 ring-ink-700"
             >
               <div className="mb-1 flex items-center justify-between gap-2 text-xs">
@@ -613,7 +569,7 @@ export default function Import() {
                   }
                 >
                   {u.status === "error"
-                    ? u.error || "Error"
+                    ? "Not uploaded"
                     : u.status === "done"
                       ? "Done"
                       : u.status === "queued"
@@ -635,6 +591,37 @@ export default function Import() {
                   }}
                 />
               </div>
+              {u.status === "error" && (
+                <div className="mt-2 flex items-start justify-between gap-3">
+                  <p className="min-w-0 wrap-break-word text-sm text-gray-300">
+                    {u.error}
+                    {u.byProxy && isAdmin && (
+                      <>
+                        {" "}
+                        <a
+                          href={withBase(
+                            "/wiki/ops/troubleshooting/#proxy-too-large"
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-accent hover:underline"
+                        >
+                          How to raise it
+                        </a>
+                      </>
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => dismissUpload(u.id)}
+                    aria-label={`Dismiss ${u.name}`}
+                    title="Dismiss"
+                    className="shrink-0 rounded-sm px-1 text-muted hover:text-gray-100"
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -711,6 +698,7 @@ export default function Import() {
               )}
               {items.slice(0, shownForms).map((v) => (
                 <div key={v.id} data-horde="import-item" className="space-y-2">
+                  <AlreadyHave id={v.id} />
                   {(lookups[v.id] ?? v.suggestion) && (
                     <p className="text-xs text-muted">
                       Filled in from{" "}

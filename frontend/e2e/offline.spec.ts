@@ -1,5 +1,5 @@
 import { devices } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, saveToDevice, test } from "./fixtures";
 
 const TITLE = "Harbor Lights";
 
@@ -180,6 +180,38 @@ test("a large saved copy is served in parts, however much is asked for", async (
   expect(result.misplaced).toBe(0);
 });
 
+// Every failed load used to read "Video not found", also after the connection
+// was back.
+test("offline, a video that is not saved here says so and loads once connected", async ({
+  page,
+  context,
+}) => {
+  const { items } = await (await page.request.get("/api/videos")).json();
+  const { id } = items.find((v: { title: string }) => v.title === TITLE);
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
+    .toBe(true);
+
+  await context.setOffline(true);
+  await page.goto(`/watch/${id}`);
+  await expect(
+    page.getByText("You’re offline, and this video isn’t saved on this device.")
+  ).toBeVisible();
+  await expect(page.getByText("Video not found")).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Offline videos" })
+  ).toHaveAttribute("href", "/offline");
+
+  await context.setOffline(false);
+  await expect(
+    page.getByRole("heading", { name: TITLE, level: 1 })
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("video")).toHaveCount(1);
+});
+
 test.describe("offline downloads (mobile)", () => {
   test.use({
     viewport: { width: 390, height: 844 },
@@ -215,10 +247,10 @@ test.describe("offline downloads (mobile)", () => {
       await expect(
         page.getByRole("heading", { name: TITLE, level: 1 })
       ).toBeVisible();
-      const btn = page.locator("[data-horde='offline-download']");
-      await expect(btn).toHaveAttribute("data-status", "none");
-      await btn.click();
-      await expect(btn).toHaveAttribute("data-status", "complete", {
+      const actions = page.locator("[data-horde='watch-actions']");
+      await expect(actions).toHaveAttribute("data-download", "none");
+      await saveToDevice(page);
+      await expect(actions).toHaveAttribute("data-download", "saved", {
         timeout: 45_000,
       });
     });
@@ -399,6 +431,20 @@ test.describe("the Offline page on a phone", () => {
     pictures.length = 0;
     await page.reload();
 
+    // How full the device is, on the heading's own line.
+    const heading = page.getByRole("heading", { name: "Offline videos" });
+    const used = page.locator("[data-horde='offline-storage']");
+    await expect(used).toHaveText(/^\d\S* \w+ \/ \d\S* \w+ used$/);
+    const [title, storage] = [
+      (await heading.boundingBox())!,
+      (await used.boundingBox())!,
+    ];
+    expect(storage.y).toBeGreaterThanOrEqual(title.y);
+    expect(storage.y + storage.height).toBeLessThanOrEqual(
+      title.y + title.height
+    );
+    expect(storage.x).toBeGreaterThan(title.x + title.width);
+
     const row = page.locator("li", { hasText: LONG_TITLE });
     await expect(row.getByText("Downloading · 0 B / 600 MB")).toBeVisible();
     // A long title used to push the row past the edge of the screen.
@@ -426,19 +472,93 @@ test.describe("the Offline page on a phone", () => {
     await expect(light).toHaveCount(0);
     await expect(row.getByRole("button", { name: /^Resume / })).toBeVisible();
 
-    // The saved video: its size by the Remove button, and the full picture,
+    // The saved video: its size by its two buttons, and the full picture,
     // not the list-sized one stretched over the card.
     const savedCard = page.locator("li", { hasText: "Aurora Drift" });
     const size = await box(savedCard.getByText("345 MB", { exact: true }));
     const trash = await box(
       savedCard.getByRole("button", { name: /^Remove / })
     );
-    expect(trash.x - (size.x + size.width)).toBeLessThan(16);
+    const save = await box(
+      savedCard.getByRole("button", { name: /^Save .* as a video file$/ })
+    );
+    expect(save.x - (size.x + size.width)).toBeLessThan(16);
+    expect(save.x + save.width).toBeLessThanOrEqual(trash.x + 1);
     expect(
       Math.abs(trash.y + trash.height / 2 - (size.y + size.height / 2))
     ).toBeLessThan(3);
     await savedCard.scrollIntoViewIfNeeded();
     await expect.poll(() => pictures).toEqual([""]);
+  });
+
+  test("thirty videos on their way stay one screen high", async ({ page }) => {
+    const { items } = await (await page.request.get("/api/videos")).json();
+    // The first one's size is answered; its first piece never comes.
+    await page.route(/\/api\/videos\/\d+\/stream/, async (route) => {
+      if (route.request().headers().range !== "bytes=0-0") return;
+      await route.fulfill({
+        status: 206,
+        headers: { "Content-Range": `bytes 0-0/${600 * MB}` },
+        contentType: "video/mp4",
+        body: "0",
+      });
+    });
+    await page.goto("/offline");
+    await expect(page.getByText("No downloads yet")).toBeVisible();
+    await expect(page.getByText(/Keep Horde open/)).toHaveCount(0);
+    await page.evaluate(
+      async ({ video, mb }) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const open = indexedDB.open("horde-offline");
+          open.onsuccess = () => resolve(open.result);
+          open.onerror = () => reject(open.error);
+        });
+        const tx = db.transaction("items", "readwrite");
+        for (let i = 1; i <= 30; i++) {
+          tx.objectStore("items").put({
+            videoId: 5000 + i,
+            video: { ...video, id: 5000 + i, title: `Trip video ${i}` },
+            status: "queued",
+            sourceUrl: `/api/videos/${5000 + i}/stream`,
+            contentType: "video/mp4",
+            chunkSize: 4 * mb,
+            totalBytes: 0,
+            chunksDone: 0,
+            extras: [],
+            sponsorSegments: null,
+            error: null,
+            createdAt: i,
+          });
+        }
+        await new Promise((resolve) => (tx.oncomplete = resolve));
+        db.close();
+      },
+      { video: items[0], mb: MB }
+    );
+    await page.reload();
+
+    // The running one in full, the rest in turn in a box that scrolls.
+    const running = page.locator("[data-horde='offline-downloading']");
+    await expect(running).toHaveCount(1);
+    await expect(running).toContainText("Trip video 1");
+    const waiting = page.getByRole("list", { name: "Waiting to download" });
+    await expect(waiting.getByRole("listitem")).toHaveCount(29);
+    await expect(waiting.getByRole("listitem").first()).toContainText(
+      "Trip video 2"
+    );
+    await expect(
+      page.getByText("Keep Horde open until downloads finish.")
+    ).toBeVisible();
+    const bottom = await waiting.evaluate(
+      (el) => el.getBoundingClientRect().bottom
+    );
+    expect(bottom).toBeLessThan(844);
+
+    // Its buttons work on a row further down.
+    await waiting.getByRole("button", { name: "Pause Trip video 30" }).tap();
+    await expect(
+      waiting.getByRole("button", { name: "Resume Trip video 30" })
+    ).toBeVisible();
   });
 });
 
