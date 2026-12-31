@@ -176,7 +176,7 @@
      "about": "Channels whose videos' captions Horde indexes: add, pause or remove them and see their progress. Subscribing to a channel adds it. The search bar finds what they said; Ask answers from them when you name one or ask from its page", "keywords": "ask channels captions transcripts index knowledge"},
     {"id": "ask-limit", "label": "Videos indexed per channel", "tab": "library", "access": "admin", "chat": "link",
      "about": "How many of a channel's newest videos Ask indexes (500 unless changed). A channel can have its own limit in its channel settings; lowering a limit deletes what is indexed beyond it", "keywords": "ask index limit max videos how many indexed captions"},
-    {"id": "ask-read-captions", "label": "Read captions in the background", "tab": "library", "anchor": "ask-channels", "access": "admin", "chat": "change", "scope": "server",
+    {"id": "ask-read-captions", "label": "Read captions in the background", "tab": "library", "access": "admin", "chat": "change", "scope": "server",
      "key": "ask_read_captions", "type": "bool", "about": "Horde fetches the captions of subscribed channels' newest videos from YouTube in the background, about four a minute until it has them, for Ask and for Said in videos in the search bar. On unless turned off here; off stops it for every channel and keeps what is indexed", "keywords": "ask captions index indexing background requests youtube traffic dns stop disable"},
     {"id": "trash", "label": "Trash", "tab": "library", "access": "delete_videos", "chat": "link",
      "about": "Restore or permanently remove deleted videos", "keywords": "deleted restore recycle"},

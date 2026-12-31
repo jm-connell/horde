@@ -123,6 +123,11 @@ export const SEARCH_REGISTRY: SearchRegistryEntry[] = [
   },
   {
     tab: "library",
+    access: "admin",
+    keywords: "read captions in the background videos indexed per channel",
+  },
+  {
+    tab: "library",
     keywords: "subscriptions subscribe followed channels",
   },
   {

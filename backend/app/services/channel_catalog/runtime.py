@@ -32,6 +32,10 @@ _MAX_DESC_CHARS = 4000
 #: ``ChannelCatalog.phase`` while a channel is listed and the details of its
 #: videos are read, one request each. A queued one goes on with those.
 DETAILS = "descriptions"
+#: ... of a channel somebody only subscribed to, also once it is ready: its list
+#: and the details of its newest videos are enough for Recommended. The rest, one
+#: request each, is read when somebody opens the channel.
+NEWEST = "newest"
 
 _stop = threading.Event()
 _wake = threading.Event()
@@ -440,8 +444,10 @@ def enqueue_channel(
     *,
     channel_name: str | None = None,
     force: bool = False,
+    refresh: bool = False,
 ) -> int | None:
-    """Queue a channel for catalog indexing. Returns catalog id or None."""
+    """Queue a channel for catalog indexing. Returns catalog id or None.
+    ``refresh``: nobody asked for it, so a ``NEWEST`` one stays that."""
     if not _enabled():
         return None
     url = _normalize_channel_url(channel_url)
@@ -481,13 +487,21 @@ def enqueue_channel(
                 ChannelCatalogStatus.indexing,
             )
             if active and not force:
+                if catalog.phase == NEWEST and not refresh:
+                    # Opened before its turn, or during it: ``index_catalog`` goes
+                    # on with the older ones then.
+                    waiting = catalog.status == ChannelCatalogStatus.queued
+                    catalog.phase = None if waiting else DETAILS
+                    dirty = True
                 if dirty:
                     session.add(catalog)
                     session.commit()
                 return catalog.id
+            newest = catalog.phase == NEWEST
             if (
                 catalog.status == ChannelCatalogStatus.ready
                 and not force
+                and not newest
                 and catalog.indexed_count > 0
             ):
                 if dirty:
@@ -498,7 +512,11 @@ def enqueue_channel(
             catalog.status = ChannelCatalogStatus.queued
             catalog.max_videos = max_videos
             catalog.last_error = None
-            catalog.phase = None
+            if not newest:
+                catalog.phase = None
+            elif not refresh:
+                # Listed already: go on with the details of the older ones.
+                catalog.phase = None if force else DETAILS
             catalog.updated_at = utcnow()
             session.add(catalog)
             session.commit()
@@ -524,6 +542,7 @@ def list_subscribed(channel_url: str, channel_name: str | None) -> None:
                 channel_url=url,
                 channel_name=channel_name,
                 status=ChannelCatalogStatus.queued,
+                phase=NEWEST,
                 max_videos=_max_videos(),
                 updated_at=utcnow(),
             )
@@ -553,6 +572,8 @@ def maybe_enqueue_for_feed(
             ChannelCatalogStatus.queued,
             ChannelCatalogStatus.indexing,
         ):
+            if catalog.phase == NEWEST:
+                enqueue_channel(channel_url, channel_name=channel_name)
             return
         updated = catalog.updated_at
         if updated is not None and updated.tzinfo is None:
@@ -562,6 +583,8 @@ def maybe_enqueue_for_feed(
             and updated
             and updated >= cutoff
         ):
+            if catalog.phase == NEWEST:
+                enqueue_channel(channel_url, channel_name=channel_name)
             return
         if catalog.status == ChannelCatalogStatus.error:
             enqueue_channel(channel_url, channel_name=channel_name, force=True)
@@ -670,7 +693,8 @@ def refresh_all_library_channels() -> dict[str, Any]:
 
 
 def refresh_stale_catalogs() -> None:
-    """Called from metadata sync worker: re-queue ready catalogs past interval."""
+    """Called from metadata sync worker: re-queue catalogs past interval, also those
+    whose last try failed (no connection, say)."""
     if not _enabled():
         return
     try:
@@ -681,7 +705,9 @@ def refresh_stale_catalogs() -> None:
     with Session(get_engine()) as session:
         rows = session.exec(
             select(ChannelCatalog).where(
-                ChannelCatalog.status == ChannelCatalogStatus.ready
+                col(ChannelCatalog.status).in_(
+                    [ChannelCatalogStatus.ready, ChannelCatalogStatus.error]
+                )
             )
         ).all()
         stale_urls: list[tuple[str, str | None]] = []
@@ -692,7 +718,9 @@ def refresh_stale_catalogs() -> None:
             if updated is None or updated < cutoff:
                 stale_urls.append((catalog.channel_url, catalog.channel_name))
     for channel_url, channel_name in stale_urls:
-        enqueue_channel(channel_url, channel_name=channel_name, force=True)
+        enqueue_channel(
+            channel_url, channel_name=channel_name, force=True, refresh=True
+        )
 
 
 def _turns(

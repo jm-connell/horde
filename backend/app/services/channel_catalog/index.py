@@ -8,6 +8,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
+from datetime import datetime
 from itertools import islice
 from typing import Any
 
@@ -19,6 +20,7 @@ from ...models import (
     ChannelCatalogEmbedding,
     ChannelCatalogStatus,
     ChannelCatalogVideo,
+    as_utc,
     require_id,
     utcnow,
 )
@@ -46,6 +48,7 @@ from .runtime import (
     _MAX_DESC_CHARS,
     _PAGE_SIZE,
     DETAILS,
+    NEWEST,
     _enabled,
     _max_videos,
     _normalize_channel_url,
@@ -63,7 +66,8 @@ from .skips import (
 
 logger = logging.getLogger(__name__)
 
-#: A channel's newest uploads whose details are read before others get their turn.
+#: A channel's newest uploads whose details are read before others get their turn,
+#: and the only ones for a channel nobody has opened (``NEWEST``).
 _DETAILS_FIRST = 10
 
 
@@ -198,12 +202,18 @@ def _upsert_flat_entries(
     return pos, inserted
 
 
-def _trim_beyond_cap(session: Session, catalog: ChannelCatalog) -> None:
+def _trim_beyond_cap(
+    session: Session, catalog: ChannelCatalog, *, read_since: datetime | None = None
+) -> None:
+    """``read_since``: when a listing began. What it did not come across goes first,
+    as those rows still have the places that newer uploads have now."""
     rows = session.exec(
         select(ChannelCatalogVideo)
         .where(ChannelCatalogVideo.catalog_id == catalog.id)
         .order_by(col(ChannelCatalogVideo.position).asc())
     ).all()
+    if read_since is not None:
+        rows = sorted(rows, key=lambda row: as_utc(row.indexed_at) < read_since)
     keep_ids = {r.id for r in rows[: catalog.max_videos] if r.id is not None}
     for row in rows:
         if row.id is not None and row.id not in keep_ids:
@@ -258,6 +268,7 @@ def sync_feed_head(
             .order_by(col(ChannelCatalogVideo.position).asc())
         ).all()
         by_yt: dict[str, ChannelCatalogVideo] = {v.yt_id: v for v in existing}
+        gap = catalog.phase == NEWEST and catalog.indexed_count < len(existing)
         skipped = skipped_yt_ids(session, require_id(catalog))
 
         live_ids: list[str] = []
@@ -310,6 +321,9 @@ def sync_feed_head(
 
         live_set = set(live_ids)
         next_pos = len(live_ids)
+        if catalog.phase == NEWEST and existing and len(inserted) == next_pos > 0:
+            # Nothing but new videos: there may be more before the ones listed.
+            gap = True
         for row in list(existing):
             if row.yt_id in skipped:
                 continue
@@ -329,7 +343,9 @@ def sync_feed_head(
                 ChannelCatalogVideo.catalog_id == catalog.id
             )
         ).one()
-        catalog.indexed_count = int(count or 0)
+        # Fewer than there are says how far the list was read: ``index_catalog``
+        # reads it in full then, instead of its newest page.
+        catalog.indexed_count = len(live_ids) if gap else int(count or 0)
         if isinstance(pc, int) and pc > 0:
             catalog.channel_total = pc
         catalog.updated_at = utcnow()
@@ -352,6 +368,20 @@ def sync_feed_head(
         logger.debug("autodownload after head sync failed for %s", url, exc_info=True)
 
     return data
+
+
+def _caught_up(catalog_id: int, channel_url: str) -> bool:
+    """Read a list's newest page. False when all of it is new, so there may be more."""
+    with Session(get_engine()) as session:
+        known = set(
+            session.exec(
+                select(ChannelCatalogVideo.yt_id).where(
+                    ChannelCatalogVideo.catalog_id == catalog_id
+                )
+            ).all()
+        )
+    page = sync_feed_head(channel_url, limit=_PAGE_SIZE)
+    return any(entry.get("id") in known for entry in page.get("entries") or [])
 
 
 _head_sync_lock = threading.Lock()
@@ -448,7 +478,9 @@ def _run_description_pass(session: Session, catalog: ChannelCatalog) -> bool:
     if pause.seconds_paused() > 0:
         pause.wait_for_end(catalog_id)
         return False
-    catalog.phase = DETAILS
+    newest = catalog.phase == NEWEST
+    if not newest:
+        catalog.phase = DETAILS
     catalog.updated_at = utcnow()
     session.add(catalog)
     session.commit()
@@ -457,7 +489,9 @@ def _run_description_pass(session: Session, catalog: ChannelCatalog) -> bool:
     rows = session.exec(
         select(ChannelCatalogVideo)
         .where(ChannelCatalogVideo.catalog_id == catalog.id)
-        .where(ChannelCatalogVideo.position < _DESC_LIMIT)
+        .where(
+            ChannelCatalogVideo.position < (_DETAILS_FIRST if newest else _DESC_LIMIT)
+        )
         .order_by(col(ChannelCatalogVideo.position).asc())
     ).all()
     total = len(rows)
@@ -598,11 +632,23 @@ def index_catalog(catalog_id: int) -> None:
             return
         # Listed before, and another channel had its turn since.
         listed = catalog.phase == DETAILS and catalog.indexed_count > 0
+        newest = catalog.phase == NEWEST
+        whole = (
+            catalog.channel_total is not None
+            and catalog.indexed_count >= catalog.channel_total
+        )
+        # The daily look at a list as long as it gets: its first page will do.
+        refresh = (
+            newest
+            and catalog.indexed_count > 0
+            and (whole or catalog.indexed_count >= _max_videos())
+        )
         catalog.status = ChannelCatalogStatus.indexing
-        catalog.started_at = utcnow()
+        started_at = catalog.started_at = utcnow()
         catalog.finished_at = None
         catalog.last_error = None
-        catalog.phase = DETAILS if listed else "flat"
+        if not newest:
+            catalog.phase = DETAILS if listed else "flat"
         catalog.max_videos = _max_videos()
         catalog.updated_at = utcnow()
         session.add(catalog)
@@ -614,9 +660,7 @@ def index_catalog(catalog_id: int) -> None:
         max_videos = catalog.max_videos
         channel_total = catalog.channel_total if listed else None
         # As the listing found it; the details may take some videos away since.
-        reached_end = (
-            channel_total is not None and catalog.indexed_count >= channel_total
-        )
+        reached_end = listed and whole
 
     _set_runtime(
         running=True,
@@ -642,6 +686,8 @@ def index_catalog(catalog_id: int) -> None:
         offset = 0
         position = 0
         listing_skips = 0
+        if refresh and _caught_up(catalog_id, channel_url):
+            listed, reached_end = True, whole
         with _flat_pages(channel_url) as fetch_page:
             while not listed and position < max_videos and not should_stop():
                 limit = min(_PAGE_SIZE, max_videos - position)
@@ -723,18 +769,24 @@ def index_catalog(catalog_id: int) -> None:
                 # Brief yield so downloads/previews can use the extract gate.
                 time.sleep(0.35)
 
+        # A subscription's list that broke off counts what was read, so that the next
+        # refresh reads it in full (see ``sync_feed_head``).
+        broke_off = newest and not (listed or reached_end or position >= max_videos)
+
         with Session(get_engine()) as session:
             catalog = session.get(ChannelCatalog, catalog_id)
             if catalog is None:
                 act.discard()
                 return
-            _trim_beyond_cap(session, catalog)
+            _trim_beyond_cap(
+                session, catalog, read_since=None if listed else as_utc(started_at)
+            )
             count = session.exec(
                 select(func.count(col(ChannelCatalogVideo.id))).where(
                     ChannelCatalogVideo.catalog_id == catalog_id
                 )
             ).one()
-            catalog.indexed_count = int(count or 0)
+            catalog.indexed_count = position if broke_off else int(count or 0)
             # yt-dlp reports no count for a paged listing, so the end of this
             # listing is the only size we know. A total kept from an earlier,
             # shorter listing would make a capped index look complete.
@@ -767,7 +819,7 @@ def index_catalog(catalog_id: int) -> None:
                     ChannelCatalogVideo.catalog_id == catalog_id
                 )
             ).one()
-            catalog.indexed_count = int(count or 0)
+            catalog.indexed_count = position if broke_off else int(count or 0)
             catalog.complete = bool(
                 reached_end
                 or (
@@ -778,7 +830,8 @@ def index_catalog(catalog_id: int) -> None:
             if catalog.complete and catalog.channel_total is None:
                 catalog.channel_total = catalog.indexed_count
             catalog.status = ChannelCatalogStatus.ready
-            catalog.phase = "embed"
+            if not newest:
+                catalog.phase = "embed"
             catalog.finished_at = utcnow()
             catalog.updated_at = utcnow()
             session.add(catalog)
@@ -794,8 +847,13 @@ def index_catalog(catalog_id: int) -> None:
 
         with Session(get_engine()) as session:
             catalog = session.get(ChannelCatalog, catalog_id)
-            if catalog is not None:
-                catalog.phase = None
+            if catalog is not None and newest and catalog.phase == DETAILS:
+                # Somebody opened the channel meanwhile: on with the older ones.
+                catalog.status = ChannelCatalogStatus.queued
+                session.add(catalog)
+                session.commit()
+            elif catalog is not None:
+                catalog.phase = NEWEST if newest else None
                 catalog.status = ChannelCatalogStatus.ready
                 catalog.updated_at = utcnow()
                 session.add(catalog)
@@ -813,7 +871,7 @@ def index_catalog(catalog_id: int) -> None:
             if catalog is not None:
                 catalog.status = ChannelCatalogStatus.error
                 catalog.last_error = message[:500]
-                catalog.phase = None
+                catalog.phase = NEWEST if newest else None
                 catalog.finished_at = utcnow()
                 catalog.updated_at = utcnow()
                 session.add(catalog)

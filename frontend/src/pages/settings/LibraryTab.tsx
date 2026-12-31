@@ -26,6 +26,7 @@ import HelpTip from "../../components/HelpTip";
 import ThemedSelect from "../../components/ThemedSelect";
 import { DEFAULT_PRESET_OPTIONS } from "../../presets";
 import AskLimitSetting from "./AskLimitSetting";
+import AskReadingSetting from "./AskReadingSetting";
 import AskChannelsSection from "./AskChannelsSection";
 import CommentsSetting from "./CommentsSetting";
 import HelpDataSection from "./HelpDataSection";
@@ -69,6 +70,13 @@ const ASK_CHANNEL_TERMS = [
   "max videos",
   "live streams",
 ];
+
+/** The administrator's part of Ask, found by the settings' names too. */
+const ASK_READING_TERMS = [
+  ...ASK_CHANNEL_TERMS,
+  "read captions in the background",
+];
+const ASK_LIMIT_TERMS = [...ASK_CHANNEL_TERMS, "videos indexed per channel"];
 
 const SUBSCRIPTION_TERMS = [
   "subscriptions",
@@ -397,7 +405,9 @@ export default function LibraryTab() {
         title="Ask"
         hidden={
           !(helpChat.available && match(...HELP_DATA_TERMS)) &&
-          !(can("manage_ask") && match(...ASK_CHANNEL_TERMS))
+          !(can("manage_ask") && match(...ASK_CHANNEL_TERMS)) &&
+          !(isAdmin && match(...ASK_READING_TERMS)) &&
+          !(isAdmin && match(...ASK_LIMIT_TERMS))
         }
       >
         <div className="space-y-6">
@@ -410,6 +420,7 @@ export default function LibraryTab() {
               <HelpDataSection />
             </div>
           )}
+          {isAdmin && match(...ASK_READING_TERMS) && <AskReadingSetting />}
           {can("manage_ask") && match(...ASK_CHANNEL_TERMS) && (
             <div data-setting="ask-channels">
               <h3 className="mb-2 text-sm font-medium text-gray-200">
@@ -418,7 +429,7 @@ export default function LibraryTab() {
               <AskChannelsSection />
             </div>
           )}
-          {isAdmin && match(...ASK_CHANNEL_TERMS) && <AskLimitSetting />}
+          {isAdmin && match(...ASK_LIMIT_TERMS) && <AskLimitSetting />}
           {isAdmin && (
             <p className="text-xs text-muted">
               <Link to="/settings?tab=ai" className="text-accent underline">

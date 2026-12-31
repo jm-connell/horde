@@ -791,19 +791,8 @@ def fetch_channel_feed(
         raise
 
     raw_entries = list(info.get("entries") or [])
-    if not raw_entries and ytdlp_logger.last_error:
-        # ``ignoreerrors`` logs a refused read instead of raising it. A rate limit,
-        # bot check or lost connection reaches the caller rather than being cached as an empty
-        # tab; anything else (a channel without a Live tab) stays an empty page.
-        kind, message = classify_ytdlp_error(ytdlp_logger.last_error, url=channel_url)
-        if kind in (
-            ERROR_KIND_RATE_LIMIT,
-            ERROR_KIND_BOT,
-            ERROR_KIND_POT,
-            ERROR_KIND_NETWORK,
-        ):
-            record_extract_failure(kind, message, url=channel_url)
-            raise RuntimeError(ytdlp_logger.last_error)
+    if not raw_entries:
+        _raise_if_refused(ytdlp_logger, channel_url)
     entries: list[dict[str, Any]] = []
     for entry in raw_entries:
         mapped = _map_flat_video_entry(entry)
@@ -827,6 +816,23 @@ def fetch_channel_feed(
     return result
 
 
+def _raise_if_refused(ytdlp_logger: QuietYtdlpLogger, channel_url: str) -> None:
+    """``ignoreerrors`` logs a refused read instead of raising it. A rate limit, bot
+    check or lost connection reaches the caller rather than passing for an empty tab;
+    anything else (a channel without a Live tab) stays one."""
+    if not ytdlp_logger.last_error:
+        return
+    kind, message = classify_ytdlp_error(ytdlp_logger.last_error, url=channel_url)
+    if kind in (
+        ERROR_KIND_RATE_LIMIT,
+        ERROR_KIND_BOT,
+        ERROR_KIND_POT,
+        ERROR_KIND_NETWORK,
+    ):
+        record_extract_failure(kind, message, url=channel_url)
+        raise RuntimeError(ytdlp_logger.last_error)
+
+
 @contextmanager
 def open_channel_listing(
     channel_url: str, *, tab: str = "videos"
@@ -843,13 +849,14 @@ def open_channel_listing(
     """
     import yt_dlp
 
+    ytdlp_logger = QuietYtdlpLogger()
     opts = {
         "quiet": True,
         "no_warnings": True,
         "extract_flat": "in_playlist",
         "skip_download": True,
         "ignoreerrors": True,
-        "logger": QuietYtdlpLogger(),
+        "logger": ytdlp_logger,
         "extractor_args": youtube_extractor_args(),
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
@@ -867,6 +874,8 @@ def open_channel_listing(
             kind, message = classify_ytdlp_error(exc, url=channel_url)
             record_extract_failure(kind, message, url=channel_url)
             raise
+        if not info:
+            _raise_if_refused(ytdlp_logger, channel_url)
         yield {
             "channel": info.get("uploader") or info.get("channel"),
             "channel_url": info.get("uploader_url")

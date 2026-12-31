@@ -10,7 +10,7 @@ from sqlmodel import Session, col, func, select
 from ...models import KbChannel, KbChannelStatus, KbChunk, KbVideo, require_id, utcnow
 from ..subtitle_retry import backoff_seconds
 from . import captions, chunking
-from .listing import MAX_PER_TAB, Listing
+from .listing import MAX_PER_TAB, Listing, Upload
 
 # Failures other than rate limits: retry this many times, an hour apart and growing.
 MAX_ATTEMPTS = 3
@@ -29,6 +29,26 @@ def delete_videos(session: Session, video_ids: list[int]) -> None:
         session.execute(delete(KbChunk).where(col(KbChunk.kb_video_id).in_(batch)))
         session.execute(delete(KbVideo).where(col(KbVideo.id).in_(batch)))
         session.commit()
+
+
+def uploads(session: Session, channel: KbChannel) -> list[Upload]:
+    """What the channel's last listing found, in its order."""
+    rows = session.exec(
+        select(KbVideo)
+        .where(KbVideo.kb_channel_id == require_id(channel))
+        .order_by(col(KbVideo.position), col(KbVideo.id))
+    ).all()
+    return [
+        Upload(
+            yt_id=row.yt_id,
+            title=row.title,
+            published_at=row.published_at,
+            duration=row.duration,
+            is_stream=row.is_stream,
+            position=row.position,
+        )
+        for row in rows
+    ]
 
 
 def apply_listing(
