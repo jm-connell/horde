@@ -26,6 +26,7 @@ import HelpTip from "../../components/HelpTip";
 import ThemedSelect from "../../components/ThemedSelect";
 import { DEFAULT_PRESET_OPTIONS } from "../../presets";
 import AskLimitSetting from "./AskLimitSetting";
+import AskReadingSetting from "./AskReadingSetting";
 import AskChannelsSection from "./AskChannelsSection";
 import CommentsSetting from "./CommentsSetting";
 import HelpDataSection from "./HelpDataSection";
@@ -410,6 +411,7 @@ export default function LibraryTab() {
               <HelpDataSection />
             </div>
           )}
+          {isAdmin && match(...ASK_CHANNEL_TERMS) && <AskReadingSetting />}
           {can("manage_ask") && match(...ASK_CHANNEL_TERMS) && (
             <div data-setting="ask-channels">
               <h3 className="mb-2 text-sm font-medium text-gray-200">

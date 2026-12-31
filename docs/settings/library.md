@@ -172,7 +172,7 @@ Shown to anyone with the `manage_ask` permission (**Manage channel indexing**) a
 
 ### Reading captions
 
-On by default (`ask_read_captions`), with or without AI, and not shown while it is on. An administrator can have Ask turn it off for every channel (*"stop reading captions in the background"*); the section then says that it is off and offers **Turn on**. See [Ask](../guides/ask.md#how-much-of-a-channel-is-indexed).
+**Read captions in the background** (`ask_read_captions`), on by default, with or without AI. Administrators only. Off, Horde fetches no captions for any channel and keeps what is indexed; **Pause** on a channel stops that one alone. See [Ask](../guides/ask.md#how-much-of-a-channel-is-indexed).
 
 ### Videos indexed per channel
 
