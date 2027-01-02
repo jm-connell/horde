@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { MenuScroll } from "./MenuFlyout";
 import { FlipMenuPanel, useFlipMenu } from "../hooks/useFlipMenu";
+import { useListboxKeys } from "../hooks/useListboxKeys";
 import { ChevronIcon } from "./icons";
 
 export interface ThemedSelectOption<T extends string = string> {
@@ -51,6 +52,7 @@ interface Props<T extends string> {
   searchPlaceholder?: string;
   /** Shown when `value` is none of the options (a menu that acts, not a choice). */
   placeholder?: string;
+  /** Mounted open, for one pick. */
   defaultOpen?: boolean;
   /** As wide as its longest option, so picking another one moves nothing
    *  beside it. Without it the control follows the current label or its box. */
@@ -74,24 +76,31 @@ export default function ThemedSelect<T extends string>({
   defaultOpen = false,
   fitOptions = false,
 }: Props<T>) {
+  const selectedIndex = options.findIndex((o) => o.value === value);
+  const selected =
+    options[selectedIndex] ?? (placeholder ? undefined : options[0]);
   const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const selected =
-    options.find((o) => o.value === value) ??
-    (placeholder ? undefined : options[0]);
   const compact = size === "compact";
+  // These act on a pick (change every waiting download, close the picker), so
+  // the keys must not pick on their way to an option.
+  const acts = Boolean(placeholder) || defaultOpen;
+  // A plain select's highlight is its value (moving it selects); the others
+  // move a highlight of their own and pick it with Enter.
+  const ownHighlight = searchable || acts;
   const close = () => {
     setOpen(false);
     setQuery("");
   };
-  // The arrow keys apply each option as they reach it: Escape and Back put the
-  // one from before them back.
+  // The keys apply each option as they reach it: Escape and Back put the one
+  // from before them back.
   const before = useRef<T | null>(null);
   const cancel = () => {
-    if (before.current !== null) onChange(before.current);
+    if (before.current !== null && before.current !== value) {
+      onChange(before.current);
+    }
     close();
   };
   const cancelRef = useRef(cancel);
@@ -101,17 +110,35 @@ export default function ThemedSelect<T extends string>({
     () => (searchable ? filterThemedSelectOptions(options, query) : options),
     [searchable, options, query]
   );
+  const labels = useMemo(() => options.map((o) => o.label), [options]);
+  const { listId, optionId, onKeyDown } = useListboxKeys({
+    count: visible.length,
+    activeIndex: ownHighlight ? activeIndex : selectedIndex,
+    onActiveIndexChange: (i) => {
+      if (ownHighlight) {
+        setActiveIndex(i);
+        return;
+      }
+      if (selectedIndex >= 0) before.current ??= value;
+      onChange(options[i].value);
+    },
+    editable: searchable,
+    labels,
+  });
 
   useEffect(() => {
     if (!open) return;
     const selectedIdx = visible.findIndex((o) => o.value === value);
-    setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0);
+    setActiveIndex(selectedIdx >= 0 || acts ? selectedIdx : 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-seed the highlight when the menu opens or the query changes, not when value/options change underneath it
   }, [open, query]);
 
   useEffect(() => {
-    if (!open) return;
-    before.current = null;
+    if (!open) {
+      // On closing: a key on the closed select applies its option, then opens.
+      before.current = null;
+      return;
+    }
     const onDoc = (e: MouseEvent) => {
       const t = e.target as Node;
       if (anchorRef.current?.contains(t)) return;
@@ -134,20 +161,6 @@ export default function ThemedSelect<T extends string>({
     close();
   };
 
-  const move = (dir: 1 | -1) => {
-    if (searchable) {
-      if (!visible.length) return;
-      setActiveIndex((i) => (i + dir + visible.length) % visible.length);
-      return;
-    }
-    const idx = options.findIndex((o) => o.value === value);
-    const next = options[(idx + dir + options.length) % options.length];
-    if (!next) return;
-    // A menu that acts has no choice to go back to.
-    if (idx >= 0) before.current ??= value;
-    onChange(next.value);
-  };
-
   const listClass = listClassName || (compact ? "max-h-56" : "max-h-64");
 
   const optionList = (
@@ -164,11 +177,11 @@ export default function ThemedSelect<T extends string>({
       ) : (
         visible.map((opt, i) => {
           const active = opt.value === value;
-          const highlighted = searchable && i === activeIndex;
+          const highlighted = ownHighlight && i === activeIndex;
           const showGroup = Boolean(
             opt.group && opt.group !== visible[i - 1]?.group
           );
-          const optId = `${listId}-opt-${i}`;
+          const optId = optionId(i);
           return (
             <Fragment key={opt.value}>
               {showGroup ? (
@@ -180,10 +193,12 @@ export default function ThemedSelect<T extends string>({
                 </li>
               ) : null}
               <li
-                ref={open && active && !searchable ? showChosen : undefined}
+                ref={open && active ? showChosen : undefined}
                 role="option"
                 aria-selected={active}
                 id={optId}
+                // Clear of the sticky group header when scrolled into view.
+                className={opt.group ? "scroll-mt-7" : undefined}
               >
                 <button
                   type="button"
@@ -196,7 +211,7 @@ export default function ThemedSelect<T extends string>({
                         ? "bg-ink-800 text-gray-100"
                         : "text-gray-200 hover:bg-ink-800 hover:text-gray-100"
                   }`}
-                  onMouseEnter={() => searchable && setActiveIndex(i)}
+                  onMouseEnter={() => ownHighlight && setActiveIndex(i)}
                   onClick={() => pick(opt.value)}
                 >
                   <span className="min-w-0 flex-1 whitespace-normal">
@@ -222,33 +237,28 @@ export default function ThemedSelect<T extends string>({
   );
 
   const onTriggerKeyDown = (e: ReactKeyboardEvent<HTMLElement>) => {
-    if (e.key === "ArrowDown") {
+    if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      // Opening used the arrow: the player must not also change the volume.
+      e.stopPropagation();
+      setOpen(true);
+    } else if ((open || !acts) && onKeyDown(e)) {
+      // Home, End or a typed letter on a closed select opens it at the new value.
+      if (!open) setOpen(true);
+    } else if (e.key === "Enter" || (!searchable && e.key === " ")) {
       e.preventDefault();
       if (!open) setOpen(true);
-      else move(1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      if (!open) setOpen(true);
-      else move(-1);
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (searchable) {
-        if (!open) setOpen(true);
-        else if (visible[activeIndex]) pick(visible[activeIndex].value);
-      } else {
-        setOpen((v) => !v);
-      }
-    } else if (!searchable && e.key === " ") {
-      e.preventDefault();
-      setOpen((v) => !v);
+      else if (ownHighlight && visible[activeIndex])
+        pick(visible[activeIndex].value);
+      else if (!searchable) setOpen(false);
     }
   };
 
   useEffect(() => {
     if (!open || !searchable) return;
-    const el = document.getElementById(`${listId}-opt-${activeIndex}`);
+    const el = document.getElementById(optionId(activeIndex));
     el?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, open, searchable, listId]);
+  }, [activeIndex, open, searchable, optionId]);
 
   return (
     <div ref={anchorRef} className={`relative inline-block ${className}`}>
@@ -279,9 +289,7 @@ export default function ThemedSelect<T extends string>({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={
-              open && visible[activeIndex]
-                ? `${listId}-opt-${activeIndex}`
-                : undefined
+              open && visible[activeIndex] ? optionId(activeIndex) : undefined
             }
             autoComplete="off"
             spellCheck={false}
@@ -313,6 +321,13 @@ export default function ThemedSelect<T extends string>({
         <button
           type="button"
           disabled={disabled}
+          // A button cannot say which option is highlighted; a combobox can.
+          role={acts ? "combobox" : undefined}
+          aria-activedescendant={
+            acts && open && visible[activeIndex]
+              ? optionId(activeIndex)
+              : undefined
+          }
           // WCAG 2.5.3: the name must contain the visible text (the current value).
           aria-label={
             ariaLabel && selected

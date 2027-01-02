@@ -906,7 +906,7 @@ test("the resolution of waiting downloads changes for all or for one", async ({
   await page.goto("/download");
   await page.getByRole("button", { name: /^Up next/ }).click();
   await page
-    .getByRole("button", { name: "Max resolution of all waiting" })
+    .getByRole("combobox", { name: "Max resolution of all waiting" })
     .click();
   await page.getByRole("option", { name: "720p" }).click();
   await expect(
@@ -921,6 +921,75 @@ test("the resolution of waiting downloads changes for all or for one", async ({
   await page.getByRole("option", { name: "480p" }).click();
   await expect.poll(() => sent).toEqual([{ quality_preset: "720p" }, ["5003"]]);
   await expect(page.getByRole("group", { name: "Waiting 3" })).toHaveCount(0);
+});
+
+test("the keys only move through a resolution menu of waiting downloads; Enter picks", async ({
+  page,
+}) => {
+  await stubQueue(page, 11);
+  const sent: string[] = [];
+  await page.route(/\/api\/downloads\/waiting-quality$/, (route) => {
+    sent.push(`all ${route.request().postDataJSON().quality_preset}`);
+    return route.fulfill({ json: { changed: 11 } });
+  });
+  await page.route(/\/api\/downloads\/\d+\/quality$/, (route) => {
+    sent.push(`one ${route.request().postDataJSON().quality_preset}`);
+    return route.fulfill({ status: 409, json: { detail: "no", code: "x" } });
+  });
+  await page.goto("/download");
+  await page.getByRole("button", { name: /^Up next/ }).click();
+
+  // Every waiting download changes on a pick, so moving must not be one.
+  const all = page.getByRole("combobox", {
+    name: "Max resolution of all waiting",
+  });
+  const highlighted = (menu: typeof all) =>
+    menu.evaluate(
+      (el) =>
+        document.getElementById(el.getAttribute("aria-activedescendant") ?? "")
+          ?.textContent ?? null
+    );
+  await all.focus();
+  await page.keyboard.press("7");
+  await page.keyboard.press("End");
+  await page.waitForTimeout(200);
+  expect(sent).toEqual([]);
+  await expect(all).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("ArrowDown");
+  await expect(all).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("7");
+  await expect.poll(() => highlighted(all)).toBe("720p");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => highlighted(all)).toBe("4K");
+  await page.keyboard.press("Escape");
+  await expect(all).toHaveAttribute("aria-expanded", "false");
+  // Opened again, nothing is highlighted: a second Enter closes it.
+  await page.keyboard.press("Enter");
+  await expect(all).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Enter");
+  await expect(all).toHaveAttribute("aria-expanded", "false");
+  await page.waitForTimeout(200);
+  expect(sent).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(all).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("7");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent).toEqual(["all 720p"]);
+
+  // One row's picker goes away on a pick; the arrows get past its neighbour.
+  await page
+    .getByRole("button", { name: "Max resolution of Waiting 3: 1080p" })
+    .click();
+  const one = page.getByRole("combobox", { name: "Max resolution: 1080p" });
+  await expect(one).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => highlighted(one)).toBe("480p");
+  expect(sent).toEqual(["all 720p"]);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent).toEqual(["all 720p", "one 480p"]);
 });
 
 test("sizes are only looked up for a short list", async ({ page }) => {

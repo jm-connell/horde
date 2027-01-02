@@ -530,6 +530,47 @@ test("the chat offers downloads and playlists, and does them on confirm", async 
   expect(posted).toEqual(["https://www.youtube.com/watch?v=dQw4w9WgXcQ"]);
 });
 
+test("keys pressed in a select beside the player do not reach the player", async ({
+  page,
+}) => {
+  await stubAnswer(
+    page,
+    "[[download:https://www.youtube.com/watch?v=dQw4w9WgXcQ]]"
+  );
+  await page.goto("/");
+  await videoCard(page, "Aurora Drift").first().click();
+  await expect(page).toHaveURL(/\/watch\//);
+  const video = page.locator("video").first();
+  await video.evaluate(async (v: HTMLVideoElement) => {
+    v.muted = true;
+    if (v.readyState < 1) {
+      await new Promise((r) =>
+        v.addEventListener("loadedmetadata", r, { once: true })
+      );
+    }
+    v.pause();
+  });
+  const state = () =>
+    video.evaluate((v: HTMLVideoElement) => [v.paused, v.volume, v.muted]);
+  const before = await state();
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const panel = await ask(page, "grab that link");
+  const quality = panel.getByRole("button", { name: /^Quality/ });
+  await quality.focus();
+
+  // On the page the arrows set the volume and "k" plays; here they are the
+  // list's.
+  await page.keyboard.press("ArrowDown");
+  await expect(quality).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(quality).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("k");
+  await expect(quality).toHaveAttribute("aria-expanded", "true");
+  await page.waitForTimeout(300);
+  expect(await state()).toEqual(before);
+});
+
 test("a link that leaves Horde names the site it goes to", async ({ page }) => {
   await stubAnswer(
     page,
