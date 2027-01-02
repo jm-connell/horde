@@ -105,7 +105,7 @@ Scanner import extensions: **`.mp4`**, **`.mkv`**, **`.webm`**, **`.m4v`**, **`.
 
 ## Tests
 
-Run **`scripts/check.sh`** before every commit: it runs all lint, format, type, test, build, and wiki gates (see [Quality gates](testing.md#quality-gates-scriptscheck-sh)). See **[Automated testing](testing.md)** for the intended layers (pytest API tests, Vitest, Playwright, MkDocs, Docker image), local commands, and how GitHub Actions runs the same jobs on every **push**, **pull request**, and manual **Run workflow**.
+Before you push, run the lint, format and type checks and the tests for what you changed; CI runs everything on the pull request. **`scripts/check.sh`** runs all lint, format, type, test, build, and wiki gates locally when you want them (see [Quality gates](testing.md#quality-gates-scriptscheck-sh)). See **[Automated testing](testing.md)** for the intended layers (pytest API tests, Vitest, Playwright, MkDocs, Docker image), local commands, and how GitHub Actions runs the same jobs on every **push**, **pull request**, and manual **Run workflow**.
 
 Backend (from `backend/`, with the repo venv activated):
 

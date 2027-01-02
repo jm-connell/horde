@@ -27,7 +27,9 @@ CI **must not** call YouTube, OpenRouter, or a real Ollama. Download tests stub 
 
 ## Quality gates (`scripts/check.sh`) { #quality-gates-scriptscheck-sh }
 
-One script runs every gate in the order CI does and prints a summary. Run it before each commit:
+CI runs every gate on each pull request, so you do not have to run them all first. Before you push, run the lint, format and type checks of each side you touched and the tests your change affects ([commands](#local-commands)), then let CI run the rest.
+
+To run everything yourself (a change that reaches everywhere, or a failure that only shows in a full run), one script runs the gates in the order CI does and prints a summary:
 
 ```bash
 scripts/check.sh          # backend + frontend + docs gates
@@ -181,7 +183,7 @@ def test_example(client, add_video):
     assert body["title"] == "Clip"
 ```
 
-Stub outbound work with `monkeypatch` (see `test_api_downloads.py` for `extract_preview`). Do not start uvicorn or Vite inside pytest.
+Stub outbound work with `monkeypatch` (see `test_api_downloads.py` for `extract_preview`); a test that opens a connection to another machine fails. Do not start uvicorn or Vite inside pytest.
 
 The suite runs under pytest-xdist (`-n auto`), so tests are spread over several worker processes in no fixed order. Each worker has its own process-wide state (queues, caches, the active `AppContext`) and its own `tmp_path` root, so a test must not depend on another having run first, must write only under `tmp_path`, and must not bind a fixed port. A thread a test starts must end before the test does: `tmp_dirs` stops the download and ffmpeg queues and `_join_background_workers` drains the sprite pool, and a thread still running then fails the test. If a test fails only in parallel, rerun its file serially, then the whole suite with `-n 4`, to tell an ordering dependency from a timing one; fix the isolation rather than pinning the test to one worker.
 

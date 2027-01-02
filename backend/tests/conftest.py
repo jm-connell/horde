@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import shutil
+import socket
 import sys
+import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -38,6 +41,35 @@ def _no_inherited_git_env(monkeypatch):
     """Keep GIT_* out of every test, even if a plugin or hook sets them later."""
     for name in [k for k in os.environ if k.startswith("GIT_")]:
         monkeypatch.delenv(name)
+
+
+@pytest.fixture(autouse=True)
+def _no_outside_connections(monkeypatch):
+    """Fail a test that opens a connection to another machine.
+
+    The code under test often catches the network error, so the test would pass
+    anyway, only slowly: refuse the connection at once and report it at the end.
+    Background threads are refused but not reported: one can outlive its test, and
+    whether it connects before the test ends is a matter of timing.
+    """
+    outside: list[str] = []
+    real_connect = socket.socket.connect
+
+    def connect(sock, address):
+        if sock.family in (socket.AF_INET, socket.AF_INET6):
+            host = str(address[0])
+            if host != "localhost" and not ipaddress.ip_address(host).is_loopback:
+                thread = threading.current_thread()
+                if thread is threading.main_thread() or thread.name.startswith(
+                    ("AnyIO worker", "asyncio")  # what serves TestClient requests
+                ):
+                    outside.append(f"{host}:{address[1]}")
+                raise ConnectionRefusedError(f"no network in tests ({host})")
+        return real_connect(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    yield
+    assert not outside, f"the test connected to {outside}; stub the request instead"
 
 
 @pytest.fixture(autouse=True)

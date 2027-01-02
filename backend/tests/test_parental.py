@@ -32,6 +32,7 @@ from app.services import (
 from app.services.chat_replay import service as chat_service
 from app.services.comments import live as comments_live
 from app.services.downloads import staging
+from app.services.live.directory import LiveCheck
 
 KIDS_URL = "https://www.youtube.com/@kidscraft"
 
@@ -427,12 +428,16 @@ def test_a_stream_plays_only_from_an_allowed_channel(
     assert (
         member_client.get("/api/preview/meta", params={"url": kids}).status_code == 200
     )
-    # Its metadata named an allowed channel: its other requests pass the guard
-    # (the subtitle route then fails on its own: there is no YouTube here).
+
+    # Its metadata named an allowed channel: its other requests pass the guard.
+    async def captions(_request, _url, _lang):
+        return b"WEBVTT\n"
+
+    monkeypatch.setattr("app.api.preview.fetch_preview_vtt", captions)
     resp = member_client.get(
         "/api/preview/subtitles", params={"url": kids, "lang": "en"}
     )
-    assert resp.status_code != 403
+    assert resp.status_code == 200
 
 
 NIGHT_URL = "https://www.youtube.com/@nightfrights"
@@ -797,8 +802,11 @@ def test_their_own_downloads_from_before_the_limits_are_hidden(
     assert reachable() == (both, [200, 200])
 
 
-def test_a_url_without_a_readable_youtube_id_is_refused(member_client, restricted):
+def test_a_url_without_a_readable_youtube_id_is_refused(
+    member_client, restricted, monkeypatch
+):
     """Review finding: unusual YouTube forms and other sites passed the guard."""
+    monkeypatch.setattr("app.api.live.check_channel", lambda url: LiveCheck(None))
     for url in (
         "https://www.youtube.com/watch_popup?v=otherviden1",
         "https://www.youtube-nocookie.com/embed/otherviden1",
@@ -944,7 +952,10 @@ def test_an_allowed_channel_url_cannot_carry_another_video(
     assert seen == []
 
 
-def test_the_live_check_takes_only_an_allowed_channel(member_client, restricted):
+def test_the_live_check_takes_only_an_allowed_channel(
+    member_client, restricted, monkeypatch
+):
+    monkeypatch.setattr("app.api.live.check_channel", lambda url: LiveCheck(None))
     resp = member_client.get(
         "/api/live/channel", params={"url": "https://www.youtube.com/@nightfrights"}
     )

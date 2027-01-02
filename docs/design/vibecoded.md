@@ -27,7 +27,7 @@ The codebase is set up to be easy to work on, with or without an AI assistant:
 
 1. Run it locally ([Local development](../getting-started/local-dev.md)).
 2. Read [`CLAUDE.md`](https://github.com/jm-connell/horde/blob/main/CLAUDE.md) and [`CONTRIBUTING.md`](https://github.com/jm-connell/horde/blob/main/CONTRIBUTING.md): the project rules, written for humans and coding agents alike. The [architecture map](architecture.md) shows where things live.
-3. Keep changes small and run `scripts/check.sh` before you open a pull request.
+3. Keep changes small, and run the checks and tests for what you changed before you open a pull request. CI runs the rest.
 
 ## Related
 

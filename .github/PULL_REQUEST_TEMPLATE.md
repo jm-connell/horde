@@ -12,5 +12,5 @@
 - [ ] Docs, `README.md` and `.env.example` updated if behaviour or configuration changed
 - [ ] `backend/openapi.json` and `frontend/src/api/schema.d.ts` regenerated if the API changed
 - [ ] An Alembic revision added if the database schema changed
-- [ ] `scripts/check.sh` passes before the final push
+- [ ] Lint, format and type checks pass for what changed (CI runs the full suite)
 - [ ] I agree to the licensing terms in [CONTRIBUTING.md](../CONTRIBUTING.md#licensing-of-contributions)
